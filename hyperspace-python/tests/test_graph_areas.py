@@ -58,10 +58,6 @@ FREE = ("branch-two-sizes", "media-chain-backdrop", "media-chain-faces", "switch
 REAL = tuple(sorted((n for n, s in FxState().specs.items()
                      if s.makes != "field" and "image" in G.effect_ports(n)[1]),
                     key=lambda n: (FxState().specs[n].order, n)))
-CONCERNS = (graphview.AUDIO, graphview.SCENE_AREA, graphview.EFFECTS_AREA,
-            graphview.OUTPUTS_AREA)
-
-
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
     seed(shell_rig.lib.home)
@@ -155,10 +151,10 @@ def back_wires(view, idle_open=()):
 def test_every_node_has_one_area_and_the_three_concerns_are_separate(rig):
     """Over every corpus loadable patch on party-trip's graph, and over party-trip
     on the app's whole chain wired by each graph fixture: every node is in
-    one area of `ORDER`, by the one table; the areas' columns run left to
-    right and never share a column — but *other*, under the audio in its
-    column — so no audio node stands in a scene, look-back, effects or
-    outputs column (plan 35 G's areas), nor any of those in another's; and
+    one area of `ORDER`, by the one table and `laid_areas`; the laid-out
+    nodes' columns run left to right by band (`graphview.BANDS`: what moves
+    the params, modulation, what makes a picture, what works on one, the
+    outputs), and no two bands share a column; and
     no drawn wire runs back or within a column but the returns
     (`graphview.returns`: the effects' wrapped rows, the capture's).
 
@@ -185,20 +181,24 @@ def test_every_node_has_one_area_and_the_three_concerns_are_separate(rig):
         else:
             graph = real_graph(fixture) if fixture is not None or name == "party-trip" else None
             view = load(rig, name, graph)["view"]
+        # what `build` lays: `area_of`, then `laid_areas` over those areas
+        drawn = {n.id: n.area for n in view.nodes}
+        for n in view.nodes:
+            n.area = graphview.area_of(n)
+        laid = graphview.laid_areas(view)
+        for n in view.nodes:
+            n.area = drawn[n.id]
         for n in view.nodes:
             assert n.area in graphview.ORDER, (name, n.id)
-            assert n.area == graphview.area_of(n)
+            assert n.area == laid.get(n.id, graphview.area_of(n)), (name, fixture, n.id)
         last = -1
-        for a in graphview.AREAS:
-            cols = columns(view, a)
+        for b in sorted(set(graphview.BANDS.values())):
+            cols = {n.column for n in view.nodes
+                    if not n.idle and graphview.band_of(n) == b}
             if not cols:
                 continue
-            assert min(cols) > last, (name, fixture, a)
+            assert min(cols) > last, (name, fixture, b)
             last = max(cols)
-        assert columns(view, graphview.OTHER) <= columns(view, graphview.AUDIO)
-        for a in CONCERNS:
-            others = set().union(*(columns(view, b) for b in graphview.AREAS if b != a))
-            assert not columns(view, a) & others, (name, a)
         # (plan 36 T3: acid-scene's `after: scene` is the wires it stood
         # for — an effect between the scene and the look-back; plan 37 C3:
         # laid in the look-back's area, `laid_areas`, so nothing runs back)
@@ -214,8 +214,7 @@ def test_every_node_has_one_area_and_the_three_concerns_are_separate(rig):
     assert {area[k] for k in ("lfo.1", "macro.1", "group:lfo")} == {graphview.MODULATION}
     # (plan 35 G: by primitive, in the new ids)
     assert {area[k] for k in ("render:shape", "render:hands", "render:scene",
-                              "render:hands.layer", "group:hands",
-                              "group:cloud")} == {graphview.SCENE_AREA}
+                              "render:hands.layer", "group:hands")} == {graphview.SCENE_AREA}
     # (plan 90 H2: party-tracer's look-back is a delay and a trail now)
     assert "render:lookback" not in area
     tracer = {n.id: n.area for n in load(rig, "party-tracer")["view"].nodes}
