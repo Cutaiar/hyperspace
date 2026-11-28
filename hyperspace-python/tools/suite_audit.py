@@ -94,6 +94,15 @@ def _load(d: Path, name: str):
     return json.loads(p.read_text())
 
 
+def _base(test_id: str) -> str:
+    """`tests/test_x.py::test_a[case]` -> `tests/test_x.py::test_a`."""
+    return test_id.split("[", 1)[0]
+
+
+def _short(param: str, n: int = 48) -> str:
+    return param if len(param) <= n else param[: n - 1] + "…"
+
+
 def _family(file: str) -> str:
     stem = Path(file).stem.removeprefix("test_")
     return stem.split("_", 1)[0]
@@ -174,6 +183,7 @@ def cmd_inventory(d: Path) -> None:
 def cmd_coverage(d: Path, rest: list[str]) -> None:
     """One coverage context a test, lines of `hyperspace/` only. Failures don't stop it:
     a test that fails on Linux still ran its lines, and the audit wants the footprint."""
+    _need_cov()
     workers = "4"
     if rest[:1] == ["-n"]:
         workers, rest = rest[1], rest[2:]
@@ -186,6 +196,14 @@ def cmd_coverage(d: Path, rest: list[str]) -> None:
     footprints = _footprints(cov, phases=("run",))
     (d / "footprints.json").write_text(json.dumps(footprints))
     print(f"pytest exit {rc}; footprints for {len(footprints)} tests -> {d / 'footprints.json'}")
+
+
+def _need_cov() -> None:
+    try:
+        import pytest_cov  # noqa: F401
+    except ImportError:
+        sys.exit("pytest-cov is not in this venv (a `uv sync` drops it): "
+                 "uv pip install --python .venv/bin/python pytest-cov")
 
 
 def _footprints(cov: Path, phases=("run",)) -> dict[str, list[int]]:
@@ -236,14 +254,6 @@ def cmd_clusters(d: Path, size: int) -> None:
               file=sys.stderr)
     secs = _durations(d)
     sets = {t: frozenset(v) for t, v in fps.items()}
-    hits = defaultdict(int)
-    for s in sets.values():
-        for k in s:
-            hits[k] += 1
-    by_hash = defaultdict(list)
-    for t, s in sets.items():
-        if s:
-            by_hash[hash(s)].append(t)
 
     # families (test_desk_*.py -> "desk") packed into clusters of about `size` tests;
     # a family over twice the size is split by file, a file is never split
@@ -268,38 +278,81 @@ def cmd_clusters(d: Path, size: int) -> None:
     if cur:
         clusters.append(cur)
 
+    # One row a test function: its parametrized cases fold into it, because an id can
+    # be enormous (a fuzz case is its input: 200 KB) and an agent reasons about a
+    # function and its cases, not case by case. The case ids go in <cid>.cases.json,
+    # which only this tool reads.
+    case_ids = defaultdict(list)
+    for it in inv:
+        case_ids[_base(it["id"])].append(it["id"])
+    fsets = {}
+    for b, cs in case_ids.items():
+        got = [sets[c] for c in cs if c in sets]
+        if got:
+            fsets[b] = frozenset().union(*got)
+    fhits = defaultdict(int)
+    for fs in fsets.values():
+        for k in fs:
+            fhits[k] += 1
+    by_hash = defaultdict(list)
+    for b, fs in fsets.items():
+        if fs:
+            by_hash[hash(fs)].append(b)
+
     out_dir = d / "clusters"
     out_dir.mkdir(exist_ok=True)
     index = []
     for i, group in enumerate(clusters):
         cid = f"c{i:02d}"
         tests = [it for _, files in group for v in files.values() for it in v]
-        ids = [t["id"] for t in tests]
-        members = [t for t in ids if t in sets]
-        recs = []
+        bases = list(dict.fromkeys(_base(t["id"]) for t in tests))
+        first = {}
         for t in tests:
-            s = sets.get(t["id"])
-            rec = dict(t, seconds=round(secs.get(t["id"], 0.0), 3))
-            if s is not None:
-                rec["cov"] = {
-                    "lines": len(s),
-                    "unique": sum(1 for k in s if hits[k] == 1),
-                    "same_as": [o for o in by_hash.get(hash(s), []) if o != t["id"] and sets[o] == s][:8],
-                    "inside": [o for o in members if o != t["id"] and len(sets[o]) > len(s)
-                               and s <= sets[o]][:5],
-                }
-            recs.append(rec)
+            first.setdefault(_base(t["id"]), t)
+        members = [b for b in bases if b in fsets]
+        rows, secs_total = [], 0.0
+        for b in bases:
+            t, cs = first[b], case_ids[b]
+            sec = round(sum(secs.get(c, 0.0) for c in cs), 3)
+            secs_total += sec
+            row = {"id": b, "line": t["line"]}
+            if len(cs) > 1:
+                row["cases"] = len(cs)
+                row["params"] = [_short(c[len(b):]) for c in cs[:4]]
+            for k in ("tiers", "refs"):
+                if t.get(k):
+                    row[k] = t[k]
+            if sec:
+                row["seconds"] = sec
+            fs = fsets.get(b)
+            if fs is not None:
+                cov = {"lines": len(fs), "unique": sum(1 for k in fs if fhits[k] == 1)}
+                if len(cs) > 1:
+                    cov["footprints"] = len({sets[c] for c in cs if c in sets})
+                same = [o for o in by_hash.get(hash(fs), []) if o != b and fsets[o] == fs][:6]
+                inside = [o for o in members if o != b and len(fsets[o]) > len(fs)
+                          and fs <= fsets[o]][:4]
+                if same:
+                    cov["same_as"] = same
+                if inside:
+                    cov["inside"] = inside
+                row["cov"] = cov
+            rows.append(row)
         targets = defaultdict(int)
-        for t in members:
-            for k in sets[t]:
+        for b in members:
+            for k in fsets[b]:
                 targets[file_names.get(str(k // 100000), "?")] += 1
         top = [f for f, _ in sorted(targets.items(), key=lambda kv: -kv[1])[:8]]
         files = sorted({t["file"] for t in tests})
-        (out_dir / f"{cid}.json").write_text(json.dumps(
-            {"cluster": cid, "families": [n for n, _ in group], "files": files,
-             "targets": top, "tests": recs}, indent=1))
+        head = {"cluster": cid, "families": [n for n, _ in group], "files": files,
+                "targets": top, "functions": len(rows), "cases": len(tests)}
+        # one row a line: small, and readable a page at a time
+        body = ",\n".join(json.dumps(r, separators=(",", ":")) for r in rows)
+        (out_dir / f"{cid}.json").write_text(
+            json.dumps(head, separators=(",", ":"))[:-1] + ',"tests":[\n' + body + "\n]}\n")
+        (out_dir / f"{cid}.cases.json").write_text(json.dumps({b: case_ids[b] for b in bases}))
         index.append({"id": cid, "families": [n for n, _ in group], "files": files,
-                      "tests": len(tests), "seconds": round(sum(r["seconds"] for r in recs), 1)})
+                      "tests": len(tests), "functions": len(rows), "seconds": round(secs_total, 1)})
     (d / "clusters.json").write_text(json.dumps(index, indent=1))
     print(f"{len(inv)} tests -> {len(index)} clusters of about {size} -> {d / 'clusters.json'}")
 
@@ -309,7 +362,7 @@ def cmd_clusters(d: Path, size: int) -> None:
 def _known(d: Path) -> dict[str, str]:
     """test id -> cluster id."""
     out = {}
-    for p in sorted((d / "clusters").glob("c*.json")):
+    for p in sorted((d / "clusters").glob("c??.json")):
         c = json.loads(p.read_text())
         for t in c["tests"]:
             out[t["id"]] = c["cluster"]
@@ -366,7 +419,7 @@ def cmd_validate(d: Path, file: Path) -> int:
             if p.get("action") in {"merge", "parametrize"} and not p.get("into"):
                 errs.append(f"{pid}: a {p['action']} says what it becomes (into)")
             if not isinstance(p.get("after"), int) or p["after"] < 0:
-                errs.append(f"{pid}: after (tests left once applied) must be an integer >= 0")
+                errs.append(f"{pid}: after (test cases left once applied) must be an integer >= 0")
             for k in ("rationale", "assurance_kept", "risk"):
                 if not p.get(k):
                     errs.append(f"{pid}: {k} is empty")
@@ -384,10 +437,11 @@ def cmd_validate(d: Path, file: Path) -> int:
 def cmd_plan(d: Path) -> None:
     index = _load(d, "clusters.json")
     total_before = sum(c["tests"] for c in index)
-    secs_by_test = {}
-    for p in (d / "clusters").glob("c*.json"):
+    secs_by_test, cases = {}, {}
+    for p in (d / "clusters").glob("c??.json"):
         for t in json.loads(p.read_text())["tests"]:
             secs_by_test[t["id"]] = t.get("seconds", 0.0)
+            cases[t["id"]] = t.get("cases", 1)
     plan = {"clusters": {}, "weak": [], "cross_cluster": [], "missing": []}
     removed = saved = 0.0
     for c in index:
@@ -413,10 +467,11 @@ def cmd_plan(d: Path) -> None:
             entry = dict(p, verdicts=vs)
             (approved if ok else rejected).append(entry)
             if ok and p["action"] in REDUCING:
-                removed += len(p["tests"]) - p["after"]
+                n = sum(cases.get(t, 1) for t in p["tests"])     # a function counts its cases
+                removed += n - p["after"]
                 # a demoted test still runs, just not in the merge gate
                 share = 1.0 if p["action"] in {"delete", "demote"} else \
-                    (1 - p["after"] / max(1, len(p["tests"])))
+                    (1 - p["after"] / max(1, n))
                 saved += share * sum(secs_by_test.get(t, 0.0) for t in p["tests"])
         plan["clusters"][cid] = {"approved": approved, "rejected": rejected,
                                  "reviewed": props.get("tests_reviewed")}
@@ -439,6 +494,7 @@ def cmd_plan(d: Path) -> None:
 # --------------------------------------------------------------------------- check
 
 def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = False) -> int:
+    _need_cov()
     diff = subprocess.run(["git", "diff", "--name-only", base, "--", "hyperspace/"],
                           cwd=ROOT, capture_output=True, text=True, check=False)
     if diff.returncode != 0:
@@ -451,8 +507,9 @@ def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = 
     base_fp = json.loads((d / "footprints.json").read_text())
     names = base_fp.pop("__files__")
     before = set()
-    for t in cluster["tests"]:
-        before.update(base_fp.get(t["id"], []))
+    for ids in json.loads((d / "clusters" / f"{cid}.cases.json").read_text()).values():
+        for t in ids:
+            before.update(base_fp.get(t, []))
     files = [f for f in cluster["files"] if (ROOT / f).exists()] + extra
     scratch = d / "check" / cid
     scratch.mkdir(parents=True, exist_ok=True)
@@ -461,6 +518,9 @@ def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = 
         cov.unlink()
     rc = _pytest(["--all", "-q", "-n", "2", "--cov=hyperspace", "--cov-context=test",
                   "--cov-report=", "--timeout=300", *files], env_extra={"COVERAGE_FILE": str(cov)})
+    if not cov.exists() or not cov.stat().st_size:
+        print(f"no coverage data (pytest exit {rc})")
+        return 2
     now = _footprints(cov)
     now_names = now.pop("__files__")
     # the file index is by sorted path, so map both through the path

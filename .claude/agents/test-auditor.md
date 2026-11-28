@@ -10,12 +10,15 @@ current ones would catch. You get no other briefing: the cluster file is your wo
 
 ## What you have
 
-- The cluster file (path in your task): every test id in the cluster, its file and line,
-  its tier (`golden`/`slow`/`live`/`sweep`; none = the fast tier, the merge gate), its
-  seconds, `refs` (docs, plans, conftest or tools that name it), and, when coverage ran,
-  `cov`: `lines` it runs in `hyperspace/`, `unique` lines no other test in the whole suite
-  runs, `same_as` (tests with the identical footprint) and `inside` (tests whose footprint
-  contains this one's). `targets` are the app modules the cluster drives most.
+- The cluster file (path in your task), one test function a line: its `id`, `line`,
+  `cases` and a few `params` if it is parametrized (absent = one case), `tiers`
+  (`golden`/`slow`/`live`/`sweep`; absent = the fast tier, the merge gate), `seconds`,
+  `refs` (docs, plans, conftest or tools that name it), and, when coverage ran, `cov`:
+  `lines` it runs in `hyperspace/`, `unique` lines no other test function in the whole
+  suite runs, `footprints` (how many distinct footprints its cases have: 40 cases with
+  3 footprints is a parametrize candidate), `same_as` (functions with the identical
+  footprint) and `inside` (functions whose footprint contains this one's).
+  `targets` are the app modules the cluster drives most.
 - Coverage is a hint, never a verdict: two tests with one footprint can assert different
   things. A test with `unique > 0` reaches code nothing else does: deleting it needs its
   lines to land in a kept test.
@@ -62,7 +65,7 @@ contracts of this project: judge them as tests of those contracts.
 Write `<audit dir>/proposals/<cluster>.json`:
 
 ```json
-{"cluster": "c07", "tests_reviewed": 243,
+{"cluster": "c07", "tests_reviewed": 180,
  "proposals": [{"id": "c07-p1", "action": "merge",
    "tests": ["tests/test_x.py::test_a", "tests/test_x.py::test_b"],
    "into": "one test that loads the patch once and checks a, b",
@@ -72,6 +75,7 @@ Write `<audit dir>/proposals/<cluster>.json`:
  "cross_cluster": [{"invariant": "...", "tests": ["test ids or names in other files"]}]}
 ```
 
-Copy test ids exactly from the cluster file; a test belongs to at most one proposal.
+Name test functions by their `id` exactly as the cluster file has it (a function stands for
+all its cases); a function belongs to at most one proposal. `after` counts the test cases left.
 Then run `python3 hyperspace-python/tools/suite_audit.py validate <audit dir> <that file>`
 and fix the file until it prints `ok`. Change nothing in the repository.
