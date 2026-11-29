@@ -190,12 +190,19 @@ def cmd_coverage(d: Path, rest: list[str]) -> None:
     cov = d / ".coverage"
     rc = _pytest(["--all", "-q", "-n", workers, "--cov=hyperspace", "--cov-context=test",
                   "--cov-report=", f"--junitxml={d / 'junit.xml'}", "--timeout=300", *rest],
-                 env_extra={"COVERAGE_FILE": str(cov)})
+                 env_extra=_cov_env(cov))
     if not cov.exists():
         sys.exit(f"no coverage data (pytest exit {rc})")
     footprints = _footprints(cov, phases=("run",))
     (d / "footprints.json").write_text(json.dumps(footprints))
     print(f"pytest exit {rc}; footprints for {len(footprints)} tests -> {d / 'footprints.json'}")
+
+
+def _cov_env(cov: Path) -> dict[str, str]:
+    """The ctrace core: sys.monitoring, the default on 3.12+, stops reporting a line
+    once it has run, so each line lands in the first test context that ran it and a
+    per-test footprint is missing most of what the test ran."""
+    return {"COVERAGE_FILE": str(cov), "COVERAGE_CORE": "ctrace"}
 
 
 def _need_cov() -> None:
@@ -517,7 +524,7 @@ def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = 
     if cov.exists():
         cov.unlink()
     rc = _pytest(["--all", "-q", "-n", "2", "--cov=hyperspace", "--cov-context=test",
-                  "--cov-report=", "--timeout=300", *files], env_extra={"COVERAGE_FILE": str(cov)})
+                  "--cov-report=", "--timeout=300", *files], env_extra=_cov_env(cov))
     if not cov.exists() or not cov.stat().st_size:
         print(f"no coverage data (pytest exit {rc})")
         return 2
