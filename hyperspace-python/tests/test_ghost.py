@@ -17,6 +17,7 @@ import moderngl
 import numpy as np
 import pytest
 from fake_hands import hand
+from support.ghost import H, W, both, hand_mask, tracker
 
 from hyperspace import ghost as G
 from hyperspace.fx import FxState
@@ -25,18 +26,7 @@ from hyperspace.params import SHARED_META_GROUPS, part_of
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
 
-W, H = 480, 320
 VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
-
-
-def both(left="open", right="fist") -> dict:
-    return {"left": skeleton(hand("left", left, (-90.0, 210.0, 0.0))),
-            "right": skeleton(hand("right", right, (90.0, 200.0, 10.0)))}
-
-
-def tracker(skel=None, mode="desktop") -> NS:
-    """What the Ghost reads of a HandsIO: the skeletons present, the mode."""
-    return NS(skeleton=both() if skel is None else skel, cfg={"mode": mode})
 
 
 # ---------------------------------------------------------------- no GL
@@ -488,26 +478,6 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     out = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(H, W, 4)[::-1].copy()
     fbo.release()
     return out, r
-
-
-def hand_mask(ctx, src, solid: bool = False) -> np.ndarray:
-    """Where the hands cover the frame: the ghost alone over black.
-    `solid`: only where they cover it fully (the hands' own alpha 1)."""
-    r = Renderer(ctx)
-    gh = r.ghost
-    gh.state.on, gh.state.alpha, gh.source = True, 1.0, src
-    fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
-    fbo.use()
-    ctx.viewport = (0, 0, W, H)
-    ctx.clear(0.0, 0.0, 0.0, 1.0)
-    for k in range(4):
-        gh.draw(fbo, (0, 0, W, H), k / 30)
-    rgb = np.frombuffer(fbo.read(components=3), dtype=np.uint8).reshape(H, W, 3)[::-1]
-    fbo.release()
-    if solid:
-        a = np.frombuffer(gh._tex.read(), dtype=np.uint8).reshape(H, W, 4)[::-1, :, 3]
-        return a == 255
-    return rgb.max(axis=2) > 0
 
 
 def test_on_draws_both_hands_and_off_is_the_old_frame_exactly(ctx):

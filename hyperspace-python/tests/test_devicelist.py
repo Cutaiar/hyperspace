@@ -16,6 +16,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from support.devicelist import EDGE, LISTED, XBOX, on_disk, roles, toml
 
 import hyperspace
 from hyperspace import app, config, devicelist, devices
@@ -40,7 +41,7 @@ LIST = [{"role": "pad", "kind": "gamepad", "controller": "any"},
         {"role": "apc40", "kind": "midi", "port": "APC40"},
         {"role": "p2", "kind": "gamepad", "controller": "edge", "light": "#ff0000"}]
 LAUNCH = midi_entry("Launch Control XL")
-XBOX, EDGE = pad_entry(models.MODELS["xbox"]), pad_entry(models.MODELS["edge"])
+
 
 
 class Clock:
@@ -75,41 +76,12 @@ def opened(cfg, home) -> DeviceList:
     return store
 
 
-def on_disk(root) -> list[dict]:
-    doc = json.loads((root / FILE).read_text())
-    assert doc["schema"] == SCHEMA
-    return doc["devices"]
-
-
-def roles(raw) -> list[str]:
-    return [e["role"] for e in raw]
-
-
 def lands(root, raw) -> None:
     """Drive puts a list in the folder, from the other Mac."""
     (root / FILE).write_text(json.dumps({"schema": SCHEMA, "devices": raw}))
 
 
-def toml(home, text) -> dict:
-    p = home / "config.toml"
-    p.write_text(text)
-    return config.load(p)
 
-
-LISTED = """
-[library]
-path = "{root}"
-
-[[devices]]
-role = "pad"
-kind = "gamepad"
-
-[[devices]]
-role = "launch"
-kind = "midi"
-profile = "generic"
-port = "Launch Control"
-"""
 
 
 # ---------------------------------------------------------------- the seed

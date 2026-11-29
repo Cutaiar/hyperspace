@@ -16,6 +16,7 @@ import math
 
 import numpy as np
 import pytest
+from support.mandel import _drawn, _wired
 
 from hyperspace import mandel as M
 from hyperspace.fx import FxChain, FxState, SpecError, parse
@@ -668,39 +669,6 @@ def test_it_says_it_is_a_generator_and_an_ordinary_effect_does_not():
     assert M.GENERATOR is True
     assert fx.HOOKS[FxState().specs["mandel"].hook] is M
     assert not FxState().specs["acid"].hook
-
-
-def _wired(ctx, pairs, values, flip=False):
-    from test_graph_faces import _fbo
-
-    from hyperspace import graph as G
-    from hyperspace.outputs import Switches, View
-    from hyperspace.render import Renderer
-    from hyperspace.view import ViewState
-    from tools.migration.graphmigrate import wired_wiring
-
-    r = Renderer(ctx)
-    r.ghost.state.on = False
-    for name, v in values.items():
-        r.fx.state.values[name].update(v)
-    # a wired frame, as every saved patch is now: no migration adds a wire
-    # (without the marker the old frame's migration
-    # fed `scene` in, and the test never met the unwired case)
-    spec = G.read_graph({"frame": "wired", "nodes": [],
-                         "wires": [{"from": a, "to": b} for a, b in pairs]},
-                        effects=set(r.fx.state.specs))
-    assert not spec.notes, spec.notes
-    r.wiring = wired_wiring(spec.wiring())
-    views = [View(Switches(flip_x=flip), (96, 64), target=_fbo(ctx, 96, 64))]
-    return r, ViewState(lines=False, points=False, faces=False), views
-
-
-def _drawn(ctx, r, s, views):
-    from test_graph_faces import _px
-
-    r.draw_outputs(s, 96, 64, 1.0, views, t_now=1.0)
-    assert ctx.error == "GL_NO_ERROR"
-    return _px(views[0].target)[..., :3].astype(float)
 
 
 def test_with_nothing_wired_in_it_draws_the_whole_frame(ctx):

@@ -32,10 +32,11 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.deck import _feed  # noqa: F401
 from test_app_boundary import ORDER, _host
 from test_undo import DT, boot
 
-from hyperspace import app, hands, tempo, undo
+from hyperspace import app, tempo, undo
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.bands import CEIL
@@ -82,22 +83,6 @@ def _state(r) -> dict:
     }
 
 
-def _feed(src: Sources, t: float) -> None:
-    """One frame of what the rig's sources say, into `src`: the hands'
-    lanes (named, as the adapter publishes them) and the pad's axes, each
-    a slow wave of its own; the analyzer's lanes are the chain's."""
-    from hyperspace import gamepad
-    from hyperspace.hands.core import Layout
-
-    if "hand" not in src.names:
-        lay = Layout(hands.HandSettings.from_config({}).axes)
-        src.labels["hand"], src.gates["hand"] = lay.names, lay.gates
-        src.names["hand"] = lay.index
-        gamepad.publish(src)
-    n = len(src.names["hand"])
-    src.feed("hand", 0.5 + 0.45 * np.sin(t * (1.0 + 0.13 * np.arange(n))))
-    k = len(gamepad.LANES)
-    src.feed("axis", 0.5 + 0.4 * np.cos(t * (0.7 + 0.11 * np.arange(k))))
 
 
 def _values(reg) -> dict:

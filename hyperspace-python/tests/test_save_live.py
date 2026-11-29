@@ -12,27 +12,15 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
+from support.save_live import _driver, _graph  # noqa: F401
 from test_ui_pane import _st
 from test_ui_shell import build_rig
-from ui_driver import Driver
 
-from hyperspace import playlist, ui_loadable, ui_players, ui_playlist
+from hyperspace import playlist, ui_loadable, ui_playlist
 from hyperspace.library import LOADABLE
 from hyperspace.playlist import Entry, Playing, Playlist
-from hyperspace.ui import PAGE_KEYS
 
 FOLDER = "4-install-nov/distort"
-
-
-def _driver(r, monkeypatch, size=(1280, 900)) -> Driver:
-    def step() -> None:
-        imgui.get_io().display_size = imgui.ImVec2(*size)
-        imgui.new_frame()
-        r.panel.draw(1 / 60, 60.0)
-        imgui.end_frame()
-    d = Driver(step=step)
-    d.record(monkeypatch.setattr)
-    return d
 
 
 def _stand_in_meta(r):
@@ -40,14 +28,6 @@ def _stand_in_meta(r):
     one, two = NS(name="deck 1"), NS(name="deck 2")
     return NS(decks=(one, two), panel=one, on_air=one, timed=None,
               words=lambda deck: f"{deck.name} · on air", playing=None)
-
-
-def _graph(r, monkeypatch, **kw) -> Driver:
-    if getattr(r.panel, "meta", None) is not None:      # (the stand-in is the deck row's alone)
-        monkeypatch.setattr(ui_players, "_meta", lambda _panel: None)
-    r.panel.desk = False
-    r.panel.page = PAGE_KEYS.index("graph")
-    return _driver(r, monkeypatch, **kw)
 
 
 # ------------------------------------------------------------------ save as

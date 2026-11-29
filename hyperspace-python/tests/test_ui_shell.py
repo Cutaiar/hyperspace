@@ -6,237 +6,40 @@ mouse, so each test drives the same library calls the strip's buttons
 make and checks that every state the strip can be in draws.
 """
 
+# ruff: noqa: F811  (the `rig` fixture is imported, then taken as an argument)
 import re
-from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
-from imgui_bundle import imgui, implot
+from imgui_bundle import imgui
+from support.ui_shell import (  # noqa: F401
+    CONTROL_SIZE,
+    NARROW_CONTROL,
+    FakeLeap,
+    _click,
+    _control,
+    _drawn,
+    _learn_over,
+    _mouse,
+    _output_page,
+    build_rig,
+    frame,
+    graph_menus,
+    head_menu,
+    page_frame,
+    rig,
+)
 
-from hyperspace import grip as grips
-from hyperspace import hands, lfo, routing, tempo, ui, ui_loadable, ui_routing
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
-from hyperspace.app import CONTROL_SIZE, LOOP_KEYS
-
-# the narrowest control window that opens the panel at ui.PANEL_W (the
-# default before the 4:3 split): the small desk, glyphs only, beside it
-NARROW_CONTROL = (960, 900)
-from hyperspace import ui_fx, ui_kit
-from hyperspace.control import Control
-from hyperspace.library import Library
-from hyperspace.loadable import LoadedPatch
+from hyperspace import ui, ui_kit, ui_loadable, ui_routing
+from hyperspace.app import LOOP_KEYS
 from hyperspace.outputs import Slot
-from hyperspace.overlay import Output, register_switches
-from hyperspace.params import PLANES, Kind, build_registry
+from hyperspace.params import PLANES, Kind
 from hyperspace.routing import Binding, Bindings, Owned, Router, keymap, padmap
 from hyperspace.ui import (
     CHEATSHEET,
     PAGE_KEYS,
-    PageHistory,
     Panel,
-    apply_style,
-    load_fonts,
-    panel_w,
 )
-from hyperspace.view import ViewState
-
-
-class FakeLeap:
-    """A tracker that sees no hands: enough for the HANDS page to draw every
-    part of itself (status, switches, box, axes, editor)."""
-
-    status = "tracking"
-    on = True
-
-    def latest(self):
-        return 0, 0.0, {}
-
-    def close(self):
-        pass
-
-
-@contextmanager
-def build_rig(tmp_path, renderer=None):
-    """The panel with everything app.py gives it, on a headless imgui
-    context. With a `renderer` the registry's `fx.*` are its
-    own states and the panel draws over it, as in the app."""
-    ctx = imgui.create_context()
-    pctx = implot.create_context()      # the band editor plots (ui_bands.py)
-    io = imgui.get_io()
-    io.display_size = imgui.ImVec2(820, 820)
-    io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
-    apply_style()
-    load_fonts()
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
-    view = ViewState()
-    lib = Library(tmp_path, period=0.0)
-    live = {} if renderer is None else {"fx": renderer.fx.state}
-    reg = build_registry(view, control, audio, lib.install, **live)
-    lib.on_layout("band", control.apply_layout)
-    # the rig has everything app.py gives the panel, so every page is
-    # measured full: a hands setup over a tracker that sees no hands, an
-    # Output, the factory table in a Router, the clock and the LFOs
-    settings = hands.HandSettings.from_config({})
-    hands.register(reg, settings)
-    grips.register(reg, grips.GripState())  # the HANDS page's grip section
-    hands_io = hands.HandsIO(settings, {"out": ""}, source=FakeLeap(), clock=lambda: 0.0)
-    clock, lfos = tempo.Clock(now=lambda: 0.0), lfo.LFOs()   # the LFO page (ui_lfo.py)
-    tempo.register(reg, clock)
-    lfo.register(reg, lfos, clock)
-    output = Output(None, None)
-    output.register(reg)
-    # four render outputs, the most the config allows: the
-    # OUTPUT page measured full, each with its switches and its own dim
-    slots = [Slot(k + 1, name=nm, win=f"w{k + 1}")
-             for k, nm in enumerate(("glass", "projector", "wall", "floor"))]
-    slots[0].size = (1920, 1080)
-    register_switches(reg, slots)
-    # the table before attach, as app.main reads it: the desk's meta controller
-    # param (`desk.slew`) is the table's and exists when the show lands
-    table = Bindings.factory(path=tmp_path / "bindings.json")
-    routing.register_desk(reg, table)
-    lib.attach(reg)
-    panel = Panel(control, audio, view, renderer=renderer, bank=lib.install, registry=reg,
-                  library=lib)
-    # the launch defaults (GRAPH, no desk) asserted once, by
-    # test_the_panel_opens_on_graph_filling_the_window; the rig keeps the
-    # desk up and the VIEW page first, as these tests were measured
-    panel.desk, panel.page = True, PAGE_KEYS.index("view")
-    # the canvas at its start zoom and corner, as the canvas tests were measured;
-    # the fit on open and on a load has its own (tests/test_graph_fit.py)
-    panel.graph_fit = False
-    panel.history = PageHistory(panel.page)
-    panel.clock, panel.lfos = clock, lfos
-    panel.hands, panel.hand_settings = hands_io, settings
-    panel.output = output
-    panel.outputs = slots
-    router = Router(reg, table)
-    router.table.set_routes(routing.legacy6_routes())   # a house preset's performer rows
-    loaded_patch = LoadedPatch(lib, reg, router)  # the bank and the preset strip, as app.py builds them
-    # nothing landed is the empty frame (every output black); the
-    # app always lands its startup loadable patch — here today's frame, as one would
-    from hyperspace import graph as G
-    from tools.migration import graphmigrate as M
-    today = G.read_graph(M.wired_of(G.Wiring()))
-    loaded_patch.graph.land(today, today.to_json())
-    panel.router = router
-    r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
-                        slots=slots)
-    try:
-        yield r
-    finally:
-        panel.close()                   # the GRAPH page's node editor context, if drawn
-        implot.destroy_context(pctx)
-        imgui.destroy_context(ctx)
-
-
-@pytest.fixture()
-def rig(tmp_path):
-    with build_rig(tmp_path) as r:
-        yield r
-
-
-def frame(panel, page=None):
-    if page is not None:
-        panel.reg["ui.page"].set(PAGE_KEYS.index(page))
-        panel.__dict__.pop("_body_frames", None)    # the real route again (`_mouse`)
-    imgui.new_frame()
-    panel.draw(1 / 60, 60.0)
-    imgui.end_frame()
-
-
-def head_menu(panel, key="graph.canvas"):
-    """One of GRAPH's head menus ("graph.canvas", "graph.areas"),
-    opened as a click on its chip opens it: one frame with the chip pressed."""
-    real = ui.chip, ui.lit_chip
-
-    def pressed(fn):
-        return lambda label, *a, **k: fn(label, *a, **k) or label.endswith("##" + key)
-    ui.chip, ui.lit_chip = map(pressed, real)
-    try:
-        frame(panel, "graph")
-    finally:
-        ui.chip, ui.lit_chip = real
-
-
-class _Menus(list):
-    """What `graph_menus` hands back: the labels of every row that opened,
-    and `pick`, the prefix of the row to click — settable, so one test can
-    arm another click part way through (`.clear()` and a new `.pick`)."""
-
-    pick: str | None = None
-
-
-def graph_menus(monkeypatch, pick=None, once=True):
-    """Stand in for the graph's menu drawing, and report what opened.
-
-    GRAPH's right-click menus are DESCRIBED and then drawn by one of two
-    renderers (`hyperspace/ui_menu.py`), so a test no longer learns what a
-    menu holds by intercepting `imgui.menu_item_simple` — it reads the rows.
-    This patches `ui_graph._popup`, which is where a menu is built, and:
-
-      * records every row's label, in order, in the list it returns;
-      * clicks the first row whose label starts with `pick` — once, unless
-        `once` is off, because `_popup` runs on every frame the menu is up
-        and a click that repeats every frame is not a click.
-
-    Only a menu ImGui actually has open is built, exactly as `_popup`
-    itself does it, so a test still has to perform the right-click.
-    """
-    from hyperspace import ui_graph, ui_menu
-    seen = _Menus()
-    seen.pick = pick
-
-    def popup(panel, key, build, at=None):
-        # begun and ended as the imgui renderer does, so ImGui's popup
-        # lifecycle is the real one: a pick CLOSES the panel, which is what
-        # the gesture tests then assert about Escape and the canvas.
-        if not imgui.begin_popup(key):
-            return None
-        m = ui_menu.Menu(key)
-        build(m)
-        seen.extend(m.labels())
-        row = m.starting(seen.pick) if seen.pick is not None else None
-        if row is not None:
-            if once:
-                seen.pick = None
-            m.pick(row.id)
-            imgui.close_current_popup()
-        imgui.end_popup()
-        return row.id if row is not None else None
-
-    monkeypatch.setattr(ui_graph, "_popup", popup)
-    return seen
-
-
-def page_frame(panel, page=None):
-    """One frame of a section's body alone, in a window the size the page
-    was: a body's own layout and widgets are tested so. The real route — GRAPH, the pane, `ui.page`
-    focusing a section — is `frame` (tests/test_ui_pane.py)."""
-    panel._body_frames = True           # `_mouse`'s frames are these from now on
-    if page is not None:
-        panel.reg["ui.page"].set(PAGE_KEYS.index(page))
-    key = PAGE_KEYS[panel.page]
-    io = imgui.get_io()
-    size = (io.display_size.x, io.display_size.y)
-    imgui.new_frame()
-    panel._fine_frame()
-    panel.ghosts = 0
-    imgui.set_next_window_pos(imgui.ImVec2(12, 12))
-    imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1] - 24))
-    imgui.begin("CONTROLS")
-    if imgui.begin_child("##page", imgui.ImVec2(0, -imgui.get_frame_height_with_spacing())):
-        if key == "fx":
-            ui_fx.page(panel, 1 / 60)
-        else:
-            getattr(panel, f"_page_{key}")(1 / 60)
-    imgui.end_child()
-    imgui.end()
-    imgui.end_frame()
-
 
 # ---------------------------------------------------------------- pages
 
@@ -335,15 +138,6 @@ def test_system_page_shows_one_line_per_device(rig, monkeypatch):
     assert shown() == [("no devices — drag one from the player board's tray", False)]
 
 
-def _drawn(monkeypatch) -> list[str]:
-    """Every string the page code hands imgui's text calls, in order (every
-    ui module shares the one imgui module, so patching it once is enough)."""
-    drawn: list[str] = []
-    colored, disabled, wrapped = imgui.text_colored, imgui.text_disabled, imgui.text_wrapped
-    monkeypatch.setattr(imgui, "text_colored", lambda col, s: (drawn.append(s), colored(col, s)))
-    monkeypatch.setattr(imgui, "text_disabled", lambda s: (drawn.append(s), disabled(s)))
-    monkeypatch.setattr(imgui, "text_wrapped", lambda s: (drawn.append(s), wrapped(s)))
-    return drawn
 
 
 def test_a_render_error_and_the_dream_error_show_in_the_red_banner(rig, monkeypatch, tmp_path):
@@ -1310,11 +1104,6 @@ def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
     return lines, items
 
 
-def _learn_over(rig):
-    from hyperspace.learn import Learn
-
-    rig.panel.learn = Learn(rig.reg, rig.router.table, lane=rig.router.lane)
-    return rig.panel.learn
 
 
 def test_the_menu_lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
@@ -1530,27 +1319,10 @@ def test_the_footer_says_what_a_learn_waits_for_and_what_it_did(rig, monkeypatch
 
 # ------------------------------------------- where the menu opens
 
-def _mouse(panel, x, y, button=None, down=False):
-    """One frame with the mouse at (x, y), a button going down or up."""
-    io = imgui.get_io()
-    io.add_mouse_pos_event(x, y)
-    if button is not None:
-        io.add_mouse_button_event(button, down)
-    _again(panel)
 
 
-def _again(panel):
-    """One more frame the way the test has been drawing: the real route, or
-    the section's body alone since a `page_frame`."""
-    (page_frame if panel.__dict__.get("_body_frames") else frame)(panel)
 
 
-def _click(panel, rect, button=0):
-    x, y = (rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2
-    _mouse(panel, x, y)
-    _mouse(panel, x, y, button, True)
-    _mouse(panel, x, y, button, False)
-    _again(panel)
 
 
 def _popups(monkeypatch) -> tuple[list[str], list[str]]:
@@ -1667,10 +1439,6 @@ def test_every_meter_has_the_band_select_menu(rig, monkeypatch):
 
 # ------------------------------------------- click a control, then a param
 
-def _control(glyph: str):
-    from hyperspace import apc40
-
-    return next(c for c in apc40.LAYOUT if c.glyph == glyph)
 
 
 def _depths(monkeypatch) -> dict[str, tuple[int, bool]]:
@@ -2013,51 +1781,6 @@ def test_the_ghost_style_is_on_the_hands_page_while_the_ghost_is_on(rig, monkeyp
 
 # ---- the OUTPUT page's blocks and the footer ----
 
-def _output_page(rig, monkeypatch, page="output", body=False) -> tuple[list[str], list[tuple]]:
-    """Every text and checkbox label the section (and GRAPH and the footer,
-    but with `body`) draws, and each closed combo's words ("shows:"
-    is a picture combo), and each item's right edge against its
-    window's, at the control size."""
-    import hyperspace.ui as ui_mod
-
-    drawn: list[str] = []
-    edges: list[tuple] = []
-    imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-
-    def rec(s):
-        drawn.append(s)
-        edges.append((s, imgui.get_item_rect_max().x,
-                      imgui.get_window_pos().x + imgui.get_window_width()))
-
-    real = {n: getattr(imgui, n) for n in ("text", "text_colored", "text_disabled", "checkbox",
-                                           "begin_combo")}
-    with monkeypatch.context() as m:
-        m.setattr(ui_mod.imgui, "begin_combo",
-                  lambda label, preview, *a: (real["begin_combo"](label, preview, *a),
-                                              rec(preview))[0])
-        m.setattr(ui_mod.imgui, "text", lambda s: (real["text"](s), rec(s))[0])
-        m.setattr(ui_mod.imgui, "text_colored",
-                  lambda c, s: (real["text_colored"](c, s), rec(s))[0])
-        m.setattr(ui_mod.imgui, "text_disabled", lambda s: (real["text_disabled"](s), rec(s))[0])
-        m.setattr(ui_mod.imgui, "checkbox",
-                  lambda label, v: (real["checkbox"](label, v), rec(label.split("##")[0]))[0])
-        # on the kit a check with no param is an invisible_button with the
-        # check's own label (ui_fields.check): its words are the label's too
-        real_ib = imgui.invisible_button
-
-        def ib(label, *a, **k):
-            out = real_ib(label, *a, **k)
-            words = label.split("##")[0]
-            if words and label.startswith(words + "##") and ui_mod.ui_kit.ready() \
-                    and label.split("##", 1)[1].startswith(("through.", "display.")):
-                rec(words)
-            return out
-        m.setattr(ui_mod.imgui, "invisible_button", ib)
-        for _ in range(3):
-            drawn.clear()
-            edges.clear()
-            (page_frame if body else frame)(rig.panel, page)
-    return drawn, list(edges)
 
 
 def test_the_output_body_with_four_outputs_and_overlays_rows_stays_inside(rig, monkeypatch):

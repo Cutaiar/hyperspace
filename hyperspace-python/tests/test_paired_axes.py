@@ -1,3 +1,4 @@
+# ruff: noqa: F811 — the fixture is imported from tests/support
 """Two discrete controls of a pad as one polarised axis, through the
 real `Router.pad` with a scripted real `gamepad.Pad`."""
 
@@ -5,28 +6,22 @@ import json
 from types import SimpleNamespace as NS
 
 import pytest
+from support.paired_axes import AT_REST, ScriptedPad, clear_pad_rows, press, rig  # noqa: F401
 
 import hyperspace.gamepad as gp
 from hyperspace import devices, graphview, routing_sources, ui_pad, ui_pad_views
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
-from hyperspace.control import Control
 from hyperspace.learn import (
     BARE_WANTS,
     KEEP_BOTH,
     PAIR_SPRING_WANT,
     PAIR_WANT,
     TAKE_OVER,
-    Learn,
     row_for,
     settle_pair,
 )
-from hyperspace.library import Library
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.pads import models
 from hyperspace.pads.models import MODELS
-from hyperspace.params import build_registry
-from hyperspace.render import ViewState
 from hyperspace.routing import (
     SCHEMA,
     Binding,
@@ -38,43 +33,6 @@ from hyperspace.routing import (
 )
 
 UP, DOWN, LEFT, RIGHT = gp.HAT_UP, gp.HAT_DOWN, gp.HAT_LEFT, gp.HAT_RIGHT
-AT_REST = [0.0, 0.0, 0.0, 0.0, -1.0, -1.0]
-
-
-class ScriptedPad(gp.Pad):
-    """A real Pad whose frames are scripted."""
-
-    def __init__(self):
-        super().__init__()
-        self.source = "usb"
-
-    def frame(self, held=(), hat=0) -> None:
-        self.prev_buttons, self.prev_hat = self.buttons, self.hat
-        self.buttons = [1 if i in held else 0 for i in range(gp.N_BUTTONS)]
-        self.hat = hat
-        self.axes = list(AT_REST)
-
-    def lose(self) -> None:
-        self.source = None
-        self.buttons, self.prev_buttons, self.hat, self.prev_hat = [], [], 0, 0
-
-
-@pytest.fixture()
-def rig(tmp_path):
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    lib = Library(tmp_path)
-    reg = build_registry(ViewState(), control, NS(chain=chain), lib.install)
-    path = tmp_path / "bindings.json"
-    table = Bindings.load(path, legacy_midi=None)
-    router = Router(reg, table)
-    return NS(reg=reg, table=table, router=router, path=path,
-              learn=Learn(reg, table, lane=router.lane))
-
-
-def clear_pad_rows(table) -> None:
-    for b in table.of("pad", "hat"):
-        table.remove(b)
 
 
 def lane(rig, source: str) -> float:
@@ -350,14 +308,6 @@ def test_an_older_build_reads_a_pair_route_as_dormant_and_keeps_it(rig):
 
 
 # ---- Learn ----
-
-def press(rig, pad, t, **frame) -> None:
-    pad.frame(**frame)
-    taken = gp.learn_from(pad, rig.learn)
-    rig.router.pad(pad, t, buttons=not taken)
-    pad.frame()
-    gp.learn_from(pad, rig.learn)
-    rig.router.pad(pad, t + 0.01)
 
 
 def test_learn_pair_lands_a_step_row_on_two_presses(rig):

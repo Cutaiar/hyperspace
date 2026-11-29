@@ -22,13 +22,13 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from support.graph_delay import _frame
 from test_graph_faces import (
     Still,
     _draw,
     _faces,
     _fbo,
     _media,
-    _px,
     _renderer,
     _rgba,
     section,
@@ -84,12 +84,6 @@ def test_the_delay_nodes_say_what_they_are():
 
 def _views(ctx, size, n=2):
     return [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
-
-
-def _frame(ctx, r, s, vs, size, k):
-    r.draw_outputs(s, *size, 1.0, vs, t_now=2.0 + k / 60)
-    assert ctx.error == "GL_NO_ERROR"
-    return [_px(v.target) for v in vs]
 
 
 def _mid(px):

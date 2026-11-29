@@ -12,31 +12,21 @@ import json
 import math
 import re
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from conftest import OWNER_PAD, far_pads, old_shape_pads
+from support.routing import rig
 from test_analyzer import fixture_wavs, frames  # noqa: F401 — the fixture, re-exported
 
 from hyperspace import (
     apc40,
-    envelope,
-    hands,
     lfo,
     loadable,
     routing,
-    sequencer,
-    tempo,
 )
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer, legacy_layout
-from hyperspace.bands import BANDS, CEIL, default_params
-from hyperspace.control import Control
-from hyperspace.deck import Mix, register_xfade
-from hyperspace.library import Library
-from hyperspace.overlay import Output
-from hyperspace.params import DRIVE, ROT_RATE_MAX, build_registry
+from hyperspace.bands import BANDS, CEIL
+from hyperspace.params import DRIVE, ROT_RATE_MAX
 from hyperspace.routing import (
     MOD_OPS,
     SCHEMA,
@@ -47,7 +37,6 @@ from hyperspace.routing import (
     bindings_path,
     legacy_planedrive,
 )
-from hyperspace.view import ViewState
 
 GOLDEN = Path(__file__).parent / "golden" / "audio"
 
@@ -57,38 +46,6 @@ GOLDEN = Path(__file__).parent / "golden" / "audio"
 # bit for bit — and bit for bit once it is the float32 the GPU sees. An
 # angle integrates that error over the clip (≤ 1e-11 after 12 s).
 RTOL, ATOL_RATE, ATOL_ANG = 1e-12, 1e-13, 1e-11
-
-
-def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
-    """A registry over a legacy-layout analyzer; `full` adds the app-level
-    params (panel, audio transport, overlay, themes) the factory table names."""
-    chain = Analyzer(Analyser(sr), default_params(), layout=legacy_layout())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=True)
-    view = ViewState()
-    lib = Library(tmp_path) if full else None
-    project = lib.install if full else None
-    reg = build_registry(view, control, audio, project)
-    if full:
-        lib.attach(reg)
-    if full:
-        reg.toggle("ui.panel", "Panel", lambda: True, lambda v: None)
-        reg.toggle("ui.cheatsheet", "Sheet", lambda: True, lambda v: None)
-        reg.trigger("audio.restart", "Restart", lambda: None)
-        reg.trigger("audio.stop", "Stop", lambda: None)
-        reg.toggle("audio.play", "Play", lambda: False, lambda v: None)
-        Output(None, None).register(reg)
-        register_xfade(reg, Mix())
-        clock = tempo.Clock(now=lambda: 0.0)
-        tempo.register(reg, clock)
-        lfos = lfo.LFOs(seed=1)
-        lfo.register(reg, lfos, clock)
-        # the envelopes and the sequencer (seq-demo's ids)
-        envelope.register(reg, envelope.Envelopes(), clock)
-        sequencer.register(reg, sequencer.Sequencer(), clock)
-        hands.register(reg, hands.HandSettings.from_config({}))  # the global track knobs
-    return SimpleNamespace(reg=reg, view=view, control=control, audio=audio, chain=chain,
-                           lib=lib, lfos=lfos if full else None, clock=clock if full else None)
 
 
 def load_patch(r, router: Router, name: str) -> list[str]:

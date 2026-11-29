@@ -1,3 +1,4 @@
+# ruff: noqa: F811
 """The Ultraleap orbit: a clutch and `turn` rows onto the one camera.
 
 Tape-driven through the real route path: hand poses as a real tape file, played
@@ -14,8 +15,19 @@ from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
-from fake_hands import hand as fake_hand
-from test_hands import make_app, v3
+from support.hands_orbit import (  # noqa: F401
+    GRAB,
+    PITCH,
+    SETTLE_FRAMES,
+    YAW,
+    Run,
+    app,
+    closing,
+    fist,
+    orbit_rows,
+    write,
+)
+from test_hands import make_app
 from test_hands_room import FPS, lane, play, pose
 from test_undo import boot, settle
 
@@ -23,90 +35,22 @@ from hyperspace import learn, loadable, ui_routing, undo
 from hyperspace.deck import Deck
 from hyperspace.hands import core as hc
 from hyperspace.hands import room as R
-from hyperspace.hands import tape as T
 from hyperspace.routing import MOD_OPS, TURN_GRACE_S, TURN_OP, Binding, Owned, is_meta_row
 
-YAW, PITCH = "hand:right.room.yaw", "hand:right.room.pitch"
-GRAB = "hand:right.grab"
-SETTLE_FRAMES = round(hc.GRAB_HOLD_S * FPS) + 2      # a fist held long enough to close
 LONG_OPEN = round((TURN_GRACE_S + 0.1) * FPS)        # long enough to be another closure
-
-
-def fist(**kw):
-    return (pose(**kw), True)
 
 
 def opened(**kw):
     return (pose(**kw), False)
 
 
-def closing(**kw):
-    """A fist held until the debounce has closed the clutch, the palm still."""
-    return [fist(**kw)] * SETTLE_FRAMES
-
-
 def opening(**kw):
     return [opened(**kw)] * SETTLE_FRAMES
-
-
-def write(path, script, at=(40.0, 200.0, 0.0)):
-    """(palm pose, fist?) a frame at FPS, as a tape on disk; None: no hand."""
-    frames = []
-    for k, step in enumerate(script):
-        hands = {}
-        if step is not None:
-            (normal, direction), closed = step
-            h = fake_hand("right", "fist" if closed else "open", at)
-            h.palm.normal, h.palm.direction = v3(*normal), v3(*direction)
-            hands["right"] = {"features": hc.features(h), "confidence": 1.0,
-                              "skeleton": hc.skeleton(h)}
-        frames.append({"t": k / FPS, "hands": hands})
-    T.save({"schema": T.TAPE_SCHEMA, "mode": "desktop", "frames": frames}, path)
-    return path
-
-
-def orbit_rows(table, *rows):
-    for b in list(table.bindings):
-        if b.target in ("camera.yaw", "camera.pitch"):
-            table.remove(b)
-    for b in rows or (Binding(YAW, "camera.yaw", TURN_OP, when=GRAB),):
-        table.add(b)
-
-
-class Run:
-    """A script through the real path; `yaw[k]` the camera's base after frame
-    k, in degrees, and `value[k]` what it shows."""
-
-    def __init__(self, app, tmp_path, script, *, target="camera.yaw", steps=None, each=None,
-                 **kw):
-        p = app.reg[target]
-        self.yaw, self.value = [], []
-
-        def frame(io, k):
-            if steps is not None:
-                steps.tick(k / FPS)
-            app.router.modulate(dt=1 / FPS)
-            app.reg.apply()
-            self.yaw.append(math.degrees(p.base))
-            self.value.append(math.degrees(p.value))
-            if each is not None:
-                each(io, k)
-
-        self.run = play(write(tmp_path / "t.json", script), router=app.router, each=frame, **kw)
 
 
 def steps_of(seq):
     """Each frame's move, shortest way round."""
     return [R.wrap(b - a) for a, b in pairwise(seq)]
-
-
-@pytest.fixture()
-def app(tmp_path):
-    a = make_app(tmp_path)
-    orbit_rows(a.table)
-    a.reg["camera.yaw"].set(0.0)
-    a.reg["camera.pitch"].set(0.0)
-    return a
 
 
 # ------------------------------------------------------------ the clutch

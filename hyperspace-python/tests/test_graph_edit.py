@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 from imgui_bundle import imgui
+from support.graph_edit import _section, free_rig, wired_wires  # noqa: F401
 from test_graphview import FakeDevice
 from test_ui_shell import frame, graph_menus
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
@@ -725,47 +726,6 @@ def test_a_selection_delete_keeps_its_first_refusal_s_words(rig, monkeypatch):
 # is a picture through the effects into All outputs (the
 # scene's), and
 # each of its wires is an ordinary wire)
-
-def _section(*pairs, nodes=()):
-    return {"frame": "wired", "nodes": list(nodes),
-            "wires": [{"from": a, "to": b} for a, b in pairs]}
-
-
-def free_rig(tmp_path, *pairs, nodes=(), undo_rig=False):
-    """A headless rig over a scratch library with loadable patch "Free" loaded —
-    its graph section the wired frame of wires `pairs` and entries `nodes`
-    (a `/6` file) — the section attached to a stub renderer, and an Edit on
-    it whose undo steps are counted (`undo_rig`: test_undo's boot, its Undo
-    real)."""
-    from test_graph_json import Stub
-    from test_loadable import boot, put
-
-    from hyperspace import undo
-    from hyperspace.library import LOADABLE
-    if undo_rig:
-        from test_undo import boot as undo_boot
-        from test_undo import settle
-        rig = undo_boot(tmp_path / "home")
-        settle(rig)
-    else:
-        rig = boot(tmp_path)
-    put(rig.home, "Free", schema="hyperspace.preset/7", graph=_section(*pairs, nodes=nodes))
-    rig.lib.load(LOADABLE, "Free")
-    assert not [n for n in rig.loaded_patch.notes if n.startswith("graph")], rig.loaded_patch.notes
-    stub = Stub()
-    rig.loaded_patch.graph.attach(stub)
-    pushed: list[str] = []
-    if undo_rig:
-        settle(rig)
-        rig.undo.clear()
-
-        def push(label):
-            pushed.append(label)
-            undo.push(label, load=True)
-    else:
-        push = pushed.append
-    return rig, graphview.Edit(graph=rig.loaded_patch.graph, push=push), pushed
-
 
 def wires_of(rig) -> set[tuple[str, str]]:
     return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires}
@@ -1527,10 +1487,6 @@ def test_a_graph_cable_into_a_mod_pin_lands_the_smooth_spring(rig):
 # The wired frame on the canvas in its own names: every node and wire of it deletes — only the type words and the
 # loops refuse — the nodes are named for what they are, the picker groups
 # them by primitive, and its first item wires a scene to All outputs.
-
-
-def wired_wires(rig) -> set[tuple[str, str]]:
-    return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires}
 
 
 def _names(spec) -> list[str]:

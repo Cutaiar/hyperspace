@@ -27,11 +27,21 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from support.graph_segment import (
+    BLUE,
+    COLOUR,
+    FIXTURE,
+    SEGMENT,
+    SIZE,
+    FakeWorker,
+    _draw,
+    _renderer,
+    _s,
+    _sources,
+    _top,
+)
 from test_graph_faces import (
     Still,
-    _fbo,
-    _media,
-    _px,
     _rgba,
 )
 from test_graph_resize import FACTORY_FRAME
@@ -44,11 +54,9 @@ from hyperspace.outputs import Switches, View
 from hyperspace.render import SIZED_KEEP_FRAMES
 from hyperspace.view import SegmentState
 
-SEGMENT = {"kind": "segment"}
 SEGMENT2 = {"kind": "segment", "instance": 2}
 COMPOSITE = {"kind": "composite"}
 CUT = {"kind": "cut"}
-FIXTURE = Path(__file__).parent / "fixtures" / "presets" / "segment-motion.json"
 
 
 def _read(*pairs, nodes=(SEGMENT,)):
@@ -331,107 +339,12 @@ def test_a_new_loadable_holds_no_segment_values(tmp_path):
 # ---------------------------------------------------------------- GL
 moderngl = pytest.importorskip("moderngl")
 
-SIZE = (64, 48)
-COLOUR = (200, 100, 50)
-BLUE = (0, 0, 255)
-
-
-class FakeWorker:
-    """The worker's shape (segment.SegmentWorker) with a matte the test
-    sets: what it was fed, by index and quality, and whether it is closed."""
-
-    def __init__(self, result: np.ndarray | None = None):
-        self.submits: list[tuple[np.ndarray, int, str]] = []
-        self.error = ""
-        self.closed = False
-        self.index = 0
-        self.result = None
-        if result is not None:
-            self.set(result)
-
-    def set(self, mask: np.ndarray) -> None:
-        self.index += 1
-        self.result = (mask, self.index, (mask.shape[1], mask.shape[0]))
-
-    def wants(self) -> bool:
-        return not self.closed
-
-    def input_size(self, src, quality=None):
-        return (32, 24)
-
-    def submit(self, frame, index, quality=None):
-        self.submits.append((np.array(frame), index, quality))
-
-    def latest(self):
-        return self.result
-
-    def said(self) -> str:
-        return self.error or ("fake fast" if self.result else "waiting for fake fast")
-
-    def stop(self) -> None:
-        self.closed = True
-
-    def close(self, timeout: float = 1.0) -> None:
-        self.closed = True
-
-    alive = False
-
 
 def _left(w=32, h=24) -> np.ndarray:
     """A matte passing the left half (rows top first, as a worker's)."""
     m = np.zeros((h, w), np.uint8)
     m[:, : w // 2] = 255
     return m
-
-
-def _top(w=32, h=24) -> np.ndarray:
-    """A matte passing the top half, rows top first (the orientation's)."""
-    m = np.zeros((h, w), np.uint8)
-    m[: h // 2] = 255
-    return m
-
-
-def _renderer(ctx, media, pairs, nodes=(SEGMENT,), worker=None, cfg=None):
-    from hyperspace.render import Renderer
-
-    r = Renderer(ctx)
-    r.ghost.state.on = False
-    r.media = media
-    made: list[str] = []
-    if worker is not None:
-        r.segment_cfg = {} if cfg is None else cfg
-
-        def factory(c, name):
-            made.append(name)
-            return worker
-
-        r.segment_factory = factory
-    r.made = made
-    spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=list(nodes)),
-                        effects=set(r.fx.state.specs))
-    assert not spec.notes, spec.notes
-    r.wiring = spec.wiring()
-    return r
-
-
-def _s(**seg) -> view.ViewState:
-    from hyperspace.view import ViewState
-
-    return ViewState(lines=False, points=False, faces=False,
-                     segments={"segment": SegmentState(**seg)})
-
-
-def _draw(ctx, r, s, size=SIZE, n=2, t=2.0, views=None):
-    vs = views or [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
-    r.draw_outputs(s, *size, 1.0, vs, t_now=t)
-    assert ctx.error == "GL_NO_ERROR"
-    return [_px(v.target) for v in vs]
-
-
-def _sources(**over):
-    got = {"a": Still(_rgba(*SIZE, COLOUR)), "c": Still(_rgba(*SIZE, BLUE))}
-    got.update(over)
-    return _media(**{k: v for k, v in got.items() if v is not None})
 
 
 def _lr(px):

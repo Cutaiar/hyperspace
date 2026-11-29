@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from support.field_wire import _views
 
 from hyperspace import fx
 from hyperspace import graph as G
@@ -111,13 +112,6 @@ def test_a_field_is_no_mask():
 
 
 # ---------------------------------------------------------------- the build
-
-def _views(ctx, n=2):
-    from test_graph_faces import _fbo
-
-    from hyperspace.outputs import Switches, View
-    return [View(Switches(), (160, 120), target=_fbo(ctx, 160, 120)) for _ in range(n)]
-
 
 def _rig(ctx, section, values):
     from hyperspace.render import Renderer

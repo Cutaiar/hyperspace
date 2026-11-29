@@ -19,48 +19,25 @@ import time
 
 import numpy as np
 import pytest
+from support.media_render import (
+    Still,
+    _draw,
+    _fbo,
+    _media,
+    _px,
+    _renderer,
+    _rgba,
+    _shape,
+)
 
 from hyperspace import graph as G
 from hyperspace.media import channels
-from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
 from tools.migration.graphmigrate import wired_wiring
 
 RED = (255, 0, 0)
 BLUE = (0, 0, 255)
-
-
-def _rgba(w: int, h: int, top=RED, bottom=None) -> np.ndarray:
-    """A w×h still, top row first: `top` above, `bottom` (default: `top`) below."""
-    px = np.zeros((h, w, 4), np.uint8)
-    px[..., 3] = 255
-    px[: h // 2, :, :3] = top
-    px[h // 2:, :, :3] = bottom if bottom is not None else top
-    return px
-
-
-class Still:
-    """A still that is there at once: the same frame every read."""
-
-    kind, timed, duration, status = "still", False, 0.0, "ready"
-
-    def __init__(self, pixels: np.ndarray):
-        self.f = MediaFrame(pixels, 1.0, 0)
-        self.reads = 0
-
-    def open(self) -> None:
-        pass
-
-    def close(self) -> None:
-        pass
-
-    def want(self, t: float) -> None:
-        pass
-
-    def latest(self):
-        self.reads += 1
-        return self.f
 
 
 class Late(Still):
@@ -82,16 +59,6 @@ class Late(Still):
     def latest(self):
         self.reads += 1
         return self.ready
-
-
-def _media(**sources) -> MediaState:
-    """The eight channels with `sources` (channel → fake source) on slot 0."""
-    by_id = {f"file:/fake/{c}.png": s for c, s in sources.items()}
-    m = MediaState(opener=lambda sid, resolver: by_id[sid])
-    for c in sources:
-        m.assign(c, 0, f"file:/fake/{c}.png")
-    m.poll(0.0, 0.0)
-    return m
 
 
 def _view(**kw) -> View:
@@ -224,28 +191,6 @@ def test_fit_scales():
 moderngl = pytest.importorskip("moderngl")
 
 
-def _fbo(ctx, w, h):
-    return ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)])
-
-
-def _px(f) -> np.ndarray:
-    w, h = f.size
-    return np.frombuffer(f.read(components=4), np.uint8).reshape(h, w, 4)[::-1].astype(int)
-
-
-def _renderer(ctx, media=None, wires=()):
-    from hyperspace.render import Renderer
-
-    r = Renderer(ctx)
-    r.ghost.state.on = False
-    r.media = media
-    # (the rig's words before the wired frame, kept for `_back`;
-    # the renderer takes them wired, as the migration writes them)
-    r.old_wiring = G.Wiring(wires=tuple(wires))
-    r.wiring = wired_wiring(r.old_wiring)
-    return r
-
-
 def _back(r, c: str = "a", history: bool = False, look: str = "off"):
     """`r` with channel `c` wired under the scene (the section's
     `media.<c> → backdrop.image`, as `GraphSpec.wiring` lands it — not
@@ -266,21 +211,6 @@ def _empty(**kw):
     from hyperspace.view import ViewState
 
     return ViewState(lines=False, points=False, faces=False, **kw)
-
-
-def _shape(**kw):
-    from hyperspace.view import ViewState
-
-    return ViewState(shape=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25,
-                     faces=True, pattern=2, **kw)
-
-
-def _draw(ctx, r, s, size=(96, 64), views=None, frames=1):
-    vs = views or [View(Switches(), size, target=_fbo(ctx, *size))]
-    for k in range(frames):
-        r.draw_outputs(s, *size, 1.0, vs, t_now=2.0 + k / 60)
-    assert ctx.error == "GL_NO_ERROR"
-    return [_px(v.target) for v in vs]
 
 
 def test_upload_only_when_frame_moves(ctx):
