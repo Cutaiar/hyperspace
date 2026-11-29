@@ -32,8 +32,9 @@ original tests reached, fixtures' setup and teardown included (`footprints_all.j
 and no test fails that passed before. The app's code must be untouched (`--base`,
 default `origin/main`), so the line numbers still mean the same lines. `--noise`, on
 the unchanged tree first, records what that tree misses on run order alone and which
-tests fail before any change; a line only failing tests reach is excused only while
-every one of them is still there and still failing.
+tests fail or skip before any change; a line only those tests reach is excused only
+while every one of them is still there with the same outcome. A run that didn't finish,
+or a file that doesn't collect, fails the check outright.
 
 `plan` trusts a file only if it passes `validate`, and a verdict only if it is newer
 than the proposals it judges: an invalid proposals file approves nothing.
@@ -85,10 +86,19 @@ def pytest_runtest_logreport(report):
         _OUTCOMES[report.nodeid] = "passed"
 
 
-def pytest_sessionfinish(session):
+_COLLECT_ERRORS: list[str] = []
+
+
+def pytest_collectreport(report):
+    if report.failed:
+        _COLLECT_ERRORS.append(report.nodeid or "<session>")
+
+
+def pytest_sessionfinish(session, exitstatus):
     out = session.config.getoption("--suite-audit-outcomes", None)
     if out and not hasattr(session.config, "workerinput"):
-        Path(out).write_text(json.dumps(_OUTCOMES))
+        Path(out).write_text(json.dumps({"tests": _OUTCOMES, "collect_errors": _COLLECT_ERRORS,
+                                         "exit": int(exitstatus), "platform": sys.platform}))
 
 
 def pytest_collection_finish(session):
@@ -142,6 +152,9 @@ def _pytest(args: list[str], env_extra: dict | None = None) -> int:
     # this checkout's package first (a worktree run with the main checkout's venv)
     env["PYTHONPATH"] = os.pathsep.join(
         filter(None, [str(ROOT), str(ROOT / "tools"), env.get("PYTHONPATH")]))
+    # coverage's default core on 3.14 (sysmon) doesn't support dynamic contexts, and a
+    # context a test is what this tool reads: the C tracer does
+    env.setdefault("COVERAGE_CORE", "ctrace")
     env.update(env_extra or {})
     cmd = [sys.executable, "-m", "pytest", "-p", "suite_audit", "-p", "no:cacheprovider", *args]
     print("+", " ".join(cmd), file=sys.stderr)
@@ -227,6 +240,7 @@ def cmd_coverage(d: Path, rest: list[str]) -> None:
     footprints = _footprints(cov, phases=("run",))
     (d / "footprints.json").write_text(json.dumps(footprints))
     (d / "footprints_all.json").write_text(json.dumps(_footprints(cov, phases=PHASES)))
+    (d / "coverage_meta.json").write_text(json.dumps({"platform": sys.platform, "exit": rc}))
     print(f"pytest exit {rc}; footprints for {len(footprints) - 1} tests -> {d / 'footprints.json'}"
           f" (and footprints_all.json, with setup and teardown, for check)")
 
@@ -410,8 +424,17 @@ def _problems(d: Path, file: Path, known: dict[str, str]) -> list[str]:
         doc = json.loads(file.read_text())
     except (OSError, ValueError) as e:
         return [f"unreadable: {e}"]
+    if not isinstance(doc, dict):
+        return ["the file is not a JSON object"]
     errs = []
     cid = doc.get("cluster")
+    lists = ("verdicts",) if "lens" in doc else ("proposals", "weak", "cross_cluster")
+    for k in lists:
+        v = doc.get(k, [])
+        if not isinstance(v, list) or not all(isinstance(x, dict) for x in v):
+            errs.append(f"{k} must be a list of objects")
+    if errs:
+        return errs
     if "lens" in doc:                                   # a verdict file
         if doc["lens"] not in LENSES:
             errs.append(f"lens {doc['lens']!r} is not one of {LENSES}")
@@ -420,9 +443,11 @@ def _problems(d: Path, file: Path, known: dict[str, str]) -> list[str]:
                         f"is named {cid}.{doc.get('lens')}.json, not {file.name}")
         prop = d / "proposals" / f"{cid}.json"
         want = set()
-        if prop.exists():
-            want = {p.get("id") for p in json.loads(prop.read_text()).get("proposals", [])
-                    if p.get("action") in REDUCING}
+        try:
+            props = json.loads(prop.read_text()).get("proposals", []) if prop.exists() else []
+            want = {p.get("id") for p in props if isinstance(p, dict) and p.get("action") in REDUCING}
+        except (OSError, ValueError, AttributeError):
+            errs.append(f"{prop.name} is unreadable, so there is nothing to judge")
         ids = [v.get("id") for v in doc.get("verdicts", [])]
         dup = sorted({i for i in ids if ids.count(i) > 1})
         if dup:
@@ -448,9 +473,13 @@ def _problems(d: Path, file: Path, known: dict[str, str]) -> list[str]:
                 errs.append(f"{pid}: ids start with '{cid}-'")
             if p.get("action") not in ACTIONS:
                 errs.append(f"{pid}: action {p.get('action')!r} is not one of {sorted(ACTIONS)}")
-            if not p.get("tests"):
+            tests = p.get("tests")
+            if not isinstance(tests, list) or not all(isinstance(t, str) for t in tests):
+                errs.append(f"{pid}: tests must be a list of test ids")
+                tests = []
+            if not tests:
                 errs.append(f"{pid}: names no tests")
-            for t in p.get("tests", []):
+            for t in tests:
                 if t not in known:
                     errs.append(f"{pid}: {t!r} is not a collected test id (copy ids from the cluster file)")
                 elif known[t] != cid:
@@ -459,7 +488,10 @@ def _problems(d: Path, file: Path, known: dict[str, str]) -> list[str]:
                     errs.append(f"{pid}: {t} is already in {seen_tests[t]}")
                 else:
                     seen_tests[t] = pid
-            sc = p.get("scores", {})
+            sc = p.get("scores")
+            if not isinstance(sc, dict):
+                errs.append(f"{pid}: scores must be an object of {', '.join(SCORES)}")
+                sc = {}
             for k in SCORES:
                 v = sc.get(k)
                 if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 3:
@@ -605,47 +637,68 @@ def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = 
     if not cov.exists() or not cov.stat().st_size or not outcomes.exists():
         print(f"no coverage data or outcomes (pytest exit {rc})")
         return 2
+    report = json.loads(outcomes.read_text())
+    # A run that didn't finish proves nothing: interrupted (2), internal error (3),
+    # usage error (4), no tests (5); and a file that doesn't collect hides its tests.
+    # Exit 1 (tests failed) is compared test by test below.
+    if report["exit"] not in (0, 1) or report["collect_errors"]:
+        print(f"pytest exit {report['exit']}; the run is incomplete, so it proves nothing:")
+        for e in report["collect_errors"][:20]:
+            print(f"  does not collect: {e}")
+        return 2
+    meta = d / "coverage_meta.json"
+    base_platform = json.loads(meta.read_text())["platform"] if meta.exists() else None
+    if base_platform and base_platform != report["platform"]:
+        print(f"note: the baseline footprints are from {base_platform}, this run is "
+              f"{report['platform']}: tests that skip here are held to their skips below; "
+              f"for a clean comparison, run `coverage` on this platform")
     now = _footprints(cov, phases=PHASES)
     now_names = now.pop("__files__")
-    ran = json.loads(outcomes.read_text())
+    ran = report["tests"]
     after = set()
     for v in now.values():
         after |= keyed(v, now_names)
     lost = before - after
-    failed_now = {t for t, o in ran.items() if o == "failed"}
 
     # The unchanged tree, first (`--noise`): what it misses only because of run order
     # (a cache warmed by whichever test came first, on whichever worker) is excused;
-    # what it misses because the tests that reach it fail (on Linux some do before any
-    # change) is not, and stays checked against those tests below.
+    # what it misses because the tests that reach it fail or skip here (on Linux some
+    # do before any change: macOS-only paths, missing fonts) is not, and is held below
+    # to those tests keeping the same outcome.
     noise_file = d / "noise" / f"{cid}.json"
     if noise_run:
         order = sorted([f, n] for f, n in lost
                        if any(ran.get(t) == "passed" for t in reached_by[(f, n)]))
         noise_file.parent.mkdir(exist_ok=True)
-        noise_file.write_text(json.dumps({"order": order, "failing": sorted(failed_now)}))
+        noise_file.write_text(json.dumps({"order": order, "outcomes": ran,
+                                          "platform": report["platform"]}))
+        off = sum(1 for o in ran.values() if o != "passed")
         print(f"pytest exit {rc}; cluster {cid}: {len(order)} lines missed by the unchanged tree "
-              f"on run order alone, {len(failed_now)} tests failing before any change -> {noise_file}")
+              f"on run order alone, {off} tests failing or skipped before any change -> {noise_file}")
         return 0
     if not noise_file.exists():
         print(f"no {noise_file}: run `check {cid} --noise` on the unchanged tree first")
         return 2
     noise = json.loads(noise_file.read_text())
+    if "outcomes" not in noise or noise.get("platform") != report["platform"]:
+        print(f"{noise_file} is from an older tool or another platform: run `check {cid} --noise` again")
+        return 2
     order = {tuple(x) for x in noise["order"]}
-    failing_before = set(noise["failing"])
-    new_failures = sorted(failed_now - failing_before)
-    # a line only failing tests reached is excused while every one of them is still
-    # here and still failing: their assertions are untouched
+    was = noise["outcomes"]
+    # a test that passed before and now fails or skips: a skip hides a failure as well
+    new_failures = sorted(t for t, o in ran.items() if o != "passed" and was.get(t, "passed") == "passed")
+    # a line only not-passing tests reached is excused while every one of them is still
+    # here with the outcome it had: their assertions are untouched
     excused = {line for line in lost - order
-               if reached_by[line] <= failing_before and all(ran.get(t) == "failed"
-                                                             for t in reached_by[line])}
+               if all(was.get(t) in ("failed", "skipped") and ran.get(t) == was.get(t)
+                      for t in reached_by[line])}
     lost = sorted(lost - order - excused)
     print(f"pytest exit {rc}; cluster {cid}: {len(before)} lines before, {len(lost)} no longer "
           f"reached ({len(order)} order-dependent and {len(excused)} reached only by tests "
-          f"failing before and after are not counted); {len(new_failures)} tests failing "
-          f"that passed before")
+          f"failing or skipped before and after are not counted); {len(new_failures)} tests "
+          f"failing or skipped that passed before")
     for t in new_failures[:40]:
-        print(f"  newly failing: {t}")
+        print(f"  newly {ran[t]}: {t}")
     by_file = defaultdict(list)
     for f, n in lost:
         by_file[f].append(n)
