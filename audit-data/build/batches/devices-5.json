@@ -3,1527 +3,402 @@
  "area": "devices",
  "files": [
   {
-   "path": "tests/devices/test_hands_turn.py",
-   "topic": "a turn row on a room lane, clutched by its grab: turning, wrapping, cuts, undo steps, re-pointing, saving (devices.29)",
+   "path": "tests/devices/test_desk_learn.py",
+   "topic": "a desk Learn: candidates, the APC40 at once, a generic desk listening (devices.20)",
    "tests": [
     {
-     "name": "test_a_closed_fist_turns_the_camera_one_for_one_and_it_stays",
+     "name": "test_an_armed_learn_takes_the_next_cc_as_a_patch_layer_row",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a played fist tape turns camera.yaw 30 degrees one for one into the base and it stays after opening; depth 1, -1 and 0.5 turn 30, -30 and 15; a clamped target adds up and stops at its end",
+     "asserts": "the next CC lands a patch-layer row without moving the param or writing a file, a learned key leaves its old param, and an unbound key does nothing",
      "outcomes": [
       {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hands_orbit.py::test_a_closed_hand_turns_the_camera_one_for_one_and_it_stays",
-       "file": "tests/test_hands_orbit.py",
+       "id": "tests/test_midi.py::test_learn_binds_next_message_into_the_loadable_layer",
+       "file": "tests/test_midi.py",
        "lines": [
-        114,
-        119
+        295,
+        313
        ]
       },
       {
-       "id": "tests/test_hands_orbit.py::test_the_depth_is_signed_and_scales_the_turn",
-       "file": "tests/test_hands_orbit.py",
+       "id": "tests/test_midi.py::test_learn_takes_over_a_key_from_its_old_param",
+       "file": "tests/test_midi.py",
        "lines": [
-        308,
-        312
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_clamped_target_stops_at_its_end",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        340,
-        347
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_closing_and_reopening_the_clutch_never_jumps",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "an open hand moves nothing and closing elsewhere continues with 1 degree steps, closing at 120 degrees leaves yaw at 0, and a hand lost mid-clutch holds the camera and returns elsewhere with no jump",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_an_open_hand_moves_freely_and_closing_continues_with_no_jump",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        122,
-        134
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_fist_closing_at_an_angle_does_not_slam_the_camera_there",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        137,
-        140
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_lost_hand_is_an_opened_clutch_and_returns_with_no_jump",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        200,
-        211
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_turn_wraps_the_shortest_way_across_both_seams",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the camera crossing its seam wraps, the palm crossing +-180 steps under 1 degree a frame, the seam is the short way at +-0.5 depth, and 720 degree turns add up with no drift",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_the_camera_crossing_its_own_seam_wraps",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        181,
-        187
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_the_palm_crossing_the_seam_is_one_turn_with_no_sweep",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        162,
-        168
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_the_seam_is_the_shortest_way_at_any_depth",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        171,
-        178
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_whole_turns_keep_adding_up",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        190,
-        195
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_pole_cone_and_the_box_keep_the_camera_from_sweeping",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a palm near the pole makes the lane NaN and the camera moves under 45 degrees, a twist at the pole is no step on the way out, and a hand outside the box moves no yaw",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_a_hand_passing_just_outside_the_cone_does_not_sweep_the_camera",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        230,
-        255
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_twist_inside_the_cone_is_no_step_on_the_way_out",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        277,
-        288
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_hand_the_box_keeps_out_moves_nothing",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        221,
-        227
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_turn_row_is_dormant_without_a_gate_a_circle_or_a_wrapping_target",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a gateless turn row moves nothing and is shown dormant, x / yaw / gap lanes as sources move nothing, an enum target keeps its value, and a feel on the row is not read",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_a_row_with_no_gate_is_dormant_and_says_so",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        323,
-        329
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_source_that_is_no_circle_is_dormant",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        332,
-        337
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_target_that_cannot_turn_is_dormant",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        350,
-        356
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_feel_on_the_row_is_not_read",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        359,
-        366
-       ]
-      }
-     ],
-     "rewrite": "assert through yaw and enum values, not the describe wording or the private _turns / _movers dicts"
-    },
-    {
-     "name": "test_the_clutch_acts_from_the_debounced_grab",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the clutch acts from the grab lane's debounced close and the first acting frame only reads",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_the_grab_debounce_is_the_clutchs_edge",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        148,
-        157
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_one_clutch_closure_is_one_undo_step",
-     "how": "rewrite",
-     "tier": "slow",
-     "asserts": "two closures give two orbit steps that undo and redo to 30, 0 and 30; a still fist past SETTLE_S, twenty dropouts and two rows turning together are each one step; a closure that moved nothing leaves none; a hand lost past the grace ends the step",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_one_clutch_closure_is_one_undo_step",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        553,
-        569
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_still_fist_past_the_settle_time_is_still_one_step",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        572,
-        578
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_twenty_dropouts_are_still_one_step",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        606,
-        620
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_two_rows_turning_together_are_one_step",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        581,
-        589
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_closure_that_moved_nothing_leaves_no_step",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        592,
-        595
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_hand_lost_past_the_grace_closes_the_step",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        598,
-        603
-       ]
-      }
-     ],
-     "rewrite": "drop the keep_open spy and its call count"
-    },
-    {
-     "name": "test_an_undo_or_load_under_a_closed_fist_cuts_the_turn_until_it_opens",
-     "how": "rewrite",
-     "tier": "slow",
-     "asserts": "after an undo the camera stays until the fist opens then turns from there, a one-frame dropout is not opening, the cut is each row's own, it clears after the grace with the hand gone, and a load cuts the new patch's row until the fist opens",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_an_undo_with_the_fist_still_closed_stops_the_turn_until_it_opens",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        623,
-        642
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_dropout_with_the_fist_closed_is_not_letting_go_of_the_cut",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        645,
-        664
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_the_cut_is_each_rows_own",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        682,
-        703
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_cut_clears_after_the_same_grace_with_the_hand_gone",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        667,
-        679
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_load_with_the_fist_closed_cuts_the_new_loadables_row_only_until_it_opens",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        706,
-        719
-       ]
-      }
-     ],
-     "rewrite": "prove the cut cleared by the next closure turning, not router.__dict__ _turn_cut"
-    },
-    {
-     "name": "test_a_base_chase_keeps_its_own_step_around_an_orbit",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "an orbit under a held chase stays inside the chase's step and the fist ends no verb, and a chase pressed mid-orbit closes the orbit step and cuts the turn",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_an_orbit_starting_under_a_held_chase_leaves_the_verb_on",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        828,
-        839
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_chase_pressed_during_an_orbit_cuts_the_turn_and_the_fist_opening_leaves_the_verb",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        842,
-        860
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_turn_acts_on_its_own_deck_and_its_own_undo",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a turn writes its own deck's base and leaves the deck beside it with no step, another deck's turn adds no step here, and an uninstalled deck keeps its own step and cut",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_an_orbit_moves_the_deck_it_is_on_and_no_other",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        813,
-        823
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_another_decks_turn_keeps_no_step_on_this_undo",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        771,
-        778
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_deck_that_is_not_installed_has_its_own_step_and_cut",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        722,
-        753
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_disabled_turn_row_turns_nothing_and_a_new_one_starts_afresh",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a disabled row turns nothing, and a row re-added starts afresh with no jump on a closing fist",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_a_disabled_row_turns_nothing_and_a_new_one_starts_afresh",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        385,
-        389
-       ]
-      }
-     ],
-     "rewrite": "after disabling, also re-add a row and show a closing fist starts afresh with no jump, as the name says"
-    },
-    {
-     "name": "test_a_room_lane_lands_as_a_turn_on_a_wrapping_target_else_as_the_fader",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "row_for lands a turn at depth 1 with no feel gated by the same hand's grab unless a gate is named, and a clamped target lands the position fader at 1 with no gate",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_a_room_lane_on_a_wrapping_target_lands_the_clutched_turn",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        401,
-        407
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_room_lane_on_a_clamped_target_stays_the_fader",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        410,
-        412
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_re_pointing_a_row_lands_what_its_new_ends_call_for",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized: a plain row keeps its op and depth, a room row onto camera.pitch lands a grab-gated turn, a turn onto a clamped target the fader, onto a linear source row_for's row, onto the other hand its clutch, a picked gate stays, flipping to turn and back takes and clears the grab gate, and a GRAPH cable move lands as a wire does",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_moving_a_plain_row_keeps_what_it_was",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        497,
-        501
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_moving_a_room_row_onto_a_wrapping_target_lands_the_orbit",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        504,
-        508
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_moving_onto_a_clamped_target_lands_the_fader",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        483,
-        486
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_moving_to_a_source_that_is_no_circle_lands_its_row",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        489,
-        494
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_moving_to_the_other_hand_takes_its_clutch",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        469,
-        473
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_moving_keeps_a_gate_someone_picked",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        476,
-        480
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_flipping_to_turn_lands_as_a_wire_does",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        428,
-        440
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_a_cable_moved_on_the_graph_lands_as_a_wire_does",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        511,
-        530
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_saved_patch_carries_the_turn_row_and_the_turned_camera",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the turn row is the patch's, never the meta, round-trips through JSON, and a save holds the turned camera value and the row and reloads both",
-     "outcomes": [
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_orbit.py::test_a_save_has_the_row_and_the_turned_camera",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        783,
-        797
-       ]
-      },
-      {
-       "id": "tests/test_hands_orbit.py::test_it_is_the_loadables_row_never_the_meta",
-       "file": "tests/test_hands_orbit.py",
-       "lines": [
-        376,
-        382
-       ]
-      }
-     ],
-     "rewrite": "drop the describe wording"
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_hands_json.py",
-   "topic": "hands.json keeps the box's calibration as hyperspace.hands/3, with a backup of an older file (devices.30)",
-   "tests": [
-    {
-     "name": "test_ranges_box_units_and_room_level_round_trip_as_hands_3",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a sweep's ranges, the box with open coordinates, the units (an absent entry saving as the default) and a levelling are saved as /3 and read back the same by a fresh rig, and clearing the level removes it",
-     "outcomes": [
-      {
-       "id": "devices.30",
-       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands.py::test_calibration_sweep_sets_and_saves_ranges",
-       "file": "tests/test_hands.py",
-       "lines": [
-        416,
-        430
-       ]
-      },
-      {
-       "id": "tests/test_hands.py::test_the_box_round_trips_through_the_file",
-       "file": "tests/test_hands.py",
-       "lines": [
-        1817,
-        1829
-       ]
-      },
-      {
-       "id": "tests/test_camera.py::test_units_round_trip_through_hands_json",
-       "file": "tests/test_camera.py",
-       "lines": [
-        357,
-        368
-       ]
-      },
-      {
-       "id": "tests/test_hands_room.py::test_the_levelling_is_saved_and_read_back_and_cleared",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        328,
+        329,
         339
        ]
       }
      ]
     },
     {
-     "name": "test_reset_ranges_opens_the_box_and_saves_that",
+     "name": "test_a_note_learns_a_toggle_and_its_release_does_nothing",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "reset opens the box and saves it",
+     "asserts": "a note release is no candidate and a press lands a toggle row that flips the param",
      "outcomes": [
       {
-       "id": "devices.30",
-       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
-       "severity": 3
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hands.py::test_reset_ranges_opens_the_box",
-       "file": "tests/test_hands.py",
+       "id": "tests/test_midi.py::test_learn_a_button_on_a_toggle",
+       "file": "tests/test_midi.py",
        "lines": [
-        1703,
-        1713
+        316,
+        326
        ]
       }
      ]
     },
     {
-     "name": "test_an_unlevelled_file_is_written_as_it_was",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a file with no levelling saves only schema, axes, box and units",
-     "outcomes": [
-      {
-       "id": "devices.30",
-       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_room.py::test_an_unlevelled_file_is_written_as_it_was",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        342,
-        347
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_first_save_over_an_older_file_copies_it_beside_itself",
+     "name": "test_invariant_controls_shift_and_tap_do_their_job_under_a_learn",
      "how": "merge",
      "tier": "fast",
-     "asserts": "the first save over a non-/3 file copies it to .bak-vN holding the old text and never over an existing backup, a failing backup still lets the save land and says so, and repeated failed saves keep one backup",
+     "asserts": "under a desk learn an invariant control, SHIFT and TAP do their job and a free knob then lands it undispatched; under a hand learn knobs and pads do their own job",
      "outcomes": [
       {
-       "id": "devices.30",
-       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
-       "severity": 3
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hands.py::test_the_first_rewrite_of_an_old_file_keeps_a_backup",
-       "file": "tests/test_hands.py",
-       "lines": [
-        1735,
-        1762
-       ]
-      },
-      {
-       "id": "tests/test_camera.py::test_a_2_file_is_kept_beside_itself_before_the_first_save",
-       "file": "tests/test_camera.py",
-       "lines": [
-        385,
-        397
-       ]
-      },
-      {
-       "id": "tests/test_hands.py::test_a_backup_that_cannot_be_made_never_stops_the_save",
-       "file": "tests/test_hands.py",
-       "lines": [
-        1765,
-        1779
-       ]
-      },
-      {
-       "id": "tests/test_hands.py::test_a_save_that_fails_does_not_copy_the_old_file_again",
-       "file": "tests/test_hands.py",
-       "lines": [
-        1861,
-        1874
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_bad_entry_in_hands_json_is_ignored_and_said",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "parametrized: a malformed box opens its bad coordinates and says so, a bad units entry falls back to the box with a stderr line, twelve malformed level matrices and modes of any type make load_room None with a note, and a levelling from another mode is ignored, said and kept in the file",
-     "outcomes": [
-      {
-       "id": "devices.30",
-       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands.py::test_a_malformed_box_opens_and_says_so",
-       "file": "tests/test_hands.py",
-       "lines": [
-        1782,
-        1814
-       ]
-      },
-      {
-       "id": "tests/test_camera.py::test_an_older_or_bad_units_entry_is_from_the_box",
-       "file": "tests/test_camera.py",
-       "lines": [
-        371,
-        379
-       ]
-      },
-      {
-       "id": "tests/test_hands_room.py::test_a_bad_room_entry_is_ignored_and_said",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        480,
-        490
-       ]
-      },
-      {
-       "id": "tests/test_hands_room.py::test_a_room_entrys_mode_of_any_type_is_ignored_and_said",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        350,
-        358
-       ]
-      },
-      {
-       "id": "tests/test_hands_room.py::test_a_levelling_from_another_mode_is_ignored_said_and_kept",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        455,
-        461
-       ]
-      }
-     ],
-     "rewrite": "drop the hands/2 file case; keep the bad units entry falling back to the box"
-    },
-    {
-     "name": "test_levelling_makes_a_tilted_mount_read_level",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "levelling on a flat palm through a wedge makes a turned palm read true angles, and at 20 fps the window runs on until enough frames arrive",
-     "outcomes": [
-      {
-       "id": "devices.30",
-       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_room.py::test_levelling_makes_a_tilted_mount_read_as_a_level_one",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        314,
-        319
-       ]
-      },
-      {
-       "id": "tests/test_hands_room.py::test_a_slow_frame_rate_can_still_level",
-       "file": "tests/test_hands_room.py",
+       "id": "tests/test_midi.py::test_an_invariant_control_works_through_a_desk_learn",
+       "file": "tests/test_midi.py",
        "lines": [
         394,
-        403
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_bad_levelling_capture_is_refused_and_saves_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized: too few frames, a second palm, a moving palm, a palm not facing down and a running sweep each refuse and write no hands.json, and starting a sweep ends a levelling",
-     "outcomes": [
-      {
-       "id": "devices.30",
-       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_room.py::test_too_few_frames_leave_the_room_as_it_was",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        385,
-        391
-       ]
-      },
-      {
-       "id": "tests/test_hands_room.py::test_two_hands_in_view_refuse_and_save_nothing",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        406,
-        418
-       ]
-      },
-      {
-       "id": "tests/test_hands_room.py::test_a_moving_hand_refuses_and_saves_nothing",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        421,
         425
        ]
       },
       {
-       "id": "tests/test_hands_room.py::test_a_palm_not_facing_down_refuses_and_saves_nothing",
-       "file": "tests/test_hands_room.py",
+       "id": "tests/test_midi.py::test_a_knob_bump_during_a_hand_learn_does_its_own_job",
+       "file": "tests/test_midi.py",
        "lines": [
-        428,
-        432
-       ]
-      },
-      {
-       "id": "tests/test_hands_room.py::test_a_sweep_refuses_a_levelling_and_ends_one",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        435,
-        445
+        366,
+        391
        ]
       }
      ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_hands_daw.py",
-   "topic": "the hands' DAW out: layouts, encodings, rate and hysteresis, presence and pinch notes (devices.31)",
-   "tests": [
+    },
     {
-     "name": "test_the_default_layout_gives_consecutive_ccs_left_hand_first",
+     "name": "test_a_track_fader_is_learnable_on_the_patch_layer_with_pickup",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "each axis gets consecutive CC numbers, left hand first",
+     "asserts": "a learn on S1 lands a patch-layer abs pickup row with no ring, offered only on that layer",
      "outcomes": [
       {
-       "id": "devices.31",
-       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hands.py::test_default_layout_left_then_right",
-       "file": "tests/test_hands.py",
+       "id": "tests/test_desk_faders.py::test_a_track_fader_is_learnable_on_the_loadable_layer",
+       "file": "tests/test_desk_faders.py",
        "lines": [
-        245,
-        250
+        208,
+        221
        ]
       }
      ]
     },
     {
-     "name": "test_each_encoding_reaches_the_port_as_its_messages",
+     "name": "test_the_learned_op_is_the_one_the_control_spoke",
      "how": "merge",
      "tier": "fast",
-     "asserts": "cc14, pitch, pressure and off encode to the right messages, their validity rules hold, and clashing CC14 LSBs and pitch bends on a channel are reported",
+     "asserts": "parametrized: the cue encoder learns rel, a generic desk listening hears an MSB+LSB pair as abs14 (sending nothing), a repeated jog as rel64 that then steps, a plain knob as abs, and a note at once",
      "outcomes": [
       {
-       "id": "devices.31",
-       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hands.py::test_encodings",
-       "file": "tests/test_hands.py",
+       "id": "tests/test_midi.py::test_relative_cc_learn_keeps_encoder_mode",
+       "file": "tests/test_midi.py",
        "lines": [
-        232,
-        240
+        342,
+        345
        ]
       },
       {
-       "id": "tests/test_hands.py::test_output_kinds_reach_the_port",
-       "file": "tests/test_hands.py",
+       "id": "tests/test_midi14.py::test_heard_as",
+       "file": "tests/test_midi14.py",
        "lines": [
-        376,
-        389
+        24,
+        38
        ]
       },
       {
-       "id": "tests/test_hands.py::test_conflicts_name_clashing_outputs",
-       "file": "tests/test_hands.py",
-       "lines": [
-        260,
-        271
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_bad_layouts_and_pinch_notes_are_refused",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "an unknown dof, a CC past 127, and pinch notes past 127 or on presence raise ValueError",
-     "outcomes": [
-      {
-       "id": "devices.31",
-       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands.py::test_bad_layouts_are_refused",
-       "file": "tests/test_hands.py",
-       "lines": [
-        253,
-        257
-       ]
-      },
-      {
-       "id": "tests/test_hands.py::test_bad_pinch_notes_are_refused",
-       "file": "tests/test_hands.py",
-       "lines": [
-        981,
-        987
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_a_change_is_sent_rate_limited_with_hysteresis",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "unchanged and stale frames send nothing and one move sends one CC, a wobble on a step edge does not change the CC, and the rate limit caps messages with the last value landing",
-     "outcomes": [
-      {
-       "id": "devices.31",
-       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands.py::test_a_still_hand_sends_nothing",
-       "file": "tests/test_hands.py",
-       "lines": [
-        337,
-        343
-       ]
-      },
-      {
-       "id": "tests/test_hands.py::test_quantize_holds_at_a_step_boundary",
-       "file": "tests/test_hands.py",
-       "lines": [
-        223,
-        229
-       ]
-      },
-      {
-       "id": "tests/test_hands.py::test_rate_limit_caps_messages_and_the_last_value_lands",
-       "file": "tests/test_hands.py",
-       "lines": [
-        363,
-        373
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_hand_entering_sends_presence_then_its_axes_and_a_pinch_its_note",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a hand entering sends a presence note then only its six CCs, and a pinch drives its lane and its note on and off",
-     "outcomes": [
-      {
-       "id": "devices.31",
-       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
-       "severity": 2
-      },
-      {
-       "id": "devices.29",
-       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands.py::test_entering_sends_presence_then_the_axes",
-       "file": "tests/test_hands.py",
-       "lines": [
-        326,
-        334
-       ]
-      },
-      {
-       "id": "tests/test_hands.py::test_pinches_drive_lanes_and_notes",
-       "file": "tests/test_hands.py",
-       "lines": [
-        940,
-        954
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_daw_sink_comes_through_the_list_and_only_where_the_hands_are_on",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a hands entry's out gives the DAW sink through the list as through config.toml, and the sink exists only when this Mac has the hands on",
-     "outcomes": [
-      {
-       "id": "devices.31",
-       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
-       "severity": 2
-      },
-      {
-       "id": "devices.11",
-       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
-       "severity": 2
-      },
-      {
-       "id": "devices.38",
-       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_hands_entrys_own_out_is_kept_through_the_list",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        1012,
-        1022
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_the_daw_sink_follows_on_or_off_on_this_mac",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        1025,
-        1033
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_hand_tapes.py",
-   "topic": "a hand tape plays as the camera, on a loop, never levelled (devices.32)",
-   "tests": [
-    {
-     "name": "test_a_recorded_tape_keeps_every_frame_and_skeleton",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a tape recorded from a fake Leap saves and loads its frames, departures and skeleton shape, and a document of another schema is refused",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_tape.py::test_a_recorded_tape_keeps_every_frame_with_its_skeletons",
-       "file": "tests/test_hands_tape.py",
-       "lines": [
-        59,
-        69
-       ]
-      },
-      {
-       "id": "tests/test_hands_tape.py::test_a_tape_that_is_not_one_is_refused",
-       "file": "tests/test_hands_tape.py",
-       "lines": [
-        72,
-        76
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_handsio_plays_a_tape_instead_of_the_camera",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "HandsIO on a tape plays its mode, frames and loop, opens no Leap and the ghost draws it; every fixture tape replays through HandsIO and the ghost with finite joints",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_tape.py::test_the_app_plays_a_tape_instead_of_the_camera",
-       "file": "tests/test_hands_tape.py",
-       "lines": [
-        79,
-        102
-       ]
-      },
-      {
-       "id": "tests/test_hands_tape.py::test_every_recorded_tape_replays_through_the_ghost",
-       "file": "tests/test_hands_tape.py",
-       "lines": [
-        167,
-        185
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_tape_that_does_not_loop_goes_quiet_stale_s_after_its_end",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a non-looping tape holds its last frame briefly then reports no hands",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_tape.py::test_a_tape_that_does_not_loop_goes_stale_after_its_end",
-       "file": "tests/test_hands_tape.py",
-       "lines": [
-        105,
-        113
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_tape_reads_in_its_own_frame_and_never_gets_the_rooms_levelling",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a screentop tape on a levelled desktop rig reads in its own frame and leaves hands.json byte-equal, and each fixture tape's room lanes are on the circle or NaN",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_room.py::test_a_tape_plays_in_its_own_frame_and_never_touches_the_meta_file",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        464,
-        477
-       ]
-      },
-      {
-       "id": "tests/test_hands_room.py::test_a_real_tape_plays_room_lanes_when_there_is_one",
-       "file": "tests/test_hands_room.py",
-       "lines": [
-        685,
-        695
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_hands_drawn.py",
-   "topic": "the hands drawn in the scene or as a layer, the mirror and the flips (devices.32, ghost hands; no spec outcome of its own)",
-   "tests": [
-    {
-     "name": "test_hands_in_the_scene_are_solid_and_depth_tested",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "in front they hide the shape exactly, behind the shape lies over them, they are solid, effects bend them and history keeps them",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_node.py::test_hands_in_the_scene_are_solid_and_in_front_of_or_behind_the_shape",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        156,
-        183
-       ]
-      },
-      {
-       "id": "tests/test_hands_node.py::test_the_scene_holds_the_hands_so_the_effects_bend_them_and_the_history_keeps_them",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        186,
-        203
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_depth_aware_layer_goes_behind_a_nearer_shape",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "the depth blend equals plain over in front of the shape and shows the picture beneath where the shape is nearer, using depth resolved out of a 4x MSAA scene",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_node.py::test_a_depth_aware_layer_goes_behind_the_shape",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        247,
-        267
-       ]
-      },
-      {
-       "id": "tests/test_hands_node.py::test_the_scenes_depth_resolves_out_of_the_multisampled_target",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        270,
-        279
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_presenter_shows_the_same_hands_as_the_target",
-     "how": "rewrite",
-     "tier": "slow",
-     "asserts": "a second hands node on a presenter glass matches the target's bytes, the presenter matches the target per wiring, and a scene-off glass gets the default graph's hands layer",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_node.py::test_a_second_hands_node_on_a_presenter_glass_matches_the_target",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        317,
-        333
-       ]
-      },
-      {
-       "id": "tests/test_hands_node.py::test_the_presenter_carries_the_hands_the_readout_and_the_dim_in_every_wiring",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        282,
-        314
-       ]
-      },
-      {
-       "id": "tests/test_hands_node.py::test_a_glass_without_the_scene_still_gets_the_hands_layer",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        206,
-        216
-       ]
-      }
-     ],
-     "rewrite": "drop the asserts on handoff attribute names"
-    },
-    {
-     "name": "test_a_raising_hand_draw_costs_the_scene_nothing",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a raising hand draw leaves the picture equal to the no-hands render and records the error",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      },
-      {
-       "id": "devices.1",
-       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_node.py::test_a_raising_hand_in_the_scene_costs_the_scene_nothing",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        235,
-        244
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_mirror_and_an_output_flip_each_flip_the_hands_once",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "ghost.mirror and an output flip each flip the hands once and cancel together",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_node.py::test_the_mirror_and_an_output_flip_each_flip_the_hands_once",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        336,
-        359
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_guide_never_rides_the_scene",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "the scene texture is identical with the guide on or off while the output differs by the readout",
-     "outcomes": [
-      {
-       "id": "devices.32",
-       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hands_node.py::test_the_guide_never_rides_the_scene",
-       "file": "tests/test_hands_node.py",
-       "lines": [
-        219,
-        232
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_osc.py",
-   "topic": "an OSC device added by its entry alone: axes, hits, connected, ports, learn (devices.33)",
-   "tests": [
-    {
-     "name": "test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an OSC device from its entry alone, sent /x and /y over real UDP, moves the routed params with the base untouched and the lanes NaN before the first message",
-     "outcomes": [
-      {
-       "id": "devices.33",
-       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
-       "severity": 2
-      },
-      {
-       "id": "devices.7",
-       "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_osc.py::test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param",
-       "file": "tests/test_osc.py",
-       "lines": [
-        101,
-        143
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_axis_is_the_first_number_mapped_from_range_and_clamped",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an axis maps the first number through range and clamps",
-     "outcomes": [
-      {
-       "id": "devices.33",
-       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_osc.py::test_the_osc_value_mapping",
-       "file": "tests/test_osc.py",
-       "lines": [
-        360,
-        365
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_connected_within_timeout_and_held_while_silent_unless_hold_false",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "connected inside timeout, lost after it with the fader held, connected on the next message; with hold = false the route goes dormant on silence",
-     "outcomes": [
-      {
-       "id": "devices.33",
-       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_osc.py::test_lost_after_the_timeout_and_back_on_the_next_message",
-       "file": "tests/test_osc.py",
-       "lines": [
-        171,
-        189
-       ]
-      },
-      {
-       "id": "tests/test_osc.py::test_hold_false_lets_the_routes_go_in_a_silence",
-       "file": "tests/test_osc.py",
-       "lines": [
-        192,
-        206
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_hit_fires_its_rows_by_velocity",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a /hit with velocity flips the toggle, abs lands the velocity, 0 presses nothing and a stray address does nothing",
-     "outcomes": [
-      {
-       "id": "devices.33",
-       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_osc.py::test_a_hit_with_velocity_fires_its_rows",
-       "file": "tests/test_osc.py",
+       "id": "tests/test_midi14.py::test_a_fader_pair_learns_as_abs14_after_the_window",
+       "file": "tests/test_midi14.py",
        "lines": [
         146,
-        168
+        156
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_a_jog_learns_as_rel64_and_steps",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        159,
+        169
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_a_plain_knob_still_learns_abs",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        172,
+        178
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_a_note_on_a_generic_desk_still_learns_at_once",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        190,
+        194
        ]
       }
      ]
     },
     {
-     "name": "test_a_momentary_hit_holds_until_0_silence_the_row_going_or_close",
-     "how": "merge",
+     "name": "test_a_learn_disarmed_while_listening_writes_nothing",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "a held momentary press ends at /hit 0 at once, at the sender's silence past the timeout, when its row goes, and when the device closes; a dead sender does not block another button's release",
+     "asserts": "disarming during the listening window writes no row",
      "outcomes": [
       {
-       "id": "devices.33",
-       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi14.py::test_a_learn_disarmed_while_listening_writes_nothing",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        181,
+        187
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_apc40_profile.py",
+   "topic": "the APC40: modes on open and close, falling back to power-up mode, its default map (devices.21)",
+   "tests": [
+    {
+     "name": "test_open_puts_the_desk_in_alternate_ableton_mode",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the first message on open is the Alternate Ableton mode sysex",
+     "outcomes": [
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_power_up_sends_mode_sysex",
+       "file": "tests/test_midi.py",
+       "lines": [
+        42,
+        45
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_desk_that_fell_back_to_generic_mode_is_put_back_once",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a revealing second note-on re-enters once with a dark echo and a quiet next press, QUANT on a banked channel still steps the bank and re-sends the intro, and a learn on a toggle is no sign of generic mode",
+     "outcomes": [
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "severity": 2
+      },
+      {
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk_findings.py::test_a_learn_on_a_toggle_button_is_no_sign_of_generic_mode",
+       "file": "tests/test_desk_findings.py",
+       "lines": [
+        110,
+        115
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_desk_findings.py::test_a_revealing_press_is_finished_so_the_next_press_is_no_second_sign",
+      "tests/test_desk_findings.py::test_quant_sent_on_a_banked_channel_still_steps_the_bank"
+     ]
+    },
+    {
+     "name": "test_the_default_map_binds_real_params_one_control_per_key",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "every default row targets a registered param with enum values in range and no two rows share a key on one layer",
+     "outcomes": [
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "severity": 2
+      },
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_default_map_binds_only_real_params",
+       "file": "tests/test_midi.py",
+       "lines": [
+        29,
+        34
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_default_map_has_no_two_controls_on_one_key",
+       "file": "tests/test_midi.py",
+       "lines": [
+        37,
+        39
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_track_eights_clip_stop_is_reserved",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "track 8's clip stop is the invariant SAVE row and the other seven are free and learnable",
+     "outcomes": [
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_the_clip_stop_row_is_free",
+       "file": "tests/test_desk.py",
+       "lines": [
+        538,
+        559
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_performer_row_moves_a_meta_controller_param",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a turn row left in a live table moves a patch param from the hand script but never master.gain",
+     "outcomes": [
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_rule.py::test_a_turn_row_past_every_door_turns_no_meta_param",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        463,
+        474
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_idle_lights.py",
+   "topic": "idle lights: when they start, what counts as a touch, yield_to apps, ending dark (devices.22)",
+   "tests": [
+    {
+     "name": "test_idle_starts_only_after_after_seconds_untouched",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "nothing is sent before `after` seconds and every light at it; through a real MidiIO a generic desk sends nothing until idle, animates, then a pad press darkens every lit light",
+     "outcomes": [
+      {
+       "id": "devices.22",
+       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_idle_lights.py::test_it_starts_only_after_the_device_is_untouched_for_a_while",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        32,
+        39
+       ]
+      },
+      {
+       "id": "tests/test_idle_lights.py::test_a_generic_desk_sends_nothing_until_idle_then_animates_then_darkens_on_a_touch",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        187,
+        202
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_touch_ends_it_and_every_light_it_drew_goes_dark",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "after a touch the tick returns a dark message for each lit light then waits, and closing the desk mid-animation sends a zero for every lit light",
+     "outcomes": [
+      {
+       "id": "devices.22",
+       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
        "severity": 2
       },
       {
@@ -1534,541 +409,418 @@
      ],
      "sources": [
       {
-       "id": "tests/test_osc.py::test_a_sender_that_releases_lets_go_at_once_and_is_forgotten",
-       "file": "tests/test_osc.py",
+       "id": "tests/test_idle_lights.py::test_a_touch_ends_it_and_every_light_it_drew_goes_dark",
+       "file": "tests/test_idle_lights.py",
        "lines": [
-        439,
-        445
+        51,
+        68
        ]
       },
       {
-       "id": "tests/test_osc.py::test_a_sender_that_dies_mid_press_lets_go_at_its_silence",
-       "file": "tests/test_osc.py",
+       "id": "tests/test_idle_lights.py::test_closing_a_desk_mid_animation_leaves_nothing_lit",
+       "file": "tests/test_idle_lights.py",
        "lines": [
-        413,
-        421
-       ]
-      },
-      {
-       "id": "tests/test_osc.py::test_a_row_going_under_an_osc_press_lets_go",
-       "file": "tests/test_osc.py",
-       "lines": [
-        448,
-        454
-       ]
-      },
-      {
-       "id": "tests/test_osc.py::test_an_osc_device_closed_mid_press_lets_go",
-       "file": "tests/test_osc.py",
-       "lines": [
-        457,
-        462
-       ]
-      },
-      {
-       "id": "tests/test_osc.py::test_a_dead_sender_does_not_block_another_buttons_release",
-       "file": "tests/test_osc.py",
-       "lines": [
-        424,
-        436
+        249,
+        256
        ]
       }
      ]
     },
     {
-     "name": "test_a_busy_udp_port_is_an_error_retried_on_schedule",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a held UDP port gives an error status with one note, and the device comes up after RETRY_S once freed",
-     "outcomes": [
-      {
-       "id": "devices.33",
-       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
-       "severity": 2
-      },
-      {
-       "id": "devices.2",
-       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_osc.py::test_a_busy_port_is_an_error_line_and_comes_up_when_it_frees",
-       "file": "tests/test_osc.py",
-       "lines": [
-        235,
-        258
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_learn_for_the_role_takes_a_hit_as_a_row_and_a_moved_fader_as_a_route",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a hit lands a toggle row, a small nudge does not end the learn and a fader moved LEARN_TRAVEL lands the route",
-     "outcomes": [
-      {
-       "id": "devices.33",
-       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_osc.py::test_a_learn_armed_for_the_role_takes_a_hit_as_a_row_and_a_fader_as_a_route",
-       "file": "tests/test_osc.py",
-       "lines": [
-        209,
-        230
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_point_clouds.py",
-   "topic": "point clouds on the registry, the cloud file, cloud devices playing at their own rate (devices.34)",
-   "tests": [
-    {
-     "name": "test_a_point_cloud_is_a_read_only_float32_buffer_with_bounds",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a PointCloud holds read-only float32 N x 3 points copied from the caller, with bounds, and refuses bad shapes",
-     "outcomes": [
-      {
-       "id": "devices.34",
-       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_clouds.py::test_a_point_cloud_is_a_read_only_gpu_ready_buffer_with_its_bounds",
-       "file": "tests/test_clouds.py",
-       "lines": [
-        35,
-        61
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_cloud_file_round_trips_and_refuses_a_bad_one",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a ragged-frame npz reads back the same and a missing or other version or bad offsets raise ValueError",
-     "outcomes": [
-      {
-       "id": "devices.34",
-       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_clouds.py::test_the_cloud_file_round_trips_ragged_frames_and_refuses_a_bad_one",
-       "file": "tests/test_clouds.py",
-       "lines": [
-        64,
-        92
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_cloud_is_on_the_registry_never_the_router",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a cloud has no router feed, scheme or wants while rig.clouds holds cloud:scan",
-     "outcomes": [
-      {
-       "id": "devices.34",
-       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
-       "severity": 2
-      },
-      {
-       "id": "devices.7",
-       "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_clouds.py::test_a_cloud_is_on_the_registry_not_the_router",
-       "file": "tests/test_clouds.py",
-       "lines": [
-        184,
-        200
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_cloud_device_plays_at_its_own_rate_looping_or_holding",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "two seconds at 60 Hz play the file's 12 fps frames looping as cloud:scan, and rate with loop = false holds the last frame",
-     "outcomes": [
-      {
-       "id": "devices.34",
-       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_clouds.py::test_a_cloud_entry_publishes_the_recording_at_its_own_rate",
-       "file": "tests/test_clouds.py",
-       "lines": [
-        132,
-        170
-       ]
-      },
-      {
-       "id": "tests/test_clouds.py::test_a_cloud_entry_can_set_its_rate_and_stop_at_the_end",
-       "file": "tests/test_clouds.py",
-       "lines": [
-        173,
-        181
-       ]
-      }
-     ],
-     "rewrite": "drop the exact SYSTEM-line string"
-    },
-    {
-     "name": "test_a_bad_rate_or_missing_file_is_an_error_line",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "each bad rate reads an error status with no cloud, and a missing file is said once and connects on the retry schedule once it appears",
-     "outcomes": [
-      {
-       "id": "devices.34",
-       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
-       "severity": 2
-      },
-      {
-       "id": "devices.1",
-       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
-       "severity": 3
-      },
-      {
-       "id": "devices.2",
-       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_clouds.py::test_a_bad_rate_is_an_error_line",
-       "file": "tests/test_clouds.py",
-       "lines": [
-        230,
-        238
-       ]
-      },
-      {
-       "id": "tests/test_clouds.py::test_a_missing_recording_is_an_error_line_and_comes_up_when_it_appears",
-       "file": "tests/test_clouds.py",
-       "lines": [
-        203,
-        220
-       ]
-      }
-     ],
-     "rewrite": "assert the error status, not the exact message"
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_kinect.py",
-   "topic": "a Kinect publishes its cloud and pictures, placement per run, a missing or silent sensor (devices.35)",
-   "tests": [
-    {
-     "name": "test_a_bad_kinect_entry_is_refused_by_name",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "each malformed entry raises ValueError naming the bad key",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect.py::test_a_bad_entry_is_refused_by_name",
-       "file": "tests/test_kinect.py",
-       "lines": [
-        102,
-        107
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_pixel_becomes_the_point_it_was_seen_at",
+     "name": "test_what_counts_as_a_touch",
      "how": "merge",
      "tier": "fast",
-     "asserts": "deproject turns pixels to metre points on the pinhole model mirrored by default, zero and out-of-range depths drop while the limits are kept, step 2 is the stride subset with no point moved, and colours are each point's own pixel",
+     "asserts": "parametrized: a three-step fader move, a pad, a sysex answer and a jog spin past its burst rate are touches; a single step, a MIDI clock and a twitching crossfader through a real MidiIO are not",
      "outcomes": [
       {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "id": "devices.22",
+       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_kinect.py::test_a_pixel_becomes_the_point_it_was_seen_at",
-       "file": "tests/test_kinect.py",
+       "id": "tests/test_idle_lights.py::test_a_real_move_is_a_touch",
+       "file": "tests/test_idle_lights.py",
        "lines": [
-        62,
-        70
+        288,
+        297
        ]
       },
       {
-       "id": "tests/test_kinect.py::test_no_reading_and_out_of_range_are_dropped_and_the_edges_kept",
-       "file": "tests/test_kinect.py",
+       "id": "tests/test_idle_lights.py::test_a_sysex_answer_to_another_app_counts_as_a_touch",
+       "file": "tests/test_idle_lights.py",
        "lines": [
-        73,
-        78
+        215,
+        221
        ]
       },
       {
-       "id": "tests/test_kinect.py::test_a_step_samples_pixels_and_moves_none",
-       "file": "tests/test_kinect.py",
+       "id": "tests/test_idle_lights.py::test_a_jog_spin_is_a_touch_by_its_rate",
+       "file": "tests/test_idle_lights.py",
        "lines": [
-        81,
-        86
+        300,
+        306
        ]
       },
       {
-       "id": "tests/test_kinect.py::test_colours_are_the_points_own",
-       "file": "tests/test_kinect.py",
+       "id": "tests/test_idle_lights.py::test_a_clock_tick_does_not_count_as_a_touch",
+       "file": "tests/test_idle_lights.py",
        "lines": [
-        89,
+        205,
+        212
+       ]
+      },
+      {
+       "id": "tests/test_idle_lights.py::test_a_twitching_crossfader_on_a_desk_lets_the_animation_run",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        316,
+        328
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_lsb_is_only_one_straight_after_its_msb",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a CC 63 straight after CC 31 is an LSB and no touch, a late one is its own control, and an APC40 track knob after a device knob is a touch",
+     "outcomes": [
+      {
+       "id": "devices.22",
+       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_idle_lights.py::test_an_lsb_is_one_only_straight_after_its_msb",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        361,
+        370
+       ]
+      },
+      {
+       "id": "tests/test_idle_lights.py::test_an_apc40_track_knob_ends_it_after_its_device_knob_was_turned",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        349,
+        358
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_it_never_runs_while_a_yield_to_app_runs",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a Rekordbox process darkens the lights and keeps them quiet, then it resumes when gone; AppWatch matches a name part ignoring case and runs on its own thread so the frame never lists processes",
+     "outcomes": [
+      {
+       "id": "devices.22",
+       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_idle_lights.py::test_it_never_runs_while_an_app_it_yields_to_runs_and_ends_when_one_starts",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        71,
+        84
+       ]
+      },
+      {
+       "id": "tests/test_idle_lights.py::test_the_app_watch_matches_part_of_a_name_ignoring_case",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        87,
+        92
+       ]
+      },
+      {
+       "id": "tests/test_idle_lights.py::test_the_app_watch_thread_looks_on_its_own_and_stops",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        95,
+        104
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_idle_entry_reads_its_shorthands_and_a_bad_one_says_what_is_wrong",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "entry shorthands default to yielding to rekordbox, `never` lights are removed, and a malformed entry raises ValueError naming idle",
+     "outcomes": [
+      {
+       "id": "devices.22",
+       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_idle_lights.py::test_from_entry_reads_the_shorthands_and_the_table",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        135,
+        147
+       ]
+      },
+      {
+       "id": "tests/test_idle_lights.py::test_a_bad_entry_says_what_is_wrong",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        150,
+        157
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_set_and_pattern_stays_in_midi_range",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "every light of each set under each pattern is a valid MIDI value, channel and number with no light twice",
+     "outcomes": [
+      {
+       "id": "devices.22",
+       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_idle_lights.py::test_every_set_and_pattern_stays_in_midi_range",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        121,
+        129
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_apc40_holds_its_feedback_while_idle_and_redraws_it_after",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the APC40's own LED messages are absent while idle and re-sent after the touch",
+     "outcomes": [
+      {
+       "id": "devices.22",
+       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_idle_lights.py::test_the_apc40_holds_its_feedback_while_idle_and_redraws_it_after",
+       "file": "tests/test_idle_lights.py",
+       "lines": [
+        224,
+        246
+       ]
+      }
+     ],
+     "rewrite": "assert the APC40's own LED messages are absent while idle and re-sent after the touch, not counts of monkeypatched feedback/redraw calls"
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_pads_xbox_and_usb.py",
+   "topic": "Xbox pads over GLFW and the wired 360 over libusb read in the pad vocabulary (devices.23)",
+   "tests": [
+    {
+     "name": "test_a_wired_360_report_decodes_onto_the_shared_vocabulary",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a rest report is nothing held and centred; buttons land on the GLFW indices, the d-pad on the hat, stick and trigger extremes with GLFW sign; non-input messages decode to None",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_gamepad.py::test_decode_rest_is_centred_and_released",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        297,
+        301
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_decode_buttons_land_on_the_glfw_indices",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        304,
+        309
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_decode_dpad_is_the_hat",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        312,
+        316
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_decode_sticks_and_triggers",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        319,
+        323
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_decode_ignores_other_messages",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        326,
+        328
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_sticks_cut_their_dead_zone_and_rest_at_half_triggers_at_0",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "inside the dead zone a stick reads 0 and full travel +-1; lanes rest at 0.5 for sticks and 0 for triggers and full deflection reaches 0 / 1",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_gamepad.py::test_axis_deadzone_and_rescale",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        51,
+        63
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_trigger_travel",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        66,
+        74
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_lanes_rest_and_travel",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        26,
+        32
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_buttons_and_hat_fire_on_the_edge_only",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a button edge fires once then holds and hat directions fire on the edge",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_gamepad.py::test_pressed_fires_on_the_edge_only",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        23,
+        36
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_hat_edges",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        39,
+        48
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_glfw_wins_and_usb_is_read_only_where_glfw_has_none",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "GLFW is read when both are present, a USB pad is read when GLFW has none and goes inert when gone, and usb off starts no reader",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_gamepad.py::test_glfw_wins_over_usb",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        358,
+        366
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_usb_pad_when_glfw_has_none",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        339,
+        355
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_usb_off_never_starts_a_reader",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        369,
+        375
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_lost_pad_is_inert_and_picked_up_again",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a lost pad is inert and is picked up again with a fresh edge",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_gamepad.py::test_disconnect_goes_inert_and_reconnects",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        77,
         93
        ]
       }
      ]
-    },
-    {
-     "name": "test_frames_become_the_cloud_and_held_pictures_on_the_registry",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "frames become a cloud on poll that is not re-uploaded, the depth picture publishes once held, a registry from a kinect entry publishes cloud:room and its depth feed, and close drops them",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      },
-      {
-       "id": "devices.34",
-       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect.py::test_frames_become_the_devices_cloud_and_a_held_picture",
-       "file": "tests/test_kinect.py",
-       "lines": [
-        115,
-        138
-       ]
-      },
-      {
-       "id": "tests/test_kinect.py::test_the_registry_publishes_its_cloud_and_its_picture",
-       "file": "tests/test_kinect.py",
-       "lines": [
-        237,
-        248
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_depth_and_video_pictures_are_drawn_as_their_mode",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "depth reads near white, far grey, unread black and mirrored; an infrared frame lands IR-sized and renders to RGBA",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect.py::test_the_depth_picture_is_near_white_far_grey_unread_black_and_mirrored",
-       "file": "tests/test_kinect.py",
-       "lines": [
-        96,
-        99
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_video_frame_is_the_modes_shape",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        519,
-        526
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_colour_picture_is_published_once_and_a_silent_stream_let_go",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "through the published colour source a picture is not re-published and a silent stream's last picture is dropped",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect.py::test_a_colour_picture_is_published_once_and_a_silent_colour_stream_is_let_go",
-       "file": "tests/test_kinect.py",
-       "lines": [
-        141,
-        169
-       ]
-      }
-     ],
-     "rewrite": "assert only through the published colour source that the same picture is not re-published and a silent stream's last picture is dropped, without reading d._fresh or Sensor._lib/_rgb/_heard"
-    },
-    {
-     "name": "test_a_missing_busy_or_silent_sensor_is_said_and_tried_again",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "open returns within half a second and a busy sensor is an error status; a sensor fault drops the cloud and a second sensor brings it back with counting frame ids; a silent sensor is reopened and connects; a silent stream is restarted",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      },
-      {
-       "id": "devices.2",
-       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect.py::test_opening_waits_for_nothing_and_a_busy_sensor_is_said",
-       "file": "tests/test_kinect.py",
-       "lines": [
-        220,
-        228
-       ]
-      },
-      {
-       "id": "tests/test_kinect.py::test_a_sensor_that_stops_is_said_its_cloud_goes_and_it_comes_back",
-       "file": "tests/test_kinect.py",
-       "lines": [
-        172,
-        186
-       ]
-      },
-      {
-       "id": "tests/test_kinect.py::test_a_silent_sensor_is_reopened",
-       "file": "tests/test_kinect.py",
-       "lines": [
-        189,
-        196
-       ]
-      },
-      {
-       "id": "tests/test_kinect.py::test_a_stream_that_starts_silent_is_started_again",
-       "file": "tests/test_kinect.py",
-       "lines": [
-        199,
-        217
-       ]
-      }
-     ],
-     "rewrite": "after a silent sensor assert a second sensor is opened and the device becomes connected, not only the status words"
-    },
-    {
-     "name": "test_the_placement_changes_this_run_and_the_entry_stays",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "place changes the run's options and cloud, leaves the entry dict, and reopening returns to the entry's values",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect_control.py::test_the_placement_changes_this_run_and_the_entry_stays",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        256,
-        278
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_shipped_kinect_patch_opens_with_no_note",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the shipped demo patch loads with no note or warning and lands its routes and values",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect_preset.py::test_it_opens_with_no_note",
-       "file": "tests/test_kinect_preset.py",
-       "lines": [
-        21,
-        33
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_telemetry_is_swapped_in_whole",
-     "how": "rewrite",
-     "tier": "slow",
-     "asserts": "the published telemetry is a new frozen object each time and live goes false on close",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect_control.py::test_the_snapshot_is_whole_and_swapped_in_not_edited",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        163,
-        183
-       ]
-      }
-     ],
-     "rewrite": "assert only that the published telemetry is a new frozen object each time and live goes false on close, not each pane field's number"
     }
    ]
   }

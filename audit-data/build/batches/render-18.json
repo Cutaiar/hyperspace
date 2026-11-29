@@ -1,0 +1,766 @@
+{
+ "batch": "render-18",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_hand_meshes.py",
+   "topic": "rigged hand models read from .glb and skinned to the joints",
+   "tests": [
+    {
+     "name": "test_a_mirrored_model_is_the_other_hand",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts the mirrored webxr model flips x, reverses winding and skins to identity",
+     "outcomes": [
+      {
+       "id": "render.36",
+       "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_a_mirrored_model_is_the_other_hand",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        114,
+        120
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_palm_only_pose_has_no_model",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts no mesh model for a digitless pose and that mesh_parts still gives a palm sphere",
+     "outcomes": [
+      {
+       "id": "render.36",
+       "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_a_palm_only_pose_has_no_model",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        123,
+        128
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_shipped_model_loads_on_both_sides",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "loads each shipped glb for both sides and asserts weights sum to 1, bone slots exist and the hand's span is 12-30 cm",
+     "outcomes": [
+      {
+       "id": "render.36",
+       "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_every_shipped_model_loads_on_both_sides",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        23,
+        39
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_tracked_joint_lands_where_it_is_tracked",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "skinning each model on a real reference hand, and on its rest pose, puts every joint within 1e-6 of the tracked one, both sides",
+     "outcomes": [
+      {
+       "id": "render.36",
+       "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_every_tracked_joint_lands_where_it_is_tracked",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        169,
+        195
+       ]
+      },
+      {
+       "id": "tests/test_handmesh.py::test_the_rest_pose_skins_to_itself",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        42,
+        46
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_junk_is_not_a_glb",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts read_glb raises ValueError on junk bytes",
+     "outcomes": [
+      {
+       "id": "render.36",
+       "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_junk_is_not_a_glb",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        131,
+        133
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_digit_drifts_a_finger_width_off",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts across grips, spread and roll no skinned joint is 10 mm from the tracked one",
+     "outcomes": [
+      {
+       "id": "render.36",
+       "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_no_digit_drifts_a_finger_width_off",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        198,
+        215
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_spread_fingers_leave_the_palm_alone",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts the palm bone's scale is uniform and unchanged between spread 1.0 and 2.2",
+     "outcomes": [
+      {
+       "id": "render.36",
+       "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_spread_fingers_leave_the_palm_alone",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        75,
+        87
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_hand_drawn_is_the_poses_own_handedness",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts chirality follows the joints, so a mirrored right hand reads as left",
+     "outcomes": [
+      {
+       "id": "render.36",
+       "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_the_hand_drawn_is_the_poses_own_handedness",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        105,
+        111
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mesh_styles_draw",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "draws HANDS, MESH, LEAP HAND and LOW POLY and asserts each puts over 500 pixels down and all four differ",
+     "outcomes": [
+      {
+       "id": "render.36",
+       "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_the_mesh_styles_draw",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        147,
+        166
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_outputs.py",
+   "topic": "each output's picture and its last steps: fit, cap, hands, mix, flips, dim",
+   "tests": [
+    {
+     "name": "test_overlay_adds_the_hands_coverage_before_or_after",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "on a see-through ground hands add coverage to alpha, premultiplied alpha stays at least colour, dim fades it",
+     "outcomes": [
+      {
+       "id": "render.15",
+       "outcome": "The squared-alpha cut-through blend is taken only when the window is see-through (bg_alpha < 1); a scene cleared to a zero ground for a composite or a backdrop always takes the separate blend, so its picture is honest premultiplied data.",
+       "severity": 2
+      },
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_overlay_adds_the_hands_coverage_before_or_after",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        472,
+        499
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_through_with_no_effect_on_is_hands_over",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "with no effect on, hands through equals hands over on each output (no stats ends labels or chain_runs)",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_through_with_no_effect_on_is_hands_over",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        733,
+        745
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_of_the_eight_states_shows_its_picture",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "eight scene, hands and through states on one frame give six distinct pictures, hands unbent over, bent through, black when off",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      },
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      },
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_each_of_the_eight_states_shows_its_picture",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        657,
+        688
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a 2x framebuffer under a W by H cap draws the scene at W by H and shows it whole, box-filtered equal to the uncapped frame",
+     "outcomes": [
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        935,
+        962
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_crossfade_lines_up_on_a_further_display_of_another_shape",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "mixed crossfade on a square display equals the plain frame, and a stretched mix does not",
+     "outcomes": [
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      },
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_root_frame.py::test_a_crossfade_lines_up_on_a_further_display_of_another_shape",
+       "file": "tests/test_root_frame.py",
+       "lines": [
+        99,
+        145
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_presenter_output_flips_like_a_target_view",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a Presenter output with flip flags equals the flipped target view and the mirror of the plain one",
+     "outcomes": [
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      },
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_a_presenter_output_flips_like_a_target_view",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        1009,
+        1023
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registered",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a square output shows the frame box-filtered inside black bars and the hands land where the first output's do",
+     "outcomes": [
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registered",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        435,
+        461
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fit_and_capped_keep_the_aspect_inside_the_box",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "fit letterboxes and pillarboxes inside the destination (degenerate inputs too), and capped shrinks to the box keeping the aspect and never grows",
+     "outcomes": [
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_fit",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        78,
+        90
+       ]
+      },
+      {
+       "id": "tests/test_outputs.py::test_capped_shrinks_to_the_box_keeping_the_aspect_and_never_grows",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        69,
+        75
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_preview_size_keeps_the_aspect_under_both_caps",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "preview_size keeps the aspect under the render cap and the output's own cap",
+     "outcomes": [
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_on_off_air.py::test_preview_size_keeps_the_aspect_under_both_caps",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        115,
+        119
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_frame_through_a_texture_is_the_same_bytes",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "each output's copy equals the direct frame byte for byte, effects on and off, MSAA (no stats ends or direct)",
+     "outcomes": [
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_the_frame_through_a_texture_is_the_same_bytes",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        261,
+        285
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_presenter_shows_what_a_target_view_shows",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a real Presenter's picture equals the target view's byte for byte for every switch state, letterboxed shapes and guide",
+     "outcomes": [
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_the_presenter_shows_what_a_target_view_shows",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        893,
+        910
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_render_cap_is_an_output_param_read_from_the_config",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "config.load reads render (1080p default, a bad value falls back with a note) and output.render maps to max_frame with full no cap",
+     "outcomes": [
+      {
+       "id": "render.37",
+       "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_the_config_reads_the_render_cap_and_says_a_bad_one",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        530,
+        539
+       ]
+      },
+      {
+       "id": "tests/test_overlay.py::test_the_render_cap_is_an_output_param_1080p_by_default",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        517,
+        527
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_flipped_output_is_its_picture_mirrored_once",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "flip_x, flip_y and both give the exact mirror of the plain picture (frame, hands, readout, hands through an effect flipped once) inside the fit rect with the bars untouched, output 2 untouched",
+     "outcomes": [
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_a_flipped_output_is_its_picture_mirrored_frame_hands_and_readout",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        978,
+        994
+       ]
+      },
+      {
+       "id": "tests/test_outputs.py::test_a_flipped_letterboxed_output_mirrors_inside_the_bars",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        997,
+        1006
+       ]
+      },
+      {
+       "id": "tests/test_outputs.py::test_hands_through_an_effect_on_a_flipped_output_flip_once",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        1026,
+        1037
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_screen_lay_is_premultiplied_screen",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "Renderer.lay with screen blend compared to src+dst(1-src) on both see-through and opaque grounds",
+     "outcomes": [
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_a_screen_lay_is_premultiplied_screen",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        678,
+        693
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_opaque_grounds_alpha_is_untouched_in_every_state",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "alpha min is 255 for every output state, effect set and a dim on an opaque ground",
+     "outcomes": [
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_an_opaque_grounds_alpha_is_untouched_in_every_state",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        464,
+        469
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_dim_fades_a_see_through_ground",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "with bg_alpha 0 and 0.6 all four channels scale and dim 0 leaves nothing",
+     "outcomes": [
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_dim_fades_a_see_through_ground",
+       "file": "tests/test_render.py",
+       "lines": [
+        751,
+        762
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_dim_is_after_the_effects_and_the_ghost_hands",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "effect and hand pixels both come out at 0.4 of their full values",
+     "outcomes": [
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_dim_is_after_the_effects_and_the_ghost_hands",
+       "file": "tests/test_render.py",
+       "lines": [
+        730,
+        748
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_dim_scales_the_colour_from_black_to_the_frame_and_keeps_an_opaque_alpha",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "parametrized over dim -0.5, 0, 0.15, 0.5 and 1: colour is the frame times the clamped factor within a step, alpha stays 255, and dim 1 is byte-identical with no dim program built",
+     "outcomes": [
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_dim_scales_the_colour_and_leaves_an_opaque_grounds_alpha",
+       "file": "tests/test_render.py",
+       "lines": [
+        711,
+        719
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_dim_at_zero_is_black_and_opaque",
+       "file": "tests/test_render.py",
+       "lines": [
+        722,
+        727
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_dim_at_one_is_the_old_frame_exactly",
+       "file": "tests/test_render.py",
+       "lines": [
+        679,
+        708
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_output_dims_by_master_times_its_own",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "output pixels equal base times master times own dim, alpha stays 255, master at 1 leaves the output's dim alone",
+     "outcomes": [
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_each_output_dims_by_master_times_its_own",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        417,
+        432
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mouse_is_mirrored_on_a_flipped_output_one",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "app.flipped mirrors mouse x or y inside the frame for flipped output one only",
+     "outcomes": [
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_the_mouse_is_mirrored_on_a_flipped_output_one",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        1059,
+        1067
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

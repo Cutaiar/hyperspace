@@ -1,0 +1,160 @@
+{
+ "batch": "render-21",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_decks.py",
+   "topic": "a second renderer shares the first's context and clock",
+   "tests": [
+    {
+     "name": "test_each_deck_has_its_own_budget_so_one_never_starves_the_other",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "with two sibling decks each keeps up to its own BUDGET and the second deck still shows frames",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      },
+      {
+       "id": "render.43",
+       "outcome": "A second renderer (deck 2) shares the first's context and its one wall clock; copy on air takes the patterns' and effects' running clocks; a deck off air lets its frame-sized targets go and keeps its delays and stacks.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_each_deck_has_its_own_budget_so_one_never_starves_the_other",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        269,
+        302
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_deck_shares_the_context_and_the_clock_and_takes_the_running_clocks",
+     "how": "new",
+     "tier": "slow",
+     "asserts": "Renderer.sibling shares the first's context and now(); take_running copies the patterns' and effects' running clocks on air; release on going off air frees the frame-sized targets and keeps the delays",
+     "outcomes": [
+      {
+       "id": "render.43",
+       "outcome": "A second renderer (deck 2) shares the first's context and its one wall clock; copy on air takes the patterns' and effects' running clocks; a deck off air lets its frame-sized targets go and keeps its delays and stacks.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_boundary.py",
+   "topic": "the render stack reads parameters and imports no writer",
+   "tests": [
+    {
+     "name": "test_handmesh_is_a_leaf",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "walks the module's AST and asserts it imports only json, struct, numpy and standard modules, no package",
+     "outcomes": [
+      {
+       "id": "render.44",
+       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_handmesh_is_a_leaf",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        136,
+        144
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_outputs_imports_nothing_from_app_ui_or_params",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "parses outputs.py imports and bans app, ui, params, routing, library and others",
+     "outcomes": [
+      {
+       "id": "render.44",
+       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_outputs_imports_nothing_from_app_ui_or_params",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        101,
+        115
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_core_never_imports_the_dream_worker",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "importing the core leaves hyperspace.dream and torch unloaded, and _open_dream off or unset returns (None, '') without importing it",
+     "outcomes": [
+      {
+       "id": "render.44",
+       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream.py::test_core_does_not_import_the_worker",
+       "file": "tests/test_dream.py",
+       "lines": [
+        50,
+        79
+       ]
+      },
+      {
+       "id": "tests/test_dream.py::test_open_dream_off_imports_nothing",
+       "file": "tests/test_dream.py",
+       "lines": [
+        94,
+        100
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_render_stack_imports_no_registry",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "parses render.py and fx.py for banned imports and registry write calls",
+     "outcomes": [
+      {
+       "id": "render.44",
+       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_the_render_stack_imports_no_registry",
+       "file": "tests/test_render.py",
+       "lines": [
+        1767,
+        1791
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

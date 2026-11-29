@@ -1,0 +1,880 @@
+{
+ "batch": "graph-4",
+ "area": "graph",
+ "files": [
+  {
+   "path": "tests/graph/test_hand_mask.py",
+   "topic": "a hand mask is the fingertip polygon through the chosen camera, passing nothing and saying why without two hands",
+   "tests": [
+    {
+     "name": "test_the_polygon_is_the_four_fingertips_round_their_centre_through_the_chosen_eye",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "hand_polygon on synthetic poses gives the four fingertips in pixels ordered round their centre, through the layer camera at eye 0 and the scene at 1 or as fallback",
+     "outcomes": [
+      {
+       "id": "graph.21",
+       "outcome": "A hand mask makes the closed polygon of the two thumb tips and two index tips through the chosen camera, with grow, feather and invert. With one hand, no hands, no hands wired, or a fingertip behind the eye it passes nothing and says why.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_handmask.py::test_the_polygon_is_the_four_fingertips_in_pixels_round_their_centre",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        48,
+        60
+       ]
+      },
+      {
+       "id": "tests/test_graph_handmask.py::test_the_polygon_is_seen_through_the_layers_eye_or_the_scenes",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        63,
+        76
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_without_two_whole_hands_in_front_there_is_no_polygon_and_a_reason",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "one hand, no hands, a palm-only skeleton and a fingertip behind the eye give no polygon with their reason, one hand renders an all-zero mask, and strength is the fainter hand",
+     "outcomes": [
+      {
+       "id": "graph.21",
+       "outcome": "A hand mask makes the closed polygon of the two thumb tips and two index tips through the chosen camera, with grow, feather and invert. With one hand, no hands, no hands wired, or a fingertip behind the eye it passes nothing and says why.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_handmask.py::test_both_hands_are_needed_and_the_mask_fades_with_the_fainter",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        79,
+        92
+       ]
+      },
+      {
+       "id": "tests/test_graph_handmask.py::test_a_fingertip_behind_the_eye_makes_no_polygon",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        95,
+        99
+       ]
+      },
+      {
+       "id": "tests/test_graph_handmask.py::test_one_hand_makes_a_mask_that_passes_nothing",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        272,
+        279
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mask_passes_inside_the_polygon_and_grow_feather_invert_move_its_edge",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "pixels well inside pass and well outside do not, grow widens and negative grow narrows, invert is the complement, and the pass shows half coverage on a half-pixel edge and feathers",
+     "outcomes": [
+      {
+       "id": "graph.21",
+       "outcome": "A hand mask makes the closed polygon of the two thumb tips and two index tips through the chosen camera, with grow, feather and invert. With one hand, no hands, no hands wired, or a fingertip behind the eye it passes nothing and says why.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_handmask.py::test_the_mask_passes_inside_the_fingertips_polygon",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        228,
+        244
+       ]
+      },
+      {
+       "id": "tests/test_graph_handmask.py::test_grow_and_invert_move_the_edge",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        257,
+        269
+       ]
+      },
+      {
+       "id": "tests/test_graph_handmask.py::test_the_polygon_pass_fills_a_polygon",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        309,
+        331
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_hand_mask_cuts_a_picture",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a cut keyed by the hand mask is the scene inside the polygon and ground outside",
+     "outcomes": [
+      {
+       "id": "graph.21",
+       "outcome": "A hand mask makes the closed polygon of the two thumb tips and two index tips through the chosen camera, with grow, feather and invert. With one hand, no hands, no hands wired, or a fingertip behind the eye it passes nothing and says why.",
+       "severity": 2
+      },
+      {
+       "id": "graph.19",
+       "outcome": "Masks are their own one-channel wire at the maker's size. A matte makes one from a picture. A cut passes its picture where the mask passes and leaves premultiplied transparent black elsewhere, and with no mask, or one making nothing, it is its picture through untouched. A mask's row order is flipped consistently on every consumer.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_handmask.py::test_the_hand_mask_cuts_a_picture",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        287,
+        306
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hand_mask_round_trips_and_takes_only_hands",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a handmask node writes back equal, refuses a non-hands wire into hands and a picture into its mask port",
+     "outcomes": [
+      {
+       "id": "graph.1",
+       "outcome": "A wired section written by GraphSpec.to_json and read again by read_graph is the same spec: the same nodes, hands entries, slots, keys and wires, and so the same Wiring and the same built graph.",
+       "severity": 3
+      },
+      {
+       "id": "graph.4",
+       "outcome": "Wires are typed (image, mask, geometry, field, stack, value). A mask or a field wired into a picture port is promoted: a mask reads as white where it passes, a field as grey. A picture into a mask port is refused with words naming a matte, a picture into a field port with words naming To field, and a stack port takes only a delay.",
+       "severity": 2
+      },
+      {
+       "id": "graph.24",
+       "outcome": "A composite lays `over` on `under` by its blend (over, add, depth-aware against the scene's depth, screen), and the hands layer is laid on at an output by its entry's `laid`. Only the scene's depth goes into a depth port, and only a hands node goes into a layer's, guide's or handmask's `hands`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_handmask.py::test_a_hand_mask_reads_round_trips_and_takes_only_hands",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        102,
+        117
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_keys.py",
+   "topic": "a keyed node's black is made clear once for every consumer; keys round-trip and are written only when present",
+   "tests": [
+    {
+     "name": "test_a_keyed_node_is_read_through_one_key_by_every_consumer",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "keying the scene builds one KeyNode the consumers read and no key builds none, a keyed Blend keeps its aux, and a keyed channel through a switch keeps its alpha",
+     "outcomes": [
+      {
+       "id": "graph.22",
+       "outcome": "A node named in the section's keys has its black made clear by a KeyNode, so every consumer reads it keyed. A name that is no node is dropped with a note. A section with no keys writes no `keys` key.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_a_keyed_node_is_read_through_its_key_by_every_consumer",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        125,
+        137
+       ]
+      },
+      {
+       "id": "tests/test_black_is_clear.py::test_a_keyed_effect_keeps_its_aux",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        164,
+        172
+       ]
+      },
+      {
+       "id": "tests/test_black_is_clear.py::test_a_keyed_picture_through_a_switch_keeps_its_alpha",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        242,
+        255
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_section_says_which_nodes_are_keyed",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "keys read sorted and once, are written last only when present, round-trip, and a non-list is refused",
+     "outcomes": [
+      {
+       "id": "graph.22",
+       "outcome": "A node named in the section's keys has its black made clear by a KeyNode, so every consumer reads it keyed. A name that is no node is dropped with a note. A section with no keys writes no `keys` key.",
+       "severity": 2
+      },
+      {
+       "id": "graph.2",
+       "outcome": "A section this build cannot read at all is refused with GraphError and a reason in words: not an object, an unknown key or node kind, a malformed wire, the same wire twice, two nodes of one instance, two hands laid, `laid` on a hands node that makes no layer, or a frame value other than \"wired\". read_graph never raises any other exception, and a refused section draws nothing. Nothing is filled in.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_the_section_says_which_nodes_are_keyed",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        65,
+        79
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_keyed_picture_draws_with_its_black_clear",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an opaque pick over a keyed under covers its holes (95% red), a keyed channel under backdrop.2 draws as under the first, and a keyed delay still hands Read its stack",
+     "outcomes": [
+      {
+       "id": "graph.22",
+       "outcome": "A node named in the section's keys has its black made clear by a KeyNode, so every consumer reads it keyed. A name that is no node is dropped with a note. A section with no keys writes no `keys` key.",
+       "severity": 2
+      },
+      {
+       "id": "graph.12",
+       "outcome": "A switch passes through only the input its select picks this frame. When off, out of range or picking an unwired input it reads nothing, so an output shows its ground and the faces show the pattern. Branches behind unpicked inputs are not made and their channels are not read. Moving select is a lookup, never a rebuild.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_an_opaque_pick_over_a_keyed_under_covers_its_holes",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        323,
+        346
+       ]
+      },
+      {
+       "id": "tests/test_backdrops_numbered.py::test_a_keyed_channel_under_a_later_backdrop_draws_as_under_the_first",
+       "file": "tests/test_backdrops_numbered.py",
+       "lines": [
+        163,
+        192
+       ]
+      },
+      {
+       "id": "tests/test_delay_stack.py::test_a_keyed_delay_still_hands_its_stack_to_a_reader",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        245,
+        251
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_key_naming_no_node_is_dropped_with_a_note",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "keys naming a missing node are dropped with one note each and the other keys stand",
+     "outcomes": [
+      {
+       "id": "graph.22",
+       "outcome": "A node named in the section's keys has its black made clear by a KeyNode, so every consumer reads it keyed. A name that is no node is dropped with a note. A section with no keys writes no `keys` key.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_scenes_and_composites.py",
+   "topic": "scenes draw solids then the see-through shape; composites lay over/under by blend; hands are laid at an output",
+   "tests": [
+    {
+     "name": "test_the_faces_read_only_what_is_wired_into_them",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a pattern node is built only when wired, shape.faces reads the wired effect in order with the backdrop under, media.a through hueturn.2 lands on the faces, and with the wire cut the frame equals the no-media frame",
+     "outcomes": [
+      {
+       "id": "graph.7",
+       "outcome": "The graph is WYSIWYG. build_graph of the empty wired frame (EMPTY, or None) is only the outputs, black. It builds only nodes with a drawn-wire path to an output port, All outputs or a sink (reaches). An unreached node stays in the patch and is never built. An unwired (pre-/7) Wiring is refused, never built as a default.",
+       "severity": 3
+      },
+      {
+       "id": "graph.23",
+       "outcome": "A scene draws its solid geometry (clouds and in-scene hands, depth written) first, then the see-through shape depth-tested against it. Every scene is a camera onto one world: a shape seen by two scenes is posed once a frame. The faces get an extra pass only when a picture other than the plain pattern is wired into shape.faces.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_faces.py::test_the_faces_nodes_are_built_from_the_wires",
+       "file": "tests/test_graph_faces.py",
+       "lines": [
+        66,
+        109
+       ]
+      },
+      {
+       "id": "tests/test_graph_faces.py::test_a_channel_through_effects_lands_on_the_faces",
+       "file": "tests/test_graph_faces.py",
+       "lines": [
+        145,
+        165
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_point_in_front_of_the_shape_hides_it_and_one_behind_is_hidden",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "cloud points nearer than the shape show over its strokes and points behind are covered, pixel by pixel",
+     "outcomes": [
+      {
+       "id": "graph.23",
+       "outcome": "A scene draws its solid geometry (clouds and in-scene hands, depth written) first, then the see-through shape depth-tested against it. Every scene is a camera onto one world: a shape seen by two scenes is posed once a frame. The faces get an extra pass only when a picture other than the plain pattern is wired into shape.faces.",
+       "severity": 2
+      },
+      {
+       "id": "graph.27",
+       "outcome": "A point cloud node draws the latest frame of the device its entry names, posed and copied as the shape. With no device, an unlisted one, or one with no points yet it draws nothing and its node says why (no device, not listed on this Mac, waiting for points). A device source that raises is a cloud that is not there.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_cloud_node.py::test_a_point_in_front_of_the_shape_hides_it_and_one_behind_is_hidden",
+       "file": "tests/test_cloud_node.py",
+       "lines": [
+        287,
+        313
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_hands_node_is_its_own_layer_and_draws_lines_or_solid",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "from a wired section a second hands layer at alpha 0.25 equals a one-hands reference at that alpha and is released on removal, and hands drawn as lines differ from solid in the same place with wireframe reset",
+     "outcomes": [
+      {
+       "id": "graph.23",
+       "outcome": "A scene draws its solid geometry (clouds and in-scene hands, depth written) first, then the see-through shape depth-tested against it. Every scene is a camera onto one world: a shape seen by two scenes is posed once a frame. The faces get an extra pass only when a picture other than the plain pattern is wired into shape.faces.",
+       "severity": 2
+      },
+      {
+       "id": "graph.24",
+       "outcome": "A composite lays `over` on `under` by its blend (over, add, depth-aware against the scene's depth, screen), and the hands layer is laid on at an output by its entry's `laid`. Only the scene's depth goes into a depth port, and only a hands node goes into a layer's, guide's or handmask's `hands`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_json.py::test_a_second_hands_node_is_its_own_ghost_on_the_glass",
+       "file": "tests/test_graph_json.py",
+       "lines": [
+        491,
+        523
+       ]
+      },
+      {
+       "id": "tests/test_graph_json.py::test_hands_as_lines_draw_their_edges",
+       "file": "tests/test_graph_json.py",
+       "lines": [
+        526,
+        548
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_composite_lays_over_under_or_adds_by_its_blend",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "by pixels: over covers the under only where the shape draws, an under scene or add keeps the opaque ground, screen is a blend, and a kaleido branch into backdrop.image at alpha 0.5 matches a by-hand pass",
+     "outcomes": [
+      {
+       "id": "graph.24",
+       "outcome": "A composite lays `over` on `under` by its blend (over, add, depth-aware against the scene's depth, screen), and the hands layer is laid on at an output by its entry's `laid`. Only the scene's depth goes into a depth port, and only a hands node goes into a layer's, guide's or handmask's `hands`.",
+       "severity": 2
+      },
+      {
+       "id": "graph.1",
+       "outcome": "A wired section written by GraphSpec.to_json and read again by read_graph is the same spec: the same nodes, hands entries, slots, keys and wires, and so the same Wiring and the same built graph.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_frame.py::test_a_scene_laid_over_by_a_composite_is_drawn_see_through",
+       "file": "tests/test_graph_frame.py",
+       "lines": [
+        205,
+        237
+       ]
+      },
+      {
+       "id": "tests/test_black_is_clear.py::test_screen_is_appended_to_the_blends",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        111,
+        118
+       ]
+      },
+      {
+       "id": "tests/test_graph_faces.py::test_a_branch_under_the_scene",
+       "file": "tests/test_graph_faces.py",
+       "lines": [
+        209,
+        231
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_laid_on_a_second_hands_entry_builds_its_blend_and_laid_twice_is_refused",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a wired section with laid depth-aware on hands 2 round-trips, builds a depth blend on the output, and two laid on one hands raise",
+     "outcomes": [
+      {
+       "id": "graph.24",
+       "outcome": "A composite lays `over` on `under` by its blend (over, add, depth-aware against the scene's depth, screen), and the hands layer is laid on at an output by its entry's `laid`. Only the scene's depth goes into a depth port, and only a hands node goes into a layer's, guide's or handmask's `hands`.",
+       "severity": 2
+      },
+      {
+       "id": "graph.2",
+       "outcome": "A section this build cannot read at all is refused with GraphError and a reason in words: not an object, an unknown key or node kind, a malformed wire, the same wire twice, two nodes of one instance, two hands laid, `laid` on a hands node that makes no layer, or a frame value other than \"wired\". read_graph never raises any other exception, and a refused section draws nothing. Nothing is filled in.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_frame.py::test_laid_on_a_second_hands_entry_reads_in_a_wired_frame",
+       "file": "tests/test_graph_frame.py",
+       "lines": [
+        332,
+        360
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hands_composite_wired_into_an_output_is_laid_as_its_picture",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "GL: a composite into output.2.hands is laid as its picture and matches output 1, the presenter hand-off carries it, and the chain runs once",
+     "outcomes": [
+      {
+       "id": "graph.24",
+       "outcome": "A composite lays `over` on `under` by its blend (over, add, depth-aware against the scene's depth, screen), and the hands layer is laid on at an output by its entry's `laid`. Only the scene's depth goes into a depth port, and only a hands node goes into a layer's, guide's or handmask's `hands`.",
+       "severity": 2
+      },
+      {
+       "id": "graph.8",
+       "outcome": "A window's ports (image, hands, guide, depth) resolve in one place: its own wire, else the bus cable from All outputs when the loadable patch has not cut it, else nothing (its ground). BusCuts round-trip through to_json and read: an empty set writes {}, and an unreadable entry is skipped without failing the load.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_wires.py::test_a_composite_wired_into_an_outputs_hands_is_laid_as_its_own_picture",
+       "file": "tests/test_graph_wires.py",
+       "lines": [
+        390,
+        421
+       ]
+      },
+      {
+       "id": "tests/test_graph_wires.py::test_a_hands_wire_on_a_through_output_replaces_the_switch_hands",
+       "file": "tests/test_graph_wires.py",
+       "lines": [
+        424,
+        446
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_layer_behind_a_picture_is_found_through_every_pass",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "layers_behind walks through effect, resize, switch and delay write to a depth-laid layer and ends on a cycle",
+     "outcomes": [
+      {
+       "id": "graph.24",
+       "outcome": "A composite lays `over` on `under` by its blend (over, add, depth-aware against the scene's depth, screen), and the hands layer is laid on at an output by its entry's `laid`. Only the scene's depth goes into a depth port, and only a hands node goes into a layer's, guide's or handmask's `hands`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_camera.py::test_the_layer_behind_a_picture_is_found_through_every_pass",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        207,
+        230
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_numbered_backdrop_draws_at_its_own_alpha",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two backdrops of one channel at alphas 0.75 and 0.25 draw output 2 at backdrop.2's own 0.25 (pixel 64)",
+     "outcomes": [
+      {
+       "id": "graph.24",
+       "outcome": "A composite lays `over` on `under` by its blend (over, add, depth-aware against the scene's depth, screen), and the hands layer is laid on at an output by its entry's `laid`. Only the scene's depth goes into a depth port, and only a hands node goes into a layer's, guide's or handmask's `hands`.",
+       "severity": 2
+      },
+      {
+       "id": "graph.23",
+       "outcome": "A scene draws its solid geometry (clouds and in-scene hands, depth written) first, then the see-through shape depth-tested against it. Every scene is a camera onto one world: a shape seen by two scenes is posed once a frame. The faces get an extra pass only when a picture other than the plain pattern is wired into shape.faces.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_backdrops_numbered.py::test_two_backdrops_on_one_channel_keep_their_own_alphas",
+       "file": "tests/test_backdrops_numbered.py",
+       "lines": [
+        214,
+        246
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_scenes_of_one_shape_pose_it_once_a_frame",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "two scenes seeing one shape call its pose once a frame and both draw it in the same pose; the plain pattern adds no face pass",
+     "outcomes": [
+      {
+       "id": "graph.23",
+       "outcome": "A scene draws its solid geometry (clouds and in-scene hands, depth written) first, then the see-through shape depth-tested against it. Every scene is a camera onto one world: a shape seen by two scenes is posed once a frame. The faces get an extra pass only when a picture other than the plain pattern is wired into shape.faces.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_shown_ends.py",
+   "topic": "each distinct picture has one Shown end: direct into a single plain window, else one frame texture all users show",
+   "tests": [
+    {
+     "name": "test_two_windows_of_one_picture_share_one_end",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two outputs of one picture build one Shown end that both read",
+     "outcomes": [
+      {
+       "id": "graph.25",
+       "outcome": "Each distinct picture an output shows has one Shown end. It paints straight into the window when exactly one unflipped, untapped output at the frame size takes it this frame, and otherwise once into a frame texture every user shows. Two outputs of one picture share one chain run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_frame.py::test_one_end_for_two_outputs_of_one_picture_is_built_once",
+       "file": "tests/test_graph_frame.py",
+       "lines": [
+        262,
+        266
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_end_paints_straight_into_one_plain_window_and_via_a_texture_when_flipped",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an unflipped frame-sized output gets the last pass in its target with no frame texture, a flipped one uses its frame texture",
+     "outcomes": [
+      {
+       "id": "graph.25",
+       "outcome": "Each distinct picture an output shows has one Shown end. It paints straight into the window when exactly one unflipped, untapped output at the frame size takes it this frame, and otherwise once into a frame texture every user shows. Two outputs of one picture share one chain run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_effects.py::test_the_pipeline_end_still_paints_straight_into_a_frame_sized_output",
+       "file": "tests/test_graph_effects.py",
+       "lines": [
+        362,
+        384
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_failures.py",
+   "topic": "a failure costs only its own part: caught, recorded, and every other output still draws",
+   "tests": [
+    {
+     "name": "test_a_raising_part_is_recorded_and_every_other_output_draws",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "parametrized over a raising face pass, hands, hands layer, delay write, end and output: the frame completes, the error is on its node, the render target is rebound and the other output equals its normal frame",
+     "outcomes": [
+      {
+       "id": "graph.26",
+       "outcome": "A failure costs only its own part. A raising face pass, hand, cloud, hands layer, guide, delay write, end or output is caught and recorded on its node, view or renderer. Every other output still draws, the render target is rebound, and the frame goes on.",
+       "severity": 3
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_point_cloud.py",
+   "topic": "a cloud node draws its device's latest points posed and copied as the shape, or nothing and says why",
+   "tests": [
+    {
+     "name": "test_the_cloud_draws_its_points_where_the_shared_camera_puts_them",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the recorded cloud's lit pixels match the CPU projection and colour unposed and with yaw, pitch and pan, and the far ground is black",
+     "outcomes": [
+      {
+       "id": "graph.27",
+       "outcome": "A point cloud node draws the latest frame of the device its entry names, posed and copied as the shape. With no device, an unlisted one, or one with no points yet it draws nothing and its node says why (no device, not listed on this Mac, waiting for points). A device source that raises is a cloud that is not there.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_cloud_node.py::test_the_node_draws_the_fixtures_points_where_the_shared_camera_puts_them",
+       "file": "tests/test_cloud_node.py",
+       "lines": [
+        193,
+        233
+       ]
+      },
+      {
+       "id": "tests/test_cloud_node.py::test_the_cloud_is_posed_as_the_shape_is",
+       "file": "tests/test_cloud_node.py",
+       "lines": [
+        352,
+        372
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_cloud_is_copied_and_fitted_as_the_shape_is",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "two copies draw the points twice about each row's centre, zero draw nothing, and with fit every drawn point is on screen",
+     "outcomes": [
+      {
+       "id": "graph.27",
+       "outcome": "A point cloud node draws the latest frame of the device its entry names, posed and copied as the shape. With no device, an unlisted one, or one with no points yet it draws nothing and its node says why (no device, not listed on this Mac, waiting for points). A device source that raises is a cloud that is not there.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_cloud_node.py::test_the_cloud_is_copied_as_the_shape_is",
+       "file": "tests/test_cloud_node.py",
+       "lines": [
+        375,
+        402
+       ]
+      },
+      {
+       "id": "tests/test_cloud_node.py::test_fit_frames_the_whole_cloud",
+       "file": "tests/test_cloud_node.py",
+       "lines": [
+        405,
+        429
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_missing_cloud_draws_nothing_raises_nothing_and_says_why",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "no device, an unlisted role, no points yet and a raising registry each draw the frame with no cloud byte for byte, and cloud_said gives the no-device, not-listed and waiting reasons",
+     "outcomes": [
+      {
+       "id": "graph.27",
+       "outcome": "A point cloud node draws the latest frame of the device its entry names, posed and copied as the shape. With no device, an unlisted one, or one with no points yet it draws nothing and its node says why (no device, not listed on this Mac, waiting for points). A device source that raises is a cloud that is not there.",
+       "severity": 2
+      },
+      {
+       "id": "graph.26",
+       "outcome": "A failure costs only its own part. A raising face pass, hand, cloud, hands layer, guide, delay write, end or output is caught and recorded on its node, view or renderer. Every other output still draws, the render target is rebound, and the frame goes on.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_cloud_node.py::test_a_missing_cloud_draws_nothing_and_raises_nothing",
+       "file": "tests/test_cloud_node.py",
+       "lines": [
+        236,
+        268
+       ]
+      },
+      {
+       "id": "tests/test_cloud_node.py::test_a_cloud_naming_no_device_or_one_not_listed_says_so",
+       "file": "tests/test_cloud_node.py",
+       "lines": [
+        144,
+        148
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_signature_and_words.py",
+   "topic": "the signature fingerprints what each output shows; GRAPH and OUTPUT words are read off the wires",
+   "tests": [
+    {
+     "name": "test_the_signature_follows_what_the_outputs_and_sinks_read",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "frames alike but for what a delay writes get different signatures",
+     "outcomes": [
+      {
+       "id": "graph.29",
+       "outcome": "graph.signature fingerprints what each output shows (its image, hands, guide and depth chains, the blend) and the order of the live nodes, ignoring names. Two wirings that draw the same frame get the same signature, and a change to what an output shows changes it.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_frame.py::test_the_signature_follows_what_the_sinks_read",
+       "file": "tests/test_graph_frame.py",
+       "lines": [
+        363,
+        378
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_rename_keeps_the_signature",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "two wirings that differ only in instance numbering draw the same frame and get the same signature",
+     "outcomes": [
+      {
+       "id": "graph.29",
+       "outcome": "graph.signature fingerprints what each output shows (its image, hands, guide and depth chains, the blend) and the order of the live nodes, ignoring names. Two wirings that draw the same frame get the same signature, and a change to what an output shows changes it.",
+       "severity": 1
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_the_output_and_graph_words_say_what_the_wires_draw",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "from wired sections the output line names what each output shows and why one is black, and OUTPUT says over, through, depth-aware, added and in-the-scene, by key words",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_json.py::test_the_output_pages_shows_line_says_the_wiring",
+       "file": "tests/test_graph_json.py",
+       "lines": [
+        201,
+        232
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_json.py::test_the_wiring_in_words"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_boundaries.py",
+   "topic": "graph.py stays a render-stack module that writes no param; its channel list is media's",
+   "tests": [
+    {
+     "name": "test_graph_imports_only_the_render_stack_and_names_no_write",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "parses graph.py and fails on banned imports or methods named apply, modulate, snapshot, set_value",
+     "outcomes": [
+      {
+       "id": "graph.31",
+       "outcome": "graph.py imports moderngl, numpy and its render-stack siblings only. It imports no params, routing, library, preset/loadable, undo, control, devices, masks, segment, Vision or torch. No node or graph method is named apply, modulate, snapshot or set_value.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph.py::test_graph_imports_only_the_render_stack_and_names_no_write",
+       "file": "tests/test_graph.py",
+       "lines": [
+        65,
+        94
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_media_channels_are_medias_list",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "graph.MEDIA_CHANNELS equals media's channel list, and channel.h is a readable wire while channel.i is refused",
+     "outcomes": [
+      {
+       "id": "graph.32",
+       "outcome": "graph.MEDIA_CHANNELS stays equal to the media channels' list (a to h). Channel nodes, channel wires and keys are named from it.",
+       "severity": 1
+      }
+     ],
+     "sources": []
+    }
+   ]
+  }
+ ]
+}

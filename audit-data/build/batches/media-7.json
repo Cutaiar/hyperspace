@@ -1,0 +1,733 @@
+{
+ "batch": "media-7",
+ "area": "media",
+ "files": [
+  {
+   "path": "tests/media/test_live_feeds.py",
+   "topic": "Live feeds (NDI, Syphon, cameras): shared holders, holding and losing, discovery, each kind",
+   "tests": [
+    {
+     "name": "test_a_live_feed_is_shared_and_let_go_five_seconds_after_the_last_holder",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a source flicked off and on within RELEASE_S keeps one connection, is let go and joined after 5 s, and reopens fresh",
+     "outcomes": [
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_feed_closed_when_unheld",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        190,
+        219
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_feeds_reach_a_channel_through_the_resolver",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "registry feeds open through the resolver and show their frame, missing() lists an absent id, and close releases the holder",
+     "outcomes": [
+      {
+       "id": "media.6",
+       "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+       "severity": 2
+      },
+      {
+       "id": "media.7",
+       "outcome": "The MEDIA banner's `missing()` lists each bin id the resolver cannot find on this Mac, once, in bin order; a file still downloading and a `phone:` id are not listed.",
+       "severity": 2
+      },
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_media_feeds_and_the_resolver",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        409,
+        440
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_feed_that_stops_holds_one_second_then_is_lost",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "on a fake clock the feed holds its last frame to HOLD_S, then reads None and says lost",
+     "outcomes": [
+      {
+       "id": "media.32",
+       "outcome": "A live feed that stops holds its last frame 1 s, then reads black and says `lost`, and is `ready` again when frames resume with no reopen; it is `fetching` for its first second with no frame; a reader that raises is said as `error: \u2026` and opened again 2 s later; frames are capped at 1280\u00d7720.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_live_holds_then_black",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        75,
+        94
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_feed_that_resumes_is_ready_with_no_reopen",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after lost the reader frames again, status is ready, with opens == 1",
+     "outcomes": [
+      {
+       "id": "media.32",
+       "outcome": "A live feed that stops holds its last frame 1 s, then reads black and says `lost`, and is `ready` again when frames resume with no reopen; it is `fetching` for its first second with no frame; a reader that raises is said as `error: \u2026` and opened again 2 s later; frames are capped at 1280\u00d7720.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_sender_returns",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        97,
+        114
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reader_that_raises_is_reopened",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a reader whose read raises is closed and opened again, and frames resume ready",
+     "outcomes": [
+      {
+       "id": "media.32",
+       "outcome": "A live feed that stops holds its last frame 1 s, then reads black and says `lost`, and is `ready` again when frames resume with no reopen; it is `fetching` for its first second with no frame; a reader that raises is said as `error: \u2026` and opened again 2 s later; frames are capped at 1280\u00d7720.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_reader_that_raises_is_an_error_and_is_opened_again",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        117,
+        134
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_discovery_runs_off_the_frame_thread_every_two_seconds",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "poll returns in under 10 ms with a 0.5 s discover running on a pool thread, rescanned only after SCAN_S",
+     "outcomes": [
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_discovery_off_the_frame_thread",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        158,
+        173
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_held_feed_that_vanishes_is_kept_and_found_again",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a held feed missing from a scan stays the same object and returns when found",
+     "outcomes": [
+      {
+       "id": "media.6",
+       "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+       "severity": 2
+      },
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_held_feed_that_vanishes_is_kept_and_found_again",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        222,
+        238
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_channel_follows_its_device_remade_by_a_config_edit",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after a config edit remakes the device the channel switches to the new source at the recheck and the old one goes through the closer",
+     "outcomes": [
+      {
+       "id": "media.6",
+       "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_channel_follows_its_device_remade_by_a_config_edit",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        443,
+        479
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_missing_library_is_an_error_status_and_lists_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with cyndilib, syphon and AVFoundation unimportable each kind says not installed and lists nothing",
+     "outcomes": [
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_missing_library_is_an_error_status",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        241,
+        252
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_open_live_kind_takes_the_pointer",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "handing an open live kind the pointer at app start does not recurse",
+     "outcomes": [
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_an_open_kind_takes_a_pointer",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        176,
+        187
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_live_kinds_are_registry_kinds_that_feed_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "ndi, syphon and camera are [[devices]] kinds with their schemes that feed no values",
+     "outcomes": [
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_the_live_kinds_are_registry_kinds_that_feed_nothing",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        388,
+        398
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_ndi_senders_become_stream_ids_and_two_hosts_keep_full_names",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "HOST (stream) maps to ndi:stream, and to the full name when two hosts send one stream",
+     "outcomes": [
+      {
+       "id": "media.34",
+       "outcome": "NDI senders become `ndi:<stream>` (the full `HOST (stream)` name for each of two hosts sending one stream name); a receiver polls the frame sync, never a blocking receive, keeps a frame only when its timestamp moves and makes RGBX opaque; `extra_ips` is written to the app's own NDI config before cyndilib loads and the status says it is unverified.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_ndi_ids_are_the_stream_names",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        334,
+        339
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_ndi_extra_ips_are_written_to_the_apps_config_before_cyndilib",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "extra_ips land in the app NDI config before the Finder is made and status says unverified; none leaves the user config alone",
+     "outcomes": [
+      {
+       "id": "media.34",
+       "outcome": "NDI senders become `ndi:<stream>` (the full `HOST (stream)` name for each of two hosts sending one stream name); a receiver polls the frame sync, never a blocking receive, keeps a frame only when its timestamp moves and makes RGBX opaque; `extra_ips` is written to the app's own NDI config before cyndilib loads and the status says it is unverified.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_extra_ips_go_in_the_apps_ndi_config_before_cyndilib",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        342,
+        383
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_ndi_sender_is_received_as_rgba",
+     "how": "as-is",
+     "tier": "live",
+     "asserts": "a real cyndilib sender is found as ndi:RIG, received as red RGBA with no swizzle, and close is bounded",
+     "outcomes": [
+      {
+       "id": "media.34",
+       "outcome": "NDI senders become `ndi:<stream>` (the full `HOST (stream)` name for each of two hosts sending one stream name); a receiver polls the frame sync, never a blocking receive, keeps a frame only when its timestamp moves and makes RGBX opaque; `extra_ips` is written to the app's own NDI config before cyndilib loads and the status says it is unverified.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_ndi_loopback",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        484,
+        526
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_syphon_server_is_read_without_upload",
+     "how": "as-is",
+     "tier": "live",
+     "asserts": "a real Syphon server is found, its rectangle texture blitted to 2D right way up with the right colours, never uploaded",
+     "outcomes": [
+      {
+       "id": "media.35",
+       "outcome": "A Syphon server becomes `syphon:<app>/<server>`, scanned on its own thread; its frames are rectangle textures read zero-copy, and its client is made, read and let go only on the frame thread, a restarted server (new uuid) getting a new client and a failed one retried after 2 s.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_syphon_loopback",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        531,
+        602
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_cameras_are_listed_by_name",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two fake devices become camera:<name> sources",
+     "outcomes": [
+      {
+       "id": "media.36",
+       "outcome": "A camera opens in the first mode it takes (720p, 1080p, 480p at 30 fps, then the device default), the one that worked tried first next time; a refused camera permission is said as `error: camera permission (System Settings \u25b8 Privacy & Security \u25b8 Camera)` on the kind and the source; a camera with no frame ready reads nothing rather than ending.",
+       "severity": 2
+      },
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_cameras_are_listed_by_name",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        270,
+        283
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_camera_opens_in_the_first_mode_it_takes_and_tries_it_first_next_time",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a 1080p-only camera opens on the second try and that mode is tried first next time; a camera refusing every mode raises listing the tries with the default last",
+     "outcomes": [
+      {
+       "id": "media.36",
+       "outcome": "A camera opens in the first mode it takes (720p, 1080p, 480p at 30 fps, then the device default), the one that worked tried first next time; a refused camera permission is said as `error: camera permission (System Settings \u25b8 Privacy & Security \u25b8 Camera)` on the kind and the source; a camera with no frame ready reads nothing rather than ending.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_camera_without_720p_opens_in_a_mode_it_has",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        306,
+        317
+       ]
+      },
+      {
+       "id": "tests/test_media_live.py::test_a_camera_with_no_mode_says_what_was_tried",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        320,
+        329
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_refused_camera_says_where_to_allow_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a denied camera authorization gives the error status with the permission text",
+     "outcomes": [
+      {
+       "id": "media.36",
+       "outcome": "A camera opens in the first mode it takes (720p, 1080p, 480p at 30 fps, then the device default), the one that worked tried first next time; a refused camera permission is said as `error: camera permission (System Settings \u25b8 Privacy & Security \u25b8 Camera)` on the kind and the source; a camera with no frame ready reads nothing rather than ending.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_refused_camera_says_where_to_allow_it",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        255,
+        267
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_graph_canvas.py",
+   "topic": "panel:graph, the GRAPH canvas as a GPU frame source",
+   "tests": [
+    {
+     "name": "test_the_resolver_answers_panel_graph_with_one_shared_object",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the resolver gives the same panel object each call, a channel opens it, keeps it across rechecks and releases the holder",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      },
+      {
+       "id": "media.6",
+       "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_resolver_answers_panel_graph_with_the_one_object",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        286,
+        306
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_threads_opening_and_closing_keep_the_holder_count_right",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a two-thread open/close race leaves the panel source holder count consistent; no subclass, method identity or lock type checks",
+     "outcomes": [
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_source_is_a_shared_source_as_a_live_feed_is",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        233,
+        267
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_holders_are_counted_and_a_fault_is_said_until_the_next_frame",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "holders are counted, an error status holds until the next frame, and no tap gives None",
+     "outcomes": [
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      },
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_holders_are_counted_and_a_fault_is_said_until_the_next_frame",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        214,
+        230
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_read_hands_over_the_texture_the_tap_wrote_last_with_a_lease",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "each gl_poll asks the tap and returns the last-written texture with a lease, the same frame when nothing new, and a dropped frame frees its lease",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_source_hands_over_the_texture_the_tap_wrote_last",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        86,
+        111
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_frozen_channel_keeps_its_texture_through_the_lease",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a channel at rate 0 keeps texture 7 while the tap writes others and releases it on resuming",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      },
+      {
+       "id": "media.10",
+       "outcome": "A live feed (or the GRAPH canvas) on a channel at rate 0 holds exactly the frame it showed and the channel says `frozen`; a rate other than 0 lets it go live again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_a_channel_at_rate_0_holds_the_texture_through_the_frames_lease",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        114,
+        138
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_status_runs_fetching_ready_held_off_page_and_back",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fetching, ready, held to HOLD_S off page, then off page and never lost, ready on the first grab back",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_status_runs_fetching_ready_the_hold_off_page_and_back",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        141,
+        163
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_off_page_from_the_start_and_lost_only_when_the_page_draws_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a channel opened off page says off page at once and lost only when the page draws and nothing arrives",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_off_page_from_the_start_and_lost_only_when_the_page_draws_nothing",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        166,
+        186
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_source_picked_again_after_its_last_holder_left_is_fetching",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a panel or live source reopened after its last holder left reads fetching for its first second, not lost",
+     "outcomes": [
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      },
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_a_source_picked_again_after_its_last_holder_left_is_fetching",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        189,
+        211
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_canvas_size_is_recorded_while_the_panel_draws",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the page records canvas_px while GRAPH draws and clears it when the panel is hidden",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_canvas_px_is_recorded_while_the_panel_draws",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        346,
+        364
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_pane_decorations_are_noted_for_the_replay_to_cut_out",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with a node selected the page notes the vertex range of the pane decorations and nothing else lies inside it",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_pane_decorations_are_noted_for_the_replay_to_cut_out",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        367,
+        425
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_media_page_lists_panel_graph_first_among_live_feeds",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "panel:graph is listed first among live feeds, searchable, and says off page with a hint when the panel is hidden",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_media_page_lists_panel_graph_among_the_live_feeds",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        323,
+        343
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

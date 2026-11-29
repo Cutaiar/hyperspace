@@ -2,114 +2,174 @@
  "batch": "carry-6",
  "files": [
   {
-   "file": "tests/test_schema_seven.py",
+   "file": "tests/test_modulator_wiring.py",
    "tests": [
     {
-     "name": "test_a_section_less_seven_loads_black_and_says_so",
+     "name": "test_the_kinds_and_schemes_are_registered",
      "lines": [
-      74,
-      91
+      24,
+      36
      ]
     },
     {
-     "name": "test_the_renderer_and_the_canvas_draw_nothing_unasked",
+     "name": "test_unrouted_envelopes_rest_and_the_sequencer_is_stopped",
      "lines": [
-      94,
-      107
+      39,
+      47
      ]
     },
     {
-     "name": "test_the_apps_renderer_starts_on_the_empty_frame",
+     "name": "test_a_step_fires_its_envelope_at_the_steps_exact_time_and_it_comes_back",
      "lines": [
-      110,
-      125
+      52,
+      72
      ]
     },
     {
-     "name": "test_a_refused_wire_in_a_seven_is_dropped_with_a_note_not_defaulted",
+     "name": "test_seq_lane_fires_a_trigger_param_on_each_step",
      "lines": [
-      128,
-      139
+      75,
+      87
      ]
     },
     {
-     "name": "test_a_current_file_is_never_migrated_or_filled_in",
+     "name": "test_seq_lane_2_is_seq_1",
      "lines": [
-      142,
-      160
+      90,
+      100
      ]
     },
     {
-     "name": "test_an_effect_not_in_a_seven_section_is_absent_everywhere",
+     "name": "test_the_global_trigger_fires_step_0_the_same_frame",
      "lines": [
-      165,
-      183
+      103,
+      128
      ]
     },
     {
-     "name": "test_the_migration_drops_the_values_of_effects_not_in_the_section",
+     "name": "test_an_envelope_owning_an_lfos_depth_lands_the_same_frame",
      "lines": [
-      186,
-      195
+      143,
+      153
      ]
     },
     {
-     "name": "test_an_old_section_less_loadable_migrates_to_todays_frame",
+     "name": "test_an_lfo_owning_an_envelopes_amount_lands_the_same_frame",
      "lines": [
-      200,
-      207
+      156,
+      167
      ]
     },
     {
-     "name": "test_a_seven_frame_reads_no_placement",
+     "name": "test_a_route_onto_an_envelopes_fire_starts_it_this_frame",
      "lines": [
-      210,
-      221
+      170,
+      184
      ]
     },
     {
-     "name": "test_the_hands_entries_and_laid_are_always_written",
+     "name": "test_an_extra_envelope_routes_and_goes_dormant_when_removed",
      "lines": [
-      224,
-      232
-     ]
-    }
-   ]
-  },
-  {
-   "file": "tests/test_time_displace_488.py",
-   "tests": [
-    {
-     "name": "test_read_with_a_line_on_at_matches_the_reference_time_displace",
-     "lines": [
-      96,
-      110
+      189,
+      204
      ]
     },
     {
-     "name": "test_where_the_reference_blended_toward_now_read_reads_its_newest",
+     "name": "test_the_lane_envelopes_cannot_be_removed",
      "lines": [
-      113,
-      126
-     ]
-    }
-   ]
-  },
-  {
-   "file": "tests/test_ui_pane.py",
-   "tests": [
-    {
-     "name": "test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge",
-     "lines": [
-      523,
-      544
+      207,
+      216
      ]
     },
     {
-     "name": "test_each_last_section_draws_in_the_pane_and_nothing_passes_its_edge",
+     "name": "test_a_lane_on_a_missing_envelope_fires_nothing",
      "lines": [
-      733,
-      752
+      219,
+      226
+     ]
+    },
+    {
+     "name": "test_stopping_releases_gate_mode_envelopes",
+     "lines": [
+      231,
+      252
+     ]
+    },
+    {
+     "name": "test_a_step_releases_a_gate_mode_envelope_after_half_a_step",
+     "lines": [
+      270,
+      284
+     ]
+    },
+    {
+     "name": "test_the_gate_follows_the_bpm_and_the_gate_param",
+     "lines": [
+      287,
+      299
+     ]
+    },
+    {
+     "name": "test_a_one_shot_ignores_the_gate",
+     "lines": [
+      302,
+      313
+     ]
+    },
+    {
+     "name": "test_undo_of_a_step_toggle",
+     "lines": [
+      318,
+      348
+     ]
+    },
+    {
+     "name": "test_a_loadable_carries_the_pattern_and_the_envelopes",
+     "lines": [
+      358,
+      390
+     ]
+    },
+    {
+     "name": "test_an_old_loadable_loads_four_lfos_five_envelopes_and_an_empty_pattern",
+     "lines": [
+      393,
+      411
+     ]
+    },
+    {
+     "name": "test_nan_never_reaches_a_param_from_an_idle_bank",
+     "lines": [
+      414,
+      418
+     ]
+    },
+    {
+     "name": "test_an_untouched_loadable_saves_as_6_with_every_value",
+     "lines": [
+      431,
+      464
+     ]
+    },
+    {
+     "name": "test_anything_of_the_envelopes_or_sequencer_saves_in_the_current_schema",
+     "lines": [
+      467,
+      484
+     ]
+    },
+    {
+     "name": "test_a_3_round_trips_and_a_2_after_it_puts_the_defaults_back",
+     "lines": [
+      487,
+      503
+     ]
+    },
+    {
+     "name": "test_a_2_and_a_3_lift_to_the_same_state",
+     "lines": [
+      506,
+      517
      ]
     }
    ]

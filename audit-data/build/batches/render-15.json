@@ -1,0 +1,629 @@
+{
+ "batch": "render-15",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_segment_and_dream_workers.py",
+   "topic": "the segment and dream workers never block the frame",
+   "tests": [
+    {
+     "name": "test_a_dream_that_fails_says_why_and_the_frame_goes_on",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "with no weights the worker publishes nothing, says why once and stays alive; a NaN answer resets the buffer once and later pictures are finite",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream.py::test_missing_net_means_no_dream",
+       "file": "tests/test_dream.py",
+       "lines": [
+        368,
+        385
+       ]
+      },
+      {
+       "id": "tests/test_dream.py::test_nan_resets_the_buffer",
+       "file": "tests/test_dream.py",
+       "lines": [
+        295,
+        317
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_off_dream_submits_nothing_and_passes_through",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an off dream submits nothing and shows its input",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      },
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_off_it_submits_nothing_and_passes_through",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        133,
+        138
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_worker_that_cannot_run_makes_nothing_and_says_why",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a missing Vision or torch library gives a reason string and a dead worker that ignores submits and says it; a backend whose open raises is said with no matte",
+     "outcomes": [
+      {
+       "id": "render.31",
+       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_segment.py::test_a_backend_that_will_not_open_is_said",
+       "file": "tests/test_segment.py",
+       "lines": [
+        121,
+        135
+       ]
+      },
+      {
+       "id": "tests/test_segment.py::test_a_reason_string_is_a_worker_that_makes_nothing_and_says_why",
+       "file": "tests/test_segment.py",
+       "lines": [
+        179,
+        184
+       ]
+      },
+      {
+       "id": "tests/test_segment.py::test_pick_backend_says_a_missing_library_in_words",
+       "file": "tests/test_segment.py",
+       "lines": [
+        187,
+        202
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_error_is_said_and_the_next_result_clears_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a failing frame is said, never raised, the worker lives, and the next good result clears it",
+     "outcomes": [
+      {
+       "id": "render.31",
+       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_segment.py::test_an_error_is_said_and_the_next_result_clears_it",
+       "file": "tests/test_segment.py",
+       "lines": [
+        104,
+        118
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_latest_wins_and_drops_are_counted",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a waiting frame is dropped for the newer, the drop counted, and latest() is the newest matte",
+     "outcomes": [
+      {
+       "id": "render.31",
+       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_segment.py::test_latest_wins_and_drops_are_counted",
+       "file": "tests/test_segment.py",
+       "lines": [
+        63,
+        82
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_stop_never_waits_and_the_backend_closes_on_its_thread",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "stop returns at once mid-run and the backend closes on its own thread after",
+     "outcomes": [
+      {
+       "id": "render.31",
+       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_segment.py::test_stop_never_waits_and_the_backend_closes_on_its_thread",
+       "file": "tests/test_segment.py",
+       "lines": [
+        162,
+        176
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_submit_copies_the_frame_and_never_waits",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "submit copies the caller's array and returns in under 50 ms, including a reversed view",
+     "outcomes": [
+      {
+       "id": "render.31",
+       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_segment.py::test_submit_copies_the_frame_and_never_waits",
+       "file": "tests/test_segment.py",
+       "lines": [
+        85,
+        101
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_thread_sleeps_until_a_submit_and_close_joins_within_a_second",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "nothing opens before a submit and close joins within CLOSE_S, also mid-run",
+     "outcomes": [
+      {
+       "id": "render.31",
+       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_segment.py::test_the_thread_sleeps_until_a_submit_and_close_joins_within_a_second",
+       "file": "tests/test_segment.py",
+       "lines": [
+        138,
+        159
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_torch_runs_once_on_a_synthetic_frame",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "real torch backend gives a 427x240 uint8 matte and a second worker shares the model",
+     "outcomes": [
+      {
+       "id": "render.31",
+       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_segment.py::test_torch_runs_once_on_a_synthetic_frame",
+       "file": "tests/test_segment.py",
+       "lines": [
+        299,
+        317
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_vision_frees_each_jobs_memory",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "300 real Vision jobs grow the process by under 30 MB (macOS live tier)",
+     "outcomes": [
+      {
+       "id": "render.31",
+       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_segment.py::test_vision_frees_each_jobs_memory",
+       "file": "tests/test_segment.py",
+       "lines": [
+        252,
+        278
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_vision_runs_once_on_a_synthetic_frame",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "real Vision on a synthetic frame gives a 256x144 uint8 matte with no error (macOS live tier)",
+     "outcomes": [
+      {
+       "id": "render.31",
+       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_segment.py::test_vision_runs_once_on_a_synthetic_frame",
+       "file": "tests/test_segment.py",
+       "lines": [
+        281,
+        296
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_deck_dreams_when_its_graph_holds_a_dream_on",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "deck.dreams is true while a dream node is wired and on and false when off, including an output.all wire",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_a_deck_dreams_when_its_graph_holds_a_dream_on",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        184,
+        197
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_after_a_resize_it_dreams_at_the_resized_size",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "behind a resize node the job is submitted at the resize's width, not the frame's",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_after_a_resize_it_dreams_at_the_resized_size",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        149,
+        158
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_end_to_end_offscreen",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "renderer, dream effect and real worker on a rotating shape: the worker keeps up and the picture differs from undreamed",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream.py::test_end_to_end_offscreen",
+       "file": "tests/test_dream.py",
+       "lines": [
+        476,
+        549
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_its_knobs_go_with_each_submit",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the dream's knob values are handed to submit by name with each picture",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_its_knobs_go_with_each_submit",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        114,
+        119
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_latest_wins_under_a_slow_worker",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "twelve submits to a slow worker never wait, are dropped to latest, and the newest is answered",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream.py::test_latest_wins_under_a_slow_worker",
+       "file": "tests/test_dream.py",
+       "lines": [
+        235,
+        257
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_live_dream_a_second_passes_through_said",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "with two dreams on only one submits a frame and the other says 'one live dream'",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_one_live_dream_a_second_passes_through_said",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        161,
+        175
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_resize_rebuilds",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a picture of another size rebuilds the worker's buffer and answers at the new size",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream.py::test_resize_rebuilds",
+       "file": "tests/test_dream.py",
+       "lines": [
+        355,
+        365
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_round_trip_is_rgba_as_it_came_in",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "submit returns in under 5 ms, latest gives the answered index and an RGBA picture with the clear ground clear",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream.py::test_round_trip_is_rgba_as_it_came_in",
+       "file": "tests/test_dream.py",
+       "lines": [
+        176,
+        207
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_source_conformance",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a real DreamWorker satisfies the dreamhook.Source contract",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream.py::test_source_conformance",
+       "file": "tests/test_dream.py",
+       "lines": [
+        155,
+        161
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_dream_effect_submits_only_when_the_worker_is_ready",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "ready is true idle, false after submit and true after lend, and the effect submits nothing while ready is false and one job when it turns true",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream.py::test_ready_says_whether_a_job_is_waiting",
+       "file": "tests/test_dream.py",
+       "lines": [
+        164,
+        173
+       ]
+      },
+      {
+       "id": "tests/test_dream_effect.py::test_it_submits_only_when_the_worker_is_free",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        122,
+        130
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_layer_list_is_the_old_one_in_its_stored_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the first six LAYERS names keep their positions so a saved layer index opens the same layer",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_the_layer_list_is_the_old_one_in_its_stored_order",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        78,
+        82
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_worker_dreams_the_picture_and_its_answer_is_shown",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the first frame passes, the next shows the worker's inverted answer, submitted at the input's size with the layer and Hold params",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_the_worker_dreams_the_picture_and_its_answer_is_shown",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        101,
+        111
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_with_no_worker_the_picture_passes_through_said",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "with no worker the red picture is untouched and fx.said holds NO_WORKER",
+     "outcomes": [
+      {
+       "id": "render.32",
+       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_with_no_worker_the_picture_passes_through_said",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        94,
+        98
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_dream_is_on_by_default",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "[dream] enabled defaults true and a file can turn it off (no pinned device, precision or weights_dir)",
+     "outcomes": [
+      {
+       "id": "render.44",
+       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream.py::test_dream_is_on_by_default",
+       "file": "tests/test_dream.py",
+       "lines": [
+        82,
+        91
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

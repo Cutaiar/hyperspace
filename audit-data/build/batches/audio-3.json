@@ -1,0 +1,293 @@
+{
+ "batch": "audio-3",
+ "area": "audio",
+ "files": [
+  {
+   "path": "tests/audio/test_listen_to_the_mix.py",
+   "topic": "listening to the media mix",
+   "tests": [
+    {
+     "name": "test_the_mix_lands_in_the_ring_as_the_mean_mono_with_the_gains_and_no_stream",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "start_mix opens no stream, runs at the mixer's rate, and the ring gets the channel mean with gains applied, for two and three channels",
+     "outcomes": [
+      {
+       "id": "audio.16",
+       "outcome": "Listening to the mix opens no stream and grabs no input device: the engine hands the media mixer its ring, runs at 48 kHz, and reads silence until the mixer pushes and again once it has not pushed for MIX_IDLE_FRAMES frames; stopping takes the ring back from the mixer only if the mixer still holds this engine's ring. With no mixer it refuses with an error and stays off.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_audio_mix.py::test_the_mix_lands_in_the_analyzers_ring_as_mono_with_the_gains_applied",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        44,
+        61
+       ]
+      },
+      {
+       "id": "tests/test_audio_mix.py::test_the_mono_is_the_mean_over_however_many_channels",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        185,
+        191
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mix_is_taken_after_the_clip",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the ring receives the clipped sum, peaking at the ceiling",
+     "outcomes": [
+      {
+       "id": "audio.16",
+       "outcome": "Listening to the mix opens no stream and grabs no input device: the engine hands the media mixer its ring, runs at 48 kHz, and reads silence until the mixer pushes and again once it has not pushed for MIX_IDLE_FRAMES frames; stopping takes the ring back from the mixer only if the mixer still holds this engine's ring. With no mixer it refuses with an error and stays off.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_audio_mix.py::test_the_mix_is_taken_after_the_clip",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        95,
+        103
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_bands_see_a_videos_tone_as_they_would_the_mics",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after step the analyser spectrum peaks at the video tone's bin",
+     "outcomes": [
+      {
+       "id": "audio.16",
+       "outcome": "Listening to the mix opens no stream and grabs no input device: the engine hands the media mixer its ring, runs at 48 kHz, and reads silence until the mixer pushes and again once it has not pushed for MIX_IDLE_FRAMES frames; stopping takes the ring back from the mixer only if the mixer still holds this engine's ring. With no mixer it refuses with an error and stays off.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_audio_mix.py::test_the_bands_see_the_videos_tone_as_they_would_the_mics",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        64,
+        75
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_silent_or_stalled_mix_reads_silence",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "with no voice the mix pushes zeros without error, and after MIX_IDLE_FRAMES without a block the buffer is zeroed until blocks resume",
+     "outcomes": [
+      {
+       "id": "audio.16",
+       "outcome": "Listening to the mix opens no stream and grabs no input device: the engine hands the media mixer its ring, runs at 48 kHz, and reads silence until the mixer pushes and again once it has not pushed for MIX_IDLE_FRAMES frames; stopping takes the ring back from the mixer only if the mixer still holds this engine's ring. With no mixer it refuses with an error and stays off.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_audio_mix.py::test_mix_with_nothing_heard_is_silence_not_an_error",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        106,
+        121
+       ]
+      },
+      {
+       "id": "tests/test_audio_mix.py::test_a_stream_that_stops_or_stalls_is_silence_not_the_last_block_held",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        124,
+        142
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_switching_away_from_the_mix_releases_only_this_engines_tap",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "mix to mic detaches the tap, mic to mix closes the stream, gain is kept, stop detaches, and the audio.mix/audio.mic toggles exclude each other",
+     "outcomes": [
+      {
+       "id": "audio.16",
+       "outcome": "Listening to the mix opens no stream and grabs no input device: the engine hands the media mixer its ring, runs at 48 kHz, and reads silence until the mixer pushes and again once it has not pushed for MIX_IDLE_FRAMES frames; stopping takes the ring back from the mixer only if the mixer still holds this engine's ring. With no mixer it refuses with an error and stays off.",
+       "severity": 2
+      },
+      {
+       "id": "audio.17",
+       "outcome": "Switching source (mic, file, mix) keeps the user's layout, every band's strip and the gain, dyn and trim faders, with fresh trackers and the analyser at the new source's rate (the capture rate, or the file's own).",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_audio_mix.py::test_switching_sources_mid_run_detaches_the_mix_and_keeps_the_bands",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        145,
+        160
+       ]
+      },
+      {
+       "id": "tests/test_audio_mix.py::test_the_audio_mix_toggle_picks_the_source_and_lets_it_go",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        206,
+        219
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mix_toggle_exists_only_with_the_hosts_media",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "audio.mix is declared only when a media host is given",
+     "outcomes": [
+      {
+       "id": "audio.16",
+       "outcome": "Listening to the mix opens no stream and grabs no input device: the engine hands the media mixer its ring, runs at 48 kHz, and reads silence until the mixer pushes and again once it has not pushed for MIX_IDLE_FRAMES frames; stopping takes the ring back from the mixer only if the mixer still holds this engine's ring. With no mixer it refuses with an error and stays off.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_audio_mix.py::test_the_toggle_is_declared_only_with_the_hosts_media",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        222,
+        225
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_ring_that_raises_costs_the_analyzer_not_the_sound",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a raising ring leaves the mixer's output intact and counts a tap error",
+     "outcomes": [
+      {
+       "id": "audio.16",
+       "outcome": "Listening to the mix opens no stream and grabs no input device: the engine hands the media mixer its ring, runs at 48 kHz, and reads silence until the mixer pushes and again once it has not pushed for MIX_IDLE_FRAMES frames; stopping takes the ring back from the mixer only if the mixer still holds this engine's ring. With no mixer it refuses with an error and stays off.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_audio_mix.py::test_a_ring_that_raises_costs_the_analyzer_not_the_sound",
+       "file": "tests/test_audio_mix.py",
+       "lines": [
+        172,
+        182
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_on_air_video_sound_moves_only_the_routes_target",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an on-air video's sound raises the lanes and moves the off-air route's target and nothing else on either deck",
+     "outcomes": [
+      {
+       "id": "audio.16",
+       "outcome": "Listening to the mix opens no stream and grabs no input device: the engine hands the media mixer its ring, runs at 48 kHz, and reads silence until the mixer pushes and again once it has not pushed for MIX_IDLE_FRAMES frames; stopping takes the ring back from the mixer only if the mixer still holds this engine's ring. With no mixer it refuses with an error and stays off.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_video_sound_path.py::test_a_video_on_air_moves_what_the_route_off_air_reads",
+       "file": "tests/test_video_sound_path.py",
+       "lines": [
+        114,
+        125
+       ]
+      },
+      {
+       "id": "tests/test_video_sound_path.py::test_the_road_moves_only_what_the_route_drives",
+       "file": "tests/test_video_sound_path.py",
+       "lines": [
+        136,
+        157
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_off_air_video_or_a_non_mix_source_never_reaches_the_analyzer",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized: an off-air video, the mic selected, or no source leaves the analyzer buffer silent, no tap on the mixer and the target unmoved",
+     "outcomes": [
+      {
+       "id": "audio.16",
+       "outcome": "Listening to the mix opens no stream and grabs no input device: the engine hands the media mixer its ring, runs at 48 kHz, and reads silence until the mixer pushes and again once it has not pushed for MIX_IDLE_FRAMES frames; stopping takes the ring back from the mixer only if the mixer still holds this engine's ring. With no mixer it refuses with an error and stays off.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_video_sound_path.py::test_a_video_off_air_never_reaches_the_analyzer",
+       "file": "tests/test_video_sound_path.py",
+       "lines": [
+        160,
+        167
+       ]
+      },
+      {
+       "id": "tests/test_video_sound_path.py::test_off_the_mix_the_road_is_shut",
+       "file": "tests/test_video_sound_path.py",
+       "lines": [
+        181,
+        194
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/audio/test_import_boundary.py",
+   "topic": "the audio stack's imports",
+   "tests": [
+    {
+     "name": "test_the_audio_stack_imports_only_itself_tapers_and_motion",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an AST walk of audio, analysis, analyzer, bands and offline finds no package import but those and tapers and motion",
+     "outcomes": [
+      {
+       "id": "audio.22",
+       "outcome": "The audio stack (audio, analysis, analyzer, bands, offline) imports nothing of the package but itself, tapers and motion.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_audio_boundary.py::test_the_audio_stack_imports_nothing_above_it",
+       "file": "tests/test_audio_boundary.py",
+       "lines": [
+        16,
+        24
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

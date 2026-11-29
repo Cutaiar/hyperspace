@@ -1,0 +1,666 @@
+{
+ "batch": "render-14",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_delays.py",
+   "topic": "delays and their stacks",
+   "tests": [
+    {
+     "name": "test_read_shows_the_frame_at_frames_back_and_nothing_with_no_delay",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "Read at 0, 1, 2 shows the frame drawn at+1 frames earlier and never this one, past Depth its oldest, and with no delay wired black with no GL error",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_read_shows_the_frame_at_frames_back",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        130,
+        136
+       ]
+      },
+      {
+       "id": "tests/test_delay_stack.py::test_read_past_what_it_keeps_is_its_oldest",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        145,
+        148
+       ]
+      },
+      {
+       "id": "tests/test_delay_stack.py::test_a_reader_with_no_delay_wired_shows_nothing",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        188,
+        204
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_echoes_carry_on_with_the_scene_off_everywhere",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "with the scene off everywhere the delay history and effect phases equal those of a scene-on renderer and the next frame matches",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      },
+      {
+       "id": "render.28",
+       "outcome": "A delay's pair is kept by name across graph rebuilds (an edit elsewhere does not cut the feedback), emptied by a loadable patch load (no trail of the old look), turned once a frame before the graph runs, and released SIZED_KEEP_FRAMES after its delay leaves the graph; pools and frame textures no node used are released the same way.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_the_echoes_carry_on_with_the_scene_off_everywhere",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        363,
+        382
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_delay_is_turned_once_a_frame_whatever_the_switches",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "across the output switch combos the delay's stack holds one new entry per frame (no counting of DelayWrite.run by node name)",
+     "outcomes": [
+      {
+       "id": "render.28",
+       "outcome": "A delay's pair is kept by name across graph rebuilds (an edit elsewhere does not cut the feedback), emptied by a loadable patch load (no trail of the old look), turned once a frame before the graph runs, and released SIZED_KEEP_FRAMES after its delay leaves the graph; pools and frame textures no node used are released the same way.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_the_history_is_written_once_a_frame_whatever_the_switches",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        342,
+        360
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_gives_back_a_stacks_room",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "reset_delays empties a deep stack so the next look's depth is not budgeted against it",
+     "outcomes": [
+      {
+       "id": "render.28",
+       "outcome": "A delay's pair is kept by name across graph rebuilds (an edit elsewhere does not cut the feedback), emptied by a loadable patch load (no trail of the old look), turned once a frame before the graph runs, and released SIZED_KEEP_FRAMES after its delay leaves the graph; pools and frame textures no node used are released the same way.",
+       "severity": 2
+      },
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_a_load_gives_back_a_stacks_room",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        254,
+        266
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_delays_own_picture_is_still_last_frames",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the delay's own output stays last frame's picture while a reader is wired",
+     "outcomes": [
+      {
+       "id": "render.28",
+       "outcome": "A delay's pair is kept by name across graph rebuilds (an edit elsewhere does not cut the feedback), emptied by a loadable patch load (no trail of the old look), turned once a frame before the graph runs, and released SIZED_KEEP_FRAMES after its delay leaves the graph; pools and frame textures no node used are released the same way.",
+       "severity": 2
+      },
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_the_delays_own_picture_is_still_last_frames",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        139,
+        142
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_depth_driven_down_keeps_what_the_stack_holds",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "lowering Depth keeps the texture and its entries and reads the newest Depth; raising it past its room remakes it",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_a_depth_driven_down_keeps_what_the_stack_holds",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        207,
+        221
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_depth_past_the_budget_keeps_what_fits_and_never_blanks",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "past BUDGET the stack keeps the frames that fit, still shows, and says 'keeps 3 of 8'",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_a_depth_past_the_budget_keeps_what_fits_and_never_blanks",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        386,
+        398
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fraction_blends_the_two_frames_either_side_unless_nearest",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a fractional At blends two frames or takes the nearest by the Between choice",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_a_fraction_blends_the_two_frames_either_side_unless_nearest",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        151,
+        157
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_history_never_holds_the_dim",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "the delay's stack and scene bytes are equal dimmed or not and the dim scales the output by 0.5 (no graph node name check)",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      },
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_the_default_graphs_history_holds_what_todays_does_never_the_dim",
+       "file": "tests/test_render.py",
+       "lines": [
+        765,
+        801
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_slit_scan_example_shows_two_moments_across_the_frame",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a Line field on Read's At makes the left and right of the frame show different frames",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_the_slit_scan_example_shows_two_moments_across_the_frame",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        224,
+        240
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_stack_keeps_the_pictures_the_delay_takes_at_its_rate",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a delay taking every second frame keeps those, so one step back is two frames",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_the_stack_keeps_the_pictures_the_delay_takes_at_its_rate",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        160,
+        166
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_trail_lays_the_kept_frames_by_age_and_over_shows_the_newest",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "an added Trail sums three red frames to clamped red and an over-laid Trail shows the newest opaque frame",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_trail_lays_the_kept_frames_by_age",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        169,
+        176
+       ]
+      },
+      {
+       "id": "tests/test_delay_stack.py::test_trail_over_is_the_newest_where_it_covers",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        179,
+        185
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_trail_over_takes_a_keyed_scenes_clear_black_as_clear",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "keyed black recorded into the stack does not cover older red copies in Trail over",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      },
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_delay_stack.py::test_trail_over_takes_a_keyed_scenes_clear_black_as_clear",
+       "file": "tests/test_delay_stack.py",
+       "lines": [
+        343,
+        359
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_pipelines_show_the_same_echoes",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "outputs with hands over and through composite the delay's history as it was before this frame's write, same away from the hands",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_two_pipelines_show_the_same_echoes",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        691,
+        710
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_masks.py",
+   "topic": "the mask passes: matte, key, feather, cut",
+   "tests": [
+    {
+     "name": "test_a_keyed_picture_keeps_its_alpha_through_an_effect",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "keyed card through Fade over a red channel shows red only when keyed",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      },
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_a_keyed_picture_keeps_its_alpha_through_an_effect",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        696,
+        724
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_trail_cut_by_the_cover_under_an_effect_is_drawn",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a delay's trail cut by the cover and added under Plasma draws at least half the lit area",
+     "outcomes": [
+      {
+       "id": "render.29",
+       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "severity": 2
+      },
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_cover_into_a_cut.py::test_a_trail_cut_by_the_cover_under_an_effect_is_drawn",
+       "file": "tests/test_cover_into_a_cut.py",
+       "lines": [
+        66,
+        81
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_cut_by_the_cover_leaves_the_frame_drawn",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "draws a cut by scene.cover added over the scene and requires it no darker and lit as before",
+     "outcomes": [
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_cover_into_a_cut.py::test_a_cut_by_the_cover_leaves_the_frame_drawn",
+       "file": "tests/test_cover_into_a_cut.py",
+       "lines": [
+        49,
+        63
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_keyed_effect_lets_the_scene_through_its_black",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "draws a keyed test card over the scene and requires more shape pixels showing than unkeyed",
+     "outcomes": [
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_a_keyed_effect_lets_the_scene_through_its_black",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        634,
+        663
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_keyed_picture_or_channel_matches_its_oracle",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "MaskPasses.key and the channel fit pass for each key setting equal a numpy oracle within 1.5 levels, with and without fader alpha",
+     "outcomes": [
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_a_keyed_channel_matches_its_oracle",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        524,
+        536
+       ]
+      },
+      {
+       "id": "tests/test_black_is_clear.py::test_any_picture_keyed_matches_its_oracle",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        581,
+        591
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_narrow_smooth_matte_keeps_its_edges",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an alpha matte keyed at 1 with a float-eps softness gives 0.5 and not 0.35",
+     "outcomes": [
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_matte_peak.py::test_a_narrow_smooth_matte_keeps_its_edges",
+       "file": "tests/test_matte_peak.py",
+       "lines": [
+        143,
+        152
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_saved_matte_draws_as_it_did",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the default luma smooth matte draws the old smoothstep bytes",
+     "outcomes": [
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_matte_peak.py::test_a_saved_matte_draws_as_it_did",
+       "file": "tests/test_matte_peak.py",
+       "lines": [
+        95,
+        105
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_peak_passes_a_saturated_colour_luma_does_not",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "a saturated red passes a peak matte and fails a luma one (no said wording)",
+     "outcomes": [
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_matte_peak.py::test_peak_passes_a_saturated_colour_luma_does_not",
+       "file": "tests/test_matte_peak.py",
+       "lines": [
+        61,
+        69
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_feather_softens_only_the_alpha_and_not_a_letterbox_edge",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "feather 0 is a hard edge with colour kept, feather above 0 softens only the alpha, and a letterboxed channel keeps full alpha inside its picture",
+     "outcomes": [
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_the_feather_blurs_the_alpha_alone_and_only_when_asked",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        594,
+        621
+       ]
+      },
+      {
+       "id": "tests/test_black_is_clear.py::test_the_feather_does_not_eat_a_channels_edge_at_the_letterbox",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        624,
+        631
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_linear_ramp_is_a_straight_line_to_the_peak",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "the linear ramp is a straight line where smooth bends, peak linear at an eighth is min(4*peak,1) to a byte, and level 0 soft 1 makes alpha the pixel's peak with colour kept",
+     "outcomes": [
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_matte_peak.py::test_linear_is_a_straight_line_smooth_is_not",
+       "file": "tests/test_matte_peak.py",
+       "lines": [
+        83,
+        92
+       ]
+      },
+      {
+       "id": "tests/test_matte_peak.py::test_linear_peak_at_an_eighth_is_four_times_the_peak",
+       "file": "tests/test_matte_peak.py",
+       "lines": [
+        72,
+        80
+       ]
+      },
+      {
+       "id": "tests/test_curve_and_ramp.py::test_the_linear_ramp_makes_brightness_the_coverage",
+       "file": "tests/test_curve_and_ramp.py",
+       "lines": [
+        84,
+        96
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

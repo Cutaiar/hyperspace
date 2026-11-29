@@ -3,15 +3,117 @@
  "area": "undo",
  "files": [
   {
-   "path": "tests/undo/test_latch.py",
-   "topic": "the latch: focus coming to a stack shuts it, the first landing push opens it, what is and is not a focus event",
+   "path": "tests/undo/test_held_controls.py",
+   "topic": "held controls (the base chase, a turn row's clutch): one step per hold, the ledger undone with its base, what ends a hold, the chase on its own deck",
    "tests": [
     {
-     "name": "test_coming_to_a_deck_latches_it_and_a_push_opens_it_all_the_way_down",
+     "name": "test_one_hold_is_one_step_however_still_it_goes",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "after away and back Cmd+Z refuses and moves nothing, a small change opens it and two presses reach the older step",
+     "asserts": "a hold quiet well past the settle time is one step, a second hold a second, and undo and redo walk the bases",
      "outcomes": [
+      {
+       "id": "undo.14",
+       "outcome": "A held control (the base chase, a turn row's clutch) keeps exactly one step open for the whole hold however still it goes; let_close ends it and drops it if the hold moved nothing; anything else that closes it (an undo, an action's push, a band reshape, clear) calls the holder's on_end so the hold lets go; a held step's writes open no latch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_one_hold_is_one_undo_step_however_still_it_goes",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        528,
+        557
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hold_that_moved_nothing_costs_no_step_and_no_dirty_dot",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a hold with the source at rest leaves no step and the dirty flag as it was",
+     "outcomes": [
+      {
+       "id": "undo.14",
+       "outcome": "A held control (the base chase, a turn row's clutch) keeps exactly one step open for the whole hold however still it goes; let_close ends it and drops it if the hold moved nothing; anything else that closes it (an undo, an action's push, a band reshape, clear) calls the holder's on_end so the hold lets go; a held step's writes open no latch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_hold_that_moved_nothing_costs_no_step_and_no_dirty_dot",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        639,
+        647
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_undo_under_a_hold_ends_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an undo during a hold lets the hold go, keeps the redo, and the source moving on opens no step",
+     "outcomes": [
+      {
+       "id": "undo.14",
+       "outcome": "A held control (the base chase, a turn row's clutch) keeps exactly one step open for the whole hold however still it goes; let_close ends it and drops it if the hold moved nothing; anything else that closes it (an undo, an action's push, a band reshape, clear) calls the holder's on_end so the hold lets go; a held step's writes open no latch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_an_undo_under_the_verb_ends_it",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        580,
+        596
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_action_under_a_hold_ends_it_and_is_its_own_step",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an action pushed under a hold ends it, the hold and the action are a step each, and later source moves write nothing",
+     "outcomes": [
+      {
+       "id": "undo.14",
+       "outcome": "A held control (the base chase, a turn row's clutch) keeps exactly one step open for the whole hold however still it goes; let_close ends it and drops it if the hold moved nothing; anything else that closes it (an undo, an action's push, a band reshape, clear) calls the holder's on_end so the hold lets go; a held step's writes open no latch.",
+       "severity": 2
+      },
+      {
+       "id": "undo.7",
+       "outcome": "A second push in the same frame while an action is open is the same action from inside (a show load loading its startup patch, Replace landing a held learn) and the outer label stands; a load pushed under an open non-load action gets its own step; pushes made by a restore itself are ignored.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_an_action_under_the_verb_ends_it_and_is_its_own_step",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        599,
+        614
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_held_step_opens_no_latch_and_a_refused_press_does_not_end_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "on a latched deck a hold, and a hand write during it, open nothing; a refused press leaves the hold going and let_close leaves the deck latched",
+     "outcomes": [
+      {
+       "id": "undo.14",
+       "outcome": "A held control (the base chase, a turn row's clutch) keeps exactly one step open for the whole hold however still it goes; let_close ends it and drops it if the hold moved nothing; anything else that closes it (an undo, an action's push, a band reshape, clear) calls the holder's on_end so the hold lets go; a held step's writes open no latch.",
+       "severity": 2
+      },
       {
        "id": "undo.19",
        "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
@@ -20,699 +122,199 @@
      ],
      "sources": [
       {
-       "id": "tests/test_undo_latch.py::test_coming_to_a_deck_latches_it_and_a_push_opens_it_all_the_way_down",
+       "id": "tests/test_undo_hand.py::test_a_held_step_is_still_not_opened_by_a_hand",
+       "file": "tests/test_undo_hand.py",
+       "lines": [
+        391,
+        405
+       ]
+      },
+      {
+       "id": "tests/test_undo_latch.py::test_a_held_step_opens_nothing_and_a_refusal_does_not_end_it",
        "file": "tests/test_undo_latch.py",
        "lines": [
-        32,
-        53
+        288,
+        306
        ]
       }
      ]
     },
     {
-     "name": "test_a_redo_on_a_latched_stack_is_refused_and_keeps_the_redo",
+     "name": "test_a_knob_then_its_undo_on_a_commit_counts_nothing_twice",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "Shift+Cmd+Z on a latched stack refuses and keeps the redo, and a new change then clears it",
+     "asserts": "after a committed hold, a knob turn undone and redone shows the value back with the base and its ledger",
      "outcomes": [
       {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
+       "id": "undo.13",
+       "outcome": "A step holds the modifiers with their params, the modulator banks' membership and the base chase's ledger (trims); undoing an LFO add or a modifier delete puts the node and its knobs back together, the bank membership restored before the bases so a returning voice exists before its values land, and each base goes back with the offset share it had.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_knob_then_its_undo_on_a_commit_counts_nothing_twice",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        132,
+        150
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_hold_undone_keeps_the_first_holds_ledger",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "undoing the second of two holds gives base and shown value from before it with the first commit intact",
+     "outcomes": [
+      {
+       "id": "undo.13",
+       "outcome": "A step holds the modifiers with their params, the modulator banks' membership and the base chase's ledger (trims); undoing an LFO add or a modifier delete puts the node and its knobs back together, the bank membership restored before the bases so a returning voice exists before its values land, and each base goes back with the offset share it had.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_second_hold_undone_keeps_the_first_holds_ledger",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        153,
+        173
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_undo_and_redo_under_a_live_push_show_what_stood_each_side",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with a steady push, undo gives the old base plus the push and redo the commit, not counted twice",
+     "outcomes": [
+      {
+       "id": "undo.13",
+       "outcome": "A step holds the modifiers with their params, the modulator banks' membership and the base chase's ledger (trims); undoing an LFO add or a modifier delete puts the node and its knobs back together, the bank membership restored before the bases so a returning voice exists before its values land, and each base goes back with the offset share it had.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_undo_and_redo_with_a_live_push_show_what_stood_each_side",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        560,
+        577
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_chase_through_the_real_router_commits_with_no_jump",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "through the real router and frame loop the press, hold and release leave the shown value unchanged and the route depth as it was",
+     "outcomes": [
+      {
+       "id": "undo.14",
+       "outcome": "A held control (the base chase, a turn row's clutch) keeps exactly one step open for the whole hold however still it goes; let_close ends it and drops it if the hold moved nothing; anything else that closes it (an undo, an action's push, a band reshape, clear) calls the holder's on_end so the hold lets go; a held step's writes open no latch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_the_real_router_commits_and_nothing_jumps",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        493,
+        509
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_lane_gone_nan_commits_nothing_again",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a lane dropping to NaN and back under the chase leaves the shown value and the committed base unchanged",
+     "outcomes": [
+      {
+       "id": "undo.14",
+       "outcome": "A held control (the base chase, a turn row's clutch) keeps exactly one step open for the whole hold however still it goes; let_close ends it and drops it if the hold moved nothing; anything else that closes it (an undo, an action's push, a band reshape, clear) calls the holder's on_end so the hold lets go; a held step's writes open no latch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_lane_gone_nan_does_not_commit_again_through_the_router",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        512,
+        525
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_route_made_after_the_last_one_went_rides_in_full",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "removing the route after a commit empties the ledger and a new route rides in full over the committed base",
+     "outcomes": [
+      {
+       "id": "undo.13",
+       "outcome": "A step holds the modifiers with their params, the modulator banks' membership and the base chase's ledger (trims); undoing an LFO add or a modifier delete puts the node and its knobs back together, the bank membership restored before the bases so a returning voice exists before its values land, and each base goes back with the offset share it had.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_row_made_after_the_last_one_went_rides_in_full",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        230,
+        247
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_commit_lights_the_dirty_dot_and_a_save_holds_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an offset alone lights no dot, a committed hold does, and the snapshot holds the committed value",
+     "outcomes": [
+      {
+       "id": "undo.14",
+       "outcome": "A held control (the base chase, a turn row's clutch) keeps exactly one step open for the whole hold however still it goes; let_close ends it and drops it if the hold moved nothing; anything else that closes it (an undo, an action's push, a band reshape, clear) calls the holder's on_end so the hold lets go; a held step's writes open no latch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_commit_lights_the_dirty_dot_and_a_save_holds_it",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        650,
+        661
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_chase_on_deck_2_holds_its_one_step_on_deck_2s_stack",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "watching finds deck 2's own Undo, a chase on deck 2 holds one step open there until release, and deck 1's stack and bases are untouched",
+     "outcomes": [
+      {
+       "id": "undo.14",
+       "outcome": "A held control (the base chase, a turn row's clutch) keeps exactly one step open for the whole hold however still it goes; let_close ends it and drops it if the hold moved nothing; anything else that closes it (an undo, an action's push, a band reshape, clear) calls the holder's on_end so the hold lets go; a held step's writes open no latch.",
        "severity": 2
       },
       {
-       "id": "undo.8",
-       "outcome": "Redo puts back exactly what the last undo took; any new change after an undo clears the redo stack, but an action that changes nothing (a refused unbind, a failed load, a load of the look already there) costs neither a step nor the redo; a step that has nothing left to put back is skipped by undo and redo, and with none left the status says 'nothing to undo' / 'nothing to redo'.",
+       "id": "undo.17",
+       "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
        "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_redo_is_refused_on_a_latched_stack_and_a_new_push_clears_it_as_ever",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        77,
-        92
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_redo_straight_after_an_undo_is_not_refused",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a redo right after an undo with no focus change restores the value",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      },
-      {
-       "id": "undo.8",
-       "outcome": "Redo puts back exactly what the last undo took; any new change after an undo clears the redo stack, but an action that changes nothing (a refused unbind, a failed load, a load of the look already there) costs neither a step nor the redo; a step that has nothing left to put back is skipped by undo and redo, and with none left the status says 'nothing to undo' / 'nothing to redo'.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_redo_straight_after_an_undo_with_no_focus_change_is_as_it_was",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        95,
-        102
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_change_out_of_focus_opens_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a change on deck 2 while the panel is on deck 1 leaves deck 2 latched when the panel comes",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_change_out_of_focus_opens_nothing",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        105,
-        119
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_step_still_open_when_focus_comes_opens_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a step still open when the panel arrives does not open the latch and Cmd+Z refuses",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_step_still_open_when_focus_comes_opens_nothing",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        122,
-        131
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_refused_press_does_not_cut_a_gesture_in_two",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a refused press leaves the open step open so the gesture stays one step",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      },
-      {
-       "id": "undo.1",
-       "outcome": "One gesture is one step whatever wrote it (a panel slider drag, a desk knob turn, a typed value, a toggle, a key row, the mouse): the step opens on the first change, stays open while changes keep coming and closes after SETTLE_S (0.4 s) of quiet; Cmd/Ctrl+Z then puts back the value from before the gesture.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_refusal_does_not_cut_a_gesture_in_two",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        309,
-        321
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_step_that_closes_empty_opens_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a load of the look already there and a knob turned and brought back: a press inside the settle refuses, the step closes empty, the older step is not popped and the latch stays shut",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      },
-      {
-       "id": "undo.8",
-       "outcome": "Redo puts back exactly what the last undo took; any new change after an undo clears the redo stack, but an action that changes nothing (a refused unbind, a failed load, a load of the look already there) costs neither a step nor the redo; a step that has nothing left to put back is skipped by undo and redo, and with none left the status says 'nothing to undo' / 'nothing to redo'.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_knob_turned_and_brought_back_inside_the_settle_opens_nothing",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        324,
-        344
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_undo_latch.py::test_a_load_of_the_look_already_there_opens_nothing_for_a_press_inside_the_settle"
-     ]
-    },
-    {
-     "name": "test_a_step_that_will_land_goes_back_at_the_press",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "on a latched stack a real change inside the settle is the opening push and Cmd+Z takes it back",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      },
-      {
-       "id": "undo.21",
-       "outcome": "takes_back says true only when Cmd+Z here would take back the step just begun: the stack is here (or the caller says so), in focus, and the step opens the latch and will not close empty, so words promising an undo are never false.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_step_that_will_land_still_goes_back_at_the_press",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        347,
-        356
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_meta_stack_latches_by_the_same_rule",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a press in a meta section latches the meta stack, a change opens it down to the old step, and going back latches the deck",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      },
-      {
-       "id": "undo.22",
-       "outcome": "The meta stack watches the meta params, the meta controller's rows and who holds what; its restores go through MetaTable.set_rows and MetaController.put_players, which write bindings.json and players.json; a players step the controller refuses (a controller unplugged since) is said and stays on the stack; over the player screen only a player's move is taken back and elsewhere everything but, each refusal said with no history moved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_meta_is_one_rule_with_the_decks",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        134,
-        163
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_mouse_passing_over_is_no_focus_event",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a meta change with the mouse wandering across sections and back, with no press and whether or not the mouse came back in time, stays taken back by Cmd+Z on its own stack",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_the_mouse_passing_over_is_no_focus_event",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        176,
-        185
-       ]
-      },
-      {
-       "id": "tests/test_undo_latch.py::test_a_change_from_a_popup_is_the_persons_wherever_the_mouse_is",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        213,
-        229
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_moving_the_panel_with_the_mouse_in_a_meta_section_leaves_meta_as_it_was",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "pointing the panel elsewhere with the mouse in a meta section leaves meta open and latches the deck on return",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_moving_the_panel_with_the_mouse_in_a_meta_section_leaves_meta_as_it_was",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        394,
-        419
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_pointing_the_panel_at_its_own_deck_latches_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "pointing the panel at the deck it is already on leaves the latch as it was",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_pointing_the_panel_at_the_deck_it_is_on_moves_nothing",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        541,
-        546
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_controllers_change_opens_only_the_stack_in_focus_and_moves_no_focus",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a controller change opens the stack in focus, opens nothing elsewhere and never moves focus",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_controllers_change_opens_the_stack_in_focus_and_moves_no_focus",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        259,
-        276
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_riding_a_meta_fader_while_crossing_a_section_opens_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a controller riding a meta fader while the mouse crosses a section leaves the deck open and the meta stack out of reach",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_riding_a_meta_fader_then_crossing_a_section_opens_nothing",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        232,
-        256
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_clear_leaves_the_latch_as_it_was",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "clear leaves the latch shut or open as it was",
-     "outcomes": [
-      {
-       "id": "undo.27",
-       "outcome": "Clear forgets every step and settles the state now, leaving the latch as it was and ending any hold.",
-       "severity": 2
-      },
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_clear_is_no_push_and_no_focus_event",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        526,
-        538
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/undo/test_latch_by_hand.py",
-   "topic": "the person's own change: typing and keys in a field, a controller ridden while a field is live, every typing writer",
-   "tests": [
-    {
-     "name": "test_a_controller_ridden_with_a_field_live_moves_no_focus",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over meta or a deck in focus: with a find field live, a controller ride on the other stack moves no focus and the stack in focus stays latched",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_hand.py::test_a_controller_with_the_cursor_in_a_field_leaves_focus_and_the_meta_stack",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        157,
-        170
-       ]
-      },
-      {
-       "id": "tests/test_undo_hand.py::test_a_controller_with_the_cursor_in_a_field_leaves_a_deck_latched",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        186,
-        194
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_keys_in_a_field_during_a_controller_ride_are_no_hand",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a held Super, a held Shift and typed characters in a live field while a controller rides: no hand is raised and focus stays on the deck",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_hand.py::test_a_modifier_held_in_a_field_is_no_hand",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        210,
-        229
-       ]
-      },
-      {
-       "id": "tests/test_undo_hand.py::test_a_key_landing_on_a_controllers_frame_is_no_hand",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        246,
-        258
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_value_typed_into_a_slider_commits_at_enter_or_tab_and_takes_focus",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a deck and a meta param and over Enter and Tab: keys before the commit write and move nothing, the commit writes, takes focus to the param's stack and opens it, and Cmd+Z takes the value back",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_hand.py::test_a_value_typed_into_a_slider_is_the_persons_own_change",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        263,
-        282
-       ]
-      },
-      {
-       "id": "tests/test_undo_hand.py::test_a_slider_field_writes_at_enter_and_the_keys_before_it_move_nothing",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        285,
-        298
-       ]
-      },
-      {
-       "id": "tests/test_undo_hand.py::test_tab_out_of_a_slider_field",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        301,
-        319
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_typed_writer_reports_the_hand_before_it_writes",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over the strip fader, a raw slider with no Param and a macro label on the real macros panel: the typed commit takes focus to the deck and opens it",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_hand.py::test_a_fader_typed_reports_too",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        336,
-        350
-       ]
-      },
-      {
-       "id": "tests/test_undo_hand.py::test_a_raw_slider_typed_reports_before_its_caller_writes",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        353,
-        368
-       ]
-      },
-      {
-       "id": "tests/test_undo_hand.py::test_a_macro_label_typed_counts",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        408,
-        419
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_rename_that_pushes_in_the_draw_takes_focus_and_steps_on_the_deck",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a name field and the real group rename: the commit pushing during the draw sees the hand, takes focus from another stack, opens the latch and its step is on the deck stack",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      },
-      {
-       "id": "undo.6",
-       "outcome": "A replacing action (a patch or show load, home, a Learn landing, an Unbind, a route or macro delete, Replace) pushes its named step before it changes anything; a load step carries what is loaded, so undoing a load puts back the previous look, the band layout first, and the library's loaded name and clean reference last. A site that forgets to push is still undone by the watcher, with a plain label.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_hand.py::test_a_name_field_reports_before_its_commit_runs",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        431,
-        447
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_undo_hand.py::test_the_real_group_rename_takes_the_focus"
-     ]
-    },
-    {
-     "name": "test_a_typed_commit_inside_a_controllers_open_step_still_counts",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a typed commit joining a controller's open step takes focus and Cmd+Z takes the value back",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_hand.py::test_a_typed_commit_joining_a_controllers_open_step_still_counts",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        371,
-        388
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_save_as_by_enter_moves_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a save-as by Enter writes a file, adds no step and leaves focus where it was",
-     "outcomes": [
-      {
-       "id": "undo.19",
-       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_hand.py::test_a_save_as_by_enter_moves_nothing_it_never_did",
-       "file": "tests/test_undo_hand.py",
-       "lines": [
-        450,
-        461
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/undo/test_on_air.py",
-   "topic": "the room: on-air changes and loads on the other deck latch the panel's stack in place, and the words promise Cmd+Z only where it is true",
-   "tests": [
-    {
-     "name": "test_a_copy_onto_an_empty_deck_latches_the_room",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "copying onto an empty deck clears its step yet the room is latched and Cmd+Z refuses",
-     "outcomes": [
-      {
-       "id": "undo.20",
-       "outcome": "With the panel's deck going on or off air, or (with the panel on air) a load landing on the other deck, the panel's stack latches in place without moving focus; a load that changes nothing shuts nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_copy_onto_an_empty_deck_latches_the_room_though_its_step_is_cleared",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        382,
-        391
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failed_load_shuts_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a load that changes nothing on the other deck leaves the room's Cmd+Z intact, settled or not",
-     "outcomes": [
-      {
-       "id": "undo.20",
-       "outcome": "With the panel's deck going on or off air, or (with the panel on air) a load landing on the other deck, the panel's stack latches in place without moving focus; a load that changes nothing shuts nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_failed_load_shuts_nothing",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        369,
-        379
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_fade_on_or_off_air_latches_the_panels_deck",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a fade bringing the panel's deck on air and one taking it off: the deck latches, a later knob opens it, and a meta stack in focus is left as it was",
-     "outcomes": [
-      {
-       "id": "undo.20",
-       "outcome": "With the panel's deck going on or off air, or (with the panel on air) a load landing on the other deck, the panel's stack latches in place without moving focus; a load that changes nothing shuts nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_latch.py::test_a_fade_latches_the_panels_deck",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        442,
-        457
-       ]
-      },
-      {
-       "id": "tests/test_undo_latch.py::test_a_fade_off_air_latches_it_too_and_leaves_meta_alone",
-       "file": "tests/test_undo_latch.py",
-       "lines": [
-        460,
-        478
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_load_road_shuts_the_room_only_on_air_and_only_when_it_changes_something",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a load-flagged push onto the other deck shuts the room only with the panel on air and only when it changes something",
-     "outcomes": [
-      {
-       "id": "undo.20",
-       "outcome": "With the panel's deck going on or off air, or (with the panel on air) a load landing on the other deck, the panel's stack latches in place without moving focus; a load that changes nothing shuts nothing.",
-       "severity": 2
       },
       {
        "id": "undo.18",
@@ -722,11 +324,27 @@
      ],
      "sources": [
       {
-       "id": "tests/test_undo_latch.py::test_one_check_on_the_road_every_load_takes",
-       "file": "tests/test_undo_latch.py",
+       "id": "tests/test_base_chase.py::test_a_chase_on_deck_2_keeps_its_step_there_and_writes_nothing_on_deck_1",
+       "file": "tests/test_base_chase.py",
        "lines": [
-        481,
-        500
+        699,
+        719
+       ]
+      },
+      {
+       "id": "tests/test_base_chase.py::test_deck_2s_control_uses_deck_2s_undo",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        722,
+        734
+       ]
+      },
+      {
+       "id": "tests/test_undo_stacks.py::test_the_chase_and_a_turn_stay_on_the_decks_stack",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        190,
+        200
        ]
       }
      ]
@@ -734,71 +352,68 @@
    ]
   },
   {
-   "path": "tests/undo/test_status.py",
-   "topic": "what the footer shows after an undo or redo",
+   "path": "tests/undo/test_stacks.py",
+   "topic": "one stack per deck and one for the meta controller: what each watches, Cmd+Z on the panel's deck, loads on the other deck, the meta controller's rows and players",
    "tests": [
     {
-     "name": "test_the_footer_shows_whichever_stack_spoke_last",
+     "name": "test_there_are_three_stacks_and_they_watch_apart",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "Panel._message shows the newest status among the deck's and meta stacks",
-     "outcomes": [
-      {
-       "id": "undo.26",
-       "outcome": "The status after an undo or redo names the step: a gesture on one param as its label with old and new values in the param's own words (the user's change alone under a dive), several in one group as a count of that group's settings, table parts by name; a label that cannot be formatted never fails the step.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_undo_stacks.py::test_the_footer_says_whichever_stack_spoke_last",
-       "file": "tests/test_undo_stacks.py",
-       "lines": [
-        373,
-        386
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_footer_follows_the_panels_deck",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "after moving the panel to deck 2 its stack's words reach the footer and deck 1's do not",
+     "asserts": "each deck's stack watches only its patch's params and the meta stack the rest, with no overlap and nothing dropped",
      "outcomes": [
       {
        "id": "undo.17",
        "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
        "severity": 3
-      },
-      {
-       "id": "undo.26",
-       "outcome": "The status after an undo or redo names the step: a gesture on one param as its label with old and new values in the param's own words (the user's change alone under a dive), several in one group as a count of that group's settings, table parts by name; a label that cannot be formatted never fails the step.",
-       "severity": 1
       }
      ],
      "sources": [
       {
-       "id": "tests/test_undo_stacks.py::test_the_footer_follows_the_panels_deck",
+       "id": "tests/test_undo_stacks.py::test_there_are_three_stacks_and_they_watch_apart",
        "file": "tests/test_undo_stacks.py",
        "lines": [
-        389,
-        409
+        27,
+        41
        ]
       }
      ]
-    }
-   ]
-  },
-  {
-   "path": "tests/undo/test_safety_net.py",
-   "topic": "the safety net never breaks a frame or a load; a leaf module that survives a hot reload",
-   "tests": [
+    },
     {
-     "name": "test_the_frame_ticks_every_stack_and_one_raising_stops_none",
-     "how": "as-is",
+     "name": "test_cmd_z_takes_back_only_the_panels_decks_edit",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "app.frame ticks every stack in place and a stack that raises does not stop the others",
+     "asserts": "edits on two decks are one step each on their own stacks, and edit.undo with the panel on each deck takes back only that deck's base",
+     "outcomes": [
+      {
+       "id": "undo.17",
+       "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_undo_stacks.py::test_undo_is_per_deck",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        44,
+        58
+       ]
+      },
+      {
+       "id": "tests/test_undo_stacks.py::test_edit_undo_follows_the_panels_deck_and_a_stack_stays_with_its_deck",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        61,
+        82
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_meta_param_gesture_is_one_step_on_the_meta_stack_only",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "twenty writes of a meta param, and edits of hands.smooth and master.gain, are one step each on the meta stack and none on a deck's, undone and redone",
      "outcomes": [
       {
        "id": "undo.1",
@@ -806,92 +421,265 @@
        "severity": 3
       },
       {
-       "id": "undo.23",
-       "outcome": "The safety net never breaks a load or a frame: an exception inside the module-level push, push_on, push_meta, keep_open, let_close, undo or redo is printed to stderr and said on the status line, and the caller goes on; a raising where() counts as not inside a meta section.",
+       "id": "undo.17",
+       "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
        "severity": 3
+      },
+      {
+       "id": "undo.11",
+       "outcome": "What is watched is a param that is persisted, not an alias, not a trigger, not in the tempo group and not a modifier param: camera moves are steps; a tap, a nudge or a typed BPM is not; persist=False state (rot.phase, selections, output switches, transport) is never put back.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_undo_stacks.py::test_the_frame_ticks_all_three",
+       "id": "tests/test_undo_stacks.py::test_a_meta_knob_is_one_step_on_the_meta_stack",
        "file": "tests/test_undo_stacks.py",
        "lines": [
-        198,
-        216
+        85,
+        104
+       ]
+      },
+      {
+       "id": "tests/test_undo.py::test_meta_params_are_covered",
+       "file": "tests/test_undo.py",
+       "lines": [
+        206,
+        220
        ]
       }
      ]
     },
     {
-     "name": "test_a_where_that_raises_counts_as_outside_a_meta_section",
+     "name": "test_undo_in_a_meta_section_never_moves_a_deck",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a raising where() leaves here() on the deck's stack and undo says nothing yet without raising",
+     "asserts": "inside a meta section undo takes back the meta edit after a latched refusal and no deck's bases or stacks move, for either deck",
      "outcomes": [
       {
-       "id": "undo.23",
-       "outcome": "The safety net never breaks a load or a frame: an exception inside the module-level push, push_on, push_meta, keep_open, let_close, undo or redo is printed to stderr and said on the status line, and the caller goes on; a raising where() counts as not inside a meta section.",
+       "id": "undo.17",
+       "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
        "severity": 3
+      },
+      {
+       "id": "undo.19",
+       "outcome": "The latch: focus coming to a stack (the panel switching the stack Cmd+Z reaches, a press there, or the person's own change in the panel, by the edited param's stack) latches it; Cmd+Z and Shift+Cmd+Z there refuse in words and move no history, close no step and keep a hold going; the first landing push after the focus event opens it all the way down. A mouse passing over is no event; a controller's change opens only the stack in focus and never moves focus; a change out of focus or a held step opens nothing; a step that closes empty opens nothing.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_undo_stacks.py::test_a_where_that_raises_is_not_inside_a_meta_section",
+       "id": "tests/test_undo_stacks.py::test_undo_in_a_meta_section_never_moves_a_deck",
        "file": "tests/test_undo_stacks.py",
        "lines": [
-        412,
-        419
+        107,
+        136
        ]
       }
      ]
     },
     {
-     "name": "test_an_exception_inside_the_module_calls_is_printed_said_and_the_caller_goes_on",
-     "how": "new",
+     "name": "test_pointing_the_panel_at_deck_2_installs_deck_2s_stack",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "parametrized over push, push_on, push_meta, keep_open, let_close, undo and redo with a stack whose registry raises: each call returns, the error is on stderr and the status line, and a following load and frame complete",
+     "asserts": "with the panel on deck 2 every panel handle follows and the installed undo is deck 2's while the desk stays",
      "outcomes": [
       {
-       "id": "undo.23",
-       "outcome": "The safety net never breaks a load or a frame: an exception inside the module-level push, push_on, push_meta, keep_open, let_close, undo or redo is printed to stderr and said on the status line, and the caller goes on; a raising where() counts as not inside a meta section.",
+       "id": "undo.17",
+       "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
        "severity": 3
       }
      ],
-     "sources": []
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_pointing_the_panel_at_deck_2_sends_every_panel_handle_there",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        142,
+        156
+       ]
+      }
+     ]
     },
     {
-     "name": "test_a_hot_reload_keeps_the_stacks_focus_and_watching",
-     "how": "new",
+     "name": "test_in_a_playlist_section_cmd_z_says_nothing_is_on_a_stack",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "after importlib.reload(undo) the installed stacks, meta stack, focus, on-air deck and watching map are the same, and an Undo built before the reload still ticks, undoes and redoes",
+     "asserts": "inside a playlist section Cmd+Z says nothing is on a stack and moves no focus",
      "outcomes": [
       {
-       "id": "undo.28",
-       "outcome": "A hot reload of undo.py keeps the installed stacks, the meta stack, focus, the on-air deck and the watching map, and a live Undo built before a reload still works through class-level defaults.",
+       "id": "undo.17",
+       "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_undo_latch.py::test_over_a_playlist_s_section_nothing_moves_the_focus",
+       "file": "tests/test_undo_latch.py",
+       "lines": [
+        512,
+        523
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_with_nothing_installed_undo_does_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with nothing installed here() is None and undo does nothing, and reinstalling a stack latches it",
+     "outcomes": [
+      {
+       "id": "undo.17",
+       "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_undo_latch.py::test_uninstalling_lets_go_of_the_focus",
+       "file": "tests/test_undo_latch.py",
+       "lines": [
+        559,
+        566
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "adding a meta row is a meta step; undo and redo carry it across both decks' tables and bindings.json, with no deck step",
+     "outcomes": [
+      {
+       "id": "undo.22",
+       "outcome": "The meta stack watches the meta params, the meta controller's rows and who holds what; its restores go through MetaTable.set_rows and MetaController.put_players, which write bindings.json and players.json; a players step the controller refuses (a controller unplugged since) is said and stays on the stack; over the player screen only a player's move is taken back and elsewhere everything but, each refusal said with no history moved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_undo_stacks.py::test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        139,
+        166
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_players_step_the_controller_refuses_is_said_and_stays",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "a players step undone after its controller is unplugged is refused in words and stays on the stack, and over the player screen only a player's move is taken back",
+     "outcomes": [
+      {
+       "id": "undo.22",
+       "outcome": "The meta stack watches the meta params, the meta controller's rows and who holds what; its restores go through MetaTable.set_rows and MetaController.put_players, which write bindings.json and players.json; a players step the controller refuses (a controller unplugged since) is said and stays on the stack; over the player screen only a player's move is taken back and elsewhere everything but, each refusal said with no history moved.",
        "severity": 2
       }
      ],
      "sources": []
-    },
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_where_you_are.py",
+   "topic": "which stack Cmd+Z reaches, chosen by the section or param under the mouse",
+   "tests": [
     {
-     "name": "test_undo_imports_nothing_from_the_package",
-     "how": "as-is",
+     "name": "test_cmd_z_reaches_the_stack_of_the_section_or_param_under_the_mouse",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "undo.py's AST has no hyperspace import and no call of modulate or feed, and the module functions are no-ops uninstalled",
+     "asserts": "parametrized over mouse positions (meta section, other section, chip, off the panel, canvas, a mixed section's meta and deck params, desk.slew in SYSTEM, an alias param, a selected meta node's param): here() is the meta stack exactly where a meta section or meta param is under the mouse and the panel's deck otherwise",
      "outcomes": [
       {
-       "id": "undo.29",
-       "outcome": "undo.py is a leaf: it imports nothing from the hyperspace package (the registry, table, marks, banks, moves and beside arrive as arguments, duck-typed), and never calls Param.modulate or a feed, so any module may import it.",
-       "severity": 1
+       "id": "undo.17",
+       "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_undo.py::test_undo_imports_nothing_from_the_package",
-       "file": "tests/test_undo.py",
+       "id": "tests/test_undo_stacks.py::test_where_you_are_is_the_section_under_the_mouse",
+       "file": "tests/test_undo_stacks.py",
        "lines": [
-        169,
-        187
+        224,
+        241
+       ]
+      },
+      {
+       "id": "tests/test_undo_stacks.py::test_the_focus_never_says_where_you_are",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        257,
+        267
+       ]
+      },
+      {
+       "id": "tests/test_undo_stacks.py::test_a_param_under_the_mouse_says_by_its_own_layer_in_a_mixed_section",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        277,
+        289
+       ]
+      },
+      {
+       "id": "tests/test_undo_stacks.py::test_a_meta_param_in_a_decks_section_takes_the_meta_stack",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        292,
+        300
+       ]
+      },
+      {
+       "id": "tests/test_undo_stacks.py::test_a_param_undo_does_not_watch_leaves_it_to_the_section",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        303,
+        310
+       ]
+      },
+      {
+       "id": "tests/test_undo_stacks.py::test_the_canvas_is_the_panels_deck_whatever_has_the_focus",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        313,
+        319
+       ]
+      },
+      {
+       "id": "tests/test_undo_stacks.py::test_a_selected_meta_node_s_param_takes_the_meta_stack",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        322,
+        341
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_meta_section_named_is_a_real_panel_section",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "every name in META_SECTIONS is a section the panel draws",
+     "outcomes": [
+      {
+       "id": "undo.17",
+       "outcome": "There is one stack per Deck, watching only its loadable patch's params and table, and one for the meta controller; Cmd+Z acts on the panel's deck's stack, or the meta stack with the panel inside a meta section, never on the newest of all stacks and never crossing over; inside a playlist's section it says nothing is on a stack, and with nothing installed it does nothing.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_undo_stacks.py::test_the_meta_sections_are_named_and_exist",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        217,
+        221
        ]
       }
      ]

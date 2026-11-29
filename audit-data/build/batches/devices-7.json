@@ -3,134 +3,18 @@
  "area": "devices",
  "files": [
   {
-   "path": "tests/devices/test_totem.py",
-   "topic": "the totem: the first motion pad turns the shape's planes and tilts the pan; off, nothing jumps (devices.41)",
+   "path": "tests/devices/test_pad_roles.py",
+   "topic": "which pad is which role: controller specs, joystick pins, the lent USB reader, layouts (devices.24)",
    "tests": [
     {
-     "name": "test_the_totem_is_off_by_default_and_never_saved",
+     "name": "test_a_controller_spec_matches_models_by_id_family_and_usb_id",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "an off totem leaves a set phase alone and does not drive, and totem params are unsaved and unmodulatable",
+     "asserts": "controller specs match the right models by id, family and USB id and GLFW guids parse to ids",
      "outcomes": [
       {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_off_by_default_and_never_saved",
-       "file": "tests/test_totem.py",
-       "lines": [
-        124,
-        134
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_taking_over_adopts_the_phases_so_nothing_jumps",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "turning on keeps pre-set phases, and the same pad back after LOST_S adopts the integrator's phase and re-references its tilt",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_taking_over_adopts_the_phases_so_nothing_jumps",
-       "file": "tests/test_totem.py",
-       "lines": [
-        189,
-        196
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_the_same_pad_back_after_lost_s_takes_over_afresh",
-       "file": "tests/test_totem.py",
-       "lines": [
-        790,
-        810
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_pads_turn_turns_one_plane_per_axis_the_right_way",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a constant gyro integrates into one plane, three distinct planes one per axis for every latch combination, and a right-hand turn about each body axis rotates the 3-space part as rotate4 composes it",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_a_constant_turn_integrates_and_a_flip_carries_on_in_w",
-       "file": "tests/test_totem.py",
-       "lines": [
-        153,
-        170
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_three_planes_out_of_six_one_per_axis_whatever_the_latches",
-       "file": "tests/test_totem.py",
-       "lines": [
-        114,
-        121
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_the_tables_agree_with_the_app",
-       "file": "tests/test_totem.py",
-       "lines": [
-        95,
-        111
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_x_y_b_latch_their_axis_into_w_on_the_press",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "X / Y / B flip the axis into W once per press and the readout follows",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_the_buttons_latch_on_the_press",
-       "file": "tests/test_totem.py",
-       "lines": [
-        137,
-        150
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_new_reports_turn_and_a_still_pad_does_not_drift",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "frames with no new report add no turn and two reports in a frame both count, also through the real Joy-Con reader, and a still pad's gyro noise moves no phase over 2 s",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
        "severity": 2
       },
       {
@@ -141,748 +25,337 @@
      ],
      "sources": [
       {
-       "id": "tests/test_totem.py::test_a_stalled_report_adds_no_turn_and_two_reports_in_a_frame_both_count",
-       "file": "tests/test_totem.py",
+       "id": "tests/test_pads_gesture.py::test_models_ids_specs_and_glfw_guids",
+       "file": "tests/test_pads_gesture.py",
        "lines": [
-        375,
-        391
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_a_joycon_whose_reports_stall_holds_its_motion_where_it_was",
-       "file": "tests/test_totem.py",
-       "lines": [
-        394,
-        414
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_a_still_pad_does_not_drift_and_the_totem_holds_the_spin",
-       "file": "tests/test_totem.py",
-       "lines": [
-        173,
-        186
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_real_joycon_bytes_hold_still_and_turn_right",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "recorded Joy-Con windows hold still, turn right in the XZ plane and pan with tilt",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_real_bytes_a_still_joycon_holds_and_a_turn_right_turns_the_shape_right",
-       "file": "tests/test_totem.py",
-       "lines": [
-        303,
-        335
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_joycons_sensors_turn_the_shape_and_move_no_position_and_an_edges_tilt_pans",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a flung Joy-Con turns the phase and leaves camera.pan at 0 while a flung Edge still moves camera.pan",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      },
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_a_joycons_sensors_turn_the_shape_and_move_no_position",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        497,
-        500
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_the_edges_tilt_still_pans_under_the_totem",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        503,
-        505
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_tilt_nudges_the_pan_and_off_gives_back_what_it_added",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "tilt nudges camera.pan and levelling returns it with someone else's pan kept under it, off gives back only what was applied at the range's edge, and on-off-on while tilted leaves the pan at 0",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_the_tilt_pans_and_levelling_brings_it_back",
-       "file": "tests/test_totem.py",
-       "lines": [
-        199,
-        218
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_the_pan_given_back_is_what_was_applied_at_the_ranges_edge",
-       "file": "tests/test_totem.py",
-       "lines": [
-        813,
-        825
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_on_off_on_while_tilted_leaves_the_pan_at_zero",
-       "file": "tests/test_totem.py",
-       "lines": [
-        440,
-        459
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_reset_zeroes_the_pose_and_re_references",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "A or D-pad down zeroes phases and camera and re-references the tilt, a modulated phase's base stays 0, totem.reset equals camera.reset, and a stick-click reset keeps this frame's rotation",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_reset_zeroes_the_pose_and_re_references_where_the_pad_is",
-       "file": "tests/test_totem.py",
-       "lines": [
-        221,
-        245
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_a_reset_zeroes_a_modulated_phases_base",
-       "file": "tests/test_totem.py",
-       "lines": [
-        857,
-        876
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_a_totem_reset_is_the_camera_reset_and_a_re_reference",
-       "file": "tests/test_totem.py",
-       "lines": [
-        462,
-        486
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_the_stick_click_under_the_totem_shows_no_frame_at_zero_rotation",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        635,
-        652
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_pad_gone_quiet_lets_the_totem_go",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a held pad keeps the totem until LOST_S, then another pad takes over (the header says no pad) or with none the pan is given back",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_a_pad_gone_quiet_lets_the_totem_go_and_the_header_says_no_pad",
-       "file": "tests/test_totem.py",
-       "lines": [
-        417,
-        437
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_a_pad_gone_quiet_gives_the_pan_back_with_no_pad_taking_over",
-       "file": "tests/test_totem.py",
-       "lines": [
-        752,
-        768
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_buttons_the_totem_uses_are_held_off_that_pads_rows",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "PadDevice.act steps the totem only while on and skips its buttons then, the router skips the rows it is told, E / W / N are skipped and S given back, a hold begun before the skip does not fire after it, and a Joy-Con's stick row still moves its param",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      },
-      {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_the_pad_device_steps_it_only_while_on_and_holds_its_buttons_off_the_rows",
-       "file": "tests/test_totem.py",
-       "lines": [
-        260,
-        278
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_a_router_skips_the_rows_it_is_told_to",
-       "file": "tests/test_totem.py",
-       "lines": [
-        281,
-        295
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_with_the_totem_on_it_takes_three_arrows_and_gives_the_down_arrow_back",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        126,
-        129
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_a_hold_begun_before_the_skip_does_not_fire_when_the_skip_ends",
-       "file": "tests/test_totem.py",
-       "lines": [
-        535,
-        554
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_joycon_under_the_totem_hears_its_row",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        541,
-        557
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_with_the_totem_on_the_stick_leaves_the_camera_and_a_pad_not_holding_it_is_heard",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "with the totem on the real stick no longer moves yaw or pitch, and a stick lane reads NaN while another pad holds the totem and 1.0 once this pad does",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      },
-      {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_with_the_totem_on_the_real_stick_is_free",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        119,
-        123
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_the_window_and_the_device_agree_with_the_totem_on_and_reading_another_pad",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        605,
-        621
-       ]
-      }
-     ],
-     "rewrite": "keep the device half and drop the ui_pad private helper asserts"
-    },
-    {
-     "name": "test_the_totem_and_the_poi_share_the_pad",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "Motion hands the same accumulated turn to both once each, with both on the totem's pan steps aside while its phase still turns, and one reset leaves the pan home at 0 with the weight hanging",
-     "outcomes": [
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      },
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_poi.py::test_the_poi_and_the_totem_each_get_every_degree",
-       "file": "tests/test_poi.py",
-       "lines": [
-        531,
-        539
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_while_the_poi_swings_the_totems_tilt_pan_steps_aside_and_its_turn_still_turns",
-       "file": "tests/test_poi.py",
-       "lines": [
-        659,
-        673
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_a_reset_that_fires_both_leaves_the_pan_at_the_poi_hanging_from_zero",
-       "file": "tests/test_poi.py",
-       "lines": [
-        676,
-        694
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_poi.py",
-   "topic": "the poi: a weight on a string from the pad's handle, written as home + offset, held to the screen (devices.42)",
-   "tests": [
-    {
-     "name": "test_the_poi_is_off_by_default_and_never_saved",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an off poi leaves a set pan untouched and does not drive, and its params are unsaved and unmodulatable",
-     "outcomes": [
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_poi.py::test_off_by_default_and_never_saved",
-       "file": "tests/test_poi.py",
-       "lines": [
-        81,
-        92
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_still_pad_hangs_the_shape_under_the_handle_and_it_does_not_creep",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "pan.x 0, pan.y at length plus sag and zoom 1, unmoved over ten seconds, with tilt leakage under 0.05, after hard turns in place, and on a recorded still Joy-Con",
-     "outcomes": [
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_poi.py::test_a_still_pad_hangs_the_shape_under_the_handle_and_it_does_not_creep",
-       "file": "tests/test_poi.py",
-       "lines": [
-        103,
+        98,
         114
        ]
-      },
-      {
-       "id": "tests/test_poi.py::test_a_still_pad_with_a_leaking_tilt_does_not_drift_away",
-       "file": "tests/test_poi.py",
-       "lines": [
-        219,
-        227
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_fast_swings_with_no_travel_leave_the_hand_where_it_was",
-       "file": "tests/test_poi.py",
-       "lines": [
-        762,
-        776
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_real_bytes_a_still_joycon_hangs_the_shape_still",
-       "file": "tests/test_poi.py",
-       "lines": [
-        697,
-        720
-       ]
       }
      ]
     },
     {
-     "name": "test_bad_or_stale_readings_push_nothing",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a pad resting at 0.93 / 1.07 / 1.15 g leaves the wrist and pan home, a stalled reading does not keep integrating, zero accel samples move and settle nothing, and a 3 g swing is a reading not a still pad",
-     "outcomes": [
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_poi.py::test_a_pad_resting_off_1_g_settles_on_what_it_reads_and_a_second_does_too",
-       "file": "tests/test_poi.py",
-       "lines": [
-        333,
-        346
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_a_stalled_pad_pushes_nothing",
-       "file": "tests/test_poi.py",
-       "lines": [
-        517,
-        528
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_sensor_samples_with_no_gravity_in_them_push_nothing_and_settle_nothing",
-       "file": "tests/test_poi.py",
-       "lines": [
-        459,
-        473
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_a_hard_swing_over_3_g_is_a_reading_not_a_still_pad",
-       "file": "tests/test_poi.py",
-       "lines": [
-        305,
-        315
-       ]
-      }
-     ],
-     "rewrite": "assert only the observable wrist and pan, not g_mag or state.still"
-    },
-    {
-     "name": "test_the_string_hangs_and_swings_by_its_dials",
+     "name": "test_pads_take_joysticks_in_list_order_and_a_pin_holds_one",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a longer string hangs lower and a softer or heavier one stretches further, circling the wrist swings the weight out bounded by MAX_STRETCH, and the weight still hangs at the wall",
+     "asserts": "two pads take joysticks 0 and 1 in list order and keep them; joystick = n pins one that waits for its index; a bad or duplicate pin is noted and dropped; an unpinned pad lets go of one pinned elsewhere; a pad whose joystick leaves is lost and takes the next free",
      "outcomes": [
       {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.3",
+       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_poi.py::test_a_longer_string_hangs_lower_a_softer_or_heavier_one_stretches_further",
-       "file": "tests/test_poi.py",
+       "id": "tests/test_gamepad.py::test_two_pads_take_different_joysticks_in_list_order",
+       "file": "tests/test_gamepad.py",
        "lines": [
-        117,
-        127
+        126,
+        139
        ]
       },
       {
-       "id": "tests/test_poi.py::test_circling_the_wrist_swings_the_weight_round_and_the_string_holds_it",
-       "file": "tests/test_poi.py",
+       "id": "tests/test_gamepad.py::test_a_pinned_pad_waits_for_its_index",
+       "file": "tests/test_gamepad.py",
        "lines": [
-        130,
-        141
+        163,
+        180
        ]
       },
       {
-       "id": "tests/test_poi.py::test_the_string_swings_on_past_the_edge_at_ordinary_dials",
-       "file": "tests/test_poi.py",
+       "id": "tests/test_devices.py::test_the_joystick_key_is_checked",
+       "file": "tests/test_devices.py",
        "lines": [
-        293,
-        302
+        284,
+        306
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_keeping_a_joystick_respects_another_pads_pin",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        268,
+        281
+       ]
+      },
+      {
+       "id": "tests/test_gamepad.py::test_an_unpinned_pad_whose_joystick_leaves_is_lost_then_takes_the_next_free",
+       "file": "tests/test_gamepad.py",
+       "lines": [
+        142,
+        160
        ]
       }
      ]
     },
     {
-     "name": "test_the_hand_moves_the_handle_and_reset_puts_it_home",
+     "name": "test_the_usb_reader_is_lent_to_the_pad_with_no_joystick",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a shove moves the weight with hand = 1 and nothing with hand = 0, a carried metre moves the wrist and stays, and A or D-pad down put the wrist home and the weight hanging still",
+     "asserts": "the one USB reader is lent sticky to the pad without a GLFW joystick (the lines say so), handed back when it finds one, honours controller, and closes with the last borrower",
      "outcomes": [
       {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_poi.py::test_the_hands_push_moves_the_handle_and_none_with_the_hand_at_zero",
-       "file": "tests/test_poi.py",
+       "id": "tests/test_devices.py::test_two_pads_with_usb_on_the_reader_is_lent_to_the_one_without_a_joystick",
+       "file": "tests/test_devices.py",
        "lines": [
-        171,
-        183
+        225,
+        255
        ]
       },
       {
-       "id": "tests/test_poi.py::test_a_hand_carried_a_metre_stays_there_and_a_resets_it_home",
-       "file": "tests/test_poi.py",
+       "id": "tests/test_gamepad.py::test_a_pad_that_finds_a_joystick_hands_the_reader_back",
+       "file": "tests/test_gamepad.py",
        "lines": [
-        200,
-        216
+        252,
+        265
        ]
       },
       {
-       "id": "tests/test_poi.py::test_a_resets_the_weight_to_hang_still_and_the_wrist_home",
-       "file": "tests/test_poi.py",
+       "id": "tests/test_gamepad.py::test_one_usb_reader_across_two_pads",
+       "file": "tests/test_gamepad.py",
        "lines": [
-        615,
-        630
+        193,
+        237
+       ]
+      },
+      {
+       "id": "tests/test_pads_hid.py::test_the_libusb_road_honours_controller",
+       "file": "tests/test_pads_hid.py",
+       "lines": [
+        481,
+        486
        ]
       }
      ]
     },
     {
-     "name": "test_the_shape_is_held_to_what_the_frame_shows_and_its_depth_within_an_octave",
+     "name": "test_the_hubs_lend_pads_by_controller_in_list_order",
      "how": "merge",
      "tier": "fast",
-     "asserts": "shoves stop the wrist and pan at the box edge, an off-centre home is held to the same screen, box_for follows the eye's frustum (16:9 by default), the depth wall is symmetric, waiting for gravity stays in the box, and the zoom grows toward the eye and returns to 1 with poi.depth off",
+     "asserts": "the hid hub lends by controller spec in list order, keeps a held one, takes unplugged ones back, lends Joy-Cons only to entries that may take them, an xbox-only entry builds no hid hub, and a pad on a joystick keeps it when an Edge arrives",
      "outcomes": [
       {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_poi.py::test_the_hand_and_the_weight_are_held_on_the_screen",
-       "file": "tests/test_poi.py",
+       "id": "tests/test_pads_hid.py::test_the_hub_lends_pads_by_controller_in_list_order",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        247,
-        267
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_a_home_off_centre_is_held_to_the_same_screen",
-       "file": "tests/test_poi.py",
-       "lines": [
-        270,
-        278
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_the_box_is_what_the_eye_sees_and_the_default_is_a_16_by_9_output",
-       "file": "tests/test_poi.py",
-       "lines": [
-        281,
-        290
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_the_hands_depth_wall_is_even_toward_and_away_from_the_eye",
-       "file": "tests/test_poi.py",
-       "lines": [
-        392,
-        410
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_waiting_for_gravity_writes_the_shape_on_the_screen",
-       "file": "tests/test_poi.py",
-       "lines": [
-        381,
-        389
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_depth_toward_the_eye_grows_the_shape_and_the_switch_turns_it_off",
-       "file": "tests/test_poi.py",
-       "lines": [
-        602,
-        612
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_swing_is_stepped_at_step_s_whatever_the_frame_rate",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "30 and 120 fps tracks end with the weight within 0.15",
-     "outcomes": [
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_poi.py::test_the_swing_does_not_depend_on_the_frame_rate",
-       "file": "tests/test_poi.py",
-       "lines": [
-        555,
-        564
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_violent_pad_stays_finite",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "2000 deg/s input keeps ball, velocity and pan finite and the string within MAX_STRETCH",
-     "outcomes": [
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_poi.py::test_the_stiffest_string_on_the_lightest_weight_stays_finite_under_a_violent_pad",
-       "file": "tests/test_poi.py",
-       "lines": [
-        542,
-        552
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_anyone_elses_write_is_the_new_home_and_off_puts_the_bases_back",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "another write on pan becomes home, switching off restores the bases, and through PadDevice.act it runs only while on with its reset held off the rows",
-     "outcomes": [
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_poi.py::test_home_is_kept_anyone_elses_write_is_the_new_home_and_off_puts_it_back",
-       "file": "tests/test_poi.py",
-       "lines": [
-        584,
-        599
-       ]
-      },
-      {
-       "id": "tests/test_poi.py::test_the_pad_device_steps_it_only_while_on_and_holds_its_reset_off_the_rows",
-       "file": "tests/test_poi.py",
-       "lines": [
-        633,
-        656
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_joycon_gives_no_position_and_an_edge_does",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the poi drives and moves camera.pan.y for an Edge and does neither for a Joy-Con",
-     "outcomes": [
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_the_poi_reads_no_joycon_and_still_reads_an_edge",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        508,
-        518
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_real_pickup_and_hold_stay_on_the_screen",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "every frame of the owner's tape keeps wrist, pan and zoom finite inside the box, also inside a small square output, and the pad going still stops the hand within a second",
-     "outcomes": [
-      {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_poi_real.py::test_a_real_pickup_and_a_real_hold_keep_the_shape_and_the_hand_on_the_screen",
-       "file": "tests/test_poi_real.py",
-       "lines": [
-        86,
-        96
-       ]
-      },
-      {
-       "id": "tests/test_poi_real.py::test_with_the_output_a_small_square_the_tape_stays_on_that_screen",
-       "file": "tests/test_poi_real.py",
-       "lines": [
-        99,
+        83,
         105
        ]
       },
       {
-       "id": "tests/test_poi_real.py::test_the_pad_going_still_stops_the_hand_within_a_second",
-       "file": "tests/test_poi_real.py",
+       "id": "tests/test_pads_nintendo.py::test_the_hub_lends_a_joycon_to_an_entry_that_may_take_it",
+       "file": "tests/test_pads_nintendo.py",
        "lines": [
-        108,
-        117
+        344,
+        357
+       ]
+      },
+      {
+       "id": "tests/test_pads_hid.py::test_an_xbox_only_entry_opens_no_sony_pad",
+       "file": "tests/test_pads_hid.py",
+       "lines": [
+        394,
+        397
+       ]
+      },
+      {
+       "id": "tests/test_pads_hid.py::test_a_pad_on_a_joystick_keeps_it_when_an_edge_arrives",
+       "file": "tests/test_pads_hid.py",
+       "lines": [
+        375,
+        391
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_models_layout_rows_stand_in_on_that_pad_alone",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "each Joy-Con layout's reset and switch buttons zero the totem and toggle totem.on, its SL/SR are no pole; the Edge keeps its factory rows, its camera job and A as reset, checked through a press and a frame",
+     "outcomes": [
+      {
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.41",
+       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_minus_resets_the_totem_and_capture_switches_it",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        192,
+        203
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_a_layout_holds_its_controls",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        709,
+        715
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_the_edge_keeps_its_table_its_a_reset_and_its_camera_job",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        377,
+        392
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_a_layout_alone_gives_a_pad_none_of_the_totems_gates",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        298,
+        307
+       ]
+      }
+     ],
+     "rewrite": "assert through a press and a frame, not private quiet_stick / _no_camera_job / _totem_skip results"
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_pad_rows_and_camera.py",
+   "topic": "a pad's rows each frame and the steering pad's camera job (devices.25)",
+   "tests": [
+    {
+     "name": "test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the pad feeds axis lanes, its stick orbits unless routed, a learning press only learns, a lost pad clears the feed, and only the primary pad's unrouted stick moves camera.yaw",
+     "outcomes": [
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      },
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_inputs.py::test_the_pad_runs_on_the_registry_rows_axes_and_its_camera_job",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        210,
+        244
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_the_camera_job_is_the_primary_pads_only",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        490,
+        513
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_routed_stick_leaves_the_camera_job",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the Edge's routed stick is heard at 1.0 and the camera does not orbit, and a pad that does not steer on its deck still hears its stick route",
+     "outcomes": [
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      },
+      {
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_the_edges_stick_route_is_heard_as_ever",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        350,
+        355
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_a_joycon_with_no_camera_job_keeps_its_stick_routes",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        624,
+        632
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_joycon_stick_orbits_with_the_totem_off",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "recorded stick tapes orbit yaw and pitch with the totem off, rest moves nothing, ZL leaves depth alone; a routed Joy-Con stick lane is NaN while the camera orbits and the reverse with the totem on",
+     "outcomes": [
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      },
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.41",
+       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_the_real_stick_orbits_the_view_with_the_totem_off_and_zl_is_free",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        107,
+        116
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_a_stick_route_is_heard_only_with_the_totem_on_and_the_stick_orbits_with_it_off",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        332,
+        347
        ]
       }
      ]
@@ -890,212 +363,710 @@
    ]
   },
   {
-   "path": "tests/devices/test_poi_guide.py",
-   "topic": "the poi's guide drawn over each output after the hands (devices.42)",
+   "path": "tests/devices/test_pad_dial.py",
+   "topic": "a stick read as a dial: eight sectors, petal or blend (devices.25)",
    "tests": [
     {
-     "name": "test_the_guide_shows_only_while_the_poi_hangs",
+     "name": "test_sectors_run_clockwise_from_straight_up",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "guide rows are None with the poi off, the guide off or no home yet, and present when hanging",
+     "asserts": "each 45 degree step picks sector k clockwise from up",
      "outcomes": [
       {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_poi_guide.py::test_nothing_shows_with_the_poi_off_the_guide_off_or_no_home_yet",
-       "file": "tests/test_poi_guide.py",
+       "id": "tests/test_dial.py::test_sectors_run_clockwise_from_straight_up",
+       "file": "tests/test_dial.py",
        "lines": [
-        33,
-        43
+        41,
+        45
        ]
       }
      ]
     },
     {
-     "name": "test_the_guide_draws_handle_string_and_weight_where_they_are",
+     "name": "test_every_dial_lane_is_zero_at_rest_and_rises_to_1_past_the_dead_zone",
      "how": "merge",
      "tier": "fast",
-     "asserts": "the weight marker sits on the shape's centre and scales with depth zoom, the handle follows the home pan, handle and string tubes join wrist, tip and weight, and the string is bright taut and dim slack",
+     "asserts": "lanes are zero at rest and inside the dead zone in both modes, half at the midpoint past it and one at a square corner",
      "outcomes": [
       {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_poi_guide.py::test_the_weight_sits_on_the_shape_and_the_string_runs_tip_to_weight",
-       "file": "tests/test_poi_guide.py",
+       "id": "tests/test_dial.py::test_at_rest_every_lane_is_zero",
+       "file": "tests/test_dial.py",
        "lines": [
-        46,
-        57
+        35,
+        38
        ]
       },
       {
-       "id": "tests/test_poi_guide.py::test_the_handle_follows_the_pan_home_and_the_marker_grows_with_the_depth_zoom",
-       "file": "tests/test_poi_guide.py",
+       "id": "tests/test_dial.py::test_the_radius_runs_zero_to_one_past_the_deadzone_and_stops_at_the_rim",
+       "file": "tests/test_dial.py",
        "lines": [
-        60,
-        71
-       ]
-      },
-      {
-       "id": "tests/test_poi_guide.py::test_the_string_is_bright_taut_and_dim_slack",
-       "file": "tests/test_poi_guide.py",
-       "lines": [
-        74,
-        80
+        48,
+        51
        ]
       }
      ]
     },
     {
-     "name": "test_the_renderer_lays_the_guide_over_the_output_and_mutes_it_with_the_hands_switch",
+     "name": "test_petal_gives_one_sector_with_a_sticky_border_and_blend_crossfades",
      "how": "merge",
-     "tier": "slow",
-     "asserts": "a real GL render shows the marker at the projected weight and tip and nothing elsewhere or with the poi off, and an output with hands off renders as with no poi",
+     "tier": "fast",
+     "asserts": "petal lights exactly one lane and holds its sector across the border with wrap; blend shares neighbours summing to the radius; the mode is per stick",
      "outcomes": [
       {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_poi_guide.py::test_the_renderer_lays_the_guide_over_the_output_where_the_weight_and_tip_are",
-       "file": "tests/test_poi_guide.py",
+       "id": "tests/test_dial.py::test_petal_gives_the_whole_push_to_one_sector",
+       "file": "tests/test_dial.py",
        "lines": [
-        93,
-        110
+        54,
+        56
        ]
       },
       {
-       "id": "tests/test_poi_guide.py::test_an_outputs_hands_switch_mutes_the_guide",
-       "file": "tests/test_poi_guide.py",
+       "id": "tests/test_dial.py::test_a_petal_border_is_sticky",
+       "file": "tests/test_dial.py",
        "lines": [
-        113,
+        59,
+        67
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_blend_crossfades_neighbours_and_sums_to_the_radius",
+       "file": "tests/test_dial.py",
+       "lines": [
+        70,
+        76
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_the_mode_is_per_stick",
+       "file": "tests/test_dial.py",
+       "lines": [
+        92,
+        99
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dial_lane_claims_its_whole_stick_and_follows_the_axes",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a dial lane claims both axes of its stick, dialed names the stick, and a scripted pad lights L.N and R.E and returns to zero",
+     "outcomes": [
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dial.py::test_a_dial_lane_claims_its_whole_stick",
+       "file": "tests/test_dial.py",
+       "lines": [
+        102,
+        105
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_the_dial_lanes_follow_the_axes",
+       "file": "tests/test_dial.py",
+       "lines": [
+        81,
+        89
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_pad_node_mode.py",
+   "topic": "a pad's node-mode map from its model, and its rows as pushes (devices.25)",
+   "tests": [
+    {
+     "name": "test_the_node_mode_map_fills_from_the_pads_model",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a Joy-Con's trigger lane fills and pushes its param to full, a pad never seen fills by its entry's model, a hat pair pushes both ways and returns, and a button steps a dropdown with wrap and the choice stays",
+     "outcomes": [
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_joycons_trigger_fills_with_no_camera_job_to_stand_down",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        529,
+        538
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_pad_never_seen_fills_as_its_entry_says",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        1013,
+        1019
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_pair_moves_its_param_both_ways_and_comes_back",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        208,
+        220
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_press_cycles_the_dropdown_and_the_choice_stays",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        324,
+        340
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_pad_in_hand_holds_node_mode",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "node mode goes to the pad in hand, not an unplugged one listed first, back when plugged, and to the first listed with none in hand",
+     "outcomes": [
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      },
+      {
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_pad.py::test_the_pad_in_hand_holds_node_mode_not_an_unplugged_one_listed_first",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        1022,
+        1039
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_with_none_in_hand_it_is_the_first_listed",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        1042,
+        1048
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_node_mode_stands_the_camera_down_only_on_the_axes_it_holds",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the camera yaw stops on the held axis while pitch still orbits, the held stick axis drives its row while the other orbits, a saved route beside the mode still moves its param, and leaving gives the stick back",
+     "outcomes": [
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_pad.py::test_steer_stands_down_only_on_the_axes_the_mode_holds",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        454,
+        461
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_joycons_stick_is_heard_where_the_mode_holds_it",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        490,
+        510
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_joycons_saved_route_beside_the_mode_still_lets_go",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        513,
+        526
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_leaving_gives_the_stick_back_to_the_view",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        464,
+        471
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_pad_learn.py",
+   "topic": "learn pad: buttons, axes, dials, touch and tilt, pairs, and what a learn ignores (devices.26)",
+   "tests": [
+    {
+     "name": "test_a_stick_learns_a_centred_push_route_past_learn_travel",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a nudge inside LEARN_TRAVEL does nothing and a full push lands a centred push on the owner, a trigger on a one-sided param lands a position route, a plain stick learns axis:LX and a dialed one its sector axis:L.SE",
+     "outcomes": [
+      {
+       "id": "devices.26",
+       "outcome": "Learn pad: the first button or hat pressed lands a button row (qualified for a second pad); else the first axis LEARN_TRAVEL from its rest lands a route (a stick as a centred push), a dial-read stick its sector, a Sony pad's touch, pinch, twist, tap, tilt or shake its lane; a target no performer may drive takes only a button, so a nudged stick never ends the learn; buttons the totem or the pad's own layout holds learn nothing; an armed pair learn takes only a free control.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_a_stick_learns_a_push_route_into_the_loadable",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        105,
+        115
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_a_trigger_on_a_one_sided_fader_is_its_position",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        118,
+        124
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_a_stick_that_is_no_dial_still_learns_its_axis",
+       "file": "tests/test_dial.py",
+       "lines": [
+        140,
+        146
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_a_dialed_stick_learns_the_sector_it_points_into",
+       "file": "tests/test_dial.py",
+       "lines": [
+        130,
+        137
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_pads_learns_land_its_qualified_rows_only_from_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a second pad's button, stick and hat learns land pad@p2 / axis@p2 / hat@p2 rows while the primary's stay bare, wants lists p2 and a learn armed for it completes only from that pad",
+     "outcomes": [
+      {
+       "id": "devices.26",
+       "outcome": "Learn pad: the first button or hat pressed lands a button row (qualified for a second pad); else the first axis LEARN_TRAVEL from its rest lands a route (a stick as a centred push), a dial-read stick its sector, a Sony pad's touch, pinch, twist, tap, tilt or shake its lane; a target no performer may drive takes only a button, so a nudged stick never ends the learn; buttons the totem or the pad's own layout holds learn nothing; an armed pair learn takes only a free control.",
+       "severity": 2
+      },
+      {
+       "id": "devices.3",
+       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
+       "severity": 2
+      },
+      {
+       "id": "devices.7",
+       "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_learn_on_a_second_pad_writes_its_qualified_rows",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        440,
+        462
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_learn_p2_completes_only_from_the_second_pad",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        516,
+        538
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_sony_pad_learns_its_back_buttons_touch_pinch_and_tilt",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "learn lands a back button row, a dragged finger as touch:x and a tilt as centred motion:roll, and a pad held tilted lands nothing until a further 30 degrees lands motion:pitch",
+     "outcomes": [
+      {
+       "id": "devices.26",
+       "outcome": "Learn pad: the first button or hat pressed lands a button row (qualified for a second pad); else the first axis LEARN_TRAVEL from its rest lands a route (a stick as a centred push), a dial-read stick its sector, a Sony pad's touch, pinch, twist, tap, tilt or shake its lane; a target no performer may drive takes only a button, so a nudged stick never ends the learn; buttons the totem or the pad's own layout holds learn nothing; an armed pair learn takes only a free control.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_hid.py::test_learn_pad_lands_the_edges_buttons_a_drag_a_pinch_and_a_tilt",
+       "file": "tests/test_pads_hid.py",
+       "lines": [
+        287,
+        316
+       ]
+      },
+      {
+       "id": "tests/test_pads_hid.py::test_learn_counts_a_tilt_from_where_the_pad_was_held",
+       "file": "tests/test_pads_hid.py",
+       "lines": [
+        425,
+        445
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pair_learn_lands_a_step_row_or_a_spring_route",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a two-press pair learn waits on the first pole and lands a step row that then steps, and a spring pair learn lands a push route leaving the button's other row",
+     "outcomes": [
+      {
+       "id": "devices.26",
+       "outcome": "Learn pad: the first button or hat pressed lands a button row (qualified for a second pad); else the first axis LEARN_TRAVEL from its rest lands a route (a stick as a centred push), a dial-read stick its sector, a Sony pad's touch, pinch, twist, tap, tilt or shake its lane; a target no performer may drive takes only a button, so a nudged stick never ends the learn; buttons the totem or the pad's own layout holds learn nothing; an armed pair learn takes only a free control.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_learn_pair_lands_a_step_row_on_two_presses",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        313,
+        340
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_learn_pair_spring_lands_a_route_like_a_stick",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        343,
+        355
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_desk_learn_ignores_the_pad",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a learn armed for the desk stays armed when a pad button and stick move",
+     "outcomes": [
+      {
+       "id": "devices.26",
+       "outcome": "Learn pad: the first button or hat pressed lands a button row (qualified for a second pad); else the first axis LEARN_TRAVEL from its rest lands a route (a stick as a centred push), a dial-read stick its sector, a Sony pad's touch, pinch, twist, tap, tilt or shake its lane; a target no performer may drive takes only a button, so a nudged stick never ends the learn; buttons the totem or the pad's own layout holds learn nothing; an armed pair learn takes only a free control.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_a_desk_learn_ignores_the_pad",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        127,
         133
        ]
       }
      ]
     },
     {
-     "name": "test_the_renderer_tells_the_poi_what_the_frame_shows",
-     "how": "as-is",
+     "name": "test_buttons_the_totem_poi_or_layout_hold_learn_nothing",
+     "how": "rewrite",
      "tier": "fast",
-     "asserts": "the renderer sets the poi's box from the frame size and eye even with the guide off",
+     "asserts": "while the totem reads the pad its buttons and D-pad down learn nothing and another button does; A learns when off; the poi's reset is held off Learn only when it will drive that pad; a layout button learns nothing and a free one lands; on the frame the totem takes the pad none of its buttons learn while a dead pad still learns pad:S",
      "outcomes": [
       {
-       "id": "devices.42",
-       "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
+       "id": "devices.26",
+       "outcome": "Learn pad: the first button or hat pressed lands a button row (qualified for a second pad); else the first axis LEARN_TRAVEL from its rest lands a route (a stick as a centred push), a dial-read stick its sector, a Sony pad's touch, pinch, twist, tap, tilt or shake its lane; a target no performer may drive takes only a button, so a nudged stick never ends the learn; buttons the totem or the pad's own layout holds learn nothing; an armed pair learn takes only a free control.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_poi_guide.py::test_the_renderer_tells_the_poi_what_the_frame_shows_whether_or_not_the_guide_draws",
-       "file": "tests/test_poi_guide.py",
+       "id": "tests/test_totem.py::test_learn_ignores_the_totems_buttons_while_it_reads_that_pad",
+       "file": "tests/test_totem.py",
        "lines": [
-        144,
-        152
+        435,
+        459
+       ]
+      },
+      {
+       "id": "tests/test_poi.py::test_learn_ignores_the_reset_while_the_poi_will_take_the_pad",
+       "file": "tests/test_poi.py",
+       "lines": [
+        698,
+        706
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_a_learn_ignores_the_layouts_controls_and_takes_a_free_one",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        310,
+        315
+       ]
+      },
+      {
+       "id": "tests/test_totem.py::test_learn_on_the_frame_the_totem_takes_the_pad_lands_none_of_its_buttons",
+       "file": "tests/test_totem.py",
+       "lines": [
+        698,
+        712
        ]
       }
-     ]
+     ],
+     "rewrite": "run real learns instead of reading the private _totem_skip set, and in the dead-pad half call dead.learn(learn) and assert it lands pad:S"
     }
    ]
   },
   {
-   "path": "tests/devices/test_import_walls.py",
-   "topic": "devices.py the one importer of adapters; the hands package liftable (devices.43, 44)",
+   "path": "tests/devices/test_pad_touch_and_motion.py",
+   "topic": "a Sony pad's touch: and motion: lanes, and a pad's natural pairs (devices.27)",
    "tests": [
     {
-     "name": "test_an_off_osc_entry_imports_no_osc_library",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a subprocess with an off osc entry leaves pythonosc unimported",
-     "outcomes": [
-      {
-       "id": "devices.43",
-       "outcome": "devices.py is the one importer of every adapter, each inside its device's open or `kinds()`; importing app imports no midi, bridge, osc, pythonosc, leap, hid or libfreenect, and only osc.py and devices.kinds name the OSC device, so a new kind is its class and one line in the kind table, never an edit to app.py.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_osc.py::test_an_off_osc_entry_imports_no_osc_library",
-       "file": "tests/test_osc.py",
-       "lines": [
-        313,
-        320
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_osc_py_and_the_kind_table_name_the_osc_device",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "parsing every module finds only devices.kinds and osc.py naming the OSC device and app.py never",
-     "outcomes": [
-      {
-       "id": "devices.43",
-       "outcome": "devices.py is the one importer of every adapter, each inside its device's open or `kinds()`; importing app imports no midi, bridge, osc, pythonosc, leap, hid or libfreenect, and only osc.py and devices.kinds name the OSC device, so a new kind is its class and one line in the kind table, never an edit to app.py.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_osc.py::test_only_osc_py_and_the_kind_table_name_the_osc_device",
-       "file": "tests/test_osc.py",
-       "lines": [
-        346,
-        357
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_hands_instrument_imports_nothing_from_the_host_and_runs_without_it",
+     "name": "test_a_finger_reads_x_y_down_and_lifting_reads_nan",
      "how": "merge",
      "tier": "fast",
-     "asserts": "the instrument files import nothing from the host or adapters, only device.py and panel.py reach into it, and HandsIO polls and yields lanes with no registry, router or MIDI",
+     "asserts": "a finger reads x / y / down and a lifted one NaN so its routes let go; recorded touch points stay inside the touchpad's size; a built report decodes a touch point, the sensors and battery",
      "outcomes": [
       {
-       "id": "devices.44",
-       "outcome": "The hands package stays liftable: hands/core.py (but writes), signal.py, room.py and tape.py import nothing from the package; hands/device.py and hands/panel.py are the only pieces that know the host. gamepad, apc40 and generic are leaves (gamepad only its pads/ package, itself standard library), routing and learn are handed the registry and never import devices.",
-       "severity": 1
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hands_boundary.py::test_the_instrument_imports_nothing_from_the_host",
-       "file": "tests/test_hands_boundary.py",
+       "id": "tests/test_pads_gesture.py::test_a_finger_is_x_and_y_up_high_and_lifting_lets_go",
+       "file": "tests/test_pads_gesture.py",
        "lines": [
         18,
         27
        ]
       },
       {
-       "id": "tests/test_hands_boundary.py::test_the_panel_is_the_only_piece_that_knows_the_host",
-       "file": "tests/test_hands_boundary.py",
+       "id": "tests/test_pads_real.py::test_the_touchpad_reaches_its_documented_size",
+       "file": "tests/test_pads_real.py",
        "lines": [
-        30,
-        35
+        69,
+        73
        ]
       },
       {
-       "id": "tests/test_hands_boundary.py::test_the_instrument_runs_with_no_host_at_all",
-       "file": "tests/test_hands_boundary.py",
+       "id": "tests/test_pads_sony.py::test_touch_points_sensors_and_battery",
+       "file": "tests/test_pads_sony.py",
        "lines": [
-        38,
-        62
+        63,
+        76
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_quick_still_touch_is_a_one_frame_tap_and_a_drag_is_not",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a quick still touch gives a one-frame tap and a drag none",
+     "outcomes": [
+      {
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_gesture.py::test_a_quick_still_touch_is_a_tap_and_a_drag_is_not",
+       "file": "tests/test_pads_gesture.py",
+       "lines": [
+        43,
+        55
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_pinch_and_twist_rest_at_half_and_follow_two_fingers",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "pinch and twist rest at 0.5, follow two fingers and restart on a new second finger",
+     "outcomes": [
+      {
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_gesture.py::test_pinch_and_twist_start_at_rest_and_follow_the_two_fingers",
+       "file": "tests/test_pads_gesture.py",
+       "lines": [
+        30,
+        40
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_motion_lanes_read_tilt_spin_and_one_frame_shake",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "roll and pitch rest at 0.5 and rise with the documented tilt signs, spin and yaw respond and leak home, a jolt is a single one-frame shake, and with no reports energy and yaw ease to rest",
+     "outcomes": [
+      {
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_gesture.py::test_tilt_reads_gravity_with_the_documented_signs",
+       "file": "tests/test_pads_gesture.py",
+       "lines": [
+        67,
+        76
+       ]
+      },
+      {
+       "id": "tests/test_pads_gesture.py::test_spin_yaw_leaks_home_and_a_jolt_is_one_shake",
+       "file": "tests/test_pads_gesture.py",
+       "lines": [
+        79,
+        95
+       ]
+      },
+      {
+       "id": "tests/test_totem.py::test_a_stall_lets_the_energy_and_yaw_ease_home",
+       "file": "tests/test_totem.py",
+       "lines": [
+        658,
+        676
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_pad_device_offers_only_its_models_sources_and_ports",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a Sony pad device lists touch / motion sources, feeds their lanes, and sends the entry's light and player; a Joy-Con device offers only its sources, motion lanes and three sink ports",
+     "outcomes": [
+      {
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
+      },
+      {
+       "id": "devices.28",
+       "outcome": "A pad with outputs is a sink: its ports `<role>:0`-`8` (light bar hue / level / white, the two rumble motors, each trigger's resistance, the player lights, the mic light) are offered only where its model has them; each frame its sink rows become one Effects over the pad's identity (the entry's light / player, else by its player or place), written to the pad only when it changed, at most OUT_HZ a second; a Joy-Con's rumble is refreshed while the host still says so.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_hid.py::test_the_pad_device_feeds_touch_and_motion_lists_ports_and_sends_identity",
+       "file": "tests/test_pads_hid.py",
+       "lines": [
+        226,
+        245
+       ]
+      },
+      {
+       "id": "tests/test_pads_nintendo.py::test_the_pad_device_shows_a_joycons_ports_and_its_two_outputs_only",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        403,
+        420
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pad_publishes_its_models_natural_pairs",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "each model has its natural pairs, a scripted pad publishes exactly them, and the device node has a bipolar pairs port group at rest 0.5",
+     "outcomes": [
+      {
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
+      },
+      {
+       "id": "devices.7",
+       "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_models_natural_pairs",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        415,
+        421
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_a_scripted_pads_model_is_what_it_publishes",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        577,
+        583
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_the_device_node_has_a_pairs_port_group",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        450,
+        455
        ]
       }
      ]

@@ -1,0 +1,571 @@
+{
+ "batch": "host-8",
+ "area": "host",
+ "files": [
+  {
+   "path": "tests/host/test_decks.py",
+   "topic": "the two decks: Deck.build, the deck beside, every holder's pointer, copy on air to off air, the dream lend and media between decks",
+   "tests": [
+    {
+     "name": "test_deck_build_wires_the_routers_envelopes_and_sequencer",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a Deck from Deck.build steps an envelope and the step sequencer in router.modulate (the challenger's break), not a source-text check",
+     "outcomes": [
+      {
+       "id": "host.42",
+       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
+       "severity": 2
+      },
+      {
+       "id": "host.1",
+       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_main_hands_the_router_its_envelopes_and_sequencer",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        358,
+        380
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized: a different clock raises before any hook runs, and fx or ghost handed with a renderer raises",
+     "outcomes": [
+      {
+       "id": "host.42",
+       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck.py::test_a_clock_other_than_the_shared_sources_is_refused_before_anything_registers",
+       "file": "tests/test_deck.py",
+       "lines": [
+        138,
+        148
+       ]
+      },
+      {
+       "id": "tests/test_deck.py::test_a_renderer_and_a_stand_in_state_together_are_refused",
+       "file": "tests/test_deck.py",
+       "lines": [
+        371,
+        385
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_deck_beside_shares_the_meta_and_holds_its_own_look",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "deck 2 shares the meta reg, sources and clock and holds its own reg, view, router and undo",
+     "outcomes": [
+      {
+       "id": "host.42",
+       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_a_deck_beside_shares_the_meta_and_holds_its_own_look",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        54,
+        62
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_deck_beside_installs_and_writes_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a second deck with attach, startup and install off re-lands nothing, leaves the hooks alone, and 30 passes on both decks change no file under home; no getsource asserts",
+     "outcomes": [
+      {
+       "id": "host.42",
+       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck.py::test_the_band_hooks_are_the_meta_and_two_decks_leave_them_once",
+       "file": "tests/test_deck.py",
+       "lines": [
+        324,
+        368
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_nothing_of_a_deck_beside_writes_a_file",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        65,
+        77
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_deck_has_its_own_lanes_over_one_sources",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "two decks' routers, modifiers and LFOs publish into separate feeds equal to solo routers, and the shared sources hold none",
+     "outcomes": [
+      {
+       "id": "host.42",
+       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck.py::test_two_routers_with_different_modifiers_each_keep_their_own_mod_lanes",
+       "file": "tests/test_deck.py",
+       "lines": [
+        100,
+        135
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_each_deck_has_its_own_lanes_and_the_sources_hold_none_of_them",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        116,
+        133
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_experiments_are_on_both_decks_over_one_state",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "_share_experiments gives deck 2 the same totem and poi state and params",
+     "outcomes": [
+      {
+       "id": "host.42",
+       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
+       "severity": 2
+      },
+      {
+       "id": "host.16",
+       "outcome": "The hot-reload target list covers every long-lived object, re-evaluated at each swap: both decks (Deck.targets: the deck first, its renderer parts, view, registry and every param, marks, undo, sources, router, loadable patches, learn, clock, every LFO, envelope and lane, totem, poi and grip state), the meta controller and its pointers and players, the fade and mix, the media channels and folder, the panel, the audio chain, every output, presenter and backend, the display list and hotplug, the root and pacer, the library, the devices and the world.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_the_experiments_are_on_both_decks_over_one_state",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        476,
+        487
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_there_are_two_decks_every_pointer_starts_on_the_first_and_a_foreign_deck_is_refused",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "two decks, every pointer on the first, and pointing at a third deck is refused; no signature or hasattr asserts",
+     "outcomes": [
+      {
+       "id": "host.41",
+       "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo \u2318Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_exactly_two_decks_and_every_pointer_starts_on_the_first",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        79,
+        90
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_holder_moves_on_its_own_and_undo_puts_it_back",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "moving one player or the panel leaves the rest and on air alone, a pointer outlasts a name, and undo follows",
+     "outcomes": [
+      {
+       "id": "host.41",
+       "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo \u2318Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
+       "severity": 2
+      },
+      {
+       "id": "host.2",
+       "outcome": "The crossfader is ticked first in the frame, so the deck that arrives on air this frame is the one whose registry, router, dim, bands, render cap and draw the rest of the frame uses; Host's flat handles (reg, view, router, lfos, renderer, deck) read through the on-air pointer and learn and undo through the panel's pointer.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_each_holder_moves_on_its_own_and_the_panel_apart",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        93,
+        108
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_keys_run_on_their_own_deck",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "app.frame runs the key rows on the keys' deck while the rest of the order stays",
+     "outcomes": [
+      {
+       "id": "host.41",
+       "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo \u2318Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
+       "severity": 2
+      },
+      {
+       "id": "host.5",
+       "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_the_keys_have_their_own_deck",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        445,
+        452
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_copy_carries_the_running_state_as_separate_objects",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a copy carries view angles, phases and the pad's dial readings as distinct objects, and editing the copy's knob, row or LFO leaves the on-air deck unchanged",
+     "outcomes": [
+      {
+       "id": "host.40",
+       "outcome": "Copy on air to off air puts the on-air look on the deck off air so the two run as one until touched: the document plus the running state it does not hold (the turn, the field's and media's phases, each param's running state and chase ledger, rows, bank voices and random streams, the sequencer's playhead, the renderer's clocks); the on-air deck is untouched; it is one undo step on the off-air deck's stack, none onto an empty deck, and returns the ids that deck lacks.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_a_copy_carries_the_pose_and_the_phases_not_the_doc_s_folded_ones",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        240,
+        246
+       ]
+      },
+      {
+       "id": "tests/test_deck_crossfade.py::test_nothing_of_a_copy_is_shared_after_it",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        319,
+        331
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_copy_on_air_to_off_air_brings_the_readings",
+       "file": "tests/test_dial.py",
+       "lines": [
+        394,
+        400
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_copy_after_a_chase_keeps_the_ledger_and_does_not_jump",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "after a chase the copy keeps the trim ledger and equal values for 30 frames, also onto a deck that had another row there",
+     "outcomes": [
+      {
+       "id": "host.40",
+       "outcome": "Copy on air to off air puts the on-air look on the deck off air so the two run as one until touched: the document plus the running state it does not hold (the turn, the field's and media's phases, each param's running state and chase ledger, rows, bank voices and random streams, the sequencer's playhead, the renderer's clocks); the on-air deck is untouched; it is one undo step on the off-air deck's stack, none onto an empty deck, and returns the ids that deck lacks.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_a_copy_after_a_chase_with_a_push_out_does_not_jump",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        264,
+        274
+       ]
+      },
+      {
+       "id": "tests/test_deck_crossfade.py::test_a_copy_onto_a_deck_that_had_another_row_there_keeps_the_ledger",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        277,
+        290
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_copy_leaves_the_shared_mirror",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "ghost.mirror is untouched and out of the patch doc",
+     "outcomes": [
+      {
+       "id": "host.40",
+       "outcome": "Copy on air to off air puts the on-air look on the deck off air so the two run as one until touched: the document plus the running state it does not hold (the turn, the field's and media's phases, each param's running state and chase ledger, rows, bank voices and random streams, the sequencer's playhead, the renderer's clocks); the on-air deck is untouched; it is one undo step on the off-air deck's stack, none onto an empty deck, and returns the ids that deck lacks.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_copy_leaves_the_mirror",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        293,
+        304
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_copy_onto_an_empty_deck_leaves_no_undo_step",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "copy onto an empty deck leaves no undo step",
+     "outcomes": [
+      {
+       "id": "host.40",
+       "outcome": "Copy on air to off air puts the on-air look on the deck off air so the two run as one until touched: the document plus the running state it does not hold (the turn, the field's and media's phases, each param's running state and chase ledger, rows, bank voices and random streams, the sequencer's playhead, the renderer's clocks); the on-air deck is untouched; it is one undo step on the off-air deck's stack, none onto an empty deck, and returns the ids that deck lacks.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_copying_onto_an_empty_deck_leaves_no_undo_back_to_black",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        307,
+        316
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_dream_worker_is_lent_once_across_a_fade_and_returned_once",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the worker goes once to the deck coming in and comes back once, also on a fade that turns back",
+     "outcomes": [
+      {
+       "id": "host.36",
+       "outcome": "There is one dream worker: at rest the on-air deck's; in a fade it is lent to the deck coming in once that deck's look has a dream on and its share reaches 0.05, until the fader reaches an end, so a jittering fader never wipes the on-air dream; a loadable patch that turns the dream on with no worker is a banner warning saying why.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_the_lend_goes_once_across_a_whole_fade_and_is_not_restarted_at_the_middle",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        443,
+        458
+       ]
+      },
+      {
+       "id": "tests/test_deck_crossfade.py::test_a_fade_back_short_of_the_far_end_returns_the_worker_once",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        461,
+        470
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_lend_without_a_dream_or_below_the_threshold",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over no dream node, dream off and a fader jittering below the share threshold: the worker is never lent",
+     "outcomes": [
+      {
+       "id": "host.36",
+       "outcome": "There is one dream worker: at rest the on-air deck's; in a fade it is lent to the deck coming in once that deck's look has a dream on and its share reaches 0.05, until the fader reaches an end, so a jittering fader never wipes the on-air dream; a loadable patch that turns the dream on with no worker is a banner warning saying why.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_a_deck_with_no_dream_coming_in_leaves_the_worker_until_the_end",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        473,
+        480
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_a_deck_with_no_dream_on_never_takes_the_worker",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        494,
+        502
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_a_fader_at_the_bottom_of_its_throw_leaves_the_dream_alone",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        484,
+        491
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_lent_worker_dreams_from_a_clean_buffer",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a lend drops pending and stale frames and restarts from the borrower's frame",
+     "outcomes": [
+      {
+       "id": "host.36",
+       "outcome": "There is one dream worker: at rest the on-air deck's; in a fade it is lent to the deck coming in once that deck's look has a dream on and its share reaches 0.05, until the fader reaches an end, so a jittering fader never wipes the on-air dream; a loadable patch that turns the dream on with no worker is a banner warning saying why.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_the_worker_lent_dreams_from_a_clean_buffer",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        531,
+        573
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_media_starts_the_frame_polls_the_deck_not_heard_first_and_plays_only_on_air",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "MediaIO.poll begins the frame first, polls the silent deck before the heard one in both orders, and plays only the heard deck",
+     "outcomes": [
+      {
+       "id": "host.46",
+       "outcome": "Media: every source is read once a frame whichever deck asks, the deck not heard is polled first so what it lets go is released before the on-air deck asks, the mixer plays only the deck on air, and the resolver answers panel:graph from the app's built-in before the devices' feeds, looking up only what scans already made.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_the_mixer_plays_the_deck_on_air",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        354,
+        370
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_the_media_side_polls_the_decks_off_air_on_one_read",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        325,
+        335
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_channel_is_read_once_a_frame_for_both_decks",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two Channels over one MediaSources poll the feed once per begun frame",
+     "outcomes": [
+      {
+       "id": "host.46",
+       "outcome": "Media: every source is read once a frame whichever deck asks, the deck not heard is polled first so what it lets go is released before the on-air deck asks, the mixer plays only the deck on air, and the resolver answers panel:graph from the app's built-in before the devices' feeds, looking up only what scans already made.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_each_channel_is_read_once_a_frame_and_both_decks_get_the_same_frame",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        289,
+        301
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_deck_off_air_feeds_the_mixer_nothing_and_lets_its_soundtrack_go",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "heard=False feeds the mixer nothing, a deck leaving air releases its soundtrack once and asks again on return",
+     "outcomes": [
+      {
+       "id": "host.46",
+       "outcome": "Media: every source is read once a frame whichever deck asks, the deck not heard is polled first so what it lets go is released before the on-air deck asks, the mixer plays only the deck on air, and the resolver answers panel:graph from the app's built-in before the devices' feeds, looking up only what scans already made.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_a_deck_off_air_leaves_the_mixer_alone",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        314,
+        322
+       ]
+      },
+      {
+       "id": "tests/test_deck_crossfade.py::test_a_deck_leaving_the_air_lets_its_soundtrack_go_and_coming_back_asks_again",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        373,
+        391
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "an undone pan inside a fractal restores the dive's framing and life, an unrelated edit leaves them, and across a load or another shape the camera returns as it was",
+     "outcomes": [
+      {
+       "id": "host.43",
+       "outcome": "An undo step that restores the camera carries the fractal dive's framing and life with it, and only then: an undone pan inside a fractal takes its framing back, an unrelated edit leaves it alone, and across a load or another shape the camera goes back as it was.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  }
+ ]
+}

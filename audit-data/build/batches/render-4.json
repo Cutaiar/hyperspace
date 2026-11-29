@@ -3,1636 +3,709 @@
  "area": "render",
  "files": [
   {
-   "path": "tests/render/test_effect_files.py",
-   "topic": "an effect is one GLSL file: parsing, params, ports, hot reload",
+   "path": "tests/render/test_fractal_dive.py",
+   "topic": "diving a fractal: re-roots, the endless dive and the wheel, with no jump",
    "tests": [
     {
-     "name": "test_a_bad_directive_is_refused_in_words",
+     "name": "test_a_crossing_out_goes_by_the_centred_pose",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a bad @makes/@takes header is refused with a message",
+     "asserts": "monkeypatches wants_inside with a lambda and checks which pose it is called with, pinning an internal call order",
      "outcomes": [
       {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_a_bad_directive_is_refused_in_words",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        77,
-        84
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_field_crossing_a_saved_patch_edge_is_saved_a_field",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a saved patch fragment types a field wire as a field, a picture as an image",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_a_field_crossing_a_saved_patch_edge_is_saved_a_field",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        349,
-        365
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_field_makers_slot_is_never_built",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a field maker slot is left dormant, a picture generator slot runs",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_a_field_makers_slot_is_never_built",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        441,
-        463
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_lane_rides_an_effect_param",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a modulate on fx.warp.amount moves the state value by octaves and the base returns next frame",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
       },
       {
-       "id": "render.25",
-       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_fx.py::test_a_lane_rides_an_effect_param",
-       "file": "tests/test_fx.py",
+       "id": "tests/test_fractal_dive.py::test_a_crossing_out_goes_by_the_centred_pose",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        133,
-        144
+        943,
+        960
        ]
       }
      ]
     },
     {
-     "name": "test_a_poll_picks_up_new_edited_and_deleted_files",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a file added while running is declared on poll, an edited one re-declares its params keeping set values, a removed id or a deleted file drops its params and values",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_new_and_deleted_files",
-       "file": "tests/test_fx.py",
-       "lines": [
-        188,
-        199
-       ]
-      },
-      {
-       "id": "tests/test_fx.py::test_a_new_uniform_shows_up_and_values_survive",
-       "file": "tests/test_fx.py",
-       "lines": [
-        163,
-        185
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_amount_flag_wants_a_float_from_zero",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a bad amount flag raises SpecError and the flag changes the spec's signature",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      },
-      {
-       "id": "render.25",
-       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_retaper.py::test_an_amount_flag_wants_a_float_from_zero",
-       "file": "tests/test_retaper.py",
-       "lines": [
-        159,
-        170
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_field_library_function_matches_its_numpy_oracle",
+     "name": "test_a_dive_reroots_without_moving_a_point_and_the_zoom_stays_under_z_in",
      "how": "merge",
      "tier": "slow",
-     "asserts": "parametrized over line, point, soft key, cells, quantise, read_signed, remap/combine, rings and spokes: the GPU function equals its numpy oracle, and the centre of rings and spokes has zero direction, not NaN",
+     "asserts": "for every fractal, 60 levels of dive and 600 zoom steps: no re-root moves a world point, the zoom stays under Z_IN and the cell stays near the middle",
      "outcomes": [
       {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_lib.py::test_a_line_is_the_distance_along_its_angle",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        91,
-        99
-       ]
-      },
-      {
-       "id": "tests/test_field_lib.py::test_a_point_is_centre_x_and_y_in_frame_heights",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        73,
-        80
-       ]
-      },
-      {
-       "id": "tests/test_field_lib.py::test_a_soft_key_ramps_across_key_and_softness",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        175,
-        181
-       ]
-      },
-      {
-       "id": "tests/test_field_lib.py::test_cells_follow_their_rule",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        129,
-        146
-       ]
-      },
-      {
-       "id": "tests/test_field_lib.py::test_quantise_rounds_to_steps_each_side_of_zero",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        162,
-        172
-       ]
-      },
-      {
-       "id": "tests/test_field_lib.py::test_read_signed_is_zero_at_mid_grey_and_on_a_see_through_pixel",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        151,
-        157
-       ]
-      },
-      {
-       "id": "tests/test_field_lib.py::test_remap_and_combine",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        184,
-        193
-       ]
-      },
-      {
-       "id": "tests/test_field_lib.py::test_rings_are_the_distance_from_the_point_and_grow_outward",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        102,
-        111
-       ]
-      },
-      {
-       "id": "tests/test_field_lib.py::test_spokes_are_turns_round_the_point_and_grow_anticlockwise",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        114,
-        121
-       ]
-      },
-      {
-       "id": "tests/test_field_lib.py::test_the_centre_of_rings_has_no_direction",
-       "file": "tests/test_field_lib.py",
-       "lines": [
-        124,
-        126
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_file_says_what_its_ports_carry",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "shipped files declare their @makes/@takes ports",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_each_file_says_what_its_ports_carry",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        63,
-        74
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_factory_effect_parses",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "every shipped effect file parses with no error and declares params with tips",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_every_factory_effect_parses",
-       "file": "tests/test_fx.py",
-       "lines": [
-        99,
-        106
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_face_map_is_one_switch_for_every_effect",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "fx.face_map is one persisted modulatable enum that sets state.face_map, with no per-effect target param",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_face_map_is_one_switch_for_every_effect",
-       "file": "tests/test_fx.py",
-       "lines": [
-        956,
-        973
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_one_rule_for_running_with_no_input",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "generators run fed by nothing and every other effect is left dormant",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_one_rule_for_running_with_no_input",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        406,
-        438
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_parse_reads_the_header_and_params",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "parses label, blend, speed, tips and every @param flag (log, wrap, integer, clamped default) from an effect file",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_parse_reads_the_header_and_params",
-       "file": "tests/test_fx.py",
-       "lines": [
-        66,
-        76
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_parse_refuses_a_bad_header_or_name_in_words",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "each malformed header line and a non snake-case name raise SpecError naming the fault",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_parse_rejects_a_bad_header",
-       "file": "tests/test_fx.py",
-       "lines": [
-        79,
-        91
-       ]
-      },
-      {
-       "id": "tests/test_fx.py::test_parse_wants_snake_case_names",
-       "file": "tests/test_fx.py",
-       "lines": [
-        94,
-        96
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_choice_form_is_parsed_and_refused_when_bad",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "@param choice parses names, default and range and five bad forms raise SpecError with a reason, and a renamed choice changes the signature",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_palette.py::test_the_choice_form_is_parsed_and_refused_when_bad",
-       "file": "tests/test_palette.py",
-       "lines": [
-        184,
-        201
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_effect_params_are_declared_as_ordinary_params",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "build_registry and declare put fx.<file>.<key> params in the registry for live files, and a fader write reaches the state on the amount taper",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      },
-      {
-       "id": "render.25",
-       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_fx.py::test_build_registry_declares_the_group",
-       "file": "tests/test_fx.py",
-       "lines": [
-        147,
-        158
-       ]
-      },
-      {
-       "id": "tests/test_fx.py::test_declare_makes_ordinary_params",
-       "file": "tests/test_fx.py",
-       "lines": [
-        111,
-        130
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_file_declares_its_hook_and_a_wrong_hook_is_refused",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "mandel.glsl declares its hook and a header with an unknown @hook raises SpecError",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      },
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_the_file_declares_its_hook_and_a_wrong_hook_is_refused",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        311,
-        314
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/render/test_effect_pass.py",
-   "topic": "an effect's pass: off is bit-identical, on runs over its input, and what the shipped effects draw",
-   "tests": [
-    {
-     "name": "test_an_effect_that_is_off_is_the_frame_with_no_effect",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "an effect bypassed, at FX mix 0, absent, off or at default mix 0 gives the frame with no effect byte for byte, also over another effect",
-     "outcomes": [
-      {
-       "id": "render.1",
-       "outcome": "Every fixture loadable patch, in every output state with hands present, draws its recorded golden frame byte for byte on the gate Mac's renderer; render_offscreen pins pattern time so a frame drawn twice is the same picture.",
-       "severity": 3
-      },
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_off_is_the_old_frame_exactly",
-       "file": "tests/test_fx.py",
-       "lines": [
-        295,
-        304
-       ]
-      },
-      {
-       "id": "tests/test_fx_palette.py::test_the_defaults_leave_every_frame_byte_identical",
-       "file": "tests/test_fx_palette.py",
-       "lines": [
-        70,
-        82
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_raised_floor_does_not_light_a_see_through_ground",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "with a raised val_from a see-through ground keeps alpha 0 while an opaque one reads 255",
-     "outcomes": [
-      {
-       "id": "render.15",
-       "outcome": "The squared-alpha cut-through blend is taken only when the window is see-through (bg_alpha < 1); a scene cleared to a zero ground for a composite or a backdrop always takes the separate blend, so its picture is honest premultiplied data.",
-       "severity": 2
-      },
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_palette.py::test_a_raised_floor_does_not_light_a_see_through_ground",
-       "file": "tests/test_fx_palette.py",
-       "lines": [
-        165,
-        184
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_generator_lights_a_transparent_ground",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a generator on a zero ground draws premultiplied colour with alpha covering it",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_a_generator_lights_a_transparent_ground",
-       "file": "tests/test_fx.py",
-       "lines": [
-        427,
-        438
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_hard_vertical_edge_makes_a_bright_line_there_and_nothing_elsewhere",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "edges on a vertical step lights exactly the two columns at the step in white or source colour on a see-through ground",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_edges.py::test_a_hard_vertical_edge_makes_a_bright_line_there_and_nothing_elsewhere",
-       "file": "tests/test_fx_edges.py",
-       "lines": [
-        83,
-        98
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_palette_slice_maps_every_hue_into_its_arc",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "parametrized over a red slice, a slice wrapping 360, one hue and a 0-270 arc: every output hue lies in the arc with saturation and value mapped end to end",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_palette.py::test_a_red_slice_gives_only_reds",
-       "file": "tests/test_palette.py",
-       "lines": [
-        97,
-        105
-       ]
-      },
-      {
-       "id": "tests/test_palette.py::test_a_slice_through_red_wraps",
-       "file": "tests/test_palette.py",
-       "lines": [
-        121,
-        128
-       ]
-      },
-      {
-       "id": "tests/test_palette.py::test_one_hue_and_a_wide_slice",
-       "file": "tests/test_palette.py",
-       "lines": [
-        131,
-        140
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_pass_on_a_see_through_ground_never_forces_alpha",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "an opaque-0 pass covers only its own colour while the default pass writes alpha 1",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_a_pass_on_a_see_through_ground_never_forces_alpha",
-       "file": "tests/test_fx.py",
-       "lines": [
-        1022,
-        1039
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_pass_reads_its_own_pixel_byte_for_byte",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a mix-0 pass and the program-less copy return the half-float source exactly into an offset rect",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_a_pass_reads_its_own_pixel_byte_for_byte",
-       "file": "tests/test_fx.py",
-       "lines": [
-        397,
-        424
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_turned_up_mix_changes_the_picture",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "palette at mix 1 changes the frame and a one-hue range leaves every lit pixel at that hue",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_palette.py::test_a_turned_up_mix_changes_the_picture",
-       "file": "tests/test_fx_palette.py",
-       "lines": [
-        85,
-        101
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_inverted_val_range_turns_dark_to_bright",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "val_from 1 to val_to 0.2 anticorrelates output brightness with input and makes black bright",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_palette.py::test_an_inverted_val_range_turns_dark_to_bright",
-       "file": "tests/test_palette.py",
-       "lines": [
-        143,
-        150
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_blend_and_mix_match_numpy",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "each blend (mix, add, screen, multiply) at mix 1 and 0.5 equals a numpy computation on a premultiplied pixel",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_blend_and_mix_match_numpy",
-       "file": "tests/test_fx.py",
-       "lines": [
-        376,
-        394
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_bloom_only_ever_adds_light",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "asserts every channel of every pixel after bloom is at least the input's, the add blend's invariant",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_prismatic.py::test_bloom_only_ever_adds_light",
-       "file": "tests/test_fx_prismatic.py",
-       "lines": [
-        352,
-        357
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_curve_inverted_is_bright_for_dark_within_its_alpha",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "inverted Curve gives 255 minus the grey ramp",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_curve_and_ramp.py::test_curve_inverted_is_bright_for_dark_within_its_alpha",
-       "file": "tests/test_curve_and_ramp.py",
-       "lines": [
-        68,
-        70
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_curve_is_the_old_contrast_at_shape_log4",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "Curve at shape log4(c) equals pow(c, c) within one level at four contrasts",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_curve_and_ramp.py::test_curve_is_the_old_contrast_at_shape_log4",
-       "file": "tests/test_curve_and_ramp.py",
-       "lines": [
-        58,
-        65
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_curve_keeps_black_black_and_a_kept_glow",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "a neutral or bent Curve keeps colour above alpha as glow, and at shape -1 exact black stays black with premultiplied colour within alpha",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_curve_and_ramp.py::test_curve_at_shape_0_leaves_a_kept_glow_as_it_is",
-       "file": "tests/test_curve_and_ramp.py",
-       "lines": [
-        127,
-        137
-       ]
-      },
-      {
-       "id": "tests/test_curve_and_ramp.py::test_curve_keeps_black_black_and_premultiplied_colour_within_alpha",
-       "file": "tests/test_curve_and_ramp.py",
-       "lines": [
-        114,
-        124
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_effect_changes_the_frame",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "each shipped effect switched on visibly changes the drawn frame with no GL error",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_each_effect_changes_the_frame",
-       "file": "tests/test_fx.py",
-       "lines": [
-        313,
-        333
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_shipped_effect_at_rest_is_its_input",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "parametrized over curve, shake/wave/blocks, grain, prism, oilslick, bloom, testcard and wavetable at their resting knob: the output equals the input (byte for byte or within 1)",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_curve_and_ramp.py::test_curve_at_shape_0_leaves_the_picture",
-       "file": "tests/test_curve_and_ramp.py",
-       "lines": [
-        54,
-        55
-       ]
-      },
-      {
-       "id": "tests/test_fx_distort.py::test_amount_zero_is_the_picture_in_every_mode",
-       "file": "tests/test_fx_distort.py",
-       "lines": [
-        128,
-        135
-       ]
-      },
-      {
-       "id": "tests/test_fx_prismatic.py::test_grain_with_nothing_turned_up_is_the_picture_it_was_given",
-       "file": "tests/test_fx_prismatic.py",
-       "lines": [
-        250,
-        253
-       ]
-      },
-      {
-       "id": "tests/test_fx_prismatic.py::test_prism_with_no_split_is_the_picture_it_was_given",
-       "file": "tests/test_fx_prismatic.py",
-       "lines": [
-        146,
-        155
-       ]
-      },
-      {
-       "id": "tests/test_fx_prismatic.py::test_the_slick_with_nothing_turned_up_is_the_picture_it_was_given",
-       "file": "tests/test_fx_prismatic.py",
-       "lines": [
-        217,
-        220
-       ]
-      },
-      {
-       "id": "tests/test_fx_prismatic.py::test_bloom_spills_nothing_that_is_under_the_threshold",
-       "file": "tests/test_fx_prismatic.py",
-       "lines": [
-        342,
-        349
-       ]
-      },
-      {
-       "id": "tests/test_fx_testcard.py::test_mix_zero_is_the_picture",
-       "file": "tests/test_fx_testcard.py",
-       "lines": [
-        56,
-        58
-       ]
-      },
-      {
-       "id": "tests/test_fx_wavetable.py::test_position_0_is_the_input_byte_for_byte",
-       "file": "tests/test_fx_wavetable.py",
-       "lines": [
-        69,
-        77
-       ]
-      },
-      {
-       "id": "tests/test_fx_wavetable.py::test_a_pixel_no_paste_covers_is_the_input_byte_for_byte",
-       "file": "tests/test_fx_wavetable.py",
-       "lines": [
-        80,
-        84
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_pixel_is_its_place_on_the_cylinder",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "colour fills one flat opaque pixel equal to colorsys hsv for six hue, saturation, value points",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_colour.py::test_every_pixel_is_its_place_on_the_cylinder",
-       "file": "tests/test_fx_colour.py",
+       "id": "tests/test_fractal.py::test_a_reroot_moves_nothing_in_the_world",
+       "file": "tests/test_fractal.py",
        "lines": [
         61,
-        68
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_live_follows_the_bypass_and_the_mixes",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "FxState.live is true only when the effect is on above mix 0 and the stack is on above FX mix 0",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_live_follows_the_bypass_and_the_mixes",
-       "file": "tests/test_fx.py",
-       "lines": [
-        213,
-        227
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_mix_lays_the_dreamed_picture_back_on_its_input",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "mix 0.5 gives the half of red and its cyan answer, grey 128",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_effect.py::test_mix_lays_the_dreamed_picture_back_on_its_input",
-       "file": "tests/test_dream_effect.py",
-       "lines": [
-        163,
-        168
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_defaults_are_the_whole_cylinder_and_the_identity",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "palette defaults are off, mix 0 and on at mix 1 the rainbow comes through unchanged within 1.5/255",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_palette.py::test_the_defaults_are_the_whole_cylinder_and_the_identity",
-       "file": "tests/test_palette.py",
-       "lines": [
-        86,
-        94
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_gradient_mode_is_still_there",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "mode 1 gives a grey ramp that differs from the input",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_palette.py::test_the_gradient_mode_is_still_there",
-       "file": "tests/test_palette.py",
-       "lines": [
-        153,
-        156
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_turn_moves_the_whole_slice_and_keeps_its_width",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "hue_turn shifts both slice ends through a full turn and the arc stays 60 degrees wide",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_palette.py::test_the_turn_moves_the_whole_slice_and_keeps_its_width",
-       "file": "tests/test_palette.py",
-       "lines": [
-        225,
-        235
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_wired_straight_into_an_output_it_draws",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "colour wired to output 1 with nothing else is built and the output is its colour",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_colour.py::test_wired_straight_into_an_output_it_draws",
-       "file": "tests/test_fx_colour.py",
-       "lines": [
-        94,
-        112
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/render/test_effect_clocks_and_tapers.py",
-   "topic": "effects' clocks advance once a frame and never jump; the speed and amount tapers",
-   "tests": [
-    {
-     "name": "test_an_edit_keeps_a_clock_it_keeps_and_forgets_one_it_drops",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an edit keeps a surviving clock's phase, resets a renamed one and a deleted file forgets it",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      },
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_clock.py::test_an_edit_keeps_a_clock_it_keeps_and_forgets_one_it_drops",
-       "file": "tests/test_fx_clock.py",
-       "lines": [
-        233,
-        246
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_instance_has_its_own_clock",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "each effect instance integrates its own clock and removing instances drops it",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      },
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_clock.py::test_an_instance_has_its_own_clock",
-       "file": "tests/test_fx_clock.py",
-       "lines": [
-        249,
-        258
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_parse_reads_a_clock",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "parses a @clock line into ClockSpec with its rate, period and no declared param",
-     "outcomes": [
-      {
-       "id": "render.22",
-       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
-       "severity": 3
-      },
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_clock.py::test_parse_reads_a_clock",
-       "file": "tests/test_fx_clock.py",
-       "lines": [
-        73,
-        80
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_clock_integrates_speed_times_rate_and_wraps",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the phase integrates speed x rate over dt, a frozen speed or stilled rate holds it, a negative speed runs back and it wraps to its period both ways",
-     "outcomes": [
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_clocks_integrate_the_speed",
-       "file": "tests/test_fx.py",
-       "lines": [
-        230,
-        238
+        76
        ]
       },
       {
-       "id": "tests/test_fx_clock.py::test_the_clock_integrates_speed_times_rate_and_wraps_to_its_period",
-       "file": "tests/test_fx_clock.py",
+       "id": "tests/test_fractal.py::test_the_zoom_never_runs_out",
+       "file": "tests/test_fractal.py",
        "lines": [
-        198,
-        214
+        79,
+        93
+       ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_a_dive_stays_centred_and_never_jumps",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        131,
+        137
        ]
       }
      ]
     },
     {
-     "name": "test_a_knob_step_changes_the_rate_and_never_the_phase",
+     "name": "test_a_fractal_switched_for_another_mid_dive_starts_at_its_top",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "after a rate step the clock is its old phase plus new rate x dt, with no phase x delta-rate jump",
+     "asserts": "changing fractal mid-dive resets the dive to the new shape with an empty path",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_fx_clock.py::test_a_knob_step_changes_the_rate_and_never_the_phase",
-       "file": "tests/test_fx_clock.py",
+       "id": "tests/test_fractal_grab.py::test_a_fractal_switched_for_another_mid_dive_starts_at_its_top",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        217,
-        230
+        461,
+        475
        ]
       }
      ]
     },
     {
-     "name": "test_a_ported_shader_that_brings_the_product_back_is_flagged",
+     "name": "test_a_grabbed_view_dives_and_reroots_without_a_jump",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "putting the old u_phase * u_drift line back into the real warp and tripcolour sources is found",
+     "asserts": "a moved and turned fractal dived through crossings and re-roots, drawn points compared before and after each frame",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_shader_time_lint.py::test_a_ported_shader_that_brings_the_product_back_is_flagged",
-       "file": "tests/test_shader_time_lint.py",
+       "id": "tests/test_fractal_dive.py::test_a_grabbed_view_dives_and_reroots_without_a_jump",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        140,
+        295,
+        317
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_long_dive_of_hundreds_of_levels_stays_finite_and_never_jumps",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "300 levels in cell mode (no point-settle cases): both draw paths' numbers stay finite and bounded and no frame jumps",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      },
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_long_dive_of_hundreds_of_levels",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        147,
         155
        ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_the_cpu_and_the_gpu_paths_draw_deep_in_a_dive",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        254,
+        264
+       ]
       }
      ]
     },
     {
-     "name": "test_a_rate_may_be_a_product_of_params",
+     "name": "test_a_negative_rate_climbs_back_out_to_the_whole_shape",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a product rate integrates speed x rate x gain in one clock and its spelling is canonical",
+     "asserts": "dives in then climbs out: empty path, not inside, zoom at Z_HOME, pan 0 and held there",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_fx_clock.py::test_a_rate_may_be_a_product_of_params",
-       "file": "tests/test_fx_clock.py",
+       "id": "tests/test_fractal_dive.py::test_a_negative_rate_climbs_back_out_to_the_whole_shape",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        135,
-        150
+        175,
+        192
        ]
       }
      ]
     },
     {
-     "name": "test_advance_to_moves_the_clocks_once_per_frame_time",
+     "name": "test_a_reroot_then_a_source_letting_go_keeps_the_picture",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "advance_to moves clocks once per frame time, clamps dt to 0.25 and never runs back",
+     "asserts": "after a re-root and a source letting go zoom and pan are unchanged",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_fx.py::test_advance_to_moves_the_clocks_once_per_frame_time",
-       "file": "tests/test_fx.py",
+       "id": "tests/test_fractal_grab.py::test_a_reroot_then_a_source_letting_go_keeps_the_picture",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        976,
-        988
+        540,
+        558
        ]
       }
      ]
     },
     {
-     "name": "test_every_knob_of_every_effect_steps_the_same_an_hour_in",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "measures every shipped effect's every knob step early and an hour in on GL and fails if the step grows with the clock",
-     "outcomes": [
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_step_continuity.py::test_every_knob_of_every_effect_steps_the_same_an_hour_in",
-       "file": "tests/test_step_continuity.py",
-       "lines": [
-        215,
-        227
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_no_shipped_shader_multiplies_time_by_a_param_beyond_the_allowlist",
+     "name": "test_a_reroot_under_modulation_lands_once",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "no effect file or pattern program multiplies a time by a param, against an empty allowlist",
+     "asserts": "a modulated zoom or pan adopts the re-root once so the picture is not applied twice",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_shader_time_lint.py::test_no_shipped_shader_multiplies_time_by_a_param_beyond_the_allowlist",
-       "file": "tests/test_shader_time_lint.py",
+       "id": "tests/test_fractal_grab.py::test_a_reroot_under_modulation_lands_once",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        62,
-        73
+        480,
+        501
        ]
       }
      ]
     },
     {
-     "name": "test_one_clock_reaches_the_patterns_and_the_effects",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "effects run with the frame's t_now (2.5) and with the renderer's free-running clock otherwise",
+     "name": "test_a_shape_that_is_no_fractal_is_left_alone",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a Tesseract keeps its zoom under frac_dive, is not re-rooted, and switching to it leaves the space and makes the shape an object again",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_render.py::test_one_clock_reaches_the_patterns_and_the_effects",
-       "file": "tests/test_render.py",
+       "id": "tests/test_fractal_dive.py::test_another_shape_ignores_the_rate",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        338,
-        359
+        359,
+        363
+       ]
+      },
+      {
+       "id": "tests/test_fractal.py::test_another_shape_is_left_alone",
+       "file": "tests/test_fractal.py",
+       "lines": [
+        120,
+        125
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_another_shape_leaves_the_space",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        275,
+        281
        ]
       }
      ]
     },
     {
-     "name": "test_parse_refuses_a_bad_clock",
+     "name": "test_a_spinning_dive_turns_about_the_middle",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "twenty-two malformed @clock lines each raise SpecError with the named reason, the _check_clocks guard",
+     "asserts": "30-level dive with the shape spinning, still asserting no jump and centred cell",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_fx_clock.py::test_parse_refuses_a_bad_clock",
-       "file": "tests/test_fx_clock.py",
+       "id": "tests/test_fractal_dive.py::test_a_spinning_dive_turns_about_the_middle",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        83,
-        110
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_clock_reaches_the_shader",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "the integrated clock is bound each pass and scrolls the source by the expected pixels with dt clamped",
-     "outcomes": [
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_clock.py::test_the_clock_reaches_the_shader",
-       "file": "tests/test_fx_clock.py",
-       "lines": [
-        283,
-        300
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_file_may_not_declare_the_clocks_uniform",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "declaring the clock's uniform in a file is refused, while a comment mentioning it is fine",
-     "outcomes": [
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_clock.py::test_the_file_may_not_declare_the_clocks_uniform",
-       "file": "tests/test_fx_clock.py",
-       "lines": [
-        153,
+        158,
         164
        ]
       }
      ]
     },
     {
-     "name": "test_the_ported_rate_knobs_step_continuously_an_hour_in",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "a small step of warp's drift, speed or scale or tripcolour's pulse moves the field no further than its drift, the same an hour in as at ten seconds",
-     "outcomes": [
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx_clock.py::test_the_ported_rate_params_step_continuously",
-       "file": "tests/test_fx_clock.py",
-       "lines": [
-        326,
-        334
-       ]
-      },
-      {
-       "id": "tests/test_fx_clock.py::test_warps_speed_step_is_continuous",
-       "file": "tests/test_fx_clock.py",
-       "lines": [
-        318,
-        323
-       ]
-      },
-      {
-       "id": "tests/test_fx_clock.py::test_warps_scale_step_re_zooms_and_no_longer_jumps",
-       "file": "tests/test_fx_clock.py",
-       "lines": [
-        337,
-        359
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_time_lint_finds_a_time_times_a_param_and_nothing_else",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "over body snippets the lint flags products, divisions, macros, aliases, products through a helper and a @clock uniform times a param, and passes amplitudes, wraps and offsets",
-     "outcomes": [
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_shader_time_lint.py::test_the_lint_finds_a_product_of_time_and_a_param_and_nothing_else",
-       "file": "tests/test_shader_time_lint.py",
-       "lines": [
-        86,
-        111
-       ]
-      },
-      {
-       "id": "tests/test_shader_time_lint.py::test_products_through_a_user_function_are_found",
-       "file": "tests/test_shader_time_lint.py",
-       "lines": [
-        114,
-        121
-       ]
-      },
-      {
-       "id": "tests/test_shader_time_lint.py::test_a_clock_uniform_is_a_time_and_nothing_is_exempt",
-       "file": "tests/test_shader_time_lint.py",
-       "lines": [
-        124,
-        137
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_two_chains_or_nodes_in_a_frame_run_the_clocks_once",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "two effect nodes or both chains in one frame time give the same phases as one, not double speed",
-     "outcomes": [
-      {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_two_effect_nodes_advance_the_clocks_once",
-       "file": "tests/test_fx.py",
-       "lines": [
-        1001,
-        1019
-       ]
-      },
-      {
-       "id": "tests/test_render.py::test_both_chains_in_a_frame_run_the_clocks_once",
-       "file": "tests/test_render.py",
-       "lines": [
-        1606,
-        1624
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_seven_bit_knob_reaches_a_twentieth_of_the_speed_and_the_amount",
+     "name": "test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "128 knob steps land 0.05x and 5 percent, with stop at mid, +-8 ends and the speed and amount readouts",
+     "asserts": "zooming out across the crossing scales the pan about the middle and eases home",
      "outcomes": [
       {
-       "id": "render.25",
-       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_retaper.py::test_a_seven_bit_knob_reaches_a_twentieth_of_the_speed_and_the_amount",
-       "file": "tests/test_retaper.py",
+       "id": "tests/test_fractal_dive.py::test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        136,
-        156
+        858,
+        885
        ]
       }
      ]
     },
     {
-     "name": "test_speed_and_amount_params_are_on_their_tapers",
-     "how": "rewrite",
+     "name": "test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "every flagged amount param sits on its amount taper and every speed on T_SPEED, mix and shape params untapered (no hand-listed AMOUNTS set)",
+     "asserts": "a wheel notch at the middle inside a dive keeps the path, the framing and the point under the middle",
      "outcomes": [
       {
-       "id": "render.25",
-       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_retaper.py::test_speed_and_the_amount_params_are_on_the_tapers_and_nothing_else_is",
-       "file": "tests/test_retaper.py",
+       "id": "tests/test_fractal_dive.py::test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        117,
-        133
+        754,
+        776
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_wheel_zoom_outside_a_fractal_is_about_the_cursor_as_before",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a non-fractal shape's wheel zoom scales pan about the cursor, unchanged by the fractal code",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_wheel_zoom_outside_a_fractal_is_about_the_cursor_as_before",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        779,
+        788
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_zoom_in_that_only_slows_a_climb_is_about_the_middle",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a zoom that only slows a climb moves no point under the middle and keeps the path",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_zoom_in_that_only_slows_a_climb_is_about_the_middle",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        913,
+        938
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_all_the_way_out_is_the_whole_shape_centred",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "all the way out returns to the whole shape centred with an empty path",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal.py::test_all_the_way_out_is_the_whole_shape_centred",
+       "file": "tests/test_fractal.py",
+       "lines": [
+        96,
+        108
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_object_is_never_rerooted",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "whenever a path exists the dive is inside and the world's shape is the space, and it returns to an object at the top",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      },
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_an_object_is_never_rerooted",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        111,
+        124
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_nothing_jumps_going_in_down_and_out",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "zooms in 45 and out 45 frames in every fractal and offset, drawn points unmoved across crossings and re-roots",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_nothing_jumps_going_in_down_and_out",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        80,
+        108
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_reset_and_to_the_top_leave_the_dive",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "camera.reset and frac_top clear the path and return zoom 1 and pan 0, yaw kept",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal.py::test_reset_view_comes_back_out",
+       "file": "tests/test_fractal.py",
+       "lines": [
+        111,
+        117
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_to_the_top_leaves_every_cell",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        628,
+        639
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_dive_rate_is_a_param_a_route_drives",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "view.frac_dive is persisted and modulatable, a route dives at +1 level/s and camera.zoom base follows re-roots",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_the_dive_rate_is_a_param_a_route_drives",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        320,
+        335
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_dive_runs_at_its_rate_and_holds_at_zero",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "1.5 levels a second for 10 s gives about 15 levels, and at rate 0 zoom, pan and path hold for 20 frames",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_the_dive_runs_at_its_rate",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        167,
+        172
+       ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_a_rate_of_zero_holds_still",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        195,
+        204
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_fractal_cells.py",
+   "topic": "where the GPU and the cull put a fractal's cells",
+   "tests": [
+    {
+     "name": "test_an_additive_frame_draws_every_cell_and_copy",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "the additive GPU frame lights over 85% of the sorted CPU frame's pixels, and five copies light about five times one copy's pixels (not just any byte)",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      },
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_an_additive_frame_draws_the_cells",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        160,
+        174
+       ]
+      },
+      {
+       "id": "tests/test_fractal_gpu.py::test_an_additive_frame_draws_every_copy",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        177,
+        180
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_draw_scene_hands_the_offset_to_the_fractal",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a fractal offset 6 units aside lights under half the pixels in a real draw_scene",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_draw_scene_hands_the_offset_to_the_fractal",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        283,
+        295
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_additive_frame_hands_the_copies_cull_a_box_around_the_cells",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the additive frame's P bounds contain every point of the sorted frame so copies are not culled away",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_additive_frame_hands_the_copies_cull_a_box_around_the_cells",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        183,
+        190
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_cull_reads_where_the_fractal_is_drawn",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an offset 40 units off screen leaves only the bare top split, and every kept cell of a turned fractal lands within reach of the screen through the model matrix",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_a_fractal_moved_off_screen_is_culled",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        233,
+        242
+       ]
+      },
+      {
+       "id": "tests/test_fractal_gpu.py::test_a_turned_fractal_is_culled_where_it_is_drawn",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        245,
+        264
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_gpu_places_a_cell_and_its_cue_with_the_worlds_offset",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "with a world offset the depth cue is the distance from the eye after the model matrix and the GPU places the cell where Walk.place does",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_cue_reads_the_offset",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        267,
+        280
+       ]
+      },
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_gpu_places_a_cell_where_the_cpu_does_with_an_offset",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        148,
+        157
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_gpu_places_every_corner_where_the_cpu_does",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "probes FRAC_PLACE on the GPU against Walk.place for every fractal within float32 tolerance",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_gpu_places_every_corner_where_the_cpu_does",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        120,
+        145
        ]
       }
      ]

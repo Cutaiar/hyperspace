@@ -1,0 +1,1337 @@
+{
+ "batch": "panel-7",
+ "area": "panel",
+ "files": [
+  {
+   "path": "tests/panel/test_node_mode_map.py",
+   "topic": "a controller's node-mode map is derived: what fills, what is kept, what is over, what is refused",
+   "tests": [
+    {
+     "name": "test_params_fill_the_freedoms_in_order_continuous_then_dropdowns",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized desk and pad: continuous params fill freedoms in order (knobs then faders), a desk's dropdowns after them picking a choice per stretch, a pad's on LB, RB then stick clicks, enums with one or callable choices left out, a filled fader picks up on crossing",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_nodemode.py::test_the_params_fill_the_freedoms_in_order",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        67,
+        70
+       ]
+      },
+      {
+       "id": "tests/test_nodemode.py::test_a_desk_fills_continuous_params_then_dropdowns_and_a_pad_only_continuous",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        135,
+        152
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_fader_filled_picks_up_and_a_full_desk_is_knobs_then_faders",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        253,
+        270
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_knob_on_a_dropdown_picks_a_choice_per_stretch_and_its_ring_says_which",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        102,
+        129
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_pads_dropdowns_go_on_its_bumpers_then_its_stick_clicks",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        304,
+        321
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_when_the_pairs_hold_continuous_params_the_dropdowns_go_to_the_stick_clicks",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        343,
+        352
+       ]
+      },
+      {
+       "id": "tests/test_nodemode.py::test_a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        166,
+        173
+       ]
+      },
+      {
+       "id": "tests/test_nodemode.py::test_a_dropdown_with_one_choice_or_a_list_asked_each_time_is_not_filled",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        155,
+        163
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_pad_model_fills_only_the_axes_it_has",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "each model fills its axes then free pairs in order with push depth, never a control its layout holds or a lone button, a Joy-Con cycling only buttons it has, the same each time",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_pad.py::test_each_model_fills_the_axes_it_has_in_order",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        164,
+        175
+       ]
+      },
+      {
+       "id": "tests/test_nodemode.py::test_one_file_fills_what_each_controller_has",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        116,
+        124
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_joycon_cycles_on_the_buttons_it_has",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        367,
+        377
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_no_model_fills_a_control_its_layout_holds_or_a_lone_button",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        182,
+        193
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_mapping_already_on_the_nodes_params_stays",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a patch or hand row on a node param lands it in kept and the rest fill what is left, never taking that row's knob or moving a continuous param off its knob",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_mapping_already_on_the_node_stays_and_the_rest_fill",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        207,
+        217
+       ]
+      },
+      {
+       "id": "tests/test_nodemode.py::test_a_mapping_on_the_node_stays_and_the_rest_fill_what_is_left",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        73,
+        77
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_mapping_on_the_nodes_param_keeps_it_out",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        259,
+        266
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_saved_row_on_a_dropdown_moves_no_continuous_param_off_its_knob",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        145,
+        159
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_knob_left_free_that_holds_a_dropdowns_row_stays_that_rows",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        162,
+        175
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_control_a_row_reads_is_never_taken",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a row elsewhere on a control takes it out of the fill however it spells the control; a pair takes both poles; a disabled row, a pair no pad has, or another player's row take nothing",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_nodemode.py::test_a_row_elsewhere_takes_its_freedom_so_one_stick_never_moves_two_things",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        105,
+        107
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_row_on_the_pad_takes_its_control_wherever_it_aims",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        223,
+        232
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_row_is_read_however_it_spells_its_control",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        235,
+        248
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_switched_off_row_holds_nothing",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        251,
+        256
+       ]
+      },
+      {
+       "id": "tests/test_nodemode.py::test_a_pair_is_one_degree_of_freedom_and_a_row_on_it_takes_both_poles",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        94,
+        102
+       ]
+      },
+      {
+       "id": "tests/test_nodemode.py::test_a_pair_no_pad_can_have_takes_no_freedom",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        110,
+        113
+       ]
+      },
+      {
+       "id": "tests/test_nodemode.py::test_another_players_mapping_stays_and_takes_no_freedom_of_this_controller",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        80,
+        85
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_gates_modifiers_and_dropdown_buttons_avoid_what_rows_read",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a gate source or modifier input is no freedom, dropdowns avoid buttons rows read and GUIDE, and an edited gate or learned route moves the fill",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_control_a_gate_or_a_modifier_reads_is_no_freedom",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        958,
+        968
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_no_dropdown_takes_a_button_a_row_reads_or_guide",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        355,
+        364
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_gate_edited_in_place_moves_the_fill",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        971,
+        979
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_learn_onto_a_filled_axis_lands_and_the_fill_moves_off_it",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        861,
+        868
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_meta_params_aliases_and_reserved_controls_are_never_filled",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "over every pointable node no row is on a meta param, reserved, clip pad, master or crossfader controls dispatch as before, a non-modulatable param gets no pad row",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_nodemode.py::test_a_meta_param_is_never_filled",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        127,
+        132
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_no_meta_param_is_ever_a_row",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        242,
+        250
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_node_mode_never_takes_a_clip_pad_master_the_crossfader_or_a_meta_control",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        1052,
+        1081
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_reserved_control_is_no_freedom_whatever_the_profile_lists",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        832,
+        838
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_no_row_on_a_meta_param_and_a_param_no_route_can_move_is_left_out",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        269,
+        278
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_what_does_not_fit_is_listed_not_paged",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "more params than freedoms give one row per freedom and the rest in fit.over, a leftover dropdown too",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_what_does_not_fit_is_listed_and_not_paged",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        231,
+        239
+       ]
+      },
+      {
+       "id": "tests/test_nodemode.py::test_a_node_that_does_not_fit_lists_what_is_over_and_does_not_page",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        88,
+        91
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_node_whose_continuous_params_fill_the_desk_leaves_its_dropdown_over",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        132,
+        142
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_pane_lists_the_map_the_kept_and_the_over",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the pane lists each mapped control and its param, the kept param, all over params wrapped at any width, and an asleep line when the desk is elsewhere",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_the_words_are_the_map_then_the_kept_then_the_over",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        276,
+        292
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_what_did_not_fit_is_listed_whole_at_any_width",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        355,
+        362
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_entering_on_no_node_or_nothing_fillable_is_refused",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "no node, no params, nothing fillable or an unknown desk shape is refused in words, changes no pointer, and draws no chip or a chip that does nothing",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_nodemode.py::test_you_enter_with_a_node_selected_and_a_node_with_no_params_cannot",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        176,
+        186
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_desk_of_no_known_shape_and_a_node_with_nothing_are_refused",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        505,
+        512
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_refusals_are_the_routes",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        723,
+        735
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_node_with_no_params_gets_no_point_chip",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        636,
+        644
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_bring_that_is_refused_says_so_and_a_grey_chip_does_nothing",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        341,
+        352
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_a_players_first_desk_or_pad_enters",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a player's second desk or pad is refused, a generic box or switched-off entry listed first is not the first desk, and another player's pad gets its own rows",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_players_second_desk_is_refused_in_words",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        495,
+        502
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_generic_box_listed_above_the_apc40_is_not_its_players_first_desk",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        574,
+        580
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_an_entry_switched_off_was_never_a_first_desk",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        583,
+        589
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_second_pad_of_a_player_is_refused_and_its_own_player_has_its_own_rows",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        676,
+        695
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_filled_control_reaches_its_param_over_awkward_tables",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "over twelve awkward tables every filled control dispatches to its param alone and every param is filled, kept or over",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_every_filled_control_reaches_its_param_over_an_awkward_table",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        820,
+        829
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_disabled_invariant_row_gives_its_knob_to_the_fill",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        841,
+        852
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_modulators_route_does_not_block_a_fill_but_a_pads_does",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an lfo route's param fills while a pad axis route's is kept, and a non-performer op keeps its param out",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_route_from_a_modulator_does_not_keep_its_param_from_filling_but_a_pads_does",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        220,
+        228
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_modulators_row_that_no_plan_can_rest_keeps_its_param",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        704,
+        711
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_desk_filled_first_is_untouched_by_a_later_pad_or_a_nap",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a pad pointed later, or a sleeping pad, leaves the desk's row objects identical",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_desk_fills_first_and_a_pad_pointed_later_changes_nothing_of_its",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        698,
+        710
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_nap_moves_no_map_and_no_later_pads",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        982,
+        1001
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_chip_offers_point_move_bring_and_leave",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "pressing the chip in each state does point, move, bring or leave",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_the_chip_says_point_move_bring_and_leave",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        365,
+        373
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_eye_and_a_slot_effects_knobs_are_pointable_on_their_node",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "eye.fov and distance are fillable on the scene node, and an effect with a slot gives rows and cables on its own one set of knobs",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graphview.py::test_the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        599,
+        606
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        555,
+        566
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_node_mode_rows.py",
+   "topic": "node mode's rows: only in the NodeDesk, shadowing and restoring, decks, modulators",
+   "tests": [
+    {
+     "name": "test_node_rows_are_never_in_the_table_the_file_or_routes",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "desk(), routes(), bindings and to_json() are unchanged by pointing (only node_mode saved), rows come from the saved state and leaving empties them",
+     "outcomes": [
+      {
+       "id": "panel.37",
+       "outcome": "Node mode's saved form reads any file without failing (a bad entry noted and left out, a second entry for one controller losing to the first), keeps one entry per player and controller kind in one order whatever made it, and is written only when something points.",
+       "severity": 3
+      },
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_rows_are_not_in_the_table_the_file_or_the_routes",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        62,
+        76
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_the_rows_are_not_in_the_table_the_file_or_the_routes",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        420,
+        433
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_rows_come_from_the_saved_state_and_nothing_else",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        50,
+        59
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_shadowed_row_returns_when_node_mode_leaves",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a filled knob dispatches to the node row and an unfilled one keeps its saved row, a saved fader picks up again on leave, rings restore, and under() agrees with dispatch for cc:* and role-spelled rows",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_row_shadowed_comes_back_and_a_control_not_filled_keeps_its_row",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        178,
+        191
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_saved_fader_under_node_mode_does_not_jump_when_it_comes_back",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        331,
+        356
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_leaving_restores_the_rings_of_the_layers",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        309,
+        328
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_under_asks_what_dispatch_does_on_an_any_channel_row",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        756,
+        770
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_under_reads_a_row_spelling_its_own_role",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        612,
+        623
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_shift_keeps_the_global_layer_and_the_held_route",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "in node mode SHIFT dispatches the global layer untouched and the node rows return after; the held route stays held",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_shift_is_the_global_layer_as_it_was",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        194,
+        204
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_shift_does_not_let_a_held_param_go",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        1034,
+        1039
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_modulator_on_a_held_param_stands_down_and_rides_again",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a lane, LFO or role-qualified route on a filled param stops with its row kept and rides on leave, undo or re-point, every built-in lane counting; a param over keeps its modulator; a load rests or frees them",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_filled_param_rests_its_modulators_and_they_come_back_on_leave",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        928,
+        938
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_modulators_route_rests_and_comes_back_on_leave",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        593,
+        613
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_new_built_in_lane_counts_as_a_modulator_by_import",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        678,
+        682
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_qualified_modulator_route_rests_as_a_plain_one_does",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        695,
+        701
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_param_past_the_desk_keeps_its_modulators",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        1010,
+        1017
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_undo_and_re_pointing_bring_them_back",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        941,
+        961
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_load_rests_them_again_and_another_load_lets_go",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        964,
+        972
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_what_fills_and_what_is_held_off_are_one_rule",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "over every source and op a param is filled exactly when node_holds rests its row",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_what_fills_and_what_is_held_off_are_one_rule_over_every_shape",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        714,
+        729
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_chase_through_node_mode_commits_without_a_jump",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a committed or held chase keeps its look through enter and leave, a stick push under chase commits into the base, and a knob turned in a visit stays",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_chase_commit_comes_through_a_visit_with_nothing_turned",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        1115,
+        1132
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_chase_held_into_a_visit_keeps_its_ledger_too",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        1135,
+        1148
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_chase_through_the_mode_commits_and_stays",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        738,
+        756
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_commit_then_a_leave_does_not_jump",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        759,
+        776
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_knob_turned_in_a_visit_stays_where_it_was_left",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        1151,
+        1162
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_desk_or_pad_on_the_other_deck_reaches_nothing_here",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a desk or pad acting on the other deck, or unplugged, holds no route here, moves no param here and draws no dial face",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_desk_that_does_not_act_here_holds_nothing",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        1020,
+        1031
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_patch_on_the_other_deck_reaches_no_knob_and_no_param",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        405,
+        417
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_pad_on_the_other_deck_runs_nothing_here_and_moves_nothing",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        627,
+        643
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_patch_on_the_other_deck_reaches_no_pad_here",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        646,
+        658
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_a_pad_on_the_other_deck_moves_no_face_here",
+       "file": "tests/test_dial.py",
+       "lines": [
+        432,
+        455
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_enter_moves_the_pointer_and_is_one_undo_step",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "enter on a deck moves the pointer there and saves the pointing in one step (none if already saved), two enters then undo restore the first, the pad's enter leaves the desk's entry",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_enter_is_an_edit_of_the_patch_looked_at_and_brings_the_desk",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        420,
+        438
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_entering_where_it_is_already_saved_brings_the_desk_and_edits_nothing",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        441,
+        449
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_re_pointing_is_one_undo_step_and_the_rows_follow",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        524,
+        543
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_chip_per_controller_and_entering_is_one_undo_step",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        841,
+        858
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_enter_brings_the_pad_and_a_load_moves_no_pointer",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        661,
+        673
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_moves_no_pointer_and_copy_on_air_carries_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a load keeps the pointer with rows waiting on the other deck, each deck takes its own patch's pointing, and copy_on_air carries it",
+     "outcomes": [
+      {
+       "id": "panel.37",
+       "outcome": "Node mode's saved form reads any file without failing (a bad entry noted and left out, a second entry for one controller losing to the first), keeps one entry per player and controller kind in one order whatever made it, and is written only when something points.",
+       "severity": 3
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_load_moves_no_pointer",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        462,
+        472
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_copy_on_air_carries_the_pointing_and_its_rows_wait",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        515,
+        521
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_two_patches_point_the_desk_each_on_its_own_deck",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        452,
+        459
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_knob_or_stick_drives_its_filled_param_and_releases_to_base",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a CC moves the param to 1.0 with the ring at 127, a stick push follows and returns on release, a stick at rest moves nothing on entry, a trigger takes the whole throw",
+     "outcomes": [
+      {
+       "id": "panel.38",
+       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_knob_moves_the_nodes_param_and_its_ring_says_so",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        79,
+        92
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_stick_pushes_and_the_look_comes_back_on_release",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        391,
+        401
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_stick_at_rest_moves_nothing_when_the_mode_goes_up",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        380,
+        388
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_trigger_takes_the_whole_throw",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        404,
+        411
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_learn_on_a_filled_control_lands_and_says_under_node_mode",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a filled knob is not invariant, a Learn on it writes the table row, says under node mode and dispatches after leave; a pair's consent never asks about a node row",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_an_armed_learn_lands_on_a_filled_knob_and_says_it_is_under",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        359,
+        372
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_learn_is_not_invariant_on_a_filled_knob",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        395,
+        399
+       ]
+      },
+      {
+       "id": "tests/test_node_desk.py::test_a_pairs_consent_does_not_ask_about_a_derived_row",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        383,
+        392
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_route_deleted_in_a_visit_clears_the_trim",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "deleting the held route during a visit clears the param's trim",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_a_route_deleted_in_a_visit_is_a_row_lost",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        1165,
+        1174
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fine_scales_a_node_mode_knob_without_a_jump",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "FINE held scales a node-mode knob to a tenth and on release the ring re-bases with no jump",
+     "outcomes": [
+      {
+       "id": "panel.3",
+       "outcome": "Holding Shift while dragging a continuous, non-integer slider or fader moves it a tenth as far, taken over from where it was with no jump at the press or when Shift is let go, and one drag is one undo step; integers, enums and toggles are untouched, and the tooltip says FINE. The same holds for a slider with no param behind it.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_fine_and_node_mode_on_the_same_knob",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        276,
+        303
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_node_rows_survive_a_device_reapply",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a device re-apply and its listeners leave the node desk object and its rows intact; no AST walk of app.main",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_install_is_once_in_main_and_no_device_listener_replaces_it",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        643,
+        662
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_sequencer_page_and_node_mode_stand_together",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with the seq page up the page's pad row and the node's knob row are both active",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      },
+      {
+       "id": "panel.40",
+       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_desk.py::test_the_seq_page_and_node_mode_stand_together",
+       "file": "tests/test_node_desk.py",
+       "lines": [
+        546,
+        557
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

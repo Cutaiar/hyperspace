@@ -3,406 +3,55 @@
  "area": "modulators",
  "files": [
   {
-   "path": "tests/modulators/test_sequencer_grid.py",
-   "topic": "the step grid read off the clock: timing, swing, length, mute, gates, stalls and nudges",
+   "path": "tests/modulators/test_bank_stepping.py",
+   "topic": "each voice stepping at its own node and publishing to the router the same frame",
    "tests": [
     {
-     "name": "test_steps_per_beat_for_every_span",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "each span from 1/2 bar to 4 bars gives its steps per beat",
-     "outcomes": [
-      {
-       "id": "modulators.17",
-       "outcome": "The sequencer's position is s(t) = (clock.beat(t) + shift) * steps_per_beat over the span (1/2-4 bars), never integrated: each step crossed since the last frame fires once, in order, at its exact clock time with odd steps swing late, on every unmuted lane whose step is on, wrapping at length, into the lane's envelope with that step's velocity and a gate of seq.gate of a step.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_steps_per_beat_for_every_span",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        69,
-        74
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_step_fires_exactly_once_at_its_exact_time_whatever_the_frame_rate",
+     "name": "test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame",
      "how": "merge",
      "tier": "fast",
-     "asserts": "parametrized over 60 fps and irregular dt: 16 steps fire once each at k*0.25 into lane 1's envelope",
+     "asserts": "parametrized over contiguous and gapped ids through a real Router: LFO A's push onto LFO B's depth is read by B that frame, with rests and labels published",
      "outcomes": [
       {
-       "id": "modulators.17",
-       "outcome": "The sequencer's position is s(t) = (clock.beat(t) + shift) * steps_per_beat over the span (1/2-4 bars), never integrated: each step crossed since the last frame fires once, in order, at its exact clock time with odd steps swing late, on every unmuted lane whose step is on, wrapping at length, into the lane's envelope with that step's velocity and a gate of seq.gate of a step.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_each_step_fires_exactly_once_at_its_exact_time_at_60fps",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        77,
-        83
-       ]
-      },
-      {
-       "id": "tests/test_sequencer.py::test_each_step_fires_exactly_once_at_irregular_dt",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        86,
-        97
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_slow_frame_fires_every_crossed_step_in_order",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over length 8, 2 and 1: one large frame fires each crossed step in order at its own time, wrapping at length",
-     "outcomes": [
-      {
-       "id": "modulators.17",
-       "outcome": "The sequencer's position is s(t) = (clock.beat(t) + shift) * steps_per_beat over the span (1/2-4 bars), never integrated: each step crossed since the last frame fires once, in order, at its exact clock time with odd steps swing late, on every unmuted lane whose step is on, wrapping at length, into the lane's envelope with that step's velocity and a gate of seq.gate of a step.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_several_steps_in_one_big_frame_fire_in_order_with_their_times",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        100,
-        104
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_plan31_review.py::test_a_short_pattern_keeps_every_step_of_one_slow_frame"
-     ]
-    },
-    {
-     "name": "test_a_bpm_change_mid_step_neither_skips_nor_doubles",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "after set_bpm mid-step the next step lands once at the right time",
-     "outcomes": [
-      {
-       "id": "modulators.1",
-       "outcome": "A tap sets the BPM from the mean interval of the burst's last eight taps (a gap over 2 s starts a new burst, two taps in one instant set nothing, the BPM clamped 20-300) and never moves the downbeat: beat(t) is continuous across any BPM change, so a running synced LFO or the sequencer keeps its place in the bar and only changes rate.",
+       "id": "modulators.10",
+       "outcome": "Each bank voice steps at its own node through step_one after begin, reading knobs written earlier that frame, so an LFO owning another LFO's depth (or an envelope's decay) changes its output the same frame; step_one writes that voice's slot in outputs and every voice steps once a frame whether or not a cable touches it.",
        "severity": 2
       },
       {
-       "id": "modulators.17",
-       "outcome": "The sequencer's position is s(t) = (clock.beat(t) + shift) * steps_per_beat over the span (1/2-4 bars), never integrated: each step crossed since the last frame fires once, in order, at its exact clock time with odd steps swing late, on every unmuted lane whose step is on, wrapping at length, into the lane's envelope with that step's velocity and a gate of seq.gate of a step.",
+       "id": "modulators.11",
+       "outcome": "Each bank publishes its outputs, its voice labels and its rest (LFOs 0.5, envelopes 0) to the router under its scheme, lfo or env, as wide as the highest id.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_sequencer.py::test_set_bpm_mid_step_neither_skips_nor_doubles",
-       "file": "tests/test_sequencer.py",
+       "id": "tests/test_lfo.py::test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame",
+       "file": "tests/test_lfo.py",
        "lines": [
-        116,
-        129
+        371,
+        414
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_swing_fires_odd_steps_late",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "odd steps fire swing*step late",
-     "outcomes": [
-      {
-       "id": "modulators.17",
-       "outcome": "The sequencer's position is s(t) = (clock.beat(t) + shift) * steps_per_beat over the span (1/2-4 bars), never integrated: each step crossed since the last frame fires once, in order, at its exact clock time with odd steps swing late, on every unmuted lane whose step is on, wrapping at length, into the lane's envelope with that step's velocity and a gate of seq.gate of a step.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_swing_offsets_the_odd_steps",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        165,
-        171
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_length_under_eight_wraps",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "length 3 wraps the pattern",
-     "outcomes": [
-      {
-       "id": "modulators.17",
-       "outcome": "The sequencer's position is s(t) = (clock.beat(t) + shift) * steps_per_beat over the span (1/2-4 bars), never integrated: each step crossed since the last frame fires once, in order, at its exact clock time with odd steps swing late, on every unmuted lane whose step is on, wrapping at length, into the lane's envelope with that step's velocity and a gate of seq.gate of a step.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_a_length_under_eight_wraps",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        174,
-        179
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_muted_lane_fires_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a muted lane stops firing and its pulse reads 0",
-     "outcomes": [
-      {
-       "id": "modulators.17",
-       "outcome": "The sequencer's position is s(t) = (clock.beat(t) + shift) * steps_per_beat over the span (1/2-4 bars), never integrated: each step crossed since the last frame fires once, in order, at its exact clock time with odd steps swing late, on every unmuted lane whose step is on, wrapping at length, into the lane's envelope with that step's velocity and a gate of seq.gate of a step.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_a_muted_lane_fires_nothing",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        182,
-        191
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_stall_fires_only_the_current_step",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over length 8 and 1: a frame crossing more than eight steps fires only the current step",
-     "outcomes": [
-      {
-       "id": "modulators.18",
-       "outcome": "A stall of more than eight steps in one frame fires only the current step, a backward nudge fires nothing twice (a jump back past a whole pattern re-anchors), and a span change starts at the next boundary.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_a_two_second_stall_fires_the_current_step_not_a_burst",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        107,
-        113
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_plan31_review.py::test_a_two_second_stall_at_length_1_still_fires_one_step"
-     ]
-    },
-    {
-     "name": "test_a_backward_nudge_never_fires_a_step_twice",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "nudging back fires no step twice",
-     "outcomes": [
-      {
-       "id": "modulators.18",
-       "outcome": "A stall of more than eight steps in one frame fires only the current step, a backward nudge fires nothing twice (a jump back past a whole pattern re-anchors), and a span change starts at the next boundary.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_a_backward_nudge_never_fires_a_step_twice",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        132,
-        140
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_span_change_starts_at_the_next_boundary",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a span change makes no catch-up burst",
-     "outcomes": [
-      {
-       "id": "modulators.18",
-       "outcome": "A stall of more than eight steps in one frame fires only the current step, a backward nudge fires nothing twice (a jump back past a whole pattern re-anchors), and a span change starts at the next boundary.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_a_span_change_starts_at_the_next_boundary",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        241,
-        249
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/modulators/test_sequencer_transport.py",
-   "topic": "run, restart, the global trigger, and the seq: lanes the router reads",
-   "tests": [
-    {
-     "name": "test_the_global_trigger_fires_step_zero_that_frame_at_its_time",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a new epoch, whether before or after the sequencer's pass, fires step 0 that frame at the trigger time and the grid continues from it",
-     "outcomes": [
-      {
-       "id": "modulators.19",
-       "outcome": "A new clock epoch (the global trigger) fires step 0 that frame at the trigger time and clears the sequencer's offset, putting the grid on the one with the LFOs; seq.trigger restarts the grid alone at the next running step's t, the clock and LFOs untouched, and pressed while stopped it waits for run.",
-       "severity": 2
       },
       {
-       "id": "modulators.3",
-       "outcome": "A trigger or a per-LFO reset fired after its LFO has stepped this frame (the panel's chip, a performer's rising edge) is held and lands at the start of the next step at that step's t, reading exactly phase 0; one that arrives before its LFO's node lands on that same step. No path shows a partial phase.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_the_clock_trigger_fires_step_zero_that_call_at_the_trigger_time",
-       "file": "tests/test_sequencer.py",
+       "id": "tests/test_modbank.py::test_an_lfo_owning_another_with_gaps_lands_the_same_frame",
+       "file": "tests/test_modbank.py",
        "lines": [
-        143,
-        154
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_plan31_wiring.py::test_the_global_trigger_fires_step_0_the_same_frame"
-     ]
-    },
-    {
-     "name": "test_seq_restart_shifts_the_grid_until_a_global_trigger_clears_it",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "seq.restart shifts the grid alone and a clock trigger clears the shift",
-     "outcomes": [
-      {
-       "id": "modulators.19",
-       "outcome": "A new clock epoch (the global trigger) fires step 0 that frame at the trigger time and clears the sequencer's offset, putting the grid on the one with the LFOs; seq.trigger restarts the grid alone at the next running step's t, the clock and LFOs untouched, and pressed while stopped it waits for run.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_seq_trigger_keeps_its_offset_until_the_clock_trigger_clears_it",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        311,
-        322
+        169,
+        188
        ]
       }
      ]
     },
     {
-     "name": "test_stopped_fires_nothing_and_run_waits_for_the_next_boundary",
+     "name": "test_the_lfo_bank_steps_the_knobs_the_graph_knows",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "while stopped nothing fires and the playhead is None; run starts at the next boundary with no catch-up",
+     "asserts": "LFOs.KNOBS matches modgraph.LFO_KNOBS, so every knob the graph orders is one the bank reads",
      "outcomes": [
       {
-       "id": "modulators.20",
-       "outcome": "run gates firing only: while stopped nothing fires, pulses are 0, the playhead reads None (seq.step 0) and the position keeps following the clock, so starting waits for the next boundary with no catch-up; the frame run goes off calls release for every lane's envelope.",
+       "id": "modulators.10",
+       "outcome": "Each bank voice steps at its own node through step_one after begin, reading knobs written earlier that frame, so an LFO owning another LFO's depth (or an envelope's decay) changes its output the same frame; step_one writes that voice's slot in outputs and every voice steps once a frame whether or not a cable touches it.",
        "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_run_off_fires_nothing_and_run_on_starts_at_the_next_boundary",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        194,
-        202
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_stopping_releases_every_lanes_envelope_once",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "release is called once per lane on the stop edge only, and a gate-mode note the pattern opened falls from the stop frame",
-     "outcomes": [
-      {
-       "id": "modulators.20",
-       "outcome": "run gates firing only: while stopped nothing fires, pulses are 0, the playhead reads None (seq.step 0) and the position keeps following the clock, so starting waits for the next boundary with no catch-up; the frame run goes off calls release for every lane's envelope.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_stopping_calls_release_once_per_lane_and_marks_the_edge",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        205,
-        216
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_plan31_wiring.py::test_stopping_releases_gate_mode_envelopes"
-     ]
-    },
-    {
-     "name": "test_seq_pulses_carry_the_velocity_on_the_firing_frame_only",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "pulses carry the step's velocity on the firing call and five Seq lanes publish at rest 0",
-     "outcomes": [
-      {
-       "id": "modulators.21",
-       "outcome": "The sequencer publishes five seq: lanes resting at 0 that carry the step's velocity on the frame the lane fires, labelled Seq 1-5 and marked trigger kind, so a lane can fire any trigger param on its rising edge.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_pulses_carry_the_velocity_on_the_firing_call_only",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        219,
-        238
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/modulators/test_knobs_as_params.py",
-   "topic": "the modulators' knobs as registry params: declared, modulatable, persisted, and the pattern",
-   "tests": [
-    {
-     "name": "test_every_envelope_knob_is_a_modulatable_persistent_param",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "declare gives every knob a modulatable persistent param, fire an ownable trigger, gate unpersisted, and is idempotent",
-     "outcomes": [
-      {
-       "id": "modulators.9",
-       "outcome": "Every voice's knobs are registry params under <scheme>.<n>.* declared when the voice is added and dropped when it is removed (a bind declares every voice present); each membership change moves the bank's serial and calls on_change, which is what rebuilds the router's patch and settles GRAPH groups.",
-       "severity": 3
       },
       {
        "id": "modulators.23",
@@ -412,43 +61,424 @@
      ],
      "sources": [
       {
-       "id": "tests/test_envelope.py::test_declare_registers_every_knob",
-       "file": "tests/test_envelope.py",
+       "id": "tests/test_modbank.py::test_the_lfo_knobs_are_the_modgraphs",
+       "file": "tests/test_modbank.py",
        "lines": [
-        266,
-        287
+        118,
+        119
        ]
       }
      ]
     },
     {
-     "name": "test_the_envelope_params_write_the_voice",
-     "how": "rewrite",
+     "name": "test_the_lfo_lanes_publish_floats_in_range",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "setting each env param writes the voice and a restore puts it back; no readout-string checks",
+     "asserts": "published lfo lanes are non-NaN floats in 0..1",
      "outcomes": [
       {
-       "id": "modulators.9",
-       "outcome": "Every voice's knobs are registry params under <scheme>.<n>.* declared when the voice is added and dropped when it is removed (a bind declares every voice present); each membership change moves the bank's serial and calls on_change, which is what rebuilds the router's patch and settles GRAPH groups.",
-       "severity": 3
+       "id": "modulators.11",
+       "outcome": "Each bank publishes its outputs, its voice labels and its rest (LFOs 0.5, envelopes 0) to the router under its scheme, lfo or env, as wide as the highest id.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_envelope.py::test_the_knob_params_write_the_voice",
+       "id": "tests/test_lfo.py::test_lfo_source_is_fed_as_floats_in_range",
+       "file": "tests/test_lfo.py",
+       "lines": [
+        417,
+        424
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_envelope_shape.py",
+   "topic": "what an envelope outputs: stages, curve, hold, one-shot, velocity, amount and beats mode",
+   "tests": [
+    {
+     "name": "test_the_stages_land_on_time",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "level and stage are right at each time through attack, hold, decay, sustain, release and idle",
+     "outcomes": [
+      {
+       "id": "modulators.12",
+       "outcome": "An envelope runs attack, hold, decay, sustain, release through the shared curve to a peak of amount * (1 - velocity_sens + velocity_sens * vel), rests at 0, reads as ADSR with hold at its knob's bottom, and in one-shot releases itself at decay's end and ignores a release; amount moved mid-note scales the level live.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_the_stages_land_on_time",
        "file": "tests/test_envelope.py",
        "lines": [
-        290,
-        302
+        29,
+        39
        ]
       }
      ]
     },
     {
-     "name": "test_a_modulated_fire_fires_once_per_rising_edge",
+     "name": "test_hold_at_its_bottom_is_an_adsr",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over hold 0 and hold at T_LO: attack goes straight to decay, and the default envelope has hold 0",
+     "outcomes": [
+      {
+       "id": "modulators.12",
+       "outcome": "An envelope runs attack, hold, decay, sustain, release through the shared curve to a peak of amount * (1 - velocity_sens + velocity_sens * vel), rests at 0, reads as ADSR with hold at its knob's bottom, and in one-shot releases itself at decay's end and ignores a release; amount moved mid-note scales the level live.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_hold_zero_is_an_adsr",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        51,
+        57
+       ]
+      },
+      {
+       "id": "tests/test_envelope.py::test_the_hold_knobs_bottom_is_zero",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        60,
+        64
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unfired_envelope_rests_at_zero",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a modulated fire param opens one note per rising edge across held and re-armed frames",
+     "asserts": "an unfired envelope steps to 0.0 every frame",
+     "outcomes": [
+      {
+       "id": "modulators.12",
+       "outcome": "An envelope runs attack, hold, decay, sustain, release through the shared curve to a peak of amount * (1 - velocity_sens + velocity_sens * vel), rests at 0, reads as ADSR with hold at its knob's bottom, and in one-shot releases itself at decay's end and ignores a release; amount moved mid-note scales the level live.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_a_rest_voice_reads_rest",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        67,
+        69
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_curve_shapes_every_stage",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "attack, decay and release halfway points follow the same curve with fixed endpoints",
+     "outcomes": [
+      {
+       "id": "modulators.12",
+       "outcome": "An envelope runs attack, hold, decay, sustain, release through the shared curve to a peak of amount * (1 - velocity_sens + velocity_sens * vel), rests at 0, reads as ADSR with hold at its knob's bottom, and in one-shot releases itself at decay's end and ignores a release; amount moved mid-note scales the level live.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_one_curve_shapes_every_stage",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        74,
+        82
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_shot_releases_itself_at_decays_end_and_gate_holds_sustain",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "gate mode sits at sustain; one-shot releases at decay's end and goes idle",
+     "outcomes": [
+      {
+       "id": "modulators.12",
+       "outcome": "An envelope runs attack, hold, decay, sustain, release through the shared curve to a peak of amount * (1 - velocity_sens + velocity_sens * vel), rests at 0, reads as ADSR with hold at its knob's bottom, and in one-shot releases itself at decay's end and ignores a release; amount moved mid-note scales the level live.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_one_shot_releases_at_the_end_of_decay_and_gate_sustains",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        91,
+        97
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_shot_ignores_a_release_and_a_gate_length",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a one-shot given a gate and an explicit release still runs its shape",
+     "outcomes": [
+      {
+       "id": "modulators.12",
+       "outcome": "An envelope runs attack, hold, decay, sustain, release through the shared curve to a peak of amount * (1 - velocity_sens + velocity_sens * vel), rests at 0, reads as ADSR with hold at its knob's bottom, and in one-shot releases itself at decay's end and ignores a release; amount moved mid-note scales the level live.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_one_shot_ignores_release_and_gate_length",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        100,
+        104
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_velocity_sensitivity_scales_the_peak",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "peak and sustain follow amount*(1-vs+vs*vel) for three sensitivities",
+     "outcomes": [
+      {
+       "id": "modulators.12",
+       "outcome": "An envelope runs attack, hold, decay, sustain, release through the shared curve to a peak of amount * (1 - velocity_sens + velocity_sens * vel), rests at 0, reads as ADSR with hold at its knob's bottom, and in one-shot releases itself at decay's end and ignores a release; amount moved mid-note scales the level live.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_velocity_sensitivity_scales_the_peak",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        172,
+        177
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_amount_moved_mid_note_scales_the_level_live",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "moving amount mid-sustain rescales the output on the next step",
+     "outcomes": [
+      {
+       "id": "modulators.12",
+       "outcome": "An envelope runs attack, hold, decay, sustain, release through the shared curve to a peak of amount * (1 - velocity_sens + velocity_sens * vel), rests at 0, reads as ADSR with hold at its knob's bottom, and in one-shot releases itself at decay's end and ignores a release; amount moved mid-note scales the level live.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_amount_scales_the_note_live",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        180,
+        185
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_release_mid_attack_falls_from_the_level_reached",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "release during attack falls from the current level to idle",
+     "outcomes": [
+      {
+       "id": "modulators.12",
+       "outcome": "An envelope runs attack, hold, decay, sustain, release through the shared curve to a peak of amount * (1 - velocity_sens + velocity_sens * vel), rests at 0, reads as ADSR with hold at its knob's bottom, and in one-shot releases itself at decay's end and ignores a release; amount moved mid-note scales the level live.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_release_from_mid_attack",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        241,
+        246
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_beats_mode_follows_the_bpm_and_ignores_the_downbeat",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a bpm halved mid-attack changes the rate with no jump in level, and a clock trigger and nudge mid-stage leave the level unchanged",
+     "outcomes": [
+      {
+       "id": "modulators.15",
+       "outcome": "In beats mode an envelope's stage times scale with the clock's bpm read each step, so a tempo change mid-stage changes the rate from where the stage is without jumping the level, and a trigger or nudge never jerks it; a modulated stage time likewise changes the rate, not the level.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_beats_follow_a_bpm_change_mid_stage",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        129,
+        136
+       ]
+      },
+      {
+       "id": "tests/test_envelope.py::test_beats_ignore_the_downbeat",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        139,
+        147
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_envelope_notes.py",
+   "topic": "envelope fires as timed events and the notes they open: stamps, gates, legato, owners, modes",
+   "tests": [
+    {
+     "name": "test_the_level_is_a_closed_form_of_time",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a 300-frame walk and one jump to t=5 give the same level",
+     "outcomes": [
+      {
+       "id": "modulators.13",
+       "outcome": "An envelope fire is an event stamped with its time and the level is a closed form of progress, so a fire stamped between two frames renders exactly as the closed form at the frame's t, a fire with no stamp lands at level 0 at the next step's t, a stamp before the last step is clamped to it, and time never runs backward.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_stepping_frame_by_frame_agrees_with_one_jump",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        42,
+        48
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fire_stamped_between_frames_renders_as_the_closed_form",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "in attack and in decay the level at the frame's t equals the closed form from the stamp",
+     "outcomes": [
+      {
+       "id": "modulators.13",
+       "outcome": "An envelope fire is an event stamped with its time and the level is a closed form of progress, so a fire stamped between two frames renders exactly as the closed form at the frame's t, a fire with no stamp lands at level 0 at the next step's t, a stamp before the last step is clamped to it, and time never runs backward.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_a_sub_frame_fire_is_the_closed_form",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        190,
+        202
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unstamped_fire_lands_at_level_zero_on_the_next_step",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a direct fire with no stamp and the env.N.fire param each start the note at level 0 at the next step's t",
+     "outcomes": [
+      {
+       "id": "modulators.13",
+       "outcome": "An envelope fire is an event stamped with its time and the level is a closed form of progress, so a fire stamped between two frames renders exactly as the closed form at the frame's t, a fire with no stamp lands at level 0 at the next step's t, a stamp before the last step is clamped to it, and time never runs backward.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_a_late_fire_is_held_and_starts_at_zero",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        232,
+        238
+       ]
+      },
+      {
+       "id": "tests/test_envelope.py::test_the_fire_param_fires_on_the_next_step",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        305,
+        311
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_stamp_before_the_last_step_is_clamped_to_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a stamp earlier than the last step begins the note at that step",
+     "outcomes": [
+      {
+       "id": "modulators.13",
+       "outcome": "An envelope fire is an event stamped with its time and the level is a closed form of progress, so a fire stamped between two frames renders exactly as the closed form at the frame's t, a fire with no stamp lands at level 0 at the next step's t, a stamp before the last step is clamped to it, and time never runs backward.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_a_stamp_before_the_last_step_is_clamped_to_it",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        205,
+        209
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_several_fires_in_one_step_apply_in_time_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fires queued out of order resolve by stamp, the later one winning",
+     "outcomes": [
+      {
+       "id": "modulators.13",
+       "outcome": "An envelope fire is an event stamped with its time and the level is a closed form of progress, so a fire stamped between two frames renders exactly as the closed form at the frame's t, a fire with no stamp lands at level 0 at the next step's t, a stamp before the last step is clamped to it, and time never runs backward.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_several_fires_in_one_step_apply_in_time_order",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        212,
+        218
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fire_release_fire_in_one_step_is_continuous",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fire, release, fire inside one step gives the continuous legato level and ends in attack",
      "outcomes": [
       {
        "id": "modulators.13",
@@ -456,227 +486,126 @@
        "severity": 2
       },
       {
-       "id": "modulators.23",
-       "outcome": "Every LFO knob (shape, rate, sync, depth, phase) and every envelope knob is a modulatable, persistent param, and lfo.trigger and lfo.N.reset are ownable triggers, while tempo.tap is not modulatable and tempo.bpm sits in the tempo group as meta state a loadable patch never carries; tempo.nudge is not persisted.",
+       "id": "modulators.14",
+       "outcome": "A fire with gate= releases its own note that long after (a later fire's note is not cut short by an earlier auto-release), a release naming an owner closes only a note that owner opened, legato re-attacks from the level showing and reset from 0, and a note keeps the mode it was fired with.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_envelope.py::test_a_modulated_fire_fires_on_the_rising_edge",
+       "id": "tests/test_envelope.py::test_fire_release_fire_in_one_step",
        "file": "tests/test_envelope.py",
        "lines": [
-        314,
-        323
+        221,
+        229
        ]
       }
      ]
     },
     {
-     "name": "test_the_gate_toggle_acts_only_on_its_edges",
+     "name": "test_time_never_runs_backward",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "stepping to an earlier t keeps the previous level",
+     "outcomes": [
+      {
+       "id": "modulators.13",
+       "outcome": "An envelope fire is an event stamped with its time and the level is a closed form of progress, so a fire stamped between two frames renders exactly as the closed form at the frame's t, a fire with no stamp lands at level 0 at the next step's t, a stamp before the last step is clamped to it, and time never runs backward.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_envelope.py::test_time_never_runs_back",
+       "file": "tests/test_envelope.py",
+       "lines": [
+        249,
+        253
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_gate_length_releases_its_own_note",
      "how": "merge",
      "tier": "fast",
-     "asserts": "gate going high holds sustain and going low releases; written high three frames it fires once and low releases once",
+     "asserts": "parametrized over gate 3 s and a gate shorter than attack: the note releases by itself that long after, from the level reached",
      "outcomes": [
       {
-       "id": "modulators.16",
-       "outcome": "The gate toggle acts only on an edge: going high fires with the gate open, going low releases, and a modulated toggle written every frame fires once; gate is never persisted.",
+       "id": "modulators.14",
+       "outcome": "A fire with gate= releases its own note that long after (a later fire's note is not cut short by an earlier auto-release), a release naming an owner closes only a note that owner opened, legato re-attacks from the level showing and reset from 0, and a note keeps the mode it was fired with.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_envelope.py::test_the_gate_param_opens_and_closes",
+       "id": "tests/test_envelope.py::test_gate_length_releases_on_its_own",
        "file": "tests/test_envelope.py",
        "lines": [
-        326,
-        335
+        107,
+        111
        ]
       },
       {
-       "id": "tests/test_envelope.py::test_a_modulated_gate_acts_only_on_its_edges",
+       "id": "tests/test_envelope.py::test_gate_length_inside_one_step",
        "file": "tests/test_envelope.py",
        "lines": [
-        338,
-        348
+        114,
+        117
        ]
       }
      ]
     },
     {
-     "name": "test_every_lfo_knob_is_modulatable_and_persistent_and_the_triggers_ownable",
+     "name": "test_a_later_fire_outlives_the_earlier_notes_gate",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "every LFO knob is modulatable and persistent, lfo.trigger and resets are ownable, reset is not saved",
+     "asserts": "a second open-gate fire is not cut short by the first note's auto-release",
      "outcomes": [
       {
-       "id": "modulators.9",
-       "outcome": "Every voice's knobs are registry params under <scheme>.<n>.* declared when the voice is added and dropped when it is removed (a bind declares every voice present); each membership change moves the bank's serial and calls on_change, which is what rebuilds the router's patch and settles GRAPH groups.",
-       "severity": 3
-      },
-      {
-       "id": "modulators.23",
-       "outcome": "Every LFO knob (shape, rate, sync, depth, phase) and every envelope knob is a modulatable, persistent param, and lfo.trigger and lfo.N.reset are ownable triggers, while tempo.tap is not modulatable and tempo.bpm sits in the tempo group as meta state a loadable patch never carries; tempo.nudge is not persisted.",
+       "id": "modulators.14",
+       "outcome": "A fire with gate= releases its own note that long after (a later fire's note is not cut short by an earlier auto-release), a release naming an owner closes only a note that owner opened, legato re-attacks from the level showing and reset from 0, and a note keeps the mode it was fired with.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_lfo.py::test_register_declares_every_knob_ownable_and_persistent",
-       "file": "tests/test_lfo.py",
+       "id": "tests/test_envelope.py::test_a_later_fire_outlives_the_earlier_notes_gate",
+       "file": "tests/test_envelope.py",
        "lines": [
-        331,
-        351
+        120,
+        124
        ]
       }
      ]
     },
     {
-     "name": "test_the_tempo_group_keeps_bpm_out_of_the_patch",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "tap is not modulatable, bpm persists only as tempo-group meta, nudge does not persist, and the tempo snapshot carries only tempo.bpm; no readout text",
-     "outcomes": [
-      {
-       "id": "modulators.23",
-       "outcome": "Every LFO knob (shape, rate, sync, depth, phase) and every envelope knob is a modulatable, persistent param, and lfo.trigger and lfo.N.reset are ownable triggers, while tempo.tap is not modulatable and tempo.bpm sits in the tempo group as meta state a loadable patch never carries; tempo.nudge is not persisted.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_tempo.py::test_register_declares_the_tempo_group",
-       "file": "tests/test_tempo.py",
-       "lines": [
-        204,
-        223
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_performer_on_tap_tempo_is_dormant_but_one_on_the_trigger_fires",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "through a real router a band on tempo.tap never taps while one on lfo.trigger fires per rising edge",
-     "outcomes": [
-      {
-       "id": "modulators.23",
-       "outcome": "Every LFO knob (shape, rate, sync, depth, phase) and every envelope knob is a modulatable, persistent param, and lfo.trigger and lfo.N.reset are ownable triggers, while tempo.tap is not modulatable and tempo.bpm sits in the tempo group as meta state a loadable patch never carries; tempo.nudge is not persisted.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_tempo.py::test_a_performer_on_tap_tempo_is_dormant_but_one_on_the_lfo_trigger_fires",
-       "file": "tests/test_tempo.py",
-       "lines": [
-        179,
-        201
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_sequencer_registers_its_grid_and_globals",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "57 seq params, run and step not persisted, step and lane env not modulatable",
-     "outcomes": [
-      {
-       "id": "modulators.22",
-       "outcome": "Every step is a toggle param seq.<l>.<s> stored as a velocity (turning on keeps an existing velocity), with lane mute, lane env (1-64, not modulatable), span, length, swing and gate persisted as the patch's pattern; run, step and trigger are not persisted; lane l fires envelope l by default, and a lane on an envelope the bank lacks fires nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_register_declares_the_grid_and_the_globals",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        261,
-        276
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_step_params_and_the_sequencer_stay_in_sync",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "toggling a step keeps its velocity, restore clamps, and seq.trigger restarts the grid alone",
-     "outcomes": [
-      {
-       "id": "modulators.22",
-       "outcome": "Every step is a toggle param seq.<l>.<s> stored as a velocity (turning on keeps an existing velocity), with lane mute, lane env (1-64, not modulatable), span, length, swing and gate persisted as the patch's pattern; run, step and trigger are not persisted; lane l fires envelope l by default, and a lane on an envelope the bank lacks fires nothing.",
-       "severity": 3
-      },
-      {
-       "id": "modulators.19",
-       "outcome": "A new clock epoch (the global trigger) fires step 0 that frame at the trigger time and clears the sequencer's offset, putting the grid on the one with the LFOs; seq.trigger restarts the grid alone at the next running step's t, the clock and LFOs untouched, and pressed while stopped it waits for run.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sequencer.py::test_the_params_and_the_sequencer_stay_in_sync",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        279,
-        308
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/modulators/test_boundary.py",
-   "topic": "the modulators stay leaves: what each module may import",
-   "tests": [
-    {
-     "name": "test_each_modulator_module_imports_only_its_allowed_leaves",
+     "name": "test_legato_reattacks_from_the_level_showing_and_reset_from_zero",
      "how": "merge",
      "tier": "fast",
-     "asserts": "parametrized over modbank, tempo, lfo, envelope, sequencer: each module's package imports are within its allowed set (none; none; modbank+writes; modbank+writes; writes)",
+     "asserts": "a retrigger mid-attack and mid-release starts from the showing level in legato and from 0 in reset",
      "outcomes": [
       {
-       "id": "modulators.24",
-       "outcome": "modbank and tempo import nothing from the package, lfo and envelope import only modbank and writes, and sequencer only writes; the registry, router and clock arrive as arguments.",
-       "severity": 1
+       "id": "modulators.14",
+       "outcome": "A fire with gate= releases its own note that long after (a later fire's note is not cut short by an earlier auto-release), a release naming an owner closes only a note that owner opened, legato re-attacks from the level showing and reset from 0, and a note keeps the mode it was fired with.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_modbank.py::test_modbank_imports_nothing_from_the_host",
-       "file": "tests/test_modbank.py",
+       "id": "tests/test_envelope.py::test_legato_attacks_from_the_level_and_reset_from_zero",
+       "file": "tests/test_envelope.py",
        "lines": [
-        109,
-        115
+        152,
+        158
        ]
       },
       {
-       "id": "tests/test_lfo_boundary.py::test_the_clock_and_the_lfos_import_nothing_from_the_host",
-       "file": "tests/test_lfo_boundary.py",
+       "id": "tests/test_envelope.py::test_legato_mid_release_is_continuous",
+       "file": "tests/test_envelope.py",
        "lines": [
-        16,
-        27
-       ]
-      },
-      {
-       "id": "tests/test_envelope_boundary.py::test_the_envelope_imports_nothing_from_the_host",
-       "file": "tests/test_envelope_boundary.py",
-       "lines": [
-        16,
-        24
-       ]
-      },
-      {
-       "id": "tests/test_sequencer.py::test_the_sequencer_imports_nothing_from_the_host",
-       "file": "tests/test_sequencer.py",
-       "lines": [
-        327,
-        333
+        161,
+        167
        ]
       }
      ]

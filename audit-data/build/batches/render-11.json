@@ -1,0 +1,512 @@
+{
+ "batch": "render-11",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_effect_clocks_and_tapers.py",
+   "topic": "effects' clocks advance once a frame and never jump; the speed and amount tapers",
+   "tests": [
+    {
+     "name": "test_an_edit_keeps_a_clock_it_keeps_and_forgets_one_it_drops",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an edit keeps a surviving clock's phase, resets a renamed one and a deleted file forgets it",
+     "outcomes": [
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      },
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_clock.py::test_an_edit_keeps_a_clock_it_keeps_and_forgets_one_it_drops",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        233,
+        246
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_instance_has_its_own_clock",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "each effect instance integrates its own clock and removing instances drops it",
+     "outcomes": [
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      },
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_clock.py::test_an_instance_has_its_own_clock",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        249,
+        258
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_parse_reads_a_clock",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "parses a @clock line into ClockSpec with its rate, period and no declared param",
+     "outcomes": [
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      },
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_clock.py::test_parse_reads_a_clock",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        73,
+        80
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_clock_integrates_speed_times_rate_and_wraps",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the phase integrates speed x rate over dt, a frozen speed or stilled rate holds it, a negative speed runs back and it wraps to its period both ways",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_clocks_integrate_the_speed",
+       "file": "tests/test_fx.py",
+       "lines": [
+        231,
+        239
+       ]
+      },
+      {
+       "id": "tests/test_fx_clock.py::test_the_clock_integrates_speed_times_rate_and_wraps_to_its_period",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        198,
+        214
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_knob_step_changes_the_rate_and_never_the_phase",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after a rate step the clock is its old phase plus new rate x dt, with no phase x delta-rate jump",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_clock.py::test_a_knob_step_changes_the_rate_and_never_the_phase",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        217,
+        230
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_ported_shader_that_brings_the_product_back_is_flagged",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "putting the old u_phase * u_drift line back into the real warp and tripcolour sources is found",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_shader_time_lint.py::test_a_ported_shader_that_brings_the_product_back_is_flagged",
+       "file": "tests/test_shader_time_lint.py",
+       "lines": [
+        140,
+        155
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_rate_may_be_a_product_of_params",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a product rate integrates speed x rate x gain in one clock and its spelling is canonical",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_clock.py::test_a_rate_may_be_a_product_of_params",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        135,
+        150
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_advance_to_moves_the_clocks_once_per_frame_time",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "advance_to moves clocks once per frame time, clamps dt to 0.25 and never runs back",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_advance_to_moves_the_clocks_once_per_frame_time",
+       "file": "tests/test_fx.py",
+       "lines": [
+        781,
+        793
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_knob_of_every_effect_steps_the_same_an_hour_in",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "measures every shipped effect's every knob step early and an hour in on GL and fails if the step grows with the clock",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_step_continuity.py::test_every_knob_of_every_effect_steps_the_same_an_hour_in",
+       "file": "tests/test_step_continuity.py",
+       "lines": [
+        215,
+        227
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_shipped_shader_multiplies_time_by_a_param_beyond_the_allowlist",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "no effect file or pattern program multiplies a time by a param, against an empty allowlist",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_shader_time_lint.py::test_no_shipped_shader_multiplies_time_by_a_param_beyond_the_allowlist",
+       "file": "tests/test_shader_time_lint.py",
+       "lines": [
+        62,
+        73
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_clock_reaches_the_patterns_and_the_effects",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "effects run with the frame's t_now (2.5) and with the renderer's free-running clock otherwise",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_one_clock_reaches_the_patterns_and_the_effects",
+       "file": "tests/test_render.py",
+       "lines": [
+        338,
+        359
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_parse_refuses_a_bad_clock",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "twenty-two malformed @clock lines each raise SpecError with the named reason, the _check_clocks guard",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_clock.py::test_parse_refuses_a_bad_clock",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        83,
+        110
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_clock_reaches_the_shader",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the integrated clock is bound each pass and scrolls the source by the expected pixels with dt clamped",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_clock.py::test_the_clock_reaches_the_shader",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        283,
+        300
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_file_may_not_declare_the_clocks_uniform",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "declaring the clock's uniform in a file is refused, while a comment mentioning it is fine",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_clock.py::test_the_file_may_not_declare_the_clocks_uniform",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        153,
+        164
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_ported_rate_knobs_step_continuously_an_hour_in",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a small step of warp's drift, speed or scale or tripcolour's pulse moves the field no further than its drift, the same an hour in as at ten seconds",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_clock.py::test_the_ported_rate_params_step_continuously",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        326,
+        334
+       ]
+      },
+      {
+       "id": "tests/test_fx_clock.py::test_warps_speed_step_is_continuous",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        318,
+        323
+       ]
+      },
+      {
+       "id": "tests/test_fx_clock.py::test_warps_scale_step_re_zooms_and_no_longer_jumps",
+       "file": "tests/test_fx_clock.py",
+       "lines": [
+        337,
+        359
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_time_lint_finds_a_time_times_a_param_and_nothing_else",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "over body snippets the lint flags products, divisions, macros, aliases, products through a helper and a @clock uniform times a param, and passes amplitudes, wraps and offsets",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_shader_time_lint.py::test_the_lint_finds_a_product_of_time_and_a_param_and_nothing_else",
+       "file": "tests/test_shader_time_lint.py",
+       "lines": [
+        86,
+        111
+       ]
+      },
+      {
+       "id": "tests/test_shader_time_lint.py::test_products_through_a_user_function_are_found",
+       "file": "tests/test_shader_time_lint.py",
+       "lines": [
+        114,
+        121
+       ]
+      },
+      {
+       "id": "tests/test_shader_time_lint.py::test_a_clock_uniform_is_a_time_and_nothing_is_exempt",
+       "file": "tests/test_shader_time_lint.py",
+       "lines": [
+        124,
+        137
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_chains_or_nodes_in_a_frame_run_the_clocks_once",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "two effect nodes or both chains in one frame time give the same phases as one, not double speed",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_two_effect_nodes_advance_the_clocks_once",
+       "file": "tests/test_fx.py",
+       "lines": [
+        806,
+        824
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_both_chains_in_a_frame_run_the_clocks_once",
+       "file": "tests/test_render.py",
+       "lines": [
+        1606,
+        1624
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_seven_bit_knob_reaches_a_twentieth_of_the_speed_and_the_amount",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "128 knob steps land 0.05x and 5 percent, with stop at mid, +-8 ends and the speed and amount readouts",
+     "outcomes": [
+      {
+       "id": "render.25",
+       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_retaper.py::test_a_seven_bit_knob_reaches_a_twentieth_of_the_speed_and_the_amount",
+       "file": "tests/test_retaper.py",
+       "lines": [
+        136,
+        156
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_speed_and_amount_params_are_on_their_tapers",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "every flagged amount param sits on its amount taper and every speed on T_SPEED, mix and shape params untapered (no hand-listed AMOUNTS set)",
+     "outcomes": [
+      {
+       "id": "render.25",
+       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_retaper.py::test_speed_and_the_amount_params_are_on_the_tapers_and_nothing_else_is",
+       "file": "tests/test_retaper.py",
+       "lines": [
+        117,
+        133
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -3,1285 +3,212 @@
  "area": "render",
  "files": [
   {
-   "path": "tests/render/test_delays.py",
-   "topic": "delays and their stacks",
+   "path": "tests/render/test_scene_pass.py",
+   "topic": "the scene pass: solid then see-through, depth, the cut-through blend and each scene its own camera",
    "tests": [
     {
-     "name": "test_read_shows_the_frame_at_frames_back_and_nothing_with_no_delay",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "Read at 0, 1, 2 shows the frame drawn at+1 frames earlier and never this one, past Depth its oldest, and with no delay wired black with no GL error",
-     "outcomes": [
-      {
-       "id": "render.2",
-       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
-       "severity": 3
-      },
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_delay_stack.py::test_read_shows_the_frame_at_frames_back",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        130,
-        136
-       ]
-      },
-      {
-       "id": "tests/test_delay_stack.py::test_read_past_what_it_keeps_is_its_oldest",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        145,
-        148
-       ]
-      },
-      {
-       "id": "tests/test_delay_stack.py::test_a_reader_with_no_delay_wired_shows_nothing",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        188,
-        204
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_echoes_carry_on_with_the_scene_off_everywhere",
+     "name": "test_an_opacity_at_zero_takes_its_layer_away_and_one_changes_nothing",
      "how": "as-is",
      "tier": "slow",
-     "asserts": "with the scene off everywhere the delay history and effect phases equal those of a scene-on renderer and the next frame matches",
+     "asserts": "lines_alpha and points_alpha 1 change nothing, 0 equals drawing without that layer, 0.5 dims it",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      },
-      {
-       "id": "render.28",
-       "outcome": "A delay's pair is kept by name across graph rebuilds (an edit elsewhere does not cut the feedback), emptied by a loadable patch load (no trail of the old look), turned once a frame before the graph runs, and released SIZED_KEEP_FRAMES after its delay leaves the graph; pools and frame textures no node used are released the same way.",
+       "id": "render.14",
+       "outcome": "The scene pass draws the solid geometry first, then the see-through shape painter-sorted and depth-tested against it, its visible surface (alpha over DEPTH_ALPHA) written to depth after its colour; lines and points are quads with a real depth whose width follows depth and brightness, in world or screen space by view.screen_strokes, each at view.lines_alpha / points_alpha.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_outputs.py::test_the_echoes_carry_on_with_the_scene_off_everywhere",
-       "file": "tests/test_outputs.py",
+       "id": "tests/test_desk_faders.py::test_an_opacity_at_zero_takes_its_layer_away_and_one_changes_nothing",
+       "file": "tests/test_desk_faders.py",
        "lines": [
-        565,
-        584
+        296,
+        310
        ]
       }
      ]
     },
     {
-     "name": "test_a_delay_is_turned_once_a_frame_whatever_the_switches",
+     "name": "test_on_the_fitted_field_the_strokes_scale_with_the_copies",
      "how": "rewrite",
      "tier": "slow",
-     "asserts": "across the output switch combos the delay's stack holds one new entry per frame (no counting of DelayWrite.run by node name)",
+     "asserts": "the ink of fitted copies compares as the stroke space says, read from the frame only",
      "outcomes": [
       {
-       "id": "render.28",
-       "outcome": "A delay's pair is kept by name across graph rebuilds (an edit elsewhere does not cut the feedback), emptied by a loadable patch load (no trail of the old look), turned once a frame before the graph runs, and released SIZED_KEEP_FRAMES after its delay leaves the graph; pools and frame textures no node used are released the same way.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_outputs.py::test_the_history_is_written_once_a_frame_whatever_the_switches",
-       "file": "tests/test_outputs.py",
-       "lines": [
-        544,
-        562
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_load_gives_back_a_stacks_room",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "reset_delays empties a deep stack so the next look's depth is not budgeted against it",
-     "outcomes": [
-      {
-       "id": "render.28",
-       "outcome": "A delay's pair is kept by name across graph rebuilds (an edit elsewhere does not cut the feedback), emptied by a loadable patch load (no trail of the old look), turned once a frame before the graph runs, and released SIZED_KEEP_FRAMES after its delay leaves the graph; pools and frame textures no node used are released the same way.",
+       "id": "render.14",
+       "outcome": "The scene pass draws the solid geometry first, then the see-through shape painter-sorted and depth-tested against it, its visible surface (alpha over DEPTH_ALPHA) written to depth after its colour; lines and points are quads with a real depth whose width follows depth and brightness, in world or screen space by view.screen_strokes, each at view.lines_alpha / points_alpha.",
        "severity": 2
       },
       {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_delay_stack.py::test_a_load_gives_back_a_stacks_room",
-       "file": "tests/test_delay_stack.py",
+       "id": "tests/test_stroke_space.py::test_on_the_fitted_field_the_shaders_scale_the_strokes",
+       "file": "tests/test_stroke_space.py",
        "lines": [
-        254,
-        266
+        106,
+        128
        ]
       }
      ]
     },
     {
-     "name": "test_the_delays_own_picture_is_still_last_frames",
+     "name": "test_only_a_shapes_corners_are_dotted",
      "how": "as-is",
      "tier": "slow",
-     "asserts": "the delay's own output stays last frame's picture while a reader is wired",
+     "asserts": "asserts the private _point_verts counter (60*6 for the snub), not what the screen shows",
      "outcomes": [
       {
-       "id": "render.28",
-       "outcome": "A delay's pair is kept by name across graph rebuilds (an edit elsewhere does not cut the feedback), emptied by a loadable patch load (no trail of the old look), turned once a frame before the graph runs, and released SIZED_KEEP_FRAMES after its delay leaves the graph; pools and frame textures no node used are released the same way.",
-       "severity": 2
-      },
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "id": "render.14",
+       "outcome": "The scene pass draws the solid geometry first, then the see-through shape painter-sorted and depth-tested against it, its visible surface (alpha over DEPTH_ALPHA) written to depth after its colour; lines and points are quads with a real depth whose width follows depth and brightness, in world or screen space by view.screen_strokes, each at view.lines_alpha / points_alpha.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_delay_stack.py::test_the_delays_own_picture_is_still_last_frames",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        139,
-        142
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_depth_driven_down_keeps_what_the_stack_holds",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "lowering Depth keeps the texture and its entries and reads the newest Depth; raising it past its room remakes it",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_delay_stack.py::test_a_depth_driven_down_keeps_what_the_stack_holds",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        207,
-        221
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_depth_past_the_budget_keeps_what_fits_and_never_blanks",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "past BUDGET the stack keeps the frames that fit, still shows, and says 'keeps 3 of 8'",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_delay_stack.py::test_a_depth_past_the_budget_keeps_what_fits_and_never_blanks",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        386,
-        398
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_fraction_blends_the_two_frames_either_side_unless_nearest",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a fractional At blends two frames or takes the nearest by the Between choice",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_delay_stack.py::test_a_fraction_blends_the_two_frames_either_side_unless_nearest",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        151,
-        157
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_history_never_holds_the_dim",
-     "how": "rewrite",
-     "tier": "slow",
-     "asserts": "the delay's stack and scene bytes are equal dimmed or not and the dim scales the output by 0.5 (no graph node name check)",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      },
-      {
-       "id": "render.38",
-       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_render.py::test_the_default_graphs_history_holds_what_todays_does_never_the_dim",
+       "id": "tests/test_render.py::test_only_a_shapes_corners_are_dotted",
        "file": "tests/test_render.py",
        "lines": [
-        765,
-        801
+        76,
+        93
        ]
       }
      ]
     },
     {
-     "name": "test_the_slit_scan_example_shows_two_moments_across_the_frame",
+     "name": "test_the_shapes_depth_is_its_nearest_visible_surface",
      "how": "as-is",
      "tier": "slow",
-     "asserts": "a Line field on Read's At makes the left and right of the frame show different frames",
+     "asserts": "colour is identical with and without a depth attachment, depth is written where strokes pass DEPTH_ALPHA and not for a faint shape",
      "outcomes": [
       {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+       "id": "render.14",
+       "outcome": "The scene pass draws the solid geometry first, then the see-through shape painter-sorted and depth-tested against it, its visible surface (alpha over DEPTH_ALPHA) written to depth after its colour; lines and points are quads with a real depth whose width follows depth and brightness, in world or screen space by view.screen_strokes, each at view.lines_alpha / points_alpha.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_delay_stack.py::test_the_slit_scan_example_shows_two_moments_across_the_frame",
-       "file": "tests/test_delay_stack.py",
+       "id": "tests/test_camera.py::test_the_shapes_depth_is_its_nearest_visible_surface",
+       "file": "tests/test_camera.py",
        "lines": [
-        224,
-        240
+        185,
+        201
        ]
       }
      ]
     },
     {
-     "name": "test_the_stack_keeps_the_pictures_the_delay_takes_at_its_rate",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a delay taking every second frame keeps those, so one step back is two frames",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_delay_stack.py::test_the_stack_keeps_the_pictures_the_delay_takes_at_its_rate",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        160,
-        166
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_trail_lays_the_kept_frames_by_age_and_over_shows_the_newest",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "an added Trail sums three red frames to clamped red and an over-laid Trail shows the newest opaque frame",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_delay_stack.py::test_trail_lays_the_kept_frames_by_age",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        169,
-        176
-       ]
-      },
-      {
-       "id": "tests/test_delay_stack.py::test_trail_over_is_the_newest_where_it_covers",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        179,
-        185
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_trail_over_takes_a_keyed_scenes_clear_black_as_clear",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "keyed black recorded into the stack does not cover older red copies in Trail over",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      },
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_delay_stack.py::test_trail_over_takes_a_keyed_scenes_clear_black_as_clear",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        343,
-        359
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_two_pipelines_show_the_same_echoes",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "outputs with hands over and through composite the delay's history as it was before this frame's write, same away from the hands",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_outputs.py::test_two_pipelines_show_the_same_echoes",
-       "file": "tests/test_outputs.py",
-       "lines": [
-        893,
-        912
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/render/test_masks.py",
-   "topic": "the mask passes: matte, key, feather, cut",
-   "tests": [
-    {
-     "name": "test_a_keyed_picture_keeps_its_alpha_through_an_effect",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "keyed card through Fade over a red channel shows red only when keyed",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      },
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_black_is_clear.py::test_a_keyed_picture_keeps_its_alpha_through_an_effect",
-       "file": "tests/test_black_is_clear.py",
-       "lines": [
-        706,
-        734
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_trail_cut_by_the_cover_under_an_effect_is_drawn",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a delay's trail cut by the cover and added under Plasma draws at least half the lit area",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      },
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_cover_into_a_cut.py::test_a_trail_cut_by_the_cover_under_an_effect_is_drawn",
-       "file": "tests/test_cover_into_a_cut.py",
-       "lines": [
-        66,
-        81
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_cut_by_the_cover_leaves_the_frame_drawn",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "draws a cut by scene.cover added over the scene and requires it no darker and lit as before",
-     "outcomes": [
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_cover_into_a_cut.py::test_a_cut_by_the_cover_leaves_the_frame_drawn",
-       "file": "tests/test_cover_into_a_cut.py",
-       "lines": [
-        49,
-        63
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_keyed_effect_lets_the_scene_through_its_black",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "draws a keyed test card over the scene and requires more shape pixels showing than unkeyed",
-     "outcomes": [
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_black_is_clear.py::test_a_keyed_effect_lets_the_scene_through_its_black",
-       "file": "tests/test_black_is_clear.py",
-       "lines": [
-        644,
-        673
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_keyed_picture_or_channel_matches_its_oracle",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "MaskPasses.key and the channel fit pass for each key setting equal a numpy oracle within 1.5 levels, with and without fader alpha",
-     "outcomes": [
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_black_is_clear.py::test_a_keyed_channel_matches_its_oracle",
-       "file": "tests/test_black_is_clear.py",
-       "lines": [
-        530,
-        542
-       ]
-      },
-      {
-       "id": "tests/test_black_is_clear.py::test_any_picture_keyed_matches_its_oracle",
-       "file": "tests/test_black_is_clear.py",
-       "lines": [
-        591,
-        601
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_narrow_smooth_matte_keeps_its_edges",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "an alpha matte keyed at 1 with a float-eps softness gives 0.5 and not 0.35",
-     "outcomes": [
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_matte_peak.py::test_a_narrow_smooth_matte_keeps_its_edges",
-       "file": "tests/test_matte_peak.py",
-       "lines": [
-        143,
-        152
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_saved_matte_draws_as_it_did",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "the default luma smooth matte draws the old smoothstep bytes",
-     "outcomes": [
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_matte_peak.py::test_a_saved_matte_draws_as_it_did",
-       "file": "tests/test_matte_peak.py",
-       "lines": [
-        95,
-        105
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_peak_passes_a_saturated_colour_luma_does_not",
+     "name": "test_world_strokes_scale_with_the_zoom_and_screen_strokes_do_not",
      "how": "rewrite",
      "tier": "slow",
-     "asserts": "a saturated red passes a peak matte and fails a luma one (no said wording)",
+     "asserts": "read back from drawn frames: world-space strokes thicken and thin with the zoom, screen-space ones keep their weight, and at zoom 1 both modes draw the same bytes (no private buffers or rows)",
      "outcomes": [
       {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "id": "render.14",
+       "outcome": "The scene pass draws the solid geometry first, then the see-through shape painter-sorted and depth-tested against it, its visible surface (alpha over DEPTH_ALPHA) written to depth after its colour; lines and points are quads with a real depth whose width follows depth and brightness, in world or screen space by view.screen_strokes, each at view.lines_alpha / points_alpha.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_matte_peak.py::test_peak_passes_a_saturated_colour_luma_does_not",
-       "file": "tests/test_matte_peak.py",
-       "lines": [
-        61,
-        69
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_feather_softens_only_the_alpha_and_not_a_letterbox_edge",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "feather 0 is a hard edge with colour kept, feather above 0 softens only the alpha, and a letterboxed channel keeps full alpha inside its picture",
-     "outcomes": [
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_black_is_clear.py::test_the_feather_blurs_the_alpha_alone_and_only_when_asked",
-       "file": "tests/test_black_is_clear.py",
-       "lines": [
-        604,
-        631
-       ]
-      },
-      {
-       "id": "tests/test_black_is_clear.py::test_the_feather_does_not_eat_a_channels_edge_at_the_letterbox",
-       "file": "tests/test_black_is_clear.py",
-       "lines": [
-        634,
-        641
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_linear_ramp_is_a_straight_line_to_the_peak",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "the linear ramp is a straight line where smooth bends, peak linear at an eighth is min(4*peak,1) to a byte, and level 0 soft 1 makes alpha the pixel's peak with colour kept",
-     "outcomes": [
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_matte_peak.py::test_linear_is_a_straight_line_smooth_is_not",
-       "file": "tests/test_matte_peak.py",
-       "lines": [
-        83,
-        92
-       ]
-      },
-      {
-       "id": "tests/test_matte_peak.py::test_linear_peak_at_an_eighth_is_four_times_the_peak",
-       "file": "tests/test_matte_peak.py",
-       "lines": [
-        72,
-        80
-       ]
-      },
-      {
-       "id": "tests/test_curve_and_ramp.py::test_the_linear_ramp_makes_brightness_the_coverage",
-       "file": "tests/test_curve_and_ramp.py",
-       "lines": [
-        84,
-        96
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/render/test_segment_and_dream_workers.py",
-   "topic": "the segment and dream workers never block the frame",
-   "tests": [
-    {
-     "name": "test_a_dream_that_fails_says_why_and_the_frame_goes_on",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "with no weights the worker publishes nothing, says why once and stays alive; a NaN answer resets the buffer once and later pictures are finite",
-     "outcomes": [
-      {
-       "id": "render.2",
-       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
-       "severity": 3
-      },
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream.py::test_missing_net_means_no_dream",
-       "file": "tests/test_dream.py",
-       "lines": [
-        368,
-        385
-       ]
-      },
-      {
-       "id": "tests/test_dream.py::test_nan_resets_the_buffer",
-       "file": "tests/test_dream.py",
-       "lines": [
-        295,
-        317
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_off_dream_submits_nothing_and_passes_through",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "an off dream submits nothing and shows its input",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      },
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_effect.py::test_off_it_submits_nothing_and_passes_through",
-       "file": "tests/test_dream_effect.py",
-       "lines": [
-        155,
-        160
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_worker_that_cannot_run_makes_nothing_and_says_why",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a missing Vision or torch library gives a reason string and a dead worker that ignores submits and says it; a backend whose open raises is said with no matte",
-     "outcomes": [
-      {
-       "id": "render.31",
-       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_segment.py::test_a_backend_that_will_not_open_is_said",
-       "file": "tests/test_segment.py",
-       "lines": [
-        121,
-        135
-       ]
-      },
-      {
-       "id": "tests/test_segment.py::test_a_reason_string_is_a_worker_that_makes_nothing_and_says_why",
-       "file": "tests/test_segment.py",
-       "lines": [
-        179,
-        184
-       ]
-      },
-      {
-       "id": "tests/test_segment.py::test_pick_backend_says_a_missing_library_in_words",
-       "file": "tests/test_segment.py",
-       "lines": [
-        187,
-        202
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_error_is_said_and_the_next_result_clears_it",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a failing frame is said, never raised, the worker lives, and the next good result clears it",
-     "outcomes": [
-      {
-       "id": "render.31",
-       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_segment.py::test_an_error_is_said_and_the_next_result_clears_it",
-       "file": "tests/test_segment.py",
-       "lines": [
-        104,
-        118
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_latest_wins_and_drops_are_counted",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a waiting frame is dropped for the newer, the drop counted, and latest() is the newest matte",
-     "outcomes": [
-      {
-       "id": "render.31",
-       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_segment.py::test_latest_wins_and_drops_are_counted",
-       "file": "tests/test_segment.py",
-       "lines": [
-        63,
-        82
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_stop_never_waits_and_the_backend_closes_on_its_thread",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "stop returns at once mid-run and the backend closes on its own thread after",
-     "outcomes": [
-      {
-       "id": "render.31",
-       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_segment.py::test_stop_never_waits_and_the_backend_closes_on_its_thread",
-       "file": "tests/test_segment.py",
-       "lines": [
-        162,
-        176
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_submit_copies_the_frame_and_never_waits",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "submit copies the caller's array and returns in under 50 ms, including a reversed view",
-     "outcomes": [
-      {
-       "id": "render.31",
-       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_segment.py::test_submit_copies_the_frame_and_never_waits",
-       "file": "tests/test_segment.py",
-       "lines": [
-        85,
-        101
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_thread_sleeps_until_a_submit_and_close_joins_within_a_second",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "nothing opens before a submit and close joins within CLOSE_S, also mid-run",
-     "outcomes": [
-      {
-       "id": "render.31",
-       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_segment.py::test_the_thread_sleeps_until_a_submit_and_close_joins_within_a_second",
-       "file": "tests/test_segment.py",
-       "lines": [
-        138,
-        159
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_torch_runs_once_on_a_synthetic_frame",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "real torch backend gives a 427x240 uint8 matte and a second worker shares the model",
-     "outcomes": [
-      {
-       "id": "render.31",
-       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_segment.py::test_torch_runs_once_on_a_synthetic_frame",
-       "file": "tests/test_segment.py",
-       "lines": [
-        299,
-        317
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_vision_frees_each_jobs_memory",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "300 real Vision jobs grow the process by under 30 MB (macOS live tier)",
-     "outcomes": [
-      {
-       "id": "render.31",
-       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_segment.py::test_vision_frees_each_jobs_memory",
-       "file": "tests/test_segment.py",
-       "lines": [
-        252,
-        278
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_vision_runs_once_on_a_synthetic_frame",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "real Vision on a synthetic frame gives a 256x144 uint8 matte with no error (macOS live tier)",
-     "outcomes": [
-      {
-       "id": "render.31",
-       "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_segment.py::test_vision_runs_once_on_a_synthetic_frame",
-       "file": "tests/test_segment.py",
-       "lines": [
-        281,
-        296
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_deck_dreams_when_its_graph_holds_a_dream_on",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "deck.dreams is true while a dream node is wired and on and false when off, including an output.all wire",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_effect.py::test_a_deck_dreams_when_its_graph_holds_a_dream_on",
-       "file": "tests/test_dream_effect.py",
-       "lines": [
-        206,
-        219
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_after_a_resize_it_dreams_at_the_resized_size",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "behind a resize node the job is submitted at the resize's width, not the frame's",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_effect.py::test_after_a_resize_it_dreams_at_the_resized_size",
-       "file": "tests/test_dream_effect.py",
-       "lines": [
-        171,
-        180
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_end_to_end_offscreen",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "renderer, dream effect and real worker on a rotating shape: the worker keeps up and the picture differs from undreamed",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream.py::test_end_to_end_offscreen",
-       "file": "tests/test_dream.py",
-       "lines": [
-        476,
-        549
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_its_knobs_go_with_each_submit",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "the dream's knob values are handed to submit by name with each picture",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_effect.py::test_its_knobs_go_with_each_submit",
-       "file": "tests/test_dream_effect.py",
-       "lines": [
-        136,
-        141
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_latest_wins_under_a_slow_worker",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "twelve submits to a slow worker never wait, are dropped to latest, and the newest is answered",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream.py::test_latest_wins_under_a_slow_worker",
-       "file": "tests/test_dream.py",
-       "lines": [
-        235,
-        257
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_one_live_dream_a_second_passes_through_said",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "with two dreams on only one submits a frame and the other says 'one live dream'",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_effect.py::test_one_live_dream_a_second_passes_through_said",
-       "file": "tests/test_dream_effect.py",
-       "lines": [
-        183,
-        197
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_resize_rebuilds",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a picture of another size rebuilds the worker's buffer and answers at the new size",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream.py::test_resize_rebuilds",
-       "file": "tests/test_dream.py",
-       "lines": [
-        355,
-        365
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_round_trip_is_rgba_as_it_came_in",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "submit returns in under 5 ms, latest gives the answered index and an RGBA picture with the clear ground clear",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream.py::test_round_trip_is_rgba_as_it_came_in",
-       "file": "tests/test_dream.py",
-       "lines": [
-        176,
-        207
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_source_conformance",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a real DreamWorker satisfies the dreamhook.Source contract",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream.py::test_source_conformance",
-       "file": "tests/test_dream.py",
-       "lines": [
-        155,
-        161
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_dream_effect_submits_only_when_the_worker_is_ready",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "ready is true idle, false after submit and true after lend, and the effect submits nothing while ready is false and one job when it turns true",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream.py::test_ready_says_whether_a_job_is_waiting",
-       "file": "tests/test_dream.py",
+       "id": "tests/test_camera.py::test_strokes_keep_their_weight_whatever_the_zoom",
+       "file": "tests/test_camera.py",
        "lines": [
         164,
-        173
+        182
        ]
       },
       {
-       "id": "tests/test_dream_effect.py::test_it_submits_only_when_the_worker_is_free",
-       "file": "tests/test_dream_effect.py",
+       "id": "tests/test_stroke_space.py::test_world_space_scales_the_width_and_radius_by_the_zoom",
+       "file": "tests/test_stroke_space.py",
        "lines": [
-        144,
-        152
+        60,
+        103
+       ]
+      },
+      {
+       "id": "tests/test_stroke_space.py::test_at_zoom_1_both_modes_draw_the_same_frame",
+       "file": "tests/test_stroke_space.py",
+       "lines": [
+        51,
+        57
        ]
       }
      ]
     },
     {
-     "name": "test_the_layer_list_is_the_old_one_in_its_stored_order",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the first six LAYERS names keep their positions so a saved layer index opens the same layer",
-     "outcomes": [
-      {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_effect.py::test_the_layer_list_is_the_old_one_in_its_stored_order",
-       "file": "tests/test_dream_effect.py",
-       "lines": [
-        100,
-        104
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_worker_dreams_the_picture_and_its_answer_is_shown",
+     "name": "test_a_second_backdrop_draws_as_the_first_at_its_own_alpha",
      "how": "as-is",
      "tier": "slow",
-     "asserts": "the first frame passes, the next shows the worker's inverted answer, submitted at the input's size with the layer and Hold params",
+     "asserts": "renders backdrop and backdrop.2 at three alphas and requires identical pixels",
      "outcomes": [
       {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
+       "id": "render.15",
+       "outcome": "The squared-alpha cut-through blend is taken only when the window is see-through (bg_alpha < 1); a scene cleared to a zero ground for a composite or a backdrop always takes the separate blend, so its picture is honest premultiplied data.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_effect.py::test_the_worker_dreams_the_picture_and_its_answer_is_shown",
-       "file": "tests/test_dream_effect.py",
+       "id": "tests/test_backdrops_numbered.py::test_a_second_backdrop_draws_as_the_first_at_its_own_alpha",
+       "file": "tests/test_backdrops_numbered.py",
        "lines": [
-        123,
-        133
+        56,
+        64
        ]
       }
      ]
     },
     {
-     "name": "test_with_no_worker_the_picture_passes_through_said",
-     "how": "as-is",
+     "name": "test_cut_through_is_taken_only_on_a_see_through_window",
+     "how": "merge",
      "tier": "slow",
-     "asserts": "with no worker the red picture is untouched and fx.said holds NO_WORKER",
+     "asserts": "on an opaque ground cut-through keeps alpha 255 and the fills draw; in see-through overlay it lowers alpha below the ground and off keeps it",
      "outcomes": [
       {
-       "id": "render.32",
-       "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
-       "severity": 3
+       "id": "render.15",
+       "outcome": "The squared-alpha cut-through blend is taken only when the window is see-through (bg_alpha < 1); a scene cleared to a zero ground for a composite or a backdrop always takes the separate blend, so its picture is honest premultiplied data.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_effect.py::test_with_no_worker_the_picture_passes_through_said",
-       "file": "tests/test_dream_effect.py",
+       "id": "tests/test_lookback.py::test_cut_through_never_cuts_an_opaque_ground",
+       "file": "tests/test_lookback.py",
        "lines": [
-        116,
-        120
+        61,
+        74
+       ]
+      },
+      {
+       "id": "tests/test_lookback.py::test_cut_through_still_cuts_in_overlay_mode",
+       "file": "tests/test_lookback.py",
+       "lines": [
+        77,
+        94
        ]
       }
      ]
     },
     {
-     "name": "test_the_dream_is_on_by_default",
-     "how": "rewrite",
+     "name": "test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_eye",
+     "how": "new",
      "tier": "slow",
-     "asserts": "[dream] enabled defaults true and a file can turn it off (no pinned device, precision or weights_dir)",
+     "asserts": "two ScenePasses with their own targets, covers and EyeStates onto one world: pose_shape runs once a frame for the shape both see, each target shows it through its own eye, and changing one scene's eye leaves the other's bytes alone",
      "outcomes": [
       {
-       "id": "render.44",
-       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
-       "severity": 1
+       "id": "render.16",
+       "outcome": "Each scene is its own camera onto one world: its own target, cover and eye (ScenePass, EyeState); a shape two scenes see is posed once a frame (pose_shape) and drawn through each eye (draw_posed), and a deleted scene's pass is let go.",
+       "severity": 2
       }
      ],
-     "sources": [
-      {
-       "id": "tests/test_dream.py::test_dream_is_on_by_default",
-       "file": "tests/test_dream.py",
-       "lines": [
-        82,
-        91
-       ]
-      }
-     ]
+     "sources": []
     }
    ]
   }

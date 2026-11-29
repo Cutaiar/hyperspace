@@ -3,1777 +3,243 @@
  "area": "panel",
  "files": [
   {
-   "path": "tests/panel/test_control_window.py",
-   "topic": "CONTROLS pinned in the window beside the desk and pad; the imgui renderer",
+   "path": "tests/panel/test_spawn_and_take_over.py",
+   "topic": "spawning a saved patch; host ports; the take-over chip; saving a group as a patch",
    "tests": [
     {
-     "name": "test_controls_fills_the_window_or_sits_right_of_the_column",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a fresh Panel opens on graph filling the window; with the column up the panel is never under PANEL_W and the column at most half, the desk never under MIN_W, panel_rect inside the window at every combination; no 4:3 constants pinned",
-     "outcomes": [
-      {
-       "id": "panel.21",
-       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
-       "severity": 2
-      },
-      {
-       "id": "panel.30",
-       "outcome": "CONTROLS is pinned to the control window, never dragged: the whole window, or right of the desk and pad column at least PANEL_W wide with the column taking what is left; H hides it and the desk fills the window; the desk's or pad's close brings a hidden panel back rather than leave the window empty.",
-       "severity": 2
-      },
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_shell.py::test_the_panel_opens_on_graph_filling_the_window",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        243,
-        255
-       ]
-      },
-      {
-       "id": "tests/test_ui_desk.py::test_the_desk_takes_the_room_it_has",
-       "file": "tests/test_ui_desk.py",
-       "lines": [
-        209,
-        251
-       ]
-      },
-      {
-       "id": "tests/test_ui_desk.py::test_the_panel_opens_beside_a_four_by_three_desk",
-       "file": "tests/test_ui_desk.py",
-       "lines": [
-        384,
-        397
-       ]
-      },
-      {
-       "id": "tests/test_ui_pad.py::test_the_panel_stays_in_a_window_too_narrow_for_it_and_the_column",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        56,
-        64
-       ]
-      },
-      {
-       "id": "tests/test_ui_pad.py::test_the_pad_takes_the_top_of_the_desks_column",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        158,
-        180
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_closing_the_desk_or_pad_brings_a_hidden_panel_back",
+     "name": "test_a_take_over_press_cuts_only_taken_ports_and_says_each_cut",
      "how": "merge",
      "tier": "fast",
-     "asserts": "the desk's or pad's close chip brings back a hidden panel unless the desk fills the window",
+     "asserts": "one press cuts every taken port it can in one push and says the cuts, the cut source keeps its entry, a second outlet on one port is refused, a missing-node pin stays refused, and a member's other pin stays open",
      "outcomes": [
       {
-       "id": "panel.30",
-       "outcome": "CONTROLS is pinned to the control window, never dragged: the whole window, or right of the desk and pad column at least PANEL_W wide with the column taking what is left; H hides it and the desk fills the window; the desk's or pad's close brings a hidden panel back rather than leave the window empty.",
+       "id": "panel.10",
+       "outcome": "A wire into a port replaces only the one wire into that port (a scene's geometry takes several); deleting a node takes its entry and every wire touching it, an effect or the backdrop lifted so the chain closes over it, an effect with its slots, a hands node with its layer and guide, a key on it dropped; a window or All outputs deleted shows its ground; the camera is the look's one and is never deleted; a frame node left unwired is kept by its entry, drawn faint.",
        "severity": 2
+      },
+      {
+       "id": "panel.14",
+       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_desk.py::test_the_close_chip_closes_the_desk_and_never_leaves_the_window_empty",
-       "file": "tests/test_ui_desk.py",
+       "id": "tests/test_wire_take_over.py::test_two_cuts_are_one_press_and_both_said",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        162,
-        169
+        185,
+        198
        ]
       },
       {
-       "id": "tests/test_ui_pad.py::test_the_pads_x_closes_it_and_never_leaves_the_window_empty",
-       "file": "tests/test_ui_pad.py",
+       "id": "tests/test_wire_take_over.py::test_a_source_a_cut_mentions_last_keeps_its_entry",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        25,
-        53
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_desk_sits_under_the_pad",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with both up the desk room starts below the pad window and inside the display",
-     "outcomes": [
-      {
-       "id": "panel.30",
-       "outcome": "CONTROLS is pinned to the control window, never dragged: the whole window, or right of the desk and pad column at least PANEL_W wide with the column taking what is left; H hides it and the desk fills the window; the desk's or pad's close brings a hidden panel back rather than leave the window empty.",
-       "severity": 2
-      },
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pad.py::test_the_desk_moves_under_the_pad",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        285,
-        296
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_renderer_draws_in_cpp_or_as_it_did",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "native draws through the C++ backend and scales clip rects to framebuffer pixels; otherwise the Python renderer draws",
-     "outcomes": [
-      {
-       "id": "panel.43",
-       "outcome": "The control window's imgui draw goes through Dear ImGui's own OpenGL 3 backend where there is one, else as GlfwRenderer draws; the Python renderer's handles and font textures stay and the clip rects are left in framebuffer pixels after the draw, so the panel:graph replay still reads them.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_on_change.py::test_the_renderer_draws_in_cpp_or_as_it_did",
-       "file": "tests/test_ui_on_change.py",
-       "lines": [
-        95,
-        109
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_on_screen_desk.py",
-   "topic": "the APC40 drawn from the live table",
-   "tests": [
-    {
-     "name": "test_the_desk_lights_the_live_layers_rows_and_follows_an_edit",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "on a built patch the lit set is the layer's rows plus invariants on both layers, removing, binding or disabling a row changes it at once with no MIDI adapter, and a retargeted row redraws while a fader keeps its pickup catch",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_desk.py::test_the_diagram_follows_an_edit_and_needs_no_midi_device",
-       "file": "tests/test_ui_desk.py",
-       "lines": [
-        96,
-        108
+        69,
+        74
        ]
       },
       {
-       "id": "tests/test_ui_desk.py::test_the_cached_map_follows_a_row_on_send_b_switched_off",
-       "file": "tests/test_ui_desk.py",
+       "id": "tests/test_wire_take_over.py::test_two_outlets_on_one_taken_port_cut_one_cable_and_the_second_is_refused",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        474,
-        483
+        201,
+        211
        ]
       },
       {
-       "id": "tests/test_desk.py::test_a_desk_edit_on_the_page_redraws_and_keeps_the_faders_catch",
-       "file": "tests/test_desk.py",
+       "id": "tests/test_wire_take_over.py::test_a_pin_refused_for_another_reason_stays_refused_beside_a_take_over",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        164,
-        184
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_ui_desk.py::test_the_diagram_lights_the_loaded_loadables_desk_and_the_invariant_controls"
-     ]
-    },
-    {
-     "name": "test_each_desk_control_has_one_unique_glyph_and_one_cell",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "LAYOUT has one entry per protocol control, no cells overlap, glyphs are unique and resolve on any channel, and every row of DEFAULT_MAP, the factory desk, the meta table and built patches has one",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_desk.py::test_one_layout_entry_per_protocol_control",
-       "file": "tests/test_ui_desk.py",
-       "lines": [
-        44,
-        57
-       ]
-      },
-      {
-       "id": "tests/test_ui_desk.py::test_no_two_layout_entries_overlap",
-       "file": "tests/test_ui_desk.py",
-       "lines": [
-        60,
-        67
-       ]
-      },
-      {
-       "id": "tests/test_ui_desk.py::test_glyphs_are_unique_and_short",
-       "file": "tests/test_ui_desk.py",
-       "lines": [
-        70,
-        79
-       ]
-      },
-      {
-       "id": "tests/test_ui_desk.py::test_the_glyph_resolves_a_row_on_any_channel",
-       "file": "tests/test_ui_desk.py",
-       "lines": [
-        82,
-        90
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_ui_desk.py::test_every_midi_row_shipped_has_a_glyph"
-     ]
-    },
-    {
-     "name": "test_send_b_draws_as_fine_unless_a_row_takes_it",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "SEND B draws as Fine lit while held, and a table row on it is drawn instead unless disabled",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_desk.py::test_send_b_is_drawn_as_fine_and_lit_while_held",
-       "file": "tests/test_ui_desk.py",
-       "lines": [
-        420,
-        431
-       ]
-      },
-      {
-       "id": "tests/test_ui_desk.py::test_a_row_on_send_b_takes_the_button_as_the_adapter_says",
-       "file": "tests/test_ui_desk.py",
-       "lines": [
-        448,
-        460
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_on_screen_pad.py",
-   "topic": "the gamepad drawn from the live table; its four views",
-   "tests": [
-    {
-     "name": "test_the_pad_lights_each_rows_control_and_stops_at_once_when_disabled",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "every factory pad row lands on a control, touch and motion rows light the touchpad and tilt, and a disabled or re-pointed row stops lighting on the next read",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pad.py::test_a_disabled_row_does_not_light",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        120,
-        125
-       ]
-      },
-      {
-       "id": "tests/test_ui_pad.py::test_a_disabled_or_replaced_row_stops_showing_at_once",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        737,
-        760
-       ]
-      },
-      {
-       "id": "tests/test_ui_pad.py::test_every_factory_pad_row_lands_on_a_control",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        110,
+        108,
         117
        ]
       },
       {
-       "id": "tests/test_ui_pad.py::test_touch_and_motion_rows_light_the_touchpad_and_the_tilt",
-       "file": "tests/test_ui_pad.py",
+       "id": "tests/test_wire_take_over.py::test_a_member_feeding_another_port_leaves_its_other_pin_open",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        379,
-        388
+        231,
+        247
        ]
       }
      ]
     },
     {
-     "name": "test_a_free_control_shows_the_apps_built_in_job_in_grey",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a free axis or quiet stick shows its built-in job and a route takes the words over; a sleeping pad still shows its model's rows; the window's rows equal what the router would do per control; the stick-quiet check matches the device",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pad.py::test_a_free_axis_says_what_the_app_does_with_it",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        128,
-        137
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_a_joycons_stick_with_the_totem_off_says_what_it_does_and_no_dial",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        586,
-        602
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_a_sleeping_pad_is_labelled_with_what_it_will_do",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        655,
-        662
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_the_pad_window_says_the_layout_and_leaves_the_edge_its_table",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        364,
-        374
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_joycons_window_says_the_row_and_the_device_agrees",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        942,
-        952
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_pair_lights_both_its_poles",
+     "name": "test_the_plain_press_never_cuts",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a pair row, saved or node-mode, appears for both hat:N and hat:S",
+     "asserts": "the plain press refuses a taken port whatever feeds it, lands a free one as one step, offers no chip with nothing taken or for a pin refused otherwise, and the meta bus cable is no cut",
      "outcomes": [
       {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
+       "id": "panel.14",
+       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_paired_axes.py::test_the_pad_window_lights_both_poles",
-       "file": "tests/test_paired_axes.py",
+       "id": "tests/test_wire_take_over.py::test_the_plain_chip_never_cuts_whatever_feeds_the_port",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        519,
-        524
+        268,
+        273
        ]
       },
       {
-       "id": "tests/test_node_mode_pad.py::test_a_pair_lights_both_its_poles_in_the_window",
-       "file": "tests/test_node_mode_pad.py",
+       "id": "tests/test_wire_take_over.py::test_no_chip_with_nothing_taken_or_nothing_open",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        925,
-        931
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_lanes_view_shows_routed_lanes_and_pairs",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a routed stick direction shows in Lanes with its value, an unrouted one not, and the pairs group shows its up value and rest",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pad.py::test_a_routed_dial_lane_shows_in_lanes",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        719,
-        734
+        79,
+        86
        ]
       },
       {
-       "id": "tests/test_paired_axes.py::test_the_lanes_view_has_a_pairs_group",
-       "file": "tests/test_paired_axes.py",
+       "id": "tests/test_wire_take_over.py::test_no_chip_for_a_pin_refused_for_another_reason",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        533,
-        538
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_dialed_stick_is_labelled_and_an_absent_pad_rests",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a dialed stick's label differs from the built-in job while the other keeps it, a second pad's dial leaves the primary alone, and an unplugged or other-deck pad reads zero through the public readout",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dial.py::test_the_pad_picture_shows_a_dialed_stick",
-       "file": "tests/test_dial.py",
-       "lines": [
-        503,
-        530
+        89,
+        93
        ]
       },
       {
-       "id": "tests/test_dial.py::test_a_second_pads_dial_route_leaves_the_primarys_stick_alone",
-       "file": "tests/test_dial.py",
+       "id": "tests/test_wire_take_over.py::test_the_meta_bus_cable_is_not_a_cut",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        574,
-        580
-       ]
-      },
-      {
-       "id": "tests/test_dial.py::test_an_unplugged_pad_draws_no_sectors_and_is_never_asked",
-       "file": "tests/test_dial.py",
-       "lines": [
-        533,
-        571
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_pad_model_has_its_own_layout_one_entry_per_control",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "every button, hat and axis is on the layout once with a name, and each model's extras sit inside the design space without overlap; no glyph characters pinned",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pad.py::test_one_layout_entry_per_control_the_pad_sends",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        70,
-        79
-       ]
-      },
-      {
-       "id": "tests/test_ui_pad.py::test_the_edge_draws_its_own_face_and_its_extras_without_overlap",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        361,
-        376
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "each of the four views with no pad, Xbox and Edge draws in one room with no scroll, picked by ui.pad_view stepping round; big labels lit controls, small glyphs only",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pad.py::test_every_view_draws_every_pad_and_never_scrolls",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        415,
-        439
-       ]
-      },
-      {
-       "id": "tests/test_ui_pad.py::test_the_big_pad_names_every_lit_control_and_never_scrolls",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        253,
-        270
-       ]
-      },
-      {
-       "id": "tests/test_ui_pad.py::test_the_small_pad_draws_glyphs_only",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        273,
-        282
-       ]
-      },
-      {
-       "id": "tests/test_ui_pad.py::test_the_header_steps_through_the_views",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        442,
-        451
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_switch_draws_or_hides_the_pad",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "ui.pad_diagram off draws no pad window and the desk keeps the column",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pad.py::test_the_switch_draws_it_and_hides_it",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        239,
-        250
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_where_nanovg_cannot_draw_the_room_says_why",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "without GL Faithful and Cockpit say why and Map and Lanes still work",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pad.py::test_where_nanovg_cannot_draw_the_room_says_why",
-       "file": "tests/test_ui_pad.py",
-       "lines": [
-        544,
-        565
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_outputs_and_system.py",
-   "topic": "OUTPUT and SYSTEM say what is shown, what is black, every device and alert",
-   "tests": [
-    {
-     "name": "test_the_output_section_says_what_each_output_shows_and_why_black",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "each output's line names its source and why it is black by reason code, and black_outputs answers fresh over dim, scene, master, bus cuts and wiring; no sentences or call counts pinned",
-     "outcomes": [
-      {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_shell.py::test_the_output_page_says_what_each_output_shows",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        2077,
-        2135
-       ]
-      },
-      {
-       "id": "tests/test_ui_kept.py::test_why_an_output_is_black_follows_everything_it_is_made_of",
-       "file": "tests/test_ui_kept.py",
-       "lines": [
-        152,
-        197
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_footer_names_a_black_output_and_a_dim",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the footer names black outputs (not for a master dim) and shows the dim readout on every page while dimmed, nothing at full",
-     "outcomes": [
-      {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_shell.py::test_the_footer_names_a_black_output",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        2158,
-        2178
-       ]
-      },
-      {
-       "id": "tests/test_ui_shell.py::test_the_dim_is_first_on_output_and_the_footer_says_so_while_dimmed",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        810,
-        835
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_system_lists_one_line_per_device_and_every_alert",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "one line per device in list order (an error one in the warning colour), the config error, notes, dream reason, stall log and library path or missing library show only while true, and render errors stay in the banner with the panel hidden until dismissed",
-     "outcomes": [
-      {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_shell.py::test_system_page_shows_one_line_per_device",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        289,
-        335
-       ]
-      },
-      {
-       "id": "tests/test_ui_shell.py::test_system_page_shows_a_config_error_and_notes",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        266,
-        286
-       ]
-      },
-      {
-       "id": "tests/test_ui_shell.py::test_system_page_shows_the_dream_error_and_the_stall_log",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        385,
-        405
-       ]
-      },
-      {
-       "id": "tests/test_shared_library.py::test_the_system_page_says_where_the_library_is",
-       "file": "tests/test_shared_library.py",
-       "lines": [
-        130,
-        143
-       ]
-      },
-      {
-       "id": "tests/test_ui_shell.py::test_a_render_error_and_the_dream_error_show_in_the_red_banner",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        349,
-        382
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_missing_device_is_said_on_output_the_graph_head_and_system",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a patch wiring a window or device the rig lacks gets a chip on OUTPUT, the GRAPH head and SYSTEM, and nothing otherwise",
-     "outcomes": [
-      {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_device_wants.py::test_a_window_the_meta_lacks_is_said_on_output_and_the_graph_head",
-       "file": "tests/test_device_wants.py",
-       "lines": [
-        424,
-        449
-       ]
-      },
-      {
-       "id": "tests/test_device_wants.py::test_the_chip_draws_on_the_graph_head_the_loadable_strip_and_system",
-       "file": "tests/test_device_wants.py",
-       "lines": [
-        190,
+        214,
         220
        ]
       }
      ]
     },
     {
-     "name": "test_the_video_sound_line_shows_only_while_true",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the video-sound line is drawn only while listening to the mix and the toggle stands in every state",
-     "outcomes": [
-      {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_video_sound_path.py::test_the_line_is_there_only_while_it_is_true",
-       "file": "tests/test_video_sound_path.py",
-       "lines": [
-        240,
-        250
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_footer_shows_each_library_line_once_per_saying",
+     "name": "test_scene_geometry_takes_several_wires_and_offers_no_take_over",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a line said twice shows twice, one assigned every frame is not shown again, and it clears on time",
+     "asserts": "an outlet into scene.geometry adds beside the existing wires in draw order and the take-over cuts only the output's cable",
      "outcomes": [
       {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "id": "panel.10",
+       "outcome": "A wire into a port replaces only the one wire into that port (a scene's geometry takes several); deleting a node takes its entry and every wire touching it, an effect or the backdrop lifted so the chain closes over it, an effect with its slots, a hands node with its layer and guide, a key on it dropped; a window or All outputs deleted shows its ground; the camera is the look's one and is never deleted; a frame node left unwired is kept by its entry, drawn faint.",
        "severity": 2
+      },
+      {
+       "id": "panel.14",
+       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_loadable.py::test_a_line_assigned_every_frame_does_not_pin_the_footer",
-       "file": "tests/test_ui_loadable.py",
+       "id": "tests/test_wire_take_over.py::test_scene_geometry_has_nothing_to_cut_and_keeps_its_draw_order",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        313,
-        353
+        122,
+        133
        ]
       },
       {
-       "id": "tests/test_ui_loadable.py::test_a_line_said_twice_shows_twice",
-       "file": "tests/test_ui_loadable.py",
+       "id": "tests/test_wire_take_over.py::test_an_outlet_into_scene_geometry_is_the_plain_chips",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        280,
-        310
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_players_board.py",
-   "topic": "the players board: mouse-only moves through the meta controller, the tray, keys",
-   "tests": [
-    {
-     "name": "test_a_token_dragged_or_clicked_across_changes_duty_as_one_said_step",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "drag or click-pick then lane moves the player's duty and its controllers' decks, writes the file, is undoable and said (footer and line agree, non-empty), from the small or large board and for an empty seat",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_dragging_a_token_across_changes_duty_and_says_so",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        99,
-        111
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_click_on_the_token_then_the_lane_changes_duty",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        114,
-        121
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_the_footer_chip_opens_it_large_and_it_moves_people_too",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        355,
-        363
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_an_empty_seat_takes_a_duty_and_says_it_holds_nothing",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        162,
-        166
+        136,
+        144
        ]
       }
      ]
     },
     {
-     "name": "test_a_controller_dragged_or_clicked_onto_a_token_registers_it",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "register runs through the meta controller with deck, on_players and controllers_of updated, clicking another controller of the same player only re-picks",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_dragging_a_controller_to_a_token_registers_it",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        171,
-        182
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_controller_clicked_then_a_token_registers_it",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        185,
-        192
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_click_on_the_targets_controller_gives_the_picked_one",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        537,
-        542
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_click_on_the_same_players_other_controller_picks_that_one",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        545,
-        550
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_drop_or_click_on_nothing_moves_nobody",
+     "name": "test_a_cut_the_read_would_refuse_or_a_stale_plan_lands_nothing",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a lane click with no pick, a drop outside any lane or in the token's own lane, a stray click after a move and a controller dragged to a lane move no duty and write no file",
+     "asserts": "a cut that would close a loop is not offered, and a press after the group lost its ports refuses in words and pushes nothing",
      "outcomes": [
       {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
+       "id": "panel.9",
+       "outcome": "A picture-graph edit on GRAPH (wire, unwire, add, delete, insert, place, set, key, starter, switch pick, cloud device) is a new graph section read back as a loadable patch would read it and landed only if it reads clean, as one undo step that dirties the patch and rebuilds the renderer; a refusal (a wrong port type, a loop, a placement it contradicts) is said on the head and on the drag, and nothing changes. An edit that makes no difference says 'already so' and pushes no step.",
+       "severity": 3
+      },
+      {
+       "id": "panel.14",
+       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_players.py::test_a_click_on_a_lane_with_nobody_picked_moves_nobody_and_says_how",
-       "file": "tests/test_ui_players.py",
+       "id": "tests/test_wire_take_over.py::test_a_cut_cannot_take_a_port_the_read_would_refuse",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        124,
-        129
+        96,
+        105
        ]
       },
       {
-       "id": "tests/test_ui_players.py::test_a_drag_dropped_on_nothing_adopts_nothing",
-       "file": "tests/test_ui_players.py",
+       "id": "tests/test_wire_take_over.py::test_a_press_once_the_plan_is_gone_refuses",
+       "file": "tests/test_wire_take_over.py",
        "lines": [
-        883,
-        886
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_drop_on_nothing_moves_nobody",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        132,
-        137
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_stray_click_on_a_lane_after_a_move_moves_nobody",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        510,
-        516
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_token_dropped_in_its_own_lane_is_no_move",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        156,
-        159
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_press_on_a_controller_is_not_a_press_on_its_token",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        195,
-        199
+        291,
+        297
        ]
       }
      ]
     },
     {
-     "name": "test_a_drag_dies_with_its_board_or_esc",
+     "name": "test_a_saved_groups_stack_inlet_stays_open_and_lists",
      "how": "merge",
      "tier": "fast",
-     "asserts": "hiding or closing the board mid-drag, or Esc, drops the drag and the release moves nobody; the next drag works",
+     "asserts": "open_ports keeps a saved group's stack inlet for a spawn's pin and a patch saved with one lists without raising",
      "outcomes": [
       {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
+       "id": "panel.14",
+       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_players.py::test_a_drag_whose_board_went_away_never_lands",
-       "file": "tests/test_ui_players.py",
+       "id": "tests/test_delay_stack.py::test_a_saved_stack_inlet_has_words_in_the_patch_list",
+       "file": "tests/test_delay_stack.py",
        "lines": [
-        140,
-        153
+        362,
+        370
        ]
       },
       {
-       "id": "tests/test_ui_players.py::test_a_large_boards_drag_does_not_outlive_it_while_the_pane_draws",
-       "file": "tests/test_ui_players.py",
+       "id": "tests/test_delay_stack.py::test_a_stack_inlet_of_a_saved_group_stays_open",
+       "file": "tests/test_delay_stack.py",
        "lines": [
-        519,
-        534
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_esc_drops_a_carried_token_and_the_release_moves_nobody",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        446,
-        459
+        305,
+        314
        ]
       }
      ]
     },
     {
-     "name": "test_the_tray_lists_only_what_no_entry_reads",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a pad or MIDI port no entry reads is loose and drawn, one an entry names, waits for or Hyperspace's own is not, a second APC40 or two pads of one model are seats of their own, and nothing is adopted by itself",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_the_tray_shows_a_pad_no_entry_reads",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        244,
-        256
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_midi_port_nobody_lists_waits_in_the_tray_and_adopts_nothing_by_itself",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        854,
-        860
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_pad_an_entry_is_off_for_or_waits_for_is_not_loose",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        563,
-        572
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_port_an_entry_names_or_our_own_is_not_loose",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        914,
-        918
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_desk_like_another_is_still_loose_and_gets_a_port_of_its_own",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        1015,
-        1023
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_two_pads_of_one_model_loose_are_two_seats_one_drag_each",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        1003,
-        1012
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_adopting_from_the_tray_writes_one_entry_and_one_undo_step",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a drag or click from the tray onto a player writes one entry at the end of the shared list by its model (an APC40 as apc40) with the player qualifier, leaves the tray, and pushes its own undo step",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_dragging_from_the_tray_adopts_it_for_that_player",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        863,
-        880
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_tray_item_clicked_then_a_token_adopts_it",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        889,
-        895
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_pad_from_the_tray_is_adopted_by_its_model_and_named_for_rows",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        898,
-        911
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_an_apc40_with_no_entry_is_drawn_as_itself_and_is_apc40",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        921,
-        930
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_the_same_cell_clicked_again_is_no_second_seat",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        985,
-        1000
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_an_earlier_moves_undo_leaves_an_adopted_controller_with_its_holder",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        1044,
-        1054
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_board_survives_midi_library_and_entry_failures",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a failing MIDI look is said and pads still found, MIDI off never looks, a missing library lands the adopt for this run only, and a bad entry leaves the list empty, none raising",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_a_tray_that_cannot_look_for_midi_says_why_and_still_finds_pads",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        1057,
-        1070
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_midi_off_on_this_mac_is_no_look",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        933,
-        937
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_why_there_is_no_midi_is_said_on_the_board_not_a_crash",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        951,
-        956
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_the_board_says_the_library_is_not_there_and_an_adopt_still_lands_this_run",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        969,
-        982
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_bad_entry_in_the_walk_doesnt_reach_the_board",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        1073,
-        1077
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_write_that_failed_or_a_controller_unplugged_is_said",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a move or undo whose file write fails still lands and is a warning, and an undo of an unplugged controller is refused in words until it is back",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_a_file_that_did_not_follow_the_undo_is_a_warning_on_the_line",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        711,
-        721
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_move_the_file_did_not_keep_says_so",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        553,
-        560
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_controller_unplugged_since_stays_and_the_board_says_why",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        693,
-        708
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_board_with_no_list_is_read_only",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a tray drag on a board with no list leaves the player's controllers exactly as before",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_a_board_with_no_list_is_read_only_as_it_was",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        959,
-        966
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_chip_turns_a_controller_on_or_off_on_this_mac_alone",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the chip writes this Mac's file and leaves the shared list unchanged",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_the_chip_turns_a_controller_on_or_off_on_this_mac_alone",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        1030,
-        1041
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_o_key_opens_the_board_only_bare",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "bare O toggles the large board even with the panel folded, a modifier or a table row on O stands it down, and with no meta controller there is no board",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_the_key_opens_it_and_esc_closes_it_and_a_modifier_does_neither",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        372,
-        384
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_it_opens_with_the_panel_folded",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        756,
-        760
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_row_learned_onto_the_key_keeps_it",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        396,
-        402
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_panel_with_no_meta_controller_draws_no_board",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        763,
-        771
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_esc_goes_to_the_text_field_then_the_board_then_graph",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "Esc closes an open text field first, then the board without reaching GRAPH, clears a pick, goes to GRAPH with no board, and a stale stamp from another context never takes GRAPH's Esc",
-     "outcomes": [
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_esc_in_a_text_field_leaves_the_board_open",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        405,
-        423
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_esc_closing_the_board_does_not_also_reach_graph",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        426,
-        443
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_esc_with_a_board_on_screen_still_lets_go_of_the_pick",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        502,
-        507
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_esc_with_no_board_on_screen_is_graphs",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        462,
-        482
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_a_stamp_from_another_imgui_context_never_takes_graphs_esc",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        485,
-        499
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_app_hands_the_panel_its_meta_controller",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the panel the app builds has the app's meta controller and draws the board, asserted on the built objects rather than app.py's text",
-     "outcomes": [
-      {
-       "id": "panel.25",
-       "outcome": "Cmd-Z goes to the stack of what is under the mouse: a watched param by its own layer (patch or meta controller), else the section under it (output, audio, analyzer and hands the meta controller's), the players board the meta stack for its moves alone, the playlist's popup no stack; else the panel's deck.",
-       "severity": 2
-      },
-      {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_the_app_hands_the_panel_its_meta_controller",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        798,
-        802
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_kinect_pane.py",
-   "topic": "a Kinect's pane asks through request and shows telemetry",
-   "tests": [
-    {
-     "name": "test_tilt_is_sent_on_release_and_go_and_level_each_once",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "dragging tilt asks nothing until release, then one request; typed tilt, go and level each send one",
-     "outcomes": [
-      {
-       "id": "panel.34",
-       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_kinect.py::test_tilt_is_sent_on_release_and_never_while_dragging",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        135,
-        149
-       ]
-      },
-      {
-       "id": "tests/test_ui_kinect.py::test_go_and_level_are_the_other_deliberate_actions",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        152,
-        165
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_control_asks_through_request_with_its_value",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "ir, exposure, led, video, restart, reconnect and flicker go through request by value, auto exposure first asks to turn it off",
-     "outcomes": [
-      {
-       "id": "panel.34",
-       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_kinect.py::test_the_infrared_and_exposure_are_sent_on_release_by_value",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        195,
-        202
-       ]
-      },
-      {
-       "id": "tests/test_ui_kinect.py::test_the_led_video_and_streams_ask_for_what_was_picked",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        175,
-        192
-       ]
-      },
-      {
-       "id": "tests/test_ui_kinect.py::test_auto_exposure_starts_as_the_sensor_treats_it_on",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        510,
-        516
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_drawing_asks_nothing_and_writes_no_param",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "twenty frames of drawing ask and place nothing and write no param; the pane only tells the device it is watched",
-     "outcomes": [
-      {
-       "id": "panel.34",
-       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_kinect.py::test_nothing_is_asked_by_drawing",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        168,
-        172
-       ]
-      },
-      {
-       "id": "tests/test_ui_kinect.py::test_the_pane_tells_the_device_it_is_looked_at",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        360,
-        365
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_control_that_cannot_act_asks_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a control the device cannot use, every control with no sensor, and a setting a sink row drives ask nothing, with their reason shown; restart still asks",
-     "outcomes": [
-      {
-       "id": "panel.34",
-       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_kinect.py::test_a_control_the_device_cannot_use_is_disabled_with_its_word",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        218,
-        239
-       ]
-      },
-      {
-       "id": "tests/test_ui_kinect.py::test_no_sensor_says_so_on_every_control_and_asks_nothing",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        242,
-        251
-       ]
-      },
-      {
-       "id": "tests/test_ui_kinect.py::test_a_setting_a_sink_row_drives_is_the_routes_not_the_sliders",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        476,
-        487
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_placement_is_this_run_only_and_says_so",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "far and mirror go through place, not request, with the not-saved line shown",
-     "outcomes": [
-      {
-       "id": "panel.34",
-       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_kinect.py::test_the_placement_is_this_run_only_and_says_so",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        205,
-        215
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_telemetry_shows_the_snapshot",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the snapshot's model, nearest, median, point count and tilt appear in the drawn text; no separators pinned",
-     "outcomes": [
-      {
-       "id": "panel.34",
-       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_kinect.py::test_the_telemetry_reads_the_snapshot",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        254,
-        263
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_analyzer.py",
-   "topic": "analyzer scenes, resets, bands, the band editor; the analyzer's name",
-   "tests": [
-    {
-     "name": "test_reset_goes_to_the_selected_scene",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "after select_scene(4) a band reset lands on that scene's trim",
-     "outcomes": [
-      {
-       "id": "panel.35",
-       "outcome": "The analyzer's scenes are code data: selecting one lands its strip on the bands through the registry (a held knob keeps its offset, the strip reads clean) and tells the library; Reset and Reset band go to the selected scene, never hard-coded defaults, and never move the scene selection or the layout; Reset all is undone by a second press within 8 s, layout and strip whole, and that undo is dropped on a scene or layout change; adding, removing or moving a band rebuilds the band.* params, the open strip following its band, and the last band is never removed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_control.py::test_reset_resolves_to_selected_scene",
-       "file": "tests/test_control.py",
-       "lines": [
-        73,
-        78
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_reset_all_is_undone_by_a_second_press_within_the_window",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a second press inside UNDO_S restores and disarms, after it lapses a press is a fresh reset, and a scene change drops the undo",
-     "outcomes": [
-      {
-       "id": "panel.35",
-       "outcome": "The analyzer's scenes are code data: selecting one lands its strip on the bands through the registry (a held knob keeps its offset, the strip reads clean) and tells the library; Reset and Reset band go to the selected scene, never hard-coded defaults, and never move the scene selection or the layout; Reset all is undone by a second press within 8 s, layout and strip whole, and that undo is dropped on a scene or layout change; adding, removing or moving a band rebuilds the band.* params, the open strip following its band, and the last band is never removed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_control.py::test_reset_all_undo_window",
-       "file": "tests/test_control.py",
-       "lines": [
-        81,
-        89
-       ]
-      },
-      {
-       "id": "tests/test_control.py::test_undo_window_lapses",
-       "file": "tests/test_control.py",
-       "lines": [
-        92,
-        99
-       ]
-      },
-      {
-       "id": "tests/test_control.py::test_scene_change_discards_undo",
-       "file": "tests/test_control.py",
-       "lines": [
-        102,
-        108
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_adding_or_removing_a_band_rebuilds_the_params_and_the_editor_follows",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "band.add, remove and move change the band.* params and the editor draws at every count from one to N_MAX",
-     "outcomes": [
-      {
-       "id": "panel.35",
-       "outcome": "The analyzer's scenes are code data: selecting one lands its strip on the bands through the registry (a held knob keeps its offset, the strip reads clean) and tells the library; Reset and Reset band go to the selected scene, never hard-coded defaults, and never move the scene selection or the layout; Reset all is undone by a second press within 8 s, layout and strip whole, and that undo is dropped on a scene or layout change; adding, removing or moving a band rebuilds the band.* params, the open strip following its band, and the last band is never removed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_bands.py::test_editor_add_remove_follow_the_registry",
-       "file": "tests/test_ui_bands.py",
-       "lines": [
-        161,
-        172
-       ]
-      },
-      {
-       "id": "tests/test_ui_bands.py::test_editor_draws_at_every_band_count",
-       "file": "tests/test_ui_bands.py",
-       "lines": [
-        141,
-        158
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_band_editor_writes_only_through_band_f_and_q",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "apply_fq writes band.<i>.f and .q through the registry clamped; an edge drag keeps the other edge and never flips; fit_box spans the box either way up, clamped",
-     "outcomes": [
-      {
-       "id": "panel.36",
-       "outcome": "The band editor writes a band's frequency and width only through band.<i>.f / .q (centre drag, edge drag keeping the other edge, a box fit), so the change is saved, learnable and undoable.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_bands.py::test_apply_fq_writes_through_the_registry",
-       "file": "tests/test_ui_bands.py",
-       "lines": [
-        116,
-        127
-       ]
-      },
-      {
-       "id": "tests/test_ui_bands.py::test_drag_edge_moves_one_edge_and_keeps_the_other",
-       "file": "tests/test_ui_bands.py",
-       "lines": [
-        62,
-        76
-       ]
-      },
-      {
-       "id": "tests/test_ui_bands.py::test_fit_box_clamps_to_the_params_ranges",
-       "file": "tests/test_ui_bands.py",
-       "lines": [
-        50,
-        59
-       ]
-      },
-      {
-       "id": "tests/test_ui_bands.py::test_fit_box_is_the_frequency_extent_either_way_up",
-       "file": "tests/test_ui_bands.py",
-       "lines": [
-        42,
-        47
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_band_group_is_called_the_analyzer_in_every_word",
+     "name": "test_spawning_a_patch_is_one_undo_step_and_writes_no_file",
      "how": "new",
      "tier": "fast",
-     "asserts": "word, title and part say the analyzer for the band group and its key for any other, never raising on a hand-edited value; the saved keys are unchanged",
+     "asserts": "spawning a saved patch onto the canvas pushes one undo step, lights the dot, lands its host ports as open pins or by saved wire on free ports only, and writes no file",
      "outcomes": [
       {
-       "id": "panel.42",
-       "outcome": "The panel calls the band group the analyzer in every word it shows (word, title, part), any other group by its key, and never raises on a value a hand-edited file left there; the saved group keys and band.* ids are unchanged; groupwords imports nothing from the package.",
-       "severity": 1
+       "id": "panel.14",
+       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
+       "severity": 3
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_saving_a_group_as_a_patch_never_writes_over_a_name_or_carries_what_it_cannot",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "save as patch writes only <library>/patches/<slug>.json, refuses a taken name and a group holding what a patch cannot carry, writing nothing",
+     "outcomes": [
+      {
+       "id": "panel.14",
+       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
+       "severity": 3
       }
      ],
      "sources": []
@@ -1781,113 +247,661 @@
    ]
   },
   {
-   "path": "tests/panel/test_node_mode_saved_form.py",
-   "topic": "node mode's saved form: lenient read, one entry each, written only when pointed",
+   "path": "tests/panel/test_groups.py",
+   "topic": "group, ungroup, rename, open/close, move",
    "tests": [
     {
-     "name": "test_a_bad_or_second_entry_is_noted_and_left_out",
-     "how": "merge",
+     "name": "test_each_group_edit_is_one_undo_step_on_the_loaded_patch",
+     "how": "new",
      "tier": "fast",
-     "asserts": "six malformed entries each read to an empty NodeMode with one note, a second entry for a controller loses with a note, an unknown kind is kept",
+     "asserts": "group, ungroup, rename, open/close and move each change the loaded patch's groups and layout as one undo step that undoes",
      "outcomes": [
       {
-       "id": "panel.37",
-       "outcome": "Node mode's saved form reads any file without failing (a bad entry noted and left out, a second entry for one controller losing to the first), keeps one entry per player and controller kind in one order whatever made it, and is written only when something points.",
-       "severity": 3
+       "id": "panel.15",
+       "outcome": "Group, ungroup, rename, open/close and move a group edit the loaded patch's groups and layout as one undo step each; a group refuses the rig's render kinds, a device, the analyzer, the sequencer, a node the patch lacks and another group.",
+       "severity": 2
       }
      ],
-     "sources": [
-      {
-       "id": "tests/test_nodemode.py::test_what_is_not_an_entry_is_said_and_left_out",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        43,
-        50
-       ]
-      },
-      {
-       "id": "tests/test_nodemode.py::test_a_second_entry_for_one_controller_loses_and_a_kind_unknown_here_is_kept",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        53,
-        57
-       ]
-      }
-     ]
+     "sources": []
     },
     {
-     "name": "test_entries_are_one_per_player_and_controller_in_one_order",
-     "how": "merge",
+     "name": "test_a_group_refuses_render_kinds_devices_and_another_group",
+     "how": "new",
      "tier": "fast",
-     "asserts": "entries read in either order give one NodeMode; pointing and leaving keep one entry per controller; a second player's desk and a pad on another node get their own entries",
+     "asserts": "grouping a rig render kind, a device, the analyzer, the sequencer, a node the patch lacks or another group is refused in words and nothing changes",
      "outcomes": [
       {
-       "id": "panel.37",
-       "outcome": "Node mode's saved form reads any file without failing (a bad entry noted and left out, a second entry for one controller losing to the first), keeps one entry per player and controller kind in one order whatever made it, and is written only when something points.",
-       "severity": 3
-      },
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "id": "panel.15",
+       "outcome": "Group, ungroup, rename, open/close and move a group edit the loaded patch's groups and layout as one undo step each; a group refuses the rig's render kinds, a device, the analyzer, the sequencer, a node the patch lacks and another group.",
        "severity": 2
-      },
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_layout_and_keys.py",
+   "topic": "positions, Turbo Tidy, framing, slings; GRAPH's own keys",
+   "tests": [
+    {
+     "name": "test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a saved position is never moved by layout and the auto layout leaves no two boxes overlapping, an expanded node and a thumbnail counted, without pinning ROW_H multiples",
+     "outcomes": [
       {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "id": "panel.17",
+       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_nodemode.py::test_the_entries_read_in_one_order_and_another_node_just_switches",
-       "file": "tests/test_nodemode.py",
+       "id": "tests/test_mask_thumbnails.py::test_a_taller_mask_node_keeps_a_saved_position_and_the_auto_layout_clears_it",
+       "file": "tests/test_mask_thumbnails.py",
        "lines": [
-        34,
-        40
+        439,
+        454
        ]
       },
       {
-       "id": "tests/test_node_desk.py::test_a_held_desk_is_player_twos_on_its_own_address",
-       "file": "tests/test_node_desk.py",
+       "id": "tests/test_graphview.py::test_an_expanded_node_pushes_its_column_down",
+       "file": "tests/test_graphview.py",
        "lines": [
-        507,
-        524
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_chosen_per_controller_a_desk_and_a_pad_on_two_nodes",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        436,
-        448
+        234,
+        244
        ]
       }
      ]
     },
     {
-     "name": "test_the_file_differs_only_by_the_node_mode_key_while_pointed",
+     "name": "test_undoing_a_load_puts_the_earlier_layout_back",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "loads patches with and without a layout and a show, undoes, and the layout and dirty state come back",
+     "outcomes": [
+      {
+       "id": "panel.17",
+       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graphview.py::test_undoing_a_load_puts_the_earlier_layout_back",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        255,
+        285
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a save with node mode left is byte-identical, pointed differs only by node_mode, routes kept",
+     "asserts": "the analyzer node's position saved in the show's layout reloads in place with the saved keys unchanged",
      "outcomes": [
       {
-       "id": "panel.37",
-       "outcome": "Node mode's saved form reads any file without failing (a bad entry noted and left out, a second entry for one controller losing to the first), keeps one entry per player and controller kind in one order whatever made it, and is written only when something points.",
-       "severity": 3
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "id": "panel.17",
+       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_node_desk.py::test_the_saved_file_is_byte_identical_and_only_the_key_differs",
-       "file": "tests/test_node_desk.py",
+       "id": "tests/test_person_words_saved.py::test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was",
+       "file": "tests/test_person_words_saved.py",
        "lines": [
-        1013,
-        1030
+        41,
+        61
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_saved_positions_are_read_in_the_scale_they_were_written_in",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "SCALE stays the unit saved layouts are written in",
+     "outcomes": [
+      {
+       "id": "panel.17",
+       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graphview.py::test_scale_is_what_saved_layouts_are_in",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        501,
+        504
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "T collapses every node, forgets positions and lays the graph left to right with no cable across a node or back across areas, zoom and place unchanged; 0 frames every node no closer than the start zoom",
+     "outcomes": [
+      {
+       "id": "panel.17",
+       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "T and 0 do nothing while typing, with a modifier, an active control or a popup, or with a table row on that key; Delete takes the selection only with the canvas focused",
+     "outcomes": [
+      {
+       "id": "panel.18",
+       "outcome": "GRAPH's own keys T and 0 fire only bare (nothing being typed, no modifier, no active control, no popup) and stand down for any table row on that key; Delete or Backspace takes the selected cable(s) or node(s) only with the canvas focused.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_thumbnails.py",
+   "topic": "pictures on GRAPH: wanted only when drawn and on screen; no output pixel moved",
+   "tests": [
+    {
+     "name": "test_only_drawn_on_screen_picture_nodes_want_a_thumbnail",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "on a built patch, drawn picture nodes (collapsed or not, a segment's mask included) want a thumbnail, none off screen or hidden; on_screen is true for any overlap, false for touching",
+     "outcomes": [
+      {
+       "id": "panel.19",
+       "outcome": "A picture node on GRAPH is drawn as its picture; a thumbnail is wanted only for nodes drawn and on the visible canvas (none with GRAPH closed, the preview's while held), and asking for them moves no output pixel. Zoomed out below readable size a node keeps its size and pins and draws only its title, picture and wired pins; a pin's hit target is at least 22 screen px at any zoom.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mask_thumbnails.py::test_the_page_wants_a_segments_mask_under_its_render_nodes_name",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        374,
+        380
+       ]
+      },
+      {
+       "id": "tests/test_thumbnails.py::test_on_screen_is_any_overlap",
+       "file": "tests/test_thumbnails.py",
+       "lines": [
+        254,
+        259
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_thumbnails.py::test_the_page_wants_the_picture_nodes_it_draws_on_screen",
+      "tests/test_thumbnails.py::test_the_page_draws_a_thumbnail_on_every_picture_node_collapsed_or_not"
+     ]
+    },
+    {
+     "name": "test_a_pin_shows_its_own_picture",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a segment's fg and bg pins are pictures and its mask, scene and depth pins not; a folded group draws its last outlet's own picture",
+     "outcomes": [
+      {
+       "id": "panel.11",
+       "outcome": "The graph on the canvas is the whole graph: every node and cable of the patch's section is drawn (an unreached node faint, never hidden), nothing is attached by itself, and the only cables not shown are a saved group's internals until its +, and preset only's hiding of what is neither in the section nor cabled to it (the channels and outputs always drawn); a node added from the picker stays drawn until cabled, a reveal that is never saved.",
+       "severity": 2
+      },
+      {
+       "id": "panel.19",
+       "outcome": "A picture node on GRAPH is drawn as its picture; a thumbnail is wanted only for nodes drawn and on the visible canvas (none with GRAPH closed, the preview's while held), and asking for them moves no output pixel. Zoomed out below readable size a node keeps its size and pins and draws only its title, picture and wired pins; a pin's hit target is at least 22 screen px at any zoom.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_segment_pin_is_its_own_picture_and_any_other_pin_is_not",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        399,
+        405
+       ]
+      },
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_groups_fg_outlet_shows_the_foreground_not_the_matte",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        383,
+        396
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_drawing_swatches_moves_no_output_pixel",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "real GL: FACES swatches draw only while the page asks and the output frame is pixel-identical",
+     "outcomes": [
+      {
+       "id": "panel.19",
+       "outcome": "A picture node on GRAPH is drawn as its picture; a thumbnail is wanted only for nodes drawn and on the visible canvas (none with GRAPH closed, the preview's while held), and asking for them moves no output pixel. Zoomed out below readable size a node keeps its size and pins and draws only its title, picture and wired pins; a pin's hit target is at least 22 screen px at any zoom.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_patterns.py::test_swatches_draw_only_while_the_page_asks_and_leave_the_frame_as_it_was",
+       "file": "tests/test_ui_patterns.py",
+       "lines": [
+        255,
+        295
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_selection.py",
+   "topic": "GRAPH's selection: published, drivable, shown in the side pane",
+   "tests": [
+    {
+     "name": "test_select_graph_node_publishes_the_selection_and_the_pane_shows_it",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "select_graph_node or a canvas click publishes graph_selected and brings the selection view (nothing selected says so); graph_selected follows the canvas with a section focused, and selecting by code does not move the view",
+     "outcomes": [
+      {
+       "id": "panel.20",
+       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "severity": 2
+      },
+      {
+       "id": "panel.21",
+       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_a_selection_shows_in_the_selection_view",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        120,
+        129
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_a_click_on_a_node_shows_the_selection",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        170,
+        187
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_the_pane_is_on_with_nothing_selected_and_says_so",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        57,
+        69
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_the_rail_is_gone_and_graph_is_live_on_every_frame",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        635,
+        648
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_selecting_a_node_by_code_does_not_move_the_view",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        771,
+        779
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_open_on_shows_the_nodes_section_and_back_returns",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the open on chip shows the node's section and the back chip returns to the selection",
+     "outcomes": [
+      {
+       "id": "panel.20",
+       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "severity": 2
+      },
+      {
+       "id": "panel.21",
+       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_open_on_shows_the_nodes_section_and_its_back_chip_returns",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        190,
+        208
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_selected_effects_key_toggles_are_checkboxes",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "drawing a keyed effect's selection in the real rig shows keep and invert as checkbox controls",
+     "outcomes": [
+      {
+       "id": "panel.20",
+       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_an_effects_key_toggles_are_checkboxes",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        270,
+        293
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_selected_pad_node_sets_its_dial_readings",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the pad node's enum rows set the dial readings when a choice is picked",
+     "outcomes": [
+      {
+       "id": "panel.20",
+       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dial.py::test_picking_a_reading_on_the_pad_node_sets_it",
+       "file": "tests/test_dial.py",
+       "lines": [
+        479,
+        489
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_an_enabled_kinect_node_reaches_the_kinect_pane",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "only a kinect device node reaches ui_kinect.body; other device and render nodes, and a disabled kinect entry, draw the generic pane without raising",
+     "outcomes": [
+      {
+       "id": "panel.20",
+       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "severity": 2
+      },
+      {
+       "id": "panel.34",
+       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_kinect.py::test_other_devices_panes_are_as_they_were",
+       "file": "tests/test_ui_kinect.py",
+       "lines": [
+        266,
+        287
+       ]
+      },
+      {
+       "id": "tests/test_ui_kinect.py::test_a_disabled_kinect_entry_stays_on_the_generic_pane",
+       "file": "tests/test_ui_kinect.py",
+       "lines": [
+        490,
+        507
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_attribute_app_frame_reads_is_a_real_panels",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "every h.panel.<name> that app.frame reads exists on a real Panel",
+     "outcomes": [
+      {
+       "id": "panel.20",
+       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_shell.py::test_every_panel_attribute_the_frame_reads_is_a_real_panels",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        1005,
+        1023
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_side_pane.py",
+   "topic": "one view at a time, PAGE_KEYS, walking views, reaching every view by mouse",
+   "tests": [
+    {
+     "name": "test_the_pane_shows_one_view_at_a_time_owned_by_ui_page",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "setting ui.page shows each section alone and graph as the selection, a chip sets ui.page and Panel.page, a key row pressed again brings the section back, every page draws headless, and ui.page is UI state, not saved or modulatable",
+     "outcomes": [
+      {
+       "id": "panel.21",
+       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
+       "severity": 2
+      },
+      {
+       "id": "panel.35",
+       "outcome": "The analyzer's scenes are code data: selecting one lands its strip on the bands through the registry (a held knob keeps its offset, the strip reads clean) and tells the library; Reset and Reset band go to the selected scene, never hard-coded defaults, and never move the scene selection or the layout; Reset all is undone by a second press within 8 s, layout and strip whole, and that undo is dropped on a scene or layout change; adding, removing or moving a band rebuilds the band.* params, the open strip following its band, and the last band is never removed.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_a_walk_through_the_views_shows_one_at_a_time",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        582,
+        593
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_a_chip_moves_the_one_owner_of_the_view",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        759,
+        768
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_setting_the_same_slot_again_brings_the_section_back",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        596,
+        608
+       ]
+      },
+      {
+       "id": "tests/test_control.py::test_panel_draws_headless",
+       "file": "tests/test_control.py",
+       "lines": [
+        126,
+        161
+       ]
+      },
+      {
+       "id": "tests/test_ui_shell.py::test_page_param_is_ui_state_not_a_loadable",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        201,
+        207
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_page_keys_are_append_only_so_saved_indices_keep_their_slot",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "PAGE_KEYS keeps each saved index on its section (players at 16, a retired slot on its successor), every slot but graph is a section, and every view maps through PAGE_KEYS",
+     "outcomes": [
+      {
+       "id": "panel.21",
+       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_ui_page_on_fx_shows_the_fx_section_and_every_slot_keeps_its_index",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        547,
+        567
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_every_page_slot_but_graph_and_playlist_is_a_section",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        570,
+        579
+       ]
+      },
+      {
+       "id": "tests/test_ui_players.py::test_players_is_a_section_at_the_end_of_the_page_keys",
+       "file": "tests/test_ui_players.py",
+       "lines": [
+        774,
+        777
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_every_view_has_a_chip_or_a_menu_row_and_one_route_each",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        72,
+        80
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_view_is_reachable_by_the_mouse",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "each view comes up by its chip or the sections menu alone; players has a chip",
+     "outcomes": [
+      {
+       "id": "panel.21",
+       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_every_view_comes_up_by_the_mouse_alone",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        83,
+        94
+       ]
+      },
+      {
+       "id": "tests/test_ui_players.py::test_the_section_has_a_chip_of_its_own",
+       "file": "tests/test_ui_players.py",
+       "lines": [
+        780,
+        782
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_cmd_brackets_walk_back_and_forth_through_every_view_shown",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "Cmd-[ and Cmd-] step through every view shown, re-selecting nodes",
+     "outcomes": [
+      {
+       "id": "panel.21",
+       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_cmd_brackets_walk_back_and_forth_through_every_view",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        211,
+        257
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_section_shown_by_a_click_has_its_controls_found_by_id",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after a chip click the section's control is found by its page id inside the pane",
+     "outcomes": [
+      {
+       "id": "panel.21",
+       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
+       "severity": 2
+      },
+      {
+       "id": "panel.23",
+       "outcome": "A param widget keeps its page's label and the id ##<param id> on the kit and off it, so the panel driver, Learn and the right-click menu find the same control; menu rows keep the ids their callers gave.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_each_section_shown_by_a_click_has_its_controls_found_by_id",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        97,
+        109
        ]
       }
      ]

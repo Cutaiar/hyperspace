@@ -3,926 +3,649 @@
  "area": "render",
  "files": [
   {
-   "path": "tests/render/test_old_file_migration.py",
-   "topic": "old look-backs and dreams open as the same look in public parts",
+   "path": "tests/render/test_field_of_copies.py",
+   "topic": "the field of copies: layouts, fit, cull and the integrated field rate",
    "tests": [
     {
-     "name": "test_a_default_dream_is_resize_dream_fade_composite_over_its_input",
+     "name": "test_a_ball_grows_and_a_copy_never_moves",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "migrates a default dream and asserts the parts, their wiring and values",
+     "asserts": "the first n copies of a bigger field are the field of n",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_migration.py::test_a_default_dream_is_resize_dream_fade_composite_over_its_input",
-       "file": "tests/test_dream_migration.py",
+       "id": "tests/test_field.py::test_a_ball_grows_and_a_copy_never_moves",
+       "file": "tests/test_field.py",
        "lines": [
-        51,
-        78
+        48,
+        56
        ]
       }
      ]
     },
     {
-     "name": "test_a_dream_off_and_undriven_drew_nothing_left_out_said",
+     "name": "test_a_brick_takes_the_screens_shape_about_the_centre",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "an off, undriven dream is left out with a note and the output wired to the scene",
+     "asserts": "a fitted lattice takes the screen aspect, centred",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_migration.py::test_a_dream_off_and_undriven_drew_nothing_left_out_said",
-       "file": "tests/test_dream_migration.py",
+       "id": "tests/test_field.py::test_a_brick_takes_the_screens_shape_about_the_centre",
+       "file": "tests/test_field.py",
+       "lines": [
+        59,
+        70
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_clouds_copies_integrate_their_rate_as_the_shapes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a cloud's inst_phase advances by rate times dt and seed_phases scales it, as the shape's copies do",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_cloud_node.py::test_a_clouds_copies_integrate_their_rate_as_the_shapes",
+       "file": "tests/test_cloud_node.py",
        "lines": [
         135,
-        140
+        141
        ]
       }
      ]
     },
     {
-     "name": "test_a_dream_off_but_driven_keeps_its_parts_off",
+     "name": "test_a_lattice_is_drawn_far_to_near_through_its_perspective",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a driven off dream keeps its parts off and retargets its route",
+     "asserts": "a lattice is ordered far to near, nearer larger and brighter",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_migration.py::test_a_dream_off_but_driven_keeps_its_parts_off",
-       "file": "tests/test_dream_migration.py",
+       "id": "tests/test_field.py::test_a_lattice_is_drawn_far_to_near_through_its_perspective",
+       "file": "tests/test_field.py",
        "lines": [
-        143,
-        148
+        192,
+        213
        ]
       }
      ]
     },
     {
-     "name": "test_a_file_with_no_dream_is_untouched_but_loses_old_ids_quietly",
-     "how": "as-is",
+     "name": "test_a_rate_step_changes_the_slope_never_the_position",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "a file with no dream is returned unchanged except stale ids dropped",
+     "asserts": "stepping inst_rate and media_rate ten seconds in leaves the phase where it was and moves no copy more than a frame, then runs at the new slope",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_migration.py::test_a_file_with_no_dream_is_untouched_but_loses_old_ids_quietly",
-       "file": "tests/test_dream_migration.py",
+       "id": "tests/test_view_phase.py::test_a_knob_step_on_the_field_rate_moves_no_copy_further_than_one_frame",
+       "file": "tests/test_view_phase.py",
        "lines": [
-        224,
-        231
+        111,
+        136
+       ]
+      },
+      {
+       "id": "tests/test_view_phase.py::test_a_rate_step_changes_the_slope_not_the_value",
+       "file": "tests/test_view_phase.py",
+       "lines": [
+        34,
+        45
        ]
       }
      ]
     },
     {
-     "name": "test_a_fragment_holding_a_dream_is_its_parts",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a patch fragment with a dream becomes its parts with unique port ids and values moved",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_a_fragment_holding_a_dream_is_its_parts",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        248,
-        263
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_fragment_retires_its_look_back_and_its_ports",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a saved fragment holding a look-back becomes trail and fade ports with converted values",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_fragment_retires_its_look_back_and_its_ports",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        211,
-        221
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a desk row onto the host's dream is dropped, its Curve copy kept, and check passes",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        374,
-        389
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a fragment's own lfo row on dream.contrast ends driving only the Curve and passes check",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        350,
-        371
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_fragment_with_no_dream_keeps_none_of_the_dreams_values",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a fragment with a look-back and no dream drops dream.* values, keeps the converted fade level and passes check",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_keeps_none_of_the_dreams_values",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        294,
-        310
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_gap_of_none_is_every_frame_and_contrast_brings_a_curve",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "gap 0 gives every-frame delay and contrast 2 adds a Curve with shape 0.5",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_gap_of_none_is_every_frame_and_contrast_brings_a_curve",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        89,
-        95
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a look-back that was in a group brings its parts into that group, no second group",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        275,
-        289
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_look_back_into_a_look_back_takes_the_first_ones_parts",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a look-back wired into a second one feeds the first one's trail into fade.2 and the graph reads clean",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_look_back_into_a_look_back_takes_the_first_ones_parts",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        313,
-        327
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_look_back_lands_in_one_new_group_of_its_parts",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the new group id is past the file's, its members are the parts, the other group and the input doc are untouched (no name or open checks)",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_look_back_lands_folded_in_one_group_of_its_parts",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        251,
-        272
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_macro_on_darken_is_copied_and_turned_over",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a macro sub on dream.darken is copied onto fx.fade.level with its range turned over",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_macro_on_darken_is_copied_and_turned_over",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        185,
-        192
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_malformed_fragment_migrates_and_is_refused_by_check",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a malformed fragment migrates without raising and patches.check refuses it in words",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_a_malformed_fragment_migrates_and_is_refused_by_check",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        392,
-        406
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_migrated_dream_draws_as_before",
+     "name": "test_any_count_layout_and_motion_gives_finite_copies_and_draws",
      "how": "merge",
      "tier": "slow",
-     "asserts": "parametrized: a migrated dream with no worker draws its input dim or bright, switched off by its row draws its input, and with a white answer lays it over its source 40 levels brighter",
+     "asserts": "0 to 100 copies in every layout and motion give finite rows (none for 0 or less, the centre for 1, GRID for an unknown layout) and draw with no GL error",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_effect.py::test_a_migrated_dream_lays_its_answer_over_where_it_is_lit",
-       "file": "tests/test_dream_effect.py",
+       "id": "tests/test_render.py::test_positions_for_any_count_and_layout",
+       "file": "tests/test_render.py",
        "lines": [
-        299,
-        301
+        1956,
+        1973
        ]
       },
       {
-       "id": "tests/test_dream_effect.py::test_a_migrated_dream_switched_off_by_its_row_leaves_its_picture",
-       "file": "tests/test_dream_effect.py",
+       "id": "tests/test_field.py::test_any_count_layout_and_motion_is_finite",
+       "file": "tests/test_field.py",
        "lines": [
-        293,
-        296
+        232,
+        243
        ]
       },
       {
-       "id": "tests/test_dream_effect.py::test_a_migrated_dream_with_no_worker_leaves_its_picture_as_it_was",
-       "file": "tests/test_dream_effect.py",
+       "id": "tests/test_render.py::test_every_layout_and_motion_draws_any_count",
+       "file": "tests/test_render.py",
        "lines": [
-        284,
-        290
+        2028,
+        2042
        ]
       }
      ]
     },
     {
-     "name": "test_a_negative_hue_turns_the_other_way_round_the_wheel",
+     "name": "test_every_lattice_draws",
      "how": "as-is",
-     "tier": "fast",
-     "asserts": "checks a -90 hue migrates to a 270 turn",
+     "tier": "slow",
+     "asserts": "each 3D lattice draws through the camera, turns with yaw, and draws fitted",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_migration.py::test_a_negative_hue_turns_the_other_way_round_the_wheel",
-       "file": "tests/test_dream_migration.py",
+       "id": "tests/test_render.py::test_every_lattice_draws",
+       "file": "tests/test_render.py",
        "lines": [
-        112,
-        114
+        2110,
+        2122
        ]
       }
      ]
     },
     {
-     "name": "test_a_patch_with_no_look_back_keeps_all_but_its_retired_knobs",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a patch naming no look-back comes back equal (==) with no notes, and one with retired dream knobs loses only those and their rows, keeping darken and mix",
+     "name": "test_every_layout_puts_neighbours_one_cell_apart",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over HEX, RING and every 3D lattice: nearest neighbours are one cell apart with the lattice's coordination, HEX whole at 7/19/37 and RING one circle with copy 0 at the top",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_lookback_migration.py::test_a_patch_naming_none_is_handed_back",
-       "file": "tests/test_lookback_migration.py",
+       "id": "tests/test_render.py::test_hex_neighbours_are_one_cell_apart",
+       "file": "tests/test_render.py",
        "lines": [
-        205,
-        208
+        1900,
+        1928
        ]
       },
       {
-       "id": "tests/test_lookback_migration.py::test_a_patch_with_no_look_back_drops_its_retired_knobs_only",
-       "file": "tests/test_lookback_migration.py",
+       "id": "tests/test_render.py::test_ring_is_one_circle_with_neighbours_one_cell_apart",
+       "file": "tests/test_render.py",
        "lines": [
-        195,
-        202
+        1931,
+        1953
+       ]
+      },
+      {
+       "id": "tests/test_field.py::test_every_lattice_has_its_neighbours_one_cell_apart",
+       "file": "tests/test_field.py",
+       "lines": [
+        30,
+        45
        ]
       }
      ]
     },
     {
-     "name": "test_a_row_on_hold_keeps_its_reach_on_the_log_range",
+     "name": "test_every_motion_moves_every_layout",
      "how": "as-is",
-     "tier": "fast",
-     "asserts": "a route on k is rescaled so it reaches the same value on the log range",
+     "tier": "slow",
+     "asserts": "each motion displaces copies in GRID, HEX and RING within the amplitude and moves in time",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_migration.py::test_a_row_on_hold_keeps_its_reach_on_the_log_range",
-       "file": "tests/test_dream_migration.py",
+       "id": "tests/test_render.py::test_every_motion_moves_every_layout",
+       "file": "tests/test_render.py",
        "lines": [
-        207,
-        212
+        1997,
+        2025
        ]
       }
      ]
     },
     {
-     "name": "test_a_second_look_back_has_its_own_parts_and_knobs",
+     "name": "test_fit_off_is_the_field_as_it_was",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a second look-back migrates to its own numbered parts and knob values",
+     "asserts": "fit off gives the legacy positions, scale and alpha",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_lookback_migration.py::test_a_second_look_back_has_its_own_parts_and_knobs",
-       "file": "tests/test_lookback_migration.py",
+       "id": "tests/test_field.py::test_fit_off_is_the_field_as_it_was",
+       "file": "tests/test_field.py",
        "lines": [
-        130,
+        125,
         142
        ]
       }
      ]
     },
     {
-     "name": "test_defaults_are_the_old_look_backs",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a look-back with no saved values migrates to the old defaults (8 deep, 30 Hz, level 0.4)",
+     "name": "test_fit_puts_every_copy_whole_on_the_screen",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "every copy fits whole inside the screen at each layout, count and aspect, and the drawn frame's edge is the ground, wide and tall",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_lookback_migration.py::test_defaults_are_the_old_look_backs",
-       "file": "tests/test_lookback_migration.py",
+       "id": "tests/test_field.py::test_fit_puts_every_copy_whole_on_the_screen",
+       "file": "tests/test_field.py",
        "lines": [
-        98,
-        103
+        107,
+        122
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_fit_leaves_no_copy_cut_by_the_edge",
+       "file": "tests/test_render.py",
+       "lines": [
+        2131,
+        2156
        ]
       }
      ]
     },
     {
-     "name": "test_desk_rows_on_mix_and_darken_each_move_their_own_fade",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "desk rows on mix and darken land on their own Fade levels, the darken push inverted and said",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_desk_rows_on_mix_and_darken_each_move_their_own_fade",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        313,
-        326
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_echo_pins_are_reads_and_a_deeper_one_a_second_delay",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "echo pins become Reads and a pin past the echoes gets a second delay, and the graph reads clean",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_echo_pins_are_reads_and_a_deeper_one_a_second_delay",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        113,
-        127
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_grades_off_neutral_are_parts_in_the_old_order",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "off-neutral grades become hue/palette/curve in the old order with converted values",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_grades_off_neutral_are_parts_in_the_old_order",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        93,
-        109
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_it_runs_once",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a second pass over a migrated doc returns it unchanged with no notes",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_it_runs_once",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        234,
-        237
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_new_parts_take_the_next_free_instance",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "migrated parts take free instance numbers beside the patch's own fade, delay and cut",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_new_parts_take_the_next_free_instance",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        145,
-        154
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_new_parts_take_the_next_free_instances",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "new parts take free instances beside existing fade/composite nodes without collision",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_new_parts_take_the_next_free_instances",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        163,
-        173
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_old_dream_presets_are_retired_left_on_disk_and_said_once",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "retired dream presets are hidden, left on disk and said once",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_old_dream_presets_are_retired_left_on_disk_and_said_once",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        268,
-        292
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_what_is_wired_is_cut",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a look-back with no occluder or cover wired gets no matte or cut parts",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_only_what_is_wired_is_cut",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        106,
-        110
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_res_sets_the_resize_and_the_linger_merges_into_hold_said",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "res maps to the resize size and mask_decay is said to merge into Hold",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_res_sets_the_resize_and_the_linger_merges_into_hold_said",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        129,
-        132
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_rows_follow_their_knob",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "routes on dream knobs retarget to the new part knobs; a res row is dropped with a note",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_rows_follow_their_knob",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        192,
-        204
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_rows_retarget_with_their_ranges",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "rows on dream knobs retarget to the parts with rescaled ranges, the gap row is left out and said",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_rows_retarget_with_their_ranges",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        167,
-        182
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_ladder_runs_it_last",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the full forward ladder yields the dream parts and the note",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_the_ladder_runs_it_last",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        242,
-        245
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_master_switch_compensated_as_the_look_backs",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "fx.on off with an effect on is compensated so the look stays the same",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dream_migration.py::test_the_master_switch_compensated_as_the_look_backs",
-       "file": "tests/test_dream_migration.py",
-       "lines": [
-        215,
-        221
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_master_switch_keeps_wire_declared_and_default_mix_effects_as_they_drew",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an effect declared only by a wire keeps its off state and default-mix scaling under the master switch fix",
-     "outcomes": [
-      {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_lookback_migration.py::test_the_master_switch_keeps_wire_declared_and_default_mix_effects_as_they_drew",
-       "file": "tests/test_lookback_migration.py",
-       "lines": [
-        330,
-        347
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_migrated_trail_is_the_old_pass",
+     "name": "test_grid_layout_is_the_frame_it_was",
      "how": "as-is",
      "tier": "slow",
-     "asserts": "draws the migrated parts through the renderer over changing pictures and compares to a numpy oracle of the old trail within 1-2 levels",
+     "asserts": "GRID positions and frames equal the frozen four-line grid at counts 2 to 100 in each motion",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_lookback_parts_exact.py::test_the_migrated_trail_is_the_old_pass",
-       "file": "tests/test_lookback_parts_exact.py",
+       "id": "tests/test_render.py::test_grid_layout_is_the_frame_it_was",
+       "file": "tests/test_render.py",
        "lines": [
-        123,
-        162
+        1871,
+        1897
        ]
       }
      ]
     },
     {
-     "name": "test_the_parts_draw_whatever_the_master_switch_said",
+     "name": "test_instances_grid",
      "how": "as-is",
-     "tier": "fast",
-     "asserts": "fx.on off and fx.mix are compensated so the parts draw and the patch's other effects stay as they drew",
+     "tier": "slow",
+     "asserts": "nine copies at zoom 0.25 light all four quadrants",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_lookback_migration.py::test_the_parts_draw_whatever_the_master_switch_said",
-       "file": "tests/test_lookback_migration.py",
+       "id": "tests/test_render.py::test_instances_grid",
+       "file": "tests/test_render.py",
        "lines": [
-        227,
-        246
+        187,
+        195
        ]
       }
      ]
     },
     {
-     "name": "test_the_trail_is_public_parts",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "migrates a look-back doc and checks the public parts, wires, values and notes it becomes",
+     "name": "test_one_copy_is_the_frame_it_was",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "a count of 1, 1.0, 1.9 and True draws the old one-copy frame and 0 and 2 do not (no clamp or _legacy_field spy)",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_lookback_migration.py::test_the_trail_is_public_parts",
-       "file": "tests/test_lookback_migration.py",
+       "id": "tests/test_render.py::test_one_instance_is_the_frame_it_was",
+       "file": "tests/test_render.py",
+       "lines": [
+        995,
+        1022
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_seeding_then_integrating_is_rate_times_t",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "seeds the phases at t and integrates, checking the wrapped rate times time",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_view_phase.py::test_seeding_then_integrating_is_rate_times_t",
+       "file": "tests/test_view_phase.py",
        "lines": [
         56,
-        86
+        66
        ]
       }
      ]
     },
     {
-     "name": "test_the_workers_ids_move_to_the_effects",
+     "name": "test_takes_offset_is_the_scene_passs_rule",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "non-default dream.* values land on the fx.dream.* ids",
+     "asserts": "field.takes_offset is true for one plain or grid copy and false for fit or a 3D lattice",
      "outcomes": [
       {
-       "id": "render.33",
-       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream_migration.py::test_the_workers_ids_move_to_the_effects",
-       "file": "tests/test_dream_migration.py",
+       "id": "tests/test_fractal_gpu.py::test_takes_offset_is_the_scene_passs_rule",
+       "file": "tests/test_fractal_gpu.py",
        "lines": [
-        184,
-        189
+        298,
+        305
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_cull_drops_only_copies_wholly_off_screen",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the cull drops only copies wholly off screen",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field.py::test_the_cull_drops_only_copies_wholly_off_screen",
+       "file": "tests/test_field.py",
+       "lines": [
+        216,
+        229
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_draw_reads_the_phase_never_the_rate",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "AST-scans render.py and field.py for any read of inst_rate or media_rate",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_view_phase.py::test_the_draw_reads_the_phase_never_the_rate",
+       "file": "tests/test_view_phase.py",
+       "lines": [
+        172,
+        177
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_face_picture_follows_instances_and_zero",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "each of nine copies shows the face picture, screen mapping spans the field, 0 copies runs no face pass",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      },
+      {
+       "id": "render.18",
+       "outcome": "With nothing but the plain pattern wired into shape.faces no face-picture pass runs and the frame is bit-identical; with another picture wired in, the faces show it from a 1024\u00b2 face picture made before the scene pass, so the scene texture (and what records it) carries it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_the_face_picture_follows_instances_and_zero",
+       "file": "tests/test_render.py",
+       "lines": [
+        1649,
+        1686
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_phases_run_while_the_turn_is_paused",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with playing off the field and path phases still advance",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_view_phase.py::test_the_phases_run_while_the_turn_is_paused",
+       "file": "tests/test_view_phase.py",
+       "lines": [
+        69,
+        74
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_wrap_is_a_whole_period_and_moves_no_copy",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the phases stay in range at the top rate, the periods are whole turns of every use, and the field rows at the wrapped phase equal the unwrapped ones",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_view_phase.py::test_the_wrap_is_a_whole_period_of_every_use",
+       "file": "tests/test_view_phase.py",
+       "lines": [
+        77,
+        89
+       ]
+      },
+      {
+       "id": "tests/test_view_phase.py::test_the_wrap_moves_no_copy",
+       "file": "tests/test_view_phase.py",
+       "lines": [
+        92,
+        101
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_thousands_of_copies_draw_from_one_vec4_each",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "4096 copies draw lit pixels reaching all four edges and the instance buffer is one vec4 per copy (no vertex-size arithmetic)",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_thousands_of_copies_upload_one",
+       "file": "tests/test_render.py",
+       "lines": [
+        2079,
+        2098
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_zero_and_one_copies_draw_the_same_and_zero_only_the_ground",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "0 and 1 copies draw the same bits in every layout and motion; at 0, -3 and in overlay only the ground draws and at 1 the scene is back byte-identical (no buffer write counting)",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_zero_and_one_are_the_same_in_every_layout",
+       "file": "tests/test_render.py",
+       "lines": [
+        1976,
+        1994
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_zero_instances_draws_only_the_ground",
+       "file": "tests/test_render.py",
+       "lines": [
+        923,
+        950
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_zero_instances_still_runs_the_history_and_the_effects",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "at 0 copies a generator effect paints, the echoes fade and the hands and dim still run",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_zero_instances_still_runs_the_history_and_the_effects",
+       "file": "tests/test_render.py",
+       "lines": [
+        953,
+        992
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_zooming_a_fitted_grid_snaps_to_whole_cells",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "zooming a fitted grid leaves every copy wholly in or out",
+     "outcomes": [
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field.py::test_zooming_a_fitted_grid_snaps_to_whole_cells",
+       "file": "tests/test_field.py",
+       "lines": [
+        145,
+        170
        ]
       }
      ]

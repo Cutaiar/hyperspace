@@ -1,0 +1,121 @@
+{
+ "batch": "carry-7",
+ "files": [
+  {
+   "file": "tests/test_old_files_refused.py",
+   "tests": [
+    {
+     "name": "test_an_old_loadable_is_refused_whole_and_left_untouched",
+     "lines": [
+      34,
+      52
+     ]
+    },
+    {
+     "name": "test_load_doc_refuses_an_old_document_in_the_same_words",
+     "lines": [
+      55,
+      60
+     ]
+    },
+    {
+     "name": "test_a_newer_or_unknown_loadable_is_refused_in_its_words",
+     "lines": [
+      63,
+      75
+     ]
+    },
+    {
+     "name": "test_an_old_patch_is_refused_at_the_spawn_door_and_left_untouched",
+     "lines": [
+      78,
+      87
+     ]
+    },
+    {
+     "name": "test_an_old_module_preset_is_refused_at_its_groups_strip_and_left_untouched",
+     "lines": [
+      90,
+      98
+     ]
+    },
+    {
+     "name": "test_an_old_show_is_refused_whole_and_left_untouched",
+     "lines": [
+      101,
+      113
+     ]
+    },
+    {
+     "name": "test_a_save_never_writes_over_an_old_show",
+     "lines": [
+      116,
+      130
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_on_off_air.py",
+   "tests": [
+    {
+     "name": "test_no_factory_row_or_shipped_file_carries_a_load_or_save_row",
+     "lines": [
+      381,
+      398
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_one_camera.py",
+   "tests": [
+    {
+     "name": "test_an_old_show_hands_its_eye_to_the_old_loadables_it_lifts",
+     "lines": [
+      138,
+      142
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_outputs_bus.py",
+   "tests": [
+    {
+     "name": "test_a_show_with_every_cable_standing_writes_no_meta",
+     "lines": [
+      48,
+      58
+     ]
+    },
+    {
+     "name": "test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing",
+     "lines": [
+      61,
+      77
+     ]
+    },
+    {
+     "name": "test_an_undo_puts_a_cut_bus_cable_back",
+     "lines": [
+      80,
+      93
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_pads_hid.py",
+   "tests": [
+    {
+     "name": "test_the_old_gamepad_table_checks_its_keys",
+     "lines": [
+      509,
+      517
+     ]
+    }
+   ]
+  }
+ ]
+}

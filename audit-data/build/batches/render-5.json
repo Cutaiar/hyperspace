@@ -3,1238 +3,798 @@
  "area": "render",
  "files": [
   {
-   "path": "tests/render/test_field_wires.py",
-   "topic": "fields wired into a pass or a knob",
+   "path": "tests/render/test_fractal_saved_dive.py",
+   "topic": "a dive saved, loaded, undone and crossed in and out; the fractal controls as the look's own",
    "tests": [
     {
-     "name": "test_a_depth_changed_alone_reaches_the_picture",
+     "name": "test_a_camera_an_undo_restores_is_taken_as_it_is",
      "how": "as-is",
-     "tier": "slow",
-     "asserts": "changes only a wire's depth after a frame and asserts the next frame draws the new depth",
+     "tier": "fast",
+     "asserts": "after an undo-style restore of zoom and pan the next dive step keeps them as written",
      "outcomes": [
       {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_knob_fields.py::test_a_depth_changed_alone_reaches_the_picture",
-       "file": "tests/test_knob_fields.py",
+       "id": "tests/test_fractal_dive.py::test_a_camera_an_undo_restores_is_taken_as_it_is",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        349,
-        375
+        423,
+        440
        ]
       }
      ]
     },
     {
-     "name": "test_a_displace_slot_takes_a_field",
+     "name": "test_a_crossing_keeps_the_body_moving_as_it_was",
      "how": "as-is",
-     "tier": "slow",
-     "asserts": "a field wired into a Displace slot moves that slot picture",
+     "tier": "fast",
+     "asserts": "the drawn velocity field of a coasting body is the same after crossing in and out",
      "outcomes": [
       {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_field_wire.py::test_a_displace_slot_takes_a_field",
-       "file": "tests/test_field_wire.py",
+       "id": "tests/test_fractal_grab.py::test_a_crossing_keeps_the_body_moving_as_it_was",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        337,
-        346
+        208,
+        227
        ]
       }
      ]
     },
     {
-     "name": "test_a_field_is_raw_signed_and_unbounded",
+     "name": "test_a_deck_switch_and_back_moves_nothing",
      "how": "as-is",
-     "tier": "slow",
-     "asserts": "the field pass writes raw signed float32 past 1 with .a 0 or 1",
+     "tier": "fast",
+     "asserts": "the other deck on air and back leaves drawn points unmoved",
      "outcomes": [
       {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_field_wire.py::test_a_field_is_raw_signed_and_unbounded",
-       "file": "tests/test_field_wire.py",
+       "id": "tests/test_fractal_grab.py::test_a_deck_switch_and_back_moves_nothing",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        200,
-        208
+        420,
+        434
        ]
       }
      ]
     },
     {
-     "name": "test_a_field_on_a_knob_moves_the_picture_in_all_outputs_run",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "draws through the renderer with a Line field into Wave Amount: depth 0 equals no field and depth 0.1 moves the picture",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_knob_fields.py::test_a_field_on_a_knob_moves_the_picture_in_all_outputs_run",
-       "file": "tests/test_knob_fields.py",
-       "lines": [
-        260,
-        273
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_field_reaches_displace_in_all_outputs_run",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a field reaches Displace wired into output.all and moves the picture",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_a_field_reaches_displace_in_all_outputs_run",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        265,
-        288
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_field_shown_as_a_picture_is_grey_about_the_middle",
+     "name": "test_a_dive_round_trips_through_a_loadable_patch",
      "how": "merge",
      "tier": "slow",
-     "asserts": "a field pass into RGBA8 or promoted for a picture port is grey 128 in the middle and lighter at the corners",
+     "asserts": "parametrized: a dive saved inside reloads path, depth, turn, shift, zoom and pan; an off-air path is saved; a patch at the top writes no dive key; a file from before loads at the top",
      "outcomes": [
       {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_field_wire.py::test_into_a_target_that_is_no_field_it_shows_grey",
-       "file": "tests/test_field_wire.py",
+       "id": "tests/test_fractal_grab.py::test_a_dive_round_trips_through_a_loadable_patch",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        211,
-        216
+        305,
+        322
        ]
       },
       {
-       "id": "tests/test_field_wire.py::test_the_promoted_field_is_grey_about_the_middle",
-       "file": "tests/test_field_wire.py",
+       "id": "tests/test_fractal_grab.py::test_a_dive_made_off_air_is_saved",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        160,
-        169
+        504,
+        520
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_a_loadable_patch_not_inside_writes_no_dive",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        339,
+        343
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_a_loadable_patch_from_before_starts_at_the_top",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        325,
+        336
        ]
       }
      ]
     },
     {
-     "name": "test_a_field_varies_a_knob_per_pixel",
+     "name": "test_a_dive_saved_under_a_route_holding_another_fractal_comes_back",
      "how": "as-is",
-     "tier": "slow",
-     "asserts": "asserts a zero field draws the unwired knob and half the frame at lo and half at hi equals the effect drawn at each value",
+     "tier": "fast",
+     "asserts": "a dive saved under a route holding Menger reloads with its path",
      "outcomes": [
       {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_knob_fields.py::test_a_field_varies_a_knob_per_pixel",
-       "file": "tests/test_knob_fields.py",
+       "id": "tests/test_fractal_grab.py::test_a_dive_saved_under_a_route_holding_another_fractal_comes_back",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        109,
-        133
+        561,
+        584
        ]
       }
      ]
     },
     {
-     "name": "test_a_fields_range_is_its_largest_magnitude_not_a_samples",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "field_range reduces every texel, not a sample",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_a_fields_range_is_its_largest_magnitude_not_a_samples",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        490,
-        510
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_keyed_displace_still_reads_its_field",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a keyed Displace still reads its field",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_a_keyed_displace_still_reads_its_field",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        328,
-        334
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_knob_stays_in_its_range_or_wraps",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "asserts fade's level clamps to its top and palette's hue_turn wraps by its range",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_knob_fields.py::test_a_knob_stays_in_its_range_or_wraps",
-       "file": "tests/test_knob_fields.py",
-       "lines": [
-        136,
-        151
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_refused_knob_is_left_out_of_the_pass",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "hands a field to a choice knob and asserts the picture equals the unwired one",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_knob_fields.py::test_a_refused_knob_is_left_out_of_the_pass",
-       "file": "tests/test_knob_fields.py",
-       "lines": [
-        154,
-        161
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_wire_a_field_cannot_take_is_refused_in_words",
+     "name": "test_a_dive_saves_and_loads_with_or_without_its_framing",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a field wired to a mask port and three other bad wires are refused with their words",
+     "asserts": "to_json/from_json round-trips a dive with no frame key when unframed, and a dive saved mid-pan, reset and loaded keeps its framing",
      "outcomes": [
       {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_field_wire.py::test_a_field_is_no_mask",
-       "file": "tests/test_field_wire.py",
+       "id": "tests/test_fractal_dive.py::test_a_dive_with_no_framing_saves_as_before",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        105,
-        110
+        605,
+        615
        ]
       },
       {
-       "id": "tests/test_field_wire.py::test_a_wire_a_field_cannot_take_is_refused_in_words",
-       "file": "tests/test_field_wire.py",
+       "id": "tests/test_fractal_dive.py::test_a_saved_dive_keeps_its_framing",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        94,
-        102
+        562,
+        602
        ]
       }
      ]
     },
     {
-     "name": "test_displace_moves_the_picture_by_the_field",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "a constant vector field pushes a white column by the expected pixels, and with the field off nothing moves",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_displace_moves_the_picture_by_the_field_and_not_without_it",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        172,
-        180
-       ]
-      },
-      {
-       "id": "tests/test_field_wire.py::test_displace_pushes_a_column_by_a_constant_vector_field",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        233,
-        244
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_field_maker_shows_on_the_faces",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "each field maker wired onto the faces compiles, draws as grey with no error and changes the frame",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_fx.py::test_every_field_maker_shows_on_the_faces",
-       "file": "tests/test_fx.py",
-       "lines": [
-        1129,
-        1160
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_file_compiles_with_all_its_knobs_wired",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "compiles each shipped file with up to KNOB_UNITS knobs wired and asserts a program results",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_knob_fields.py::test_every_file_compiles_with_all_its_knobs_wired",
-       "file": "tests/test_knob_fields.py",
-       "lines": [
-        99,
-        106
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_knob_takes_a_field_or_says_why_not",
+     "name": "test_a_fist_closed_across_the_crossing_keeps_its_hold",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "walks every shipped spec and asserts each knob either takes a field port or is refused with the right reason",
+     "asserts": "the joint's target equals the shape's written pose after crossing so nothing snaps",
      "outcomes": [
       {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_knob_fields.py::test_every_knob_takes_a_field_or_says_why_not",
-       "file": "tests/test_knob_fields.py",
+       "id": "tests/test_fractal_grab.py::test_a_fist_closed_across_the_crossing_keeps_its_hold",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        63,
-        80
+        230,
+        247
        ]
       }
      ]
     },
     {
-     "name": "test_no_knob_wired_is_the_files_program_string_for_string",
+     "name": "test_a_flight_inside_is_turned_about_where_the_room_put_the_shape",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "asserts with_knob_fields with no knob equals each spec's source and fragment_source is unchanged",
+     "asserts": "a turn of the flight rotates drawn points rigidly about the middle including the room shift",
      "outcomes": [
       {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_knob_fields.py::test_no_knob_wired_is_the_files_program_string_for_string",
-       "file": "tests/test_knob_fields.py",
+       "id": "tests/test_fractal_grab.py::test_a_flight_inside_is_turned_about_where_the_room_put_the_shape",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        89,
-        96
+        181,
+        192
        ]
       }
      ]
     },
     {
-     "name": "test_the_field_is_made_once_for_every_reader",
-     "how": "rewrite",
-     "tier": "slow",
-     "asserts": "the field maker runs once a frame for both its field and picture readers and nothing is dormant (no node-class checks)",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_the_build_makes_the_field_once_and_promotes_it_for_a_picture_port",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        147,
-        157
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_to_field_reads_mid_grey_as_zero_signed",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "To field reads mid-grey as zero signed",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_field_wire.py::test_to_field_reads_mid_grey_as_zero_signed",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        219,
-        230
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/render/test_mandelbrot.py",
-   "topic": "the Mandelbrot hook: its oracle, its drives, its GL objects",
-   "tests": [
-    {
-     "name": "test_a_render_too_wide_for_the_packed_pass_draws_without_the_skip",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a render wider than the packed pass allows draws the same picture without the skip instead of failing",
-     "outcomes": [
-      {
-       "id": "render.2",
-       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
-       "severity": 3
-      },
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_a_render_too_wide_for_the_packed_pass_runs_without_the_skip",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        1093,
-        1110
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_switched_off_after_drawing_unwired_it_leaves_the_ground",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "an unwired mandel switched off clears to the ground on direct and flipped outputs",
-     "outcomes": [
-      {
-       "id": "render.23",
-       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
-       "severity": 2
-      },
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_switched_off_after_drawing_unwired_it_leaves_the_ground",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        1113,
-        1123
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_drives_run_only_while_the_effect_draws",
+     "name": "test_a_flight_moves_its_framing_rigidly",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "FxState.advance moves the centre only once the effect is on",
+     "asserts": "fold_flight carries the framing by the flight's rotation and move, w untouched",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      },
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_mandel.py::test_the_drives_run_only_while_the_effect_draws",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_dive.py::test_a_flight_moves_its_framing_rigidly",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        282,
-        290
+        499,
+        511
        ]
       }
      ]
     },
     {
-     "name": "test_the_picture_is_the_same_a_second_and_two_hours_in",
+     "name": "test_a_flight_that_only_turns_leaves_no_framing",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "the same view drawn at 1 s and 7231.9 s is byte for byte the same picture",
+     "asserts": "folding a pure turn leaves frame zero and later cells still centre",
      "outcomes": [
       {
-       "id": "render.24",
-       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
-       "severity": 2
-      },
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_mandel.py::test_the_picture_is_the_same_a_second_and_two_hours_in",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_dive.py::test_a_flight_that_only_turns_leaves_no_framing",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        534,
-        541
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_deep_julia_view_off_zero_is_its_oracle",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a Julia view at 1e9 off zero draws the oracle's inside and outside",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_a_deep_julia_view_off_zero_is_its_oracle",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        617,
-        624
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_drive_after_rest_measures_where_the_terms_are_now",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "after a rest the first drive frame moves c at the rate measured at the new c",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_a_drive_after_rest_measures_where_the_terms_are_now",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        1043,
-        1057
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_drive_at_rest_writes_nothing_and_a_term_stays_in_range",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "at rest advance leaves every value unchanged and a held pan stops at the range end",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_a_drive_at_rest_writes_nothing_and_a_term_stays_in_range",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        271,
-        279
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_drive_held_an_hour_moves_by_the_view_and_no_more",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "an hour of a held pan moves the centre the stated distance and a later step moves the picture as an early one does",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_a_drive_held_an_hour_moves_by_the_view_and_no_more",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        544,
-        563
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_drive_moves_the_picture_through_the_pass",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "running the pass advances the pan drive by the elapsed time times the view",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_a_drive_moves_the_picture_through_the_pass",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        492,
+        477,
         496
        ]
       }
      ]
     },
     {
-     "name": "test_a_new_reference_redraws_the_same_picture",
-     "how": "merge",
+     "name": "test_a_fractal_setting_that_cannot_land_is_said",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "the reference is kept until a term changes or it leaves the view, and a new one draws the same picture to float32 error",
+     "asserts": "a non-numeric or out-of-range detail is said in the load's notes",
      "outcomes": [
       {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_mandel.py::test_a_new_reference_redraws_the_same_picture",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_grab.py::test_a_fractal_setting_that_cannot_land_is_said",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        573,
-        584
+        685,
+        693
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_under_a_route_holding_the_shape_says_why_its_dive_waits",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a load under a route holding another shape notes why the dive waits",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_load_under_a_route_holding_the_shape_says_why_its_dive_waits",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        523,
+        537
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_malformed_dive_is_refused_whole_and_said",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over five bad frames and thirteen malformed dives: from_json errors, the dive stays empty, the rest of the patch lands, the view is at the top and the load says why",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_framing_that_cannot_land_refuses_the_dive_whole",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        618,
+        625
        ]
       },
       {
-       "id": "tests/test_mandel.py::test_the_reference_is_kept_until_a_term_changes_or_it_leaves_the_view",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_grab.py::test_a_dive_that_cannot_land_is_refused_whole_and_said",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        297,
-        308
+        346,
+        372
        ]
       }
      ]
     },
     {
-     "name": "test_a_pan_and_dive_move_by_the_view_at_any_depth",
-     "how": "merge",
+     "name": "test_a_pan_made_during_a_dive_stays_made",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "dive doubles the zoom, c and z0 drives move by the view's height, and a pan moves a tenth of a view height in 0.1 s at zoom 1 and 1e6",
+     "asserts": "a pan during a dive is kept as the dive framing and the cell middle lands by it",
      "outcomes": [
       {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_mandel.py::test_dive_doubles_and_every_drive_moves_by_the_view",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_dive.py::test_a_pan_made_during_a_dive_stays_made",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        256,
-        268
+        396,
+        420
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reset_inside_brings_the_space_home_and_moves_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a view reset inside leaves the shape an object with identity offset, and a world reset inside leaves the drawn points where they were",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_reset_view_inside_brings_the_space_home",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        264,
+        272
        ]
       },
       {
-       "id": "tests/test_mandel.py::test_a_pan_moves_the_picture_the_same_on_screen_at_any_depth",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_grab.py::test_reset_world_inside_moves_nothing",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        246,
-        253
+        408,
+        417
        ]
       }
      ]
     },
     {
-     "name": "test_a_step_of_a_drive_moves_nothing_until_the_next_frame",
+     "name": "test_a_shape_export_carries_the_fractal_settings",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "setting a drive knob with no frame time passing leaves the drawn picture byte-identical",
+     "asserts": "parts() values include frac_detail, frac_far and frac_near",
      "outcomes": [
       {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_mandel.py::test_a_step_of_a_drive_moves_nothing_until_the_next_frame",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_grab.py::test_a_shape_export_carries_the_fractal_settings",
+       "file": "tests/test_fractal_grab.py",
        "lines": [
-        566,
-        570
+        696,
+        706
        ]
       }
      ]
     },
     {
-     "name": "test_an_unused_term_and_pan_keep_their_rates_and_the_rate_never_jumps",
-     "how": "as-is",
+     "name": "test_an_endless_dive_clipped_to_the_longest_path_saves_and_loads",
+     "how": "rewrite",
      "tier": "fast",
-     "asserts": "unused terms and pan keep their rates and a running c drive's step never more than doubles",
+     "asserts": "after an endless dive clips its path to MAX_PATH, Dive.to_json then from_json round-trips it with no error",
      "outcomes": [
       {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_mandel.py::test_an_unused_term_and_pan_keep_their_rates_and_the_rate_never_jumps",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_dive.py::test_an_endless_dive_keeps_its_path_to_the_longest_a_file_takes",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        891,
+        238,
+        251
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_off_air_climb_out_drops_the_framing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "off air, a climb out clears the framing so a second dive is centred",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_an_off_air_climb_out_drops_the_framing",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        520,
+        544
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_off_air_dive_centres_where_its_room_placement_draws_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a loaded dive with a room shift dives off air exactly as on air",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_an_off_air_dive_centres_where_its_room_placement_draws_it",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        791,
+        808
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unrelated_undo_leaves_the_framing",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "undoing a detail edit keeps the pan framing",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_an_unrelated_undo_leaves_the_framing",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        706,
+        719
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_detail_reach_and_near_move_the_walk",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "frac_detail up gives more split cells and down fewer; frac_far and frac_near move the walk's far and near, floored at 0.2",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_detail_splits_cells_smaller",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        598,
+        601
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_reach_draws_deeper_and_near_lets_cells_come_closer",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        604,
+        617
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_inside_a_4d_fractal_the_flight_travels_through_its_space",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a move inside a 4D fractal shifts pan x and dive.z by the hand's move",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_inside_a_4d_fractal_the_flight_travels_through_its_space",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        166,
+        178
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_inside_the_grip_keeps_no_box_and_no_shaped_inertia",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "inside the grip neither boxes the body nor shapes its inertia, and does outside",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_inside_the_grip_keeps_no_box_and_no_shaped_inertia",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        250,
+        261
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_moving_a_fractal_setting_dirties_the_look",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "changing frac_far changes the patch signature",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_moving_a_fractal_setting_dirties_the_look",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        675,
+        682
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_fractal_controls_are_the_looks_own_under_the_fractal_key",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "Detail, Reach, Near and Dive save under the fractal key and reload (Additive not), a patch without dive loads it at 0, and a non-fractal look writes no fractal key and loads defaults",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_the_fractal_controls_are_the_looks_own",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        642,
+        658
+       ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_the_dive_rate_saves_in_a_loadable_patch",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        338,
+        356
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_only_a_fractal_look_writes_the_fractal_key_and_a_look_without_it_draws_its_own",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        661,
+        672
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_shape_goes_inside_once_it_no_longer_fits_the_box",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "crossing inside happens at the box limit and out only under FIT_OUT, with hysteresis",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_the_shape_goes_inside_once_it_no_longer_fits_the_box",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        127,
+        144
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_edits_during_a_dive_are_two_steps",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "with a dive running two slider edits are two undo steps and undoing one leaves the dive going",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_two_edits_during_a_dive_are_two_steps",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        648,
+        673
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_loads_within_the_settle_time_undo_one_at_a_time",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two loads inside the settle time undo one at a time to zoom 2 then 1",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_two_loads_within_the_settle_time_undo_one_at_a_time",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        890,
         910
        ]
       }
      ]
     },
     {
-     "name": "test_c_on_a_julia_slice_is_slowed_to_what_the_picture_takes",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a second of the c drive on a Julia slice moves c a small share of the view and the picture changes about as much as a pan",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_c_on_a_julia_slice_is_slowed_to_what_the_picture_takes",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        859,
-        872
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_deep_in_the_perturbation_tier_is_its_twin_and_near_the_oracle",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "at 1e6 the GPU perturbation tier and its coloured inside match the float32 twin and the oracle and beat the direct tier",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_the_perturbation_tier_deep_in_is_its_float32_twin_and_near_the_oracle",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        404,
-        416
-       ]
-      },
-      {
-       "id": "tests/test_mandel.py::test_the_gpu_coloured_inside_is_its_float32_twin_deep_in",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        807,
-        823
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_deep_periodicity_compares_parts_and_finds_no_false_inside",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "at 1e12 every pixel escapes on the CPU twin and the GPU pass paints no false inside",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_deep_periodicity_compares_parts_and_finds_no_false_inside",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        589,
-        603
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_how_it_computes_never_changes_what_it_shows",
+     "name": "test_undoing_a_load_puts_the_camera_back_as_it_was",
      "how": "as-is",
      "tier": "slow",
-     "asserts": "every Size, the tier and the skip draw the same picture to float32 error",
+     "asserts": "undoing a load of a diving patch restores shape, zoom and pan",
      "outcomes": [
       {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_mandel.py::test_how_it_computes_never_changes_what_it_shows",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_dive.py::test_undoing_a_load_puts_the_camera_back_as_it_was",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        436,
-        452
+        731,
+        751
        ]
       }
      ]
     },
     {
-     "name": "test_inside_black_coloured_and_the_ramp",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the inside is black or coloured, the ramp output is coloured and the steps output is grey",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_inside_black_coloured_and_the_ramp",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        479,
-        489
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_perturbation_in_float64_is_the_oracle",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "reference orbit, expansion and rebase in float64 count what direct float64 iteration counts for five views",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_perturbation_in_float64_is_the_oracle",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        125,
-        145
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_binomial_without_an_array_is_the_difference_for_every_power",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the GPU pass deep in for powers 2, 3 and 5 matches the float32 perturbation twin",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_the_binomial_without_an_array_is_the_difference_for_every_power",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        1014,
-        1025
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_direct_tier_is_its_float32_twin_and_the_oracle",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the GPU direct tier, coloured inside included, matches its numpy float32 twin and the float64 oracle for four views",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_the_direct_tier_is_its_float32_twin",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        390,
-        401
-       ]
-      },
-      {
-       "id": "tests/test_mandel.py::test_the_coloured_inside_in_the_direct_tier_is_the_oracle",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        826,
-        833
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_mandel_gl_objects_are_freed_on_delete_and_reload",
+     "name": "test_undoing_a_pan_takes_its_framing_back",
      "how": "merge",
      "tier": "slow",
-     "asserts": "dropping the effect, a chain reload or a module reload releases its border, tile and reference textures and the effect draws again after",
+     "asserts": "with and without a steady route on pan, undoing a pan leaves no framing and redo restores it",
      "outcomes": [
       {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_mandel.py::test_a_deleted_instance_frees_its_gl_objects",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_dive.py::test_undoing_a_pan_takes_its_framing_back",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        627,
-        634
+        686,
+        703
        ]
       },
       {
-       "id": "tests/test_mandel.py::test_a_reload_of_fx_drops_them_too",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_dive.py::test_undoing_a_pan_with_a_route_on_it_leaves_no_framing",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        652,
-        658
-       ]
-      },
-      {
-       "id": "tests/test_mandel.py::test_a_reload_of_the_module_drops_the_old_objects",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        637,
-        649
+        833,
+        855
        ]
       }
      ]
     },
     {
-     "name": "test_the_measured_scale_follows_the_picture_across_views",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the measured c scale makes a c step change the picture about as a pan does over three Julia views",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_the_measured_scale_follows_the_picture_across_views",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        875,
-        888
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_oracle_counts_known_points",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "checks the numpy oracle against known inside points and a hand-computed smooth count that the GPU twins are measured by",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_the_oracle_counts_known_points",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        45,
-        51
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_reference_orbit_is_the_iteration_and_ends_past_the_bail",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "reference_orbit equals the plain iteration and stops past the bail or at the cap",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_the_reference_orbit_is_the_iteration_and_ends_past_the_bail",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        108,
-        115
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_render_size_keeps_the_aspect_and_upscales_into_the_output",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "render_size gives the Size's lines at the output's aspect and never past it, and at Size 540 a 960x720 output renders 720x540 upscaled to a full opaque picture",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_the_render_size_keeps_the_aspect_and_never_upscales_past_the_output",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        231,
-        236
-       ]
-      },
-      {
-       "id": "tests/test_mandel.py::test_the_size_renders_at_its_lines_and_upscales",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        455,
-        464
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_smooth_count_holds_for_every_power",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the oracle's escape count has no step jumps along a ray for powers 2, 3, 5 and 8",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_the_smooth_count_holds_for_every_power",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        64,
-        68
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_with_nothing_wired_in_it_draws_the_whole_frame",
+     "name": "test_undoing_a_pause_resumes_from_the_paused_view",
      "how": "as-is",
      "tier": "slow",
-     "asserts": "an unwired mandel draws a bright frame equal to the wired one while an ordinary effect with no input draws nothing",
+     "asserts": "undoing a pause restores the rate and the camera in the paused cell",
      "outcomes": [
       {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_mandel.py::test_with_nothing_wired_in_it_draws_the_whole_frame",
-       "file": "tests/test_mandel.py",
+       "id": "tests/test_fractal_dive.py::test_undoing_a_pause_resumes_from_the_paused_view",
+       "file": "tests/test_fractal_dive.py",
        "lines": [
-        706,
-        723
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_without_the_rebase_a_reference_that_escapes_early_glitches",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "needs a rebasing=False switch that exists only for the test; the rebase's effect is held by the deep GPU tests",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_without_the_rebase_a_reference_that_escapes_early_glitches",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        148,
-        162
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_z0_at_zero_on_the_mandelbrot_slice_does_not_lurch",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a z0 drive at zero starts at a tenth of the view's rate, not a whole view a second",
-     "outcomes": [
-      {
-       "id": "render.27",
-       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mandel.py::test_z0_at_zero_on_the_mandelbrot_slice_does_not_lurch",
-       "file": "tests/test_mandel.py",
-       "lines": [
-        1060,
-        1072
+        813,
+        830
        ]
       }
      ]

@@ -1,0 +1,111 @@
+{
+ "batch": "carry-8",
+ "files": [
+  {
+   "file": "tests/test_patches_one_format.py",
+   "tests": [
+    {
+     "name": "test_the_tools_ladder_lifts_every_fragment_to_the_current_patch",
+     "lines": [
+      49,
+      64
+     ]
+    },
+    {
+     "name": "test_the_app_reads_the_current_patch_and_refuses_an_older_one_in_words",
+     "lines": [
+      67,
+      80
+     ]
+    },
+    {
+     "name": "test_an_old_module_preset_in_its_folder_is_refused_whole_and_left_untouched",
+     "lines": [
+      137,
+      147
+     ]
+    },
+    {
+     "name": "test_an_old_patch_is_refused_at_the_library_door_and_the_current_one_spawns",
+     "lines": [
+      150,
+      166
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_routing.py",
+   "tests": [
+    {
+     "name": "test_a_relative_writer_on_the_base_holds_under_modulation",
+     "lines": [
+      873,
+      892
+     ]
+    },
+    {
+     "name": "test_two_position_rows_on_one_target_is_impossible",
+     "lines": [
+      895,
+      908
+     ]
+    },
+    {
+     "name": "test_a_knob_moves_the_return_value_under_a_hand",
+     "lines": [
+      911,
+      935
+     ]
+    },
+    {
+     "name": "test_a_hand_cannot_own_a_target_twice",
+     "lines": [
+      938,
+      950
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_schema_ladder.py",
+   "tests": [
+    {
+     "name": "test_the_app_reads_one_schema_and_the_tool_every_older_one",
+     "lines": [
+      66,
+      69
+     ]
+    },
+    {
+     "name": "test_a_pattern_and_a_bin_save_as_6_and_round_trip",
+     "lines": [
+      72,
+      102
+     ]
+    },
+    {
+     "name": "test_a_newer_builds_save_is_refused_whole",
+     "lines": [
+      105,
+      117
+     ]
+    },
+    {
+     "name": "test_what_each_branch_wrote_loads_and_saves_as_6",
+     "lines": [
+      120,
+      138
+     ]
+    },
+    {
+     "name": "test_a_media_value_is_saved_wherever_it_stands",
+     "lines": [
+      141,
+      158
+     ]
+    }
+   ]
+  }
+ ]
+}

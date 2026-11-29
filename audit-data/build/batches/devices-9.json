@@ -1,0 +1,695 @@
+{
+ "batch": "devices-9",
+ "area": "devices",
+ "files": [
+  {
+   "path": "tests/devices/test_hands_dance_and_grab.py",
+   "topic": "the dance lanes and the two grabs after the older lanes (devices.29)",
+   "tests": [
+    {
+     "name": "test_the_older_lanes_keep_their_places_and_the_new_ones_follow",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the first 22 lanes keep places and values, the dance lanes follow the switches after them, and the first 40 lane names keep their order with the six room lanes last",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_dance.py::test_the_twelve_axes_presence_and_pinches_are_where_they_were",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        359,
+        370
+       ]
+      },
+      {
+       "id": "tests/test_hands_dance.py::test_the_new_lanes_follow_the_switches_and_no_older_lane_moves",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        116,
+        128
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_every_older_lane_stays_where_it_was",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        436,
+        447
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_curl_spread_gap_and_twist_read_the_hand",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an open hand is uncurled and a fist curled (no skeleton empty), spread reads the fan and a fist does not, gap is the palm distance, twist reads level for mirrored hands and rises for a clockwise wheel, and a palm-only source reads NaN curls but keeps energy",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_dance.py::test_an_open_hand_is_uncurled_and_a_fist_is_curled",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        76,
+        80
+       ]
+      },
+      {
+       "id": "tests/test_hands_dance.py::test_spread_is_the_fan_and_a_fist_does_not_fan",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        83,
+        90
+       ]
+      },
+      {
+       "id": "tests/test_hands_dance.py::test_gap_is_the_palms_distance",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        107,
+        111
+       ]
+      },
+      {
+       "id": "tests/test_hands_dance.py::test_twist_reads_level_for_mirror_hands_and_up_for_a_clockwise_wheel",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        93,
+        104
+       ]
+      },
+      {
+       "id": "tests/test_hands_dance.py::test_a_palm_only_source_reads_nan_curls_but_still_has_energy",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        373,
+        401
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_energy_and_flicks_rise_and_fall",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a flick spikes to its strength, holds, decays and fires once per hit; smoothing starts on the first reading and forgets on none; the energy lane falls after a frame measuring no speed",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_dance.py::test_a_flick_spikes_to_its_strength_holds_its_peak_and_decays",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        55,
+        71
+       ]
+      },
+      {
+       "id": "tests/test_hands_dance.py::test_smooth_starts_on_the_reading_slews_and_forgets_on_none",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        46,
+        52
+       ]
+      },
+      {
+       "id": "tests/test_hands_dance.py::test_a_frame_that_measures_no_speed_lets_the_energy_fall",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        437,
+        450
+       ]
+      }
+     ],
+     "rewrite": "assert the energy lane falls, not d.raw and d._target"
+    },
+    {
+     "name": "test_the_hands_scheme_is_published_and_every_dance_source_moves_its_param",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the hands pair scheme is published with rests and let go when not live, and a patch from a scratch library has every dance source move its param and release when hands go",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_dance.py::test_the_hands_scheme_is_published_like_the_hand_one",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        139,
+        152
+       ]
+      },
+      {
+       "id": "tests/test_hands_dance.py::test_every_new_source_moves_its_param_through_a_scratch_library",
+       "file": "tests/test_hands_dance.py",
+       "lines": [
+        269,
+        343
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_grab_is_a_debounced_schmitt_trigger_on_the_fingers_curl",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a fist reads 1 and an open hand 0 with the thumb ignored, a palm-only source never grabs, the grab closes after a hold with hysteresis through a single open frame, and on a tape the lane closes and drops when the hand leaves",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_grab.py::test_a_fist_reads_1_an_open_hand_0_and_the_thumb_is_left_out",
+       "file": "tests/test_hands_grab.py",
+       "lines": [
+        36,
+        46
+       ]
+      },
+      {
+       "id": "tests/test_hands_grab.py::test_a_palm_only_source_never_grabs",
+       "file": "tests/test_hands_grab.py",
+       "lines": [
+        171,
+        187
+       ]
+      },
+      {
+       "id": "tests/test_hands_grab.py::test_the_grab_is_a_schmitt_trigger_with_a_debounce",
+       "file": "tests/test_hands_grab.py",
+       "lines": [
+        53,
+        67
+       ]
+      },
+      {
+       "id": "tests/test_hands_grab.py::test_the_grab_lane_closes_with_a_fist_and_holds_through_noise",
+       "file": "tests/test_hands_grab.py",
+       "lines": [
+        156,
+        168
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_grab_gated_row_follows_only_while_closed",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "grab-gated rows follow the hand only while closed and no base moves",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_grab.py::test_the_shape_follows_the_hand_only_while_it_is_closed",
+       "file": "tests/test_hands_grab.py",
+       "lines": [
+        211,
+        247
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_hands_leap.py",
+   "topic": "the Leap source: connecting, frames, skeletons, staleness, failures (devices.29)",
+   "tests": [
+    {
+     "name": "test_the_source_connects_on_a_thread_and_a_refusal_stays_off",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a fake SDK connects on a thread and reports connected and on; a refusing service leaves the source off with its error and no hands",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_leap.py::test_the_source_connects_on_a_thread_and_sets_the_tracking_mode",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        43,
+        47
+       ]
+      },
+      {
+       "id": "tests/test_hands_leap.py::test_a_refused_connection_reports_and_stays_off",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        55,
+        59
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_tracking_frame_gives_features_and_a_skeleton_per_side_that_go_stale",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a frame gives left / right features and a skeleton per side of plain floats sharing the palm, both absent after STALE_S, and two same-side hands keep the more confident one",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      },
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_leap.py::test_a_device_and_a_frame_make_hands_that_go_stale",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        64,
+        77
+       ]
+      },
+      {
+       "id": "tests/test_hands_leap.py::test_a_tracking_frame_yields_a_complete_skeleton_per_side_that_goes_stale",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        142,
+        172
+       ]
+      },
+      {
+       "id": "tests/test_hands_leap.py::test_the_skeleton_is_the_more_confident_hand_of_a_side",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        175,
+        185
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_handsio_builds_the_real_source_and_keeps_present_skeletons_only",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "HandsIO builds the Leap source from its mode, opens no port, tolerates an empty frame, closes the source, and keeps skeletons only for hands above the confidence floor",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      },
+      {
+       "id": "devices.31",
+       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_leap.py::test_hands_io_builds_the_real_source_by_default_and_closes_it",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        245,
+        254
+       ]
+      },
+      {
+       "id": "tests/test_hands_leap.py::test_hands_io_keeps_the_skeletons_of_the_hands_present_only",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        206,
+        221
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bad_skeleton_or_sdk_error_never_costs_the_hands",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a hand with a missing joint still feeds its features, and a tracking frame after an SDK error makes the source live and feeds the router again",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      },
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_leap.py::test_a_skeleton_that_cannot_be_read_never_costs_the_features",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        195,
+        203
+       ]
+      },
+      {
+       "id": "tests/test_hands_leap.py::test_a_tracking_frame_after_a_bad_status_puts_the_hands_back_on_the_router",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        100,
+        128
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_hands_room_lanes.py",
+   "topic": "the six room lanes per hand: angles in the room's frame, the pole cone, the seam, NaN when no frame (devices.29)",
+   "tests": [
+    {
+     "name": "test_each_room_lane_reads_its_own_turn_with_the_rooms_signs",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a 30 degree turn on each axis moves only that lane, the signs spelled in raw vectors are the table's, both hands read alike not mirrored, and 300 random poses round-trip through the plain reading",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_each_lane_reads_its_own_turn_and_only_that",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        58,
+        64
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_the_signs_are_the_rooms_as_the_table_says",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        67,
+        78
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_the_two_hands_read_alike_not_mirrored",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        81,
+        88
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_every_angle_reads_back_through_the_plain_reading",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        122,
+        128
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_same_room_pose_reads_the_same_from_every_mount",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the same pose through each mode's sensor basis reads 25 / -15 / 40, and the hands' mode table equals the ghost's",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_the_same_pose_in_the_room_reads_the_same_from_every_mount",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        91,
+        97
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_the_mode_table_is_the_ghosts",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        100,
+        102
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_inside_the_pole_cone_yaw_holds_and_roll_carries_the_twist",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "fingers straight up hold yaw with the twist on roll, cone-edge noise holds yaw until the exit angle, a hand first seen in the cone reads NaN until it leaves the margin, and pitch past 90 flips no lane",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_inside_the_poles_cone_yaw_holds_and_roll_carries_the_twist",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        168,
+        178
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_noise_on_the_cones_edge_does_not_let_yaw_go",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        548,
+        558
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_hand_first_seen_in_the_cone_guesses_no_yaw",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        537,
+        545
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_over_the_top_no_lane_flips",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        155,
+        165
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_seam_is_crossed_in_one_frame_and_never_swept",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "two full yaw turns jump once per seam and never sweep back, and roll jittering across +-180 stays at the lane's ends",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_a_full_turn_of_yaw_crosses_the_seam_in_one_frame_and_never_sweeps",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        133,
+        143
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_palm_held_on_the_seam_never_reads_the_middle_of_the_lane",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        146,
+        152
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_room_lanes_read_nan_when_there_is_no_frame",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "zero, parallel and non-finite vectors, a source with no skeleton (the anatomical roll still reads), a hand outside the box and a lost hand all read NaN, the lost one returning at its new yaw at once",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_vectors_that_give_no_frame_read_nan_not_a_guess",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        213,
+        221
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_source_with_no_skeleton_reads_nan_and_the_other_axes_still_run",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        201,
+        210
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_hand_the_box_keeps_out_is_lost_too",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        192,
+        198
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_lost_hand_reads_nan_that_frame_and_returns_with_no_glide",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        183,
+        189
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_nothing_of_the_camera_reaches_the_lanes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "orbiting camera yaw / pitch / zoom between frames leaves every lane identical",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_nothing_of_the_camera_reaches_the_lanes",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        105,
+        119
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_room_lanes_are_offered_as_bipolar_ports_resting_level",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "HandsDevice offers the six room lanes per side as bipolar hand-scheme ports at rest 0.5, and the grab rest stays 0",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_the_device_offers_them_as_ports_of_their_own_group",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        457,
+        464
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_the_lanes_rest_level_and_the_older_rests_do_not_move",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        450,
+        454
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_room_route_moves_the_camera_one_for_one_across_the_seam",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a position row from room.yaw to camera.yaw follows a tape through 180 degrees with the base untouched, and a wire dropped on the graph follows the tape across the seam",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_a_route_turns_the_one_camera_one_for_one_across_the_seam",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        516,
+        534
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_dropped_wire_lands_one_for_one_with_no_feel",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        561,
+        607
+       ]
+      }
+     ],
+     "rewrite": "connect room.yaw to camera.yaw through graphview.Edit and assert the camera follows; drop the exact op, clutch and DEFAULT_RO constants"
+    }
+   ]
+  }
+ ]
+}

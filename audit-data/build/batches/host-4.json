@@ -3,885 +3,697 @@
  "area": "host",
  "files": [
   {
-   "path": "tests/host/test_decks.py",
-   "topic": "the two decks: Deck.build, the deck beside, every holder's pointer, copy on air to off air, the dream lend and media between decks",
+   "path": "tests/host/test_placement.py",
+   "topic": "where each window opens, how screens are named, windows.json, and GRAPH's first zoom",
    "tests": [
     {
-     "name": "test_deck_build_wires_the_routers_envelopes_and_sequencer",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a Deck from Deck.build steps an envelope and the step sequencer in router.modulate (the challenger's break), not a source-text check",
-     "outcomes": [
-      {
-       "id": "host.42",
-       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
-       "severity": 2
-      },
-      {
-       "id": "host.1",
-       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_app_boundary.py::test_main_hands_the_router_its_envelopes_and_sequencer",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        474,
-        496
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized: a different clock raises before any hook runs, and fx or ghost handed with a renderer raises",
-     "outcomes": [
-      {
-       "id": "host.42",
-       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck.py::test_a_clock_other_than_the_shared_sources_is_refused_before_anything_registers",
-       "file": "tests/test_deck.py",
-       "lines": [
-        153,
-        163
-       ]
-      },
-      {
-       "id": "tests/test_deck.py::test_a_renderer_and_a_stand_in_state_together_are_refused",
-       "file": "tests/test_deck.py",
-       "lines": [
-        386,
-        400
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_deck_beside_shares_the_meta_and_holds_its_own_look",
+     "name": "test_first_launch_opens_at_the_default_spots",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "deck 2 shares the meta reg, sources and clock and holds its own reg, view, router and undo",
+     "asserts": "no file and one screen place render and controls at the default spots with no note",
      "outcomes": [
       {
-       "id": "host.42",
-       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_a_deck_beside_shares_the_meta_and_holds_its_own_look",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        54,
-        62
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_deck_beside_installs_and_writes_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a second deck with attach, startup and install off re-lands nothing, leaves the hooks alone, and 30 passes on both decks change no file under home; no getsource asserts",
-     "outcomes": [
-      {
-       "id": "host.42",
-       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck.py::test_the_band_hooks_are_the_meta_and_two_decks_leave_them_once",
-       "file": "tests/test_deck.py",
-       "lines": [
-        339,
-        383
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_nothing_of_a_deck_beside_writes_a_file",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        65,
-        77
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_deck_has_its_own_lanes_over_one_sources",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "two decks' routers, modifiers and LFOs publish into separate feeds equal to solo routers, and the shared sources hold none",
-     "outcomes": [
-      {
-       "id": "host.42",
-       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck.py::test_two_routers_with_different_modifiers_each_keep_their_own_mod_lanes",
-       "file": "tests/test_deck.py",
-       "lines": [
-        115,
-        150
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_each_deck_has_its_own_lanes_and_the_sources_hold_none_of_them",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        116,
-        133
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_experiments_are_on_both_decks_over_one_state",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "_share_experiments gives deck 2 the same totem and poi state and params",
-     "outcomes": [
-      {
-       "id": "host.42",
-       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
-       "severity": 2
-      },
-      {
-       "id": "host.16",
-       "outcome": "The hot-reload target list covers every long-lived object, re-evaluated at each swap: both decks (Deck.targets: the deck first, its renderer parts, view, registry and every param, marks, undo, sources, router, loadable patches, learn, clock, every LFO, envelope and lane, totem, poi and grip state), the meta controller and its pointers and players, the fade and mix, the media channels and folder, the panel, the audio chain, every output, presenter and backend, the display list and hotplug, the root and pacer, the library, the devices and the world.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_meta_controller.py::test_the_experiments_are_on_both_decks_over_one_state",
-       "file": "tests/test_meta_controller.py",
-       "lines": [
-        488,
-        499
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_there_are_two_decks_every_pointer_starts_on_the_first_and_a_foreign_deck_is_refused",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "two decks, every pointer on the first, and pointing at a third deck is refused; no signature or hasattr asserts",
-     "outcomes": [
-      {
-       "id": "host.41",
-       "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo \u2318Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_meta_controller.py::test_exactly_two_decks_and_every_pointer_starts_on_the_first",
-       "file": "tests/test_meta_controller.py",
-       "lines": [
-        91,
-        102
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_holder_moves_on_its_own_and_undo_puts_it_back",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "moving one player or the panel leaves the rest and on air alone, a pointer outlasts a name, and undo follows",
-     "outcomes": [
-      {
-       "id": "host.41",
-       "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo \u2318Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
-       "severity": 2
-      },
-      {
-       "id": "host.2",
-       "outcome": "The crossfader is ticked first in the frame, so the deck that arrives on air this frame is the one whose registry, router, dim, bands, render cap and draw the rest of the frame uses; Host's flat handles (reg, view, router, lfos, renderer, deck) read through the on-air pointer and learn and undo through the panel's pointer.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_meta_controller.py::test_each_holder_moves_on_its_own_and_the_panel_apart",
-       "file": "tests/test_meta_controller.py",
-       "lines": [
-        105,
-        120
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_keys_run_on_their_own_deck",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "app.frame runs the key rows on the keys' deck while the rest of the order stays",
-     "outcomes": [
-      {
-       "id": "host.41",
-       "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo \u2318Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
-       "severity": 2
-      },
-      {
-       "id": "host.5",
-       "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
        "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_meta_controller.py::test_the_keys_have_their_own_deck",
-       "file": "tests/test_meta_controller.py",
+       "id": "tests/test_placement.py::test_first_launch_places_as_before",
+       "file": "tests/test_placement.py",
        "lines": [
-        457,
-        464
+        31,
+        43
        ]
       }
      ]
     },
     {
-     "name": "test_a_copy_carries_the_running_state_as_separate_objects",
+     "name": "test_a_remembered_rect_is_restored_and_clipped_to_its_screen",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a copy carries view angles, phases and the pad's dial readings as distinct objects, and editing the copy's knob, row or LFO leaves the on-air deck unchanged",
+     "asserts": "a saved rect on a connected screen comes back as is, an oversized one is clipped to its screen and the default control width is clipped",
      "outcomes": [
       {
-       "id": "host.40",
-       "outcome": "Copy on air to off air puts the on-air look on the deck off air so the two run as one until touched: the document plus the running state it does not hold (the turn, the field's and media's phases, each param's running state and chase ledger, rows, bank voices and random streams, the sequencer's playhead, the renderer's clocks); the on-air deck is untouched; it is one undo step on the off-air deck's stack, none onto an empty deck, and returns the ids that deck lacks.",
-       "severity": 2
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_deck_crossfade.py::test_a_copy_carries_the_pose_and_the_phases_not_the_doc_s_folded_ones",
-       "file": "tests/test_deck_crossfade.py",
+       "id": "tests/test_placement.py::test_a_remembered_rect_is_restored",
+       "file": "tests/test_placement.py",
        "lines": [
-        240,
-        246
+        46,
+        50
        ]
       },
       {
-       "id": "tests/test_deck_crossfade.py::test_nothing_of_a_copy_is_shared_after_it",
-       "file": "tests/test_deck_crossfade.py",
+       "id": "tests/test_placement.py::test_a_remembered_size_is_clipped_to_its_screen",
+       "file": "tests/test_placement.py",
        "lines": [
-        319,
-        331
-       ]
-      },
-      {
-       "id": "tests/test_dial.py::test_copy_on_air_to_off_air_brings_the_readings",
-       "file": "tests/test_dial.py",
-       "lines": [
-        394,
-        400
+        130,
+        147
        ]
       }
      ]
     },
     {
-     "name": "test_a_copy_after_a_chase_keeps_the_ledger_and_does_not_jump",
+     "name": "test_a_rect_gone_or_off_screen_falls_back_with_a_note",
      "how": "merge",
      "tier": "fast",
-     "asserts": "after a chase the copy keeps the trim ledger and equal values for 30 frames, also onto a deck that had another row there",
+     "asserts": "parametrized over an unplugged projector, a sliver and rects above and below the work area: the default spot with a note; just enough showing is kept",
      "outcomes": [
       {
-       "id": "host.40",
-       "outcome": "Copy on air to off air puts the on-air look on the deck off air so the two run as one until touched: the document plus the running state it does not hold (the turn, the field's and media's phases, each param's running state and chase ledger, rows, bank voices and random streams, the sequencer's playhead, the renderer's clocks); the on-air deck is untouched; it is one undo step on the off-air deck's stack, none onto an empty deck, and returns the ids that deck lacks.",
-       "severity": 2
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_deck_crossfade.py::test_a_copy_after_a_chase_with_a_push_out_does_not_jump",
-       "file": "tests/test_deck_crossfade.py",
+       "id": "tests/test_placement.py::test_a_rect_on_a_screen_that_is_gone_falls_back",
+       "file": "tests/test_placement.py",
        "lines": [
-        264,
-        274
+        53,
+        58
        ]
       },
       {
-       "id": "tests/test_deck_crossfade.py::test_a_copy_onto_a_deck_that_had_another_row_there_keeps_the_ledger",
-       "file": "tests/test_deck_crossfade.py",
+       "id": "tests/test_placement.py::test_an_off_screen_rect_falls_back",
+       "file": "tests/test_placement.py",
        "lines": [
-        277,
-        290
+        61,
+        76
        ]
       }
      ]
     },
     {
-     "name": "test_a_copy_leaves_the_shared_mirror",
+     "name": "test_a_config_screen_beats_the_remembered_one_and_keeps_a_rect_already_there",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "config monitor=1 opens at its default spot despite a rect on screen 0, and a remembered rect on the configured screen is kept",
+     "outcomes": [
+      {
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_a_config_monitor_beats_the_remembered_screen",
+       "file": "tests/test_placement.py",
+       "lines": [
+        79,
+        87
+       ]
+      },
+      {
+       "id": "tests/test_placement.py::test_a_remembered_rect_on_the_configured_screen_is_kept",
+       "file": "tests/test_placement.py",
+       "lines": [
+        90,
+        92
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_config_screen_that_cannot_be_used_falls_back_with_a_note",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a missing, non-numeric and odd monitor: it settles to -1, one note is returned (wording not compared) and the window opens at the default spot",
+     "outcomes": [
+      {
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_a_config_monitor_that_is_not_there_is_a_note",
+       "file": "tests/test_placement.py",
+       "lines": [
+        95,
+        115
+       ]
+      },
+      {
+       "id": "tests/test_app_boundary.py::test_a_config_screen_that_cannot_be_used_is_minus_one_and_one_note",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        643,
+        673
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_windows_open_where_placement_says_and_a_placement_failure_opens_defaults",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "ghost.mirror is untouched and out of the patch doc",
+     "asserts": "first launch, a remembered rect, config screens, an unplugged projector, no screens and a raising placement each open where expected",
      "outcomes": [
       {
-       "id": "host.40",
-       "outcome": "Copy on air to off air puts the on-air look on the deck off air so the two run as one until touched: the document plus the running state it does not hold (the turn, the field's and media's phases, each param's running state and chase ledger, rows, bank voices and random streams, the sequencer's playhead, the renderer's clocks); the on-air deck is untouched; it is one undo step on the off-air deck's stack, none onto an empty deck, and returns the ids that deck lacks.",
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_the_windows_open_where_placement_says",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        767,
+        832
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_screens_reads_the_work_areas_in_monitor_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "screens() reads fake monitors in order and tolerates a window system that will not say",
+     "outcomes": [
+      {
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_screens_reads_the_work_areas_in_monitor_order",
+       "file": "tests/test_placement.py",
+       "lines": [
+        259,
+        266
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_control_window_seeded_onto_a_renders_display_stays_there",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "control_monitor naming the render's display seeds floats_control and opens the control window there",
+     "outcomes": [
+      {
+       "id": "host.29",
+       "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
+       "severity": 2
+      },
+      {
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_displays.py::test_a_control_window_seeded_onto_a_renders_display_stays_there",
+       "file": "tests/test_displays.py",
+       "lines": [
+        990,
+        1000
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_name_is_exact_and_whole",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "'TV' does not match 'TV Samsung', case and substring do not match, spaces are trimmed",
+     "outcomes": [
+      {
+       "id": "host.22",
+       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_deck_crossfade.py::test_copy_leaves_the_mirror",
-       "file": "tests/test_deck_crossfade.py",
+       "id": "tests/test_placement.py::test_a_name_is_exact_and_whole",
+       "file": "tests/test_placement.py",
        "lines": [
-        293,
+        413,
+        421
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_twins_are_numbered_across_the_desk_by_their_frames",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "'MStar #1' and '#2' find the two twins left to right (stacked top to bottom by monitor frame) whatever the plug order, and out-of-range ordinals find none",
+     "outcomes": [
+      {
+       "id": "host.22",
+       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_two_screens_of_one_name_are_two_screens_not_a_first_hit",
+       "file": "tests/test_placement.py",
+       "lines": [
+        377,
+        381
+       ]
+      },
+      {
+       "id": "tests/test_placement.py::test_the_ordinal_counts_across_the_desk_not_the_plug_order",
+       "file": "tests/test_placement.py",
+       "lines": [
+        384,
+        392
+       ]
+      },
+      {
+       "id": "tests/test_placement.py::test_the_dock_does_not_flip_stacked_twins",
+       "file": "tests/test_placement.py",
+       "lines": [
+        395,
+        401
+       ]
+      },
+      {
+       "id": "tests/test_app_boundary.py::test_screens_by_name_survive_the_plug_order",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        689,
+        711
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_macs_own_numbers_do_not_count",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a ' (n)' suffix is not counted, an exact name is used with a warning, a bare family is two screens",
+     "outcomes": [
+      {
+       "id": "host.22",
+       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_a_macs_own_numbers_do_not_count",
+       "file": "tests/test_placement.py",
+       "lines": [
+        440,
+        460
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_lone_twin_or_ambiguous_bare_name_is_used_with_a_note",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a lone twin is used with a note every time, a missing ordinal is refused, a bare name on twins settles to the first with a note",
+     "outcomes": [
+      {
+       "id": "host.22",
+       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_a_twin_alone_is_used_and_said_every_time",
+       "file": "tests/test_placement.py",
+       "lines": [
+        424,
+        437
+       ]
+      },
+      {
+       "id": "tests/test_placement.py::test_a_bare_name_on_two_screens_says_so",
+       "file": "tests/test_placement.py",
+       "lines": [
+        497,
+        504
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_ordinal_past_the_family_falls_through_to_a_screen_really_called_that",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a lone screen really named 'TV #2' beside 'TV' is found by its exact name",
+     "outcomes": [
+      {
+       "id": "host.22",
+       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_an_ordinal_goes_before_a_screen_really_called_that",
+       "file": "tests/test_placement.py",
+       "lines": [
+        463,
+        471
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hostile_ordinal_never_raises",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "5000 digits, unicode digits and negatives match nothing and never raise",
+     "outcomes": [
+      {
+       "id": "host.22",
+       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_an_ordinal_of_any_length_never_raises",
+       "file": "tests/test_placement.py",
+       "lines": [
+        474,
+        477
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_label_finds_its_own_screen",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "for eleven layouts each label from labels() matches back to its own screen",
+     "outcomes": [
+      {
+       "id": "host.22",
+       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_every_label_finds_its_own_screen",
+       "file": "tests/test_placement.py",
+       "lines": [
+        480,
+        494
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_settle_turns_names_into_indices_once_and_places_there",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "settle turns a name into an index once and an unknown into -1 with a note, leaves indices alone, a settled 'MStar #2' opens there and a name only in [[output.screens]] reaches output 1",
+     "outcomes": [
+      {
+       "id": "host.22",
+       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
+       "severity": 2
+      },
+      {
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_settle_makes_names_indices_once_and_leaves_the_rest",
+       "file": "tests/test_placement.py",
+       "lines": [
+        507,
+        516
+       ]
+      },
+      {
+       "id": "tests/test_placement.py::test_a_settled_name_places_the_window_on_that_screen",
+       "file": "tests/test_placement.py",
+       "lines": [
+        519,
+        528
+       ]
+      },
+      {
+       "id": "tests/test_app_boundary.py::test_output_1_named_only_in_the_list_is_resolved_and_said",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        714,
+        732
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_windows_json_round_trips_atomically_by_display_label",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "rects save, reload and re-place, no tmp file is left, each window keeps its label",
+     "outcomes": [
+      {
+       "id": "host.23",
+       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_save_round_trips_and_render_is_a_list",
+       "file": "tests/test_placement.py",
+       "lines": [
+        152,
+        171
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_window_not_saved_keeps_its_old_entry",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a minimised or unrestorable window keeps its old entry; an empty slot is a first launch",
+     "outcomes": [
+      {
+       "id": "host.23",
+       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_a_none_keeps_the_old_entry",
+       "file": "tests/test_placement.py",
+       "lines": [
+        174,
+        194
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bad_windows_json_costs_only_its_bad_entries",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "six malformed or foreign files load as empty and thirteen bad entries each cost only that window",
+     "outcomes": [
+      {
+       "id": "host.21",
+       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "severity": 3
+      },
+      {
+       "id": "host.23",
+       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_a_bad_file_is_ignored",
+       "file": "tests/test_placement.py",
+       "lines": [
+        197,
+        207
+       ]
+      },
+      {
+       "id": "tests/test_placement.py::test_a_bad_file_is_ignored_entry_by_entry",
+       "file": "tests/test_placement.py",
+       "lines": [
+        210,
+        225
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unwritable_home_costs_only_the_memory",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a failed save says so on stderr, raises nothing, creates no folder and leaves no tmp",
+     "outcomes": [
+      {
+       "id": "host.23",
+       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_an_unwritable_home_costs_only_the_memory",
+       "file": "tests/test_placement.py",
+       "lines": [
+        228,
+        237
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_exits_save_each_windowed_rect_by_its_display",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "quit and restart write one windowed rect per open window by its display label, never a fullscreen cover, and unopened or minimised ones keep their entry; no source-index asserts",
+     "outcomes": [
+      {
+       "id": "host.23",
+       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
+       "severity": 2
+      },
+      {
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+       "severity": 3
+      },
+      {
+       "id": "host.9",
+       "outcome": "Cmd+R (or app.restart from the panel) saves the windows' places, closes the same list a quit closes, shuts imgui, destroys every window, terminates GLFW and execs the same interpreter with the same arguments (so --laptop is kept), in the same terminal.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_the_exits_save_the_windowed_rects",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        835,
+        904
+       ]
+      },
+      {
+       "id": "tests/test_app_boundary.py::test_the_exits_save_one_rect_per_output",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        1085,
+        1118
+       ]
+      },
+      {
+       "id": "tests/test_displays.py::test_the_exits_save_every_windows_spot_by_its_display",
+       "file": "tests/test_displays.py",
+       "lines": [
+        479,
+        495
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_spot_goes_by_the_display_not_the_outputs_place",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an output moved to another display finds that display's own spot",
+     "outcomes": [
+      {
+       "id": "host.23",
+       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_displays.py::test_a_spot_goes_by_the_display_not_the_outputs_place",
+       "file": "tests/test_displays.py",
+       "lines": [
+        461,
+        476
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_graphs_first_zoom_follows_the_display_height",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "display heights give 1.3 from 960, easing to 1 at 720, the square-root rule above and the 1.5 cap",
+     "outcomes": [
+      {
+       "id": "host.25",
+       "outcome": "GRAPH's first zoom follows the display the control window opens on, by its height alone: 1.3 from 960 points, easing to 1 at 720, the square root of height over 1080 above that, at most 1.5, and 1.3 when the window system will not say.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_start_zoom_follows_the_display",
+       "file": "tests/test_placement.py",
+       "lines": [
+        288,
         304
        ]
       }
      ]
     },
     {
-     "name": "test_a_copy_onto_an_empty_deck_leaves_no_undo_step",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "copy onto an empty deck leaves no undo step",
-     "outcomes": [
-      {
-       "id": "host.40",
-       "outcome": "Copy on air to off air puts the on-air look on the deck off air so the two run as one until touched: the document plus the running state it does not hold (the turn, the field's and media's phases, each param's running state and chase ledger, rows, bank voices and random streams, the sequencer's playhead, the renderer's clocks); the on-air deck is untouched; it is one undo step on the off-air deck's stack, none onto an empty deck, and returns the ids that deck lacks.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_copying_onto_an_empty_deck_leaves_no_undo_back_to_black",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        307,
-        316
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_dream_worker_is_lent_once_across_a_fade_and_returned_once",
+     "name": "test_graphs_zoom_reads_the_display_the_window_is_on_and_never_stops_a_launch",
      "how": "merge",
      "tier": "fast",
-     "asserts": "the worker goes once to the deck coming in and comes back once, also on a fade that turns back",
+     "asserts": "zoom follows the screen under the window's position across two fake screens, and a raising window system or no screen gives 1.3",
      "outcomes": [
       {
-       "id": "host.36",
-       "outcome": "There is one dream worker: at rest the on-air deck's; in a fade it is lent to the deck coming in once that deck's look has a dream on and its share reaches 0.05, until the fader reaches an end, so a jittering fader never wipes the on-air dream; a loadable patch that turns the dream on with no worker is a banner warning saying why.",
+       "id": "host.25",
+       "outcome": "GRAPH's first zoom follows the display the control window opens on, by its height alone: 1.3 from 960 points, easing to 1 at 720, the square root of height over 1080 above that, at most 1.5, and 1.3 when the window system will not say.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_deck_crossfade.py::test_the_lend_goes_once_across_a_whole_fade_and_is_not_restarted_at_the_middle",
-       "file": "tests/test_deck_crossfade.py",
+       "id": "tests/test_placement.py::test_window_zoom_reads_the_display_the_window_is_on",
+       "file": "tests/test_placement.py",
        "lines": [
-        443,
-        458
+        343,
+        345
        ]
       },
       {
-       "id": "tests/test_deck_crossfade.py::test_a_fade_back_short_of_the_far_end_returns_the_worker_once",
-       "file": "tests/test_deck_crossfade.py",
+       "id": "tests/test_placement.py::test_window_zoom_never_stops_a_launch",
+       "file": "tests/test_placement.py",
        "lines": [
-        461,
-        470
+        348,
+        355
        ]
       }
      ]
-    },
-    {
-     "name": "test_no_lend_without_a_dream_or_below_the_threshold",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over no dream node, dream off and a fader jittering below the share threshold: the worker is never lent",
-     "outcomes": [
-      {
-       "id": "host.36",
-       "outcome": "There is one dream worker: at rest the on-air deck's; in a fade it is lent to the deck coming in once that deck's look has a dream on and its share reaches 0.05, until the fader reaches an end, so a jittering fader never wipes the on-air dream; a loadable patch that turns the dream on with no worker is a banner warning saying why.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_deck_with_no_dream_coming_in_leaves_the_worker_until_the_end",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        473,
-        480
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_a_deck_with_no_dream_on_never_takes_the_worker",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        494,
-        502
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_a_fader_at_the_bottom_of_its_throw_leaves_the_dream_alone",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        484,
-        491
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_lent_worker_dreams_from_a_clean_buffer",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a lend drops pending and stale frames and restarts from the borrower's frame",
-     "outcomes": [
-      {
-       "id": "host.36",
-       "outcome": "There is one dream worker: at rest the on-air deck's; in a fade it is lent to the deck coming in once that deck's look has a dream on and its share reaches 0.05, until the fader reaches an end, so a jittering fader never wipes the on-air dream; a loadable patch that turns the dream on with no worker is a banner warning saying why.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_the_worker_lent_dreams_from_a_clean_buffer",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        531,
-        573
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_media_starts_the_frame_polls_the_deck_not_heard_first_and_plays_only_on_air",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "MediaIO.poll begins the frame first, polls the silent deck before the heard one in both orders, and plays only the heard deck",
-     "outcomes": [
-      {
-       "id": "host.46",
-       "outcome": "Media: every source is read once a frame whichever deck asks, the deck not heard is polled first so what it lets go is released before the on-air deck asks, the mixer plays only the deck on air, and the resolver answers panel:graph from the app's built-in before the devices' feeds, looking up only what scans already made.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_the_mixer_plays_the_deck_on_air",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        354,
-        370
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_the_media_side_polls_the_decks_off_air_on_one_read",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        325,
-        335
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_channel_is_read_once_a_frame_for_both_decks",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "two Channels over one MediaSources poll the feed once per begun frame",
-     "outcomes": [
-      {
-       "id": "host.46",
-       "outcome": "Media: every source is read once a frame whichever deck asks, the deck not heard is polled first so what it lets go is released before the on-air deck asks, the mixer plays only the deck on air, and the resolver answers panel:graph from the app's built-in before the devices' feeds, looking up only what scans already made.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_each_channel_is_read_once_a_frame_and_both_decks_get_the_same_frame",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        289,
-        301
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_deck_off_air_feeds_the_mixer_nothing_and_lets_its_soundtrack_go",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "heard=False feeds the mixer nothing, a deck leaving air releases its soundtrack once and asks again on return",
-     "outcomes": [
-      {
-       "id": "host.46",
-       "outcome": "Media: every source is read once a frame whichever deck asks, the deck not heard is polled first so what it lets go is released before the on-air deck asks, the mixer plays only the deck on air, and the resolver answers panel:graph from the app's built-in before the devices' feeds, looking up only what scans already made.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_a_deck_off_air_leaves_the_mixer_alone",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        314,
-        322
-       ]
-      },
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_deck_leaving_the_air_lets_its_soundtrack_go_and_coming_back_asks_again",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        373,
-        391
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "an undone pan inside a fractal restores the dive's framing and life, an unrelated edit leaves them, and across a load or another shape the camera returns as it was",
-     "outcomes": [
-      {
-       "id": "host.43",
-       "outcome": "An undo step that restores the camera carries the fractal dive's framing and life with it, and only then: an undone pan inside a fractal takes its framing back, an unrelated edit leaves it alone, and across a load or another shape the camera goes back as it was.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/host/test_graph_tap.py",
-   "topic": "panel:graph: the canvas replay and the grab",
-   "tests": [
-    {
-     "name": "test_only_the_page_windows_own_list_is_kept",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "only GRAPH's window list passes; side pane, popups, tooltips, foreground and background are dropped",
-     "outcomes": [
-      {
-       "id": "host.49",
-       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_only_the_page_windows_own_list_is_kept",
-       "file": "tests/test_replay.py",
-       "lines": [
-        29,
-        46
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_scissors_move_scale_and_clip_to_the_canvas",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "clip rects move to the canvas origin, scale with the tap and outside rects drop",
-     "outcomes": [
-      {
-       "id": "host.49",
-       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_scissor_moves_scales_and_clips_to_the_canvas",
-       "file": "tests/test_replay.py",
-       "lines": [
-        72,
-        85
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_spans_cut_the_pane_decorations_out_of_a_command",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "index spans cut the side pane's decorations in every before/around/inside case",
-     "outcomes": [
-      {
-       "id": "host.49",
-       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_spans_cut_the_pane_decorations_out_of_a_command",
-       "file": "tests/test_replay.py",
-       "lines": [
-        88,
-        100
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_projection_fills_the_tap_with_the_canvas",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the matrix maps canvas corners onto clip corners",
-     "outcomes": [
-      {
-       "id": "host.49",
-       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_the_projection_maps_the_canvas_rect_onto_clip_space",
-       "file": "tests/test_replay.py",
-       "lines": [
-        103,
-        109
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_canvas_is_replayed_without_what_lies_over_it",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a real imgui frame on GL leaves only the canvas colour in the tap",
-     "outcomes": [
-      {
-       "id": "host.49",
-       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_the_canvas_is_replayed_into_the_tap_without_what_lies_over_it",
-       "file": "tests/test_replay.py",
-       "lines": [
-        316,
-        344
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_grab_runs_only_when_wanted_and_graph_drew",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "grab consumes the wish and returns False when GRAPH did not draw or the tap was not wanted",
-     "outcomes": [
-      {
-       "id": "host.50",
-       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_grab_takes_the_wish_and_draws_nothing_without_the_page",
-       "file": "tests/test_replay.py",
-       "lines": [
-        114,
-        122
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_minimised_window_grabs_nothing",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a 0x0 display grabs nothing with no error and the next normal grab publishes",
-     "outcomes": [
-      {
-       "id": "host.50",
-       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_a_minimised_window_grabs_nothing_through_the_real_backend",
-       "file": "tests/test_replay.py",
-       "lines": [
-        448,
-        456
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failing_grab_is_the_taps_error_never_a_raise",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a raising grab returns False, sets tap.error and publishes nothing",
-     "outcomes": [
-      {
-       "id": "host.50",
-       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_a_failing_grab_is_the_taps_error_never_a_raise",
-       "file": "tests/test_replay.py",
-       "lines": [
-        172,
-        177
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_grab_torn_in_begin_or_draw_is_aborted_and_publishes_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a failing begin and a draw torn mid-way: abort runs, tex, frame_no and at are untouched, the error is the tap's and the next grab is whole",
-     "outcomes": [
-      {
-       "id": "host.50",
-       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_a_draw_that_fails_publishes_nothing",
-       "file": "tests/test_replay.py",
-       "lines": [
-        459,
-        484
-       ]
-      },
-      {
-       "id": "tests/test_replay.py::test_a_begin_that_fails_is_aborted_too",
-       "file": "tests/test_replay.py",
-       "lines": [
-        430,
-        445
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_viewport_is_put_back_after_a_grab",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "the GL viewport the loop set is restored",
-     "outcomes": [
-      {
-       "id": "host.50",
-       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_the_viewport_is_put_back_after_a_grab",
-       "file": "tests/test_replay.py",
-       "lines": [
-        487,
-        500
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_backend_still_has_what_the_replay_reaches_for",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "missing_backend_names is empty on the installed backend and names a renamed attribute",
-     "outcomes": [
-      {
-       "id": "host.50",
-       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_the_backend_still_has_what_draw_lists_reaches_for",
-       "file": "tests/test_replay.py",
-       "lines": [
-        125,
-        138
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_held_frame_keeps_its_pixels_through_later_grabs_and_a_resize",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "parametrized over later grabs and a canvas resize: a leased frame's pixels stay unchanged through the public lease and the pool shrinks after release, without tap._slots (readers' new.1, filed under host.50)",
-     "outcomes": [
-      {
-       "id": "host.50",
-       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_replay.py::test_a_frame_held_at_rate_0_keeps_its_pixels_beside_a_live_reader",
-       "file": "tests/test_replay.py",
-       "lines": [
-        347,
-        370
-       ]
-      },
-      {
-       "id": "tests/test_replay.py::test_a_canvas_resize_leaves_a_held_frame_whole",
-       "file": "tests/test_replay.py",
-       "lines": [
-        373,
-        392
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/host/test_headless.py",
-   "topic": "the headless rig the tools resave patches through",
-   "tests": [
-    {
-     "name": "test_resave_returns_the_apps_own_save_bytes_and_writes_nothing_outside_the_scratch",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "make_app wires the app's rig, resave of a user patch returns the bytes LoadedPatch.save writes, leaves no file outside the scratch folder, restores HYPERSPACE_HOME, and writes the spin pose only where the file had one",
-     "outcomes": [
-      {
-       "id": "host.48",
-       "outcome": "headless.make_app wires the registry, library, banks, grip, desk and LoadedPatch as the app does, and resave loads a file as a user's patch in a scratch library and returns the bytes the app's own save writes, writing nothing outside the scratch folder, putting HYPERSPACE_HOME back, and writing the spin's pose only where the file had one.",
-       "severity": 2
-      }
-     ],
-     "sources": []
     }
    ]
   }

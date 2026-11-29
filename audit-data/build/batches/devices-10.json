@@ -1,0 +1,1106 @@
+{
+ "batch": "devices-10",
+ "area": "devices",
+ "files": [
+  {
+   "path": "tests/devices/test_hands_turn.py",
+   "topic": "a turn row on a room lane, clutched by its grab: turning, wrapping, cuts, undo steps, re-pointing, saving (devices.29)",
+   "tests": [
+    {
+     "name": "test_a_closed_fist_turns_the_camera_one_for_one_and_it_stays",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a played fist tape turns camera.yaw 30 degrees one for one into the base and it stays after opening; depth 1, -1 and 0.5 turn 30, -30 and 15; a clamped target adds up and stops at its end",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_a_closed_hand_turns_the_camera_one_for_one_and_it_stays",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        58,
+        63
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_the_depth_is_signed_and_scales_the_turn",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        252,
+        256
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_clamped_target_stops_at_its_end",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        284,
+        291
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_closing_and_reopening_the_clutch_never_jumps",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an open hand moves nothing and closing elsewhere continues with 1 degree steps, closing at 120 degrees leaves yaw at 0, and a hand lost mid-clutch holds the camera and returns elsewhere with no jump",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_an_open_hand_moves_freely_and_closing_continues_with_no_jump",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        66,
+        78
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_fist_closing_at_an_angle_does_not_slam_the_camera_there",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        81,
+        84
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_lost_hand_is_an_opened_clutch_and_returns_with_no_jump",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        144,
+        155
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_turn_wraps_the_shortest_way_across_both_seams",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the camera crossing its seam wraps, the palm crossing +-180 steps under 1 degree a frame, the seam is the short way at +-0.5 depth, and 720 degree turns add up with no drift",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_the_camera_crossing_its_own_seam_wraps",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        125,
+        131
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_the_palm_crossing_the_seam_is_one_turn_with_no_sweep",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        106,
+        112
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_the_seam_is_the_shortest_way_at_any_depth",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        115,
+        122
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_whole_turns_keep_adding_up",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        134,
+        139
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_pole_cone_and_the_box_keep_the_camera_from_sweeping",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a palm near the pole makes the lane NaN and the camera moves under 45 degrees, a twist at the pole is no step on the way out, and a hand outside the box moves no yaw",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_a_hand_passing_just_outside_the_cone_does_not_sweep_the_camera",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        174,
+        199
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_twist_inside_the_cone_is_no_step_on_the_way_out",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        221,
+        232
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_hand_the_box_keeps_out_moves_nothing",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        165,
+        171
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_turn_row_is_dormant_without_a_gate_a_circle_or_a_wrapping_target",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a gateless turn row moves nothing and is shown dormant, x / yaw / gap lanes as sources move nothing, an enum target keeps its value, and a feel on the row is not read",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_a_row_with_no_gate_is_dormant_and_says_so",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        267,
+        273
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_source_that_is_no_circle_is_dormant",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        276,
+        281
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_target_that_cannot_turn_is_dormant",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        294,
+        300
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_feel_on_the_row_is_not_read",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        303,
+        310
+       ]
+      }
+     ],
+     "rewrite": "assert through yaw and enum values, not the describe wording or the private _turns / _movers dicts"
+    },
+    {
+     "name": "test_the_clutch_acts_from_the_debounced_grab",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the clutch acts from the grab lane's debounced close and the first acting frame only reads",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_the_grab_debounce_is_the_clutchs_edge",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        92,
+        101
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_clutch_closure_is_one_undo_step",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "two closures give two orbit steps that undo and redo to 30, 0 and 30; a still fist past SETTLE_S, twenty dropouts and two rows turning together are each one step; a closure that moved nothing leaves none; a hand lost past the grace ends the step",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_one_clutch_closure_is_one_undo_step",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        497,
+        513
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_still_fist_past_the_settle_time_is_still_one_step",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        516,
+        522
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_twenty_dropouts_are_still_one_step",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        550,
+        564
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_two_rows_turning_together_are_one_step",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        525,
+        533
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_closure_that_moved_nothing_leaves_no_step",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        536,
+        539
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_hand_lost_past_the_grace_closes_the_step",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        542,
+        547
+       ]
+      }
+     ],
+     "rewrite": "drop the keep_open spy and its call count"
+    },
+    {
+     "name": "test_an_undo_or_load_under_a_closed_fist_cuts_the_turn_until_it_opens",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "after an undo the camera stays until the fist opens then turns from there, a one-frame dropout is not opening, the cut is each row's own, it clears after the grace with the hand gone, and a load cuts the new patch's row until the fist opens",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_an_undo_with_the_fist_still_closed_stops_the_turn_until_it_opens",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        567,
+        586
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_dropout_with_the_fist_closed_is_not_letting_go_of_the_cut",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        589,
+        608
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_the_cut_is_each_rows_own",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        626,
+        647
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_cut_clears_after_the_same_grace_with_the_hand_gone",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        611,
+        623
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_load_with_the_fist_closed_cuts_the_new_loadables_row_only_until_it_opens",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        650,
+        663
+       ]
+      }
+     ],
+     "rewrite": "prove the cut cleared by the next closure turning, not router.__dict__ _turn_cut"
+    },
+    {
+     "name": "test_a_base_chase_keeps_its_own_step_around_an_orbit",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an orbit under a held chase stays inside the chase's step and the fist ends no verb, and a chase pressed mid-orbit closes the orbit step and cuts the turn",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_an_orbit_starting_under_a_held_chase_leaves_the_verb_on",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        772,
+        783
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_chase_pressed_during_an_orbit_cuts_the_turn_and_the_fist_opening_leaves_the_verb",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        786,
+        804
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_turn_acts_on_its_own_deck_and_its_own_undo",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a turn writes its own deck's base and leaves the deck beside it with no step, another deck's turn adds no step here, and an uninstalled deck keeps its own step and cut",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_an_orbit_moves_the_deck_it_is_on_and_no_other",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        757,
+        767
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_another_decks_turn_keeps_no_step_on_this_undo",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        715,
+        722
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_deck_that_is_not_installed_has_its_own_step_and_cut",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        666,
+        697
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_disabled_turn_row_turns_nothing_and_a_new_one_starts_afresh",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a disabled row turns nothing, and a row re-added starts afresh with no jump on a closing fist",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_a_disabled_row_turns_nothing_and_a_new_one_starts_afresh",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        329,
+        333
+       ]
+      }
+     ],
+     "rewrite": "after disabling, also re-add a row and show a closing fist starts afresh with no jump, as the name says"
+    },
+    {
+     "name": "test_a_room_lane_lands_as_a_turn_on_a_wrapping_target_else_as_the_fader",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "row_for lands a turn at depth 1 with no feel gated by the same hand's grab unless a gate is named, and a clamped target lands the position fader at 1 with no gate",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_a_room_lane_on_a_wrapping_target_lands_the_clutched_turn",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        345,
+        351
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_room_lane_on_a_clamped_target_stays_the_fader",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        354,
+        356
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_re_pointing_a_row_lands_what_its_new_ends_call_for",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized: a plain row keeps its op and depth, a room row onto camera.pitch lands a grab-gated turn, a turn onto a clamped target the fader, onto a linear source row_for's row, onto the other hand its clutch, a picked gate stays, flipping to turn and back takes and clears the grab gate, and a GRAPH cable move lands as a wire does",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_moving_a_plain_row_keeps_what_it_was",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        441,
+        445
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_moving_a_room_row_onto_a_wrapping_target_lands_the_orbit",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        448,
+        452
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_moving_onto_a_clamped_target_lands_the_fader",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        427,
+        430
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_moving_to_a_source_that_is_no_circle_lands_its_row",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        433,
+        438
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_moving_to_the_other_hand_takes_its_clutch",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        413,
+        417
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_moving_keeps_a_gate_someone_picked",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        420,
+        424
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_flipping_to_turn_lands_as_a_wire_does",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        372,
+        384
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_a_cable_moved_on_the_graph_lands_as_a_wire_does",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        455,
+        474
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_saved_patch_carries_the_turn_row_and_the_turned_camera",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the turn row is the patch's, never the meta, round-trips through JSON, and a save holds the turned camera value and the row and reloads both",
+     "outcomes": [
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_orbit.py::test_a_save_has_the_row_and_the_turned_camera",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        727,
+        741
+       ]
+      },
+      {
+       "id": "tests/test_hands_orbit.py::test_it_is_the_loadables_row_never_the_meta",
+       "file": "tests/test_hands_orbit.py",
+       "lines": [
+        320,
+        326
+       ]
+      }
+     ],
+     "rewrite": "drop the describe wording"
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_hands_json.py",
+   "topic": "hands.json keeps the box's calibration as hyperspace.hands/3, with a backup of an older file (devices.30)",
+   "tests": [
+    {
+     "name": "test_ranges_box_units_and_room_level_round_trip_as_hands_3",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a sweep's ranges, the box with open coordinates, the units (an absent entry saving as the default) and a levelling are saved as /3 and read back the same by a fresh rig, and clearing the level removes it",
+     "outcomes": [
+      {
+       "id": "devices.30",
+       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_calibration_sweep_sets_and_saves_ranges",
+       "file": "tests/test_hands.py",
+       "lines": [
+        343,
+        357
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_the_box_round_trips_through_the_file",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1719,
+        1731
+       ]
+      },
+      {
+       "id": "tests/test_camera.py::test_units_round_trip_through_hands_json",
+       "file": "tests/test_camera.py",
+       "lines": [
+        290,
+        301
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_the_levelling_is_saved_and_read_back_and_cleared",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        260,
+        271
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_reset_ranges_opens_the_box_and_saves_that",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "reset opens the box and saves it",
+     "outcomes": [
+      {
+       "id": "devices.30",
+       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_reset_ranges_opens_the_box",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1605,
+        1615
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unlevelled_file_is_written_as_it_was",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a file with no levelling saves only schema, axes, box and units",
+     "outcomes": [
+      {
+       "id": "devices.30",
+       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_an_unlevelled_file_is_written_as_it_was",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        274,
+        279
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_first_save_over_an_older_file_copies_it_beside_itself",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the first save over a non-/3 file copies it to .bak-vN holding the old text and never over an existing backup, a failing backup still lets the save land and says so, and repeated failed saves keep one backup",
+     "outcomes": [
+      {
+       "id": "devices.30",
+       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_the_first_rewrite_of_an_old_file_keeps_a_backup",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1637,
+        1664
+       ]
+      },
+      {
+       "id": "tests/test_camera.py::test_a_2_file_is_kept_beside_itself_before_the_first_save",
+       "file": "tests/test_camera.py",
+       "lines": [
+        318,
+        330
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_a_backup_that_cannot_be_made_never_stops_the_save",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1667,
+        1681
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_a_save_that_fails_does_not_copy_the_old_file_again",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1763,
+        1776
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bad_entry_in_hands_json_is_ignored_and_said",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "parametrized: a malformed box opens its bad coordinates and says so, a bad units entry falls back to the box with a stderr line, twelve malformed level matrices and modes of any type make load_room None with a note, and a levelling from another mode is ignored, said and kept in the file",
+     "outcomes": [
+      {
+       "id": "devices.30",
+       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_a_malformed_box_opens_and_says_so",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1684,
+        1716
+       ]
+      },
+      {
+       "id": "tests/test_camera.py::test_an_older_or_bad_units_entry_is_from_the_box",
+       "file": "tests/test_camera.py",
+       "lines": [
+        304,
+        312
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_bad_room_entry_is_ignored_and_said",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        412,
+        422
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_room_entrys_mode_of_any_type_is_ignored_and_said",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        282,
+        290
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_levelling_from_another_mode_is_ignored_said_and_kept",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        387,
+        393
+       ]
+      }
+     ],
+     "rewrite": "drop the hands/2 file case; keep the bad units entry falling back to the box"
+    },
+    {
+     "name": "test_levelling_makes_a_tilted_mount_read_level",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "levelling on a flat palm through a wedge makes a turned palm read true angles, and at 20 fps the window runs on until enough frames arrive",
+     "outcomes": [
+      {
+       "id": "devices.30",
+       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_levelling_makes_a_tilted_mount_read_as_a_level_one",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        246,
+        251
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_slow_frame_rate_can_still_level",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        326,
+        335
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bad_levelling_capture_is_refused_and_saves_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized: too few frames, a second palm, a moving palm, a palm not facing down and a running sweep each refuse and write no hands.json, and starting a sweep ends a levelling",
+     "outcomes": [
+      {
+       "id": "devices.30",
+       "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_too_few_frames_leave_the_room_as_it_was",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        317,
+        323
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_two_hands_in_view_refuse_and_save_nothing",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        338,
+        350
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_moving_hand_refuses_and_saves_nothing",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        353,
+        357
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_palm_not_facing_down_refuses_and_saves_nothing",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        360,
+        364
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_sweep_refuses_a_levelling_and_ends_one",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        367,
+        377
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_hands_daw.py",
+   "topic": "the hands' DAW out: layouts, encodings, rate and hysteresis, presence and pinch notes (devices.31)",
+   "tests": [
+    {
+     "name": "test_the_default_layout_gives_consecutive_ccs_left_hand_first",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "each axis gets consecutive CC numbers, left hand first",
+     "outcomes": [
+      {
+       "id": "devices.31",
+       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_default_layout_left_then_right",
+       "file": "tests/test_hands.py",
+       "lines": [
+        172,
+        177
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_encoding_reaches_the_port_as_its_messages",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "cc14, pitch, pressure and off encode to the right messages, their validity rules hold, and clashing CC14 LSBs and pitch bends on a channel are reported",
+     "outcomes": [
+      {
+       "id": "devices.31",
+       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_encodings",
+       "file": "tests/test_hands.py",
+       "lines": [
+        159,
+        167
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_output_kinds_reach_the_port",
+       "file": "tests/test_hands.py",
+       "lines": [
+        303,
+        316
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_conflicts_name_clashing_outputs",
+       "file": "tests/test_hands.py",
+       "lines": [
+        187,
+        198
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_bad_layouts_and_pinch_notes_are_refused",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an unknown dof, a CC past 127, and pinch notes past 127 or on presence raise ValueError",
+     "outcomes": [
+      {
+       "id": "devices.31",
+       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_bad_layouts_are_refused",
+       "file": "tests/test_hands.py",
+       "lines": [
+        180,
+        184
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_bad_pinch_notes_are_refused",
+       "file": "tests/test_hands.py",
+       "lines": [
+        883,
+        889
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_a_change_is_sent_rate_limited_with_hysteresis",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "unchanged and stale frames send nothing and one move sends one CC, a wobble on a step edge does not change the CC, and the rate limit caps messages with the last value landing",
+     "outcomes": [
+      {
+       "id": "devices.31",
+       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_a_still_hand_sends_nothing",
+       "file": "tests/test_hands.py",
+       "lines": [
+        264,
+        270
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_quantize_holds_at_a_step_boundary",
+       "file": "tests/test_hands.py",
+       "lines": [
+        150,
+        156
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_rate_limit_caps_messages_and_the_last_value_lands",
+       "file": "tests/test_hands.py",
+       "lines": [
+        290,
+        300
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hand_entering_sends_presence_then_its_axes_and_a_pinch_its_note",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a hand entering sends a presence note then only its six CCs, and a pinch drives its lane and its note on and off",
+     "outcomes": [
+      {
+       "id": "devices.31",
+       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "severity": 2
+      },
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_entering_sends_presence_then_the_axes",
+       "file": "tests/test_hands.py",
+       "lines": [
+        253,
+        261
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_pinches_drive_lanes_and_notes",
+       "file": "tests/test_hands.py",
+       "lines": [
+        842,
+        856
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_daw_sink_comes_through_the_list_and_only_where_the_hands_are_on",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a hands entry's out gives the DAW sink through the list as through config.toml, and the sink exists only when this Mac has the hands on",
+     "outcomes": [
+      {
+       "id": "devices.31",
+       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "severity": 2
+      },
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      },
+      {
+       "id": "devices.38",
+       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_a_hands_entrys_own_out_is_kept_through_the_list",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        981,
+        991
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_the_daw_sink_follows_on_or_off_on_this_mac",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        994,
+        1002
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

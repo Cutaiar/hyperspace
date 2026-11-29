@@ -7,15 +7,15 @@
     {
      "name": "test_the_mixer_without_a_listener_is_unchanged",
      "lines": [
-      192,
-      198
+      163,
+      169
      ]
     },
     {
      "name": "test_a_mixer_without_a_tap_attribute_learns_to_listen_after_a_hot_reload",
      "lines": [
-      223,
-      232
+      194,
+      203
      ]
     }
    ]
@@ -26,8 +26,8 @@
     {
      "name": "test_a_channel_nothing_keys_is_the_plain_pass_byte_for_byte",
      "lines": [
-      545,
-      575
+      539,
+      569
      ]
     }
    ]

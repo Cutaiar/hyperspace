@@ -1,0 +1,224 @@
+{
+ "batch": "contracts-4",
+ "area": "contracts",
+ "files": [
+  {
+   "path": "tests/contracts/test_kept_for_other_parts.py",
+   "topic": "whole-app checks whose outcomes belong to the host and media specs (hot reload, quit signals, the keyed ramp), filed under the nearest contracts outcome until those parts claim them",
+   "tests": [
+    {
+     "name": "test_a_save_reaches_every_live_object_of_the_real_app",
+     "how": "as-is",
+     "tier": "live",
+     "asserts": "the real app with a driver marking a module saved logs a reload, no error, and keeps drawing frames",
+     "outcomes": [
+      {
+       "id": "contracts.20",
+       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hot_reload_app.py::test_a_save_reaches_every_live_object_of_the_real_app",
+       "file": "tests/test_hot_reload_app.py",
+       "lines": [
+        29,
+        39
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_class_in_a_hot_module_can_be_re_classed",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "in a subprocess importing every module none refuses re-classing, over a floor of 300 classes",
+     "outcomes": [
+      {
+       "id": "contracts.20",
+       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hot_reload_app.py::test_every_class_in_a_hot_module_can_be_re_classed_after_a_reload",
+       "file": "tests/test_hot_reload_app.py",
+       "lines": [
+        120,
+        132
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_reclass_rule_refuses_what_it_should_and_skips_only_a_missing_third_party_package",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "fifteen class shapes are refused or allowed as stated, and only a third-party ModuleNotFoundError is skipped",
+     "outcomes": [
+      {
+       "id": "contracts.20",
+       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hot_reload_app.py::test_the_rule_sees_what_it_should",
+       "file": "tests/test_hot_reload_app.py",
+       "lines": [
+        196,
+        219
+       ]
+      },
+      {
+       "id": "tests/test_hot_reload_app.py::test_the_rule_skips_only_a_missing_third_party_package",
+       "file": "tests/test_hot_reload_app.py",
+       "lines": [
+        149,
+        163
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_module_imports_alone",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "each package module imports first in a cold process, over a floor of 100 modules",
+     "outcomes": [
+      {
+       "id": "contracts.20",
+       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hot_reload_app.py::test_every_module_imports_alone",
+       "file": "tests/test_hot_reload_app.py",
+       "lines": [
+        251,
+        260
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_ctrl_c_quits_the_real_app_without_a_traceback",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the real app on SIGINT exits 0 with no traceback and writes windows.json",
+     "outcomes": [
+      {
+       "id": "contracts.3",
+       "outcome": "A hung test fails alone and names itself: the timeout is 120 s, xdist workers use the thread method (a C call that never returns still ends), a serial -n0 run uses the signal method (fails the test and goes on) unless the run names a method, and under --dist load with --max-worker-restart=4 a crashed worker's queue goes to its replacement, so a run with a crash still reports a comparable count.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_ctrl_c_quits_the_real_app_without_a_traceback",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        103,
+        126
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_sigterm_ends_an_app_wedged_in_a_native_call",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with the quit handlers installed and a native deadlock, one SIGTERM ends the process with -SIGTERM",
+     "outcomes": [
+      {
+       "id": "contracts.3",
+       "outcome": "A hung test fails alone and names itself: the timeout is 120 s, xdist workers use the thread method (a C call that never returns still ends), a serial -n0 run uses the signal method (fails the test and goes on) unless the run names a method, and under --dist load with --max-worker-restart=4 a crashed worker's queue goes to its replacement, so a run with a crash still reports a comparable count.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_one_sigterm_ends_an_app_wedged_in_a_native_call",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        170,
+        194
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_quit_handlers_are_installed_before_the_windows_and_again_before_the_loop",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "in app.py the handler install precedes the window opening and is repeated before the loop",
+     "outcomes": [
+      {
+       "id": "contracts.3",
+       "outcome": "A hung test fails alone and names itself: the timeout is 120 s, xdist workers use the thread method (a C call that never returns still ends), a serial -n0 run uses the signal method (fails the test and goes on) unless the run names a method, and under --dist load with --max-worker-restart=4 a crashed worker's queue goes to its replacement, so a run with a crash still reports a comparable count.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_the_handlers_are_installed_before_the_windows_and_again_before_the_loop",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        197,
+        207
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_narrow_ramp_has_a_coverage_at_its_level",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the key pass with a softness too small to move the edge gives finite coverage at three levels",
+     "outcomes": [
+      {
+       "id": "contracts.7",
+       "outcome": "The tiers are markers conftest applies by name: the default run is the fast tier without golden, slow, live and sweep; --all runs every tier; -m sweep runs the sweep tier alone; and a contract any PR can break (the watch list, the walls, the words, a registration) stays in the fast tier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_matte_peak.py::test_a_narrow_ramp_has_a_coverage_at_its_level",
+       "file": "tests/test_matte_peak.py",
+       "lines": [
+        131,
+        140
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/contracts/test_audit_tool.py",
+   "topic": "suite_audit's own checks on the audit files",
+   "tests": [
+    {
+     "name": "test_validate_refuses_an_audit_file_that_drops_invents_or_miscites_tests",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "on a scratch audit folder, validate prints ok for a well-formed spec, reading and rebuild, and names the problem for a wrong area, a bad or repeated id, a test judged twice or not at all, an invented test, and an outcome id the spec does not hold",
+     "outcomes": [
+      {
+       "id": "contracts.22",
+       "outcome": "suite_audit validate holds every audit file to the inventory: a spec's area matches its file, ids are <part>.<n> and unique, severity is 1-3 and outcome, breaks_as and where are filled; readings, challenges and rebuilds name real tests, judge every test of a unit exactly once and cite outcome ids that exist; tally is the only place a verdict is decided.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  }
+ ]
+}

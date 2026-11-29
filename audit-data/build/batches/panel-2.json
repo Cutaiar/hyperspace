@@ -3,157 +3,320 @@
  "area": "panel",
  "files": [
   {
-   "path": "tests/panel/test_spawn_and_take_over.py",
-   "topic": "spawning a saved patch; host ports; the take-over chip; saving a group as a patch",
+   "path": "tests/panel/test_routing_and_graph.py",
+   "topic": "ROUTING and GRAPH as two views of one table",
    "tests": [
     {
-     "name": "test_a_take_over_press_cuts_only_taken_ports_and_says_each_cut",
-     "how": "merge",
+     "name": "test_a_route_added_on_routing_is_a_cable_on_graph_next_frame",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "one press cuts every taken port it can in one push and says the cuts, the cut source keeps its entry, a second outlet on one port is refused, a missing-node pin stays refused, and a member's other pin stays open",
+     "asserts": "a route added through ROUTING's door is a cable on GRAPH next frame and gone when removed from the table",
      "outcomes": [
       {
-       "id": "panel.10",
-       "outcome": "A wire into a port replaces only the one wire into that port (a scene's geometry takes several); deleting a node takes its entry and every wire touching it, an effect or the backdrop lifted so the chain closes over it, an effect with its slots, a hands node with its layer and guide, a key on it dropped; a window or All outputs deleted shows its ground; the camera is the look's one and is never deleted; a frame node left unwired is kept by its entry, drawn faint.",
+       "id": "panel.7",
+       "outcome": "ROUTING and GRAPH are two views of one table: a cable dragged into a mod stub lands the row a Learn would make (a band lane or LFO as a calm push, every new route a spring), into base a desk or pad setter row, a macro onto base or depth a subscriber, onto a modifier's input its input; a cable's end moved re-points the route; each edit goes through the table's own calls, so either page shows it next frame and undo, the patch's dirty dot and the referee are the table's.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graphview.py::test_the_routing_page_and_the_graph_page_show_one_table",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        183,
+        195
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_cable_from_a_pad_pair_lands_the_row_learn_would",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the device node shows pair pins; a pair cable onto mod makes a push with the default feel and onto an integer param a step row, never a position row",
+     "outcomes": [
+      {
+       "id": "panel.7",
+       "outcome": "ROUTING and GRAPH are two views of one table: a cable dragged into a mod stub lands the row a Learn would make (a band lane or LFO as a calm push, every new route a spring), into base a desk or pad setter row, a macro onto base or depth a subscriber, onto a modifier's input its input; a cable's end moved re-points the route; each edit goes through the table's own calls, so either page shows it next frame and undo, the patch's dirty dot and the referee are the table's.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_cable_from_a_pair_onto_a_stepped_param_is_a_step_row",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        594,
+        603
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_the_graphs_device_node_draws_the_pairs_and_a_cable_makes_a_route",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        506,
+        521
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_routing_edit_is_one_undo_step",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a route delete, desk row delete, subscriber delete and Replace are each one undo step restored by undo; Keep pushes none",
+     "outcomes": [
+      {
+       "id": "panel.7",
+       "outcome": "ROUTING and GRAPH are two views of one table: a cable dragged into a mod stub lands the row a Learn would make (a band lane or LFO as a calm push, every new route a spring), into base a desk or pad setter row, a macro onto base or depth a subscriber, onto a modifier's input its input; a cable's end moved re-points the route; each edit goes through the table's own calls, so either page shows it next frame and undo, the patch's dirty dot and the referee are the table's.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_routing.py::test_a_route_delete_and_a_replace_are_undo_steps",
+       "file": "tests/test_ui_routing.py",
+       "lines": [
+        521,
+        614
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_routing_offers_every_source_and_only_patch_params_as_bases",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the source combo offers lane, each LFO, hand and ext and a row's unfed scheme still shows; the macro base picker offers only persisted patch params, no meta, alias or macro",
+     "outcomes": [
+      {
+       "id": "panel.7",
+       "outcome": "ROUTING and GRAPH are two views of one table: a cable dragged into a mod stub lands the row a Learn would make (a band lane or LFO as a calm push, every new route a spring), into base a desk or pad setter row, a macro onto base or depth a subscriber, onto a modifier's input its input; a cable's end moved re-points the route; each edit goes through the table's own calls, so either page shows it next frame and undo, the patch's dirty dot and the referee are the table's.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_lfo.py::test_the_lfos_are_offered_as_routing_sources",
+       "file": "tests/test_ui_lfo.py",
+       "lines": [
+        116,
+        143
+       ]
+      },
+      {
+       "id": "tests/test_ui_routing.py::test_the_base_picker_offers_patch_params_only",
+       "file": "tests/test_ui_routing.py",
+       "lines": [
+        503,
+        516
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_routes_source_moved_onto_a_pair_asks_only_when_taken",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "moving a route's source onto a free pair lands with no question; onto a mapped pair it asks and take over lands it",
+     "outcomes": [
+      {
+       "id": "panel.5",
+       "outcome": "The Replace / Keep question (and a pair's keep both / let the pair take over / cancel, and a spawn's conflict sheet) is drawn on every frame before anything else, whatever page is up and with the panel hidden; while the sheet or the pair question is up the hands learn nothing, and a question withdrawn closes the modal.",
+       "severity": 3
+      },
+      {
+       "id": "panel.7",
+       "outcome": "ROUTING and GRAPH are two views of one table: a cable dragged into a mod stub lands the row a Learn would make (a band lane or LFO as a calm push, every new route a spring), into base a desk or pad setter row, a macro onto base or depth a subscriber, onto a modifier's input its input; a cable's end moved re-points the route; each edit goes through the table's own calls, so either page shows it next frame and undo, the patch's dirty dot and the referee are the table's.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_routings_source_combo_asks",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        387,
+        396
+       ]
+      },
+      {
+       "id": "tests/test_pair_consent.py::test_routings_source_combo_lands_on_a_free_pair",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        399,
+        405
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_graph_refusals.py",
+   "topic": "GRAPH edits that cannot be made are refused in words and change nothing",
+   "tests": [
+    {
+     "name": "test_no_door_lands_a_row_on_a_meta_param",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "parametrized over a mod and base cable, a route end moved, add_route, route_from_items, the ROUTING and desk pickers: a meta param is refused with a reason and nothing lands, a patch param is allowed; the built view has no mod stub for tempo.bpm but still draws the meta row",
+     "outcomes": [
+      {
+       "id": "panel.8",
+       "outcome": "A GRAPH edit that cannot be made is refused in words and changes nothing: a mod cable from a desk or key, a route onto a meta or non-modulatable param, a base cable from a continuous source, a drag from the apc40 (SHIFT) node, a macro onto mod, a modifier reading itself, a lane binding deleted, a meta controller's row deleted; a cable onto a taken param asks Replace / Keep and Replace is the table's replace_owner.",
        "severity": 2
       },
       {
-       "id": "panel.14",
-       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
-       "severity": 3
+       "id": "panel.11",
+       "outcome": "The graph on the canvas is the whole graph: every node and cable of the patch's section is drawn (an unreached node faint, never hidden), nothing is attached by itself, and the only cables not shown are a saved group's internals until its +, and preset only's hiding of what is neither in the section nor cabled to it (the channels and outputs always drawn); a node added from the picker stays drawn until cabled, a reveal that is never saved.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_wire_take_over.py::test_two_cuts_are_one_press_and_both_said",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_meta_rule.py::test_a_graph_cable_onto_a_meta_param_is_refused_in_words",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        185,
-        198
+        317,
+        323
        ]
       },
       {
-       "id": "tests/test_wire_take_over.py::test_a_source_a_cut_mentions_last_keeps_its_entry",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_meta_rule.py::test_a_route_end_moved_onto_a_meta_param_is_refused",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        69,
-        74
+        339,
+        347
        ]
       },
       {
-       "id": "tests/test_wire_take_over.py::test_two_outlets_on_one_taken_port_cut_one_cable_and_the_second_is_refused",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_meta_rule.py::test_add_route_says_why_and_lands_nothing",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        201,
-        211
+        303,
+        308
        ]
       },
       {
-       "id": "tests/test_wire_take_over.py::test_a_pin_refused_for_another_reason_stays_refused_beside_a_take_over",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_meta_rule.py::test_route_from_offers_no_lfo_or_envelope_or_macro_on_a_meta_param",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        108,
-        117
+        311,
+        314
        ]
       },
       {
-       "id": "tests/test_wire_take_over.py::test_a_member_feeding_another_port_leaves_its_other_pin_open",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_meta_rule.py::test_routing_and_the_desk_combo_offer_no_meta_param",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        231,
-        247
+        279,
+        287
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_the_graph_lists_no_mod_port_for_a_meta_param_but_a_meta_row_stands",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        326,
+        336
        ]
       }
      ]
     },
     {
-     "name": "test_the_plain_press_never_cuts",
-     "how": "merge",
+     "name": "test_a_drag_from_an_invariant_control_is_refused_and_learn_stays_armed",
+     "how": "rewrite",
      "tier": "fast",
-     "asserts": "the plain press refuses a taken port whatever feeds it, lands a free one as one step, offers no chip with nothing taken or for a pin refused otherwise, and the meta bus cable is no cut",
+     "asserts": "a drag from an invariant control is refused and Learn on it ends refused with the learn still armed; no sentence matched",
      "outcomes": [
       {
-       "id": "panel.14",
-       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
-       "severity": 3
+       "id": "panel.8",
+       "outcome": "A GRAPH edit that cannot be made is refused in words and changes nothing: a mod cable from a desk or key, a route onto a meta or non-modulatable param, a base cable from a continuous source, a drag from the apc40 (SHIFT) node, a macro onto mod, a modifier reading itself, a lane binding deleted, a meta controller's row deleted; a cable onto a taken param asks Replace / Keep and Replace is the table's replace_owner.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_wire_take_over.py::test_the_plain_chip_never_cuts_whatever_feeds_the_port",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_meta_rule.py::test_a_drag_from_an_invariant_control_says_invariant_not_the_rule",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        268,
-        273
-       ]
-      },
-      {
-       "id": "tests/test_wire_take_over.py::test_no_chip_with_nothing_taken_or_nothing_open",
-       "file": "tests/test_wire_take_over.py",
-       "lines": [
-        79,
-        86
-       ]
-      },
-      {
-       "id": "tests/test_wire_take_over.py::test_no_chip_for_a_pin_refused_for_another_reason",
-       "file": "tests/test_wire_take_over.py",
-       "lines": [
-        89,
-        93
-       ]
-      },
-      {
-       "id": "tests/test_wire_take_over.py::test_the_meta_bus_cable_is_not_a_cut",
-       "file": "tests/test_wire_take_over.py",
-       "lines": [
-        214,
-        220
+        262,
+        274
        ]
       }
      ]
     },
     {
-     "name": "test_scene_geometry_takes_several_wires_and_offers_no_take_over",
+     "name": "test_a_bundle_or_node_mode_cable_cannot_be_deleted_as_a_cable",
      "how": "merge",
      "tier": "fast",
-     "asserts": "an outlet into scene.geometry adds beside the existing wires in draw order and the take-over cuts only the output's cable",
+     "asserts": "deleting a node-mode bundle or cable is refused with a note and removes nothing; a saved bundle's delete is refused with expand words",
      "outcomes": [
       {
-       "id": "panel.10",
-       "outcome": "A wire into a port replaces only the one wire into that port (a scene's geometry takes several); deleting a node takes its entry and every wire touching it, an effect or the backdrop lifted so the chain closes over it, an effect with its slots, a hands node with its layer and guide, a key on it dropped; a window or All outputs deleted shows its ground; the camera is the look's one and is never deleted; a frame node left unwired is kept by its entry, drawn faint.",
+       "id": "panel.8",
+       "outcome": "A GRAPH edit that cannot be made is refused in words and changes nothing: a mod cable from a desk or key, a route onto a meta or non-modulatable param, a base cable from a continuous source, a drag from the apc40 (SHIFT) node, a macro onto mod, a modifier reading itself, a lane binding deleted, a meta controller's row deleted; a cable onto a taken param asks Replace / Keep and Replace is the table's replace_owner.",
        "severity": 2
       },
       {
-       "id": "panel.14",
-       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
-       "severity": 3
+       "id": "panel.16",
+       "outcome": "Every node starts collapsed (its title and at most five lines); while either end is collapsed, all value cables between two nodes are one bundle whose delete is refused in words; + or expand all shows the real ports and cables; the collapse state is page state, saved nowhere.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_wire_take_over.py::test_scene_geometry_has_nothing_to_cut_and_keeps_its_draw_order",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_node_mode_graph.py::test_a_bundle_says_leave_not_expand",
+       "file": "tests/test_node_mode_graph.py",
        "lines": [
-        122,
-        133
+        195,
+        205
        ]
       },
       {
-       "id": "tests/test_wire_take_over.py::test_an_outlet_into_scene_geometry_is_the_plain_chips",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_nodemode.py::test_a_node_mode_cable_cannot_be_deleted_as_a_cable",
+       "file": "tests/test_nodemode.py",
        "lines": [
-        136,
-        144
+        225,
+        235
        ]
       }
      ]
     },
     {
-     "name": "test_a_cut_the_read_would_refuse_or_a_stale_plan_lands_nothing",
+     "name": "test_a_performer_alone_on_the_target_is_the_referees_question",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a cable onto a target held by one performer gives the referee's Ask, not a pair question",
+     "outcomes": [
+      {
+       "id": "panel.8",
+       "outcome": "A GRAPH edit that cannot be made is refused in words and changes nothing: a mod cable from a desk or key, a route onto a meta or non-modulatable param, a base cable from a continuous source, a drag from the apc40 (SHIFT) node, a macro onto mod, a modifier reading itself, a lane binding deleted, a meta controller's row deleted; a cable onto a taken param asks Replace / Keep and Replace is the table's replace_owner.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_performer_on_the_target_alone_is_the_referees_question",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        248,
+        255
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_picture_graph_edits.py",
+   "topic": "a picture-graph edit lands only if the section reads clean, as one undo step",
+   "tests": [
+    {
+     "name": "test_keying_a_node_is_one_undo_step_that_saves_and_reloads",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a cut that would close a loop is not offered, and a press after the group lost its ports refuses in words and pushes nothing",
+     "asserts": "the node menu keys a picture node (absent on a shape) in one step with its knobs on the selection, saved and reloaded, un-keyed again, and a non-picture node refused",
      "outcomes": [
       {
        "id": "panel.9",
@@ -161,303 +324,347 @@
        "severity": 3
       },
       {
-       "id": "panel.14",
-       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
+       "id": "panel.20",
+       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "severity": 2
+      },
+      {
+       "id": "panel.28",
+       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
        "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_wire_take_over.py::test_a_cut_cannot_take_a_port_the_read_would_refuse",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_black_is_clear.py::test_the_node_menu_has_black_is_clear_on_a_picture_node",
+       "file": "tests/test_black_is_clear.py",
        "lines": [
-        96,
-        105
+        398,
+        428
        ]
       },
       {
-       "id": "tests/test_wire_take_over.py::test_a_press_once_the_plan_is_gone_refuses",
-       "file": "tests/test_wire_take_over.py",
+       "id": "tests/test_black_is_clear.py::test_the_node_menu_keys_a_node_in_one_undo_step",
+       "file": "tests/test_black_is_clear.py",
        "lines": [
-        291,
-        297
+        364,
+        383
+       ]
+      },
+      {
+       "id": "tests/test_black_is_clear.py::test_the_selection_shows_a_keyed_nodes_knobs",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        219,
+        239
        ]
       }
      ]
     },
     {
-     "name": "test_a_saved_groups_stack_inlet_stays_open_and_lists",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "open_ports keeps a saved group's stack inlet for a spawn's pin and a patch saved with one lists without raising",
-     "outcomes": [
-      {
-       "id": "panel.14",
-       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_delay_stack.py::test_a_saved_stack_inlet_has_words_in_the_patch_list",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        362,
-        370
-       ]
-      },
-      {
-       "id": "tests/test_delay_stack.py::test_a_stack_inlet_of_a_saved_group_stays_open",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        305,
-        314
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_spawning_a_patch_is_one_undo_step_and_writes_no_file",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "spawning a saved patch onto the canvas pushes one undo step, lights the dot, lands its host ports as open pins or by saved wire on free ports only, and writes no file",
-     "outcomes": [
-      {
-       "id": "panel.14",
-       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": []
-    },
-    {
-     "name": "test_saving_a_group_as_a_patch_never_writes_over_a_name_or_carries_what_it_cannot",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "save as patch writes only <library>/patches/<slug>.json, refuses a taken name and a group holding what a patch cannot carry, writing nothing",
-     "outcomes": [
-      {
-       "id": "panel.14",
-       "outcome": "Spawning a saved patch onto the canvas is one undo step through the ordinary doors and writes no file (the patch's dot lights); its host ports land as open pins, spliced on a matching cable, or by wire as saved which lands only free ports; the take-over chip cuts a taken port only when pressed and says the cut; conflicts are asked in one sheet starting on the patch. Saving a group as a patch writes only <library>/patches/<slug>.json, never over an existing name, and refuses in words what a patch cannot carry, writing nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_groups.py",
-   "topic": "group, ungroup, rename, open/close, move",
-   "tests": [
-    {
-     "name": "test_each_group_edit_is_one_undo_step_on_the_loaded_patch",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "group, ungroup, rename, open/close and move each change the loaded patch's groups and layout as one undo step that undoes",
-     "outcomes": [
-      {
-       "id": "panel.15",
-       "outcome": "Group, ungroup, rename, open/close and move a group edit the loaded patch's groups and layout as one undo step each; a group refuses the rig's render kinds, a device, the analyzer, the sequencer, a node the patch lacks and another group.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    },
-    {
-     "name": "test_a_group_refuses_render_kinds_devices_and_another_group",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "grouping a rig render kind, a device, the analyzer, the sequencer, a node the patch lacks or another group is refused in words and nothing changes",
-     "outcomes": [
-      {
-       "id": "panel.15",
-       "outcome": "Group, ungroup, rename, open/close and move a group edit the loaded patch's groups and layout as one undo step each; a group refuses the rig's render kinds, a device, the analyzer, the sequencer, a node the patch lacks and another group.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_layout_and_keys.py",
-   "topic": "positions, Turbo Tidy, framing, slings; GRAPH's own keys",
-   "tests": [
-    {
-     "name": "test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a saved position is never moved by layout and the auto layout leaves no two boxes overlapping, an expanded node and a thumbnail counted, without pinning ROW_H multiples",
-     "outcomes": [
-      {
-       "id": "panel.17",
-       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mask_thumbnails.py::test_a_taller_mask_node_keeps_a_saved_position_and_the_auto_layout_clears_it",
-       "file": "tests/test_mask_thumbnails.py",
-       "lines": [
-        439,
-        454
-       ]
-      },
-      {
-       "id": "tests/test_graphview.py::test_an_expanded_node_pushes_its_column_down",
-       "file": "tests/test_graphview.py",
-       "lines": [
-        279,
-        289
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_undoing_a_load_puts_the_earlier_layout_back",
+     "name": "test_keying_on_the_media_page_by_the_mouse_fits_at_three_widths",
      "how": "as-is",
      "tier": "slow",
-     "asserts": "loads patches with and without a layout and a show, undoes, and the layout and dirty state come back",
+     "asserts": "driven by control id at three widths: a click keys the node, knobs appear inside the pane, a typed level lands, a second click un-keys",
      "outcomes": [
       {
-       "id": "panel.17",
-       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_graphview.py::test_undoing_a_load_puts_the_earlier_layout_back",
-       "file": "tests/test_graphview.py",
-       "lines": [
-        300,
-        330
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the analyzer node's position saved in the show's layout reloads in place with the saved keys unchanged",
-     "outcomes": [
-      {
-       "id": "panel.17",
-       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_person_words_saved.py::test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was",
-       "file": "tests/test_person_words_saved.py",
-       "lines": [
-        41,
-        61
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_saved_positions_are_read_in_the_scale_they_were_written_in",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "SCALE stays the unit saved layouts are written in",
-     "outcomes": [
-      {
-       "id": "panel.17",
-       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_graphview.py::test_scale_is_what_saved_layouts_are_in",
-       "file": "tests/test_graphview.py",
-       "lines": [
-        546,
-        549
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "T collapses every node, forgets positions and lays the graph left to right with no cable across a node or back across areas, zoom and place unchanged; 0 frames every node no closer than the start zoom",
-     "outcomes": [
-      {
-       "id": "panel.17",
-       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    },
-    {
-     "name": "test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "T and 0 do nothing while typing, with a modifier, an active control or a popup, or with a table row on that key; Delete takes the selection only with the canvas focused",
-     "outcomes": [
-      {
-       "id": "panel.18",
-       "outcome": "GRAPH's own keys T and 0 fire only bare (nothing being typed, no modifier, no active control, no popup) and stand down for any table row on that key; Delete or Backspace takes the selected cable(s) or node(s) only with the canvas focused.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_thumbnails.py",
-   "topic": "pictures on GRAPH: wanted only when drawn and on screen; no output pixel moved",
-   "tests": [
-    {
-     "name": "test_only_drawn_on_screen_picture_nodes_want_a_thumbnail",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "on a built patch, drawn picture nodes (collapsed or not, a segment's mask included) want a thumbnail, none off screen or hidden; on_screen is true for any overlap, false for touching",
-     "outcomes": [
-      {
-       "id": "panel.19",
-       "outcome": "A picture node on GRAPH is drawn as its picture; a thumbnail is wanted only for nodes drawn and on the visible canvas (none with GRAPH closed, the preview's while held), and asking for them moves no output pixel. Zoomed out below readable size a node keeps its size and pins and draws only its title, picture and wired pins; a pin's hit target is at least 22 screen px at any zoom.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mask_thumbnails.py::test_the_page_wants_a_segments_mask_under_its_render_nodes_name",
-       "file": "tests/test_mask_thumbnails.py",
-       "lines": [
-        374,
-        380
-       ]
+       "id": "panel.9",
+       "outcome": "A picture-graph edit on GRAPH (wire, unwire, add, delete, insert, place, set, key, starter, switch pick, cloud device) is a new graph section read back as a loadable patch would read it and landed only if it reads clean, as one undo step that dirties the patch and rebuilds the renderer; a refusal (a wrong port type, a loop, a placement it contradicts) is said on the head and on the drag, and nothing changes. An edit that makes no difference says 'already so' and pushes no step.",
+       "severity": 3
       },
       {
-       "id": "tests/test_thumbnails.py::test_on_screen_is_any_overlap",
-       "file": "tests/test_thumbnails.py",
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_black_is_clear.py::test_black_is_clear_on_the_media_page_by_the_mouse",
+       "file": "tests/test_black_is_clear.py",
        "lines": [
-        299,
-        304
+        431,
+        456
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_knob_field_is_wired_with_its_depth_as_one_undo_step",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a field wired onto a knob row sets a depth as one undo step saved as the wire's depth; a field onto a choice is refused in words",
+     "outcomes": [
+      {
+       "id": "panel.8",
+       "outcome": "A GRAPH edit that cannot be made is refused in words and changes nothing: a mod cable from a desk or key, a route onto a meta or non-modulatable param, a base cable from a continuous source, a drag from the apc40 (SHIFT) node, a macro onto mod, a modifier reading itself, a lane binding deleted, a meta controller's row deleted; a cable onto a taken param asks Replace / Keep and Replace is the table's replace_owner.",
+       "severity": 2
+      },
+      {
+       "id": "panel.9",
+       "outcome": "A picture-graph edit on GRAPH (wire, unwire, add, delete, insert, place, set, key, starter, switch pick, cloud device) is a new graph section read back as a loadable patch would read it and landed only if it reads clean, as one undo step that dirties the patch and rebuilds the renderer; a refusal (a wrong port type, a loop, a placement it contradicts) is said on the head and on the drag, and nothing changes. An edit that makes no difference says 'already so' and pushes no step.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_a_knobs_field_is_wired_on_its_row_and_its_depth_set_and_saved",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        307,
+        334
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_hands_through_writes_only_its_wires_and_refuses_in_words",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "on a built patch: on writes only the picture and ground hands wires (guide bus kept), off restores the section exactly, one step each, and a window with no picture or its own hands is refused with nothing changed",
+     "outcomes": [
+      {
+       "id": "panel.9",
+       "outcome": "A picture-graph edit on GRAPH (wire, unwire, add, delete, insert, place, set, key, starter, switch pick, cloud device) is a new graph section read back as a loadable patch would read it and landed only if it reads clean, as one undo step that dirties the patch and rebuilds the renderer; a refusal (a wrong port type, a loop, a placement it contradicts) is said on the head and on the drag, and nothing changes. An edit that makes no difference says 'already so' and pushes no step.",
+       "severity": 3
+      },
+      {
+       "id": "panel.10",
+       "outcome": "A wire into a port replaces only the one wire into that port (a scene's geometry takes several); deleting a node takes its entry and every wire touching it, an effect or the backdrop lifted so the chain closes over it, an effect with its slots, a hands node with its layer and guide, a key on it dropped; a window or All outputs deleted shows its ground; the camera is the look's one and is never deleted; a frame node left unwired is kept by its entry, drawn faint.",
+       "severity": 2
+      },
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_output.py::test_through_writes_the_wiring",
+       "file": "tests/test_ui_output.py",
+       "lines": [
+        137,
+        173
        ]
       }
      ],
      "gone": [
-      "tests/test_thumbnails.py::test_the_page_wants_the_picture_nodes_it_draws_on_screen",
-      "tests/test_thumbnails.py::test_the_page_draws_a_thumbnail_on_every_picture_node_collapsed_or_not"
+      "tests/test_plan36_bus.py::test_through_refuses_a_window_with_no_picture_or_its_own_hands",
+      "tests/test_plan36_bus.py::test_through_writes_only_the_wires_it_names"
      ]
     },
     {
-     "name": "test_a_pin_shows_its_own_picture",
+     "name": "test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a channel with a source is offered and an empty one not; picking a channel, nothing or as-All-outputs wires it in one step that undoes, and re-picking says already so and pushes nothing",
+     "outcomes": [
+      {
+       "id": "panel.9",
+       "outcome": "A picture-graph edit on GRAPH (wire, unwire, add, delete, insert, place, set, key, starter, switch pick, cloud device) is a new graph section read back as a loadable patch would read it and landed only if it reads clean, as one undo step that dirties the patch and rebuilds the renderer; a refusal (a wrong port type, a loop, a placement it contradicts) is said on the head and on the drag, and nothing changes. An edit that makes no difference says 'already so' and pushes no step.",
+       "severity": 3
+      },
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_output.py::test_picking_a_picture_wires_the_output",
+       "file": "tests/test_ui_output.py",
+       "lines": [
+        98,
+        134
+       ]
+      },
+      {
+       "id": "tests/test_ui_output.py::test_output_offers_a_channel_with_a_source_and_picking_wires_it",
+       "file": "tests/test_ui_output.py",
+       "lines": [
+        65,
+        95
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_edit_that_would_loop_or_mismatch_a_port_is_refused_and_changes_nothing",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "a wire that would close a loop and one into a port of the wrong type are refused on the head and the drag, the section, undo stack and dirty dot unchanged",
+     "outcomes": [
+      {
+       "id": "panel.9",
+       "outcome": "A picture-graph edit on GRAPH (wire, unwire, add, delete, insert, place, set, key, starter, switch pick, cloud device) is a new graph section read back as a loadable patch would read it and landed only if it reads clean, as one undo step that dirties the patch and rebuilds the renderer; a refusal (a wrong port type, a loop, a placement it contradicts) is said on the head and on the drag, and nothing changes. An edit that makes no difference says 'already so' and pushes no step.",
+       "severity": 3
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_wires_and_deletes.py",
+   "topic": "one wire per port; what a delete takes and what it keeps",
+   "tests": [
+    {
+     "name": "test_deleting_a_node_closes_the_chain_over_it_and_keeps_what_others_name",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a segment's fg and bg pins are pictures and its mask, scene and depth pins not; a folded group draws its last outlet's own picture",
+     "asserts": "deleting To field keeps Wave in the declared nodes; dropping a node from a chain bypasses it keeping the knob cable's depth, and a picture-fed field cable is dropped so the delete lands",
+     "outcomes": [
+      {
+       "id": "panel.10",
+       "outcome": "A wire into a port replaces only the one wire into that port (a scene's geometry takes several); deleting a node takes its entry and every wire touching it, an effect or the backdrop lifted so the chain closes over it, an effect with its slots, a hands node with its layer and guide, a key on it dropped; a window or All outputs deleted shows its ground; the camera is the look's one and is never deleted; a frame node left unwired is kept by its entry, drawn faint.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_deleting_a_converter_keeps_the_effect_its_cable_alone_named",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        404,
+        423
+       ]
+      },
+      {
+       "id": "tests/test_knob_fields.py::test_deleting_a_field_node_before_a_knob_keeps_the_depth_or_lets_go",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        378,
+        401
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_camera_is_never_deleted",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "deleting render:camera is refused with the camera-kept words and nothing is removed",
+     "outcomes": [
+      {
+       "id": "panel.10",
+       "outcome": "A wire into a port replaces only the one wire into that port (a scene's geometry takes several); deleting a node takes its entry and every wire touching it, an effect or the backdrop lifted so the chain closes over it, an effect with its slots, a hands node with its layer and guide, a key on it dropped; a window or All outputs deleted shows its ground; the camera is the look's one and is never deleted; a frame node left unwired is kept by its entry, drawn faint.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_camera.py::test_the_camera_node_is_the_looks",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        265,
+        272
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_canvas.py",
+   "topic": "the canvas is the whole graph; collapsed nodes and bundles",
+   "tests": [
+    {
+     "name": "test_every_wire_of_the_section_is_a_cable_on_the_canvas",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "each wire of a built section, bus, depth and cloud wires included, is one cable of its port type; every segment instance draws its pins and cables; an effect onto a depth cable is refused",
+     "outcomes": [
+      {
+       "id": "panel.11",
+       "outcome": "The graph on the canvas is the whole graph: every node and cable of the patch's section is drawn (an unreached node faint, never hidden), nothing is attached by itself, and the only cables not shown are a saved group's internals until its +, and preset only's hiding of what is neither in the section nor cabled to it (the channels and outputs always drawn); a node added from the picker stays drawn until cabled, a reveal that is never saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graphview.py::test_the_render_graphs_edges_are_image_cables_including_a_placed_effect",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        122,
+        160
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_plan36_edges.py::test_the_canvas_draws_the_clouds_wire_as_any_wire",
+      "tests/test_plan36_edges.py::test_the_canvas_draws_the_depth_cables",
+      "tests/test_plan39_graph.py::test_every_segment_instance_draws_its_pins_and_their_cables"
+     ]
+    },
+    {
+     "name": "test_an_unreached_node_is_drawn_faint_never_hidden",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an effect wired from a channel into nothing is drawn faint with its cable, and a field wired only into a knob is not unreached and groups with the effect in the FX pane",
+     "outcomes": [
+      {
+       "id": "panel.11",
+       "outcome": "The graph on the canvas is the whole graph: every node and cable of the patch's section is drawn (an unreached node faint, never hidden), nothing is attached by itself, and the only cables not shown are a saved group's internals until its +, and preset only's hiding of what is neither in the section nor cabled to it (the channels and outputs always drawn); a node added from the picker stays drawn until cabled, a reveal that is never saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graphview.py::test_an_unreached_branch_is_drawn_faint_from_the_spec",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        443,
+        461
+       ]
+      },
+      {
+       "id": "tests/test_knob_fields.py::test_a_field_wired_only_into_a_knob_reaches_on_graph_and_the_fx_pane",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        337,
+        346
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_media_area_draws_one_node_per_channel_and_only_what_is_filled_or_wired",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "one node per channel, a wire from channel.a drawn from that node, an idle channel only when empty and unwired, the backdrop only when wired; no area titles or wording pinned",
+     "outcomes": [
+      {
+       "id": "panel.11",
+       "outcome": "The graph on the canvas is the whole graph: every node and cable of the patch's section is drawn (an unreached node faint, never hidden), nothing is attached by itself, and the only cables not shown are a saved group's internals until its +, and preset only's hiding of what is neither in the section nor cabled to it (the channels and outputs always drawn); a node added from the picker stays drawn until cabled, a reveal that is never saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graphview.py::test_graph_has_media_area",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        290,
+        339
+       ]
+      },
+      {
+       "id": "tests/test_graphview.py::test_the_media_area_draws_on_the_page",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        378,
+        386
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_param_is_a_port_on_exactly_one_node",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "every param is a port with base and mod pins on exactly one node, its owner's; pattern.mod.k sit on the pattern node, a numbered backdrop's alpha on its own node, the new nodes in their areas",
      "outcomes": [
       {
        "id": "panel.11",
@@ -465,153 +672,15 @@
        "severity": 2
       },
       {
-       "id": "panel.19",
-       "outcome": "A picture node on GRAPH is drawn as its picture; a thumbnail is wanted only for nodes drawn and on the visible canvas (none with GRAPH closed, the preview's while held), and asking for them moves no output pixel. Zoomed out below readable size a node keeps its size and pins and draws only its title, picture and wired pins; a pin's hit target is at least 22 screen px at any zoom.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mask_thumbnails.py::test_a_segment_pin_is_its_own_picture_and_any_other_pin_is_not",
-       "file": "tests/test_mask_thumbnails.py",
-       "lines": [
-        399,
-        405
-       ]
-      },
-      {
-       "id": "tests/test_mask_thumbnails.py::test_a_groups_fg_outlet_shows_the_foreground_not_the_matte",
-       "file": "tests/test_mask_thumbnails.py",
-       "lines": [
-        383,
-        396
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_drawing_swatches_moves_no_output_pixel",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "real GL: FACES swatches draw only while the page asks and the output frame is pixel-identical",
-     "outcomes": [
-      {
-       "id": "panel.19",
-       "outcome": "A picture node on GRAPH is drawn as its picture; a thumbnail is wanted only for nodes drawn and on the visible canvas (none with GRAPH closed, the preview's while held), and asking for them moves no output pixel. Zoomed out below readable size a node keeps its size and pins and draws only its title, picture and wired pins; a pin's hit target is at least 22 screen px at any zoom.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_patterns.py::test_swatches_draw_only_while_the_page_asks_and_leave_the_frame_as_it_was",
-       "file": "tests/test_ui_patterns.py",
-       "lines": [
-        255,
-        295
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_selection.py",
-   "topic": "GRAPH's selection: published, drivable, shown in the side pane",
-   "tests": [
-    {
-     "name": "test_select_graph_node_publishes_the_selection_and_the_pane_shows_it",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "select_graph_node or a canvas click publishes graph_selected and brings the selection view (nothing selected says so); graph_selected follows the canvas with a section focused, and selecting by code does not move the view",
-     "outcomes": [
-      {
-       "id": "panel.20",
-       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "id": "panel.13",
+       "outcome": "The picker adds a node on no wire where the menu opened, numbered as every node (the next scene seeing what the first sees, the next backdrop, the next effect instance switched on, a cloud naming its device by hand); a starter lands a pre-wired group with every node and cable visible; an LFO or envelope added or removed goes through its bank as one undo step, lane envelopes 1-5 never removed.",
        "severity": 2
       },
       {
-       "id": "panel.21",
-       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_a_selection_shows_in_the_selection_view",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        115,
-        124
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_a_click_on_a_node_shows_the_selection",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        165,
-        182
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_the_pane_is_on_with_nothing_selected_and_says_so",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        52,
-        64
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_the_rail_is_gone_and_graph_is_live_on_every_frame",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        662,
-        675
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_selecting_a_node_by_code_does_not_move_the_view",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        810,
-        818
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_open_on_shows_the_nodes_section_and_back_returns",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the open on chip shows the node's section and the back chip returns to the selection",
-     "outcomes": [
-      {
-       "id": "panel.20",
-       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "id": "panel.17",
+       "outcome": "Turbo Tidy (the chip or T) collapses every node, forgets every position and lays the graph out left to right by signal flow with no cable laid across a node and none run backwards across areas, leaving the zoom and place; 0 and every new patch landing frame every node in view, never closer than the start zoom; resizing the canvas moves nothing; a cable that runs back is drawn as a sling under or over the nodes; saved positions live in the patch's layout (the look's nodes) and the show's.",
        "severity": 2
       },
-      {
-       "id": "panel.21",
-       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_open_on_shows_the_nodes_section_and_its_back_chip_returns",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        185,
-        203
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_selected_effects_key_toggles_are_checkboxes",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "drawing a keyed effect's selection in the real rig shows keep and invert as checkbox controls",
-     "outcomes": [
       {
        "id": "panel.20",
        "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
@@ -620,931 +689,121 @@
      ],
      "sources": [
       {
-       "id": "tests/test_black_is_clear.py::test_an_effects_key_toggles_are_checkboxes",
-       "file": "tests/test_black_is_clear.py",
-       "lines": [
-        273,
-        296
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_selected_pad_node_sets_its_dial_readings",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the pad node's enum rows set the dial readings when a choice is picked",
-     "outcomes": [
-      {
-       "id": "panel.20",
-       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_dial.py::test_picking_a_reading_on_the_pad_node_sets_it",
-       "file": "tests/test_dial.py",
-       "lines": [
-        479,
-        489
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_an_enabled_kinect_node_reaches_the_kinect_pane",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "only a kinect device node reaches ui_kinect.body; other device and render nodes, and a disabled kinect entry, draw the generic pane without raising",
-     "outcomes": [
-      {
-       "id": "panel.20",
-       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
-       "severity": 2
-      },
-      {
-       "id": "panel.34",
-       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_kinect.py::test_other_devices_panes_are_as_they_were",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        266,
-        287
-       ]
-      },
-      {
-       "id": "tests/test_ui_kinect.py::test_a_disabled_kinect_entry_stays_on_the_generic_pane",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        490,
-        507
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_attribute_app_frame_reads_is_a_real_panels",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "every h.panel.<name> that app.frame reads exists on a real Panel",
-     "outcomes": [
-      {
-       "id": "panel.20",
-       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_shell.py::test_every_panel_attribute_the_frame_reads_is_a_real_panels",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        1212,
-        1230
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_side_pane.py",
-   "topic": "one view at a time, PAGE_KEYS, walking views, reaching every view by mouse",
-   "tests": [
-    {
-     "name": "test_the_pane_shows_one_view_at_a_time_owned_by_ui_page",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "setting ui.page shows each section alone and graph as the selection, a chip sets ui.page and Panel.page, a key row pressed again brings the section back, every page draws headless, and ui.page is UI state, not saved or modulatable",
-     "outcomes": [
-      {
-       "id": "panel.21",
-       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
-       "severity": 2
-      },
-      {
-       "id": "panel.35",
-       "outcome": "The analyzer's scenes are code data: selecting one lands its strip on the bands through the registry (a held knob keeps its offset, the strip reads clean) and tells the library; Reset and Reset band go to the selected scene, never hard-coded defaults, and never move the scene selection or the layout; Reset all is undone by a second press within 8 s, layout and strip whole, and that undo is dropped on a scene or layout change; adding, removing or moving a band rebuilds the band.* params, the open strip following its band, and the last band is never removed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_a_walk_through_the_views_shows_one_at_a_time",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        609,
-        620
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_a_chip_moves_the_one_owner_of_the_view",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        798,
-        807
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_setting_the_same_slot_again_brings_the_section_back",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        623,
-        635
-       ]
-      },
-      {
-       "id": "tests/test_control.py::test_panel_draws_headless",
-       "file": "tests/test_control.py",
-       "lines": [
-        126,
-        161
-       ]
-      },
-      {
-       "id": "tests/test_ui_shell.py::test_page_param_is_ui_state_not_a_loadable",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        408,
-        414
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_page_keys_are_append_only_so_saved_indices_keep_their_slot",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "PAGE_KEYS keeps each saved index on its section (players at 16, a retired slot on its successor), every slot but graph is a section, and every view maps through PAGE_KEYS",
-     "outcomes": [
-      {
-       "id": "panel.21",
-       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_ui_page_on_fx_shows_the_fx_section_and_every_slot_keeps_its_index",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        574,
-        594
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_every_page_slot_but_graph_and_playlist_is_a_section",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        597,
-        606
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_players_is_a_section_at_the_end_of_the_page_keys",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        774,
-        777
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_every_view_has_a_chip_or_a_menu_row_and_one_route_each",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        67,
-        75
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_view_is_reachable_by_the_mouse",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "each view comes up by its chip or the sections menu alone; players has a chip",
-     "outcomes": [
-      {
-       "id": "panel.21",
-       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_every_view_comes_up_by_the_mouse_alone",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        78,
-        89
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_the_section_has_a_chip_of_its_own",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        780,
-        782
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_cmd_brackets_walk_back_and_forth_through_every_view_shown",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "Cmd-[ and Cmd-] step through every view shown, re-selecting nodes",
-     "outcomes": [
-      {
-       "id": "panel.21",
-       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_cmd_brackets_walk_back_and_forth_through_every_view",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        206,
-        252
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_section_shown_by_a_click_has_its_controls_found_by_id",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "after a chip click the section's control is found by its page id inside the pane",
-     "outcomes": [
-      {
-       "id": "panel.21",
-       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
-       "severity": 2
-      },
-      {
-       "id": "panel.23",
-       "outcome": "A param widget keeps its page's label and the id ##<param id> on the kit and off it, so the panel driver, Learn and the right-click menu find the same control; menu rows keep the ids their callers gave.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_each_section_shown_by_a_click_has_its_controls_found_by_id",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        92,
-        104
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_pane_fit.py",
-   "topic": "every section stays inside the pane at every width from SIDE_MIN",
-   "tests": [
-    {
-     "name": "test_every_section_stays_inside_the_pane_at_every_layout",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "each section at three layouts has its chip in the pane and no control past the right edge, the fractal and the grip section with every control shown included",
-     "outcomes": [
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        769,
-        787
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_the_fractal_section_draws_its_controls_inside_the_pane",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        1114,
-        1136
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_the_grip_section_open_whole_stays_inside_the_pane",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        1098,
-        1111
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_page_never_scrolls_and_the_canvas_keeps_its_width",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "four frames: the canvas size is the same each frame and the window never shows a scrollbar",
-     "outcomes": [
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_graphview.py::test_the_page_has_no_scrollbar_and_the_canvas_keeps_its_width",
+       "id": "tests/test_graphview.py::test_params_group_under_the_render_node_that_owns_them",
        "file": "tests/test_graphview.py",
        "lines": [
-        552,
-        564
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_long_text_stays_inside_the_pane",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "parametrized over ROUTING headings, the show line, four outputs with long errors, the video-sound lines and a dead Kinect's long words: drawn at SIDE_W and SIDE_MIN nothing passes the right edge; no fitted text or row count pinned",
-     "outcomes": [
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      },
-      {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
-       "severity": 2
-      },
-      {
-       "id": "panel.34",
-       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_person_words.py::test_routings_headings_stay_inside_the_pane",
-       "file": "tests/test_person_words.py",
-       "lines": [
-        211,
-        216
-       ]
-      },
-      {
-       "id": "tests/test_person_words.py::test_the_show_line_is_whole_at_the_panes_first_width_and_cut_with_care_at_its_narrowest",
-       "file": "tests/test_person_words.py",
-       "lines": [
-        192,
-        205
-       ]
-      },
-      {
-       "id": "tests/test_ui_shell.py::test_the_output_body_with_four_outputs_and_overlays_rows_stays_inside",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        2063,
-        2074
-       ]
-      },
-      {
-       "id": "tests/test_video_sound_path.py::test_the_line_stands_under_the_toggle_and_fits_the_pane",
-       "file": "tests/test_video_sound_path.py",
-       "lines": [
-        253,
-        270
-       ]
-      },
-      {
-       "id": "tests/test_video_sound_path.py::test_the_silent_line_says_on_air_and_stays_inside_the_pane",
-       "file": "tests/test_video_sound_path.py",
-       "lines": [
-        273,
-        290
-       ]
-      },
-      {
-       "id": "tests/test_ui_kinect.py::test_long_words_and_a_dead_sensor_still_fit",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        122,
-        132
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_tags_and_chips_never_touch_or_overlap",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "band tags read at six and never touch at sixteen, the module strips, the show row, ghost controls and player tokens overlap nothing and pass no edge at three widths; no line counts pinned",
-     "outcomes": [
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      },
-      {
-       "id": "panel.28",
-       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_every_tag_shows_at_six_bands_and_none_touch_at_the_most",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        935,
-        958
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_tags_shown_keeps_the_first_and_never_a_touching_pair",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        961,
-        965
-       ]
-      },
-      {
-       "id": "tests/test_ui_loadable.py::test_a_module_strip_does_not_overlap",
-       "file": "tests/test_ui_loadable.py",
-       "lines": [
-        107,
-        140
-       ]
-      },
-      {
-       "id": "tests/test_ui_loadable.py::test_the_shows_row_is_never_covered",
-       "file": "tests/test_ui_loadable.py",
-       "lines": [
-        81,
-        94
-       ]
-      },
-      {
-       "id": "tests/test_ui_shell.py::test_the_ghost_controls_never_overlap_or_run_off_the_page",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        627,
-        666
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_tokens_do_not_overlap",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        300,
-        306
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_kinect_players_and_camera_sections_fit_side_min",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "every Kinect, players and camera control and the radar have a rect inside the pane at SIDE_MIN and SIDE_W, across scales and seat counts",
-     "outcomes": [
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      },
-      {
-       "id": "panel.34",
-       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_kinect.py::test_every_control_is_in_the_pane_with_an_id_and_none_passes_its_edge",
-       "file": "tests/test_ui_kinect.py",
-       "lines": [
-        115,
+        68,
         119
        ]
       },
       {
-       "id": "tests/test_ui_kinect.py::test_the_radar_is_drawn_inside_the_pane_and_asks_for_nothing_even_unlit",
-       "file": "tests/test_ui_kinect.py",
+       "id": "tests/test_graphview.py::test_the_faces_patterns_eight_inputs_are_the_pattern_nodes",
+       "file": "tests/test_graphview.py",
        "lines": [
-        297,
-        307
+        342,
+        375
        ]
       },
       {
-       "id": "tests/test_ui_players.py::test_nothing_passes_the_edge_at_any_width",
-       "file": "tests/test_ui_players.py",
+       "id": "tests/test_graphview.py::test_the_new_nodes_sit_in_their_areas",
+       "file": "tests/test_graphview.py",
        "lines": [
-        281,
-        297
+        391,
+        440
        ]
       },
       {
-       "id": "tests/test_ui_players.py::test_the_section_fits_the_pane",
-       "file": "tests/test_ui_players.py",
+       "id": "tests/test_backdrops_numbered.py::test_a_backdrops_alpha_is_on_its_node",
+       "file": "tests/test_backdrops_numbered.py",
        "lines": [
-        319,
-        337
-       ]
-      },
-      {
-       "id": "tests/test_ui_camera.py::test_the_section_fits_the_narrowest_pane",
-       "file": "tests/test_ui_camera.py",
-       "lines": [
-        183,
-        192
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_playlist_popup_stays_on_screen_and_a_click_hits_its_row",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "with forty entries the popup ends on screen with the row on air in view, the wheel scrolls to the last, and a click on the 35th row removes that entry alone",
-     "outcomes": [
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_save_live.py::test_a_click_on_a_row_far_down_lands_on_that_row",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        400,
-        407
-       ]
-      },
-      {
-       "id": "tests/test_save_live.py::test_forty_entries_stay_on_screen_and_the_playing_row_is_in_view",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        356,
-        372
-       ]
-      },
-      {
-       "id": "tests/test_save_live.py::test_the_list_scrolls_under_the_wheel_and_follows_the_look_on_air",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        375,
-        397
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_sixteen_lfos_scroll_so_every_strip_is_reachable",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with 16 LFOs the page scrolls and the selection stays",
-     "outcomes": [
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_lfo.py::test_sixteen_lfos_scroll_and_one_is_open",
-       "file": "tests/test_ui_lfo.py",
-       "lines": [
-        222,
-        235
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_narrow_band_holds_the_chips_and_one_view",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "on the narrow page chips sit inside the band, a section grows it and the selection chip restores it",
-     "outcomes": [
-      {
-       "id": "panel.21",
-       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
-       "severity": 2
-      },
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_the_narrow_band_holds_the_chips_and_one_view",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        385,
-        409
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_widget_ids_and_kit.py",
-   "topic": "imgui ids, ##<param id>, and HYPERSPACE_KIT=0",
-   "tests": [
-    {
-     "name": "test_no_two_widgets_on_a_view_share_an_id",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "recording every resolved widget and popup id per view, ROUTING, SEQ with 40 cells and the LFO page at 4, 7, 16 and gapped banks: no id appears twice",
-     "outcomes": [
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      },
-      {
-       "id": "panel.23",
-       "outcome": "A param widget keeps its page's label and the id ##<param id> on the kit and off it, so the panel driver, Learn and the right-click menu find the same control; menu rows keep the ids their callers gave.",
-       "severity": 1
-      },
-      {
-       "id": "panel.40",
-       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_one_body_at_a_time_draws_with_no_conflicting_ids",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        323,
-        348
-       ]
-      },
-      {
-       "id": "tests/test_ui_routing.py::test_the_routing_page_has_no_conflicting_ids",
-       "file": "tests/test_ui_routing.py",
-       "lines": [
-        349,
-        382
-       ]
-      },
-      {
-       "id": "tests/test_ui_seq.py::test_no_conflicting_ids",
-       "file": "tests/test_ui_seq.py",
-       "lines": [
-        147,
-        166
-       ]
-      },
-      {
-       "id": "tests/test_ui_lfo.py::test_the_page_draws_n_strips_and_gaps",
-       "file": "tests/test_ui_lfo.py",
-       "lines": [
-        198,
-        219
-       ]
-      },
-      {
-       "id": "tests/test_ui_lfo.py::test_the_two_nudge_chips_have_a_popup_each",
-       "file": "tests/test_ui_lfo.py",
-       "lines": [
-        97,
-        113
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_param_widget_keeps_its_label_and_param_id",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "for each faces mode the eight rows draw ##<param id> sliders and neutral ids with their label",
-     "outcomes": [
-      {
-       "id": "panel.23",
-       "outcome": "A param widget keeps its page's label and the id ##<param id> on the kit and off it, so the panel driver, Learn and the right-click menu find the same control; menu rows keep the ids their callers gave.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_patterns.py::test_the_eight_rows_are_named_and_say_what_each_does_in_this_mode",
-       "file": "tests/test_ui_patterns.py",
-       "lines": [
-        116,
+        121,
         124
        ]
       }
      ]
     },
     {
-     "name": "test_without_the_kit_sections_draw_stock_imgui_with_the_same_ids",
-     "how": "merge",
+     "name": "test_a_connected_kinect_is_drawn_with_no_cable",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "with HYPERSPACE_KIT=0 a packed pad draws its sliders and the camera section its stock slider, with the same ids",
+     "asserts": "a connected kinect device is on the canvas under patch only though no cable reaches it",
      "outcomes": [
       {
-       "id": "panel.24",
-       "outcome": "With HYPERSPACE_KIT=0 (or the kit unavailable) ui_kit.ready is False and every section that draws on dkit draws its stock imgui version, with the same ids and behaviours; a right-click menu described once draws the same rows and runs the same action on either renderer, the action run after the draw.",
+       "id": "panel.11",
+       "outcome": "The graph on the canvas is the whole graph: every node and cable of the patch's section is drawn (an unreached node faint, never hidden), nothing is attached by itself, and the only cables not shown are a saved group's internals until its +, and preset only's hiding of what is neither in the section nor cabled to it (the channels and outputs always drawn); a node added from the picker stays drawn until cabled, a reveal that is never saved.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_control_widgets.py::test_without_the_kit_a_packed_pad_is_its_sliders",
-       "file": "tests/test_control_widgets.py",
+       "id": "tests/test_ui_kinect.py::test_a_kinects_node_is_drawn_under_patch_only_though_no_cable_reaches_it",
+       "file": "tests/test_ui_kinect.py",
        "lines": [
-        330,
-        351
-       ]
-      },
-      {
-       "id": "tests/test_ui_camera.py::test_without_the_kit_the_section_is_drawn_as_before",
-       "file": "tests/test_ui_camera.py",
-       "lines": [
-        58,
-        64
+        417,
+        462
        ]
       }
      ]
     },
     {
-     "name": "test_a_menu_described_once_draws_the_same_rows_on_either_renderer",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "one ui_menu.Menu drawn with the kit and without gives the same row ids and runs the same action after the draw",
-     "outcomes": [
-      {
-       "id": "panel.24",
-       "outcome": "With HYPERSPACE_KIT=0 (or the kit unavailable) ui_kit.ready is False and every section that draws on dkit draws its stock imgui version, with the same ids and behaviours; a right-click menu described once draws the same rows and runs the same action on either renderer, the action run after the draw.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_undo_under_the_mouse.py",
-   "topic": "Cmd-Z goes to the stack of what is under the mouse",
-   "tests": [
-    {
-     "name": "test_cmd_z_over_the_players_board_is_the_meta_stack",
+     "name": "test_collapsed_ends_bundle_their_cables_and_expanding_shows_each",
      "how": "merge",
      "tier": "fast",
-     "asserts": "over the board (small or large) undo.here() is the meta stack, the first undo takes nothing back, and a move or controller change is one step undo and redo restore with the file",
+     "asserts": "with an end collapsed the value cables between two nodes are one bundle (node-mode cables in their own bundle), expanded ends draw one cable per row, and a saved bundle in the pane says expand",
      "outcomes": [
       {
-       "id": "panel.25",
-       "outcome": "Cmd-Z goes to the stack of what is under the mouse: a watched param by its own layer (patch or meta controller), else the section under it (output, audio, analyzer and hands the meta controller's), the players board the meta stack for its moves alone, the playlist's popup no stack; else the panel's deck.",
+       "id": "panel.16",
+       "outcome": "Every node starts collapsed (its title and at most five lines); while either end is collapsed, all value cables between two nodes are one bundle whose delete is refused in words; + or expand all shows the real ports and cables; the collapse state is page state, saved nowhere.",
        "severity": 2
       },
       {
-       "id": "panel.33",
-       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
+       "id": "panel.20",
+       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_players.py::test_cmd_z_over_the_board_is_the_meta_stack_s_and_the_latch_holds",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        637,
-        648
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_cmd_z_over_the_board_takes_a_duty_back",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        651,
-        671
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_cmd_z_over_the_large_board_takes_a_controller_back",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        674,
-        690
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_off_the_board_cmd_z_is_the_decks_stack",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "off the board undo.here() is the deck's stack; with no stack installed it says nothing where a stack refuses",
-     "outcomes": [
-      {
-       "id": "panel.25",
-       "outcome": "Cmd-Z goes to the stack of what is under the mouse: a watched param by its own layer (patch or meta controller), else the section under it (output, audio, analyzer and hands the meta controller's), the players board the meta stack for its moves alone, the playlist's popup no stack; else the panel's deck.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_players.py::test_off_the_board_a_deck_s_section_keeps_its_own_stack",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        747,
-        753
-       ]
-      },
-      {
-       "id": "tests/test_ui_players.py::test_no_stack_installed_says_nothing_of_where_no_stack_answers",
-       "file": "tests/test_ui_players.py",
-       "lines": [
-        585,
-        598
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_decks.py",
-   "topic": "the panel shows its own deck and says which; red off air",
-   "tests": [
-    {
-     "name": "test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the on-air inset and red frame draw only off air, the GRAPH head keeps the deck clause with node rows up, and the pad window asks about the deck it draws",
-     "outcomes": [
-      {
-       "id": "panel.26",
-       "outcome": "The panel shows the deck its own pointer is on (registry, view, renderer, router, learn, undo, banks read through it each time), and wherever a deck's rows are shown it says which deck, red off air.",
-       "severity": 3
-      },
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_on_off_air.py::test_the_on_air_inset_and_red_frame_draw_only_off_air",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        191,
-        211
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_the_head_keeps_the_decks_clause_with_node_mode_up",
+       "id": "tests/test_node_mode_graph.py::test_an_expanded_end_draws_each_cable_and_a_folded_view_keeps_them_apart",
        "file": "tests/test_node_mode_graph.py",
        "lines": [
-        396,
-        409
+        148,
+        154
        ]
       },
       {
-       "id": "tests/test_node_mode_pad.py::test_the_window_asks_about_the_deck_it_draws",
-       "file": "tests/test_node_mode_pad.py",
+       "id": "tests/test_node_mode_graph.py::test_node_mode_never_bundles_with_saved_rows",
+       "file": "tests/test_node_mode_graph.py",
        "lines": [
-        1051,
-        1064
+        129,
+        145
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_saved_bundle_in_the_pane_still_says_expand",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        613,
+        619
        ]
       }
      ]
     },
     {
-     "name": "test_moving_the_panels_deck_pointer_moves_everything_it_reads",
+     "name": "test_every_node_starts_collapsed_and_the_state_is_saved_nowhere",
      "how": "new",
      "tier": "fast",
-     "asserts": "pointing the panel at the other deck makes the next frame read that deck's registry, view, router, learn, undo and banks",
+     "asserts": "a freshly loaded patch draws every node collapsed to its title and at most five lines; expand all shows the real ports; saving writes no collapse state",
      "outcomes": [
       {
-       "id": "panel.26",
-       "outcome": "The panel shows the deck its own pointer is on (registry, view, renderer, router, learn, undo, banks read through it each time), and wherever a deck's rows are shown it says which deck, red off air.",
-       "severity": 3
+       "id": "panel.16",
+       "outcome": "Every node starts collapsed (its title and at most five lines); while either end is collapsed, all value cables between two nodes are one bundle whose delete is refused in words; + or expand all shows the real ports and cables; the collapse state is page state, saved nowhere.",
+       "severity": 2
       }
      ],
      "sources": []
@@ -1552,525 +811,175 @@
    ]
   },
   {
-   "path": "tests/panel/test_load_and_save_as.py",
-   "topic": "GRAPH's deck row: load..., save as, save as name, save to location",
+   "path": "tests/panel/test_add_and_drop_nodes.py",
+   "topic": "the picker, starters, numbering, splicing onto a cable, LFO and envelope banks",
    "tests": [
     {
-     "name": "test_a_picked_patch_loads_off_air_by_the_pads_road",
-     "how": "merge",
+     "name": "test_a_node_dropped_on_a_cable_is_spliced_into_it",
+     "how": "rewrite",
      "tier": "fast",
-     "asserts": "the dialog opens on the deck patch's folder, a pick loads by its listed name on the deck off air keeping the panel's deck, refused between the fader's ends or with no deck off air, and a file outside the library refused",
+     "asserts": "an effect dropped through Edit.place_node onto a cable is spliced in with its slots kept, read from the landed section; the drop reach is never under NEAR screen px",
      "outcomes": [
       {
-       "id": "panel.27",
-       "outcome": "GRAPH's deck row is the meta controller's: load... opens the library's patch folder and a pick loads that patch onto the deck off air by the pads' road, refused while the crossfader is between its ends, a file that is no patch of the library refused in words; save as fires preset.save_new, a new patch beside the loaded one, never over a file, and save as name / to location never write over a file either.",
-       "severity": 3
+       "id": "panel.12",
+       "outcome": "Any picture node dropped onto a picture cable is spliced into it (its inlet takes the cable's picture, its outlet feeds the port the cable fed); a node with several inlets asks which on release and never guesses; a source dropped on a cable takes it over and says what it leaves; the drag shows the cable it will land on before release.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_browse.py::test_load_named_goes_by_the_pads_road",
-       "file": "tests/test_ui_browse.py",
+       "id": "tests/test_effect_slots.py::test_dropping_a_first_instance_effect_on_a_cable_keeps_its_slots",
+       "file": "tests/test_effect_slots.py",
        "lines": [
-        12,
-        34
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_ui_browse.py::test_a_picked_file_loads_by_its_listed_name_and_a_stranger_is_refused",
-      "tests/test_ui_browse.py::test_with_a_meta_controller_a_pick_lands_off_air",
-      "tests/test_ui_browse.py::test_the_dialog_opens_on_the_folder_of_the_decks_patch"
-     ]
-    },
-    {
-     "name": "test_save_as_writes_a_new_patch_beside_the_loaded_one",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "one click writes exactly one new file in the loaded patch's folder that loads back equal, a second click never overwrites, with nothing loaded it saves at the library top, and the dialog opens on the loaded folder",
-     "outcomes": [
-      {
-       "id": "panel.27",
-       "outcome": "GRAPH's deck row is the meta controller's: load... opens the library's patch folder and a pick loads that patch onto the deck off air by the pads' road, refused while the crossfader is between its ends, a file that is no patch of the library refused in words; save as fires preset.save_new, a new patch beside the loaded one, never over a file, and save as name / to location never write over a file either.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_save_live.py::test_one_click_saves_a_new_patch_in_its_folder_that_loads_back_equal",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        60,
-        88
+        264,
+        272
        ]
       },
       {
-       "id": "tests/test_save_live.py::test_a_second_click_never_overwrites",
-       "file": "tests/test_save_live.py",
+       "id": "tests/test_graphview.py::test_a_drops_reach_is_never_under_near_screen_px",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        481,
+        487
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_over",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "dropping a two-inlet node on a cable asks which inlet and lands nothing until answered; a source dropped on a cable takes it over and says what it leaves",
+     "outcomes": [
+      {
+       "id": "panel.12",
+       "outcome": "Any picture node dropped onto a picture cable is spliced into it (its inlet takes the cable's picture, its outlet feeds the port the cable fed); a node with several inlets asks which on release and never guesses; a source dropped on a cable takes it over and says what it leaves; the drag shows the cable it will land on before release.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_the_picker_offers_every_effect_file_and_each_cloud_device",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an effect file without a spec still gets a tile, edges is listed, added and grouped in fx, and cloud_devices is the renderer's cloud-capable roles",
+     "outcomes": [
+      {
+       "id": "panel.13",
+       "outcome": "The picker adds a node on no wire where the menu opened, numbered as every node (the next scene seeing what the first sees, the next backdrop, the next effect instance switched on, a cloud naming its device by hand); a starter lands a pre-wired group with every node and cable visible; an LFO or envelope added or removed goes through its bank as one undo step, lane envelopes 1-5 never removed.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_picker.py::test_a_file_with_no_spec_still_gets_a_tile",
+       "file": "tests/test_effect_picker.py",
+       "lines": [
+        75,
+        77
+       ]
+      },
+      {
+       "id": "tests/test_cloud_migration.py::test_the_device_menu_lists_the_renderers_clouds",
+       "file": "tests/test_cloud_migration.py",
        "lines": [
         91,
-        103
-       ]
-      },
-      {
-       "id": "tests/test_save_live.py::test_with_nothing_loaded_it_saves_at_the_top_named_as_the_pads_hold_names",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        106,
-        113
-       ]
-      },
-      {
-       "id": "tests/test_save_live.py::test_the_save_dialog_opens_on_the_loaded_patchs_folder",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        227,
-        254
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_save_as_name_and_to_location_never_write_over_a_file",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the more arrow offers by-name and at-location; a typed name lands in the loaded folder, a taken name is refused with the box open, a location outside the library or over a file writes nothing",
-     "outcomes": [
-      {
-       "id": "panel.27",
-       "outcome": "GRAPH's deck row is the meta controller's: load... opens the library's patch folder and a pick loads that patch onto the deck off air by the pads' road, refused while the crossfader is between its ends, a file that is no patch of the library refused in words; save as fires preset.save_new, a new patch beside the loaded one, never over a file, and save as name / to location never write over a file either.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_save_live.py::test_save_as_name_refuses_a_taken_name_and_stays_open",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        172,
-        187
-       ]
-      },
-      {
-       "id": "tests/test_save_live.py::test_save_as_name_types_a_name_into_the_loaded_patchs_folder",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        148,
-        169
-       ]
-      },
-      {
-       "id": "tests/test_save_live.py::test_save_to_location_names_from_the_folder_and_file_picked",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        194,
-        209
-       ]
-      },
-      {
-       "id": "tests/test_save_live.py::test_save_to_location_refuses_outside_the_library_and_over_a_file",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        212,
-        224
-       ]
-      },
-      {
-       "id": "tests/test_save_live.py::test_the_more_arrow_sits_on_the_chip_and_opens_two_ways_to_save",
-       "file": "tests/test_save_live.py",
-       "lines": [
-        136,
-        145
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_patch_strip.py",
-   "topic": "the dirty dot, save, New, the patches fold; edits write no file",
-   "tests": [
-    {
-     "name": "test_the_dirty_dot_follows_edits_undo_save_and_load",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "on a built patch an edit lights the dot within the poll interval with lib.is_dirty agreeing, writing the old value back clears it, save is solid while dirty and writes the loaded file, and save and load leave it clean",
-     "outcomes": [
-      {
-       "id": "panel.28",
-       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_kept.py::test_the_footers_dot_follows_an_edit_an_undo_a_save_and_a_load",
-       "file": "tests/test_ui_kept.py",
-       "lines": [
-        134,
-        149
-       ]
-      },
-      {
-       "id": "tests/test_ui_shell.py::test_dirty_dots_follow_the_poll_cadence",
-       "file": "tests/test_ui_shell.py",
-       "lines": [
-        1055,
-        1066
+        100
        ]
       }
      ],
      "gone": [
-      "tests/test_ui_routing.py::test_the_head_has_the_same_dot_and_label"
+      "tests/test_plan39_graph.py::test_edges_is_an_effect_file_like_any"
      ]
     },
     {
-     "name": "test_edits_change_the_live_table_and_write_no_patch_file",
+     "name": "test_an_lfo_or_envelope_added_or_removed_is_one_undo_step_through_its_bank",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "adding or removing an LFO or extra envelope is one step whose undo and redo restore ids and params, and a lane takes an envelope above 16 through bind_lane",
+     "outcomes": [
+      {
+       "id": "panel.13",
+       "outcome": "The picker adds a node on no wire where the menu opened, numbered as every node (the next scene seeing what the first sees, the next backdrop, the next effect instance switched on, a cloud naming its device by hand); a starter lands a pre-wired group with every node and cable visible; an LFO or envelope added or removed goes through its bank as one undo step, lane envelopes 1-5 never removed.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_lfo.py::test_add_and_remove_through_the_chips_are_undoable",
+       "file": "tests/test_ui_lfo.py",
+       "lines": [
+        260,
+        287
+       ]
+      },
+      {
+       "id": "tests/test_ui_seq.py::test_adding_and_removing_an_extra_env_is_undoable",
+       "file": "tests/test_ui_seq.py",
+       "lines": [
+        282,
+        298
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_plan31_review.py::test_a_lane_takes_an_envelope_id_above_16"
+     ]
+    },
+    {
+     "name": "test_a_full_bank_refuses_another_lfo_or_envelope",
      "how": "rewrite",
      "tier": "fast",
-     "asserts": "a ROUTING edit dirties the loaded patch with the file bytes unchanged, and an output mute toggles without dirtying or changing the graph section",
+     "asserts": "at the cap add_lfo, add_env, add_refusal and Edit.add_voice refuse and the bank is unchanged; with room they allow it; no tooltip text pinned",
      "outcomes": [
       {
-       "id": "panel.28",
-       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
-       "severity": 3
+       "id": "panel.13",
+       "outcome": "The picker adds a node on no wire where the menu opened, numbered as every node (the next scene seeing what the first sees, the next backdrop, the next effect instance switched on, a cloud naming its device by hand); a starter lands a pre-wired group with every node and cable visible; an LFO or envelope added or removed goes through its bank as one undo step, lane envelopes 1-5 never removed.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_routing.py::test_the_routing_page_is_one_page_over_the_loaded_loadable",
-       "file": "tests/test_ui_routing.py",
+       "id": "tests/test_ui_lfo.py::test_add_is_refused_at_the_cap",
+       "file": "tests/test_ui_lfo.py",
        "lines": [
-        404,
-        488
+        252,
+        257
        ]
       },
       {
-       "id": "tests/test_ui_output.py::test_the_mutes_are_not_the_loadable",
-       "file": "tests/test_ui_output.py",
+       "id": "tests/test_ui_seq.py::test_add_is_refused_at_the_cap",
+       "file": "tests/test_ui_seq.py",
        "lines": [
-        193,
-        213
+        314,
+        319
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_new_then_save_never_writes_over_untitled",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the new chip starts the blank patch and save begins naming, leaving an existing untitled file's bytes",
-     "outcomes": [
-      {
-       "id": "panel.28",
-       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
-       "severity": 3
       }
      ],
-     "sources": [
-      {
-       "id": "tests/test_ui_loadable.py::test_new_then_save_never_writes_over_a_loadable_named_untitled",
-       "file": "tests/test_ui_loadable.py",
-       "lines": [
-        167,
-        194
-       ]
-      },
-      {
-       "id": "tests/test_ui_loadable.py::test_the_strip_has_a_new_chip",
-       "file": "tests/test_ui_loadable.py",
-       "lines": [
-        143,
-        164
-       ]
-      }
+     "gone": [
+      "tests/test_plan31_review.py::test_the_tooltips_and_the_graph_picker_say_the_banks_reason"
      ]
     },
     {
-     "name": "test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing",
+     "name": "test_lane_envelopes_are_never_removed",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "lists library patches, x trashes one, rename moves the file, a pick loads nothing",
+     "asserts": "lane envelopes 1-5 and a missing one are never removed and push no step",
      "outcomes": [
       {
-       "id": "panel.28",
-       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_loadable.py::test_the_patches_fold_lists_patches_with_rename_and_cross_and_no_pick",
-       "file": "tests/test_ui_loadable.py",
-       "lines": [
-        223,
-        268
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_media_page.py",
-   "topic": "MEDIA: bins, tabs, the live picture, NDI, the banner, the library view",
-   "tests": [
-    {
-     "name": "test_a_bin_edit_assigns_empties_cues_and_is_one_undo_step",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a library pick then a cell click assigns, right-click empties, a click with no pick cues through media.a.slot, dropped files fill the next empty cells (overflowing to the next channel), each edit one named undo step",
-     "outcomes": [
-      {
-       "id": "panel.28",
-       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_media.py::test_assign_from_library",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        120,
-        143
-       ]
-      },
-      {
-       "id": "tests/test_ui_media.py::test_dropped_files_fill_the_selected_channels_next_empty_cells_and_cue_the_last",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        376,
-        387
-       ]
-      },
-      {
-       "id": "tests/test_ui_media.py::test_a_full_channel_overflows_into_the_next",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        390,
-        397
-       ]
-      },
-      {
-       "id": "tests/test_ui_media.py::test_a_bin_edit_is_one_undo_step",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        271,
-        288
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_tabs_list_their_own_sources",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "items() lists shared, this-Mac and live feeds per tab and search narrows",
-     "outcomes": [
-      {
-       "id": "panel.28",
-       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_media.py::test_live_feeds_and_this_mac_are_their_own_tabs",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        146,
-        160
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_page_never_opens_a_source_and_shows_the_renderers_picture",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "opener, feeds, frame and poll are never called while the page draws and is clicked; the picture is the renderer's media_shown",
-     "outcomes": [
-      {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "id": "panel.13",
+       "outcome": "The picker adds a node on no wire where the menu opened, numbered as every node (the next scene seeing what the first sees, the next backdrop, the next effect instance switched on, a cloud naming its device by hand); a starter lands a pre-wired group with every node and cable visible; an LFO or envelope added or removed goes through its bank as one undo step, lane envelopes 1-5 never removed.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_media.py::test_page_never_opens_sources",
-       "file": "tests/test_ui_media.py",
+       "id": "tests/test_ui_seq.py::test_removing_a_lane_envelope_is_refused",
+       "file": "tests/test_ui_seq.py",
        "lines": [
-        191,
-        227
-       ]
-      },
-      {
-       "id": "tests/test_ui_media.py::test_the_live_picture_is_the_renderers_never_the_pages",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        230,
-        241
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_find_ndi_and_send_ask_only_when_clicked",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "drawing asks nothing; a Send chip sets that output's ndi ask alone; Find NDI adds the ndi entry once or reuses one under another role and turns it on here",
-     "outcomes": [
-      {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_media.py::test_the_live_tab_draws_find_ndi_and_send_output_chips",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        163,
-        173
-       ]
-      },
-      {
-       "id": "tests/test_ndi_loop.py::test_find_ndi_adds_the_entry_once_and_turns_it_on_here",
-       "file": "tests/test_ndi_loop.py",
-       "lines": [
-        118,
-        127
-       ]
-      },
-      {
-       "id": "tests/test_ndi_loop.py::test_find_ndi_uses_an_entry_already_listed_under_another_role",
-       "file": "tests/test_ndi_loop.py",
-       "lines": [
-        130,
-        135
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_banner_lists_each_missing_source_once_capped",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "unresolved bin ids are listed once each, capped with an and N more line",
-     "outcomes": [
-      {
-       "id": "panel.32",
-       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_media.py::test_banner_lists_missing",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        96,
-        117
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_library_decodes_and_draws_only_rows_in_view",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a thumbnail decodes once per id and mtime off the UI thread, and 2000 items scrolled draw, ask and decode only visible rows",
-     "outcomes": [
-      {
-       "id": "panel.19",
-       "outcome": "A picture node on GRAPH is drawn as its picture; a thumbnail is wanted only for nodes drawn and on the visible canvas (none with GRAPH closed, the preview's while held), and asking for them moves no output pixel. Zoomed out below readable size a node keeps its size and pins and draws only its title, picture and wired pins; a pin's hit target is at least 22 screen px at any zoom.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_media.py::test_a_big_library_costs_what_is_in_view",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        291,
-        361
-       ]
-      },
-      {
-       "id": "tests/test_ui_media.py::test_a_thumbnail_is_decoded_once_off_the_ui_thread",
-       "file": "tests/test_ui_media.py",
-       "lines": [
-        244,
-        268
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_ui_json.py",
-   "topic": "<machine>/ui.json: read leniently, written atomically",
-   "tests": [
-    {
-     "name": "test_a_bad_ui_json_reads_as_empty_and_a_failed_write_costs_only_the_memory",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "missing and non-object ui.json read as empty and an unwritable path does not raise",
-     "outcomes": [
-      {
-       "id": "panel.29",
-       "outcome": "<machine>/ui.json (the side pane width, the patches' folds) is read leniently and written atomically: a missing, unreadable or non-object file reads as empty and the panel opens; a failed write is said on stderr and costs only the memory; a module's own key is written with the rest of the file kept.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_a_bad_ui_json_costs_only_the_memory",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        296,
-        300
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_grip_writes_its_width_keeping_the_other_keys",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "dragging the grip resizes and persists side_w with the other keys kept, the pane has no scroll range, and a view click writes nothing",
-     "outcomes": [
-      {
-       "id": "panel.22",
-       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
-       "severity": 2
-      },
-      {
-       "id": "panel.29",
-       "outcome": "<machine>/ui.json (the side pane width, the patches' folds) is read leniently and written atomically: a missing, unreadable or non-object file reads as empty and the panel opens; a failed write is said on stderr and costs only the memory; a module's own key is written with the rest of the file kept.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_pane.py::test_the_pane_never_scrolls_and_the_grip_still_drags",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        361,
-        382
-       ]
-      },
-      {
-       "id": "tests/test_ui_pane.py::test_the_view_writes_nothing_and_an_old_fold_file_is_left_alone",
-       "file": "tests/test_ui_pane.py",
-       "lines": [
-        281,
-        293
+        301,
+        311
        ]
       }
      ]

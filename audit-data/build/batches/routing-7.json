@@ -1,0 +1,128 @@
+{
+ "batch": "routing-7",
+ "area": "routing",
+ "files": [
+  {
+   "path": "tests/routing/test_import_walls.py",
+   "topic": "what routing and its leaves may import",
+   "tests": [
+    {
+     "name": "test_routing_imports_nothing_above_it_and_pulls_in_no_adapter",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over routing.py and routing_sources.py: no import of ui, app, hands, midi, bridge, learn, dream, hotreload or library, only routing_sources imports glfw and gamepad lazily, and a fresh interpreter importing them loads no adapter or panel module",
+     "outcomes": [
+      {
+       "id": "routing.39",
+       "outcome": "routing imports nothing above it (no ui, app, hands, midi, bridge, learn, dream, hotreload, library) and importing it pulls in no device adapter or panel module; routing_sources sits below it, imports no routing, params or devices, writes no param, and alone imports glfw and gamepad, lazily, to resolve key and pad names.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing_boundary.py::test_routing_imports_nothing_above_it",
+       "file": "tests/test_routing_boundary.py",
+       "lines": [
+        123,
+        129
+       ]
+      },
+      {
+       "id": "tests/test_routing_boundary.py::test_the_lazy_imports_are_the_pinned_ones",
+       "file": "tests/test_routing_boundary.py",
+       "lines": [
+        132,
+        141
+       ]
+      },
+      {
+       "id": "tests/test_routing_boundary.py::test_importing_routing_pulls_in_no_adapter_or_panel",
+       "file": "tests/test_routing_boundary.py",
+       "lines": [
+        152,
+        169
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_shared_sources_write_no_param",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "routing_sources calls no param writer and names no registry or param",
+     "outcomes": [
+      {
+       "id": "routing.39",
+       "outcome": "routing imports nothing above it (no ui, app, hands, midi, bridge, learn, dream, hotreload, library) and importing it pulls in no device adapter or panel module; routing_sources sits below it, imports no routing, params or devices, writes no param, and alone imports glfw and gamepad, lazily, to resolve key and pad names.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing_boundary.py::test_the_shared_sources_write_no_param",
+       "file": "tests/test_routing_boundary.py",
+       "lines": [
+        68,
+        81
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_router_modulate_calls_param_modulate",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an AST walk of the package finds Param.modulate called only inside Router.modulate",
+     "outcomes": [
+      {
+       "id": "routing.40",
+       "outcome": "Router.modulate is the only call site of Param.modulate in the package: adapters only feed, and every other writer goes through the base.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing_boundary.py::test_only_router_modulate_calls_param_modulate",
+       "file": "tests/test_routing_boundary.py",
+       "lines": [
+        43,
+        57
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_modgraph_motion_players_and_pointer_are_leaves",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "parametrized over modgraph, motion, players and pointer: each imports nothing from the package, and modifiers imports only motion and tapers; no MODULES order or meta.targets counts",
+     "outcomes": [
+      {
+       "id": "routing.41",
+       "outcome": "modgraph, motion, players and pointer are leaves importing nothing from the package; modifiers imports only motion and tapers.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modgraph.py::test_modgraph_is_a_leaf",
+       "file": "tests/test_modgraph.py",
+       "lines": [
+        167,
+        177
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_the_new_module_is_watched_and_a_leaf",
+       "file": "tests/test_players.py",
+       "lines": [
+        409,
+        416
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

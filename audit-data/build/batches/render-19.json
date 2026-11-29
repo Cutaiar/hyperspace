@@ -1,0 +1,395 @@
+{
+ "batch": "render-19",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_output_switches.py",
+   "topic": "the output switches and window cover as rig settings",
+   "tests": [
+    {
+     "name": "test_dim_is_a_meta_setting_that_starts_bright",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "dim starts at 1, is shared_meta, not persisted or modulatable, moves Output.dim, clamps and apply pushes nothing for it (no readout strings)",
+     "outcomes": [
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      },
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_dim_is_a_meta_setting_that_starts_bright",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        91,
+        119
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_bg_and_alpha",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "ground and opacity take effect only in overlay and a quiet apply sends nothing",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_bg_and_alpha",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        242,
+        254
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_follow_window_is_the_first_choice_and_reads_back_as_itself",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "monitor -1 follows the screen the window is on and reads back as 'follow window'",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_follow_window_is_the_first_choice_and_reads_back_as_itself",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        286,
+        302
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fullscreen_is_a_borderless_cover_and_leaving_restores_the_window",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "fullscreen covers the monitor with a floating borderless window and no mode switch, windowed_rect reads the plain rect while covering, and leaving restores flags, rect, mode and bg_alpha 1",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_fullscreen_is_a_borderless_cover_never_a_mode_switch",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        145,
+        163
+       ]
+      },
+      {
+       "id": "tests/test_overlay.py::test_leave_restores_everything",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        191,
+        200
+       ]
+      },
+      {
+       "id": "tests/test_overlay.py::test_windowed_rect_is_the_saved_rect_while_fullscreen_or_overlay",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        323,
+        355
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fullscreen_still_works_while_overlay_is_shut",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fullscreen covers the screen with an opaque ground while overlay is not allowed",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_fullscreen_still_works_while_overlay_is_shut",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        418,
+        422
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_monitors_means_nothing_to_cover",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with no monitors fullscreen leaves the window rect and says no error",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_no_monitors_means_nothing_to_cover",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        305,
+        310
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_output_has_no_dim_of_its_own",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "one output has no output.1.dim unless its launch dim is set",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_one_output_has_no_dim_of_its_own",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        483,
+        498
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_overlay_covers_floats_and_clears",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "overlay covers the screen, floats above spaces and sets bg_alpha 0",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_overlay_covers_floats_and_clears",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        182,
+        188
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_overlay_is_shut_by_default_and_every_road_respects_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "Output(None, None) is not allowed; APC40 MASTER, the panel, an alias and a loadable restore leave overlay off; while shut bg_alpha stays 1 and only opacity 1.0 is pushed",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_overlay_is_shut_by_default",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        380,
+        381
+       ]
+      },
+      {
+       "id": "tests/test_overlay.py::test_overlay_refuses_every_road_while_the_config_shuts_it",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        384,
+        404
+       ]
+      },
+      {
+       "id": "tests/test_overlay.py::test_the_ground_and_opacity_do_nothing_while_shut",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        407,
+        415
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_overlay_wins_and_mode_changes_go_through_the_plain_window",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "overlay over fullscreen leaves fullscreen first and the original window rect survives the round trip",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_overlay_wins_and_mode_changes_go_through_the_plain_window",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        203,
+        225
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_passthrough_defaults_on_but_only_applies_in_overlay",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "MOUSE_PASSTHROUGH is set only in overlay and cleared on leaving",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_passthrough_defaults_on_but_only_applies_in_overlay",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        228,
+        239
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_cover_follows_its_monitor",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a monitor chosen before or during fullscreen or overlay is the cover's target, a resolution change moves the cover once, a quiet apply sends nothing, and leaving restores the window rect",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_monitor_switch_while_on",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        257,
+        274
+       ]
+      },
+      {
+       "id": "tests/test_overlay.py::test_monitor_chosen_beforehand_is_the_target",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        277,
+        283
+       ]
+      },
+      {
+       "id": "tests/test_overlay.py::test_the_cover_follows_its_screen_to_a_new_resolution",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        166,
+        179
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_flips_come_from_the_config_never_a_loadable",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "config.load and app._slots set flip_x and flip_y per screen, and a non-boolean value is off with a note",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_the_flips_come_from_the_config_never_a_loadable",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        1040,
+        1056
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_output_switches_are_rig_settings",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "output.monitor, fullscreen, overlay, passthrough and the per-output switches are shared_meta, never persisted, modulatable or watched by undo, and seeded from the config",
+     "outcomes": [
+      {
+       "id": "render.39",
+       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_meta_settings_never_persist_or_modulate",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        78,
+        88
+       ]
+      },
+      {
+       "id": "tests/test_overlay.py::test_the_output_switches_are_meta_settings",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        434,
+        480
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

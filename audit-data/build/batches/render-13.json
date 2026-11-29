@@ -1,0 +1,778 @@
+{
+ "batch": "render-13",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_mandelbrot.py",
+   "topic": "the Mandelbrot hook: its oracle, its drives, its GL objects",
+   "tests": [
+    {
+     "name": "test_a_render_too_wide_for_the_packed_pass_draws_without_the_skip",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a render wider than the packed pass allows draws the same picture without the skip instead of failing",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_a_render_too_wide_for_the_packed_pass_runs_without_the_skip",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        1061,
+        1078
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_switched_off_after_drawing_unwired_it_leaves_the_ground",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an unwired mandel switched off clears to the ground on direct and flipped outputs",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      },
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_switched_off_after_drawing_unwired_it_leaves_the_ground",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        1081,
+        1091
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_drives_run_only_while_the_effect_draws",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "FxState.advance moves the centre only once the effect is on",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      },
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_drives_run_only_while_the_effect_draws",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        283,
+        291
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_picture_is_the_same_a_second_and_two_hours_in",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the same view drawn at 1 s and 7231.9 s is byte for byte the same picture",
+     "outcomes": [
+      {
+       "id": "render.24",
+       "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0\u20260.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+       "severity": 2
+      },
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_picture_is_the_same_a_second_and_two_hours_in",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        535,
+        542
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_deep_julia_view_off_zero_is_its_oracle",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a Julia view at 1e9 off zero draws the oracle's inside and outside",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_a_deep_julia_view_off_zero_is_its_oracle",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        618,
+        625
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_drive_after_rest_measures_where_the_terms_are_now",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after a rest the first drive frame moves c at the rate measured at the new c",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_a_drive_after_rest_measures_where_the_terms_are_now",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        1011,
+        1025
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_drive_at_rest_writes_nothing_and_a_term_stays_in_range",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "at rest advance leaves every value unchanged and a held pan stops at the range end",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_a_drive_at_rest_writes_nothing_and_a_term_stays_in_range",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        272,
+        280
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_drive_held_an_hour_moves_by_the_view_and_no_more",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an hour of a held pan moves the centre the stated distance and a later step moves the picture as an early one does",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_a_drive_held_an_hour_moves_by_the_view_and_no_more",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        545,
+        564
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_drive_moves_the_picture_through_the_pass",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "running the pass advances the pan drive by the elapsed time times the view",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_a_drive_moves_the_picture_through_the_pass",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        493,
+        497
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_new_reference_redraws_the_same_picture",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the reference is kept until a term changes or it leaves the view, and a new one draws the same picture to float32 error",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_a_new_reference_redraws_the_same_picture",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        574,
+        585
+       ]
+      },
+      {
+       "id": "tests/test_mandel.py::test_the_reference_is_kept_until_a_term_changes_or_it_leaves_the_view",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        298,
+        309
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pan_and_dive_move_by_the_view_at_any_depth",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "dive doubles the zoom, c and z0 drives move by the view's height, and a pan moves a tenth of a view height in 0.1 s at zoom 1 and 1e6",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_dive_doubles_and_every_drive_moves_by_the_view",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        257,
+        269
+       ]
+      },
+      {
+       "id": "tests/test_mandel.py::test_a_pan_moves_the_picture_the_same_on_screen_at_any_depth",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        247,
+        254
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_step_of_a_drive_moves_nothing_until_the_next_frame",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "setting a drive knob with no frame time passing leaves the drawn picture byte-identical",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_a_step_of_a_drive_moves_nothing_until_the_next_frame",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        567,
+        571
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unused_term_and_pan_keep_their_rates_and_the_rate_never_jumps",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "unused terms and pan keep their rates and a running c drive's step never more than doubles",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_an_unused_term_and_pan_keep_their_rates_and_the_rate_never_jumps",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        859,
+        878
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_c_on_a_julia_slice_is_slowed_to_what_the_picture_takes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a second of the c drive on a Julia slice moves c a small share of the view and the picture changes about as much as a pan",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_c_on_a_julia_slice_is_slowed_to_what_the_picture_takes",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        827,
+        840
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_deep_in_the_perturbation_tier_is_its_twin_and_near_the_oracle",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "at 1e6 the GPU perturbation tier and its coloured inside match the float32 twin and the oracle and beat the direct tier",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_perturbation_tier_deep_in_is_its_float32_twin_and_near_the_oracle",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        405,
+        417
+       ]
+      },
+      {
+       "id": "tests/test_mandel.py::test_the_gpu_coloured_inside_is_its_float32_twin_deep_in",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        775,
+        791
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_deep_periodicity_compares_parts_and_finds_no_false_inside",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "at 1e12 every pixel escapes on the CPU twin and the GPU pass paints no false inside",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_deep_periodicity_compares_parts_and_finds_no_false_inside",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        590,
+        604
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_how_it_computes_never_changes_what_it_shows",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "every Size, the tier and the skip draw the same picture to float32 error",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_how_it_computes_never_changes_what_it_shows",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        437,
+        453
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_inside_black_coloured_and_the_ramp",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the inside is black or coloured, the ramp output is coloured and the steps output is grey",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_inside_black_coloured_and_the_ramp",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        480,
+        490
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_perturbation_in_float64_is_the_oracle",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "reference orbit, expansion and rebase in float64 count what direct float64 iteration counts for five views",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_perturbation_in_float64_is_the_oracle",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        126,
+        146
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_binomial_without_an_array_is_the_difference_for_every_power",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the GPU pass deep in for powers 2, 3 and 5 matches the float32 perturbation twin",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_binomial_without_an_array_is_the_difference_for_every_power",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        982,
+        993
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_direct_tier_is_its_float32_twin_and_the_oracle",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the GPU direct tier, coloured inside included, matches its numpy float32 twin and the float64 oracle for four views",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_direct_tier_is_its_float32_twin",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        391,
+        402
+       ]
+      },
+      {
+       "id": "tests/test_mandel.py::test_the_coloured_inside_in_the_direct_tier_is_the_oracle",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        794,
+        801
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mandel_gl_objects_are_freed_on_delete_and_reload",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "dropping the effect, a chain reload or a module reload releases its border, tile and reference textures and the effect draws again after",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_a_deleted_instance_frees_its_gl_objects",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        628,
+        635
+       ]
+      },
+      {
+       "id": "tests/test_mandel.py::test_a_reload_of_fx_drops_them_too",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        653,
+        659
+       ]
+      },
+      {
+       "id": "tests/test_mandel.py::test_a_reload_of_the_module_drops_the_old_objects",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        638,
+        650
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_measured_scale_follows_the_picture_across_views",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the measured c scale makes a c step change the picture about as a pan does over three Julia views",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_measured_scale_follows_the_picture_across_views",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        843,
+        856
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_oracle_counts_known_points",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "checks the numpy oracle against known inside points and a hand-computed smooth count that the GPU twins are measured by",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_oracle_counts_known_points",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        46,
+        52
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_reference_orbit_is_the_iteration_and_ends_past_the_bail",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "reference_orbit equals the plain iteration and stops past the bail or at the cap",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_reference_orbit_is_the_iteration_and_ends_past_the_bail",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        109,
+        116
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_render_size_keeps_the_aspect_and_upscales_into_the_output",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "render_size gives the Size's lines at the output's aspect and never past it, and at Size 540 a 960x720 output renders 720x540 upscaled to a full opaque picture",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_render_size_keeps_the_aspect_and_never_upscales_past_the_output",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        232,
+        237
+       ]
+      },
+      {
+       "id": "tests/test_mandel.py::test_the_size_renders_at_its_lines_and_upscales",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        456,
+        465
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_smooth_count_holds_for_every_power",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the oracle's escape count has no step jumps along a ray for powers 2, 3, 5 and 8",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_smooth_count_holds_for_every_power",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        65,
+        69
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_with_nothing_wired_in_it_draws_the_whole_frame",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an unwired mandel draws a bright frame equal to the wired one while an ordinary effect with no input draws nothing",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_with_nothing_wired_in_it_draws_the_whole_frame",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        674,
+        691
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_without_the_rebase_a_reference_that_escapes_early_glitches",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "needs a rebasing=False switch that exists only for the test; the rebase's effect is held by the deep GPU tests",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_without_the_rebase_a_reference_that_escapes_early_glitches",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        149,
+        163
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_z0_at_zero_on_the_mandelbrot_slice_does_not_lurch",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a z0 drive at zero starts at a tenth of the view's rate, not a whole view a second",
+     "outcomes": [
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_z0_at_zero_on_the_mandelbrot_slice_does_not_lurch",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        1028,
+        1040
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

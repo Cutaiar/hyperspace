@@ -3,205 +3,244 @@
  "area": "media",
  "files": [
   {
-   "path": "tests/media/test_video.py",
-   "topic": "Video decode to the wanted time, and the scrub proxy",
+   "path": "tests/media/test_decks_share_sources.py",
+   "topic": "Two decks over one set of sources: each read once a frame, sound only from the deck on air",
    "tests": [
     {
-     "name": "test_want_lands_on_the_right_frame_forward_far_and_back",
+     "name": "test_a_gl_poll_source_hands_its_gpu_frame_to_the_channel",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a source with gl_poll hands its GPU frame as the channel frame",
+     "outcomes": [
+      {
+       "id": "media.11",
+       "outcome": "Each source is read once a frame however many decks and readers ask (`begin_frame` / `read`): both renderers get the same `MediaFrame`, and a `gl_poll` source is asked only once; before any `begin_frame` each read is fresh.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_channels.py::test_gl_poll_is_read_when_a_source_has_it",
+       "file": "tests/test_media_channels.py",
+       "lines": [
+        199,
+        207
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_source_is_read_once_a_frame_however_many_ask",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "after begin_frame two reads (two decks) get the same MediaFrame and one source read; before any begin_frame each read is fresh",
+     "outcomes": [
+      {
+       "id": "media.11",
+       "outcome": "Each source is read once a frame however many decks and readers ask (`begin_frame` / `read`): both renderers get the same `MediaFrame`, and a `gl_poll` source is asked only once; before any `begin_frame` each read is fresh.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_two_decks_share_the_sources_and_mixer_but_not_their_channels",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "two Channels over one MediaSources share the mixer and resolver and keep separate channel state; no MediaState alias check",
+     "outcomes": [
+      {
+       "id": "media.11",
+       "outcome": "Each source is read once a frame however many decks and readers ask (`begin_frame` / `read`): both renderers get the same `MediaFrame`, and a `gl_poll` source is asked only once; before any `begin_frame` each read is fresh.",
+       "severity": 2
+      },
+      {
+       "id": "media.12",
+       "outcome": "A deck off air (`poll(heard=False)`) leaves the one mixer to the on-air deck and lets its own channels' soundtracks go at once, so it decodes no sound it cannot play; `drop_sources` hands every source it holds to the closer and opens none again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_line.py::test_two_decks_channels_read_through_one_set_of_sources",
+       "file": "tests/test_meta_line.py",
+       "lines": [
+        99,
+        109
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_the_deck_on_air_is_heard_and_the_sound_follows_the_fader",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "only the on-air deck channel is heard and it swaps as the real fader passes the middle",
+     "outcomes": [
+      {
+       "id": "media.12",
+       "outcome": "A deck off air (`poll(heard=False)`) leaves the one mixer to the on-air deck and lets its own channels' soundtracks go at once, so it decodes no sound it cannot play; `drop_sources` hands every source it holds to the closer and opens none again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_video_sound_path.py::test_the_road_follows_the_air_when_it_moves",
+       "file": "tests/test_video_sound_path.py",
+       "lines": [
+        170,
+        178
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_drop_sources_hands_every_source_to_the_closer_and_opens_none_again",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "after drop_sources every held source is closed on the closer and later polls open nothing",
+     "outcomes": [
+      {
+       "id": "media.12",
+       "outcome": "A deck off air (`poll(heard=False)`) leaves the one mixer to the on-air deck and lets its own channels' soundtracks go at once, so it decodes no sound it cannot play; `drop_sources` hands every source it holds to the closer and opens none again.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_frames_and_workers.py",
+   "topic": "What a frame is, how it crosses threads, and the workers that do the slow jobs",
+   "tests": [
+    {
+     "name": "test_a_frame_carries_read_only_pixels_or_a_texture_exactly_one",
      "how": "merge",
      "tier": "fast",
-     "asserts": "parametrized over want(1.5), forward steps within a second, a longer jump and a seek back: each publishes the expected frame by pixel value",
+     "asserts": "RGB input gives an opaque HxWx4 frame whose pixels reject writes, a texture frame carries its size, and a frame with neither or both is refused",
      "outcomes": [
       {
-       "id": "media.18",
-       "outcome": "A video decodes on its own thread to the transport's wanted time: forward by up to a second it decodes on, anything else seeks to the keyframe before and decodes forward, only the chosen frame is converted (capped at 1920\u00d71080) and published with its time and an id that counts up; it reads its scrub proxy when one exists and queues one for a clip of 600 s or less that has none; a bad file is `error: \u2026`.",
+       "id": "media.15",
+       "outcome": "A `MediaFrame` carries pixels (H\u00d7W\u00d74 uint8, made C-contiguous and read-only, the caller's own array left writable) or a GL texture with its size, exactly one; `to_rgba` makes 3- or 4-channel uint8 or float input RGBA with opaque alpha, and `fit_within` scales down to a cap keeping aspect and never scales up.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_video.py::test_want_decodes_that_frame",
-       "file": "tests/test_media_video.py",
+       "id": "tests/test_media_core.py::test_frame_is_read_only_rgba",
+       "file": "tests/test_media_core.py",
        "lines": [
-        81,
-        84
+        17,
+        23
        ]
       },
       {
-       "id": "tests/test_media_video.py::test_sequential_forward",
-       "file": "tests/test_media_video.py",
+       "id": "tests/test_media_core.py::test_texture_frame",
+       "file": "tests/test_media_core.py",
        "lines": [
-        93,
-        97
-       ]
-      },
-      {
-       "id": "tests/test_media_video.py::test_backward_seek",
-       "file": "tests/test_media_video.py",
-       "lines": [
-        87,
-        90
+        26,
+        32
        ]
       }
      ]
     },
     {
-     "name": "test_a_video_and_a_gif_open_timed_with_their_length",
-     "how": "merge",
+     "name": "test_to_rgba_makes_opaque_uint8_from_each_input_kind",
+     "how": "rewrite",
      "tier": "fast",
-     "asserts": "parametrized: a 3 s 30 fps mp4 and a gif each open ready, timed, with duration and a frame",
+     "asserts": "parametrized over float RGB, 3-channel and 4-channel uint8: the result is C-contiguous uint8 RGBA with the converted values (127/128 for 0.5) and alpha 255",
      "outcomes": [
       {
-       "id": "media.18",
-       "outcome": "A video decodes on its own thread to the transport's wanted time: forward by up to a second it decodes on, anything else seeks to the keyframe before and decodes forward, only the chosen frame is converted (capped at 1920\u00d71080) and published with its time and an id that counts up; it reads its scrub proxy when one exists and queues one for a clip of 600 s or less that has none; a bad file is `error: \u2026`.",
+       "id": "media.15",
+       "outcome": "A `MediaFrame` carries pixels (H\u00d7W\u00d74 uint8, made C-contiguous and read-only, the caller's own array left writable) or a GL texture with its size, exactly one; `to_rgba` makes 3- or 4-channel uint8 or float input RGBA with opaque alpha, and `fit_within` scales down to a cap keeping aspect and never scales up.",
        "severity": 2
-      },
-      {
-       "id": "media.1",
-       "outcome": "Any id a slot names becomes a source without raising: a still or video file by its extension, a live feed through the resolver, and anything else (an unparseable id, `phone:`, an unsupported extension, a feed not found) a black source whose status says why (`missing`, `error: unsupported`, `error: \u2026`).",
-       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_video.py::test_duration_and_fps",
-       "file": "tests/test_media_video.py",
+       "id": "tests/test_media_core.py::test_to_rgba_float",
+       "file": "tests/test_media_core.py",
        "lines": [
-        73,
-        78
-       ]
-      },
-      {
-       "id": "tests/test_media_video.py::test_gif_is_timed",
-       "file": "tests/test_media_video.py",
-       "lines": [
-        100,
-        107
+        35,
+        38
        ]
       }
      ]
     },
     {
-     "name": "test_a_truncated_video_is_an_error",
+     "name": "test_fit_within_scales_down_to_the_cap_keeping_aspect_and_never_up",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a truncated file gives an error status and no frame",
+     "asserts": "8000x6000 fits to 1440x1080 and a small image is not scaled up",
      "outcomes": [
       {
-       "id": "media.18",
-       "outcome": "A video decodes on its own thread to the transport's wanted time: forward by up to a second it decodes on, anything else seeks to the keyframe before and decodes forward, only the chosen frame is converted (capped at 1920\u00d71080) and published with its time and an id that counts up; it reads its scrub proxy when one exists and queues one for a clip of 600 s or less that has none; a bad file is `error: \u2026`.",
+       "id": "media.15",
+       "outcome": "A `MediaFrame` carries pixels (H\u00d7W\u00d74 uint8, made C-contiguous and read-only, the caller's own array left writable) or a GL texture with its size, exactly one; `to_rgba` makes 3- or 4-channel uint8 or float input RGBA with opaque alpha, and `fit_within` scales down to a cap keeping aspect and never scales up.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_video.py::test_truncated_file_is_error",
-       "file": "tests/test_media_video.py",
+       "id": "tests/test_media_core.py::test_fit_within_caps_and_keeps_aspect",
+       "file": "tests/test_media_core.py",
        "lines": [
-        174,
-        179
+        41,
+        45
        ]
       }
      ]
     },
     {
-     "name": "test_a_proxy_is_a_small_mjpeg_at_the_clips_rate",
+     "name": "test_the_newest_frame_crosses_threads_never_torn",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "the proxy is MJPEG at the clip rate, no larger than 1280x720, with no temp file left",
+     "asserts": "a writer hammering Latest never shows a reader a mixed frame and the last put wins",
      "outcomes": [
       {
-       "id": "media.20",
-       "outcome": "A scrub proxy is an MJPEG .mov no larger than 1280\u00d7720 at the clip's frame rate, written to this Mac's cache (never the shared folder) under a temp name then renamed, keyed by name, size and mtime so a replaced clip gets a new one; one transcodes at a time, a clip already queued is not queued again, and cancel stops it and removes the temp file without waiting.",
+       "id": "media.16",
+       "outcome": "A newest frame is handed between threads by one reference swap (`Latest`): the writer never waits and the reader sees the old frame or the new one, never a mix.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_video.py::test_proxy_shape",
-       "file": "tests/test_media_video.py",
+       "id": "tests/test_media_core.py::test_latest_never_torn",
+       "file": "tests/test_media_core.py",
        "lines": [
-        131,
-        139
+        48,
+        67
        ]
       }
      ]
     },
     {
-     "name": "test_a_proxy_is_made_once_and_used_on_reopen",
-     "how": "as-is",
+     "name": "test_thumbnails_wait_on_their_own_short_queue_and_never_delay_the_pool",
+     "how": "rewrite",
      "tier": "fast",
-     "asserts": "a proxy is made once, reused as a .mov on reopen, and decodes the right frame",
+     "asserts": "with the thumbnail worker blocked a folder thumbnail ask and a pool job: the pool job runs at once, at most THUMB_QUEUE thumbnails wait with the oldest unstarted dropped; no thread-name check",
      "outcomes": [
       {
-       "id": "media.18",
-       "outcome": "A video decodes on its own thread to the transport's wanted time: forward by up to a second it decodes on, anything else seeks to the keyframe before and decodes forward, only the chosen frame is converted (capped at 1920\u00d71080) and published with its time and an id that counts up; it reads its scrub proxy when one exists and queues one for a clip of 600 s or less that has none; a bad file is `error: \u2026`.",
+       "id": "media.14",
+       "outcome": "Jobs that end run on a pool of three daemon workers, and thumbnails on a worker of their own with at most sixteen waiting (the oldest not started dropped), so scrolling a big library never puts a still a channel wants behind thumbnail work; a hot reload of the pool or proxy module keeps the workers and exit deadline already made.",
        "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_thumbnails_have_their_own_worker_and_a_short_queue",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        315,
+        332
+       ]
       },
       {
-       "id": "media.20",
-       "outcome": "A scrub proxy is an MJPEG .mov no larger than 1280\u00d7720 at the clip's frame rate, written to this Mac's cache (never the shared folder) under a temp name then renamed, keyed by name, size and mtime so a replaced clip gets a new one; one transcodes at a time, a clip already queued is not queued again, and cancel stops it and removes the temp file without waiting.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_video.py::test_proxy_made_once_and_used",
-       "file": "tests/test_media_video.py",
+       "id": "tests/test_media_folder.py::test_thumbnail_makes_go_on_the_thumbnail_worker",
+       "file": "tests/test_media_folder.py",
        "lines": [
-        110,
-        128
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_long_clip_gets_no_proxy",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a probed clip over 600 s queues no proxy",
-     "outcomes": [
-      {
-       "id": "media.18",
-       "outcome": "A video decodes on its own thread to the transport's wanted time: forward by up to a second it decodes on, anything else seeks to the keyframe before and decodes forward, only the chosen frame is converted (capped at 1920\u00d71080) and published with its time and an id that counts up; it reads its scrub proxy when one exists and queues one for a clip of 600 s or less that has none; a bad file is `error: \u2026`.",
-       "severity": 2
-      },
-      {
-       "id": "media.20",
-       "outcome": "A scrub proxy is an MJPEG .mov no larger than 1280\u00d7720 at the clip's frame rate, written to this Mac's cache (never the shared folder) under a temp name then renamed, keyed by name, size and mtime so a replaced clip gets a new one; one transcodes at a time, a clip already queued is not queued again, and cancel stops it and removes the temp file without waiting.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_video.py::test_long_clip_gets_no_proxy",
-       "file": "tests/test_media_video.py",
-       "lines": [
-        142,
-        149
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_cancelled_proxy_writes_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a cancelled make_proxy returns None and leaves nothing on disk",
-     "outcomes": [
-      {
-       "id": "media.20",
-       "outcome": "A scrub proxy is an MJPEG .mov no larger than 1280\u00d7720 at the clip's frame rate, written to this Mac's cache (never the shared folder) under a temp name then renamed, keyed by name, size and mtime so a replaced clip gets a new one; one transcodes at a time, a clip already queued is not queued again, and cancel stops it and removes the temp file without waiting.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_video.py::test_make_proxy_cancelled_returns_none",
-       "file": "tests/test_media_video.py",
-       "lines": [
-        238,
-        242
+        335,
+        344
        ]
       }
      ]
@@ -209,60 +248,357 @@
    ]
   },
   {
-   "path": "tests/media/test_soundtrack.py",
-   "topic": "A video soundtrack: read only when asked, decoded in the video time, held in a bounded window",
+   "path": "tests/media/test_closing_and_exit.py",
+   "topic": "Closing sources, the mixer and the workers within the one exit deadline",
    "tests": [
     {
-     "name": "test_nothing_is_read_until_something_asks_for_sound",
+     "name": "test_closing_the_channels_closes_every_source_and_a_later_poll_opens_nothing",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "no audio open, thread or bytes until enable, and disable lets the samples go",
+     "asserts": "close closes every source, joins their threads, and a poll after it opens nothing",
      "outcomes": [
       {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
+       "id": "media.13",
+       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_audio.py::test_nothing_is_read_until_something_asks_for_sound",
-       "file": "tests/test_media_audio.py",
+       "id": "tests/test_media_channels.py::test_close_closes_all",
+       "file": "tests/test_media_channels.py",
        "lines": [
-        371,
-        395
+        223,
+        235
        ]
       }
      ]
     },
     {
-     "name": "test_enable_before_open_decodes_at_open",
+     "name": "test_closing_with_a_hung_source_returns_within_its_budget",
      "how": "as-is",
-     "tier": "fast",
-     "asserts": "enable before open starts nothing and decoding starts once open is called",
+     "tier": "slow",
+     "asserts": "with a close that never returns, Channels.close returns False within 2 s having dropped every source",
      "outcomes": [
       {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
+       "id": "media.13",
+       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_audio.py::test_enable_before_open_decodes_at_open",
-       "file": "tests/test_media_audio.py",
+       "id": "tests/test_media_channels.py::test_close_with_a_hung_source_returns_within_two_seconds",
+       "file": "tests/test_media_channels.py",
        "lines": [
-        413,
-        421
+        104,
+        114
        ]
       }
      ]
     },
     {
-     "name": "test_enable_on_a_closed_source_starts_nothing",
+     "name": "test_the_exit_has_one_deadline",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "enable after close starts no thread while enable after disable still works",
+     "asserts": "after begin_exit left() is capped by the one deadline, reaches 0, and resets after end_exit",
+     "outcomes": [
+      {
+       "id": "media.13",
+       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_core.py::test_the_exit_shares_one_deadline",
+       "file": "tests/test_media_core.py",
+       "lines": [
+        189,
+        202
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_worker_holds_quit",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "pool, thumbnail and proxy workers are daemon threads",
+     "outcomes": [
+      {
+       "id": "media.13",
+       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+       "severity": 3
+      },
+      {
+       "id": "media.14",
+       "outcome": "Jobs that end run on a pool of three daemon workers, and thumbnails on a worker of their own with at most sixteen waiting (the oldest not started dropped), so scrolling a big library never puts a still a channel wants behind thumbnail work; a hot reload of the pool or proxy module keeps the workers and exit deadline already made.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_core.py::test_pool_workers_are_daemons",
+       "file": "tests/test_media_core.py",
+       "lines": [
+        178,
+        186
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_folder_watch_stops_promptly",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "stop returns within a second and the watch thread is gone",
+     "outcomes": [
+      {
+       "id": "media.13",
+       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_stop_joins_the_timer_promptly",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        171,
+        178
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_closing_the_mixer_aborts_the_stream_and_lets_the_sound_go",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "close aborts and closes the stream, clears the voices and ends the source soundtrack",
+     "outcomes": [
+      {
+       "id": "media.13",
+       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_mixer.py::test_close_aborts_and_closes_the_stream",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        570,
+        577
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mixer_close_holds_its_budget_whatever_hangs",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over an abort that hangs 3 s and an open stuck: close returns False within its budget, the mixer is closed, a late stream is aborted and nothing reopens",
+     "outcomes": [
+      {
+       "id": "media.13",
+       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+       "severity": 3
+      },
+      {
+       "id": "media.23",
+       "outcome": "The mixer opens one 48 kHz stereo output stream only when a channel first asks for sound, on a thread of its own so the frame never waits for CoreAudio, keeps it open playing silence until exit, and reopens it 5 s after it fails or stops under it while a channel still asks; `state`, `failed` and `line` say which on SYSTEM.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_mixer.py::test_close_holds_its_budget_with_an_abort_that_hangs",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        542,
+        555
+       ]
+      },
+      {
+       "id": "tests/test_media_mixer.py::test_close_returns_within_its_budget_with_an_open_stuck_and_never_leaves_it_playing",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        580,
+        596
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_closer_gets_what_the_mixer_left_of_the_budget",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the closer drain is given the exit budget minus what the mixer close used",
+     "outcomes": [
+      {
+       "id": "media.13",
+       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_mixer.py::test_the_closer_gets_what_the_mixer_left_of_the_budget",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        558,
+        567
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_exit_cancels_a_running_proxy_and_leaves_no_temp_file",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "cancel_all stops a running proxy fast, a queued one is not requeued, and no temp file is left",
+     "outcomes": [
+      {
+       "id": "media.13",
+       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+       "severity": 3
+      },
+      {
+       "id": "media.20",
+       "outcome": "A scrub proxy is an MJPEG .mov no larger than 1280\u00d7720 at the clip's frame rate, written to this Mac's cache (never the shared folder) under a temp name then renamed, keyed by name, size and mtime so a replaced clip gets a new one; one transcodes at a time, a clip already queued is not queued again, and cancel stops it and removes the temp file without waiting.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_video.py::test_cancel_all_stops_a_running_proxy",
+       "file": "tests/test_media_video.py",
+       "lines": [
+        223,
+        235
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_video_closes_its_picture_and_sound_threads",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "after close no video decode thread and no audio thread is alive, and a second close is harmless",
+     "outcomes": [
+      {
+       "id": "media.19",
+       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_video.py::test_close_joins_thread",
+       "file": "tests/test_media_video.py",
+       "lines": [
+        152,
+        157
+       ]
+      },
+      {
+       "id": "tests/test_media_audio.py::test_close_joins_the_audio_thread_too",
+       "file": "tests/test_media_audio.py",
+       "lines": [
+        666,
+        673
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_close_mid_decode_is_quick",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over a long picture decode and a sound window decode: close returns in under 0.2 s and the window is not published",
+     "outcomes": [
+      {
+       "id": "media.19",
+       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_video.py::test_close_during_long_decode_is_quick",
+       "file": "tests/test_media_video.py",
+       "lines": [
+        212,
+        220
+       ]
+      },
+      {
+       "id": "tests/test_media_audio.py::test_close_is_quick_mid_decode",
+       "file": "tests/test_media_audio.py",
+       "lines": [
+        676,
+        689
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_video_stuck_opening_never_jams_the_closer",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a video stuck in av.open closes in about a second so the closer reaches the next dropped source",
+     "outcomes": [
+      {
+       "id": "media.19",
+       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
+       "severity": 3
+      },
+      {
+       "id": "media.4",
+       "outcome": "Moving `media.<c>.slot` switches the channel to the bin entry at that index (rounded, clamped to 0..15) on the next poll: the new source is opened (a thread or a pool job, never a decode on the frame thread), its transport starts at `pos`, and the old source is handed to the closer thread, never closed on the frame thread.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_channels.py::test_a_video_stuck_opening_never_jams_the_closer",
+       "file": "tests/test_media_channels.py",
+       "lines": [
+        309,
+        338
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_abandoned_thread_never_resumes_beside_a_new_one",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "threads stuck in av.open when close gave up end when it returns and a reopened source runs one thread each",
+     "outcomes": [
+      {
+       "id": "media.19",
+       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_audio.py::test_an_abandoned_thread_never_resumes_beside_a_new_one",
+       "file": "tests/test_media_audio.py",
+       "lines": [
+        692,
+        722
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_abandoned_decode_publishes_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a decode finishing after close gave up on it writes no window back",
      "outcomes": [
       {
        "id": "media.19",
@@ -277,1058 +613,160 @@
      ],
      "sources": [
       {
-       "id": "tests/test_media_audio.py::test_enable_on_a_closed_source_starts_nothing",
+       "id": "tests/test_media_audio.py::test_an_abandoned_decode_publishes_nothing",
        "file": "tests/test_media_audio.py",
        "lines": [
-        398,
-        410
+        500,
+        520
        ]
       }
      ]
     },
     {
-     "name": "test_opening_the_soundtrack_never_blocks_the_caller",
+     "name": "test_opening_twice_starts_one_decode_thread",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "open, want and read return fast while av.open is held shut, and read gives silence",
+     "asserts": "a second open starts no second decode thread",
      "outcomes": [
       {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_opening_never_blocks_the_caller",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        720,
-        740
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_track_decodes_to_stereo_float32_at_48k_with_its_tones",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a wav-in-mov and an AAC mp4: the whole 3 s track is float32 stereo 48 kHz and FFT recovers 440 Hz left and 880 Hz right",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_the_track_is_decoded_whole_as_stereo_float32_at_48k",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        208,
-        219
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_a_sines_frequency_is_recovered_in_each_channel",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        222,
-        228
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_an_aac_track_in_an_mp4_decodes_the_same",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        231,
-        237
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_track_is_held_in_the_videos_time",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over pts starting at 2 s, audio starting 0.5 s after the video, and a pts gap: tones sit at their video time, the tail is kept, the gap is silence",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_a_file_whose_timeline_starts_late_is_held_from_its_first_sample",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        240,
-        251
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_a_track_that_starts_after_the_video_keeps_its_tail",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        277,
-        289
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_a_pts_gap_is_silence_and_the_rest_keeps_its_time",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        292,
-        309
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_video_without_sound_is_silence_and_says_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "no audio track reads status none, silence, the picture unaffected and nothing printed",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_a_file_without_audio_is_silence_with_no_note",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        340,
-        357
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_soundtrack_reads_the_original_not_the_proxy",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with a proxy in use the soundtrack path is the original and it decodes 440 Hz",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      },
-      {
-       "id": "media.20",
-       "outcome": "A scrub proxy is an MJPEG .mov no larger than 1280\u00d7720 at the clip's frame rate, written to this Mac's cache (never the shared folder) under a temp name then renamed, keyed by name, size and mtime so a replaced clip gets a new one; one transcodes at a time, a clip already queued is not queued again, and cancel stops it and removes the temp file without waiting.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_the_soundtrack_reads_the_original_not_the_proxy",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        817,
-        828
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_read_is_zeros_outside_what_is_held_and_fills_the_callers_buffer",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "read returns zeros before, after and straddling the track and for n <= 0, and read(at, n, out=buf) gives the same samples as without out; no .base identity check",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      },
-      {
-       "id": "media.24",
-       "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
+       "id": "media.19",
+       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
        "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_audio.py::test_read_is_zeros_outside_what_is_held_and_never_raises",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        312,
-        321
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_read_into_the_readers_own_buffer",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        324,
-        337
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_window_policy",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "audio_window is whole for a short clip, centred for a long one, pinned at head and tail, and handles an unknown length",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_the_window_policy",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        426,
-        437
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_what_is_held_is_bounded_whatever_the_clip_length",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized: a probed two-hour file holds one window within the byte bound and a 3 s clip of unknown length holds 3 s",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_a_two_hour_file_holds_one_window_not_the_film",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        440,
-        448
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_a_clip_of_unknown_length_holds_only_what_is_there",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        470,
-        489
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_window_follows_the_transport",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a long clip 4 s window moves with a far scrub, lets the head go and stays put while the transport is inside it",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_the_window_follows_the_transport",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        600,
-        619
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_track_is_fetching_outside_its_window_and_ready_inside",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a far scrub reads fetching with the old window held then ready when the new one lands; a whole track is ready at its end and fetching past it",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_status_is_fetching_while_the_transport_is_outside_the_window",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        506,
-        534
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_a_whole_track_at_its_end_is_ready",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        537,
-        543
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_far_scrub_abandons_the_window_being_decoded",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a scrub mid-decode drops the stale window and only the new one is published",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_a_far_scrub_abandons_the_window_being_decoded",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        636,
-        658
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_window_into_a_late_file_is_cut_in_transport_time",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a windowed decode of a late-pts file holds the right transport seconds and is silent outside",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_a_window_into_a_late_file_is_cut_in_transport_time",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        254,
-        274
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failed_or_empty_decode_keeps_what_is_held_and_retries_on_the_next_move",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a whole track failing, a whole track empty, a window failing and a window empty: the status says error/none/fetching, the old samples stay, and the next move retries and recovers",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_a_whole_track_that_fails_or_is_empty_retries_on_the_next_move",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        546,
-        574
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_a_window_that_fails_keeps_the_old_one_and_the_next_move_retries",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        661,
-        689
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_an_empty_window_is_not_held",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        692,
-        715
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/media/test_play_audio_toggle.py",
-   "topic": "The per-channel play-audio toggle and gain, and the voices they hand the mixer",
-   "tests": [
-    {
-     "name": "test_the_toggle_enables_on_the_flip_and_lets_go_after_thirty_frames",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "enable on the frame it turns on, disable only after OFF_FRAMES on the closer, enable again on return",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_the_toggle_enables_and_disables_exactly_on_a_flip",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        240,
-        259
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_toggle_flicked_every_frame_queues_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a toggle flipped every frame never disables or re-enables and queues no closer job",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_a_lane_flicking_the_toggle_queues_nothing",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        359,
-        371
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_flicks_during_a_running_disable_are_one_disable_and_no_enable",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "toggle flicks during a held disable collapse to one disable and no enable",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_on_and_off_again_while_a_disable_runs_is_one_disable_and_no_enable",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        338,
-        356
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_enable_never_lands_inside_a_disable",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an enable asked during a running disable runs on the closer after it, never overlapping",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_an_enable_never_lands_inside_a_disable",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        311,
-        335
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_enable_that_raises_is_tried_again_next_frame",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an enable that raises leaves heard unset, poll does not raise, and it is retried the next frame",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      },
-      {
-       "id": "media.5",
-       "outcome": "`Channels.poll` never raises for a source's sake: an opener or `open()` that raises gives a black source with `error: \u2026`, and a source that raises while stepped or frozen has its status set to the error while every other channel goes on.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_an_enable_that_raises_is_tried_again_next_frame",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        440,
-        460
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_slot_change_while_on_moves_the_sound_to_the_new_source",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the new track is enabled and is the voice; the old ends with its source close",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_a_slot_change_while_on_enables_the_new_and_disables_the_old",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        262,
-        277
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_gain_zero_gives_the_mixer_no_voice",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "gain 0 or NaN hands no voice to the mixer",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_gain_zero_reads_nothing",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        227,
-        235
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_still_and_a_live_feed_have_no_sound_and_open_no_stream",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with the toggle on a still and an ndi feed give no voices and open no stream",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      },
-      {
-       "id": "media.23",
-       "outcome": "The mixer opens one 48 kHz stereo output stream only when a channel first asks for sound, on a thread of its own so the frame never waits for CoreAudio, keeps it open playing silence until exit, and reopens it 5 s after it fails or stops under it while a channel still asks; `state`, `failed` and `line` say which on SYSTEM.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_a_still_and_a_live_feed_add_nothing_and_open_no_stream",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        394,
-        400
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_heard_channels_voice_carries_its_transport",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a channel with play audio hands the mixer a voice carrying its transport, speed and wrap, a hold included",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_varispeed.py::test_through_the_channels_a_voice_is_its_transport_a_hold_included",
-       "file": "tests/test_media_varispeed.py",
-       "lines": [
-        726,
-        737
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_real_clip_is_heard_through_the_channel_at_its_gain",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a synthesized clip enabled by the toggle comes out of the mixer as 440 and 880 Hz at the gain, and off lets the samples go",
-     "outcomes": [
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      },
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      },
-      {
-       "id": "media.25",
-       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_a_real_clip_through_the_channel_and_the_mixer",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        759,
-        801
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_audio_and_gain_params_load_and_drive_each_channel",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "per channel the audio and gain params persist and write play_audio and gain, a save lacking them loads with no note at off and unity; no taper or dB string checks",
-     "outcomes": [
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_loadable.py::test_the_sound_params_per_channel",
-       "file": "tests/test_media_loadable.py",
-       "lines": [
-        76,
-        94
-       ]
-      },
-      {
-       "id": "tests/test_media_loadable.py::test_a_loadable_without_the_sound_params_loads_them_at_their_defaults",
-       "file": "tests/test_media_loadable.py",
-       "lines": [
-        97,
-        114
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/media/test_mixer_stream.py",
-   "topic": "The one output stream: opened late, off the frame thread, kept, and reopened when it fails",
-   "tests": [
-    {
-     "name": "test_the_stream_opens_when_a_channel_first_asks_for_sound_and_stays_open",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "no stream until play_audio, then one open that stays through off and on, also when the toggle comes on at rate 0 or gain 0",
-     "outcomes": [
-      {
-       "id": "media.23",
-       "outcome": "The mixer opens one 48 kHz stereo output stream only when a channel first asks for sound, on a thread of its own so the frame never waits for CoreAudio, keeps it open playing silence until exit, and reopens it 5 s after it fails or stops under it while a channel still asks; `state`, `failed` and `line` say which on SYSTEM.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_the_stream_opens_on_the_first_toggle_and_not_before",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        540,
-        553
-       ]
-      },
-      {
-       "id": "tests/test_media_mixer.py::test_sound_on_during_a_hold_opens_the_stream",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        598,
-        608
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_opening_the_stream_never_holds_the_frame_thread",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with the open gated two polls take under 0.2 s and the state is opening",
-     "outcomes": [
-      {
-       "id": "media.23",
-       "outcome": "The mixer opens one 48 kHz stereo output stream only when a channel first asks for sound, on a thread of its own so the frame never waits for CoreAudio, keeps it open playing silence until exit, and reopens it 5 s after it fails or stops under it while a channel still asks; `state`, `failed` and `line` say which on SYSTEM.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_the_open_never_holds_the_frame_thread",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        556,
-        565
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failed_open_is_said_and_retried_after_the_wait_from_the_failure",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a failed open sets the error state, is not retried every frame, and is retried RETRY_S after it failed, not after it began",
-     "outcomes": [
-      {
-       "id": "media.23",
-       "outcome": "The mixer opens one 48 kHz stereo output stream only when a channel first asks for sound, on a thread of its own so the frame never waits for CoreAudio, keeps it open playing silence until exit, and reopens it 5 s after it fails or stops under it while a channel still asks; `state`, `failed` and `line` say which on SYSTEM.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_a_failed_open_is_said_and_tried_again_later",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        568,
-        579
-       ]
-      },
-      {
-       "id": "tests/test_media_mixer.py::test_the_retry_counts_from_when_the_open_failed",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        582,
-        595
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_stream_that_stops_or_cannot_say_is_reopened",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over active turning false and active raising: the stream is closed, flagged failed with no raise from poll, and reopened after RETRY_S",
-     "outcomes": [
-      {
-       "id": "media.23",
-       "outcome": "The mixer opens one 48 kHz stereo output stream only when a channel first asks for sound, on a thread of its own so the frame never waits for CoreAudio, keeps it open playing silence until exit, and reopens it 5 s after it fails or stops under it while a channel still asks; `state`, `failed` and `line` say which on SYSTEM.",
-       "severity": 2
-      },
-      {
-       "id": "media.5",
-       "outcome": "`Channels.poll` never raises for a source's sake: an opener or `open()` that raises gives a black source with `error: \u2026`, and a source that raises while stepped or frozen has its status set to the error while every other channel goes on.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_a_stream_that_stops_under_us_is_opened_again",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        611,
-        630
-       ]
-      },
-      {
-       "id": "tests/test_media_mixer.py::test_a_stream_whose_active_raises_is_a_stopped_one",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        633,
-        656
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/media/test_mixer_callback.py",
-   "topic": "The audio callback never blocks, never raises, sums and clips, and feeds the analyzer",
-   "tests": [
-    {
-     "name": "test_the_callback_sums_each_heard_channel_at_its_gain",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "two heard channels sum at their gains, an off one is never read, reads start at each playhead and advance a block",
-     "outcomes": [
-      {
-       "id": "media.24",
-       "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
-       "severity": 3
-      },
-      {
-       "id": "media.22",
-       "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_the_callback_sums_each_heard_channel_read_at_its_playhead_times_its_gain",
-       "file": "tests/test_media_mixer.py",
+       "id": "tests/test_media_video.py::test_open_is_idempotent",
+       "file": "tests/test_media_video.py",
        "lines": [
         160,
-        176
+        163
        ]
       }
      ]
-    },
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_stills.py",
+   "topic": "Stills decoded once on the pool",
+   "tests": [
     {
-     "name": "test_the_sum_is_clipped_at_the_ceiling",
+     "name": "test_a_still_is_fetching_then_ready_after_one_pool_decode",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "0.8 and 0.7 voices sum to CEILING, not above",
+     "asserts": "open returns at once with fetching and the still is ready with its frame after the pool decode",
      "outcomes": [
       {
-       "id": "media.24",
-       "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_the_sum_is_clipped_at_one",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        179,
-        185
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_no_voice_is_silence",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with no voice the callback overwrites the garbage buffer with zeros",
-     "outcomes": [
-      {
-       "id": "media.24",
-       "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_no_voice_is_silence",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        188,
-        195
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_voice_whose_read_raises_is_silence_counted_once",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "one voice whose read raises is silenced and counted once in errors while the other voice still sounds",
-     "outcomes": [
-      {
-       "id": "media.24",
-       "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_a_read_that_raises_is_contained",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        484,
-        491
-       ]
-      },
-      {
-       "id": "tests/test_media_varispeed.py::test_a_voice_that_cannot_be_read_is_let_go_and_keeps_counting_no_more",
-       "file": "tests/test_media_varispeed.py",
-       "lines": [
-        620,
-        632
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_read_error_is_counted_but_only_a_failed_stream_warns",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "read errors show in the status line count without a warning, while a failed stream warns",
-     "outcomes": [
-      {
-       "id": "media.24",
-       "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
-       "severity": 3
-      },
-      {
-       "id": "media.23",
-       "outcome": "The mixer opens one 48 kHz stereo output stream only when a channel first asks for sound, on a thread of its own so the frame never waits for CoreAudio, keeps it open playing silence until exit, and reopens it 5 s after it fails or stops under it while a channel still asks; `state`, `failed` and `line` say which on SYSTEM.",
+       "id": "media.17",
+       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_mixer.py::test_a_read_error_is_counted_but_never_warns",
-       "file": "tests/test_media_mixer.py",
+       "id": "tests/test_media_core.py::test_still_decodes_on_the_pool",
+       "file": "tests/test_media_core.py",
        "lines": [
-        522,
-        535
+        82,
+        97
        ]
       }
      ]
     },
     {
-     "name": "test_a_wrong_shape_or_a_broken_voice_list_is_a_silent_block",
+     "name": "test_a_huge_still_is_capped",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a short read and a malformed voice list give a silent block and no raise",
+     "asserts": "a 4000x3000 PNG is delivered at 1440x1080",
      "outcomes": [
       {
-       "id": "media.24",
-       "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_a_wrong_shape_and_a_broken_voice_list_are_silence_not_a_raise",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        494,
-        508
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_extreme_rate_or_a_tiny_loop_never_reads_past_the_block",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over an absurd velocity and a 50 ms loop at rate 4: reads stay in range and the callback counts no error",
-     "outcomes": [
-      {
-       "id": "media.24",
-       "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
-       "severity": 3
-      },
-      {
-       "id": "media.26",
-       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "id": "media.17",
+       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_varispeed.py::test_a_rate_past_what_a_block_may_read_is_clamped",
-       "file": "tests/test_media_varispeed.py",
+       "id": "tests/test_media_core.py::test_huge_still_is_capped",
+       "file": "tests/test_media_core.py",
        "lines": [
-        179,
-        186
-       ]
-      },
-      {
-       "id": "tests/test_media_varispeed.py::test_a_loop_shorter_than_a_fast_block_goes_round_more_than_once",
-       "file": "tests/test_media_varispeed.py",
-       "lines": [
-        446,
-        452
+        106,
+        113
        ]
       }
      ]
     },
     {
-     "name": "test_the_callback_allocates_nothing_once_warm",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "with a real Soundtrack tracemalloc peaks stay under two samples a block per callback, also after a block of another size; no private-buffer identity checks",
-     "outcomes": [
-      {
-       "id": "media.24",
-       "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_varispeed.py::test_the_callback_allocates_nothing_once_warm",
-       "file": "tests/test_media_varispeed.py",
-       "lines": [
-        671,
-        697
-       ]
-      },
-      {
-       "id": "tests/test_media_varispeed.py::test_a_block_of_another_size_is_warmed_once",
-       "file": "tests/test_media_varispeed.py",
-       "lines": [
-        189,
-        196
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_mix_lands_in_the_analyzers_ring_as_heard",
+     "name": "test_a_heic_still_opens",
      "how": "as-is",
-     "tier": "fast",
-     "asserts": "the ring gets the mono block as output after gains and clip, and zeros on a hold",
+     "tier": "slow",
+     "asserts": "a HEIC file decodes to a ready RGBA frame of its size",
      "outcomes": [
       {
-       "id": "media.27",
-       "outcome": "With the analyzer listening (`listen(ring)`), each callback pushes the block it just wrote, after gains and clip, into the ring as mono (mean of L and R), and zeros when no voice plays; `listen(None)` stops it, and listening opens no stream.",
+       "id": "media.17",
+       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_varispeed.py::test_the_mix_still_lands_in_the_analyzers_ring_as_it_is_heard",
-       "file": "tests/test_media_varispeed.py",
+       "id": "tests/test_media_core.py::test_heic_opens",
+       "file": "tests/test_media_core.py",
        "lines": [
-        700,
-        723
+        116,
+        124
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_still_that_will_not_decode_is_an_error",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a corrupt image gives an error status and no frame without raising",
+     "outcomes": [
+      {
+       "id": "media.17",
+       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_core.py::test_bad_file_is_an_error",
+       "file": "tests/test_media_core.py",
+       "lines": [
+        127,
+        135
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_render_never_waits_for_a_still",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "twenty frames draw within the 0.3 s decode with black under the scene, then the still shows when it lands",
+     "outcomes": [
+      {
+       "id": "media.17",
+       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
+       "severity": 2
+      },
+      {
+       "id": "media.4",
+       "outcome": "Moving `media.<c>.slot` switches the channel to the bin entry at that index (rounded, clamped to 0..15) on the next poll: the new source is opened (a thread or a pool job, never a decode on the frame thread), its transport starts at `pos`, and the old source is handed to the closer thread, never closed on the frame thread.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_render_thread_never_waits",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        543,
+        562
        ]
       }
      ]

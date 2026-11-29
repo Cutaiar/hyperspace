@@ -1,0 +1,684 @@
+{
+ "batch": "panel-8",
+ "area": "panel",
+ "files": [
+  {
+   "path": "tests/panel/test_node_mode_on_graph.py",
+   "topic": "node mode's rows drawn on GRAPH as their own cables",
+   "tests": [
+    {
+     "name": "test_one_node_mode_cable_per_row_on_the_pointed_nodes_ports",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "one cable per row on the pointed node's base pins from the desk or pad, none when nothing points, none duplicated as a route, a pin made for a param with none, and a drag onto it refused",
+     "outcomes": [
+      {
+       "id": "panel.8",
+       "outcome": "A GRAPH edit that cannot be made is refused in words and changes nothing: a mod cable from a desk or key, a route onto a meta or non-modulatable param, a base cable from a continuous source, a drag from the apc40 (SHIFT) node, a macro onto mod, a modifier reading itself, a lane binding deleted, a meta controller's row deleted; a cable onto a taken param asks Replace / Keep and Replace is the table's replace_owner.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_cable_for_every_row_that_acts_and_none_when_nothing_points",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        47,
+        60
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_cable_for_every_row_landing_as_a_route_does",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        803,
+        811
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_node_whose_params_sit_elsewhere_gets_its_cables_on_itself",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        208,
+        230
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_param_with_no_port_of_its_own_gets_one",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        63,
+        73
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_node_mode_cable_is_its_own_kind_and_dormant_away",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "kind NODE_MODE, live here; dormant and off when the desk or pad is on the other deck until enter brings it; node_row_away follows the pointer; no label text or palette pinned",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_nodemode.py::test_a_node_mode_cable_is_its_own_kind_drawn_and_labelled",
+       "file": "tests/test_nodemode.py",
+       "lines": [
+        191,
+        196
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_cable_on_the_other_deck_is_faint_and_says_so",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        89,
+        100
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_the_cable_is_dormant_with_the_pad_on_the_other_deck",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        829,
+        832
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_the_desks_colour_is_the_cables_and_faint_when_the_desk_is_elsewhere",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        233,
+        245
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_node_mode_cable_reads_its_params_value",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the cable's live value is the param's effective norm, following a stick push, None and dormant when the pad is lost",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_cable_reads_its_param_and_stays_lit_with_no_lane",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        103,
+        112
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_pads_wire_follows_its_stick_and_sleeps_with_it",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        1083,
+        1094
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_held_or_shadowed_route_is_drawn_off_and_comes_back",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a held route is off with the holds label and normal after leave, a loop-cut or disabled route promised nothing, a saved row under a filled control faint",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_route_at_rest_says_so_and_comes_back",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        169,
+        188
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_route_a_loop_will_cut_is_promised_nothing",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        460,
+        481
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_switched_off_route_is_promised_nothing",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        449,
+        457
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_saved_row_under_a_filled_control_is_drawn_faint_and_says_so",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        115,
+        126
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_folded_group_gives_node_mode_cables_boundary_pins",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a folded group records ends and an in-pin per node-mode cable",
+     "outcomes": [
+      {
+       "id": "panel.11",
+       "outcome": "The graph on the canvas is the whole graph: every node and cable of the patch's section is drawn (an unreached node faint, never hidden), nothing is attached by itself, and the only cables not shown are a saved group's internals until its +, and preset only's hiding of what is neither in the section nor cabled to it (the channels and outputs always drawn); a node added from the picker stays drawn until cabled, a reveal that is never saved.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_folded_group_gives_each_node_mode_cable_its_boundary_pin",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        263,
+        273
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_selected_node_mode_cable_or_bundle_offers_leave",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "selecting either says node mode and its leave chip ends node mode",
+     "outcomes": [
+      {
+       "id": "panel.20",
+       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_selected_bundle_says_leave_and_offers_it",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        597,
+        610
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_a_selected_cable_says_node_mode_in_words_and_offers_leave",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        622,
+        633
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_pane_counts_this_desks_resting_routes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the resting count covers this desk's held routes only",
+     "outcomes": [
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_the_pane_counts_this_desks_routes_that_come_back",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        425,
+        441
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_on_screen_desk_shows_the_node_row",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "pointed, K1 lights as the node row with its param's label and is not mappable",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_the_on_screen_desk_shows_the_row_and_rebuilds_on_a_change",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        295,
+        304
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_sequencer_page.py",
+   "topic": "the APC40 sequencer page and the on-screen SEQ grid",
+   "tests": [
+    {
+     "name": "test_send_a_enters_only_with_the_sequencer_and_follows_the_desk",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "SEND A does nothing with no sequencer, else shows the page with steps green and lane 1 selected, a second press leaves, and the page goes with the desk across decks",
+     "outcomes": [
+      {
+       "id": "panel.40",
+       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_seq_page.py::test_send_a_does_nothing_until_the_sequencer_is_there",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        45,
+        47
+       ]
+      },
+      {
+       "id": "tests/test_meta_controller.py::test_the_sequencer_page_goes_with_the_desk",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        221,
+        237
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_seq_page.py::test_send_a_enters_and_the_grid_redraws_from_the_steps"
+     ]
+    },
+    {
+     "name": "test_a_pad_toggles_its_step_and_clip_stop_sets_the_length",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a pad toggles its step and loads no slot, a load leaves the page up, clip stop k sets the length with columns past it inert, and neither track 8's stop nor a held bank pad saves",
+     "outcomes": [
+      {
+       "id": "panel.40",
+       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_seq_page.py::test_clip_stop_sets_the_length_and_clip_stop_8_does_not_save",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        50,
+        64
+       ]
+      },
+      {
+       "id": "tests/test_seq_page.py::test_a_bank_pad_held_across_send_a_never_saves",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        138,
+        149
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_seq_page.py::test_a_pad_toggles_a_step_and_loads_no_loadable"
+     ]
+    },
+    {
+     "name": "test_a_scene_selects_then_mutes_and_leaves_render_toggles",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "scene 1 selects then mutes, view.points untouched until the page is left, and SHIFT moves the knobs not the grid",
+     "outcomes": [
+      {
+       "id": "panel.40",
+       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_seq_page.py::test_scene_1_selects_then_mutes_and_leaves_the_render_toggles",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        67,
+        83
+       ]
+      },
+      {
+       "id": "tests/test_seq_page.py::test_the_render_toggle_comes_back_on_leaving",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        127,
+        135
+       ]
+      },
+      {
+       "id": "tests/test_seq_page.py::test_shift_inside_the_page_moves_the_knobs_not_the_grid",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        152,
+        164
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_lights_follow_one_rule_and_send_only_the_diff",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "green on, red muted, yellow under the playhead on the desk and the SEQ grid alike; only changed notes are sent and a power cycle resends",
+     "outcomes": [
+      {
+       "id": "panel.40",
+       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_seq_page.py::test_an_advancing_playhead_sends_only_the_diff",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        86,
+        107
+       ]
+      },
+      {
+       "id": "tests/test_seq_page.py::test_a_power_cycle_with_the_page_up_resends_the_page",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        181,
+        187
+       ]
+      },
+      {
+       "id": "tests/test_ui_seq.py::test_the_cells_use_the_apc_palette",
+       "file": "tests/test_ui_seq.py",
+       "lines": [
+        335,
+        340
+       ]
+      },
+      {
+       "id": "tests/test_ui_seq.py::test_the_playhead_column_follows_the_sequencer",
+       "file": "tests/test_ui_seq.py",
+       "lines": [
+        241,
+        262
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_learn_never_takes_a_page_control_and_leaving_restores_all",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "no page row reaches Learn, the table or the file, and leaving restores every light, SAVE and bank load",
+     "outcomes": [
+      {
+       "id": "panel.40",
+       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_seq_page.py::test_learn_never_takes_a_page_control",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        167,
+        178
+       ]
+      },
+      {
+       "id": "tests/test_seq_page.py::test_leaving_restores_the_bank_the_toggles_and_save",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        110,
+        124
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_on_screen_grid_writes_steps_as_ordinary_params",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a real click toggles a cell as one undo step, a column past the length takes none, a step number sets the length",
+     "outcomes": [
+      {
+       "id": "panel.40",
+       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_seq.py::test_a_click_toggles_a_step_and_is_undoable",
+       "file": "tests/test_ui_seq.py",
+       "lines": [
+        169,
+        179
+       ]
+      },
+      {
+       "id": "tests/test_ui_seq.py::test_a_mouse_click_on_a_cell_toggles_it",
+       "file": "tests/test_ui_seq.py",
+       "lines": [
+        207,
+        224
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_on_screen_desk_shows_the_page",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the desk diagram shows the page's rows and header while up and the layer after",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      },
+      {
+       "id": "panel.40",
+       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_seq_page.py::test_the_on_screen_desk_shows_the_page",
+       "file": "tests/test_seq_page.py",
+       "lines": [
+        210,
+        230
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_sinks_and_sources.py",
+   "topic": "Learn sink, FACES + source, ROUTING add",
+   "tests": [
+    {
+     "name": "test_the_faces_source_chip_adds_a_push_through_the_table",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "an undriven input's + source adds a push through add_route to the convention source and stays; a routed input shows its driver chip opening ROUTING; a global-layer row shows a chip and offers nothing",
+     "outcomes": [
+      {
+       "id": "panel.41",
+       "outcome": "Learn sink sends a param out on a sink port at once as a session row in bindings.json, with no question, no undo step and no patch dirt; the FACES section's + source adds a push into the loaded patch through the table's add_route, as ROUTING does.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_patterns.py::test_an_undriven_input_offers_the_conventions_source_and_stays_here",
+       "file": "tests/test_ui_patterns.py",
+       "lines": [
+        179,
+        194
+       ]
+      },
+      {
+       "id": "tests/test_ui_patterns.py::test_a_routed_input_shows_its_source_and_a_click_opens_routing",
+       "file": "tests/test_ui_patterns.py",
+       "lines": [
+        139,
+        152
+       ]
+      },
+      {
+       "id": "tests/test_ui_patterns.py::test_a_meta_control_on_an_input_is_named_and_nothing_is_offered",
+       "file": "tests/test_ui_patterns.py",
+       "lines": [
+        167,
+        176
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_routing_add_lands_a_lane_push_and_delete_removes_only_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "add_route lands a lane push with the default feel on the selected lane and remove deletes only it",
+     "outcomes": [
+      {
+       "id": "panel.41",
+       "outcome": "Learn sink sends a param out on a sink port at once as a session row in bindings.json, with no question, no undo step and no patch dirt; the FACES section's + source adds a push into the loaded patch through the table's add_route, as ROUTING does.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_routing.py::test_routing_add_and_delete",
+       "file": "tests/test_ui_routing.py",
+       "lines": [
+        90,
+        105
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_learn_sink_writes_a_session_row_with_no_question_undo_or_dirt",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "Learn sink on a param writes a session row in bindings.json at once, asks nothing, pushes no undo step and leaves the dot dark",
+     "outcomes": [
+      {
+       "id": "panel.41",
+       "outcome": "Learn sink sends a param out on a sink port at once as a session row in bindings.json, with no question, no undo step and no patch dirt; the FACES section's + source adds a push into the loaded patch through the table's add_route, as ROUTING does.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_import_walls.py",
+   "topic": "what the panel may import and call",
+   "tests": [
+    {
+     "name": "test_graphview_imports_no_imgui",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "graphview.py has no import naming imgui",
+     "outcomes": [
+      {
+       "id": "panel.2",
+       "outcome": "Nothing in the panel calls Param.modulate or writes an offset; graphview imports no imgui; only app, hands/panel.py and the ui* modules import ui*; ui_diagram is a leaf so every ui module imports alone; dkit's dev/ workbench is never imported by the app.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graphview.py::test_graphview_imports_no_imgui",
+       "file": "tests/test_graphview.py",
+       "lines": [
+        163,
+        167
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_panel_never_modulates_and_only_ui_modules_import_ui",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "no panel module calls Param.modulate or writes an offset; only app, hands/panel.py and ui* import ui*; ui_diagram and groupwords import nothing of the package; dkit/dev is never imported",
+     "outcomes": [
+      {
+       "id": "panel.2",
+       "outcome": "Nothing in the panel calls Param.modulate or writes an offset; graphview imports no imgui; only app, hands/panel.py and the ui* modules import ui*; ui_diagram is a leaf so every ui module imports alone; dkit's dev/ workbench is never imported by the app.",
+       "severity": 1
+      },
+      {
+       "id": "panel.42",
+       "outcome": "The panel calls the band group the analyzer in every word it shows (word, title, part), any other group by its key, and never raises on a value a hand-edited file left there; the saved group keys and band.* ids are unchanged; groupwords imports nothing from the package.",
+       "severity": 1
+      }
+     ],
+     "sources": []
+    }
+   ]
+  }
+ ]
+}

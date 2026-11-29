@@ -1,0 +1,530 @@
+{
+ "batch": "learn-3",
+ "area": "learn",
+ "files": [
+  {
+   "path": "tests/learn/test_pairs.py",
+   "topic": "pair learns: two presses on one pad, the keep both / take over question, and which undo stack it lands on",
+   "tests": [
+    {
+     "name": "test_a_pair_is_two_controls_of_one_pad",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the first press waits, a press on another pad is refused and keeps waiting, the second press on the same pad makes the pair",
+     "outcomes": [
+      {
+       "id": "learn.16",
+       "outcome": "A learn armed for a pair takes two presses on one pad: the first is the + pole and waits, the second (another control of the same pad) is the - pole; a press on another pad is refused and keeps waiting. A pair lands as a meta step row at one detent written to bindings.json on the meta undo stack (relearning the same pair on the same param replaces itself); a spring pair onto a continuous non-integer target lands as a route; a toggle or trigger target is refused and the learn is over.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_pair_is_two_controls_of_one_pad",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        366,
+        373
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pair_learn_on_a_toggle_is_refused_and_ends",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a pair learn on a toggle is refused and ends with no pair row",
+     "outcomes": [
+      {
+       "id": "learn.16",
+       "outcome": "A learn armed for a pair takes two presses on one pad: the first is the + pole and waits, the second (another control of the same pad) is the - pole; a press on another pad is refused and keeps waiting. A pair lands as a meta step row at one detent written to bindings.json on the meta undo stack (relearning the same pair on the same param replaces itself); a spring pair onto a continuous non-integer target lands as a route; a toggle or trigger target is refused and the learn is over.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_toggle_has_no_two_directions",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        376,
+        381
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pair_that_conflicts_with_nothing_lands_without_asking",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over rows on other poles, another pad, switched off, the same pair on the same param, and the same pair's step row on another param: no question, the pair lands, one pair row per param and the others stand",
+     "outcomes": [
+      {
+       "id": "learn.17",
+       "outcome": "A row a person makes on a pair lane while either pole (or another pair sharing a pole, on the same device, switched on) already has a row lands nothing and holds a question; keep both lands it with both acting, take over lands it then removes the pole rows read at the answer (a pair step row split so its other pole keeps moving), cancel lands nothing. The same pair on another param, a performer on the row's own target, and the row being re-pointed do not ask.",
+       "severity": 2
+      },
+      {
+       "id": "learn.16",
+       "outcome": "A learn armed for a pair takes two presses on one pad: the first is the + pole and waits, the second (another control of the same pad) is the - pole; a press on another pad is refused and keeps waiting. A pair lands as a meta step row at one detent written to bindings.json on the meta undo stack (relearning the same pair on the same param replaces itself); a spring pair onto a continuous non-integer target lands as a route; a toggle or trigger target is refused and the learn is over.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_row_the_pair_does_not_conflict_with_does_not_ask",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        162,
+        168
+       ]
+      },
+      {
+       "id": "tests/test_pair_consent.py::test_the_same_pair_on_the_same_param_again_does_not_ask",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        171,
+        175
+       ]
+      },
+      {
+       "id": "tests/test_pair_consent.py::test_a_step_row_on_the_same_pair_elsewhere_stands",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        234,
+        238
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_learn_that_moves_its_lane_does_not_count_its_own_route",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the pair's own route on another param is moved by the learn and is not a conflict",
+     "outcomes": [
+      {
+       "id": "learn.17",
+       "outcome": "A row a person makes on a pair lane while either pole (or another pair sharing a pole, on the same device, switched on) already has a row lands nothing and holds a question; keep both lands it with both acting, take over lands it then removes the pole rows read at the answer (a pair step row split so its other pole keeps moving), cancel lands nothing. The same pair on another param, a performer on the row's own target, and the row being re-pointed do not ask.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_learn_that_moves_its_lane_does_not_count_its_own_route",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        189,
+        195
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_another_decks_route_on_a_pole_is_neither_read_nor_touched",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "another deck's route on a pole is not read or touched by this deck's pair learn",
+     "outcomes": [
+      {
+       "id": "learn.17",
+       "outcome": "A row a person makes on a pair lane while either pole (or another pair sharing a pole, on the same device, switched on) already has a row lands nothing and holds a question; keep both lands it with both acting, take over lands it then removes the pole rows read at the answer (a pair step row split so its other pole keeps moving), cancel lands nothing. The same pair on another param, a performer on the row's own target, and the row being re-pointed do not ask.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_meta_answer_leaves_the_other_decks_patch_alone",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        560,
+        571
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_take_over_lands_the_pair_and_the_poles_rows_go",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "for each road, take over lands the pair, removes the pole rows and drops them from bindings.json",
+     "outcomes": [
+      {
+       "id": "learn.17",
+       "outcome": "A row a person makes on a pair lane while either pole (or another pair sharing a pole, on the same device, switched on) already has a row lands nothing and holds a question; keep both lands it with both acting, take over lands it then removes the pole rows read at the answer (a pair step row split so its other pole keeps moving), cancel lands nothing. The same pair on another param, a performer on the row's own target, and the row being re-pointed do not ask.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_take_over_lands_it_and_the_poles_rows_go",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        123,
+        131
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_after_keep_both_a_press_moves_both_and_after_take_over_only_the_pair",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over the two answers: one D-pad press then moves both the new target and the old param (keep both) or only the pair's param (take over)",
+     "outcomes": [
+      {
+       "id": "learn.17",
+       "outcome": "A row a person makes on a pair lane while either pole (or another pair sharing a pole, on the same device, switched on) already has a row lands nothing and holds a question; keep both lands it with both acting, take over lands it then removes the pole rows read at the answer (a pair step row split so its other pole keeps moving), cancel lands nothing. The same pair on another param, a performer on the row's own target, and the row being re-pointed do not ask.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_keep_both_acts_on_both_a_press_moves_each",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        142,
+        149
+       ]
+      },
+      {
+       "id": "tests/test_pair_consent.py::test_take_over_moves_only_the_pair",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        152,
+        159
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_take_over_of_a_pair_sharing_a_pole_splits_it_keeping_sign_gate_and_scale",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "another pair sharing a pole asks, and take over splits it so the other pole keeps a step with the opposite sign, the row's gate and scale, saved to the file",
+     "outcomes": [
+      {
+       "id": "learn.17",
+       "outcome": "A row a person makes on a pair lane while either pole (or another pair sharing a pole, on the same device, switched on) already has a row lands nothing and holds a question; keep both lands it with both acting, take over lands it then removes the pole rows read at the answer (a pair step row split so its other pole keeps moving), cancel lands nothing. The same pair on another param, a performer on the row's own target, and the row being re-pointed do not ask.",
+       "severity": 2
+      },
+      {
+       "id": "learn.15",
+       "outcome": "A pad button or D-pad learn lands a meta row in bindings.json, written at once, with no undo step and no patch dirt: fire for a trigger, step of one detent for a continuous param (down for hat S / W, up otherwise), momentary for a held-only param, toggle otherwise. It replaces every row on that button and leaves the param's other controls; a pair's step row on that button splits, the other pole keeping its row.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_another_pairs_row_on_a_pole_asks_and_takes_over_splits_it",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        178,
+        186
+       ]
+      },
+      {
+       "id": "tests/test_pair_consent.py::test_a_split_keeps_the_rows_gate",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        284,
+        292
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_row_refused_at_the_answer_lands_nothing_and_leaves_the_poles",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "when the landing raises at the answer, settle_pair says nothing landed and the pole rows stay",
+     "outcomes": [
+      {
+       "id": "learn.18",
+       "outcome": "Answering a pair question pushes one step on each stack it changes and only those (the deck's for a patch row or a taken route, the meta controller's for a meta row, the meta push last), writes bindings.json once when a meta row changed, and the words say which stack to undo on. A question whose routes were replaced by a load or undo, or whose poles are now empty, lands nothing and says it was withdrawn; a row the table refuses lands nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_row_refused_at_the_answer_leaves_the_poles_alone",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        208,
+        215
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_refused_answer_leaves_every_stack_and_latch_as_it_was",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a row the table refuses at the answer pushes nothing and moves no focus or latch on any stack",
+     "outcomes": [
+      {
+       "id": "learn.18",
+       "outcome": "Answering a pair question pushes one step on each stack it changes and only those (the deck's for a patch row or a taken route, the meta controller's for a meta row, the meta push last), writes bindings.json once when a meta row changed, and the words say which stack to undo on. A question whose routes were replaced by a load or undo, or whose poles are now empty, lands nothing and says it was withdrawn; a row the table refuses lands nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_refused_landing_leaves_every_stack_and_latch_as_it_was",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        615,
+        633
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_cancelled_pair_question_is_no_undo_step",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "cancelling a pair question leaves both undo stacks at their depth",
+     "outcomes": [
+      {
+       "id": "learn.18",
+       "outcome": "Answering a pair question pushes one step on each stack it changes and only those (the deck's for a patch row or a taken route, the meta controller's for a meta row, the meta push last), writes bindings.json once when a meta row changed, and the words say which stack to undo on. A question whose routes were replaced by a load or undo, or whose poles are now empty, lands nothing and says it was withdrawn; a row the table refuses lands nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_cancel_is_no_step",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        514,
+        520
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_step_row_take_over_writes_bindings_json_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a take over of a step row calls the meta table write exactly once",
+     "outcomes": [
+      {
+       "id": "learn.18",
+       "outcome": "Answering a pair question pushes one step on each stack it changes and only those (the deck's for a patch row or a taken route, the meta controller's for a meta row, the meta push last), writes bindings.json once when a meta row changed, and the words say which stack to undo on. A question whose routes were replaced by a load or undo, or whose poles are now empty, lands nothing and says it was withdrawn; a row the table refuses lands nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_step_rows_take_over_writes_the_file_once",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        295,
+        305
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_step_rows_words_say_which_stack_to_undo_on",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over keep both, take over and a landing with no question: the words name the meta undo stack",
+     "outcomes": [
+      {
+       "id": "learn.18",
+       "outcome": "Answering a pair question pushes one step on each stack it changes and only those (the deck's for a patch row or a taken route, the meta controller's for a meta row, the meta push last), writes bindings.json once when a meta row changed, and the words say which stack to undo on. A question whose routes were replaced by a load or undo, or whose poles are now empty, lands nothing and says it was withdrawn; a row the table refuses lands nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_step_rows_words_say_which_stack",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        308,
+        311
+       ]
+      },
+      {
+       "id": "tests/test_pair_consent.py::test_a_step_row_with_no_question_says_which_stack_too",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        318,
+        320
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_taking_a_meta_pole_is_one_step_on_the_meta_stack",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "take over of a meta pole adds one meta-stack step, and undo brings back the hat rows and removes the pair",
+     "outcomes": [
+      {
+       "id": "learn.18",
+       "outcome": "Answering a pair question pushes one step on each stack it changes and only those (the deck's for a patch row or a taken route, the meta controller's for a meta row, the meta push last), writes bindings.json once when a meta row changed, and the words say which stack to undo on. A question whose routes were replaced by a load or undo, or whose poles are now empty, lands nothing and says it was withdrawn; a row the table refuses lands nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_step_row_on_a_meta_pole_is_one_step_on_the_meta_stack",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        523,
+        535
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_taking_a_patch_route_pushes_a_step_on_each_stack",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a take over that removes a patch route pushes one step on each stack and undoing the deck brings the route back",
+     "outcomes": [
+      {
+       "id": "learn.18",
+       "outcome": "Answering a pair question pushes one step on each stack it changes and only those (the deck's for a patch row or a taken route, the meta controller's for a meta row, the meta push last), writes bindings.json once when a meta row changed, and the words say which stack to undo on. A question whose routes were replaced by a load or undo, or whose poles are now empty, lands nothing and says it was withdrawn; a row the table refuses lands nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_patches_route_taken_by_a_step_row_comes_back_on_the_decks_stack",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        538,
+        557
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_answer_on_the_step_road_is_one_press_of_z",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "settle_pair and _land_step push the same action so one Ctrl+Z takes the whole answer",
+     "outcomes": [
+      {
+       "id": "learn.18",
+       "outcome": "Answering a pair question pushes one step on each stack it changes and only those (the deck's for a patch row or a taken route, the meta controller's for a meta row, the meta push last), writes bindings.json once when a meta row changed, and the words say which stack to undo on. A question whose routes were replaced by a load or undo, or whose poles are now empty, lands nothing and says it was withdrawn; a row the table refuses lands nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_one_answer_on_the_step_road_is_one_press_of_z",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        590,
+        606
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_under_the_latch_the_meta_push_is_last",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "under the undo latch the meta push is last, so Ctrl+Z over a meta section brings the pole rows back and the shut deck stack leaves the pair",
+     "outcomes": [
+      {
+       "id": "learn.18",
+       "outcome": "Answering a pair question pushes one step on each stack it changes and only those (the deck's for a patch row or a taken route, the meta controller's for a meta row, the meta push last), writes bindings.json once when a meta row changed, and the words say which stack to undo on. A question whose routes were replaced by a load or undo, or whose poles are now empty, lands nothing and says it was withdrawn; a row the table refuses lands nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_under_the_latch_a_taken_meta_row_comes_back_over_a_meta_section",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        574,
+        587
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/learn/test_unbind.py",
+   "topic": "Unbind: what it removes, what it never removes, and its undo step",
+   "tests": [
+    {
+     "name": "test_unbind_removes_desk_rows_and_routes_by_kind_and_never_a_meta_row",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "unbind with desk=False or routes=False removes only that kind, takes band alias routes, refuses when only meta rows remain, and drops a held question whose owner it removed",
+     "outcomes": [
+      {
+       "id": "learn.20",
+       "outcome": "Unbind removes the loaded patch's patch-layer desk rows and every route on the param and its real param (any scheme, enabled or not), as one undo step pushed only when something goes, writing no file; it never removes a meta row (MIDI global / invariant rows or sinks) and, with only meta rows to remove, refuses in words. bound answers the same three lists so the menu offers Unbind only when it would remove something.",
+       "severity": 3
+      },
+      {
+       "id": "learn.13",
+       "outcome": "A hand / stick learn onto a target another performer owns writes nothing and is held for the Replace / Keep prompt; Replace lands it through the table's replace_owner, removing whoever owns the target at the moment of the answer, Keep leaves the table untouched and says so. An Unbind that removes the held question's owner drops the question.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_unbind_by_kind",
+       "file": "tests/test_learn.py",
+       "lines": [
+        726,
+        764
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_unbind_is_one_undo_step_and_none_when_nothing_goes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "one Ctrl+Z restores every unbound row and macro subscriber, and a refusal or a free param pushes no step",
+     "outcomes": [
+      {
+       "id": "learn.20",
+       "outcome": "Unbind removes the loaded patch's patch-layer desk rows and every route on the param and its real param (any scheme, enabled or not), as one undo step pushed only when something goes, writing no file; it never removes a meta row (MIDI global / invariant rows or sinks) and, with only meta rows to remove, refuses in words. bound answers the same three lists so the menu offers Unbind only when it would remove something.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_unbind_is_one_undo_step_and_none_when_nothing_goes",
+       "file": "tests/test_learn.py",
+       "lines": [
+        767,
+        801
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/learn/test_status_line.py",
+   "topic": "what a learn says: one status line per outcome",
+   "tests": [
+    {
+     "name": "test_each_learn_outcome_is_one_status_line_and_the_count_moves",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "a landed learn and a refusal each set Learn.last with refused true or false, and the same refusal twice bumps said_n twice",
+     "outcomes": [
+      {
+       "id": "learn.22",
+       "outcome": "Each learn's outcome is set as one status line with whether it was a refusal, and the count moves each time so the same words twice show twice.",
+       "severity": 1
+      }
+     ],
+     "sources": []
+    }
+   ]
+  }
+ ]
+}

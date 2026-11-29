@@ -3,707 +3,304 @@
  "area": "devices",
  "files": [
   {
-   "path": "tests/devices/test_kinect_requests.py",
-   "topic": "nothing moves the Kinect by itself: requests checked, clamped, served on its thread; sink rows (devices.35)",
+   "path": "tests/devices/test_pads_sony.py",
+   "topic": "DualSense and Edge over hidapi USB and Bluetooth, and GLFW where hidapi cannot load (devices.23)",
    "tests": [
     {
-     "name": "test_nothing_is_sent_that_was_not_asked",
+     "name": "test_every_sony_report_bit_lands_as_its_vocabulary_name",
      "how": "merge",
      "tier": "fast",
-     "asserts": "opening makes no move call, never selects the audio part and starts only depth; streaming and polling the motor send nothing; with no sink rows nothing is requested",
+     "asserts": "each report bit lands exactly its button, the hat and stick signs decode with triggers resting at -1, and a recorded Edge's back buttons decode to exactly LP and RP",
      "outcomes": [
       {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_kinect_control.py::test_opening_reads_the_motor_and_the_camera_and_moves_nothing",
-       "file": "tests/test_kinect_control.py",
+       "id": "tests/test_pads_sony.py::test_every_button_lands_in_the_pads_vocabulary",
+       "file": "tests/test_pads_sony.py",
        "lines": [
-        358,
-        368
+        38,
+        51
        ]
       },
       {
-       "id": "tests/test_kinect_control.py::test_nothing_is_sent_that_was_not_asked",
-       "file": "tests/test_kinect_control.py",
+       "id": "tests/test_pads_sony.py::test_the_hat_sticks_and_triggers",
+       "file": "tests/test_pads_sony.py",
        "lines": [
-        106,
-        117
+        54,
+        60
        ]
       },
       {
-       "id": "tests/test_kinect_control.py::test_no_row_means_no_request_and_the_pane_keeps_the_hand_on_it",
-       "file": "tests/test_kinect_control.py",
+       "id": "tests/test_pads_real.py::test_the_back_buttons_report_their_own_bits",
+       "file": "tests/test_pads_real.py",
        "lines": [
-        659,
-        668
+        45,
+        48
        ]
       }
      ]
     },
     {
-     "name": "test_the_motor_is_only_a_1414s_and_only_read_slowly",
+     "name": "test_usb_and_bluetooth_decode_alike_and_bad_reports_are_refused",
      "how": "merge",
      "tier": "fast",
-     "asserts": "the motor part is selected only for a 1414 and never the audio bit, and polling it is rate-limited with no move call",
+     "asserts": "the same payload decodes alike over USB and Bluetooth whichever bus hidapi claimed; the simple BT report decodes and bad CRC, mic, unknown and short reports return nothing, a refused report keeping the last frame",
      "outcomes": [
       {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_kinect_control.py::test_the_motor_is_asked_for_only_of_a_1414_so_the_audio_is_never_claimed",
-       "file": "tests/test_kinect_control.py",
+       "id": "tests/test_pads_sony.py::test_usb_and_bluetooth_decode_the_same_payload",
+       "file": "tests/test_pads_sony.py",
        "lines": [
-        745,
-        756
+        27,
+        35
        ]
       },
       {
-       "id": "tests/test_kinect_control.py::test_the_motor_is_polled_slowly_and_only_read",
-       "file": "tests/test_kinect_control.py",
+       "id": "tests/test_pads_hid.py::test_a_report_is_kept_whatever_hidapi_said_of_the_bus",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        371,
-        383
+        36,
+        44
+       ]
+      },
+      {
+       "id": "tests/test_pads_sony.py::test_bluetooth_simple_and_rejects",
+       "file": "tests/test_pads_sony.py",
+       "lines": [
+        79,
+        94
+       ]
+      },
+      {
+       "id": "tests/test_pads_hid.py::test_a_refused_report_keeps_the_last_frame_so_nothing_fires_again",
+       "file": "tests/test_pads_hid.py",
+       "lines": [
+        411,
+        422
        ]
       }
      ]
     },
     {
-     "name": "test_a_request_is_checked_and_clamped_before_it_is_queued",
+     "name": "test_the_crc_and_every_real_edge_report_validate",
      "how": "merge",
      "tier": "fast",
-     "asserts": "bad requests and those with no sensor are refused before queuing, tilt, infrared and exposure clamp to range, tilt is sent only for a request and a refused one is not the target, and each valid LED code is sent and read back",
+     "asserts": "real Edge BT bytes and the spec's CRC vectors validate, and every recorded Edge report is a full BT frame with a good CRC",
      "outcomes": [
       {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_kinect_control.py::test_a_request_is_checked_before_it_is_queued",
-       "file": "tests/test_kinect_control.py",
+       "id": "tests/test_pads_sony.py::test_the_spec_vectors_crc",
+       "file": "tests/test_pads_sony.py",
        "lines": [
-        120,
-        137
+        14,
+        24
        ]
       },
       {
-       "id": "tests/test_kinect_control.py::test_a_drag_that_overshoots_lands_on_the_edge",
-       "file": "tests/test_kinect_control.py",
+       "id": "tests/test_pads_real.py::test_every_report_is_a_full_bluetooth_report_with_a_good_crc",
+       "file": "tests/test_pads_real.py",
        "lines": [
-        140,
-        144
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_tilt_is_clamped_and_sent_only_when_asked",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        431,
-        442
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_the_led_has_six_colours_and_five_is_not_one",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        445,
-        453
+        31,
+        36
        ]
       }
      ]
     },
     {
-     "name": "test_requests_are_served_on_the_devices_thread_in_order",
+     "name": "test_calibration_matches_the_linux_selftest_and_nonsense_falls_back",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "four requests are applied in order on the device's own thread, never the caller's",
+     "asserts": "a real calibration dump gives the Linux selftest values and nonsense falls back to nominal",
      "outcomes": [
       {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_kinect_control.py::test_requests_are_served_on_the_devices_thread_in_the_order_asked",
-       "file": "tests/test_kinect_control.py",
+       "id": "tests/test_pads_sony.py::test_calibration_matches_linux_selftest_and_rejects_nonsense",
+       "file": "tests/test_pads_sony.py",
        "lines": [
-        90,
-        103
+        97,
+        109
        ]
       }
      ]
     },
     {
-     "name": "test_waiting_requests_are_dropped_when_the_sensor_goes_or_the_device_closes",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "requests queued behind a reconnect are not replayed to the new sensor and those behind a held one are never sent on close; a refused request is said and the stream and next request go on",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect_control.py::test_a_reconnect_does_not_send_what_was_waiting_to_the_next_sensor",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        206,
-        224
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_close_with_requests_waiting_drops_them",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        186,
-        203
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_failed_request_is_said_and_the_stream_goes_on",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        147,
-        160
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_motor_or_call_that_is_missing_costs_the_camera_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a refused motor leaves the camera streaming with tilt and LED refused, a libfreenect missing one call disables only that control, and a camera that will not open raises a Fault",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect_control.py::test_a_motor_that_will_not_open_costs_the_camera_nothing",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        386,
-        400
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_libfreenect_without_a_call_disables_that_control_only",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        423,
-        428
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_camera_that_will_not_open_is_still_the_cameras_fault",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        403,
-        407
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_exposure_waits_for_colour_with_auto_exposure_off",
+     "name": "test_the_reader_calibrates_learns_its_link_and_decodes_once_a_frame",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "exposure is refused until colour is on and auto exposure off, then the flags and value are sent",
+     "asserts": "a fake hidapi reader calibrates, detects its link and decodes once per report",
      "outcomes": [
       {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_kinect_control.py::test_exposure_waits_for_auto_exposure_to_be_off_and_for_colour",
-       "file": "tests/test_kinect_control.py",
+       "id": "tests/test_pads_hid.py::test_the_reader_calibrates_learns_its_link_and_decodes_once_a_frame",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        484,
-        497
+        21,
+        33
        ]
       }
      ]
     },
     {
-     "name": "test_a_video_mode_change_stops_and_starts_the_streams_and_the_pictures_follow",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "switching video stops and restarts with the right depth and video modes and a no-op sends nothing; a mode requested through d.request updates the options and media sources",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect_control.py::test_video_is_one_stream_and_a_change_stops_and_starts_them",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        464,
-        481
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_the_video_choice_reaches_the_devices_options_and_pictures",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        529,
-        543
-       ]
-      }
-     ],
-     "rewrite": "request the mode through d.request instead of calling the private _video_began hook"
-    },
-    {
-     "name": "test_infrared_and_exposure_sink_rows_are_requested_only_when_they_move",
-     "how": "rewrite",
-     "tier": "slow",
-     "asserts": "the kinect offers infrared and exposure sink ports and no tilt or LED one; a row's value is requested once, not while steady, rate-limited; a refused one is retried when the setting opens or a sensor appears; a deleted row releases the setting and its return sends again; an unknown channel sends nothing",
-     "outcomes": [
-      {
-       "id": "devices.35",
-       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_kinect_control.py::test_the_sinks_are_the_infrared_and_the_exposure_and_the_numbers_are_kept",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        619,
-        627
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_sink_row_sends_its_reading_as_a_request_only_when_it_moves",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        637,
-        656
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_refused_sink_request_is_asked_again_when_the_setting_opens_up",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        697,
-        721
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_sink_row_with_no_sensor_is_tried_again_when_one_is_there",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        671,
-        682
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_route_that_stops_driving_a_setting_sends_it_again_when_it_resumes",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        724,
-        742
-       ]
-      },
-      {
-       "id": "tests/test_kinect_control.py::test_a_row_on_a_channel_the_kinect_has_not_is_ignored",
-       "file": "tests/test_kinect_control.py",
-       "lines": [
-        685,
-        694
-       ]
-      }
-     ],
-     "rewrite": "assert the ports and the clamping, not label strings"
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_device_list_roles.py",
-   "topic": "devices.json never renumbers or loses a role; both Macs converge (devices.36)",
-   "tests": [
-    {
-     "name": "test_a_new_controller_gets_a_role_from_what_it_is",
+     "name": "test_a_sony_pad_through_pad_reads_the_vocabulary_with_touch_and_motion",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a port's role is its name's slug, named APC40s and Launch desks are their own controllers, three APC40 forms absorb one adopt, the same port twice is one role and the same pad model twice xbox and xbox-2, and a player's name or a taken name gets -2",
+     "asserts": "a Sony reader polled through Pad gives buttons, lanes, touch and motion in the pad vocabulary; an Xbox pad and a simple-report Sony pad give no touch or motion lanes",
      "outcomes": [
       {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_devicelist.py::test_a_ports_role_is_from_its_name",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_hid.py::test_a_sony_pad_reads_as_the_pads_vocabulary_with_touch_and_motion",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        241,
-        246
+        160,
+        184
        ]
       },
       {
-       "id": "tests/test_devicelist.py::test_a_desk_with_its_own_name_is_its_own_controller",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_hid.py::test_an_xbox_pad_has_no_extras_and_a_simple_report_none",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        655,
-        660
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_an_apc40_named_or_not_is_one_controller",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        646,
-        652
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_the_same_port_twice_is_one_controller_and_the_same_pad_twice_is_two_seats",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        256,
-        262
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_a_role_is_never_a_players_name_nor_one_taken",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        249,
-        253
+        187,
+        201
        ]
       }
      ]
     },
     {
-     "name": "test_any_adopt_order_gives_every_controller_the_same_role_and_moves_no_row",
+     "name": "test_glfw_reads_a_sony_pad_through_its_own_map",
      "how": "merge",
      "tier": "fast",
-     "asserts": "eight controllers adopted in many orders get the same roles with the old rows first, existing qualifiers never change, and two Macs over separate folders name each controller alike",
+     "asserts": "GLFW remaps a Sony pad to the vocabulary with the resting axis at 0.5 (also with hid off) and controller = sony / xbox picks the right joystick",
      "outcomes": [
       {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
       },
       {
-       "id": "devices.3",
-       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_devicelist.py::test_any_order_of_adopting_gives_every_controller_the_same_role",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_hid.py::test_glfw_reads_a_sony_pad_through_its_own_map_and_respects_the_controller",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        216,
-        230
+        204,
+        223
        ]
       },
       {
-       "id": "tests/test_devicelist.py::test_adopting_moves_no_saved_rows_address",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_hid.py::test_hid_off_still_reads_a_sony_pad_through_its_own_map",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        265,
-        284
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_both_macs_name_one_controller_alike_with_nothing_between_them",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        233,
-        238
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_read_merge_write_converges_both_macs_on_the_union",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "after a last-writer overwrite both Macs converge on the union and stop writing, a removal by hand stands after HOLD_S, the same content is no change, and look reports only the other Mac's change",
-     "outcomes": [
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      },
-      {
-       "id": "devices.4",
-       "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_file_landing_without_our_adopt_gets_it_back_and_no_one_fights",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        406,
-        428
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_a_removal_by_hand_stands_once_the_hold_is_over",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        431,
-        442
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_drive_touching_the_file_is_no_change",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        383,
-        387
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_a_change_from_the_other_mac_lands_and_our_own_write_does_not_read_as_one",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        369,
-        380
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_one_name_for_two_controllers_keeps_the_files_and_ours_moves_with_its_holders",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a role taken by two controllers keeps the file's and ours becomes the next free name, players' holds and this Mac's on / off follow the rename, and a rename found at launch reaches the registry on its first watch",
-     "outcomes": [
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      },
-      {
-       "id": "devices.38",
-       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_one_name_for_two_controllers_keeps_the_files_and_ours_moves",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        445,
+        448,
         458
        ]
+      }
+     ]
+    },
+    {
+     "name": "test_hid_reads_the_edge_even_when_glfw_sees_it_too",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the hid road wins for an Edge GLFW also sees and a second entry does not read it again",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
       },
       {
-       "id": "tests/test_devicelist.py::test_a_rename_takes_who_holds_it_with_it",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        942,
-        959
-       ]
-      },
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
       {
-       "id": "tests/test_devicelist.py::test_a_rename_takes_this_macs_on_or_off_with_it",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_hid.py::test_hid_reads_the_edge_even_when_glfw_sees_it_too",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        962,
-        978
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_a_rename_at_launch_waits_for_a_taker_though_the_list_says_no_change",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        995,
-        1004
+        361,
+        372
        ]
       }
      ]
     },
     {
-     "name": "test_a_list_that_cannot_be_read_is_never_written_over",
+     "name": "test_recorded_motion_turns_the_way_the_lanes_say",
      "how": "merge",
      "tier": "fast",
-     "asserts": "an unreadable or newer file is left byte-identical while an adopt stands and lands once readable, and thirteen garbage files never raise a launch or look and recover when fixed",
+     "asserts": "parametrized over a recorded Edge and a recorded Joy-Con: roll, pitch and yaw go the documented way",
      "outcomes": [
       {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
       },
       {
-       "id": "devices.4",
-       "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
-       "severity": 3
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_devicelist.py::test_a_list_that_will_not_read_is_never_written_over_and_is_read_again",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_real.py::test_tilt_and_turn_read_the_way_the_lanes_say",
+       "file": "tests/test_pads_real.py",
        "lines": [
-        390,
-        403
+        62,
+        66
        ]
       },
       {
-       "id": "tests/test_devicelist.py::test_no_bytes_in_the_file_reach_a_launch_or_a_look",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_joycon_real.py::test_tilt_and_turn_read_the_way_the_lanes_say",
+       "file": "tests/test_pads_joycon_real.py",
        "lines": [
-        487,
-        496
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_garbage_in_this_macs_own_files_still_launches",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "garbage in the local copy and the here file still launches on the library's list",
-     "outcomes": [
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_no_bytes_in_this_macs_own_files_stop_a_launch",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        499,
-        505
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_folder_with_no_file_gets_the_list_back",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a deleted file in a present folder is rewritten with the list",
-     "outcomes": [
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_folder_with_no_file_gets_the_list_back",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        358,
-        364
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failed_write_is_said_kept_and_tried_again",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a refused write is said, the adopt kept, and written on the next sync",
-     "outcomes": [
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      },
-      {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_write_that_fails_is_said_kept_and_tried_again",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        461,
-        476
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_relative_path_is_each_macs_home_and_stays_relative_in_the_file",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "two Macs resolve a relative tape path against their own home while the shared file stays relative",
-     "outcomes": [
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_relative_path_means_this_macs_home_and_stays_relative_in_the_file",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        194,
-        202
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_devices_json_in_the_library_root_is_no_patch",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "devices.json and its tmp file in the library root are no group or loadable file and the migrate tool ignores them",
-     "outcomes": [
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_root_file_is_safe_in_the_library",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        1151,
-        1169
+        78,
+        84
        ]
       }
      ]
@@ -711,804 +308,159 @@
    ]
   },
   {
-   "path": "tests/devices/test_device_list_disk.py",
-   "topic": "no disk on the frame thread: a stalled or unmounted drive, quitting (devices.37)",
+   "path": "tests/devices/test_pads_nintendo.py",
+   "topic": "Joy-Cons and the Pro Controller: setup, flash calibration, drift, sleep and wake (devices.23)",
    "tests": [
     {
-     "name": "test_a_stalled_drive_never_touches_the_frame_thread",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the test fails by name if any disk access or wait happens on the frame thread while the drive stalls",
-     "outcomes": [
-      {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_stalled_drive_never_touches_the_frame_thread",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        828,
-        846
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_launch_that_gave_up_on_the_first_read_takes_the_file_when_it_answers",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "after a stalled first read the registry picks up the file's edge on watch",
-     "outcomes": [
-      {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      },
-      {
-       "id": "devices.4",
-       "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_launch_that_gave_up_takes_the_file_when_it_answers",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        886,
-        897
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_unmounted_library_starts_on_the_last_copy_or_seed_and_creates_nothing",
+     "name": "test_each_nintendo_button_lands_by_position",
      "how": "merge",
      "tier": "fast",
-     "asserts": "with the folder gone a launch starts on the last copy, or on this Mac's seed saying so, creating nothing, and the drive going mid-run leaves the list as is and says so",
+     "asserts": "every (L) bit has its vocabulary name with ZL as LT and no hat; both sides read the face by position; the (R) stick is the left stick, ZR the right trigger, HOME the guide; the Pro's A/B/X/Y decode to position names",
      "outcomes": [
       {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_an_unmounted_drive_starts_on_the_last_list_seen",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        308,
-        316
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_an_unmounted_drive_starts_on_this_macs_seed_and_creates_nothing",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        298,
-        305
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_the_drive_going_away_mid_run_leaves_the_list_alone",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        349,
-        355
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_adopt_made_with_no_drive_lands_when_it_returns",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "an adopt made with no drive survives restarts and lands merged when the folder returns, a restarted adopt takes a free name against a different controller, a seed entry stays a seed with no pad-2, and a seed held back while unmounted reaches the file",
-     "outcomes": [
-      {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      },
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      },
-      {
-       "id": "devices.38",
-       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_devicelist.py::test_an_adopt_with_no_drive_stands_survives_a_restart_and_lands_when_it_is_back",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_nintendo.py::test_the_l_joycons_buttons_land_by_position",
+       "file": "tests/test_pads_nintendo.py",
        "lines": [
-        319,
-        334
+        32,
+        42
        ]
       },
       {
-       "id": "tests/test_devicelist.py::test_an_adopt_stays_an_adopt_across_a_restart",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_nintendo.py::test_both_sides_read_the_face_by_position",
+       "file": "tests/test_pads_nintendo.py",
        "lines": [
-        630,
-        641
+        55,
+        73
        ]
       },
       {
-       "id": "tests/test_devicelist.py::test_a_seed_entry_stays_a_seed_across_a_restart_with_no_drive",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_nintendo.py::test_the_r_joycons_stick_is_the_left_stick_and_the_pro_has_the_whole_face",
+       "file": "tests/test_pads_nintendo.py",
        "lines": [
-        616,
-        627
+        45,
+        52
        ]
       },
       {
-       "id": "tests/test_devicelist.py::test_this_macs_seed_still_reaches_the_list_after_a_first_launch_with_no_drive",
-       "file": "tests/test_devicelist.py",
+       "id": "tests/test_pads_nintendo.py::test_the_pro_reads_its_face_by_position_too",
+       "file": "tests/test_pads_nintendo.py",
        "lines": [
-        337,
-        346
-       ]
-      }
-     ],
-     "rewrite": "drop the asserts on the copy's private unwritten / waiting structures; keep the final file checks"
-    },
-    {
-     "name": "test_what_fails_is_tried_less_and_less_often",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "600 unmounted looks try under 25 times with growing gaps and still land",
-     "outcomes": [
-      {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_what_fails_is_tried_less_and_less_often",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        900,
-        921
+        644,
+        654
        ]
       }
      ]
     },
     {
-     "name": "test_quit_writes_this_macs_files_and_says_if_one_could_not_be_saved",
+     "name": "test_every_recorded_joycon_button_press_reaches_the_pad",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the owner's recorded reports for each button decode to that named button down on the pad and to exactly its vocabulary button",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_every_real_button_press_reaches_the_pad",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        101,
+        104
+       ]
+      },
+      {
+       "id": "tests/test_pads_joycon_real.py::test_every_button_lands_where_the_vocabulary_says",
+       "file": "tests/test_pads_joycon_real.py",
+       "lines": [
+        45,
+        49
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_flash_calibrates_the_stick_and_sensors_and_a_users_record_wins",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "flash records calibrate the stick norm and the accel and gyro scales, a user record beats the factory one and blank or implausible ones fall back, and every recorded report decodes full through the flash calibration",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_nintendo.py::test_the_flash_calibrates_the_stick_and_the_sensors",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        159,
+        170
+       ]
+      },
+      {
+       "id": "tests/test_pads_nintendo.py::test_the_users_record_wins_and_a_bad_one_falls_back",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        173,
+        187
+       ]
+      },
+      {
+       "id": "tests/test_pads_joycon_real.py::test_every_report_is_the_full_report_and_the_flash_calibrated_it",
+       "file": "tests/test_pads_joycon_real.py",
+       "lines": [
+        16,
+        31
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_silent_flash_leaves_nominal_calibration_and_the_pad_still_reads",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a flash that never answers leaves nominal calibration, a note, and the pad still reads",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_nintendo.py::test_a_silent_flash_leaves_the_nominal_calibration_and_the_pad_still_reads",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        302,
+        307
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_reader_sets_up_the_pad_waiting_for_each_ack",
      "how": "merge",
      "tier": "slow",
-     "asserts": "close writes the adopt itself with the worker stuck and the stuck write does not land over it, with the library in the home quit writes the file, and a failed save is on stderr and in the notes",
+     "asserts": "the reader sends mode, IMU and vibration setup, reads the flash and recentres; a deaf subcommand is resent until acked or SETUP_TRIES and the note names what never answered",
      "outcomes": [
       {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_quit_saves_an_adopt_itself_though_the_home_is_busy",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        1055,
-        1073
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_a_quit_with_the_library_in_the_home_writes_the_file",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        1093,
-        1101
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_a_quit_says_when_it_could_not_save",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        1076,
-        1090
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_this_macs_own_files_stay_in_its_home",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "each Mac's own files stay in its home and the library holds only the shared file",
-     "outcomes": [
-      {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      },
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_this_macs_own_files_stay_in_its_home",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        1172,
-        1177
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_stalled_drive_is_said_on_the_board_after_stall_s",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "with the worker blocked on the shared folder the player board shows the stall once STALL_S has passed and not before, and the launch returns within LAUNCH_S",
-     "outcomes": [
-      {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_device_list_seed_and_on_off.py",
-   "topic": "config.toml seeds the list once per Mac; on / off is each Mac's (devices.38)",
-   "tests": [
-    {
-     "name": "test_config_toml_seeds_the_list_once_and_then_says_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "config.toml seeds once and a later edit lands nowhere but is noted, a later disagreement leaves the board's on state, and the seeded rows equal the written entries with a bad role kept out",
-     "outcomes": [
-      {
-       "id": "devices.38",
-       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_config_toml_is_read_once_and_then_says_nothing",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        117,
-        129
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_config_toml_disagreeing_later_is_said_and_the_board_stands",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        725,
-        735
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_the_seed_is_held_as_it_was_written_and_a_bad_entry_stays_out",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        132,
-        138
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_second_mac_adds_only_what_the_list_lacks_and_no_defaults",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a second Mac on the old tables adds what its config said and none of the defaults, only a missing role once, the file's entry standing and a hand removal not re-seeded",
-     "outcomes": [
-      {
-       "id": "devices.38",
-       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
-       "severity": 2
-      },
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_second_mac_on_the_old_tables_adds_what_it_said_and_no_defaults",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        738,
-        745
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_the_other_mac_adds_only_what_the_list_lacks_and_only_once",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        141,
-        156
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_config_that_did_not_read_seeds_nothing_and_spends_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a broken config.toml writes no defaults, spends no read and seeds after the fix, starts on the library's list, makes no file of defaults from an adopt, lets an adopt land on the list there is and survive two broken launches, keeps a later seed, and a chip set under it writes no here file",
-     "outcomes": [
-      {
-       "id": "devices.38",
-       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
-       "severity": 2
-      },
-      {
-       "id": "devices.36",
-       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
-       "severity": 3
-      },
-      {
-       "id": "devices.37",
-       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_a_config_that_did_not_read_seeds_nothing_and_spends_nothing",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        537,
-        551
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_a_config_that_did_not_read_starts_on_the_list_there_is",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        554,
-        560
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_an_adopt_with_a_config_that_did_not_read_makes_no_file_of_defaults",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        570,
-        580
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_an_adopt_with_a_config_that_did_not_read_lands_in_a_list_that_is_there",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        604,
-        611
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_an_adopt_survives_two_launches_that_did_not_read",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        583,
-        593
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_an_old_tables_seed_is_not_lost_to_a_broken_launchs_copy",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        596,
-        601
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_on_or_off_with_a_config_that_did_not_read_spends_no_read",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        1112,
-        1121
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_on_or_off_is_each_macs_and_outlives_a_restart",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "Leap off on one Mac and on on the other with the file unchanged, set_here changes only this Mac and persists across launches, and a quit saves it",
-     "outcomes": [
-      {
-       "id": "devices.38",
-       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devicelist.py::test_on_or_off_is_each_macs_whatever_the_list_says",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        699,
-        708
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_the_board_is_the_door_and_it_outlives_a_restart",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        711,
-        722
-       ]
-      },
-      {
-       "id": "tests/test_devicelist.py::test_on_or_off_at_a_quit_is_saved_too",
-       "file": "tests/test_devicelist.py",
-       "lines": [
-        1104,
-        1109
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_plugging_a_controller_in_adopts_nothing_until_it_is_dragged_to_a_player",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "a new controller appearing lands in the player board's tray, devices.json is unchanged, and it is adopted with a role only when dragged to a player",
-     "outcomes": [
-      {
-       "id": "devices.38",
-       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_display_hotplug.py",
-   "topic": "a display unplugged and plugged back mid-show: hide, hold, close in order, come back (devices.39)",
-   "tests": [
-    {
-     "name": "test_with_nothing_unplugged_nothing_happens",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "five seconds with every display present touch no window and keep the pacer owner",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_with_nothing_unplugged_nothing_happens",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        298,
-        305
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_output_1_unplugged_hides_at_once_closes_in_order_after_the_hold_and_comes_back",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "output 1's display going hides its window at once out of its slot (the loop reads only live windows), closes in release-then-destroy order after the hold and returns as a new window",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_output_1_unplugged_hides_at_once_then_closes_in_order_and_comes_back",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        317,
-        353
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_the_loop_reads_only_live_windows",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        858,
-        866
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_back_within_the_hold_is_the_same_window_as_it_was",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a first display flapping restores window, flips, fullscreen, pacer, frame size and cover; three cycles keep the same window, presenter, fullscreen and focus; a drop and return in one poll is put right; a plain window returns to its spot",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_a_flap_on_a_first_display_leaves_everything_as_it_was",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        948,
-        973
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_flap_tears_nothing_down",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        525,
-        549
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_drop_and_return_within_one_poll_is_put_right",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1065,
-        1083
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_plain_window_returns_where_it_was",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        564,
-        580
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_flapping_display_costs_no_window",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "twenty one-second flaps past the hold create and destroy no window",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_a_flap_past_the_hold_closes_at_most_once_a_hold",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        552,
-        561
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_further_and_later_outputs_go_and_come_back_in_their_order",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a further display going leaves the first, the first going promotes the next with its flips and stays first past the hold, output 2 returns while output 1 keeps pacing, both of output 1's displays return in either order, every display gone returns with the list's indices, and fullscreen follows a shifting list",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_a_further_display_unplugged_and_its_first_promoted",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        372,
-        401
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_past_the_hold_the_promoted_display_stays_first",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        976,
-        986
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_later_output_unplugged_and_back",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        356,
-        369
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_both_of_an_outputs_displays_flapping_come_back_in_order_whichever_returns_first",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        989,
-        1005
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_every_display_gone_and_back_in_another_order",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        497,
-        522
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_every_index_follows_when_the_list_shifts",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        583,
-        596
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_monitor_list_that_cannot_say_yet_or_changed_early_is_read_right",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "an empty monitor list mid-change hides no window and a display removed before the callback is caught by the first look",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_a_list_that_cant_say_yet_isnt_every_display_gone",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        831,
-        837
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_change_before_the_callback_goes_in_isnt_missed",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1036,
-        1042
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_published_output_keeps_publishing_offscreen",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an NDI-published output whose display goes keeps drawing offscreen and returns to a window",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_a_published_output_keeps_publishing",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        840,
-        855
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_output_1s_first_window_asks_for_alpha",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with the overlay on only output 1's first window gets a transparent framebuffer after returns",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_only_output_1s_first_display_asks_for_alpha",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1021,
-        1033
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_window_that_will_not_open_is_said_and_retried",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a failed create_window is said and the other slots open, it is retried every few seconds and on the next change and opens when the fault clears, a failing context destroys its window and says why, and a refused window no row wants is forgotten",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_a_window_that_wont_open_is_said_and_the_rest_go_on",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        724,
-        738
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_window_that_wont_open_is_tried_every_few_seconds_with_no_change",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        791,
-        806
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_context_that_wont_open_closes_its_window",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        809,
-        818
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_refused_window_no_row_wants_is_forgotten",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        741,
-        765
-       ]
-      }
-     ],
-     "rewrite": "assert the slot's words clear and no create_window is tried afterwards, without the private _wont / _settle_at"
-    },
-    {
-     "name": "test_a_step_that_raises_is_retried_and_costs_the_rest_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "with each window-system or step call raising every frame holds live windows and the job returns when fixed, a raise is warned once, retried about once a second, and a failed listener re-point is repeated next frame",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
       },
       {
        "id": "devices.1",
@@ -1518,112 +470,318 @@
      ],
      "sources": [
       {
-       "id": "tests/test_hotplug.py::test_a_raise_at_any_step_costs_the_frame_nothing",
-       "file": "tests/test_hotplug.py",
+       "id": "tests/test_pads_nintendo.py::test_the_reader_sets_the_pad_up_reads_the_flash_and_recentres",
+       "file": "tests/test_pads_nintendo.py",
        "lines": [
-        876,
-        904
+        237,
+        250
        ]
       },
       {
-       "id": "tests/test_hotplug.py::test_a_step_that_raises_is_said_and_the_frame_goes_on",
-       "file": "tests/test_hotplug.py",
+       "id": "tests/test_pads_nintendo.py::test_setup_waits_for_each_ack_and_says_what_never_answered",
+       "file": "tests/test_pads_nintendo.py",
        "lines": [
-        821,
-        828
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_failing_step_is_tried_once_a_second_not_every_frame",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        907,
-        915
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_wire_that_fails_is_told_again_next_frame",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        918,
-        929
+        253,
+        269
        ]
       }
      ]
     },
     {
-     "name": "test_the_hold_comes_from_the_config",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "output.unplug_hold_s loads from config and a bad value falls back with a note",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_the_hold_comes_from_the_config",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1147,
-        1155
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_closed_windows_spot_outlives_a_quit",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a closed window's position is kept in away_spots, saved and loaded, and dropped on return",
-     "outcomes": [
-      {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_a_closed_windows_spot_outlives_a_quit",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1095,
-        1113
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_input_and_watches_follow_only_live_windows",
+     "name": "test_a_resting_stick_becomes_its_centre_and_still_reaches_full_deflection",
      "how": "merge",
      "tier": "fast",
-     "asserts": "the wheel over a window no longer output 1's moves nothing, and the stall watch follows windows coming and going",
+     "asserts": "a resting drifted stick becomes the centre while a held or wobbling one does not, it keeps the flash extremes at +-1, and the recorded stick reaches +-0.95 each way and rests about 0",
      "outcomes": [
       {
-       "id": "devices.39",
-       "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_nintendo.py::test_a_resting_stick_becomes_its_own_centre_but_not_a_held_one",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        190,
+        203
+       ]
+      },
+      {
+       "id": "tests/test_pads_nintendo.py::test_a_recentred_stick_still_reaches_full_deflection",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        92,
+        100
+       ]
+      },
+      {
+       "id": "tests/test_pads_joycon_real.py::test_the_stick_reaches_each_way_and_rests_at_centre",
+       "file": "tests/test_pads_joycon_real.py",
+       "lines": [
+        52,
+        62
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_newest_sensor_sample_is_read_and_a_reply_is_no_frame",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the newest of three sensor samples, battery and charging decode, a reply is no frame, and a tape with a recorded reply keeps the last frame standing",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_nintendo.py::test_the_newest_of_the_three_sensor_samples_is_read_and_the_battery_scales",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        140,
+        154
+       ]
+      },
+      {
+       "id": "tests/test_pads_nintendo.py::test_a_joycon_tape_reads_back_with_the_last_frame_standing_over_a_reply",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        360,
+        373
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_joycon_that_sleeps_goes_quiet_or_wakes_is_picked_up_with_no_restart",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a reader silent for QUIET_S lets go with a note while a streaming one is kept, the hub opens a let-go Joy-Con afresh on its next scan, and a Joy-Con woken after launch is set up again and streams",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.2",
+       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
        "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hotplug.py::test_the_wheel_over_a_window_thats_no_longer_output_1s_moves_nothing",
-       "file": "tests/test_hotplug.py",
+       "id": "tests/test_pads_nintendo.py::test_a_joycon_that_says_nothing_is_let_go_for_the_hub_to_open_afresh",
+       "file": "tests/test_pads_nintendo.py",
        "lines": [
-        768,
-        788
+        599,
+        610
        ]
       },
       {
-       "id": "tests/test_hotplug.py::test_the_stall_watch_with_windows_coming_and_going",
-       "file": "tests/test_hotplug.py",
+       "id": "tests/test_pads_nintendo.py::test_the_hub_opens_a_let_go_joycon_afresh_on_its_next_scan",
+       "file": "tests/test_pads_nintendo.py",
        "lines": [
-        1116,
-        1144
+        632,
+        641
+       ]
+      },
+      {
+       "id": "tests/test_pads_nintendo.py::test_a_joycon_woken_after_launch_is_set_up_again_and_streams",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        567,
+        596
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_setup_is_repeated_only_for_a_pad_back_in_the_simple_report",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "setup is repeated once for a pad back in the simple report and never for a streaming or Sony pad",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_nintendo.py::test_a_streaming_joycon_is_never_set_up_again_and_a_sony_pad_is_not_tended",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        613,
+        629
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_nintendo_pad_is_never_seized_on_a_guess_about_its_bus",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "pad_devices takes a Bluetooth Joy-Con and leaves USB or unknown-bus ones to GLFW",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_nintendo.py::test_a_nintendo_pad_is_never_seized_on_a_guess_about_its_bus",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        103,
+        115
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_joycon_through_pad_is_one_stick_and_its_motion",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a Joy-Con through Pad gives its buttons, no touch, and flat and tilted motion lanes",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_nintendo.py::test_the_pad_reads_a_joycon_as_one_stick_and_its_motion_through_its_own_axes",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        379,
+        400
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_joycon_gyro_offset_is_learned_away_but_never_a_real_move",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a 5 deg/s rest offset is learned away within seconds, recorded carry, swing and thrust stay under 1 deg/s learned, and a dead-even 10 deg/s turn is never learned as rest",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_a_joycon_whose_rest_reads_past_the_dead_band_stops_turning_within_seconds",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        418,
+        427
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_a_real_moving_hand_is_never_learned_as_an_offset",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        466,
+        470
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_a_steady_slow_turn_past_the_ceiling_is_never_learned",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        444,
+        451
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_thrust_and_swing_fire_shake_and_a_rest_does_not",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the recorded thrust and swing tapes fire shake at least three times and the rest tape never",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_a_real_thrust_and_swing_fire_shake_and_a_real_rest_does_not",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        397,
+        401
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_report_in_a_burst_counts_once",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "120 reports in one slow frame all add to the turn decoding at most once, 20 buffered reports after a pause integrate on their own clock, and a reply as newest report adds no second turn",
+     "outcomes": [
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.41",
+       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_totem.py::test_a_1000_hz_burst_through_a_slow_frame_loses_no_turn_and_decodes_once",
+       "file": "tests/test_totem.py",
+       "lines": [
+        590,
+        611
+       ]
+      },
+      {
+       "id": "tests/test_totem.py::test_a_joycon_burst_after_a_pause_integrates_the_whole_turn",
+       "file": "tests/test_totem.py",
+       "lines": [
+        755,
+        773
+       ]
+      },
+      {
+       "id": "tests/test_totem.py::test_a_reply_as_the_newest_report_adds_no_second_turn",
+       "file": "tests/test_totem.py",
+       "lines": [
+        614,
+        634
        ]
       }
      ]
@@ -1631,216 +789,87 @@
    ]
   },
   {
-   "path": "tests/devices/test_control_window_and_rows.py",
-   "topic": "the control window is never hidden; display rows act here, the other Mac's wait; numbers by uid (devices.40)",
+   "path": "tests/devices/test_pad_tapes.py",
+   "topic": "a recorded pad tape plays as a pad (devices.23)",
    "tests": [
     {
-     "name": "test_the_control_window_waits_the_hold_moves_to_a_free_display_and_comes_back",
+     "name": "test_a_pad_tape_records_reads_back_and_plays_ahead_of_glfw",
      "how": "merge",
      "tier": "fast",
-     "asserts": "its display gone it waits the hold, moves to a render-free display and returns to its spot, fits a smaller display with the pinned panel, and its old display flapping inside the settle time raises nothing",
+     "asserts": "a recorded tape reads back looped on a clock and a wrong schema is refused; a pad entry with a tape reads it ahead of GLFW",
      "outcomes": [
       {
-       "id": "devices.40",
-       "outcome": "The control window is never hidden: its display gone it waits the hold, then moves to a display with no render (or floats over one) and comes back with its row's display; a row chosen on this Mac acts at once, what the other Mac chose for a display here waits behind a line and a button; displays keep their numbers for the run by uid; nothing here writes a file.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hotplug.py::test_the_control_window_moves_to_one_still_there_and_comes_back",
-       "file": "tests/test_hotplug.py",
+       "id": "tests/test_pads_hid.py::test_a_tape_records_and_reads_back",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        404,
-        421
+        108,
+        128
        ]
       },
       {
-       "id": "tests/test_hotplug.py::test_the_control_window_fits_a_smaller_display_and_the_pinned_panel_with_it",
-       "file": "tests/test_hotplug.py",
+       "id": "tests/test_pads_hid.py::test_a_pad_entry_with_a_tape_plays_it",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        444,
-        463
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_the_display_it_left_coming_and_going_before_settling_raises_nothing",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        424,
-        441
+        319,
+        332
        ]
       }
      ]
     },
     {
-     "name": "test_the_control_window_floats_over_a_render_with_nowhere_free",
-     "how": "merge",
+     "name": "test_a_bad_tape_is_said_once_and_a_cut_line_is_skipped",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "with every display rendering it floats on the display its row names and then moves to a new free display, and a render chosen on its display floats it at once",
+     "asserts": "a truncated last line is skipped and a missing tape is said only once",
      "outcomes": [
       {
-       "id": "devices.40",
-       "outcome": "The control window is never hidden: its display gone it waits the hold, then moves to a display with no render (or floats over one) and comes back with its row's display; a row chosen on this Mac acts at once, what the other Mac chose for a display here waits behind a line and a button; displays keep their numbers for the run by uid; nothing here writes a file.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
+      },
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hotplug.py::test_the_control_window_floats_over_a_render_with_nowhere_free",
-       "file": "tests/test_hotplug.py",
+       "id": "tests/test_pads_hid.py::test_a_bad_tape_is_said_once_and_a_cut_line_is_skipped",
+       "file": "tests/test_pads_hid.py",
        "lines": [
-        466,
-        482
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_the_control_window_falls_back_to_the_display_it_asked_to_float_on",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1008,
-        1018
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_render_chosen_on_the_control_windows_display_moves_it_or_floats_it",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        485,
-        494
+        461,
+        478
        ]
       }
      ]
     },
     {
-     "name": "test_a_row_chosen_on_this_mac_acts_at_once",
-     "how": "merge",
+     "name": "test_a_looping_tape_delivers_every_reports_turn_round_the_seam",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "setting a row's target opens, closes or retargets windows the next frame, an unknown display opens nothing until a row is chosen, a row set while its display is away or during the hold applies on return, and a desk-set flip stays",
+     "asserts": "a looping pad tape delivers every report's turn including across the seam and nothing when none is new",
      "outcomes": [
       {
-       "id": "devices.40",
-       "outcome": "The control window is never hidden: its display gone it waits the hold, then moves to a display with no render (or floats over one) and comes back with its row's display; a row chosen on this Mac acts at once, what the other Mac chose for a display here waits behind a line and a button; displays keep their numbers for the run by uid; nothing here writes a file.",
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hotplug.py::test_a_row_acts_at_once",
-       "file": "tests/test_hotplug.py",
+       "id": "tests/test_totem.py::test_a_tape_takes_its_turn_across_the_loops_seam",
+       "file": "tests/test_totem.py",
        "lines": [
-        615,
-        632
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_new_unknown_display_waits_with_no_target",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        599,
-        612
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_row_chosen_while_its_display_is_away_acts_when_it_returns",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        635,
-        645
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_row_changed_during_the_hold_is_honoured_and_a_desks_change_kept",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1045,
-        1062
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_what_the_other_mac_chose_waits_behind_a_line_and_a_button",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a merged row for a present display waits for take_others while one for an absent display applies, the page shows the line and its button takes them, and one's own pick is never the other Mac's",
-     "outcomes": [
-      {
-       "id": "devices.40",
-       "outcome": "The control window is never hidden: its display gone it waits the hold, then moves to a display with no render (or floats over one) and comes back with its row's display; a row chosen on this Mac acts at once, what the other Mac chose for a display here waits behind a line and a button; displays keep their numbers for the run by uid; nothing here writes a file.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_what_the_other_mac_chose_waits_on_a_display_here_and_not_on_one_away",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        648,
-        666
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_the_panel_says_whats_going_on_and_takes_what_the_other_mac_chose",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1220,
-        1245
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_ones_own_pick_isnt_the_other_macs",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1086,
-        1092
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_displays_keep_their_numbers_for_the_run_by_uid",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a twin plugged on the left keeps the window on its display numbered by arrival, either twin going and both in turn keep each one's job, and a number given away is never claimed back",
-     "outcomes": [
-      {
-       "id": "devices.40",
-       "outcome": "The control window is never hidden: its display gone it waits the hold, then moves to a display with no render (or floats over one) and comes back with its row's display; a row chosen on this Mac acts at once, what the other Mac chose for a display here waits behind a line and a button; displays keep their numbers for the run by uid; nothing here writes a file.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hotplug.py::test_a_twin_plugged_in_on_the_left_leaves_the_window_on_its_display",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        669,
-        683
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_either_twin_going_leaves_the_other_its_job",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        686,
-        707
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_twins_both_out_and_back_in_turn_keep_their_jobs_by_the_macs_id",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        710,
-        721
-       ]
-      },
-      {
-       "id": "tests/test_hotplug.py::test_a_number_given_away_isnt_claimed_back",
-       "file": "tests/test_hotplug.py",
-       "lines": [
-        1179,
-        1196
+        536,
+        554
        ]
       }
      ]

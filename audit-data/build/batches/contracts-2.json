@@ -3,1035 +3,505 @@
  "area": "contracts",
  "files": [
   {
-   "path": "tests/contracts/test_person_words.py",
-   "topic": "the retired words kept out of what a person reads",
+   "path": "tests/contracts/test_type_ratchet.py",
+   "topic": "the type ratchet: what counts as a new complaint, what can't be judged, and how the baseline moves",
    "tests": [
     {
-     "name": "test_a_retired_word_leaves_every_string_a_person_reads",
+     "name": "test_a_complaint_over_the_baseline_by_file_and_rule_fails_and_names_it",
      "how": "merge",
      "tier": "fast",
-     "asserts": "parametrized over 'session' (against LEFT) and 'preset' (against its empty list): no string literal under hyperspace/ holds an extra use",
+     "asserts": "parametrized over one more of a rule, a new rule in an old file, any complaint in an unnamed file, and a new one offset by fixes elsewhere: each exits 1 naming the file and rule",
      "outcomes": [
       {
-       "id": "contracts.21",
-       "outcome": "Retired words stay out of what a person reads: every string literal under hyperspace/ (docstrings excluded) and the README is scanned for 'session' (and the panel's 'preset' where it means a patch), against a counted list of what stays and why (saved keys, attribute names), so a new use fails and a removed one fails until the count falls; 'rig' is allowed again.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_person_words.py::test_session_leaves_every_string_a_person_reads",
-       "file": "tests/test_person_words.py",
-       "lines": [
-        69,
-        75
-       ]
-      },
-      {
-       "id": "tests/test_person_words.py::test_preset_leaves_every_string_a_person_reads",
-       "file": "tests/test_person_words.py",
-       "lines": [
-        238,
-        242
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_readme_never_says_session",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "no README line holds 'session'",
-     "outcomes": [
-      {
-       "id": "contracts.21",
-       "outcome": "Retired words stay out of what a person reads: every string literal under hyperspace/ (docstrings excluded) and the README is scanned for 'session' (and the panel's 'preset' where it means a patch), against a counted list of what stays and why (saved keys, attribute names), so a new use fails and a removed one fails until the count falls; 'rig' is allowed again.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_person_words.py::test_the_readme_says_neither",
-       "file": "tests/test_person_words.py",
-       "lines": [
-        85,
-        87
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_allow_list_falls_when_a_kept_use_goes",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "fewer allowed strings in the code than LEFT counts fails",
-     "outcomes": [
-      {
-       "id": "contracts.21",
-       "outcome": "Retired words stay out of what a person reads: every string literal under hyperspace/ (docstrings excluded) and the README is scanned for 'session' (and the panel's 'preset' where it means a patch), against a counted list of what stays and why (saved keys, attribute names), so a new use fails and a removed one fails until the count falls; 'rig' is allowed again.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_person_words.py::test_what_is_left_is_still_there",
-       "file": "tests/test_person_words.py",
-       "lines": [
-        78,
-        82
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_scan_finds_the_word_in_every_readable_shape",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the scanner finds a split string and an f-string and skips a docstring and a comment",
-     "outcomes": [
-      {
-       "id": "contracts.21",
-       "outcome": "Retired words stay out of what a person reads: every string literal under hyperspace/ (docstrings excluded) and the README is scanned for 'session' (and the panel's 'preset' where it means a patch), against a counted list of what stays and why (saved keys, attribute names), so a new use fails and a removed one fails until the count falls; 'rig' is allowed again.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_person_words.py::test_the_scan_finds_the_word_in_every_shape_it_could_come_back_in",
-       "file": "tests/test_person_words.py",
-       "lines": [
-        90,
-        106
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/contracts/test_wait_green.py",
-   "topic": "wait_green's exit codes and its read-only reach",
-   "tests": [
-    {
-     "name": "test_the_newest_tests_run_on_the_head_decides",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over run lists: only the newest attempt of the newest tests run speaks, in any list order, other workflows are ignored, and a finished success is 0",
-     "outcomes": [
-      {
-       "id": "contracts.16",
-       "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_a_finished_green_run_is_0",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        112,
-        115
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_newer_failure_beats_an_older_success_in_either_order",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        139,
-        144
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_superseded_cancelled_run_does_not_red_the_head",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        134,
-        136
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_the_newest_attempt_of_one_run_speaks",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        147,
-        149
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_another_workflows_run_says_nothing_either_way",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        160,
-        164
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_an_older_finished_run_does_not_answer_for_a_newer_one_still_going",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        152,
-        157
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_anything_but_a_success_is_2_and_names_the_run",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "every non-success conclusion, skipped and cancelled included, is 2 naming the run",
-     "outcomes": [
-      {
-       "id": "contracts.16",
-       "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_anything_but_a_success_is_2_and_names_the_run",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        123,
-        131
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_head_that_is_not_the_given_one_or_moves_is_3",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "another head at the start is 3 with one gh call; a push mid-wait, even beside a cancelled run, is 3; the head is re-read after the runs on every poll",
-     "outcomes": [
-      {
-       "id": "contracts.16",
-       "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_another_head_at_the_start_is_3_and_never_reads_ci",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        180,
-        184
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_push_while_waiting_is_3_not_a_stale_green",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        187,
-        191
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_run_cancelled_by_the_next_push_is_3_not_2",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        194,
-        197
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_the_head_is_read_after_the_runs_on_every_poll",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        205,
-        209
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_no_run_in_ten_minutes_is_4",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "on a fake monotonic clock: no tests run (others all green) is 4 at ten minutes, a late one is waited for, slow gh calls do not stretch the wait",
-     "outcomes": [
-      {
-       "id": "contracts.16",
-       "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_no_run_ever_is_4_at_the_deadline",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        264,
-        268
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_only_other_workflows_is_no_run_4_even_all_green",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        167,
-        169
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_run_that_appears_late_is_waited_for",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        271,
-        274
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_slow_gh_cant_stretch_the_ten_minutes",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        324,
-        329
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_run_still_going_thirty_minutes_after_it_appeared_is_5",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "on a fake clock the thirty minutes start at appearance and slow gh cannot stretch them; at the end it is 5, and runs that vanish are 5 or 6, never 0",
-     "outcomes": [
-      {
-       "id": "contracts.16",
-       "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_a_run_that_never_finishes_is_5_at_the_deadline",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        277,
-        281
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_the_finish_wait_starts_when_the_run_appears",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        284,
-        287
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_slow_gh_cant_stretch_the_thirty_minutes",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        314,
-        321
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_runs_that_vanish_while_waiting_are_never_green",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        243,
-        248
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_gh_giving_no_answer_is_6_with_its_stderr",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a hung or missing gh, an odd answer about the head and five minutes of silence each give 6 with gh's stderr; a failure that ends is a pause, and no verdict comes from an unchecked head read",
-     "outcomes": [
-      {
-       "id": "contracts.16",
-       "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_a_gh_that_stops_answering_about_runs_is_6_after_the_silence",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        229,
-        234
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_hung_or_missing_gh_is_no_answer",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        251,
-        258
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_rate_limit_that_ends_is_only_a_pause",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        237,
-        240
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_gh_s_own_stderr_comes_through",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        223,
-        226
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_no_answer_about_the_head_is_6_not_a_moved_head",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        215,
-        220
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_no_verdict_comes_from_a_read_whose_head_could_not_be_checked",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        200,
-        202
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_bad_arguments_are_1_and_ask_gh_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "bad arguments, a head under 7 characters and --help are 1 with no gh call; 7 characters are accepted and gh is asked about the full head",
-     "outcomes": [
-      {
-       "id": "contracts.16",
-       "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
-       "severity": 3
-      },
-      {
-       "id": "contracts.25",
-       "outcome": "The repository's tool scripts take their documented arguments and refuse bad ones with their usage instead of acting on a guess; the library-rewriting tools write only as documented (retaper_routes and migrate_library are dry runs unless given --write / --apply, move_library writes nothing under --dry-run) and back the old files up before the first rewrite.",
+       "id": "contracts.13",
+       "outcome": "The type ratchet fails on a pyright complaint over its baseline by file and rule and on nothing else; a file the baseline doesn't name has a baseline of none; moving code within a file changes nothing; a missing import of an OPTIONAL package is no complaint but any other missing import is.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_wait_green.py::test_bad_arguments_are_1_and_ask_gh_nothing",
-       "file": "tests/test_wait_green.py",
+       "id": "tests/test_type_ratchet.py::test_one_more_in_a_file_and_rule_fails_and_names_them",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        342,
-        349
+        68,
+        73
        ]
       },
       {
-       "id": "tests/test_wait_green.py::test_seven_characters_are_enough",
-       "file": "tests/test_wait_green.py",
+       "id": "tests/test_type_ratchet.py::test_a_new_rule_in_an_old_file_fails",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        359,
-        360
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_a_prefix_will_do_and_ci_is_asked_about_the_whole_head",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        118,
-        120
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_waits_are_the_scripts_and_on_a_monotonic_clock",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the 10, 30 and 5 minute waits and a monotonic default clock, without the poll interval",
-     "outcomes": [
-      {
-       "id": "contracts.16",
-       "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_the_real_waits_are_the_scripts_and_on_a_monotonic_clock",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        290,
-        294
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_workflow_it_waits_on_is_the_one_ci_runs",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "WORKFLOW equals tests.yml's name",
-     "outcomes": [
-      {
-       "id": "contracts.16",
-       "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_the_workflow_it_asks_for_is_the_one_ci_runs",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        172,
-        174
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_wait_green_can_only_read",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "on every exit road each gh call is pr view or run list; the source has one subprocess.run with no shell, no merge, comment or push word, and only standard-library imports (sys.stdlib_module_names, not an exact set)",
-     "outcomes": [
-      {
-       "id": "contracts.17",
-       "outcome": "wait_green can only read: its only gh calls are 'pr view' and 'run list', through one subprocess.run with no shell, using the standard library only (so it runs on plain python3), and nothing in it merges, comments or pushes.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_every_gh_call_on_every_road_is_one_of_two_reads",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        383,
-        397
-       ]
-      },
-      {
-       "id": "tests/test_wait_green.py::test_nothing_in_the_tool_can_merge",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        400,
-        430
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_wait_green_runs_on_a_bare_python",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "under python -I -S the script runs and exits 3 for a moved head",
-     "outcomes": [
-      {
-       "id": "contracts.17",
-       "outcome": "wait_green can only read: its only gh calls are 'pr view' and 'run list', through one subprocess.run with no shell, using the standard library only (so it runs on plain python3), and nothing in it merges, comments or pushes.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_wait_green.py::test_it_runs_on_a_bare_python_with_no_project",
-       "file": "tests/test_wait_green.py",
-       "lines": [
-        371,
-        377
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/contracts/test_tools.py",
-   "topic": "the repository's tools: arguments, the library-writing tools' care, the leapc build",
-   "tests": [
-    {
-     "name": "test_every_maintenance_tool_reads_only_the_flags_it_declares",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "parametrized over ci_shard, wait_green, type_ratchet, retaper_routes, migrate_library, move_library and suite_audit only, not the demo scripts",
-     "outcomes": [
-      {
-       "id": "contracts.25",
-       "outcome": "The repository's tool scripts take their documented arguments and refuse bad ones with their usage instead of acting on a guess; the library-rewriting tools write only as documented (retaper_routes and migrate_library are dry runs unless given --write / --apply, move_library writes nothing under --dry-run) and back the old files up before the first rewrite.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_tools_args.py::test_every_args_attribute_a_tool_reads_is_a_flag_it_declares",
-       "file": "tests/test_tools_args.py",
-       "lines": [
-        40,
-        49
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_migrate_library_has_no_default_path",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "no argument exits with usage and a missing path returns 2",
-     "outcomes": [
-      {
-       "id": "contracts.25",
-       "outcome": "The repository's tool scripts take their documented arguments and refuse bad ones with their usage instead of acting on a guess; the library-rewriting tools write only as documented (retaper_routes and migrate_library are dry runs unless given --write / --apply, move_library writes nothing under --dry-run) and back the old files up before the first rewrite.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_meta_rule.py::test_the_tool_has_no_default_path",
-       "file": "tests/test_meta_rule.py",
-       "lines": [
-        695,
-        699
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_migrate_library_force_by_an_ambiguous_stem_forces_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "--force with a stem two folders hold forces none and says so; a folder-qualified stem forces that one",
-     "outcomes": [
-      {
-       "id": "contracts.25",
-       "outcome": "The repository's tool scripts take their documented arguments and refuse bad ones with their usage instead of acting on a guess; the library-rewriting tools write only as documented (retaper_routes and migrate_library are dry runs unless given --write / --apply, move_library writes nothing under --dry-run) and back the old files up before the first rewrite.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_meta_line.py::test_force_by_a_bare_stem_is_refused_when_two_folders_hold_it",
-       "file": "tests/test_meta_line.py",
-       "lines": [
-        251,
-        265
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_migrate_library_knows_when_the_app_is_open_and_says_when_it_cant_tell",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "with a ps stub an app command line reads open, its absence closed, and a failing ps 'cannot tell'",
-     "outcomes": [
-      {
-       "id": "contracts.25",
-       "outcome": "The repository's tool scripts take their documented arguments and refuse bad ones with their usage instead of acting on a guess; the library-rewriting tools write only as documented (retaper_routes and migrate_library are dry runs unless given --write / --apply, move_library writes nothing under --dry-run) and back the old files up before the first rewrite.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_format_lane.py::test_the_app_is_seen_by_its_command_line",
-       "file": "tests/test_format_lane.py",
-       "lines": [
-        196,
-        207
-       ]
-      },
-      {
-       "id": "tests/test_format_lane.py::test_it_says_if_it_cant_tell",
-       "file": "tests/test_format_lane.py",
-       "lines": [
-        186,
-        193
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_copying_the_readme_set_refuses_a_missing_or_wrong_library",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over no library set, '.' as the library and a folder that is not there: nonzero exit with the message, no folder created and nothing written",
-     "outcomes": [
-      {
-       "id": "contracts.25",
-       "outcome": "The repository's tool scripts take their documented arguments and refuse bad ones with their usage instead of acting on a guess; the library-rewriting tools write only as documented (retaper_routes and migrate_library are dry runs unless given --write / --apply, move_library writes nothing under --dry-run) and back the old files up before the first rewrite.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_copy_patches.py::test_no_library_set_copies_nothing",
-       "file": "tests/test_copy_patches.py",
-       "lines": [
-        36,
-        40
-       ]
-      },
-      {
-       "id": "tests/test_copy_patches.py::test_the_machine_home_is_never_the_library",
-       "file": "tests/test_copy_patches.py",
-       "lines": [
-        53,
-        60
-       ]
-      },
-      {
-       "id": "tests/test_copy_patches.py::test_a_library_folder_that_is_not_there_is_not_created",
-       "file": "tests/test_copy_patches.py",
-       "lines": [
-        43,
-        50
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_copy_never_overwrites_a_patch_the_library_has",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a second copy keeps an edited patch byte for byte and copies the rest",
-     "outcomes": [
-      {
-       "id": "contracts.25",
-       "outcome": "The repository's tool scripts take their documented arguments and refuse bad ones with their usage instead of acting on a guess; the library-rewriting tools write only as documented (retaper_routes and migrate_library are dry runs unless given --write / --apply, move_library writes nothing under --dry-run) and back the old files up before the first rewrite.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_copy_patches.py::test_a_patch_the_library_has_is_never_overwritten",
-       "file": "tests/test_copy_patches.py",
-       "lines": [
-        63,
+        76,
         77
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_library_not_yet_moved_gets_the_set_where_it_reads",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an unmoved library gets the set in presets/, not loadable/",
-     "outcomes": [
+      },
       {
-       "id": "contracts.25",
-       "outcome": "The repository's tool scripts take their documented arguments and refuse bad ones with their usage instead of acting on a guess; the library-rewriting tools write only as documented (retaper_routes and migrate_library are dry runs unless given --write / --apply, move_library writes nothing under --dry-run) and back the old files up before the first rewrite.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_copy_patches.py::test_a_library_not_yet_moved_gets_the_set_in_presets",
-       "file": "tests/test_copy_patches.py",
+       "id": "tests/test_type_ratchet.py::test_a_complaint_in_a_new_file_fails",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
         80,
+        81
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_fewer_in_one_file_doesnt_buy_more_in_another",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        84,
         86
        ]
       }
      ]
     },
     {
-     "name": "test_the_leapc_build_picks_the_library_the_rig_has",
+     "name": "test_an_old_complaint_passes_wherever_it_moves_in_its_file",
      "how": "merge",
      "tier": "fast",
-     "asserts": "the vendored setup.py imports with setuptools and no SDK; parametrized: the versioned library, the highest version, the override, and a symlink staged under its real name",
+     "asserts": "a complaint at its baseline count exits 0, at its old line or another line of the same file",
      "outcomes": [
       {
-       "id": "contracts.24",
-       "outcome": "The vendored leapc-cffi build script stays importable and testable with setuptools from the dev group and no Ultraleap SDK installed.",
-       "severity": 1
+       "id": "contracts.13",
+       "outcome": "The type ratchet fails on a pyright complaint over its baseline by file and rule and on nothing else; a file the baseline doesn't name has a baseline of none; moving code within a file changes nothing; a missing import of an OPTIONAL package is no complaint but any other missing import is.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_leapc_build.py::test_gemini_6_picks_the_versioned_library",
-       "file": "tests/test_leapc_build.py",
+       "id": "tests/test_type_ratchet.py::test_an_old_complaint_passes",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        36,
-        39
+        58,
+        60
        ]
       },
       {
-       "id": "tests/test_leapc_build.py::test_highest_version_wins",
-       "file": "tests/test_leapc_build.py",
+       "id": "tests/test_type_ratchet.py::test_moving_inside_a_file_is_nothing",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        42,
-        45
-       ]
-      },
-      {
-       "id": "tests/test_leapc_build.py::test_override_wins",
-       "file": "tests/test_leapc_build.py",
-       "lines": [
-        70,
-        77
-       ]
-      },
-      {
-       "id": "tests/test_leapc_build.py::test_unversioned_symlink_is_staged_under_its_real_name",
-       "file": "tests/test_leapc_build.py",
-       "lines": [
-        96,
-        105
+        63,
+        65
        ]
       }
      ]
     },
     {
-     "name": "test_the_leapc_build_says_what_is_missing",
+     "name": "test_what_counts_as_a_complaint",
      "how": "merge",
      "tier": "fast",
-     "asserts": "an override to nothing names the variable; no library names the directory, the patterns and both variables",
+     "asserts": "parametrized: a warning, a rule-less complaint and a range-less complaint count; an information note does not",
      "outcomes": [
       {
-       "id": "contracts.24",
-       "outcome": "The vendored leapc-cffi build script stays importable and testable with setuptools from the dev group and no Ultraleap SDK installed.",
-       "severity": 1
+       "id": "contracts.13",
+       "outcome": "The type ratchet fails on a pyright complaint over its baseline by file and rule and on nothing else; a file the baseline doesn't name has a baseline of none; moving code within a file changes nothing; a missing import of an OPTIONAL package is no complaint but any other missing import is.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_leapc_build.py::test_missing_override_raises",
-       "file": "tests/test_leapc_build.py",
+       "id": "tests/test_type_ratchet.py::test_a_warning_counts_and_a_note_doesnt",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        80,
-        84
+        89,
+        92
        ]
       },
       {
-       "id": "tests/test_leapc_build.py::test_none_found_says_where_and_what",
-       "file": "tests/test_leapc_build.py",
+       "id": "tests/test_type_ratchet.py::test_a_complaint_with_no_rule_counts",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        60,
-        67
+        95,
+        97
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_an_empty_range_has_no_range_and_is_still_a_complaint",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        195,
+        200
        ]
       }
      ]
     },
     {
-     "name": "test_the_leapc_cleanup_removes_stale_builds_and_keeps_the_init",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "stale build and staged libraries go, the init file stays",
-     "outcomes": [
-      {
-       "id": "contracts.24",
-       "outcome": "The vendored leapc-cffi build script stays importable and testable with setuptools from the dev group and no Ultraleap SDK installed.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_leapc_build.py::test_cleanup_removes_stale_build_and_staged_libraries",
-       "file": "tests/test_leapc_build.py",
-       "lines": [
-        108,
-        121
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/contracts/test_kept_for_other_parts.py",
-   "topic": "whole-app checks whose outcomes belong to the host and media specs (hot reload, quit signals, the keyed ramp), filed under the nearest contracts outcome until those parts claim them",
-   "tests": [
-    {
-     "name": "test_a_save_reaches_every_live_object_of_the_real_app",
-     "how": "as-is",
-     "tier": "live",
-     "asserts": "the real app with a driver marking a module saved logs a reload, no error, and keeps drawing frames",
-     "outcomes": [
-      {
-       "id": "contracts.20",
-       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hot_reload_app.py::test_a_save_reaches_every_live_object_of_the_real_app",
-       "file": "tests/test_hot_reload_app.py",
-       "lines": [
-        29,
-        39
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_class_in_a_hot_module_can_be_re_classed",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "in a subprocess importing every module none refuses re-classing, over a floor of 300 classes",
-     "outcomes": [
-      {
-       "id": "contracts.20",
-       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_hot_reload_app.py::test_every_class_in_a_hot_module_can_be_re_classed_after_a_reload",
-       "file": "tests/test_hot_reload_app.py",
-       "lines": [
-        120,
-        132
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_reclass_rule_refuses_what_it_should_and_skips_only_a_missing_third_party_package",
+     "name": "test_a_missing_import_is_a_complaint_unless_the_package_is_optional",
      "how": "merge",
      "tier": "fast",
-     "asserts": "fifteen class shapes are refused or allowed as stated, and only a third-party ModuleNotFoundError is skipped",
+     "asserts": "a missing torch, objc or leap is no complaint; a missing module of ours or an unknown name is",
      "outcomes": [
       {
-       "id": "contracts.20",
-       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
-       "severity": 1
+       "id": "contracts.13",
+       "outcome": "The type ratchet fails on a pyright complaint over its baseline by file and rule and on nothing else; a file the baseline doesn't name has a baseline of none; moving code within a file changes nothing; a missing import of an OPTIONAL package is no complaint but any other missing import is.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_hot_reload_app.py::test_the_rule_sees_what_it_should",
-       "file": "tests/test_hot_reload_app.py",
+       "id": "tests/test_type_ratchet.py::test_a_known_optional_package_missing_is_not",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        196,
-        219
+        266,
+        268
        ]
       },
       {
-       "id": "tests/test_hot_reload_app.py::test_the_rule_skips_only_a_missing_third_party_package",
-       "file": "tests/test_hot_reload_app.py",
+       "id": "tests/test_type_ratchet.py::test_a_stale_import_of_ours_or_a_typo_is_a_complaint",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        149,
-        163
+        260,
+        263
        ]
       }
      ]
     },
     {
-     "name": "test_every_module_imports_alone",
+     "name": "test_the_pyright_settings_the_baseline_was_made_under_are_there",
      "how": "as-is",
-     "tier": "slow",
-     "asserts": "each package module imports first in a cold process, over a floor of 100 modules",
+     "tier": "fast",
+     "asserts": "pyproject's pyright table is the one the baseline was made under and no pyrightconfig overrides it",
      "outcomes": [
       {
-       "id": "contracts.20",
-       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
-       "severity": 1
-      }
-     ],
-     "sources": [
+       "id": "contracts.13",
+       "outcome": "The type ratchet fails on a pyright complaint over its baseline by file and rule and on nothing else; a file the baseline doesn't name has a baseline of none; moving code within a file changes nothing; a missing import of an OPTIONAL package is no complaint but any other missing import is.",
+       "severity": 2
+      },
       {
-       "id": "tests/test_hot_reload_app.py::test_every_module_imports_alone",
-       "file": "tests/test_hot_reload_app.py",
-       "lines": [
-        251,
-        260
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_ctrl_c_quits_the_real_app_without_a_traceback",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "the real app on SIGINT exits 0 with no traceback and writes windows.json",
-     "outcomes": [
-      {
-       "id": "contracts.3",
-       "outcome": "A hung test fails alone and names itself: the timeout is 120 s, xdist workers use the thread method (a C call that never returns still ends), a serial -n0 run uses the signal method (fails the test and goes on) unless the run names a method, and under --dist load with --max-worker-restart=4 a crashed worker's queue goes to its replacement, so a run with a crash still reports a comparable count.",
+       "id": "contracts.9",
+       "outcome": "The merge gate runs on every PR and push to main: lint and the type ratchet's one pyright run on one runner, the fast tier split over four shards under Xvfb (each deselecting the ratchet's test), and a job named tests that is green only when every one of them succeeded.",
        "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_quit_signal.py::test_ctrl_c_quits_the_real_app_without_a_traceback",
-       "file": "tests/test_quit_signal.py",
+       "id": "tests/test_type_ratchet.py::test_the_settings_the_baseline_was_made_under_are_there",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        103,
+        361,
+        377
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_new_complaint_in_the_app",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "real pyright over the app finds nothing over the baseline (the static job runs it once)",
+     "outcomes": [
+      {
+       "id": "contracts.13",
+       "outcome": "The type ratchet fails on a pyright complaint over its baseline by file and rule and on nothing else; a file the baseline doesn't name has a baseline of none; moving code within a file changes nothing; a missing import of an OPTIONAL package is no complaint but any other missing import is.",
+       "severity": 2
+      },
+      {
+       "id": "contracts.9",
+       "outcome": "The merge gate runs on every PR and push to main: lint and the type ratchet's one pyright run on one runner, the fast tier split over four shards under Xvfb (each deselecting the ratchet's test), and a job named tests that is green only when every one of them succeeded.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_no_new_complaint_in_the_app",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        341,
+        358
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_run_that_cant_be_judged_is_exit_2",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a bad or missing baseline, no files analysed, unreadable output, pyright not running and another pyright version: each exits 2, and --raise-baseline repins the version",
+     "outcomes": [
+      {
+       "id": "contracts.14",
+       "outcome": "The ratchet never reads a failure to judge as clean: pyright not finishing, exiting other than 0 or 1, printing non-JSON, or analysing no files is exit 2 (Unjudged), and a timeout kills pyright's whole process group.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_a_bad_baseline_cant_be_judged",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        216,
+        224
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_a_missing_baseline_cant_be_judged",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        227,
+        228
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_no_files_analysed_cant_be_judged",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        174,
+        177
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_output_it_cant_read_cant_be_judged_not_a_new_complaint",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        203,
+        213
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_pyright_not_running_cant_be_judged",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        180,
+        183
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_another_pyright_cant_be_judged_until_the_pin_moves",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        186,
+        192
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_timed_out_pyright_leaves_no_process_behind",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a stand-in with a child times out and the child is gone",
+     "outcomes": [
+      {
+       "id": "contracts.14",
+       "outcome": "The ratchet never reads a failure to judge as clean: pyright not finishing, exiting other than 0 or 1, printing non-JSON, or analysing no files is exit 2 (Unjudged), and a timeout kills pyright's whole process group.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_nothing_is_left_running_when_pyright_times_out",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        231,
+        251
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_plain_run_lowers_the_baseline_only_where_errors_went",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "one baseline: a run with fixes lowers that file, a new complaint elsewhere still exits 1 and is not taken in, nothing gone writes nothing, and the old count is then refused",
+     "outcomes": [
+      {
+       "id": "contracts.15",
+       "outcome": "The baseline only moves on purpose: a plain run lowers it where errors went and only on a full sync, --check writes nothing, --accept takes a split only if no rule's total over the app rose, and --raise-baseline is the one way a total rises; on CI's sync the limits are the baseline moved by CI_SYNC, and a mixed sync is neither.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_the_tool_lowers_where_errors_went",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        102,
+        106
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_lowering_never_lets_a_new_complaint_in",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        115,
+        118
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_nothing_gone_writes_nothing",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        129,
+        133
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_a_lowered_count_then_holds",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        109,
+        112
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_check_reports_what_went_and_writes_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "--check names gone complaints and leaves the baseline byte for byte",
+     "outcomes": [
+      {
+       "id": "contracts.15",
+       "outcome": "The baseline only moves on purpose: a plain run lowers it where errors went and only on a full sync, --check writes nothing, --accept takes a split only if no rule's total over the app rose, and --raise-baseline is the one way a total rises; on CI's sync the limits are the baseline moved by CI_SYNC, and a mixed sync is neither.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_check_says_what_went_and_writes_nothing",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        121,
         126
        ]
       }
      ]
     },
     {
-     "name": "test_one_sigterm_ends_an_app_wedged_in_a_native_call",
-     "how": "as-is",
+     "name": "test_accept_takes_a_split_only_if_no_rules_total_rose",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "with the quit handlers installed and a native deadlock, one SIGTERM ends the process with -SIGTERM",
+     "asserts": "--accept writes a split that moved old complaints, and refuses, writing nothing, one where a rule's total rose or a rule is new to the app",
      "outcomes": [
       {
-       "id": "contracts.3",
-       "outcome": "A hung test fails alone and names itself: the timeout is 120 s, xdist workers use the thread method (a C call that never returns still ends), a serial -n0 run uses the signal method (fails the test and goes on) unless the run names a method, and under --dist load with --max-worker-restart=4 a crashed worker's queue goes to its replacement, so a run with a crash still reports a comparable count.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_quit_signal.py::test_one_sigterm_ends_an_app_wedged_in_a_native_call",
-       "file": "tests/test_quit_signal.py",
-       "lines": [
-        170,
-        194
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_quit_handlers_are_installed_before_the_windows_and_again_before_the_loop",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "in app.py the handler install precedes the window opening and is repeated before the loop",
-     "outcomes": [
-      {
-       "id": "contracts.3",
-       "outcome": "A hung test fails alone and names itself: the timeout is 120 s, xdist workers use the thread method (a C call that never returns still ends), a serial -n0 run uses the signal method (fails the test and goes on) unless the run names a method, and under --dist load with --max-worker-restart=4 a crashed worker's queue goes to its replacement, so a run with a crash still reports a comparable count.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_quit_signal.py::test_the_handlers_are_installed_before_the_windows_and_again_before_the_loop",
-       "file": "tests/test_quit_signal.py",
-       "lines": [
-        197,
-        207
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_narrow_ramp_has_a_coverage_at_its_level",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the key pass with a softness too small to move the edge gives finite coverage at three levels",
-     "outcomes": [
-      {
-       "id": "contracts.7",
-       "outcome": "The tiers are markers conftest applies by name: the default run is the fast tier without golden, slow, live and sweep; --all runs every tier; -m sweep runs the sweep tier alone; and a contract any PR can break (the watch list, the walls, the words, a registration) stays in the fast tier.",
+       "id": "contracts.15",
+       "outcome": "The baseline only moves on purpose: a plain run lowers it where errors went and only on a full sync, --check writes nothing, --accept takes a split only if no rule's total over the app rose, and --raise-baseline is the one way a total rises; on CI's sync the limits are the baseline moved by CI_SYNC, and a mixed sync is neither.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_matte_peak.py::test_a_narrow_ramp_has_a_coverage_at_its_level",
-       "file": "tests/test_matte_peak.py",
+       "id": "tests/test_type_ratchet.py::test_accept_takes_a_split_that_moved_old_complaints",
+       "file": "tests/test_type_ratchet.py",
        "lines": [
-        131,
-        140
+        136,
+        141
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_accept_refuses_a_split_that_swept_a_new_complaint_in",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        144,
+        149
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_accept_refuses_a_rule_that_is_new_to_the_app",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        152,
+        154
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_raise_baseline_is_the_one_way_up",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "--raise-baseline writes a higher total",
+     "outcomes": [
+      {
+       "id": "contracts.15",
+       "outcome": "The baseline only moves on purpose: a plain run lowers it where errors went and only on a full sync, --check writes nothing, --accept takes a split only if no rule's total over the app rose, and --raise-baseline is the one way a total rises; on CI's sync the limits are the baseline moved by CI_SYNC, and a mixed sync is neither.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_raise_is_the_one_way_up",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        157,
+        160
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_a_full_sync_writes_the_baseline",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "sync_of tells full, ci and mixed apart; on ci lowering, accept and raise exit 2 writing nothing; a mixed sync exits 2",
+     "outcomes": [
+      {
+       "id": "contracts.15",
+       "outcome": "The baseline only moves on purpose: a plain run lowers it where errors went and only on a full sync, --check writes nothing, --accept takes a split only if no rule's total over the app rose, and --raise-baseline is the one way a total rises; on CI's sync the limits are the baseline moved by CI_SYNC, and a mixed sync is neither.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_the_syncs_are_told_apart",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        280,
+        283
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_only_a_full_sync_writes_the_baseline",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        311,
+        321
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_a_mixed_sync_cant_be_judged",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        324,
+        327
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_on_cis_sync_the_limits_are_the_baseline_moved_by_ci_sync",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "with CI_SYNC patched to made-up positive and negative entries, the ci limits are the baseline plus the entry, never below zero, and a full sync keeps the baseline",
+     "outcomes": [
+      {
+       "id": "contracts.15",
+       "outcome": "The baseline only moves on purpose: a plain run lowers it where errors went and only on a full sync, --check writes nothing, --accept takes a split only if no rule's total over the app rose, and --raise-baseline is the one way a total rises; on CI's sync the limits are the baseline moved by CI_SYNC, and a mixed sync is neither.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_ci_is_allowed_the_known_difference_and_no_more",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        286,
+        292
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_ci_has_no_spare_room_where_it_sees_fewer",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        295,
+        302
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_a_difference_never_makes_a_limit_negative",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        305,
+        308
        ]
       }
      ]
@@ -1039,22 +509,409 @@
    ]
   },
   {
-   "path": "tests/contracts/test_audit_tool.py",
-   "topic": "suite_audit's own checks on the audit files",
+   "path": "tests/contracts/test_walls.py",
+   "topic": "the import walls of ARCHITECTURE, checked over the source",
    "tests": [
     {
-     "name": "test_validate_refuses_an_audit_file_that_drops_invents_or_miscites_tests",
-     "how": "new",
+     "name": "test_every_module_is_on_one_side_of_the_patch_meta_wall",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "on a scratch audit folder, validate prints ok for a well-formed spec, reading and rebuild, and names the problem for a wrong area, a bad or repeated id, a test judged twice or not at all, an invented test, and an outcome id the spec does not hold",
+     "asserts": "every module has a side, every declared group is in exactly one part, and the parts are exactly the patch and meta layers",
      "outcomes": [
       {
-       "id": "contracts.22",
-       "outcome": "suite_audit validate holds every audit file to the inventory: a spec's area matches its file, ids are <part>.<n> and unique, severity is 1-3 and outcome, breaks_as and where are filled; readings, challenges and rebuilds name real tests, judge every test of a unit exactly once and cite outcome ids that exist; tally is the only place a verdict is decided.",
+       "id": "contracts.20",
+       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_layer_boundary.py::test_every_module_is_on_the_wall",
+       "file": "tests/test_layer_boundary.py",
+       "lines": [
+        337,
+        339
+       ]
+      },
+      {
+       "id": "tests/test_layer_boundary.py::test_every_group_the_source_declares_is_in_a_part",
+       "file": "tests/test_layer_boundary.py",
+       "lines": [
+        149,
+        155
+       ]
+      },
+      {
+       "id": "tests/test_layer_boundary.py::test_no_group_is_in_two_parts_and_every_part_is_in_one_layer",
+       "file": "tests/test_layer_boundary.py",
+       "lines": [
+        79,
+        85
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_patch_module_reaches_the_meta_controller_only_through_the_surface",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "one scan: the imports, attribute handles and names taken from both-layer modules that cross into meta equal the listed SURFACE both ways",
+     "outcomes": [
+      {
+       "id": "contracts.20",
+       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_layer_boundary.py::test_a_patch_module_reaches_the_meta_controller_only_through_the_surface",
+       "file": "tests/test_layer_boundary.py",
+       "lines": [
+        359,
+        366
+       ]
+      },
+      {
+       "id": "tests/test_layer_boundary.py::test_a_patch_module_holds_no_other_handle_on_the_meta_controller",
+       "file": "tests/test_layer_boundary.py",
+       "lines": [
+        383,
+        393
+       ]
+      },
+      {
+       "id": "tests/test_layer_boundary.py::test_a_patch_module_takes_only_the_listed_meta_names_from_a_module_of_both",
+       "file": "tests/test_layer_boundary.py",
+       "lines": [
+        369,
+        380
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_import_scanner_reads_every_shape_of_import",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "absolute, relative (resolved from the file's place), lazy and class-level imports each come back as the module they name",
+     "outcomes": [
+      {
+       "id": "contracts.20",
+       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_reaches_says_what_each_import_names",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        403,
+        413
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_a_relative_import_resolves_from_where_the_file_sits",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        416,
+        423
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_wall_names_a_stem_its_splits_stay_behind_and_a_missing_one_fails_by_name",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a stem's family is the module, its split files and its package; a stem with no file comes back missing without raising; every stem a wall names has a file",
+     "outcomes": [
+      {
+       "id": "contracts.20",
+       "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_type_ratchet.py::test_a_family_is_the_module_its_split_and_its_package",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        392,
+        394
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_a_stem_with_no_file_is_the_file_it_should_be_and_collection_goes_on",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        397,
+        400
+       ]
+      },
+      {
+       "id": "tests/test_type_ratchet.py::test_every_module_a_wall_names_is_there",
+       "file": "tests/test_type_ratchet.py",
+       "lines": [
+        426,
+        431
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/contracts/test_doc_tails.py",
+   "topic": "the union-merged doc tails, the checks on what a union can hide, and sort_register",
+   "tests": [
+    {
+     "name": "test_gitattributes_merges_the_four_tails_by_union",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": ".gitattributes names exactly the four tails as merge=union and each exists",
+     "outcomes": [
+      {
+       "id": "contracts.18",
+       "outcome": "The doc tails (DECISION-REGISTER.md, DECISIONS.md, plans/11-hand-checks.md, plans/README.md) merge by union, and test_doc_numbers fails on what a clean union can hide: two register rows, sections, hand-check groups or check numbers with one number, a heading with nothing under it, two 'Judge it.' lines under one heading, a row with no section or a section with no row, a table row with the wrong cell count, or a check outside a lettered group.",
        "severity": 2
       }
      ],
-     "sources": []
+     "sources": [
+      {
+       "id": "tests/test_doc_numbers.py::test_gitattributes_still_names_the_tails",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        242,
+        247
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_real_docs_take_no_number_twice",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the register, the hand checks and DECISIONS.md hold no row, section, group or check number twice, with a floor so the scan cannot go blind",
+     "outcomes": [
+      {
+       "id": "contracts.18",
+       "outcome": "The doc tails (DECISION-REGISTER.md, DECISIONS.md, plans/11-hand-checks.md, plans/README.md) merge by union, and test_doc_numbers fails on what a clean union can hide: two register rows, sections, hand-check groups or check numbers with one number, a heading with nothing under it, two 'Judge it.' lines under one heading, a row with no section or a section with no row, a table row with the wrong cell count, or a check outside a lettered group.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_doc_numbers.py::test_no_number_or_letter_is_taken_twice",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        54,
+        63
+       ]
+      },
+      {
+       "id": "tests/test_doc_numbers.py::test_no_decision_is_there_twice",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        186,
+        188
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_row_has_a_section_and_every_section_its_text",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "register rows and sections pair both ways, no heading is empty and none holds two 'Judge it.' lines",
+     "outcomes": [
+      {
+       "id": "contracts.18",
+       "outcome": "The doc tails (DECISION-REGISTER.md, DECISIONS.md, plans/11-hand-checks.md, plans/README.md) merge by union, and test_doc_numbers fails on what a clean union can hide: two register rows, sections, hand-check groups or check numbers with one number, a heading with nothing under it, two 'Judge it.' lines under one heading, a row with no section or a section with no row, a table row with the wrong cell count, or a check outside a lettered group.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_doc_numbers.py::test_every_row_has_a_section_and_every_section_a_row",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        163,
+        167
+       ]
+      },
+      {
+       "id": "tests/test_doc_numbers.py::test_every_section_keeps_its_text",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        156,
+        160
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_table_row_has_its_tables_cells",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "register rows have four cells and DECISIONS.md rows their table's count",
+     "outcomes": [
+      {
+       "id": "contracts.18",
+       "outcome": "The doc tails (DECISION-REGISTER.md, DECISIONS.md, plans/11-hand-checks.md, plans/README.md) merge by union, and test_doc_numbers fails on what a clean union can hide: two register rows, sections, hand-check groups or check numbers with one number, a heading with nothing under it, two 'Judge it.' lines under one heading, a row with no section or a section with no row, a table row with the wrong cell count, or a check outside a lettered group.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_doc_numbers.py::test_a_row_has_the_tables_cells",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        170,
+        173
+       ]
+      },
+      {
+       "id": "tests/test_doc_numbers.py::test_every_decisions_row_has_its_tables_cells",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        191,
+        200
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_check_sits_in_a_lettered_group",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "no hand check outside a lettered group and no group without one",
+     "outcomes": [
+      {
+       "id": "contracts.18",
+       "outcome": "The doc tails (DECISION-REGISTER.md, DECISIONS.md, plans/11-hand-checks.md, plans/README.md) merge by union, and test_doc_numbers fails on what a clean union can hide: two register rows, sections, hand-check groups or check numbers with one number, a heading with nothing under it, two 'Judge it.' lines under one heading, a row with no section or a section with no row, a table row with the wrong cell count, or a check outside a lettered group.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_doc_numbers.py::test_every_check_sits_in_a_group",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        203,
+        205
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_checks_name_what_a_clean_union_can_hide",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over duplicate-number shapes, a doubled decision (a repeated header is not) and scrambled-merge samples: each detector names the damage",
+     "outcomes": [
+      {
+       "id": "contracts.18",
+       "outcome": "The doc tails (DECISION-REGISTER.md, DECISIONS.md, plans/11-hand-checks.md, plans/README.md) merge by union, and test_doc_numbers fails on what a clean union can hide: two register rows, sections, hand-check groups or check numbers with one number, a heading with nothing under it, two 'Judge it.' lines under one heading, a row with no section or a section with no row, a table row with the wrong cell count, or a check outside a lettered group.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_doc_numbers.py::test_a_clean_union_with_one_number_twice_is_caught",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        66,
+        76
+       ]
+      },
+      {
+       "id": "tests/test_doc_numbers.py::test_a_doubled_decision_is_caught_and_a_header_is_not",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        237,
+        239
+       ]
+      },
+      {
+       "id": "tests/test_doc_numbers.py::test_what_a_scrambled_merge_leaves_is_caught",
+       "file": "tests/test_doc_numbers.py",
+       "lines": [
+        208,
+        217
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_sort_register_orders_rows_and_sections_and_changes_no_text",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "rows and sections sorted, ## and unnumbered ### headings kept with their sections, the tail last, no text changed",
+     "outcomes": [
+      {
+       "id": "contracts.19",
+       "outcome": "sort_register puts DECISION-REGISTER.md's answer-sheet rows and its numbered sections (from the first number given, 544 by default) in row order and changes no text: a ## heading moves with the section under it, an unnumbered ### stays with the section before it, and the tail after the last section stays in place.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sort_register.py::test_unnumbered_headings_stay_with_their_section_and_the_tail_stays_last",
+       "file": "tests/test_sort_register.py",
+       "lines": [
+        48,
+        56
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_sort_changes_nothing_and_older_sections_stay",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the sort is idempotent and sections before the first number keep their order",
+     "outcomes": [
+      {
+       "id": "contracts.19",
+       "outcome": "sort_register puts DECISION-REGISTER.md's answer-sheet rows and its numbered sections (from the first number given, 544 by default) in row order and changes no text: a ## heading moves with the section under it, an unnumbered ### stays with the section before it, and the tail after the last section stays in place.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sort_register.py::test_a_second_run_changes_nothing_and_first_leaves_older_sections",
+       "file": "tests/test_sort_register.py",
+       "lines": [
+        69,
+        76
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_importing_sort_register_sorts_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "running it as an import leaves a scratch register untouched",
+     "outcomes": [
+      {
+       "id": "contracts.19",
+       "outcome": "sort_register puts DECISION-REGISTER.md's answer-sheet rows and its numbered sections (from the first number given, 544 by default) in row order and changes no text: a ## heading moves with the section under it, an unnumbered ### stays with the section before it, and the tail after the last section stays in place.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sort_register.py::test_importing_it_sorts_nothing",
+       "file": "tests/test_sort_register.py",
+       "lines": [
+        59,
+        66
+       ]
+      }
+     ]
     }
    ]
   }

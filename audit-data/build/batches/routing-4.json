@@ -1,0 +1,741 @@
+{
+ "batch": "routing-4",
+ "area": "routing",
+ "files": [
+  {
+   "path": "tests/routing/test_pad_pairs.py",
+   "topic": "pair addresses: two buttons read as one lane",
+   "tests": [
+    {
+     "name": "test_a_pair_lane_reads_its_poles_and_rests_at_half",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a pair lane reads 1.0 on one pole and 0.0 on the other, and rests at 0.5 on release, with both held, or with a pole the totem skips",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_each_pole_moves_the_lane_and_a_release_rests_it",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        46,
+        63
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_both_poles_held_is_the_rest",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        66,
+        71
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_a_pole_the_totem_holds_reads_as_not_pressed",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        136,
+        140
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_lost_or_closed_pad_unfeeds_its_pairs_and_the_route_lets_go",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "after the pad is lost or its device closed while held, only that role's pair lane is unfed and the pushed param returns to its base",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      },
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_pad_lost_while_held_lets_the_route_go",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        74,
+        96
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_a_device_closed_while_held_lets_the_route_go",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        99,
+        110
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_step_row_on_a_pair_acts_as_the_two_rows_it_stands_for",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a pair step row gives the same position sequence as two step rows, and both poles held cancel",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_step_row_on_a_pair_acts_as_the_two_rows_it_stands_for",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        216,
+        240
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_other_button_ops_on_a_pair_are_refused",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "adding a toggle on a pair address raises ValueError",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_other_button_ops_on_a_pair_are_refused",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        256,
+        258
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_pads_pair_is_its_own",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "pair@p2 reads only the second pad and its step row fires from player 2's pad and never player 1's",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      },
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      },
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_second_pad_is_apart_from_the_first",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        113,
+        133
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_a_pair_step_on_at_p2_fires_from_player_2_s_pad_only",
+       "file": "tests/test_players.py",
+       "lines": [
+        228,
+        240
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_d_pad_and_the_cluster_are_two_namespaces",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "pair_poles gives hat sources for the D-pad pair and pad sources for the cluster pair",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_format_lane.py::test_the_d_pad_and_the_cluster_are_two_namespaces",
+       "file": "tests/test_format_lane.py",
+       "lines": [
+        279,
+        284
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pair_resolves_only_from_two_real_buttons",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a row naming pair:S/hat.N makes that lane live on both poles, pairs naming the same, one, an unknown or a non-button control resolve to no lane, and resolving one before the first frame leaves the natural pairs working",
+     "outcomes": [
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      },
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      },
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_pair_no_model_has_is_declared_by_its_row",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        145,
+        156
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_a_pair_that_names_no_two_controls_is_dormant",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        168,
+        170
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_a_row_naming_a_pair_before_the_first_frame_keeps_the_natural_ones",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        159,
+        165
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pad_publishes_only_the_pairs_it_has",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an x360 publishes no edge-only pairs and a later Edge adds them with its own words",
+     "outcomes": [
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_pad_publishes_only_the_pairs_it_has",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        568,
+        574
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_with_no_window_system_a_pair_is_dormant_and_retried",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with gamepad unimportable a pair resolves to no lane and is resolved again later",
+     "outcomes": [
+      {
+       "id": "routing.39",
+       "outcome": "routing imports nothing above it (no ui, app, hands, midi, bridge, learn, dream, hotreload, library) and importing it pulls in no device adapter or panel module; routing_sources sits below it, imports no routing, params or devices, writes no param, and alone imports glfw and gamepad, lazily, to resolve key and pad names.",
+       "severity": 1
+      },
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_no_window_system_leaves_a_pair_dormant",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        635,
+        644
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_midi_desk.py",
+   "topic": "the MIDI desk: dispatch by device and layer, set_desk, and the lights",
+   "tests": [
+    {
+     "name": "test_a_midi_message_goes_to_its_own_devices_rows_only",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "unqualified rows belong to the first MIDI role and qualified rows only to theirs, so two desks' same numbers are two controls; no describe() string",
+     "outcomes": [
+      {
+       "id": "routing.24",
+       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
+       "severity": 2
+      },
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_inputs.py::test_an_unqualified_row_is_the_first_midi_roles",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        84,
+        102
+       ]
+      },
+      {
+       "id": "tests/test_device_inputs.py::test_a_qualified_source_is_its_roles_and_adds_no_colon",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        57,
+        81
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_the_first_apc_desk_reserves_its_controls",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "CC 14/15 are invariant only on the first apc40 desk and another desk's are its own",
+     "outcomes": [
+      {
+       "id": "routing.24",
+       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_on_off_air.py::test_only_the_first_desk_of_the_apc_profile_is_reserved",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        230,
+        239
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_layered_row_on_a_reserved_control_never_acts",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "dispatch and active ignore a global-layer row on a reserved control while a generic profile still dispatches it",
+     "outcomes": [
+      {
+       "id": "routing.24",
+       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_on_off_air.py::test_a_layered_row_on_a_reserved_control_never_acts_its_row_disabled",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        465,
+        477
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_qualified_midi_row_wants_its_own_role",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "wants names the qualified desk's own role as missing while an unqualified row wants the primary",
+     "outcomes": [
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      },
+      {
+       "id": "routing.24",
+       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_wants.py::test_a_qualified_midi_row_wants_its_role_not_the_primary",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        116,
+        123
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_set_desk_drops_rows_on_invariant_controls_with_a_note",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "set_desk drops rows on invariant controls and non-desk sources with notes, forces the layer and leaves the factory row",
+     "outcomes": [
+      {
+       "id": "routing.25",
+       "outcome": "set_desk replaces every patch-layer row with the loaded patch's, dropping with a note each row that is not a MIDI control, would latch SAVE, sits on an invariant control (a retired factory row there quietly) or targets a meta param; a load drops the desk to the patch layer and clears the faders' catch, an undo's restore (load=False) only redraws. bind replaces every row of its own layer on the same physical control (an any-channel row included) and the param's previous control of the same role on that desk, and never takes a row of another layer.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_a_desk_row_on_an_invariant_control_is_dropped_with_a_note",
+       "file": "tests/test_desk.py",
+       "lines": [
+        290,
+        303
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_row_that_could_latch_the_held_only_param_is_refused",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "parametrized over key, note-toggle and set rows: latch_refusal, bind and a file load refuse a row that would latch the held-only param",
+     "outcomes": [
+      {
+       "id": "routing.25",
+       "outcome": "set_desk replaces every patch-layer row with the loaded patch's, dropping with a note each row that is not a MIDI control, would latch SAVE, sits on an invariant control (a retired factory row there quietly) or targets a meta param; a load drops the desk to the patch layer and clears the faders' catch, an undo's restore (load=False) only redraws. bind replaces every row of its own layer on the same physical control (an any-channel row included) and the param's previous control of the same role on that desk, and never takes a row of another layer.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_row_that_could_latch_it_is_refused",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        930,
+        939
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_note_rows_light_is_one_rule_for_the_device_and_the_screen",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "parametrized over a toggle on, an enum's chosen value, a continuous set row at its norm, a trigger echo, a filled unloaded bank pad and an off row: the device and the on-screen desk give the same 2, 1 or 0",
+     "outcomes": [
+      {
+       "id": "routing.27",
+       "outcome": "A note row's light is one rule for the device and the on-screen desk: 2 lit (a toggle on, the enum's chosen value, a continuous set row at its norm, a trigger's echo or own light), 1 for a bank pad whose slot is filled and not loaded, 0 off.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_sinks.py",
+   "topic": "sink rows: what goes out to the bridge each frame",
+   "tests": [
+    {
+     "name": "test_a_sink_row_is_a_meta_row_that_round_trips",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a sink row is a meta row and never a performer, writes and reloads equal, and a bad row is refused; no router.describe strings",
+     "outcomes": [
+      {
+       "id": "routing.28",
+       "outcome": "A sink row's reading, after reg.apply, is the param's effective norm (0 for a trigger or a missing id), or an analyzer lane / CEIL (0 with no analyzer); lane:* fills every lane from its channel on and falls to 0 once when the analyzer stops; an explicit row wins a channel a star also fills; a sink row with a bad source or port is refused in words and is never a performer.",
+       "severity": 2
+      },
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sinks.py::test_a_sink_row_is_a_meta_row_never_a_performer_and_round_trips",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        82,
+        115
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_sink_row_on_an_owned_param_asks_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a sink row on a hand-owned param raises nothing and leaves the owner",
+     "outcomes": [
+      {
+       "id": "routing.28",
+       "outcome": "A sink row's reading, after reg.apply, is the param's effective norm (0 for a trigger or a missing id), or an analyzer lane / CEIL (0 with no analyzer); lane:* fills every lane from its channel on and falls to 0 once when the analyzer stops; an explicit row wins a channel a star also fills; a sink row with a bad source or port is refused in words and is never a performer.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sinks.py::test_a_sink_row_on_an_owned_param_asks_nothing",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        118,
+        126
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_sink_reads_the_effective_norm_or_the_lane_after_apply",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "sink_values gives a param's effective norm after reg.apply (landed early in the pass or by apply), a lane as lane / CEIL, 0 without an analyzer, and an explicit row beats lane:* on its channel",
+     "outcomes": [
+      {
+       "id": "routing.28",
+       "outcome": "A sink row's reading, after reg.apply, is the param's effective norm (0 for a trigger or a missing id), or an analyzer lane / CEIL (0 with no analyzer); lane:* fills every lane from its channel on and falls to 0 once when the analyzer stops; an explicit row wins a channel a star also fills; a sink row with a bad source or port is refused in words and is never a performer.",
+       "severity": 2
+      },
+      {
+       "id": "routing.7",
+       "outcome": "The modulation pass runs the table as a graph in dependency order, so everything a performer moves lands the same frame: an LFO owning another LFO's depth, a macro behind a depth subscriber scaling a push, a modulated scale, a modifier reading a lane or its own params, and an envelope's fire and gate all land before their reader. Only params a later node reads are landed inside the pass (under the frame's mark, never twice); every other param lands in reg.apply in registry order.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sinks.py::test_sink_values_read_effective_values_and_an_explicit_row_wins_its_channel",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        137,
+        152
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_sinks_still_send_after_apply",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1929,
+        1955
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_sources.py",
+   "topic": "the shared sources: the address grammar, resolution, and each deck's own layer and clock",
+   "tests": [
+    {
+     "name": "test_the_source_grammar_parses_channels_numbers_and_performers",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "matches(), channel and number parsing and is_performer give the expected results for each source form; no describe() string",
+     "outcomes": [
+      {
+       "id": "routing.14",
+       "outcome": "A param has at most one performer: add, bind and enable raise Owned when another enabled performer holds the target (a row that fails to wake stays off); replace_owner is the one door onto a taken target and removes whoever performs it at commit time, retargeting and waking an existing row; disabled rows own nothing, and gates do not exempt a row.",
+       "severity": 2
+      },
+      {
+       "id": "routing.24",
+       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
+       "severity": 2
+      },
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_source_grammar",
+       "file": "tests/test_routing.py",
+       "lines": [
+        86,
+        113
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_source_qualified_with_the_primarys_own_role_reads_the_bare_lanes",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "pad@pad and axis@pad rows fire and read only for the primary pad, and axis@pad:RT reads the bare lanes only on the router whose table's primary is that pad, re-resolving when it changes",
+     "outcomes": [
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_a_row_qualified_with_the_primary_pads_own_role_is_its",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1863,
+        1886
+       ]
+      },
+      {
+       "id": "tests/test_routing_sources.py::test_each_router_resolves_an_address_against_its_own_tables_primaries",
+       "file": "tests/test_routing_sources.py",
+       "lines": [
+        27,
+        39
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_decks_read_one_shared_lane_and_keep_their_own_rows",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two routers over one Sources read one lane and a press acts only on the table whose router got the pad",
+     "outcomes": [
+      {
+       "id": "routing.30",
+       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_two_decks_read_one_lane_and_keep_their_rows",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        524,
+        545
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_layered_view_hides_shared_schemes_on_read_and_writes_through",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a Layered view hides shared schemes on read, writes, pops and setdefaults through to the shared store, and keeps its own lanes its own",
+     "outcomes": [
+      {
+       "id": "routing.30",
+       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_a_view_hides_a_read_and_not_a_write",
+       "file": "tests/test_players.py",
+       "lines": [
+        522,
+        530
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_a_view_pops_and_defaults_as_it_writes",
+       "file": "tests/test_players.py",
+       "lines": [
+        533,
+        545
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_decks_modifier_lanes_are_its_own",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "mod lanes live on each router's own layer, never on the shared sources, and vanish with the modifier",
+     "outcomes": [
+      {
+       "id": "routing.30",
+       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
+       "severity": 2
+      },
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing_sources.py::test_a_routers_modifiers_stay_off_the_sources",
+       "file": "tests/test_routing_sources.py",
+       "lines": [
+        57,
+        77
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_clock_for_every_router_over_the_sources",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the first bank's clock is shared by every router, the same clock again is fine and a different one is refused",
+     "outcomes": [
+      {
+       "id": "routing.30",
+       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing_sources.py::test_one_clock_for_every_router_over_the_sources",
+       "file": "tests/test_routing_sources.py",
+       "lines": [
+        128,
+        140
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

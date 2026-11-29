@@ -1,0 +1,641 @@
+{
+ "batch": "media-8",
+ "area": "media",
+ "files": [
+  {
+   "path": "tests/media/test_textures_and_fit.py",
+   "topic": "Turning channel frames into textures only when read, and fitting them into the frame",
+   "tests": [
+    {
+     "name": "test_a_channel_nothing_reads_is_never_uploaded",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a channel nothing reads is never read or uploaded and the backdrop channel is read once a frame",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_unconsumed_channel_not_uploaded",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        321,
+        330
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_pixels_upload_only_when_the_frame_moves",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a frame uploads once, again only when (frame, t) moves, and a new size makes a new texture",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_upload_only_when_frame_moves",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        216,
+        230
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_gpu_frame_is_wrapped_never_uploaded",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a GPU frame is wrapped, repeated reads reuse the wrapper, and release leaves the source texture intact",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_texture_frame_is_wrapped_never_uploaded",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        233,
+        246
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_wrapper_per_distinct_texture_bounded",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "30 alternating grabs make 3 wrappers shared across channels and the cache is bounded at WRAPPERS",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_one_wrapper_per_distinct_texture_however_the_frames_alternate",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        249,
+        281
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_texture_remade_under_a_reused_name_gets_its_own_wrapper",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a bumped generation under a reused GL name gets a new wrapper with sampler params on the new object",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_texture_made_anew_under_a_reused_name_gets_its_own_wrapper",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        284,
+        318
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_gpu_frame_through_the_fit_pass_is_asked_once_and_right_way_up",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a gl_poll source is asked once a frame, never through latest, uploads nothing, and GL row order draws right way up",
+     "outcomes": [
+      {
+       "id": "media.11",
+       "outcome": "Each source is read once a frame however many decks and readers ask (`begin_frame` / `read`): both renderers get the same `MediaFrame`, and a `gl_poll` source is asked only once; before any `begin_frame` each read is fresh.",
+       "severity": 2
+      },
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_texture_frame_through_the_fit_pass",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        409,
+        435
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_frozen_rectangle_frame_is_never_blitted_again",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "a rectangle-frame channel frozen at rate 0 through MediaState is blitted no more while the held frame is read; no hand-built _Slot key",
+     "outcomes": [
+      {
+       "id": "media.10",
+       "outcome": "A live feed (or the GRAPH canvas) on a channel at rate 0 holds exactly the frame it showed and the channel says `frozen`; a rate other than 0 lets it go live again.",
+       "severity": 2
+      },
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_frozen_rectangle_frame_is_never_copied_again",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        694,
+        711
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_syphon_frame_samples_through_the_fit_pass",
+     "how": "as-is",
+     "tier": "live",
+     "asserts": "Syphon rectangle textures are blitted on the GPU and sampled by the fit pass with correct colours and no GL error",
+     "outcomes": [
+      {
+       "id": "media.35",
+       "outcome": "A Syphon server becomes `syphon:<app>/<server>`, scanned on its own thread; its frames are rectangle textures read zero-copy, and its client is made, read and let go only on the frame thread, a restarted server (new uuid) getting a new client and a failed one retried after 2 s.",
+       "severity": 2
+      },
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_syphon_frame_samples_through_the_fit_pass",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        438,
+        540
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fit_scale_for_each_fit",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fit_scale gives cover cropping, contain letterboxing, stretch 1, and cover for an unknown fit",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_fit_scales",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        177,
+        186
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_fit_draws_right_way_up",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "contain leaves bars, cover crops, stretch fills, and the still is right way up in each",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_fit_modes",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        391,
+        406
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_still_under_the_scene_shows_through_at_its_alpha",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a red still under the scene shows through, at alpha 0.5 half red, and unwired leaves black",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      },
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_backdrop_under_scene",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        333,
+        349
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_backdrop_shows_through_an_effect_after_the_scene",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the red backdrop shows in at least half the picture after a second acid after the scene",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_the_backdrop_shows_through_an_effect_after_the_scene",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        595,
+        614
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_composite_lays_the_scene_and_its_effect_over_the_media",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a see-through scene over a red still stays red, faces cover it only where drawn, also through a full-mix effect",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_composite_lays_the_scene_and_its_effect_over_the_media",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        617,
+        649
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_half_transparent_scene_over_white_is_premultiplied_over",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "translucent faces over a white still equal the premultiplied over, and cut_through changes nothing on an opaque window",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_half_transparent_scene_over_white_is_honest_on_an_opaque_window",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        652,
+        691
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_channel_wired_to_an_output_fills_it",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "media.c wired to output.1.image fills output 1 while output 2 keeps the shape",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      },
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_media_wire_to_output",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        377,
+        388
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_media_page_previews_cost_two_small_uploads_a_frame",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "eight playing clips cost at most PREVIEWS_PER_FRAME previews a frame at PREVIEW_W, round robin, while a read channel keeps its full upload",
+     "outcomes": [
+      {
+       "id": "media.40",
+       "outcome": "The MEDIA page's previews cost little: a channel nothing reads gets a small texture at most 320 px wide from every k-th row and column, written only when the frame moved, a GPU frame going through `texture` with no copy; library thumbnails are uploaded at most four a frame and at most 256 kept, the least recently drawn released first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_the_media_page_previews_cost_two_small_uploads_a_frame",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        729,
+        765
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_tables_other_parts_mirror_stay_equal",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "graph.MEDIA_CHANNELS and media_tex.FITS equal the channels tables and the texture-target constants match",
+     "outcomes": [
+      {
+       "id": "media.44",
+       "outcome": "The tables other parts mirror stay equal: `graph.MEDIA_CHANNELS` equals `channels.CHANNELS`, `media_tex.FITS` equals `channels.FITS`, `masks.cover_scale` equals `fit_scale(COVER)`, and `media_tex` imports only moderngl, numpy and glsl (the render stack's wall).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_the_graph_knows_the_channels_media_does",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        74,
+        84
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_channels_in_the_graph.py",
+   "topic": "A channel wired into the graph: wire ends, the faces pattern and effect aux inputs",
+   "tests": [
+    {
+     "name": "test_the_channels_are_wire_sources_and_nothing_wires_into_one",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "media.a to media.h wire into any picture port, there is no ninth, nothing wires into a channel, and the built graph holds the MediaNode",
+     "outcomes": [
+      {
+       "id": "media.44",
+       "outcome": "The tables other parts mirror stay equal: `graph.MEDIA_CHANNELS` equals `channels.CHANNELS`, `media_tex.FITS` equals `channels.FITS`, `masks.cover_scale` equals `fit_scale(COVER)`, and `media_tex` imports only moderngl, numpy and glsl (the render stack's wall).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_the_channels_are_wire_ends",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        153,
+        174
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_channel_wired_to_the_faces_pattern_is_drawn_on_the_faces",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a red still on pattern.media reddens the faces centre; unwired or an empty channel draws the plain faces",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_faces_show_channel",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        143,
+        162
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_channel_on_an_aux_is_drawn_at_the_mix",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "media.a on blend.aux at mix 1 draws the still and at mix 0.5 half of it",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_aux_wired_from_channel",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        223,
+        241
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_blend_mode_with_an_aux_gives_its_colour",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "over, multiply, screen, difference and luma key with a red aux give the expected colours",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_blend_modes_with_an_aux",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        267,
+        285
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_displace_moves_pixels_by_the_aux",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a gradient aux displaces a checker, a flat grey aux moves nothing, and the red/green mode moves it",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_displace_moves_pixels",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        244,
+        264
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unwired_aux_leaves_the_picture_unchanged",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "blend in every mode and displace with nothing on aux return the input unchanged",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_unwired_aux_reads_black",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        209,
+        220
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_other_effect_draws_the_same_with_an_aux_bound",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "every effect without an aux draws identically with an aux texture bound as without; no FS_HEAD string checks",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_old_effects_still_compile",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        288,
+        304
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_aux_wire_leaves_the_effect_in_its_run",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with media.a on blend.aux each blend node reads the channel on aux and the run order is unchanged",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_an_aux_wire_leaves_the_effect_in_its_run",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        76,
+        99
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_mask_or_geometry_on_an_aux_is_refused_as_a_note",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a mask or geometry wired to blend.aux is a note leaving the default graph while picture sources are accepted",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_aux_refusal_is_a_note",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        63,
+        73
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

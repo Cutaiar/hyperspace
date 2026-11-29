@@ -1,0 +1,744 @@
+{
+ "batch": "graph-6",
+ "area": "graph",
+ "files": [
+  {
+   "path": "tests/graph/test_editor_routes.py",
+   "topic": "ROUTING and GRAPH are one table: a cable into a mod pin lands the row Learn would make (panel.7, panel.8)",
+   "tests": [
+    {
+     "name": "test_a_cable_into_a_mod_pin_lands_the_row_learn_would",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "hand and lane pins into mod stubs give Learn's rows with DEFAULT_ROUTE_FEEL, a desk knob and pad become setter rows, a macro a subscriber, and a hand into base is refused in words with the table untouched",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_connecting_a_source_to_a_mod_port_adds_the_route_learn_would",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        72,
+        109
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_a_graph_cable_into_a_mod_pin_lands_the_smooth_spring",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1467,
+        1482
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_a_hand_into_a_base_port_is_refused_in_words_and_a_pad_is_a_setter_row",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        135,
+        169
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_source_routes_with_its_own_feel",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an LFO route is a push at PUSH_DEPTH with the spring, an envelope a push resting at the base with motion None, and an envelope onto a toggle or integer stays the position row",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_an_lfo_route_is_unchanged",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1432,
+        1447
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_an_envelope_route_is_a_push_about_the_base",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1391,
+        1416
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_an_envelope_on_a_toggle_stays_position",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1419,
+        1429
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_route_from_an_envelope_keeps_auto_feel",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1450,
+        1464
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_route_from_lists_what_may_drive_the_param",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "Route from lists LFOs, envelopes and the eight macros on a modulatable param with the driving one checked (a click adds nothing), and nothing on a trigger, fixed param, macro or BPM",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_route_from_lists_the_lfos_and_envelopes_on_a_modulatable_param",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1195,
+        1237
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_route_from_lists_the_macros_on_a_param_a_base_subscriber_may_name",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1240,
+        1262
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_an_lfo_already_driving_is_checked",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1368,
+        1376
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_route_from_makes_the_row_a_cable_makes_in_one_undo_step",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "Route from LFO 1, from a macro and from new LFO make the same row as a GRAPH connect in one undo step, the macro knob moves the param over its throw, and a full bank greys new LFO",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_route_from_an_lfo_makes_the_route_a_graph_cable_makes",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1308,
+        1327
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_route_from_a_macro_makes_the_base_subscriber_a_graph_cable_makes",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1265,
+        1305
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_route_from_new_lfo_adds_one_and_routes_it",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1346,
+        1365
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_moving_a_cables_end_moves_the_performers_route_and_its_depth_subs",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "on a test-built macro depth route moving the end re-points the performer's row only, its depth sub follows, and a taken target asks Replace",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_a_move_picks_up_the_performer_not_a_sleeping_route",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        600,
+        611
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_moving_a_cables_end_moves_the_route_and_its_depth_subs_follow"
+     ]
+    },
+    {
+     "name": "test_a_cable_onto_a_taken_param_asks_replace_or_keep",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a cable onto a held param asks, Keep leaves it, Replace makes the new row the owner and the canvas draws it",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      },
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_a_taken_param_asks_and_replace_owner_lands_the_cable",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        112,
+        132
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a cable made on GRAPH is a non-meta performer row of the loaded patch (dirty, bindings.json untouched), drawn in the side pane, and removing it through the table removes the cable",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_the_routing_page_and_the_graph_page_show_one_table",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        252,
+        286
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_a_route_from_the_canvas_is_a_performer_row_in_the_loadable"
+     ]
+    },
+    {
+     "name": "test_learn_from_a_port_lands_as_a_cable",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "Learn hand from a mod pin's menu arms learn, the hand completes it and the row is a cable next frame",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_learn_from_a_port_lands_as_a_cable",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        214,
+        249
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_editor_canvas.py",
+   "topic": "the canvas draws the whole graph and its head fits the page (panel.11, panel.16, panel.17)",
+   "tests": [
+    {
+     "name": "test_the_pad_nodes_details_draw_the_pad",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a gamepad node bound to the pad draws its picture and dials in the side pane, others do not",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_the_pad_nodes_details_draw_the_pad",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1532,
+        1570
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_far_and_near_hold_between_their_thresholds_and_while_a_button_is_down",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "is_far has hysteresis between the near and far thresholds and a held button keeps its pins",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_far.py::test_the_threshold_holds_between_its_two_sides_and_while_a_button_is_down",
+       "file": "tests/test_graph_far.py",
+       "lines": [
+        13,
+        21
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fit_box_centres_the_content_beside_the_pane_or_under_the_band",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "fit_box centres content in the canvas left of the pane or under a band, inside it, never closer than the start zoom",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_fit.py::test_the_box_puts_the_content_in_the_middle_of_whats_left_beside_the_pane",
+       "file": "tests/test_graph_fit.py",
+       "lines": [
+        25,
+        33
+       ]
+      },
+      {
+       "id": "tests/test_graph_fit.py::test_the_box_under_a_band_and_never_closer_than_the_start_zoom",
+       "file": "tests/test_graph_fit.py",
+       "lines": [
+        36,
+        45
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "at four widths every head chip and a short or long note lie inside the page, with every mark lit and a device missing, and a note moves no node",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_head.py::test_every_head_chip_is_inside_the_page",
+       "file": "tests/test_graph_head.py",
+       "lines": [
+        96,
+        129
+       ]
+      },
+      {
+       "id": "tests/test_graph_head.py::test_a_warning_is_drawn_whole_inside_the_page",
+       "file": "tests/test_graph_head.py",
+       "lines": [
+        137,
+        154
+       ]
+      },
+      {
+       "id": "tests/test_graph_head.py::test_a_message_moves_no_node",
+       "file": "tests/test_graph_head.py",
+       "lines": [
+        157,
+        170
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_head_menus_toggle_and_jump_in_two_clicks",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the canvas chip toggles patch only, the menu stays open for cost, Escape closes it, and the areas menu jumps",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_head.py::test_the_mouse_toggles_and_jumps_in_two_clicks",
+       "file": "tests/test_graph_head.py",
+       "lines": [
+        71,
+        93
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_editor_modulators.py",
+   "topic": "GRAPH draws envelopes and the sequencer, and adds or removes LFOs and envelopes through their banks",
+   "tests": [
+    {
+     "name": "test_envelopes_and_the_sequencer_are_drawn_idle_until_routed",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "five envelope nodes and a sequencer with five lane ports are drawn, idle with no placeholder until routed, a routed envelope draws one bundle to its target, a lane route leaves the lane port, and a picker-added LFO is revealed",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_seq.py::test_env_and_seq_are_node_kinds_in_the_modulation_area",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        28,
+        50
+       ]
+      },
+      {
+       "id": "tests/test_graph_seq.py::test_defaults_draw_no_placeholder_and_keep_the_new_nodes_idle",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        53,
+        63
+       ]
+      },
+      {
+       "id": "tests/test_graph_seq.py::test_a_routed_envelope_is_drawn_with_one_bundle_to_its_target",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        68,
+        81
+       ]
+      },
+      {
+       "id": "tests/test_graph_seq.py::test_a_route_from_a_sequencer_lane_leaves_the_sequencer_node",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        84,
+        90
+       ]
+      },
+      {
+       "id": "tests/test_graph_seq.py::test_a_picker_added_lfo_is_drawn_off_its_idle_line",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        228,
+        245
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_lane_cable_follows_its_envelope_and_cannot_be_deleted",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a lane with a step on cables to its envelope's fire, dormant stopped, live running, off muted; a drag rebinds it with no row; a delete is refused; a removed envelope draws no lane cable",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_seq.py::test_a_lane_with_a_step_on_is_a_binding_cable_to_its_envelope",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        95,
+        123
+       ]
+      },
+      {
+       "id": "tests/test_graph_seq.py::test_a_lane_rebinds_by_a_drag_onto_an_envelopes_fire_and_cannot_be_deleted",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        126,
+        144
+       ]
+      },
+      {
+       "id": "tests/test_graph_seq.py::test_a_lane_bound_to_a_removed_envelope_draws_nothing",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        147,
+        154
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_banks_add_and_remove_voices_in_one_undo_step_and_keep_their_gaps",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the picker adds an LFO to the cap and refuses past it in words, deleting lfo.2 leaves its route dormant, env 1 refuses delete while env 6 goes, each one undo step, and ids keep their gaps",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      },
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_seq.py::test_the_picker_adds_an_lfo_up_to_the_cap",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        248,
+        261
+       ]
+      },
+      {
+       "id": "tests/test_graph_seq.py::test_the_menu_deletes_an_lfo_through_its_bank_one_undo_step",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        195,
+        206
+       ]
+      },
+      {
+       "id": "tests/test_graph_seq.py::test_a_lane_envelope_is_refused_an_extra_one_goes",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        209,
+        225
+       ]
+      },
+      {
+       "id": "tests/test_graph_seq.py::test_bank_ids_keep_their_gaps",
+       "file": "tests/test_graph_seq.py",
+       "lines": [
+        159,
+        172
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_editor_groups.py",
+   "topic": "group, ungroup, rename, open, fold and drag edit the patch's groups as one undo step; membership stays right on every road (panel.15)",
+   "tests": [
+    {
+     "name": "test_a_group_made_taken_apart_and_remade_by_the_mouse",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "box-select and Group by the menu, open it (the menu offers open and ungroup), drag members out, regroup as group.2 and Delete a member out of its list",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_a_group_made_taken_apart_and_remade_by_the_mouse",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        2207,
+        2294
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_the_right_click_menus_offer_group_with_two_nodes_selected"
+     ]
+    },
+    {
+     "name": "test_a_member_leaves_its_group_by_a_drag_out_and_the_last_takes_the_group",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "dragging one or two members out leaves the group in one undo step and a nudge keeps them, the last leaving removes the group with the layout written, and one dropped on a cable leaves and splices",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_groups.py::test_the_last_member_leaving_takes_the_group",
+       "file": "tests/test_graph_groups.py",
+       "lines": [
+        109,
+        116
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_a_group_member_dropped_out_onto_a_cable_leaves_and_splices",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1967,
+        1988
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_a_member_dragged_out_leaves_the_group"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_editor_spawn.py",
+   "topic": "a saved patch spawns onto the canvas as one undo step through the ordinary doors; save as patch writes that one file (panel.14)",
+   "tests": [
+    {
+     "name": "test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the sheet lands nothing until answered, keep-all lands the splice with the host row kept in one step, a refused source conflict keeps the host row with a note, and a two-inlet patch is refused",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      },
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_groups.py::test_a_source_conflict_the_table_refuses_leaves_the_hosts_rows_whole",
+       "file": "tests/test_graph_groups.py",
+       "lines": [
+        166,
+        183
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_a_splice_that_raises_the_sheet_lands_the_splice_with_its_answers",
+      "tests/test_graph_groups.py::test_splice_on_a_cable_lands_the_patch_in_the_run_in_one_step"
+     ]
+    },
+    {
+     "name": "test_wire_as_saved_wires_only_free_ports",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the free port is wired and a taken one refused in one undo step, the freed port then wires, and a port naming a missing node is refused with no landing",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      },
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_groups.py::test_wire_as_saved_refuses_a_node_the_loadable_lacks",
+       "file": "tests/test_graph_groups.py",
+       "lines": [
+        186,
+        210
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_wire_as_saved_wires_the_free_ports_and_refuses_a_taken_one"
+     ]
+    },
+    {
+     "name": "test_save_as_patch_writes_its_own_file_only",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "save as patch writes one new file and an update the same text, never replaces another patch of that name, and a group the canvas may hold but a patch cannot (a hands layer) is refused with no file written",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      },
+      {
+       "id": "graph.2",
+       "outcome": "A section this build cannot read at all is refused with GraphError and a reason in words: not an object, an unknown key or node kind, a malformed wire, the same wire twice, two nodes of one instance, two hands laid, `laid` on a hands node that makes no layer, or a frame value other than \"wired\". read_graph never raises any other exception, and a refused section draws nothing. Nothing is filled in.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_groups.py::test_one_selector_two_rules_the_save_and_the_canvas",
+       "file": "tests/test_graph_groups.py",
+       "lines": [
+        125,
+        144
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_save_as_patch_writes_that_file_and_nothing_else",
+      "tests/test_graph_groups.py::test_save_as_patch_never_replaces_another_patch_of_that_name",
+      "tests/test_graph_groups.py::test_a_group_holds_a_hands_layer_alone_and_the_save_refuses_it_in_words"
+     ]
+    }
+   ]
+  }
+ ]
+}

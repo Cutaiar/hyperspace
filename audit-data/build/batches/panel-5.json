@@ -1,0 +1,899 @@
+{
+ "batch": "panel-5",
+ "area": "panel",
+ "files": [
+  {
+   "path": "tests/panel/test_ui_json.py",
+   "topic": "<machine>/ui.json: read leniently, written atomically",
+   "tests": [
+    {
+     "name": "test_a_bad_ui_json_reads_as_empty_and_a_failed_write_costs_only_the_memory",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "missing and non-object ui.json read as empty and an unwritable path does not raise",
+     "outcomes": [
+      {
+       "id": "panel.29",
+       "outcome": "<machine>/ui.json (the side pane width, the patches' folds) is read leniently and written atomically: a missing, unreadable or non-object file reads as empty and the panel opens; a failed write is said on stderr and costs only the memory; a module's own key is written with the rest of the file kept.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_a_bad_ui_json_costs_only_the_memory",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        301,
+        305
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_grip_writes_its_width_keeping_the_other_keys",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "dragging the grip resizes and persists side_w with the other keys kept, the pane has no scroll range, and a view click writes nothing",
+     "outcomes": [
+      {
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
+       "severity": 2
+      },
+      {
+       "id": "panel.29",
+       "outcome": "<machine>/ui.json (the side pane width, the patches' folds) is read leniently and written atomically: a missing, unreadable or non-object file reads as empty and the panel opens; a failed write is said on stderr and costs only the memory; a module's own key is written with the rest of the file kept.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_the_pane_never_scrolls_and_the_grip_still_drags",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        366,
+        387
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_the_view_writes_nothing_and_an_old_fold_file_is_left_alone",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        286,
+        298
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_control_window.py",
+   "topic": "CONTROLS pinned in the window beside the desk and pad; the imgui renderer",
+   "tests": [
+    {
+     "name": "test_controls_fills_the_window_or_sits_right_of_the_column",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a fresh Panel opens on graph filling the window; with the column up the panel is never under PANEL_W and the column at most half, the desk never under MIN_W, panel_rect inside the window at every combination; no 4:3 constants pinned",
+     "outcomes": [
+      {
+       "id": "panel.21",
+       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
+       "severity": 2
+      },
+      {
+       "id": "panel.30",
+       "outcome": "CONTROLS is pinned to the control window, never dragged: the whole window, or right of the desk and pad column at least PANEL_W wide with the column taking what is left; H hides it and the desk fills the window; the desk's or pad's close brings a hidden panel back rather than leave the window empty.",
+       "severity": 2
+      },
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_shell.py::test_the_panel_opens_on_graph_filling_the_window",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        45,
+        57
+       ]
+      },
+      {
+       "id": "tests/test_ui_desk.py::test_the_desk_takes_the_room_it_has",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        210,
+        252
+       ]
+      },
+      {
+       "id": "tests/test_ui_desk.py::test_the_panel_opens_beside_a_four_by_three_desk",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        381,
+        394
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_the_panel_stays_in_a_window_too_narrow_for_it_and_the_column",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        56,
+        64
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_the_pad_takes_the_top_of_the_desks_column",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        158,
+        180
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_closing_the_desk_or_pad_brings_a_hidden_panel_back",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the desk's or pad's close chip brings back a hidden panel unless the desk fills the window",
+     "outcomes": [
+      {
+       "id": "panel.30",
+       "outcome": "CONTROLS is pinned to the control window, never dragged: the whole window, or right of the desk and pad column at least PANEL_W wide with the column taking what is left; H hides it and the desk fills the window; the desk's or pad's close brings a hidden panel back rather than leave the window empty.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_desk.py::test_the_close_chip_closes_the_desk_and_never_leaves_the_window_empty",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        163,
+        170
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_the_pads_x_closes_it_and_never_leaves_the_window_empty",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        25,
+        53
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_desk_sits_under_the_pad",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with both up the desk room starts below the pad window and inside the display",
+     "outcomes": [
+      {
+       "id": "panel.30",
+       "outcome": "CONTROLS is pinned to the control window, never dragged: the whole window, or right of the desk and pad column at least PANEL_W wide with the column taking what is left; H hides it and the desk fills the window; the desk's or pad's close brings a hidden panel back rather than leave the window empty.",
+       "severity": 2
+      },
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pad.py::test_the_desk_moves_under_the_pad",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        285,
+        296
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_renderer_draws_in_cpp_or_as_it_did",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "native draws through the C++ backend and scales clip rects to framebuffer pixels; otherwise the Python renderer draws",
+     "outcomes": [
+      {
+       "id": "panel.43",
+       "outcome": "The control window's imgui draw goes through Dear ImGui's own OpenGL 3 backend where there is one, else as GlfwRenderer draws; the Python renderer's handles and font textures stay and the clip rects are left in framebuffer pixels after the draw, so the panel:graph replay still reads them.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_on_change.py::test_the_renderer_draws_in_cpp_or_as_it_did",
+       "file": "tests/test_ui_on_change.py",
+       "lines": [
+        95,
+        109
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_on_screen_desk.py",
+   "topic": "the APC40 drawn from the live table",
+   "tests": [
+    {
+     "name": "test_the_desk_lights_the_live_layers_rows_and_follows_an_edit",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "on a built patch the lit set is the layer's rows plus invariants on both layers, removing, binding or disabling a row changes it at once with no MIDI adapter, and a retargeted row redraws while a fader keeps its pickup catch",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_desk.py::test_the_diagram_follows_an_edit_and_needs_no_midi_device",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        97,
+        109
+       ]
+      },
+      {
+       "id": "tests/test_ui_desk.py::test_the_cached_map_follows_a_row_on_send_b_switched_off",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        471,
+        480
+       ]
+      },
+      {
+       "id": "tests/test_desk.py::test_a_desk_edit_on_the_page_redraws_and_keeps_the_faders_catch",
+       "file": "tests/test_desk.py",
+       "lines": [
+        164,
+        184
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_ui_desk.py::test_the_diagram_lights_the_loaded_loadables_desk_and_the_invariant_controls"
+     ]
+    },
+    {
+     "name": "test_each_desk_control_has_one_unique_glyph_and_one_cell",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "LAYOUT has one entry per protocol control, no cells overlap, glyphs are unique and resolve on any channel, and every row of DEFAULT_MAP, the factory desk, the meta table and built patches has one",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_desk.py::test_one_layout_entry_per_protocol_control",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        45,
+        58
+       ]
+      },
+      {
+       "id": "tests/test_ui_desk.py::test_no_two_layout_entries_overlap",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        61,
+        68
+       ]
+      },
+      {
+       "id": "tests/test_ui_desk.py::test_glyphs_are_unique_and_short",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        71,
+        80
+       ]
+      },
+      {
+       "id": "tests/test_ui_desk.py::test_the_glyph_resolves_a_row_on_any_channel",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        83,
+        91
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_ui_desk.py::test_every_midi_row_shipped_has_a_glyph"
+     ]
+    },
+    {
+     "name": "test_send_b_draws_as_fine_unless_a_row_takes_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "SEND B draws as Fine lit while held, and a table row on it is drawn instead unless disabled",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_desk.py::test_send_b_is_drawn_as_fine_and_lit_while_held",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        417,
+        428
+       ]
+      },
+      {
+       "id": "tests/test_ui_desk.py::test_a_row_on_send_b_takes_the_button_as_the_adapter_says",
+       "file": "tests/test_ui_desk.py",
+       "lines": [
+        445,
+        457
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_on_screen_pad.py",
+   "topic": "the gamepad drawn from the live table; its four views",
+   "tests": [
+    {
+     "name": "test_the_pad_lights_each_rows_control_and_stops_at_once_when_disabled",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "every factory pad row lands on a control, touch and motion rows light the touchpad and tilt, and a disabled or re-pointed row stops lighting on the next read",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pad.py::test_a_disabled_row_does_not_light",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        120,
+        125
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_a_disabled_or_replaced_row_stops_showing_at_once",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        737,
+        760
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_every_factory_pad_row_lands_on_a_control",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        110,
+        117
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_touch_and_motion_rows_light_the_touchpad_and_the_tilt",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        379,
+        388
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_free_control_shows_the_apps_built_in_job_in_grey",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a free axis or quiet stick shows its built-in job and a route takes the words over; a sleeping pad still shows its model's rows; the window's rows equal what the router would do per control; the stick-quiet check matches the device",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      },
+      {
+       "id": "panel.39",
+       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pad.py::test_a_free_axis_says_what_the_app_does_with_it",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        128,
+        137
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_a_joycons_stick_with_the_totem_off_says_what_it_does_and_no_dial",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        586,
+        602
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_a_sleeping_pad_is_labelled_with_what_it_will_do",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        655,
+        662
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_the_pad_window_says_the_layout_and_leaves_the_edge_its_table",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        364,
+        374
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_joycons_window_says_the_row_and_the_device_agrees",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        942,
+        952
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pair_lights_both_its_poles",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a pair row, saved or node-mode, appears for both hat:N and hat:S",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_the_pad_window_lights_both_poles",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        469,
+        474
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_pair_lights_both_its_poles_in_the_window",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        925,
+        931
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_lanes_view_shows_routed_lanes_and_pairs",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a routed stick direction shows in Lanes with its value, an unrouted one not, and the pairs group shows its up value and rest",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pad.py::test_a_routed_dial_lane_shows_in_lanes",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        719,
+        734
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_the_lanes_view_has_a_pairs_group",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        483,
+        488
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dialed_stick_is_labelled_and_an_absent_pad_rests",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a dialed stick's label differs from the built-in job while the other keeps it, a second pad's dial leaves the primary alone, and an unplugged or other-deck pad reads zero through the public readout",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dial.py::test_the_pad_picture_shows_a_dialed_stick",
+       "file": "tests/test_dial.py",
+       "lines": [
+        503,
+        530
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_a_second_pads_dial_route_leaves_the_primarys_stick_alone",
+       "file": "tests/test_dial.py",
+       "lines": [
+        574,
+        580
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_an_unplugged_pad_draws_no_sectors_and_is_never_asked",
+       "file": "tests/test_dial.py",
+       "lines": [
+        533,
+        571
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_pad_model_has_its_own_layout_one_entry_per_control",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "every button, hat and axis is on the layout once with a name, and each model's extras sit inside the design space without overlap; no glyph characters pinned",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pad.py::test_one_layout_entry_per_control_the_pad_sends",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        70,
+        79
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_the_edge_draws_its_own_face_and_its_extras_without_overlap",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        361,
+        376
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "each of the four views with no pad, Xbox and Edge draws in one room with no scroll, picked by ui.pad_view stepping round; big labels lit controls, small glyphs only",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pad.py::test_every_view_draws_every_pad_and_never_scrolls",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        415,
+        439
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_the_big_pad_names_every_lit_control_and_never_scrolls",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        253,
+        270
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_the_small_pad_draws_glyphs_only",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        273,
+        282
+       ]
+      },
+      {
+       "id": "tests/test_ui_pad.py::test_the_header_steps_through_the_views",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        442,
+        451
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_switch_draws_or_hides_the_pad",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "ui.pad_diagram off draws no pad window and the desk keeps the column",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pad.py::test_the_switch_draws_it_and_hides_it",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        239,
+        250
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_where_nanovg_cannot_draw_the_room_says_why",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "without GL Faithful and Cockpit say why and Map and Lanes still work",
+     "outcomes": [
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pad.py::test_where_nanovg_cannot_draw_the_room_says_why",
+       "file": "tests/test_ui_pad.py",
+       "lines": [
+        544,
+        565
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_outputs_and_system.py",
+   "topic": "OUTPUT and SYSTEM say what is shown, what is black, every device and alert",
+   "tests": [
+    {
+     "name": "test_the_output_section_says_what_each_output_shows_and_why_black",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "each output's line names its source and why it is black by reason code, and black_outputs answers fresh over dim, scene, master, bus cuts and wiring; no sentences or call counts pinned",
+     "outcomes": [
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_shell.py::test_the_output_page_says_what_each_output_shows",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        1799,
+        1857
+       ]
+      },
+      {
+       "id": "tests/test_ui_kept.py::test_why_an_output_is_black_follows_everything_it_is_made_of",
+       "file": "tests/test_ui_kept.py",
+       "lines": [
+        152,
+        197
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_footer_names_a_black_output_and_a_dim",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the footer names black outputs (not for a master dim) and shows the dim readout on every page while dimmed, nothing at full",
+     "outcomes": [
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_shell.py::test_the_footer_names_a_black_output",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        1880,
+        1900
+       ]
+      },
+      {
+       "id": "tests/test_ui_shell.py::test_the_dim_is_first_on_output_and_the_footer_says_so_while_dimmed",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        603,
+        628
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_system_lists_one_line_per_device_and_every_alert",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "one line per device in list order (an error one in the warning colour), the config error, notes, dream reason, stall log and library path or missing library show only while true, and render errors stay in the banner with the panel hidden until dismissed",
+     "outcomes": [
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_shell.py::test_system_page_shows_one_line_per_device",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        91,
+        137
+       ]
+      },
+      {
+       "id": "tests/test_ui_shell.py::test_system_page_shows_a_config_error_and_notes",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        68,
+        88
+       ]
+      },
+      {
+       "id": "tests/test_ui_shell.py::test_system_page_shows_the_dream_error_and_the_stall_log",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        178,
+        198
+       ]
+      },
+      {
+       "id": "tests/test_shared_library.py::test_the_system_page_says_where_the_library_is",
+       "file": "tests/test_shared_library.py",
+       "lines": [
+        130,
+        143
+       ]
+      },
+      {
+       "id": "tests/test_ui_shell.py::test_a_render_error_and_the_dream_error_show_in_the_red_banner",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        142,
+        175
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_missing_device_is_said_on_output_the_graph_head_and_system",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a patch wiring a window or device the rig lacks gets a chip on OUTPUT, the GRAPH head and SYSTEM, and nothing otherwise",
+     "outcomes": [
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_wants.py::test_a_window_the_meta_lacks_is_said_on_output_and_the_graph_head",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        424,
+        449
+       ]
+      },
+      {
+       "id": "tests/test_device_wants.py::test_the_chip_draws_on_the_graph_head_the_loadable_strip_and_system",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        190,
+        220
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_video_sound_line_shows_only_while_true",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the video-sound line is drawn only while listening to the mix and the toggle stands in every state",
+     "outcomes": [
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_video_sound_path.py::test_the_line_is_there_only_while_it_is_true",
+       "file": "tests/test_video_sound_path.py",
+       "lines": [
+        240,
+        250
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_footer_shows_each_library_line_once_per_saying",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a line said twice shows twice, one assigned every frame is not shown again, and it clears on time",
+     "outcomes": [
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_loadable.py::test_a_line_assigned_every_frame_does_not_pin_the_footer",
+       "file": "tests/test_ui_loadable.py",
+       "lines": [
+        313,
+        353
+       ]
+      },
+      {
+       "id": "tests/test_ui_loadable.py::test_a_line_said_twice_shows_twice",
+       "file": "tests/test_ui_loadable.py",
+       "lines": [
+        280,
+        310
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

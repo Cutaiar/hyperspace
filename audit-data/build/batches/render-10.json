@@ -1,0 +1,647 @@
+{
+ "batch": "render-10",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_effect_pass.py",
+   "topic": "an effect's pass: off is bit-identical, on runs over its input, and what the shipped effects draw",
+   "tests": [
+    {
+     "name": "test_an_effect_that_is_off_is_the_frame_with_no_effect",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "an effect bypassed, at FX mix 0, absent, off or at default mix 0 gives the frame with no effect byte for byte, also over another effect",
+     "outcomes": [
+      {
+       "id": "render.1",
+       "outcome": "Every fixture loadable patch, in every output state with hands present, draws its recorded golden frame byte for byte on the gate Mac's renderer; render_offscreen pins pattern time so a frame drawn twice is the same picture.",
+       "severity": 3
+      },
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_off_is_the_old_frame_exactly",
+       "file": "tests/test_fx.py",
+       "lines": [
+        296,
+        305
+       ]
+      },
+      {
+       "id": "tests/test_fx_palette.py::test_the_defaults_leave_every_frame_byte_identical",
+       "file": "tests/test_fx_palette.py",
+       "lines": [
+        70,
+        82
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_raised_floor_does_not_light_a_see_through_ground",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "with a raised val_from a see-through ground keeps alpha 0 while an opaque one reads 255",
+     "outcomes": [
+      {
+       "id": "render.15",
+       "outcome": "The squared-alpha cut-through blend is taken only when the window is see-through (bg_alpha < 1); a scene cleared to a zero ground for a composite or a backdrop always takes the separate blend, so its picture is honest premultiplied data.",
+       "severity": 2
+      },
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_palette.py::test_a_raised_floor_does_not_light_a_see_through_ground",
+       "file": "tests/test_fx_palette.py",
+       "lines": [
+        165,
+        184
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_generator_lights_a_transparent_ground",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a generator on a zero ground draws premultiplied colour with alpha covering it",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_a_generator_lights_a_transparent_ground",
+       "file": "tests/test_fx.py",
+       "lines": [
+        428,
+        439
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hard_vertical_edge_makes_a_bright_line_there_and_nothing_elsewhere",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "edges on a vertical step lights exactly the two columns at the step in white or source colour on a see-through ground",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_edges.py::test_a_hard_vertical_edge_makes_a_bright_line_there_and_nothing_elsewhere",
+       "file": "tests/test_fx_edges.py",
+       "lines": [
+        83,
+        98
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_palette_slice_maps_every_hue_into_its_arc",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over a red slice, a slice wrapping 360, one hue and a 0-270 arc: every output hue lies in the arc with saturation and value mapped end to end",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_palette.py::test_a_red_slice_gives_only_reds",
+       "file": "tests/test_palette.py",
+       "lines": [
+        97,
+        105
+       ]
+      },
+      {
+       "id": "tests/test_palette.py::test_a_slice_through_red_wraps",
+       "file": "tests/test_palette.py",
+       "lines": [
+        121,
+        128
+       ]
+      },
+      {
+       "id": "tests/test_palette.py::test_one_hue_and_a_wide_slice",
+       "file": "tests/test_palette.py",
+       "lines": [
+        131,
+        140
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pass_on_a_see_through_ground_never_forces_alpha",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an opaque-0 pass covers only its own colour while the default pass writes alpha 1",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_a_pass_on_a_see_through_ground_never_forces_alpha",
+       "file": "tests/test_fx.py",
+       "lines": [
+        827,
+        844
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pass_reads_its_own_pixel_byte_for_byte",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a mix-0 pass and the program-less copy return the half-float source exactly into an offset rect",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_a_pass_reads_its_own_pixel_byte_for_byte",
+       "file": "tests/test_fx.py",
+       "lines": [
+        398,
+        425
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_turned_up_mix_changes_the_picture",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "palette at mix 1 changes the frame and a one-hue range leaves every lit pixel at that hue",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_palette.py::test_a_turned_up_mix_changes_the_picture",
+       "file": "tests/test_fx_palette.py",
+       "lines": [
+        85,
+        101
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_inverted_val_range_turns_dark_to_bright",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "val_from 1 to val_to 0.2 anticorrelates output brightness with input and makes black bright",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_palette.py::test_an_inverted_val_range_turns_dark_to_bright",
+       "file": "tests/test_palette.py",
+       "lines": [
+        143,
+        150
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_blend_and_mix_match_numpy",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "each blend (mix, add, screen, multiply) at mix 1 and 0.5 equals a numpy computation on a premultiplied pixel",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_blend_and_mix_match_numpy",
+       "file": "tests/test_fx.py",
+       "lines": [
+        377,
+        395
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_bloom_only_ever_adds_light",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts every channel of every pixel after bloom is at least the input's, the add blend's invariant",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_prismatic.py::test_bloom_only_ever_adds_light",
+       "file": "tests/test_fx_prismatic.py",
+       "lines": [
+        352,
+        357
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_curve_inverted_is_bright_for_dark_within_its_alpha",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "inverted Curve gives 255 minus the grey ramp",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_curve_and_ramp.py::test_curve_inverted_is_bright_for_dark_within_its_alpha",
+       "file": "tests/test_curve_and_ramp.py",
+       "lines": [
+        68,
+        70
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_curve_is_the_old_contrast_at_shape_log4",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "Curve at shape log4(c) equals pow(c, c) within one level at four contrasts",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_curve_and_ramp.py::test_curve_is_the_old_contrast_at_shape_log4",
+       "file": "tests/test_curve_and_ramp.py",
+       "lines": [
+        58,
+        65
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_curve_keeps_black_black_and_a_kept_glow",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a neutral or bent Curve keeps colour above alpha as glow, and at shape -1 exact black stays black with premultiplied colour within alpha",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_curve_and_ramp.py::test_curve_at_shape_0_leaves_a_kept_glow_as_it_is",
+       "file": "tests/test_curve_and_ramp.py",
+       "lines": [
+        127,
+        137
+       ]
+      },
+      {
+       "id": "tests/test_curve_and_ramp.py::test_curve_keeps_black_black_and_premultiplied_colour_within_alpha",
+       "file": "tests/test_curve_and_ramp.py",
+       "lines": [
+        114,
+        124
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_effect_changes_the_frame",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "each shipped effect switched on visibly changes the drawn frame with no GL error",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_each_effect_changes_the_frame",
+       "file": "tests/test_fx.py",
+       "lines": [
+        314,
+        334
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_shipped_effect_at_rest_is_its_input",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over curve, shake/wave/blocks, grain, prism, oilslick, bloom, testcard and wavetable at their resting knob: the output equals the input (byte for byte or within 1)",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_curve_and_ramp.py::test_curve_at_shape_0_leaves_the_picture",
+       "file": "tests/test_curve_and_ramp.py",
+       "lines": [
+        54,
+        55
+       ]
+      },
+      {
+       "id": "tests/test_fx_distort.py::test_amount_zero_is_the_picture_in_every_mode",
+       "file": "tests/test_fx_distort.py",
+       "lines": [
+        128,
+        135
+       ]
+      },
+      {
+       "id": "tests/test_fx_prismatic.py::test_grain_with_nothing_turned_up_is_the_picture_it_was_given",
+       "file": "tests/test_fx_prismatic.py",
+       "lines": [
+        250,
+        253
+       ]
+      },
+      {
+       "id": "tests/test_fx_prismatic.py::test_prism_with_no_split_is_the_picture_it_was_given",
+       "file": "tests/test_fx_prismatic.py",
+       "lines": [
+        146,
+        155
+       ]
+      },
+      {
+       "id": "tests/test_fx_prismatic.py::test_the_slick_with_nothing_turned_up_is_the_picture_it_was_given",
+       "file": "tests/test_fx_prismatic.py",
+       "lines": [
+        217,
+        220
+       ]
+      },
+      {
+       "id": "tests/test_fx_prismatic.py::test_bloom_spills_nothing_that_is_under_the_threshold",
+       "file": "tests/test_fx_prismatic.py",
+       "lines": [
+        342,
+        349
+       ]
+      },
+      {
+       "id": "tests/test_fx_testcard.py::test_mix_zero_is_the_picture",
+       "file": "tests/test_fx_testcard.py",
+       "lines": [
+        56,
+        58
+       ]
+      },
+      {
+       "id": "tests/test_fx_wavetable.py::test_position_0_is_the_input_byte_for_byte",
+       "file": "tests/test_fx_wavetable.py",
+       "lines": [
+        69,
+        77
+       ]
+      },
+      {
+       "id": "tests/test_fx_wavetable.py::test_a_pixel_no_paste_covers_is_the_input_byte_for_byte",
+       "file": "tests/test_fx_wavetable.py",
+       "lines": [
+        80,
+        84
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_pixel_is_its_place_on_the_cylinder",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "colour fills one flat opaque pixel equal to colorsys hsv for six hue, saturation, value points",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_colour.py::test_every_pixel_is_its_place_on_the_cylinder",
+       "file": "tests/test_fx_colour.py",
+       "lines": [
+        61,
+        68
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_live_follows_the_bypass_and_the_mixes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "FxState.live is true only when the effect is on above mix 0 and the stack is on above FX mix 0",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_live_follows_the_bypass_and_the_mixes",
+       "file": "tests/test_fx.py",
+       "lines": [
+        214,
+        228
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_mix_lays_the_dreamed_picture_back_on_its_input",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "mix 0.5 gives the half of red and its cyan answer, grey 128",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_mix_lays_the_dreamed_picture_back_on_its_input",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        141,
+        146
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_defaults_are_the_whole_cylinder_and_the_identity",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "palette defaults are off, mix 0 and on at mix 1 the rainbow comes through unchanged within 1.5/255",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_palette.py::test_the_defaults_are_the_whole_cylinder_and_the_identity",
+       "file": "tests/test_palette.py",
+       "lines": [
+        86,
+        94
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_gradient_mode_is_still_there",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "mode 1 gives a grey ramp that differs from the input",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_palette.py::test_the_gradient_mode_is_still_there",
+       "file": "tests/test_palette.py",
+       "lines": [
+        153,
+        156
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_turn_moves_the_whole_slice_and_keeps_its_width",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "hue_turn shifts both slice ends through a full turn and the arc stays 60 degrees wide",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_palette.py::test_the_turn_moves_the_whole_slice_and_keeps_its_width",
+       "file": "tests/test_palette.py",
+       "lines": [
+        225,
+        235
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_wired_straight_into_an_output_it_draws",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "colour wired to output 1 with nothing else is built and the output is its colour",
+     "outcomes": [
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_colour.py::test_wired_straight_into_an_output_it_draws",
+       "file": "tests/test_fx_colour.py",
+       "lines": [
+        94,
+        112
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

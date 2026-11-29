@@ -85,8 +85,8 @@
        "id": "tests/test_media_channels.py::test_empty_entry_and_missing_are_black",
        "file": "tests/test_media_channels.py",
        "lines": [
-        192,
-        199
+        117,
+        124
        ]
       },
       {
@@ -116,8 +116,8 @@
        "id": "tests/test_media_channels.py::test_a_source_that_raises_on_open_is_an_error_not_a_crash",
        "file": "tests/test_media_channels.py",
        "lines": [
-        313,
-        320
+        238,
+        245
        ]
       }
      ]
@@ -164,8 +164,8 @@
        "id": "tests/test_media_channels.py::test_shape",
        "file": "tests/test_media_channels.py",
        "lines": [
-        100,
-        107
+        25,
+        32
        ]
       }
      ]
@@ -187,8 +187,8 @@
        "id": "tests/test_media_channels.py::test_bins_json_round_trip_and_bad_ids",
        "file": "tests/test_media_channels.py",
        "lines": [
-        323,
-        342
+        248,
+        267
        ]
       }
      ]
@@ -210,8 +210,8 @@
        "id": "tests/test_media_loadable.py::test_a_media_loadable_and_one_without_are_both_six",
        "file": "tests/test_media_loadable.py",
        "lines": [
-        120,
-        134
+        119,
+        133
        ]
       }
      ],
@@ -236,8 +236,8 @@
        "id": "tests/test_media_loadable.py::test_bad_id_in_bin_is_a_note",
        "file": "tests/test_media_loadable.py",
        "lines": [
-        193,
-        199
+        192,
+        198
        ]
       }
      ]
@@ -259,8 +259,8 @@
        "id": "tests/test_media_loadable.py::test_bins_change_lights_the_dirty_dot",
        "file": "tests/test_media_loadable.py",
        "lines": [
-        202,
-        207
+        201,
+        206
        ]
       }
      ]
@@ -282,8 +282,8 @@
        "id": "tests/test_media_loadable.py::test_undo_of_a_load_puts_the_bins_back",
        "file": "tests/test_media_loadable.py",
        "lines": [
-        233,
-        249
+        232,
+        248
        ]
       }
      ]
@@ -311,8 +311,8 @@
        "id": "tests/test_media_channels.py::test_slot_switches_source",
        "file": "tests/test_media_channels.py",
        "lines": [
-        110,
-        127
+        35,
+        52
        ]
       }
      ]
@@ -334,8 +334,8 @@
        "id": "tests/test_media_channels.py::test_a_slow_close_never_holds_the_frame_thread",
        "file": "tests/test_media_channels.py",
        "lines": [
-        146,
-        161
+        71,
+        86
        ]
       }
      ]
@@ -362,8 +362,8 @@
        "id": "tests/test_media_channels.py::test_rapid_switching_balances",
        "file": "tests/test_media_channels.py",
        "lines": [
-        130,
-        143
+        55,
+        68
        ]
       }
      ]
@@ -390,8 +390,8 @@
        "id": "tests/test_media_loadable.py::test_channel_params_registered",
        "file": "tests/test_media_loadable.py",
        "lines": [
-        31,
-        62
+        30,
+        61
        ]
       }
      ]
@@ -413,8 +413,8 @@
        "id": "tests/test_media_loadable.py::test_undo_of_a_slot_change_restores_the_source",
        "file": "tests/test_media_loadable.py",
        "lines": [
-        210,
-        230
+        209,
+        229
        ]
       }
      ]
@@ -452,8 +452,8 @@
        "id": "tests/test_media_channels.py::test_a_file_still_downloading_is_black_until_it_lands",
        "file": "tests/test_media_channels.py",
        "lines": [
-        358,
-        381
+        283,
+        306
        ]
       }
      ]
@@ -475,8 +475,8 @@
        "id": "tests/test_media_channels.py::test_missing_file_appears_and_a_present_one_goes",
        "file": "tests/test_media_channels.py",
        "lines": [
-        202,
-        226
+        127,
+        151
        ]
       }
      ]
@@ -498,8 +498,8 @@
        "id": "tests/test_media_channels.py::test_missing_lists_local_ids",
        "file": "tests/test_media_channels.py",
        "lines": [
-        285,
-        295
+        210,
+        220
        ]
       },
       {
@@ -659,8 +659,8 @@
        "id": "tests/test_media_channels.py::test_duration_known_late_starts_at_pos",
        "file": "tests/test_media_channels.py",
        "lines": [
-        241,
-        252
+        166,
+        177
        ]
       }
      ]
@@ -728,8 +728,8 @@
        "id": "tests/test_media_channels.py::test_transport_drives_want",
        "file": "tests/test_media_channels.py",
        "lines": [
-        229,
-        238
+        154,
+        163
        ]
       }
      ]
@@ -797,787 +797,16 @@
        "id": "tests/test_media_channels.py::test_live_freeze_at_rate_zero",
        "file": "tests/test_media_channels.py",
        "lines": [
-        255,
-        271
+        180,
+        196
        ]
       },
       {
        "id": "tests/test_media_channels.py::test_a_frozen_live_channel_says_frozen",
        "file": "tests/test_media_channels.py",
        "lines": [
-        416,
-        429
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/media/test_decks_share_sources.py",
-   "topic": "Two decks over one set of sources: each read once a frame, sound only from the deck on air",
-   "tests": [
-    {
-     "name": "test_a_gl_poll_source_hands_its_gpu_frame_to_the_channel",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a source with gl_poll hands its GPU frame as the channel frame",
-     "outcomes": [
-      {
-       "id": "media.11",
-       "outcome": "Each source is read once a frame however many decks and readers ask (`begin_frame` / `read`): both renderers get the same `MediaFrame`, and a `gl_poll` source is asked only once; before any `begin_frame` each read is fresh.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_channels.py::test_gl_poll_is_read_when_a_source_has_it",
-       "file": "tests/test_media_channels.py",
-       "lines": [
-        274,
-        282
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_source_is_read_once_a_frame_however_many_ask",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "after begin_frame two reads (two decks) get the same MediaFrame and one source read; before any begin_frame each read is fresh",
-     "outcomes": [
-      {
-       "id": "media.11",
-       "outcome": "Each source is read once a frame however many decks and readers ask (`begin_frame` / `read`): both renderers get the same `MediaFrame`, and a `gl_poll` source is asked only once; before any `begin_frame` each read is fresh.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    },
-    {
-     "name": "test_two_decks_share_the_sources_and_mixer_but_not_their_channels",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "two Channels over one MediaSources share the mixer and resolver and keep separate channel state; no MediaState alias check",
-     "outcomes": [
-      {
-       "id": "media.11",
-       "outcome": "Each source is read once a frame however many decks and readers ask (`begin_frame` / `read`): both renderers get the same `MediaFrame`, and a `gl_poll` source is asked only once; before any `begin_frame` each read is fresh.",
-       "severity": 2
-      },
-      {
-       "id": "media.12",
-       "outcome": "A deck off air (`poll(heard=False)`) leaves the one mixer to the on-air deck and lets its own channels' soundtracks go at once, so it decodes no sound it cannot play; `drop_sources` hands every source it holds to the closer and opens none again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_meta_line.py::test_two_decks_channels_read_through_one_set_of_sources",
-       "file": "tests/test_meta_line.py",
-       "lines": [
-        99,
-        109
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_the_deck_on_air_is_heard_and_the_sound_follows_the_fader",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "only the on-air deck channel is heard and it swaps as the real fader passes the middle",
-     "outcomes": [
-      {
-       "id": "media.12",
-       "outcome": "A deck off air (`poll(heard=False)`) leaves the one mixer to the on-air deck and lets its own channels' soundtracks go at once, so it decodes no sound it cannot play; `drop_sources` hands every source it holds to the closer and opens none again.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_video_sound_path.py::test_the_road_follows_the_air_when_it_moves",
-       "file": "tests/test_video_sound_path.py",
-       "lines": [
-        170,
-        178
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_drop_sources_hands_every_source_to_the_closer_and_opens_none_again",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "after drop_sources every held source is closed on the closer and later polls open nothing",
-     "outcomes": [
-      {
-       "id": "media.12",
-       "outcome": "A deck off air (`poll(heard=False)`) leaves the one mixer to the on-air deck and lets its own channels' soundtracks go at once, so it decodes no sound it cannot play; `drop_sources` hands every source it holds to the closer and opens none again.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/media/test_frames_and_workers.py",
-   "topic": "What a frame is, how it crosses threads, and the workers that do the slow jobs",
-   "tests": [
-    {
-     "name": "test_a_frame_carries_read_only_pixels_or_a_texture_exactly_one",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "RGB input gives an opaque HxWx4 frame whose pixels reject writes, a texture frame carries its size, and a frame with neither or both is refused",
-     "outcomes": [
-      {
-       "id": "media.15",
-       "outcome": "A `MediaFrame` carries pixels (H\u00d7W\u00d74 uint8, made C-contiguous and read-only, the caller's own array left writable) or a GL texture with its size, exactly one; `to_rgba` makes 3- or 4-channel uint8 or float input RGBA with opaque alpha, and `fit_within` scales down to a cap keeping aspect and never scales up.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_frame_is_read_only_rgba",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        17,
-        23
-       ]
-      },
-      {
-       "id": "tests/test_media_core.py::test_texture_frame",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        26,
-        32
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_to_rgba_makes_opaque_uint8_from_each_input_kind",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "parametrized over float RGB, 3-channel and 4-channel uint8: the result is C-contiguous uint8 RGBA with the converted values (127/128 for 0.5) and alpha 255",
-     "outcomes": [
-      {
-       "id": "media.15",
-       "outcome": "A `MediaFrame` carries pixels (H\u00d7W\u00d74 uint8, made C-contiguous and read-only, the caller's own array left writable) or a GL texture with its size, exactly one; `to_rgba` makes 3- or 4-channel uint8 or float input RGBA with opaque alpha, and `fit_within` scales down to a cap keeping aspect and never scales up.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_to_rgba_float",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        35,
-        38
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_fit_within_scales_down_to_the_cap_keeping_aspect_and_never_up",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "8000x6000 fits to 1440x1080 and a small image is not scaled up",
-     "outcomes": [
-      {
-       "id": "media.15",
-       "outcome": "A `MediaFrame` carries pixels (H\u00d7W\u00d74 uint8, made C-contiguous and read-only, the caller's own array left writable) or a GL texture with its size, exactly one; `to_rgba` makes 3- or 4-channel uint8 or float input RGBA with opaque alpha, and `fit_within` scales down to a cap keeping aspect and never scales up.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_fit_within_caps_and_keeps_aspect",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        41,
-        45
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_newest_frame_crosses_threads_never_torn",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a writer hammering Latest never shows a reader a mixed frame and the last put wins",
-     "outcomes": [
-      {
-       "id": "media.16",
-       "outcome": "A newest frame is handed between threads by one reference swap (`Latest`): the writer never waits and the reader sees the old frame or the new one, never a mix.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_latest_never_torn",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        48,
-        67
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_thumbnails_wait_on_their_own_short_queue_and_never_delay_the_pool",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "with the thumbnail worker blocked a folder thumbnail ask and a pool job: the pool job runs at once, at most THUMB_QUEUE thumbnails wait with the oldest unstarted dropped; no thread-name check",
-     "outcomes": [
-      {
-       "id": "media.14",
-       "outcome": "Jobs that end run on a pool of three daemon workers, and thumbnails on a worker of their own with at most sixteen waiting (the oldest not started dropped), so scrolling a big library never puts a still a channel wants behind thumbnail work; a hot reload of the pool or proxy module keeps the workers and exit deadline already made.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_folder.py::test_thumbnails_have_their_own_worker_and_a_short_queue",
-       "file": "tests/test_media_folder.py",
-       "lines": [
-        315,
-        332
-       ]
-      },
-      {
-       "id": "tests/test_media_folder.py::test_thumbnail_makes_go_on_the_thumbnail_worker",
-       "file": "tests/test_media_folder.py",
-       "lines": [
-        335,
-        344
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/media/test_closing_and_exit.py",
-   "topic": "Closing sources, the mixer and the workers within the one exit deadline",
-   "tests": [
-    {
-     "name": "test_closing_the_channels_closes_every_source_and_a_later_poll_opens_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "close closes every source, joins their threads, and a poll after it opens nothing",
-     "outcomes": [
-      {
-       "id": "media.13",
-       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_channels.py::test_close_closes_all",
-       "file": "tests/test_media_channels.py",
-       "lines": [
-        298,
-        310
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_closing_with_a_hung_source_returns_within_its_budget",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "with a close that never returns, Channels.close returns False within 2 s having dropped every source",
-     "outcomes": [
-      {
-       "id": "media.13",
-       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_channels.py::test_close_with_a_hung_source_returns_within_two_seconds",
-       "file": "tests/test_media_channels.py",
-       "lines": [
-        179,
-        189
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_exit_has_one_deadline",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "after begin_exit left() is capped by the one deadline, reaches 0, and resets after end_exit",
-     "outcomes": [
-      {
-       "id": "media.13",
-       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_the_exit_shares_one_deadline",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        189,
-        202
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_no_worker_holds_quit",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "pool, thumbnail and proxy workers are daemon threads",
-     "outcomes": [
-      {
-       "id": "media.13",
-       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
-       "severity": 3
-      },
-      {
-       "id": "media.14",
-       "outcome": "Jobs that end run on a pool of three daemon workers, and thumbnails on a worker of their own with at most sixteen waiting (the oldest not started dropped), so scrolling a big library never puts a still a channel wants behind thumbnail work; a hot reload of the pool or proxy module keeps the workers and exit deadline already made.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_pool_workers_are_daemons",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        178,
-        186
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_folder_watch_stops_promptly",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "stop returns within a second and the watch thread is gone",
-     "outcomes": [
-      {
-       "id": "media.13",
-       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_folder.py::test_stop_joins_the_timer_promptly",
-       "file": "tests/test_media_folder.py",
-       "lines": [
-        171,
-        178
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_closing_the_mixer_aborts_the_stream_and_lets_the_sound_go",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "close aborts and closes the stream, clears the voices and ends the source soundtrack",
-     "outcomes": [
-      {
-       "id": "media.13",
-       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_close_aborts_and_closes_the_stream",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        687,
-        694
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_mixer_close_holds_its_budget_whatever_hangs",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over an abort that hangs 3 s and an open stuck: close returns False within its budget, the mixer is closed, a late stream is aborted and nothing reopens",
-     "outcomes": [
-      {
-       "id": "media.13",
-       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
-       "severity": 3
-      },
-      {
-       "id": "media.23",
-       "outcome": "The mixer opens one 48 kHz stereo output stream only when a channel first asks for sound, on a thread of its own so the frame never waits for CoreAudio, keeps it open playing silence until exit, and reopens it 5 s after it fails or stops under it while a channel still asks; `state`, `failed` and `line` say which on SYSTEM.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_close_holds_its_budget_with_an_abort_that_hangs",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        659,
-        672
-       ]
-      },
-      {
-       "id": "tests/test_media_mixer.py::test_close_returns_within_its_budget_with_an_open_stuck_and_never_leaves_it_playing",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        697,
-        713
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_closer_gets_what_the_mixer_left_of_the_budget",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the closer drain is given the exit budget minus what the mixer close used",
-     "outcomes": [
-      {
-       "id": "media.13",
-       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_the_closer_gets_what_the_mixer_left_of_the_budget",
-       "file": "tests/test_media_mixer.py",
-       "lines": [
-        675,
-        684
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_exit_cancels_a_running_proxy_and_leaves_no_temp_file",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "cancel_all stops a running proxy fast, a queued one is not requeued, and no temp file is left",
-     "outcomes": [
-      {
-       "id": "media.13",
-       "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
-       "severity": 3
-      },
-      {
-       "id": "media.20",
-       "outcome": "A scrub proxy is an MJPEG .mov no larger than 1280\u00d7720 at the clip's frame rate, written to this Mac's cache (never the shared folder) under a temp name then renamed, keyed by name, size and mtime so a replaced clip gets a new one; one transcodes at a time, a clip already queued is not queued again, and cancel stops it and removes the temp file without waiting.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_video.py::test_cancel_all_stops_a_running_proxy",
-       "file": "tests/test_media_video.py",
-       "lines": [
-        223,
-        235
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_video_closes_its_picture_and_sound_threads",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "after close no video decode thread and no audio thread is alive, and a second close is harmless",
-     "outcomes": [
-      {
-       "id": "media.19",
-       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_video.py::test_close_joins_thread",
-       "file": "tests/test_media_video.py",
-       "lines": [
-        152,
-        157
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_close_joins_the_audio_thread_too",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        743,
-        750
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_close_mid_decode_is_quick",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "parametrized over a long picture decode and a sound window decode: close returns in under 0.2 s and the window is not published",
-     "outcomes": [
-      {
-       "id": "media.19",
-       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_video.py::test_close_during_long_decode_is_quick",
-       "file": "tests/test_media_video.py",
-       "lines": [
-        212,
-        220
-       ]
-      },
-      {
-       "id": "tests/test_media_audio.py::test_close_is_quick_mid_decode",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        753,
-        766
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_video_stuck_opening_never_jams_the_closer",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a video stuck in av.open closes in about a second so the closer reaches the next dropped source",
-     "outcomes": [
-      {
-       "id": "media.19",
-       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
-       "severity": 3
-      },
-      {
-       "id": "media.4",
-       "outcome": "Moving `media.<c>.slot` switches the channel to the bin entry at that index (rounded, clamped to 0..15) on the next poll: the new source is opened (a thread or a pool job, never a decode on the frame thread), its transport starts at `pos`, and the old source is handed to the closer thread, never closed on the frame thread.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_channels.py::test_a_video_stuck_opening_never_jams_the_closer",
-       "file": "tests/test_media_channels.py",
-       "lines": [
-        384,
-        413
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_abandoned_thread_never_resumes_beside_a_new_one",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "threads stuck in av.open when close gave up end when it returns and a reopened source runs one thread each",
-     "outcomes": [
-      {
-       "id": "media.19",
-       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_an_abandoned_thread_never_resumes_beside_a_new_one",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        769,
-        799
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_abandoned_decode_publishes_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a decode finishing after close gave up on it writes no window back",
-     "outcomes": [
-      {
-       "id": "media.19",
-       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
-       "severity": 3
-      },
-      {
-       "id": "media.21",
-       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_audio.py::test_an_abandoned_decode_publishes_nothing",
-       "file": "tests/test_media_audio.py",
-       "lines": [
-        577,
-        597
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_opening_twice_starts_one_decode_thread",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a second open starts no second decode thread",
-     "outcomes": [
-      {
-       "id": "media.19",
-       "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_video.py::test_open_is_idempotent",
-       "file": "tests/test_media_video.py",
-       "lines": [
-        160,
-        163
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/media/test_stills.py",
-   "topic": "Stills decoded once on the pool",
-   "tests": [
-    {
-     "name": "test_a_still_is_fetching_then_ready_after_one_pool_decode",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "open returns at once with fetching and the still is ready with its frame after the pool decode",
-     "outcomes": [
-      {
-       "id": "media.17",
-       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_still_decodes_on_the_pool",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        82,
-        97
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_huge_still_is_capped",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a 4000x3000 PNG is delivered at 1440x1080",
-     "outcomes": [
-      {
-       "id": "media.17",
-       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_huge_still_is_capped",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        106,
-        113
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_heic_still_opens",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a HEIC file decodes to a ready RGBA frame of its size",
-     "outcomes": [
-      {
-       "id": "media.17",
-       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_heic_opens",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        116,
-        124
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_still_that_will_not_decode_is_an_error",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a corrupt image gives an error status and no frame without raising",
-     "outcomes": [
-      {
-       "id": "media.17",
-       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_core.py::test_bad_file_is_an_error",
-       "file": "tests/test_media_core.py",
-       "lines": [
-        127,
-        135
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_render_never_waits_for_a_still",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "twenty frames draw within the 0.3 s decode with black under the scene, then the still shows when it lands",
-     "outcomes": [
-      {
-       "id": "media.17",
-       "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920\u00d71080), is `fetching` until then and `ready` after; a file that will not decode is `error: \u2026`, never a crash, and closing cancels a decode not yet started.",
-       "severity": 2
-      },
-      {
-       "id": "media.4",
-       "outcome": "Moving `media.<c>.slot` switches the channel to the bin entry at that index (rounded, clamped to 0..15) on the next poll: the new source is opened (a thread or a pool job, never a decode on the frame thread), its transport starts at `pos`, and the old source is handed to the closer thread, never closed on the frame thread.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_render.py::test_render_thread_never_waits",
-       "file": "tests/test_media_render.py",
-       "lines": [
-        613,
-        632
+        341,
+        354
        ]
       }
      ]

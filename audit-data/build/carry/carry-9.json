@@ -1,0 +1,118 @@
+{
+ "batch": "carry-9",
+ "files": [
+  {
+   "file": "tests/test_schema_seven.py",
+   "tests": [
+    {
+     "name": "test_a_section_less_seven_loads_black_and_says_so",
+     "lines": [
+      74,
+      91
+     ]
+    },
+    {
+     "name": "test_the_renderer_and_the_canvas_draw_nothing_unasked",
+     "lines": [
+      94,
+      107
+     ]
+    },
+    {
+     "name": "test_the_apps_renderer_starts_on_the_empty_frame",
+     "lines": [
+      110,
+      125
+     ]
+    },
+    {
+     "name": "test_a_refused_wire_in_a_seven_is_dropped_with_a_note_not_defaulted",
+     "lines": [
+      128,
+      139
+     ]
+    },
+    {
+     "name": "test_a_current_file_is_never_migrated_or_filled_in",
+     "lines": [
+      142,
+      160
+     ]
+    },
+    {
+     "name": "test_an_effect_not_in_a_seven_section_is_absent_everywhere",
+     "lines": [
+      165,
+      183
+     ]
+    },
+    {
+     "name": "test_the_migration_drops_the_values_of_effects_not_in_the_section",
+     "lines": [
+      186,
+      195
+     ]
+    },
+    {
+     "name": "test_an_old_section_less_loadable_migrates_to_todays_frame",
+     "lines": [
+      200,
+      207
+     ]
+    },
+    {
+     "name": "test_a_seven_frame_reads_no_placement",
+     "lines": [
+      210,
+      221
+     ]
+    },
+    {
+     "name": "test_the_hands_entries_and_laid_are_always_written",
+     "lines": [
+      224,
+      232
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_time_displace_488.py",
+   "tests": [
+    {
+     "name": "test_read_with_a_line_on_at_matches_the_reference_time_displace",
+     "lines": [
+      96,
+      110
+     ]
+    },
+    {
+     "name": "test_where_the_reference_blended_toward_now_read_reads_its_newest",
+     "lines": [
+      113,
+      126
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_ui_pane.py",
+   "tests": [
+    {
+     "name": "test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge",
+     "lines": [
+      496,
+      517
+     ]
+    },
+    {
+     "name": "test_each_last_section_draws_in_the_pane_and_nothing_passes_its_edge",
+     "lines": [
+      706,
+      725
+     ]
+    }
+   ]
+  }
+ ]
+}

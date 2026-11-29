@@ -1,0 +1,750 @@
+{
+ "batch": "routing-5",
+ "area": "routing",
+ "files": [
+  {
+   "path": "tests/routing/test_motion.py",
+   "topic": "the motion kernels and a row's feel",
+   "tests": [
+    {
+     "name": "test_pole_and_follow_are_the_analyzers_arithmetic_to_the_bit",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "pole equals the analyzer's exponential-pole line exactly with tau 0 jumping, and follow attacks away from rest and releases toward it to the bit, about rest 0 and rest 0.5",
+     "outcomes": [
+      {
+       "id": "routing.31",
+       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_pole_is_the_analyzers_line_to_the_bit",
+       "file": "tests/test_motion.py",
+       "lines": [
+        53,
+        56
+       ]
+      },
+      {
+       "id": "tests/test_motion.py::test_follow_at_rest_zero_is_attack_up_decay_down",
+       "file": "tests/test_motion.py",
+       "lines": [
+        59,
+        61
+       ]
+      },
+      {
+       "id": "tests/test_motion.py::test_follow_about_a_centred_rest_is_fast_out_slow_home_both_ways",
+       "file": "tests/test_motion.py",
+       "lines": [
+        64,
+        68
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_spring_is_exact_stable_and_seamless_at_critical",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over dampings 0.2, 1 and 2.5: 240 Hz and 30 Hz agree and one huge step stays stable; underdamped rings past 1.3, critical and over never exceed 1, and 1 +/- 1e-5 gives the same step",
+     "outcomes": [
+      {
+       "id": "routing.31",
+       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_spring_is_exact_so_the_frame_rate_does_not_matter",
+       "file": "tests/test_motion.py",
+       "lines": [
+        79,
+        85
+       ]
+      },
+      {
+       "id": "tests/test_motion.py::test_spring_rings_below_critical_and_never_overshoots_at_or_above",
+       "file": "tests/test_motion.py",
+       "lines": [
+        88,
+        93
+       ]
+      },
+      {
+       "id": "tests/test_motion.py::test_spring_near_critical_is_continuous",
+       "file": "tests/test_motion.py",
+       "lines": [
+        96,
+        100
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_follower_lands_once_settled",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a Follower reaches exactly the target with zero velocity, so it stops writing",
+     "outcomes": [
+      {
+       "id": "routing.31",
+       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_a_follower_lands_once_settled",
+       "file": "tests/test_motion.py",
+       "lines": [
+        103,
+        107
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_response_is_the_kernel_stepped_once_over_the_whole_time",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "response matches the closed form and a Follower stepped frame by frame",
+     "outcomes": [
+      {
+       "id": "routing.31",
+       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_a_response_is_the_kernel_stepped_once_over_the_whole_time",
+       "file": "tests/test_motion.py",
+       "lines": [
+        121,
+        132
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_settle_is_when_a_jump_stays_within_the_band",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "settle time keeps the response within BAND from then on, is infinite undamped and zero for off",
+     "outcomes": [
+      {
+       "id": "routing.31",
+       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_settle_is_when_a_jump_stays_within_the_band",
+       "file": "tests/test_motion.py",
+       "lines": [
+        135,
+        147
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_duration_and_bounce_are_exactly_a_frequency_and_a_damping_ratio",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "duration and bounce map exactly to hz and damping and back",
+     "outcomes": [
+      {
+       "id": "routing.31",
+       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_duration_and_bounce_are_exactly_a_frequency_and_a_damping_ratio",
+       "file": "tests/test_motion.py",
+       "lines": [
+        152,
+        166
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_row_without_motion_pushes_at_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a push row with no feel adds depth x (u - rest) on the first frame",
+     "outcomes": [
+      {
+       "id": "routing.1",
+       "outcome": "A push row adds depth x (u - rest) to its target's base every frame its source is live, centred on the row's own rest or else the rest the source publishes this frame (hand axis rest, LFO 0.5, analyzer and modifiers 0), so an idle source moves nothing; the analyzer's lanes are read as lane / CEIL.",
+       "severity": 2
+      },
+      {
+       "id": "routing.32",
+       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_a_row_without_motion_is_as_before",
+       "file": "tests/test_motion.py",
+       "lines": [
+        256,
+        260
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_follow_or_spring_row_glides_and_settles",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a follow row attacks from rest, arrives, releases slowly and lands exactly home; a spring row overshoots and settles on its target",
+     "outcomes": [
+      {
+       "id": "routing.32",
+       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+       "severity": 2
+      },
+      {
+       "id": "routing.31",
+       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_a_follow_row_glides_out_and_home_at_its_own_times",
+       "file": "tests/test_motion.py",
+       "lines": [
+        263,
+        276
+       ]
+      },
+      {
+       "id": "tests/test_motion.py::test_a_spring_row_overshoots_and_settles",
+       "file": "tests/test_motion.py",
+       "lines": [
+        279,
+        287
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_position_row_glides_in_from_the_base",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a position row's follower starts at the base and glides toward the source",
+     "outcomes": [
+      {
+       "id": "routing.2",
+       "outcome": "A position row makes the source the param's fader across its whole throw (clamp(depth x u) along the param's taper, no detents); when the source stops being live the base returns that same frame. A text param is never positioned.",
+       "severity": 2
+      },
+      {
+       "id": "routing.32",
+       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_a_position_row_glides_in_from_the_base",
+       "file": "tests/test_motion.py",
+       "lines": [
+        323,
+        329
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_row_that_stops_acting_glides_in_again_from_its_rest",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "after a dropout the row's next acting frame glides in again from where it moves nothing; no assert on router._movers",
+     "outcomes": [
+      {
+       "id": "routing.32",
+       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_a_row_that_stops_acting_starts_afresh_from_rest",
+       "file": "tests/test_motion.py",
+       "lines": [
+        290,
+        299
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_axis_row_takes_its_tables_pad_feel_unless_it_has_its_own",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "axis rows take their own table's pad feel, other sources take none, an own motion of OFF overrides, and followers are per router",
+     "outcomes": [
+      {
+       "id": "routing.32",
+       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_an_axis_row_takes_the_pads_feel_unless_it_has_its_own",
+       "file": "tests/test_motion.py",
+       "lines": [
+        356,
+        364
+       ]
+      },
+      {
+       "id": "tests/test_routing_sources.py::test_each_router_reads_the_pad_feel_of_its_own_table",
+       "file": "tests/test_routing_sources.py",
+       "lines": [
+        42,
+        54
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_pad_feel_follows_its_knobs",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the table's pad_feel follows the desk.pad knobs, release clamped and spring from duration and bounce; no group or persist flags or preset label",
+     "outcomes": [
+      {
+       "id": "routing.32",
+       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_the_pad_feel_is_six_meta_params_over_the_table",
+       "file": "tests/test_motion.py",
+       "lines": [
+        334,
+        353
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_stick_let_go_glides_home_through_its_route",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "through Router.pad a released stick glides home under the pad feel instead of snapping, felt is None with the feel off and gives the first value with it on; no read of r._felt",
+     "outcomes": [
+      {
+       "id": "routing.32",
+       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_motion.py::test_a_stick_let_go_glides_home_through_its_route",
+       "file": "tests/test_motion.py",
+       "lines": [
+        367,
+        382
+       ]
+      },
+      {
+       "id": "tests/test_motion.py::test_felt_is_none_while_the_feel_is_off_and_follows_when_on",
+       "file": "tests/test_motion.py",
+       "lines": [
+        385,
+        394
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_copy_on_air_to_off_air_carries_what_the_rows_remember",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "mid-glide, with a smooth modifier and a turn row live, copying deck 1 to deck 2 leaves both decks' next frame continuing from the same followers, modifier memory and last turn reading, with no restart",
+     "outcomes": [
+      {
+       "id": "routing.33",
+       "outcome": "Copy on air to off air carries what the source deck's rows and modifiers remember (followers, the feel's followers, modifier memory and lanes, a turn row's last reading), so neither deck restarts its motion from the copy.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_players.py",
+   "topic": "players: who holds which controller, its address, and players.json",
+   "tests": [
+    {
+     "name": "test_a_role_names_its_player_and_a_bare_role_is_player_1",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "player_of maps p2-p4 to their players and every other role to player 1, default Players publish the same addresses as none, and a lone pad called p2 stays the primary with the bare rows",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_a_patch_names_a_player_and_bare_is_player_1",
+       "file": "tests/test_players.py",
+       "lines": [
+        123,
+        130
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_the_list_publishes_what_it_did_under_the_default_players",
+       "file": "tests/test_players.py",
+       "lines": [
+        133,
+        145
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_a_primary_called_p2_keeps_its_alias_while_nobody_else_is_p2",
+       "file": "tests/test_players.py",
+       "lines": [
+        258,
+        261
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_two_controllers_share_an_address",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a pad held by player 2 publishes as p2, a second of its kind or one spelled p3 gets its own address, and swapping two pads never gives two the same lane at any step",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_a_player_s_pad_publishes_under_the_player_whatever_its_role",
+       "file": "tests/test_players.py",
+       "lines": [
+        148,
+        161
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_swapping_two_pads_collides_at_no_step",
+       "file": "tests/test_players.py",
+       "lines": [
+        176,
+        183
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_a_role_spelled_as_a_player_s_name_never_answers_for_another_player",
+       "file": "tests/test_players.py",
+       "lines": [
+        186,
+        191
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_at_p2_follows_player_2_whatever_its_role",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "with roles swapped, axis@p2 follows player 2's pad through real frames and moves only the right pan, and the graph pin and wanted list name that pad and its lost state",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      },
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_at_p2_is_player_2_even_with_a_primary_spelled_p2",
+       "file": "tests/test_players.py",
+       "lines": [
+        211,
+        225
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_the_readers_ask_who_publishes_a_player_s_name",
+       "file": "tests/test_players.py",
+       "lines": [
+        243,
+        255
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_a_controller_is_held",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "make_all registers controllers as players' holdings and not a cloud",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_only_a_controller_is_held",
+       "file": "tests/test_players.py",
+       "lines": [
+        286,
+        291
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_players_json_holds_only_what_differs",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "players.json is absent until a move, then holds only the differences and reloads to the same duties and holds",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_nobody_moved_writes_nothing_and_a_move_writes_only_what_differs",
+       "file": "tests/test_players.py",
+       "lines": [
+        306,
+        318
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unreadable_players_json_is_set_aside_and_everyone_is_on_air",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "parametrized over six unreadable shapes: the file is set aside as .bad, everyone is on air and a note says so",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_a_file_that_cannot_be_read_is_set_aside_and_everyone_is_on_air",
+       "file": "tests/test_players.py",
+       "lines": [
+        321,
+        333
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_failed_players_json_write_is_said_and_the_move_stands",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a failing write keeps the move for the run and sets an error and a note",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_a_write_that_fails_is_said_and_the_move_stands",
+       "file": "tests/test_players.py",
+       "lines": [
+        336,
+        340
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_patch_carries_no_player",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "saving a patch with a player off air writes no player data into it",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_a_patch_carries_no_player",
+       "file": "tests/test_players.py",
+       "lines": [
+        351,
+        356
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_rename_moves_the_holder_the_seat_the_pointer_and_the_file",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "renaming a controller moves its player, seat, pointer and players.json entry, and renaming onto an already-open name keeps that device's pointer and sends it to its player's deck",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      },
+      {
+       "id": "routing.35",
+       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_a_rename_moves_the_holder_the_seat_and_the_pointer",
+       "file": "tests/test_players.py",
+       "lines": [
+        1208,
+        1222
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_a_rename_after_its_new_name_opened_leaves_that_device_its_pointer",
+       "file": "tests/test_players.py",
+       "lines": [
+        1736,
+        1747
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_registering_goes_to_that_players_deck_and_tells_the_list",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "registering a controller to an off-air player puts it on deck 2 and tells the list listeners once",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      },
+      {
+       "id": "routing.35",
+       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_registering_goes_to_that_player_s_deck_and_tells_the_list",
+       "file": "tests/test_players.py",
+       "lines": [
+        382,
+        387
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_registry_follows_the_shared_controller_list",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a landing entry is opened alone and a second look finds nothing; a half-written list, a vanished drive and a bad entry from the other Mac close nothing and are said; an adopted device stays open through the other Mac's next list (reader-flagged outcome, filed under routing.34)",
+     "outcomes": [
+      {
+       "id": "routing.34",
+       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_the_registry_watches_the_list_not_config_toml",
+       "file": "tests/test_players.py",
+       "lines": [
+        1146,
+        1152
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_a_list_that_will_not_read_closes_nothing",
+       "file": "tests/test_players.py",
+       "lines": [
+        1155,
+        1160
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_the_drive_going_away_closes_nothing",
+       "file": "tests/test_players.py",
+       "lines": [
+        1163,
+        1170
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_a_bad_entry_from_the_other_mac_is_said_and_the_old_list_stands",
+       "file": "tests/test_players.py",
+       "lines": [
+        1173,
+        1178
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_adopting_opens_only_the_new_one_and_a_change_from_the_other_mac_keeps_it",
+       "file": "tests/test_players.py",
+       "lines": [
+        1181,
+        1195
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -3,1878 +3,903 @@
  "area": "panel",
  "files": [
   {
-   "path": "tests/panel/test_node_mode_map.py",
-   "topic": "a controller's node-mode map is derived: what fills, what is kept, what is over, what is refused",
+   "path": "tests/panel/test_pane_fit.py",
+   "topic": "every section stays inside the pane at every width from SIDE_MIN",
    "tests": [
     {
-     "name": "test_params_fill_the_freedoms_in_order_continuous_then_dropdowns",
+     "name": "test_every_section_stays_inside_the_pane_at_every_layout",
      "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized desk and pad: continuous params fill freedoms in order (knobs then faders), a desk's dropdowns after them picking a choice per stretch, a pad's on LB, RB then stick clicks, enums with one or callable choices left out, a filled fader picks up on crossing",
+     "tier": "slow",
+     "asserts": "each section at three layouts has its chip in the pane and no control past the right edge, the fractal and the grip section with every control shown included",
      "outcomes": [
       {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_nodemode.py::test_the_params_fill_the_freedoms_in_order",
-       "file": "tests/test_nodemode.py",
+       "id": "tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane",
+       "file": "tests/test_ui_pane.py",
        "lines": [
-        67,
-        70
+        730,
+        748
        ]
       },
       {
-       "id": "tests/test_nodemode.py::test_a_desk_fills_continuous_params_then_dropdowns_and_a_pad_only_continuous",
-       "file": "tests/test_nodemode.py",
+       "id": "tests/test_ui_pane.py::test_the_fractal_section_draws_its_controls_inside_the_pane",
+       "file": "tests/test_ui_pane.py",
        "lines": [
-        135,
-        152
+        1075,
+        1097
        ]
       },
       {
-       "id": "tests/test_node_desk.py::test_a_fader_filled_picks_up_and_a_full_desk_is_knobs_then_faders",
-       "file": "tests/test_node_desk.py",
+       "id": "tests/test_ui_pane.py::test_the_grip_section_open_whole_stays_inside_the_pane",
+       "file": "tests/test_ui_pane.py",
        "lines": [
-        285,
-        302
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_knob_on_a_dropdown_picks_a_choice_per_stretch_and_its_ring_says_which",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        134,
-        161
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_pads_dropdowns_go_on_its_bumpers_then_its_stick_clicks",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        304,
-        321
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_when_the_pairs_hold_continuous_params_the_dropdowns_go_to_the_stick_clicks",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        343,
-        352
-       ]
-      },
-      {
-       "id": "tests/test_nodemode.py::test_a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        166,
-        173
-       ]
-      },
-      {
-       "id": "tests/test_nodemode.py::test_a_dropdown_with_one_choice_or_a_list_asked_each_time_is_not_filled",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        155,
-        163
+        1059,
+        1072
        ]
       }
      ]
     },
     {
-     "name": "test_each_pad_model_fills_only_the_axes_it_has",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "each model fills its axes then free pairs in order with push depth, never a control its layout holds or a lone button, a Joy-Con cycling only buttons it has, the same each time",
+     "name": "test_the_page_never_scrolls_and_the_canvas_keeps_its_width",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "four frames: the canvas size is the same each frame and the window never shows a scrollbar",
      "outcomes": [
       {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_node_mode_pad.py::test_each_model_fills_the_axes_it_has_in_order",
-       "file": "tests/test_node_mode_pad.py",
+       "id": "tests/test_graphview.py::test_the_page_has_no_scrollbar_and_the_canvas_keeps_its_width",
+       "file": "tests/test_graphview.py",
        "lines": [
-        164,
-        175
+        507,
+        519
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_long_text_stays_inside_the_pane",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "parametrized over ROUTING headings, the show line, four outputs with long errors, the video-sound lines and a dead Kinect's long words: drawn at SIDE_W and SIDE_MIN nothing passes the right edge; no fitted text or row count pinned",
+     "outcomes": [
+      {
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
+       "severity": 2
+      },
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      },
+      {
+       "id": "panel.34",
+       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_person_words.py::test_routings_headings_stay_inside_the_pane",
+       "file": "tests/test_person_words.py",
+       "lines": [
+        211,
+        216
        ]
       },
       {
-       "id": "tests/test_nodemode.py::test_one_file_fills_what_each_controller_has",
-       "file": "tests/test_nodemode.py",
+       "id": "tests/test_person_words.py::test_the_show_line_is_whole_at_the_panes_first_width_and_cut_with_care_at_its_narrowest",
+       "file": "tests/test_person_words.py",
+       "lines": [
+        192,
+        205
+       ]
+      },
+      {
+       "id": "tests/test_ui_shell.py::test_the_output_body_with_four_outputs_and_overlays_rows_stays_inside",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        1785,
+        1796
+       ]
+      },
+      {
+       "id": "tests/test_video_sound_path.py::test_the_line_stands_under_the_toggle_and_fits_the_pane",
+       "file": "tests/test_video_sound_path.py",
+       "lines": [
+        253,
+        270
+       ]
+      },
+      {
+       "id": "tests/test_video_sound_path.py::test_the_silent_line_says_on_air_and_stays_inside_the_pane",
+       "file": "tests/test_video_sound_path.py",
+       "lines": [
+        273,
+        290
+       ]
+      },
+      {
+       "id": "tests/test_ui_kinect.py::test_long_words_and_a_dead_sensor_still_fit",
+       "file": "tests/test_ui_kinect.py",
+       "lines": [
+        122,
+        132
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_tags_and_chips_never_touch_or_overlap",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "band tags read at six and never touch at sixteen, the module strips, the show row, ghost controls and player tokens overlap nothing and pass no edge at three widths; no line counts pinned",
+     "outcomes": [
+      {
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
+       "severity": 2
+      },
+      {
+       "id": "panel.28",
+       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_every_tag_shows_at_six_bands_and_none_touch_at_the_most",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        896,
+        919
+       ]
+      },
+      {
+       "id": "tests/test_ui_pane.py::test_tags_shown_keeps_the_first_and_never_a_touching_pair",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        922,
+        926
+       ]
+      },
+      {
+       "id": "tests/test_ui_loadable.py::test_a_module_strip_does_not_overlap",
+       "file": "tests/test_ui_loadable.py",
+       "lines": [
+        107,
+        140
+       ]
+      },
+      {
+       "id": "tests/test_ui_loadable.py::test_the_shows_row_is_never_covered",
+       "file": "tests/test_ui_loadable.py",
+       "lines": [
+        81,
+        94
+       ]
+      },
+      {
+       "id": "tests/test_ui_shell.py::test_the_ghost_controls_never_overlap_or_run_off_the_page",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        420,
+        459
+       ]
+      },
+      {
+       "id": "tests/test_ui_players.py::test_tokens_do_not_overlap",
+       "file": "tests/test_ui_players.py",
+       "lines": [
+        300,
+        306
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_kinect_players_and_camera_sections_fit_side_min",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "every Kinect, players and camera control and the radar have a rect inside the pane at SIDE_MIN and SIDE_W, across scales and seat counts",
+     "outcomes": [
+      {
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
+       "severity": 2
+      },
+      {
+       "id": "panel.34",
+       "outcome": "A Kinect's pane only asks through KinectDevice.request (tilt sent on release, go or level, never while dragging) and shows its telemetry; it never writes a param or the device entry, and a placement is for this run only and says so.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_kinect.py::test_every_control_is_in_the_pane_with_an_id_and_none_passes_its_edge",
+       "file": "tests/test_ui_kinect.py",
+       "lines": [
+        115,
+        119
+       ]
+      },
+      {
+       "id": "tests/test_ui_kinect.py::test_the_radar_is_drawn_inside_the_pane_and_asks_for_nothing_even_unlit",
+       "file": "tests/test_ui_kinect.py",
+       "lines": [
+        297,
+        307
+       ]
+      },
+      {
+       "id": "tests/test_ui_players.py::test_nothing_passes_the_edge_at_any_width",
+       "file": "tests/test_ui_players.py",
+       "lines": [
+        281,
+        297
+       ]
+      },
+      {
+       "id": "tests/test_ui_players.py::test_the_section_fits_the_pane",
+       "file": "tests/test_ui_players.py",
+       "lines": [
+        319,
+        337
+       ]
+      },
+      {
+       "id": "tests/test_ui_camera.py::test_the_section_fits_the_narrowest_pane",
+       "file": "tests/test_ui_camera.py",
+       "lines": [
+        183,
+        192
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_playlist_popup_stays_on_screen_and_a_click_hits_its_row",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "with forty entries the popup ends on screen with the row on air in view, the wheel scrolls to the last, and a click on the 35th row removes that entry alone",
+     "outcomes": [
+      {
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_save_live.py::test_a_click_on_a_row_far_down_lands_on_that_row",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        380,
+        387
+       ]
+      },
+      {
+       "id": "tests/test_save_live.py::test_forty_entries_stay_on_screen_and_the_playing_row_is_in_view",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        336,
+        352
+       ]
+      },
+      {
+       "id": "tests/test_save_live.py::test_the_list_scrolls_under_the_wheel_and_follows_the_look_on_air",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        355,
+        377
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_sixteen_lfos_scroll_so_every_strip_is_reachable",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with 16 LFOs the page scrolls and the selection stays",
+     "outcomes": [
+      {
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_lfo.py::test_sixteen_lfos_scroll_and_one_is_open",
+       "file": "tests/test_ui_lfo.py",
+       "lines": [
+        222,
+        235
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_narrow_band_holds_the_chips_and_one_view",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "on the narrow page chips sit inside the band, a section grows it and the selection chip restores it",
+     "outcomes": [
+      {
+       "id": "panel.21",
+       "outcome": "The side pane shows one view at a time, owned by ui.page: GRAPH's slot is the selection, every other slot its section; PAGE_KEYS is append-only so a saved key or pad row's index still names the same section (a retired page's slot its successor's); Cmd-[ / Cmd-] step back and forward through every view shown, the selection's view re-selecting and centring its node; every view is reachable by the mouse from the chips or the sections menu.",
+       "severity": 2
+      },
+      {
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_the_narrow_band_holds_the_chips_and_one_view",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        390,
+        414
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_widget_ids_and_kit.py",
+   "topic": "imgui ids, ##<param id>, and HYPERSPACE_KIT=0",
+   "tests": [
+    {
+     "name": "test_no_two_widgets_on_a_view_share_an_id",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "recording every resolved widget and popup id per view, ROUTING, SEQ with 40 cells and the LFO page at 4, 7, 16 and gapped banks: no id appears twice",
+     "outcomes": [
+      {
+       "id": "panel.22",
+       "outcome": "Every section's controls stay inside the pane at every width from SIDE_MIN up (rows wrap, tags shrink), each section body under its own push_id, and no two widgets on a view share an imgui id.",
+       "severity": 2
+      },
+      {
+       "id": "panel.23",
+       "outcome": "A param widget keeps its page's label and the id ##<param id> on the kit and off it, so the panel driver, Learn and the right-click menu find the same control; menu rows keep the ids their callers gave.",
+       "severity": 1
+      },
+      {
+       "id": "panel.40",
+       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_pane.py::test_one_body_at_a_time_draws_with_no_conflicting_ids",
+       "file": "tests/test_ui_pane.py",
+       "lines": [
+        328,
+        353
+       ]
+      },
+      {
+       "id": "tests/test_ui_routing.py::test_the_routing_page_has_no_conflicting_ids",
+       "file": "tests/test_ui_routing.py",
+       "lines": [
+        349,
+        382
+       ]
+      },
+      {
+       "id": "tests/test_ui_seq.py::test_no_conflicting_ids",
+       "file": "tests/test_ui_seq.py",
+       "lines": [
+        147,
+        166
+       ]
+      },
+      {
+       "id": "tests/test_ui_lfo.py::test_the_page_draws_n_strips_and_gaps",
+       "file": "tests/test_ui_lfo.py",
+       "lines": [
+        198,
+        219
+       ]
+      },
+      {
+       "id": "tests/test_ui_lfo.py::test_the_two_nudge_chips_have_a_popup_each",
+       "file": "tests/test_ui_lfo.py",
+       "lines": [
+        97,
+        113
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_param_widget_keeps_its_label_and_param_id",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "for each faces mode the eight rows draw ##<param id> sliders and neutral ids with their label",
+     "outcomes": [
+      {
+       "id": "panel.23",
+       "outcome": "A param widget keeps its page's label and the id ##<param id> on the kit and off it, so the panel driver, Learn and the right-click menu find the same control; menu rows keep the ids their callers gave.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_patterns.py::test_the_eight_rows_are_named_and_say_what_each_does_in_this_mode",
+       "file": "tests/test_ui_patterns.py",
        "lines": [
         116,
         124
        ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_joycon_cycles_on_the_buttons_it_has",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        367,
-        377
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_no_model_fills_a_control_its_layout_holds_or_a_lone_button",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        182,
-        193
-       ]
       }
      ]
     },
     {
-     "name": "test_a_mapping_already_on_the_nodes_params_stays",
+     "name": "test_without_the_kit_sections_draw_stock_imgui_with_the_same_ids",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a patch or hand row on a node param lands it in kept and the rest fill what is left, never taking that row's knob or moving a continuous param off its knob",
+     "asserts": "with HYPERSPACE_KIT=0 a packed pad draws its sliders and the camera section its stock slider, with the same ids",
      "outcomes": [
       {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
+       "id": "panel.24",
+       "outcome": "With HYPERSPACE_KIT=0 (or the kit unavailable) ui_kit.ready is False and every section that draws on dkit draws its stock imgui version, with the same ids and behaviours; a right-click menu described once draws the same rows and runs the same action on either renderer, the action run after the draw.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_node_desk.py::test_a_mapping_already_on_the_node_stays_and_the_rest_fill",
-       "file": "tests/test_node_desk.py",
+       "id": "tests/test_control_widgets.py::test_without_the_kit_a_packed_pad_is_its_sliders",
+       "file": "tests/test_control_widgets.py",
        "lines": [
-        239,
-        249
+        330,
+        351
        ]
       },
       {
-       "id": "tests/test_nodemode.py::test_a_mapping_on_the_node_stays_and_the_rest_fill_what_is_left",
-       "file": "tests/test_nodemode.py",
+       "id": "tests/test_ui_camera.py::test_without_the_kit_the_section_is_drawn_as_before",
+       "file": "tests/test_ui_camera.py",
        "lines": [
-        73,
-        77
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_mapping_on_the_nodes_param_keeps_it_out",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        259,
-        266
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_saved_row_on_a_dropdown_moves_no_continuous_param_off_its_knob",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        177,
-        191
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_knob_left_free_that_holds_a_dropdowns_row_stays_that_rows",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        194,
-        207
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_control_a_row_reads_is_never_taken",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a row elsewhere on a control takes it out of the fill however it spells the control; a pair takes both poles; a disabled row, a pair no pad has, or another player's row take nothing",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_nodemode.py::test_a_row_elsewhere_takes_its_freedom_so_one_stick_never_moves_two_things",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        105,
-        107
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_row_on_the_pad_takes_its_control_wherever_it_aims",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        223,
-        232
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_row_is_read_however_it_spells_its_control",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        235,
-        248
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_switched_off_row_holds_nothing",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        251,
-        256
-       ]
-      },
-      {
-       "id": "tests/test_nodemode.py::test_a_pair_is_one_degree_of_freedom_and_a_row_on_it_takes_both_poles",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        94,
-        102
-       ]
-      },
-      {
-       "id": "tests/test_nodemode.py::test_a_pair_no_pad_can_have_takes_no_freedom",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        110,
-        113
-       ]
-      },
-      {
-       "id": "tests/test_nodemode.py::test_another_players_mapping_stays_and_takes_no_freedom_of_this_controller",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        80,
-        85
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_gates_modifiers_and_dropdown_buttons_avoid_what_rows_read",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a gate source or modifier input is no freedom, dropdowns avoid buttons rows read and GUIDE, and an edited gate or learned route moves the fill",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_control_a_gate_or_a_modifier_reads_is_no_freedom",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        958,
-        968
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_no_dropdown_takes_a_button_a_row_reads_or_guide",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        355,
-        364
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_gate_edited_in_place_moves_the_fill",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        971,
-        979
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_learn_onto_a_filled_axis_lands_and_the_fill_moves_off_it",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        861,
-        868
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_meta_params_aliases_and_reserved_controls_are_never_filled",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "over every pointable node no row is on a meta param, reserved, clip pad, master or crossfader controls dispatch as before, a non-modulatable param gets no pad row",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_nodemode.py::test_a_meta_param_is_never_filled",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        127,
-        132
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_no_meta_param_is_ever_a_row",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        274,
-        282
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_node_mode_never_takes_a_clip_pad_master_the_crossfader_or_a_meta_control",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        1084,
-        1113
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_reserved_control_is_no_freedom_whatever_the_profile_lists",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        864,
-        870
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_no_row_on_a_meta_param_and_a_param_no_route_can_move_is_left_out",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        269,
-        278
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_what_does_not_fit_is_listed_not_paged",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "more params than freedoms give one row per freedom and the rest in fit.over, a leftover dropdown too",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_what_does_not_fit_is_listed_and_not_paged",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        263,
-        271
-       ]
-      },
-      {
-       "id": "tests/test_nodemode.py::test_a_node_that_does_not_fit_lists_what_is_over_and_does_not_page",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        88,
-        91
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_node_whose_continuous_params_fill_the_desk_leaves_its_dropdown_over",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        164,
-        174
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_pane_lists_the_map_the_kept_and_the_over",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the pane lists each mapped control and its param, the kept param, all over params wrapped at any width, and an asleep line when the desk is elsewhere",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_graph.py::test_the_words_are_the_map_then_the_kept_then_the_over",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        276,
-        292
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_what_did_not_fit_is_listed_whole_at_any_width",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        355,
-        362
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_entering_on_no_node_or_nothing_fillable_is_refused",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "no node, no params, nothing fillable or an unknown desk shape is refused in words, changes no pointer, and draws no chip or a chip that does nothing",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_nodemode.py::test_you_enter_with_a_node_selected_and_a_node_with_no_params_cannot",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        176,
-        186
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_desk_of_no_known_shape_and_a_node_with_nothing_are_refused",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        537,
-        544
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_refusals_are_the_routes",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        723,
-        735
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_node_with_no_params_gets_no_point_chip",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        636,
-        644
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_bring_that_is_refused_says_so_and_a_grey_chip_does_nothing",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        341,
-        352
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_a_players_first_desk_or_pad_enters",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a player's second desk or pad is refused, a generic box or switched-off entry listed first is not the first desk, and another player's pad gets its own rows",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_a_players_second_desk_is_refused_in_words",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        527,
-        534
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_generic_box_listed_above_the_apc40_is_not_its_players_first_desk",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        606,
-        612
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_an_entry_switched_off_was_never_a_first_desk",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        615,
-        621
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_second_pad_of_a_player_is_refused_and_its_own_player_has_its_own_rows",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        676,
-        695
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_filled_control_reaches_its_param_over_awkward_tables",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "over twelve awkward tables every filled control dispatches to its param alone and every param is filled, kept or over",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_every_filled_control_reaches_its_param_over_an_awkward_table",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        852,
-        861
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_disabled_invariant_row_gives_its_knob_to_the_fill",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        873,
-        884
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_modulators_route_does_not_block_a_fill_but_a_pads_does",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "an lfo route's param fills while a pad axis route's is kept, and a non-performer op keeps its param out",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_a_route_from_a_modulator_does_not_keep_its_param_from_filling_but_a_pads_does",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        252,
-        260
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_modulators_row_that_no_plan_can_rest_keeps_its_param",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        736,
-        743
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_desk_filled_first_is_untouched_by_a_later_pad_or_a_nap",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a pad pointed later, or a sleeping pad, leaves the desk's row objects identical",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_desk_fills_first_and_a_pad_pointed_later_changes_nothing_of_its",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        698,
-        710
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_nap_moves_no_map_and_no_later_pads",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        982,
-        1001
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_chip_offers_point_move_bring_and_leave",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "pressing the chip in each state does point, move, bring or leave",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_graph.py::test_the_chip_says_point_move_bring_and_leave",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        365,
-        373
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_eye_and_a_slot_effects_knobs_are_pointable_on_their_node",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "eye.fov and distance are fillable on the scene node, and an effect with a slot gives rows and cables on its own one set of knobs",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_graphview.py::test_the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node",
-       "file": "tests/test_graphview.py",
-       "lines": [
-        644,
-        651
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        555,
-        566
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_node_mode_rows.py",
-   "topic": "node mode's rows: only in the NodeDesk, shadowing and restoring, decks, modulators",
-   "tests": [
-    {
-     "name": "test_node_rows_are_never_in_the_table_the_file_or_routes",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "desk(), routes(), bindings and to_json() are unchanged by pointing (only node_mode saved), rows come from the saved state and leaving empties them",
-     "outcomes": [
-      {
-       "id": "panel.37",
-       "outcome": "Node mode's saved form reads any file without failing (a bad entry noted and left out, a second entry for one controller losing to the first), keeps one entry per player and controller kind in one order whatever made it, and is written only when something points.",
-       "severity": 3
-      },
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_rows_are_not_in_the_table_the_file_or_the_routes",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        94,
-        108
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_the_rows_are_not_in_the_table_the_file_or_the_routes",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        420,
-        433
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_rows_come_from_the_saved_state_and_nothing_else",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        82,
-        91
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_shadowed_row_returns_when_node_mode_leaves",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a filled knob dispatches to the node row and an unfilled one keeps its saved row, a saved fader picks up again on leave, rings restore, and under() agrees with dispatch for cc:* and role-spelled rows",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_a_row_shadowed_comes_back_and_a_control_not_filled_keeps_its_row",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        210,
-        223
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_saved_fader_under_node_mode_does_not_jump_when_it_comes_back",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        363,
-        388
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_leaving_restores_the_rings_of_the_layers",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        341,
-        360
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_under_asks_what_dispatch_does_on_an_any_channel_row",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        788,
-        802
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_under_reads_a_row_spelling_its_own_role",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        644,
-        655
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_shift_keeps_the_global_layer_and_the_held_route",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "in node mode SHIFT dispatches the global layer untouched and the node rows return after; the held route stays held",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_shift_is_the_global_layer_as_it_was",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        226,
-        236
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_shift_does_not_let_a_held_param_go",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        1066,
-        1071
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_modulator_on_a_held_param_stands_down_and_rides_again",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a lane, LFO or role-qualified route on a filled param stops with its row kept and rides on leave, undo or re-point, every built-in lane counting; a param over keeps its modulator; a load rests or frees them",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_a_filled_param_rests_its_modulators_and_they_come_back_on_leave",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        960,
-        970
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_modulators_route_rests_and_comes_back_on_leave",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        593,
-        613
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_new_built_in_lane_counts_as_a_modulator_by_import",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        710,
-        714
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_qualified_modulator_route_rests_as_a_plain_one_does",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        727,
-        733
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_param_past_the_desk_keeps_its_modulators",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        1042,
-        1049
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_undo_and_re_pointing_bring_them_back",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        973,
-        993
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_load_rests_them_again_and_another_load_lets_go",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        996,
-        1004
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_what_fills_and_what_is_held_off_are_one_rule",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "over every source and op a param is filled exactly when node_holds rests its row",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_what_fills_and_what_is_held_off_are_one_rule_over_every_shape",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        746,
-        761
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_chase_through_node_mode_commits_without_a_jump",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a committed or held chase keeps its look through enter and leave, a stick push under chase commits into the base, and a knob turned in a visit stays",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_a_chase_commit_comes_through_a_visit_with_nothing_turned",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        1147,
-        1164
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_chase_held_into_a_visit_keeps_its_ledger_too",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        1167,
-        1180
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_chase_through_the_mode_commits_and_stays",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        738,
-        756
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_commit_then_a_leave_does_not_jump",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        759,
-        776
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_knob_turned_in_a_visit_stays_where_it_was_left",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        1183,
-        1194
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_desk_or_pad_on_the_other_deck_reaches_nothing_here",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a desk or pad acting on the other deck, or unplugged, holds no route here, moves no param here and draws no dial face",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_a_desk_that_does_not_act_here_holds_nothing",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        1052,
-        1063
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_patch_on_the_other_deck_reaches_no_knob_and_no_param",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        437,
-        449
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_pad_on_the_other_deck_runs_nothing_here_and_moves_nothing",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        627,
-        643
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_patch_on_the_other_deck_reaches_no_pad_here",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        646,
-        658
-       ]
-      },
-      {
-       "id": "tests/test_dial.py::test_a_pad_on_the_other_deck_moves_no_face_here",
-       "file": "tests/test_dial.py",
-       "lines": [
-        432,
-        455
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_enter_moves_the_pointer_and_is_one_undo_step",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "enter on a deck moves the pointer there and saves the pointing in one step (none if already saved), two enters then undo restore the first, the pad's enter leaves the desk's entry",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_enter_is_an_edit_of_the_patch_looked_at_and_brings_the_desk",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        452,
-        470
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_entering_where_it_is_already_saved_brings_the_desk_and_edits_nothing",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        473,
-        481
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_re_pointing_is_one_undo_step_and_the_rows_follow",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        556,
-        575
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_chip_per_controller_and_entering_is_one_undo_step",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        841,
-        858
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_enter_brings_the_pad_and_a_load_moves_no_pointer",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        661,
-        673
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_load_moves_no_pointer_and_copy_on_air_carries_it",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a load keeps the pointer with rows waiting on the other deck, each deck takes its own patch's pointing, and copy_on_air carries it",
-     "outcomes": [
-      {
-       "id": "panel.37",
-       "outcome": "Node mode's saved form reads any file without failing (a bad entry noted and left out, a second entry for one controller losing to the first), keeps one entry per player and controller kind in one order whatever made it, and is written only when something points.",
-       "severity": 3
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_a_load_moves_no_pointer",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        494,
-        504
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_copy_on_air_carries_the_pointing_and_its_rows_wait",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        547,
-        553
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_two_patches_point_the_desk_each_on_its_own_deck",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        484,
-        491
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_knob_or_stick_drives_its_filled_param_and_releases_to_base",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a CC moves the param to 1.0 with the ring at 127, a stick push follows and returns on release, a stick at rest moves nothing on entry, a trigger takes the whole throw",
-     "outcomes": [
-      {
-       "id": "panel.38",
-       "outcome": "A controller's node-mode map is derived, never saved: the node's continuous params fill its degrees of freedom in order (a desk's dropdowns after them, a pad's dropdowns on free buttons in PAD_BUTTONS order), a mapping already on the node's params stays, a control any row reads is never taken, a meta param or alias is never filled, what does not fit is listed rather than paged; entering on no node or a node with nothing fillable is refused in words.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_a_knob_moves_the_nodes_param_and_its_ring_says_so",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        111,
-        124
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_stick_pushes_and_the_look_comes_back_on_release",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        391,
-        401
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_stick_at_rest_moves_nothing_when_the_mode_goes_up",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        380,
-        388
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_trigger_takes_the_whole_throw",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        404,
-        411
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_learn_on_a_filled_control_lands_and_says_under_node_mode",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a filled knob is not invariant, a Learn on it writes the table row, says under node mode and dispatches after leave; a pair's consent never asks about a node row",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_an_armed_learn_lands_on_a_filled_knob_and_says_it_is_under",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        391,
-        404
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_learn_is_not_invariant_on_a_filled_knob",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        427,
-        431
-       ]
-      },
-      {
-       "id": "tests/test_node_desk.py::test_a_pairs_consent_does_not_ask_about_a_derived_row",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        415,
-        424
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_route_deleted_in_a_visit_clears_the_trim",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "deleting the held route during a visit clears the param's trim",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_a_route_deleted_in_a_visit_is_a_row_lost",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        1197,
-        1206
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_fine_scales_a_node_mode_knob_without_a_jump",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "FINE held scales a node-mode knob to a tenth and on release the ring re-bases with no jump",
-     "outcomes": [
-      {
-       "id": "panel.3",
-       "outcome": "Holding Shift while dragging a continuous, non-integer slider or fader moves it a tenth as far, taken over from where it was with no jump at the press or when Shift is let go, and one drag is one undo step; integers, enums and toggles are untouched, and the tooltip says FINE. The same holds for a slider with no param behind it.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_fine_and_node_mode_on_the_same_knob",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        308,
-        335
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_node_rows_survive_a_device_reapply",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a device re-apply and its listeners leave the node desk object and its rows intact; no AST walk of app.main",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_install_is_once_in_main_and_no_device_listener_replaces_it",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        675,
-        694
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_sequencer_page_and_node_mode_stand_together",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with the seq page up the page's pad row and the node's knob row are both active",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      },
-      {
-       "id": "panel.40",
-       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_desk.py::test_the_seq_page_and_node_mode_stand_together",
-       "file": "tests/test_node_desk.py",
-       "lines": [
-        578,
-        589
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_node_mode_on_graph.py",
-   "topic": "node mode's rows drawn on GRAPH as their own cables",
-   "tests": [
-    {
-     "name": "test_one_node_mode_cable_per_row_on_the_pointed_nodes_ports",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "one cable per row on the pointed node's base pins from the desk or pad, none when nothing points, none duplicated as a route, a pin made for a param with none, and a drag onto it refused",
-     "outcomes": [
-      {
-       "id": "panel.8",
-       "outcome": "A GRAPH edit that cannot be made is refused in words and changes nothing: a mod cable from a desk or key, a route onto a meta or non-modulatable param, a base cable from a continuous source, a drag from the apc40 (SHIFT) node, a macro onto mod, a modifier reading itself, a lane binding deleted, a meta controller's row deleted; a cable onto a taken param asks Replace / Keep and Replace is the table's replace_owner.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_cable_for_every_row_that_acts_and_none_when_nothing_points",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        47,
-        60
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_cable_for_every_row_landing_as_a_route_does",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        803,
-        811
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_node_whose_params_sit_elsewhere_gets_its_cables_on_itself",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        208,
-        230
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_param_with_no_port_of_its_own_gets_one",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        63,
-        73
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_node_mode_cable_is_its_own_kind_and_dormant_away",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "kind NODE_MODE, live here; dormant and off when the desk or pad is on the other deck until enter brings it; node_row_away follows the pointer; no label text or palette pinned",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_nodemode.py::test_a_node_mode_cable_is_its_own_kind_drawn_and_labelled",
-       "file": "tests/test_nodemode.py",
-       "lines": [
-        191,
-        196
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_cable_on_the_other_deck_is_faint_and_says_so",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        89,
-        100
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_the_cable_is_dormant_with_the_pad_on_the_other_deck",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        829,
-        832
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_the_desks_colour_is_the_cables_and_faint_when_the_desk_is_elsewhere",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        233,
-        245
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_node_mode_cable_reads_its_params_value",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the cable's live value is the param's effective norm, following a stick push, None and dormant when the pad is lost",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_cable_reads_its_param_and_stays_lit_with_no_lane",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        103,
-        112
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_pads_wire_follows_its_stick_and_sleeps_with_it",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        1083,
-        1094
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_held_or_shadowed_route_is_drawn_off_and_comes_back",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a held route is off with the holds label and normal after leave, a loop-cut or disabled route promised nothing, a saved row under a filled control faint",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_route_at_rest_says_so_and_comes_back",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        169,
-        188
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_route_a_loop_will_cut_is_promised_nothing",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        460,
-        481
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_switched_off_route_is_promised_nothing",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        449,
-        457
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_saved_row_under_a_filled_control_is_drawn_faint_and_says_so",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        115,
-        126
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_folded_group_gives_node_mode_cables_boundary_pins",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a folded group records ends and an in-pin per node-mode cable",
-     "outcomes": [
-      {
-       "id": "panel.11",
-       "outcome": "The graph on the canvas is the whole graph: every node and cable of the patch's section is drawn (an unreached node faint, never hidden), nothing is attached by itself, and the only cables not shown are a saved group's internals until its +, and preset only's hiding of what is neither in the section nor cabled to it (the channels and outputs always drawn); a node added from the picker stays drawn until cabled, a reveal that is never saved.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_folded_group_gives_each_node_mode_cable_its_boundary_pin",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        263,
-        273
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_selected_node_mode_cable_or_bundle_offers_leave",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "selecting either says node mode and its leave chip ends node mode",
-     "outcomes": [
-      {
-       "id": "panel.20",
-       "outcome": "GRAPH's selection is published on the panel (Panel.graph_selected and its params), drivable from outside by select_graph_node; selecting a node shows its details in the side pane: a route as ROUTING's row, an effect its strip, a modifier its editor, a switch its pick chips, a Kinect its pane, any other node its params as the panel's own rows (edits as on every page), with an open on <section> chip where the node has one.",
-       "severity": 2
-      },
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_selected_bundle_says_leave_and_offers_it",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        597,
-        610
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_graph.py::test_a_selected_cable_says_node_mode_in_words_and_offers_leave",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        622,
-        633
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_pane_counts_this_desks_resting_routes",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the resting count covers this desk's held routes only",
-     "outcomes": [
-      {
-       "id": "panel.39",
-       "outcome": "Node mode's rows live only in the NodeDesk (never in bindings, the file, the dirty dot or routes()): while they stand a patch-layer row on a control they fill is shadowed and comes back when they go, the global layer is untouched, a modulator on a held param stands down and runs again on leave; a pad's rows are pushes at PAD_DEPTH that Router runs only while the pad is on this deck; a desk on the other deck reaches none and is drawn dormant.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_graph.py::test_the_pane_counts_this_desks_routes_that_come_back",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        425,
-        441
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_on_screen_desk_shows_the_node_row",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "pointed, K1 lights as the node row with its param's label and is not mappable",
-     "outcomes": [
-      {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_graph.py::test_the_on_screen_desk_shows_the_row_and_rebuilds_on_a_change",
-       "file": "tests/test_node_mode_graph.py",
-       "lines": [
-        295,
-        304
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_sequencer_page.py",
-   "topic": "the APC40 sequencer page and the on-screen SEQ grid",
-   "tests": [
-    {
-     "name": "test_send_a_enters_only_with_the_sequencer_and_follows_the_desk",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "SEND A does nothing with no sequencer, else shows the page with steps green and lane 1 selected, a second press leaves, and the page goes with the desk across decks",
-     "outcomes": [
-      {
-       "id": "panel.40",
-       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_seq_page.py::test_send_a_does_nothing_until_the_sequencer_is_there",
-       "file": "tests/test_seq_page.py",
-       "lines": [
-        45,
-        47
-       ]
-      },
-      {
-       "id": "tests/test_meta_controller.py::test_the_sequencer_page_goes_with_the_desk",
-       "file": "tests/test_meta_controller.py",
-       "lines": [
-        233,
-        249
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_seq_page.py::test_send_a_enters_and_the_grid_redraws_from_the_steps"
-     ]
-    },
-    {
-     "name": "test_a_pad_toggles_its_step_and_clip_stop_sets_the_length",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a pad toggles its step and loads no slot, a load leaves the page up, clip stop k sets the length with columns past it inert, and neither track 8's stop nor a held bank pad saves",
-     "outcomes": [
-      {
-       "id": "panel.40",
-       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_seq_page.py::test_clip_stop_sets_the_length_and_clip_stop_8_does_not_save",
-       "file": "tests/test_seq_page.py",
-       "lines": [
-        50,
+        58,
         64
        ]
-      },
-      {
-       "id": "tests/test_seq_page.py::test_a_bank_pad_held_across_send_a_never_saves",
-       "file": "tests/test_seq_page.py",
-       "lines": [
-        138,
-        149
-       ]
       }
-     ],
-     "gone": [
-      "tests/test_seq_page.py::test_a_pad_toggles_a_step_and_loads_no_loadable"
      ]
     },
     {
-     "name": "test_a_scene_selects_then_mutes_and_leaves_render_toggles",
-     "how": "merge",
+     "name": "test_a_menu_described_once_draws_the_same_rows_on_either_renderer",
+     "how": "new",
      "tier": "fast",
-     "asserts": "scene 1 selects then mutes, view.points untouched until the page is left, and SHIFT moves the knobs not the grid",
+     "asserts": "one ui_menu.Menu drawn with the kit and without gives the same row ids and runs the same action after the draw",
      "outcomes": [
       {
-       "id": "panel.40",
-       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
+       "id": "panel.24",
+       "outcome": "With HYPERSPACE_KIT=0 (or the kit unavailable) ui_kit.ready is False and every section that draws on dkit draws its stock imgui version, with the same ids and behaviours; a right-click menu described once draws the same rows and runs the same action on either renderer, the action run after the draw.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_undo_under_the_mouse.py",
+   "topic": "Cmd-Z goes to the stack of what is under the mouse",
+   "tests": [
+    {
+     "name": "test_cmd_z_over_the_players_board_is_the_meta_stack",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "over the board (small or large) undo.here() is the meta stack, the first undo takes nothing back, and a move or controller change is one step undo and redo restore with the file",
+     "outcomes": [
+      {
+       "id": "panel.25",
+       "outcome": "Cmd-Z goes to the stack of what is under the mouse: a watched param by its own layer (patch or meta controller), else the section under it (output, audio, analyzer and hands the meta controller's), the players board the meta stack for its moves alone, the playlist's popup no stack; else the panel's deck.",
+       "severity": 2
+      },
+      {
+       "id": "panel.33",
+       "outcome": "The players board moves players and controllers by mouse only, through MetaController.move_player and register, each move said at once and one step on the meta controller's undo stack; no stick, pad or desk reaches it.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_seq_page.py::test_scene_1_selects_then_mutes_and_leaves_the_render_toggles",
-       "file": "tests/test_seq_page.py",
+       "id": "tests/test_ui_players.py::test_cmd_z_over_the_board_is_the_meta_stack_s_and_the_latch_holds",
+       "file": "tests/test_ui_players.py",
        "lines": [
-        67,
+        637,
+        648
+       ]
+      },
+      {
+       "id": "tests/test_ui_players.py::test_cmd_z_over_the_board_takes_a_duty_back",
+       "file": "tests/test_ui_players.py",
+       "lines": [
+        651,
+        671
+       ]
+      },
+      {
+       "id": "tests/test_ui_players.py::test_cmd_z_over_the_large_board_takes_a_controller_back",
+       "file": "tests/test_ui_players.py",
+       "lines": [
+        674,
+        690
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_off_the_board_cmd_z_is_the_decks_stack",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "off the board undo.here() is the deck's stack; with no stack installed it says nothing where a stack refuses",
+     "outcomes": [
+      {
+       "id": "panel.25",
+       "outcome": "Cmd-Z goes to the stack of what is under the mouse: a watched param by its own layer (patch or meta controller), else the section under it (output, audio, analyzer and hands the meta controller's), the players board the meta stack for its moves alone, the playlist's popup no stack; else the panel's deck.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_players.py::test_off_the_board_a_deck_s_section_keeps_its_own_stack",
+       "file": "tests/test_ui_players.py",
+       "lines": [
+        747,
+        753
+       ]
+      },
+      {
+       "id": "tests/test_ui_players.py::test_no_stack_installed_says_nothing_of_where_no_stack_answers",
+       "file": "tests/test_ui_players.py",
+       "lines": [
+        585,
+        598
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_decks.py",
+   "topic": "the panel shows its own deck and says which; red off air",
+   "tests": [
+    {
+     "name": "test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the on-air inset and red frame draw only off air, the GRAPH head keeps the deck clause with node rows up, and the pad window asks about the deck it draws",
+     "outcomes": [
+      {
+       "id": "panel.26",
+       "outcome": "The panel shows the deck its own pointer is on (registry, view, renderer, router, learn, undo, banks read through it each time), and wherever a deck's rows are shown it says which deck, red off air.",
+       "severity": 3
+      },
+      {
+       "id": "panel.31",
+       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_on_off_air.py::test_the_on_air_inset_and_red_frame_draw_only_off_air",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        191,
+        211
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_graph.py::test_the_head_keeps_the_decks_clause_with_node_mode_up",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        396,
+        409
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_the_window_asks_about_the_deck_it_draws",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        1051,
+        1064
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_moving_the_panels_deck_pointer_moves_everything_it_reads",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "pointing the panel at the other deck makes the next frame read that deck's registry, view, router, learn, undo and banks",
+     "outcomes": [
+      {
+       "id": "panel.26",
+       "outcome": "The panel shows the deck its own pointer is on (registry, view, renderer, router, learn, undo, banks read through it each time), and wherever a deck's rows are shown it says which deck, red off air.",
+       "severity": 3
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_load_and_save_as.py",
+   "topic": "GRAPH's deck row: load..., save as, save as name, save to location",
+   "tests": [
+    {
+     "name": "test_a_picked_patch_loads_off_air_by_the_pads_road",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the dialog opens on the deck patch's folder, a pick loads by its listed name on the deck off air keeping the panel's deck, refused between the fader's ends or with no deck off air, and a file outside the library refused",
+     "outcomes": [
+      {
+       "id": "panel.27",
+       "outcome": "GRAPH's deck row is the meta controller's: load... opens the library's patch folder and a pick loads that patch onto the deck off air by the pads' road, refused while the crossfader is between its ends, a file that is no patch of the library refused in words; save as fires preset.save_new, a new patch beside the loaded one, never over a file, and save as name / to location never write over a file either.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_browse.py::test_load_named_goes_by_the_pads_road",
+       "file": "tests/test_ui_browse.py",
+       "lines": [
+        12,
+        34
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_ui_browse.py::test_a_picked_file_loads_by_its_listed_name_and_a_stranger_is_refused",
+      "tests/test_ui_browse.py::test_with_a_meta_controller_a_pick_lands_off_air",
+      "tests/test_ui_browse.py::test_the_dialog_opens_on_the_folder_of_the_decks_patch"
+     ]
+    },
+    {
+     "name": "test_save_as_writes_a_new_patch_beside_the_loaded_one",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "one click writes exactly one new file in the loaded patch's folder that loads back equal, a second click never overwrites, with nothing loaded it saves at the library top, and the dialog opens on the loaded folder",
+     "outcomes": [
+      {
+       "id": "panel.27",
+       "outcome": "GRAPH's deck row is the meta controller's: load... opens the library's patch folder and a pick loads that patch onto the deck off air by the pads' road, refused while the crossfader is between its ends, a file that is no patch of the library refused in words; save as fires preset.save_new, a new patch beside the loaded one, never over a file, and save as name / to location never write over a file either.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_save_live.py::test_one_click_saves_a_new_patch_in_its_folder_that_loads_back_equal",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        40,
+        68
+       ]
+      },
+      {
+       "id": "tests/test_save_live.py::test_a_second_click_never_overwrites",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        71,
         83
        ]
       },
       {
-       "id": "tests/test_seq_page.py::test_the_render_toggle_comes_back_on_leaving",
-       "file": "tests/test_seq_page.py",
+       "id": "tests/test_save_live.py::test_with_nothing_loaded_it_saves_at_the_top_named_as_the_pads_hold_names",
+       "file": "tests/test_save_live.py",
        "lines": [
-        127,
-        135
+        86,
+        93
        ]
       },
       {
-       "id": "tests/test_seq_page.py::test_shift_inside_the_page_moves_the_knobs_not_the_grid",
-       "file": "tests/test_seq_page.py",
+       "id": "tests/test_save_live.py::test_the_save_dialog_opens_on_the_loaded_patchs_folder",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        207,
+        234
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_save_as_name_and_to_location_never_write_over_a_file",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the more arrow offers by-name and at-location; a typed name lands in the loaded folder, a taken name is refused with the box open, a location outside the library or over a file writes nothing",
+     "outcomes": [
+      {
+       "id": "panel.27",
+       "outcome": "GRAPH's deck row is the meta controller's: load... opens the library's patch folder and a pick loads that patch onto the deck off air by the pads' road, refused while the crossfader is between its ends, a file that is no patch of the library refused in words; save as fires preset.save_new, a new patch beside the loaded one, never over a file, and save as name / to location never write over a file either.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_save_live.py::test_save_as_name_refuses_a_taken_name_and_stays_open",
+       "file": "tests/test_save_live.py",
        "lines": [
         152,
+        167
+       ]
+      },
+      {
+       "id": "tests/test_save_live.py::test_save_as_name_types_a_name_into_the_loaded_patchs_folder",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        128,
+        149
+       ]
+      },
+      {
+       "id": "tests/test_save_live.py::test_save_to_location_names_from_the_folder_and_file_picked",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        174,
+        189
+       ]
+      },
+      {
+       "id": "tests/test_save_live.py::test_save_to_location_refuses_outside_the_library_and_over_a_file",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        192,
+        204
+       ]
+      },
+      {
+       "id": "tests/test_save_live.py::test_the_more_arrow_sits_on_the_chip_and_opens_two_ways_to_save",
+       "file": "tests/test_save_live.py",
+       "lines": [
+        116,
+        125
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_patch_strip.py",
+   "topic": "the dirty dot, save, New, the patches fold; edits write no file",
+   "tests": [
+    {
+     "name": "test_the_dirty_dot_follows_edits_undo_save_and_load",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "on a built patch an edit lights the dot within the poll interval with lib.is_dirty agreeing, writing the old value back clears it, save is solid while dirty and writes the loaded file, and save and load leave it clean",
+     "outcomes": [
+      {
+       "id": "panel.28",
+       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_kept.py::test_the_footers_dot_follows_an_edit_an_undo_a_save_and_a_load",
+       "file": "tests/test_ui_kept.py",
+       "lines": [
+        134,
+        149
+       ]
+      },
+      {
+       "id": "tests/test_ui_shell.py::test_dirty_dots_follow_the_poll_cadence",
+       "file": "tests/test_ui_shell.py",
+       "lines": [
+        848,
+        859
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_ui_routing.py::test_the_head_has_the_same_dot_and_label"
+     ]
+    },
+    {
+     "name": "test_edits_change_the_live_table_and_write_no_patch_file",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a ROUTING edit dirties the loaded patch with the file bytes unchanged, and an output mute toggles without dirtying or changing the graph section",
+     "outcomes": [
+      {
+       "id": "panel.28",
+       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_routing.py::test_the_routing_page_is_one_page_over_the_loaded_loadable",
+       "file": "tests/test_ui_routing.py",
+       "lines": [
+        404,
+        488
+       ]
+      },
+      {
+       "id": "tests/test_ui_output.py::test_the_mutes_are_not_the_loadable",
+       "file": "tests/test_ui_output.py",
+       "lines": [
+        193,
+        213
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_new_then_save_never_writes_over_untitled",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the new chip starts the blank patch and save begins naming, leaving an existing untitled file's bytes",
+     "outcomes": [
+      {
+       "id": "panel.28",
+       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_loadable.py::test_new_then_save_never_writes_over_a_loadable_named_untitled",
+       "file": "tests/test_ui_loadable.py",
+       "lines": [
+        167,
+        194
+       ]
+      },
+      {
+       "id": "tests/test_ui_loadable.py::test_the_strip_has_a_new_chip",
+       "file": "tests/test_ui_loadable.py",
+       "lines": [
+        143,
         164
        ]
       }
      ]
     },
     {
-     "name": "test_the_lights_follow_one_rule_and_send_only_the_diff",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "green on, red muted, yellow under the playhead on the desk and the SEQ grid alike; only changed notes are sent and a power cycle resends",
-     "outcomes": [
-      {
-       "id": "panel.40",
-       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_seq_page.py::test_an_advancing_playhead_sends_only_the_diff",
-       "file": "tests/test_seq_page.py",
-       "lines": [
-        86,
-        107
-       ]
-      },
-      {
-       "id": "tests/test_seq_page.py::test_a_power_cycle_with_the_page_up_resends_the_page",
-       "file": "tests/test_seq_page.py",
-       "lines": [
-        181,
-        187
-       ]
-      },
-      {
-       "id": "tests/test_ui_seq.py::test_the_cells_use_the_apc_palette",
-       "file": "tests/test_ui_seq.py",
-       "lines": [
-        335,
-        340
-       ]
-      },
-      {
-       "id": "tests/test_ui_seq.py::test_the_playhead_column_follows_the_sequencer",
-       "file": "tests/test_ui_seq.py",
-       "lines": [
-        241,
-        262
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_learn_never_takes_a_page_control_and_leaving_restores_all",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "no page row reaches Learn, the table or the file, and leaving restores every light, SAVE and bank load",
-     "outcomes": [
-      {
-       "id": "panel.40",
-       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_seq_page.py::test_learn_never_takes_a_page_control",
-       "file": "tests/test_seq_page.py",
-       "lines": [
-        167,
-        178
-       ]
-      },
-      {
-       "id": "tests/test_seq_page.py::test_leaving_restores_the_bank_the_toggles_and_save",
-       "file": "tests/test_seq_page.py",
-       "lines": [
-        110,
-        124
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_on_screen_grid_writes_steps_as_ordinary_params",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a real click toggles a cell as one undo step, a column past the length takes none, a step number sets the length",
-     "outcomes": [
-      {
-       "id": "panel.40",
-       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ui_seq.py::test_a_click_toggles_a_step_and_is_undoable",
-       "file": "tests/test_ui_seq.py",
-       "lines": [
-        169,
-        179
-       ]
-      },
-      {
-       "id": "tests/test_ui_seq.py::test_a_mouse_click_on_a_cell_toggles_it",
-       "file": "tests/test_ui_seq.py",
-       "lines": [
-        207,
-        224
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_on_screen_desk_shows_the_page",
+     "name": "test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "the desk diagram shows the page's rows and header while up and the layer after",
+     "asserts": "lists library patches, x trashes one, rename moves the file, a pick loads nothing",
      "outcomes": [
       {
-       "id": "panel.31",
-       "outcome": "The on-screen desk draws the APC40's layer that is up from the live table, each control at its place with its glyph, labelled with what it does once a unit is big enough, grey for an invariant row; the on-screen pad lights what each control does, the app's built-in stick jobs in grey; its four readouts are picked by ui.pad_view and not saved.",
-       "severity": 2
-      },
-      {
-       "id": "panel.40",
-       "outcome": "The APC40's sequencer page (SEND A, latched, only once the sequencer's params exist) shadows clip rows 1-5, the clip stops and scene 1-5 on both layers: a pad toggles its step, a column past the length does nothing, a scene selects the lane and again mutes it, clip stop k sets the length; its rows are never saved or learnable, a load leaves it up, and its lights follow one rule (green on, red muted, yellow under the playhead). The on-screen SEQ grid is the same palette, every cell an ordinary param write.",
-       "severity": 2
+       "id": "panel.28",
+       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_seq_page.py::test_the_on_screen_desk_shows_the_page",
-       "file": "tests/test_seq_page.py",
+       "id": "tests/test_ui_loadable.py::test_the_patches_fold_lists_patches_with_rename_and_cross_and_no_pick",
+       "file": "tests/test_ui_loadable.py",
        "lines": [
-        210,
-        230
+        223,
+        268
        ]
       }
      ]
@@ -1882,132 +907,202 @@
    ]
   },
   {
-   "path": "tests/panel/test_sinks_and_sources.py",
-   "topic": "Learn sink, FACES + source, ROUTING add",
+   "path": "tests/panel/test_media_page.py",
+   "topic": "MEDIA: bins, tabs, the live picture, NDI, the banner, the library view",
    "tests": [
     {
-     "name": "test_the_faces_source_chip_adds_a_push_through_the_table",
+     "name": "test_a_bin_edit_assigns_empties_cues_and_is_one_undo_step",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a library pick then a cell click assigns, right-click empties, a click with no pick cues through media.a.slot, dropped files fill the next empty cells (overflowing to the next channel), each edit one named undo step",
+     "outcomes": [
+      {
+       "id": "panel.28",
+       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_media.py::test_assign_from_library",
+       "file": "tests/test_ui_media.py",
+       "lines": [
+        120,
+        143
+       ]
+      },
+      {
+       "id": "tests/test_ui_media.py::test_dropped_files_fill_the_selected_channels_next_empty_cells_and_cue_the_last",
+       "file": "tests/test_ui_media.py",
+       "lines": [
+        376,
+        387
+       ]
+      },
+      {
+       "id": "tests/test_ui_media.py::test_a_full_channel_overflows_into_the_next",
+       "file": "tests/test_ui_media.py",
+       "lines": [
+        390,
+        397
+       ]
+      },
+      {
+       "id": "tests/test_ui_media.py::test_a_bin_edit_is_one_undo_step",
+       "file": "tests/test_ui_media.py",
+       "lines": [
+        271,
+        288
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_tabs_list_their_own_sources",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "items() lists shared, this-Mac and live feeds per tab and search narrows",
+     "outcomes": [
+      {
+       "id": "panel.28",
+       "outcome": "A patch strip shows the loaded name and its dirty dot, its save is lit solid red while there is something to write and disabled with none loaded, and writes over the loaded patch's own file; edits on ROUTING, GRAPH and every section change only the live table and params (the dot lights) and write no patch file until a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_media.py::test_live_feeds_and_this_mac_are_their_own_tabs",
+       "file": "tests/test_ui_media.py",
+       "lines": [
+        146,
+        160
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_page_never_opens_a_source_and_shows_the_renderers_picture",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "opener, feeds, frame and poll are never called while the page draws and is clicked; the picture is the renderer's media_shown",
+     "outcomes": [
+      {
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ui_media.py::test_page_never_opens_sources",
+       "file": "tests/test_ui_media.py",
+       "lines": [
+        191,
+        227
+       ]
+      },
+      {
+       "id": "tests/test_ui_media.py::test_the_live_picture_is_the_renderers_never_the_pages",
+       "file": "tests/test_ui_media.py",
+       "lines": [
+        230,
+        241
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_find_ndi_and_send_ask_only_when_clicked",
      "how": "rewrite",
      "tier": "fast",
-     "asserts": "an undriven input's + source adds a push through add_route to the convention source and stays; a routed input shows its driver chip opening ROUTING; a global-layer row shows a chip and offers nothing",
+     "asserts": "drawing asks nothing; a Send chip sets that output's ndi ask alone; Find NDI adds the ndi entry once or reuses one under another role and turns it on here",
      "outcomes": [
       {
-       "id": "panel.41",
-       "outcome": "Learn sink sends a param out on a sink port at once as a session row in bindings.json, with no question, no undo step and no patch dirt; the FACES section's + source adds a push into the loaded patch through the table's add_route, as ROUTING does.",
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_patterns.py::test_an_undriven_input_offers_the_conventions_source_and_stays_here",
-       "file": "tests/test_ui_patterns.py",
+       "id": "tests/test_ui_media.py::test_the_live_tab_draws_find_ndi_and_send_output_chips",
+       "file": "tests/test_ui_media.py",
        "lines": [
-        179,
-        194
+        163,
+        173
        ]
       },
       {
-       "id": "tests/test_ui_patterns.py::test_a_routed_input_shows_its_source_and_a_click_opens_routing",
-       "file": "tests/test_ui_patterns.py",
+       "id": "tests/test_ndi_loop.py::test_find_ndi_adds_the_entry_once_and_turns_it_on_here",
+       "file": "tests/test_ndi_loop.py",
        "lines": [
-        139,
-        152
+        118,
+        127
        ]
       },
       {
-       "id": "tests/test_ui_patterns.py::test_a_meta_control_on_an_input_is_named_and_nothing_is_offered",
-       "file": "tests/test_ui_patterns.py",
+       "id": "tests/test_ndi_loop.py::test_find_ndi_uses_an_entry_already_listed_under_another_role",
+       "file": "tests/test_ndi_loop.py",
        "lines": [
-        167,
-        176
+        130,
+        135
        ]
       }
      ]
     },
     {
-     "name": "test_routing_add_lands_a_lane_push_and_delete_removes_only_it",
+     "name": "test_the_banner_lists_each_missing_source_once_capped",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "add_route lands a lane push with the default feel on the selected lane and remove deletes only it",
+     "asserts": "unresolved bin ids are listed once each, capped with an and N more line",
      "outcomes": [
       {
-       "id": "panel.41",
-       "outcome": "Learn sink sends a param out on a sink port at once as a session row in bindings.json, with no question, no undo step and no patch dirt; the FACES section's + source adds a push into the loaded patch through the table's add_route, as ROUTING does.",
+       "id": "panel.32",
+       "outcome": "The output section says in words what each output shows and why one is black, the footer names a black output, the SYSTEM section lists one line per device and every alert, and the analyzer's toggle says that video sound reaches the off-air look.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ui_routing.py::test_routing_add_and_delete",
-       "file": "tests/test_ui_routing.py",
+       "id": "tests/test_ui_media.py::test_banner_lists_missing",
+       "file": "tests/test_ui_media.py",
        "lines": [
-        90,
-        105
+        96,
+        117
        ]
       }
      ]
     },
     {
-     "name": "test_learn_sink_writes_a_session_row_with_no_question_undo_or_dirt",
-     "how": "new",
+     "name": "test_the_library_decodes_and_draws_only_rows_in_view",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "Learn sink on a param writes a session row in bindings.json at once, asks nothing, pushes no undo step and leaves the dot dark",
+     "asserts": "a thumbnail decodes once per id and mtime off the UI thread, and 2000 items scrolled draw, ask and decode only visible rows",
      "outcomes": [
       {
-       "id": "panel.41",
-       "outcome": "Learn sink sends a param out on a sink port at once as a session row in bindings.json, with no question, no undo step and no patch dirt; the FACES section's + source adds a push into the loaded patch through the table's add_route, as ROUTING does.",
+       "id": "panel.19",
+       "outcome": "A picture node on GRAPH is drawn as its picture; a thumbnail is wanted only for nodes drawn and on the visible canvas (none with GRAPH closed, the preview's while held), and asking for them moves no output pixel. Zoomed out below readable size a node keeps its size and pins and draws only its title, picture and wired pins; a pin's hit target is at least 22 screen px at any zoom.",
        "severity": 2
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/panel/test_import_walls.py",
-   "topic": "what the panel may import and call",
-   "tests": [
-    {
-     "name": "test_graphview_imports_no_imgui",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "graphview.py has no import naming imgui",
-     "outcomes": [
-      {
-       "id": "panel.2",
-       "outcome": "Nothing in the panel calls Param.modulate or writes an offset; graphview imports no imgui; only app, hands/panel.py and the ui* modules import ui*; ui_diagram is a leaf so every ui module imports alone; dkit's dev/ workbench is never imported by the app.",
-       "severity": 1
       }
      ],
      "sources": [
       {
-       "id": "tests/test_graphview.py::test_graphview_imports_no_imgui",
-       "file": "tests/test_graphview.py",
+       "id": "tests/test_ui_media.py::test_a_big_library_costs_what_is_in_view",
+       "file": "tests/test_ui_media.py",
        "lines": [
-        194,
-        198
+        291,
+        361
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_panel_never_modulates_and_only_ui_modules_import_ui",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "no panel module calls Param.modulate or writes an offset; only app, hands/panel.py and ui* import ui*; ui_diagram and groupwords import nothing of the package; dkit/dev is never imported",
-     "outcomes": [
-      {
-       "id": "panel.2",
-       "outcome": "Nothing in the panel calls Param.modulate or writes an offset; graphview imports no imgui; only app, hands/panel.py and the ui* modules import ui*; ui_diagram is a leaf so every ui module imports alone; dkit's dev/ workbench is never imported by the app.",
-       "severity": 1
       },
       {
-       "id": "panel.42",
-       "outcome": "The panel calls the band group the analyzer in every word it shows (word, title, part), any other group by its key, and never raises on a value a hand-edited file left there; the saved group keys and band.* ids are unchanged; groupwords imports nothing from the package.",
-       "severity": 1
+       "id": "tests/test_ui_media.py::test_a_thumbnail_is_decoded_once_off_the_ui_thread",
+       "file": "tests/test_ui_media.py",
+       "lines": [
+        244,
+        268
+       ]
       }
-     ],
-     "sources": []
+     ]
     }
    ]
   }

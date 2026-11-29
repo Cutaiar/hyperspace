@@ -3,898 +3,158 @@
  "area": "render",
  "files": [
   {
-   "path": "tests/render/test_output_switches.py",
-   "topic": "the output switches and window cover as rig settings",
+   "path": "tests/render/test_effect_files.py",
+   "topic": "an effect is one GLSL file: parsing, params, ports, hot reload",
    "tests": [
     {
-     "name": "test_dim_is_a_meta_setting_that_starts_bright",
-     "how": "rewrite",
+     "name": "test_a_bad_directive_is_refused_in_words",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "dim starts at 1, is shared_meta, not persisted or modulatable, moves Output.dim, clamps and apply pushes nothing for it (no readout strings)",
+     "asserts": "a bad @makes/@takes header is refused with a message",
      "outcomes": [
       {
-       "id": "render.38",
-       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
-       "severity": 2
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_bad_directive_is_refused_in_words",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        78,
+        85
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_field_crossing_a_saved_patch_edge_is_saved_a_field",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a saved patch fragment types a field wire as a field, a picture as an image",
+     "outcomes": [
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_field_crossing_a_saved_patch_edge_is_saved_a_field",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        343,
+        359
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_field_makers_slot_is_never_built",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a field maker slot is left dormant, a picture generator slot runs",
+     "outcomes": [
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_field_makers_slot_is_never_built",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        435,
+        457
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_lane_rides_an_effect_param",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a modulate on fx.warp.amount moves the state value by octaves and the base returns next frame",
+     "outcomes": [
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
       },
       {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+       "id": "render.25",
+       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_overlay.py::test_dim_is_a_meta_setting_that_starts_bright",
-       "file": "tests/test_overlay.py",
+       "id": "tests/test_fx.py::test_a_lane_rides_an_effect_param",
+       "file": "tests/test_fx.py",
        "lines": [
-        91,
-        119
+        134,
+        145
        ]
       }
      ]
     },
     {
-     "name": "test_bg_and_alpha",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "ground and opacity take effect only in overlay and a quiet apply sends nothing",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_bg_and_alpha",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        242,
-        254
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_follow_window_is_the_first_choice_and_reads_back_as_itself",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "monitor -1 follows the screen the window is on and reads back as 'follow window'",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_follow_window_is_the_first_choice_and_reads_back_as_itself",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        286,
-        302
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_fullscreen_is_a_borderless_cover_and_leaving_restores_the_window",
+     "name": "test_a_poll_picks_up_new_edited_and_deleted_files",
      "how": "merge",
      "tier": "fast",
-     "asserts": "fullscreen covers the monitor with a floating borderless window and no mode switch, windowed_rect reads the plain rect while covering, and leaving restores flags, rect, mode and bg_alpha 1",
+     "asserts": "a file added while running is declared on poll, an edited one re-declares its params keeping set values, a removed id or a deleted file drops its params and values",
      "outcomes": [
       {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_overlay.py::test_fullscreen_is_a_borderless_cover_never_a_mode_switch",
-       "file": "tests/test_overlay.py",
+       "id": "tests/test_fx.py::test_new_and_deleted_files",
+       "file": "tests/test_fx.py",
        "lines": [
-        145,
-        163
-       ]
-      },
-      {
-       "id": "tests/test_overlay.py::test_leave_restores_everything",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        191,
+        189,
         200
        ]
       },
       {
-       "id": "tests/test_overlay.py::test_windowed_rect_is_the_saved_rect_while_fullscreen_or_overlay",
-       "file": "tests/test_overlay.py",
+       "id": "tests/test_fx.py::test_a_new_uniform_shows_up_and_values_survive",
+       "file": "tests/test_fx.py",
        "lines": [
-        323,
-        355
+        164,
+        186
        ]
       }
      ]
     },
     {
-     "name": "test_fullscreen_still_works_while_overlay_is_shut",
+     "name": "test_an_amount_flag_wants_a_float_from_zero",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "fullscreen covers the screen with an opaque ground while overlay is not allowed",
+     "asserts": "a bad amount flag raises SpecError and the flag changes the spec's signature",
      "outcomes": [
       {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_fullscreen_still_works_while_overlay_is_shut",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        418,
-        422
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_no_monitors_means_nothing_to_cover",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with no monitors fullscreen leaves the window rect and says no error",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_no_monitors_means_nothing_to_cover",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        305,
-        310
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_one_output_has_no_dim_of_its_own",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "one output has no output.1.dim unless its launch dim is set",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_one_output_has_no_dim_of_its_own",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        483,
-        498
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_overlay_covers_floats_and_clears",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "overlay covers the screen, floats above spaces and sets bg_alpha 0",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_overlay_covers_floats_and_clears",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        182,
-        188
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_overlay_is_shut_by_default_and_every_road_respects_it",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "Output(None, None) is not allowed; APC40 MASTER, the panel, an alias and a loadable restore leave overlay off; while shut bg_alpha stays 1 and only opacity 1.0 is pushed",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_overlay_is_shut_by_default",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        380,
-        381
-       ]
-      },
-      {
-       "id": "tests/test_overlay.py::test_overlay_refuses_every_road_while_the_config_shuts_it",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        384,
-        404
-       ]
-      },
-      {
-       "id": "tests/test_overlay.py::test_the_ground_and_opacity_do_nothing_while_shut",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        407,
-        415
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_overlay_wins_and_mode_changes_go_through_the_plain_window",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "overlay over fullscreen leaves fullscreen first and the original window rect survives the round trip",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_overlay_wins_and_mode_changes_go_through_the_plain_window",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        203,
-        225
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_passthrough_defaults_on_but_only_applies_in_overlay",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "MOUSE_PASSTHROUGH is set only in overlay and cleared on leaving",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_passthrough_defaults_on_but_only_applies_in_overlay",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        228,
-        239
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_cover_follows_its_monitor",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a monitor chosen before or during fullscreen or overlay is the cover's target, a resolution change moves the cover once, a quiet apply sends nothing, and leaving restores the window rect",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_monitor_switch_while_on",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        257,
-        274
-       ]
-      },
-      {
-       "id": "tests/test_overlay.py::test_monitor_chosen_beforehand_is_the_target",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        277,
-        283
-       ]
-      },
-      {
-       "id": "tests/test_overlay.py::test_the_cover_follows_its_screen_to_a_new_resolution",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        166,
-        179
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_flips_come_from_the_config_never_a_loadable",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "config.load and app._slots set flip_x and flip_y per screen, and a non-boolean value is off with a note",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_outputs.py::test_the_flips_come_from_the_config_never_a_loadable",
-       "file": "tests/test_outputs.py",
-       "lines": [
-        1266,
-        1282
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_output_switches_are_rig_settings",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "output.monitor, fullscreen, overlay, passthrough and the per-output switches are shared_meta, never persisted, modulatable or watched by undo, and seeded from the config",
-     "outcomes": [
-      {
-       "id": "render.39",
-       "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and \u2318R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_overlay.py::test_meta_settings_never_persist_or_modulate",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        78,
-        88
-       ]
-      },
-      {
-       "id": "tests/test_overlay.py::test_the_output_switches_are_meta_settings",
-       "file": "tests/test_overlay.py",
-       "lines": [
-        434,
-        480
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/render/test_graph_pictures.py",
-   "topic": "GRAPH's thumbnails, canvas tap and the effect picker's previews cost the frame only what the page asks",
-   "tests": [
-    {
-     "name": "test_the_outputs_are_the_same_bytes_whatever_the_graph_page_asks_for",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "parametrized over every node's thumbnail, card thumbnails, unwired thumbnails and the shape wireframe: three frames on both outputs equal the plain ones byte for byte, unwired effects stay unbuilt and the GPU timer is unqueried",
-     "outcomes": [
-      {
-       "id": "render.1",
-       "outcome": "Every fixture loadable patch, in every output state with hands present, draws its recorded golden frame byte for byte on the gate Mac's renderer; render_offscreen pins pattern time so a frame drawn twice is the same picture.",
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
        "severity": 3
       },
       {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumbnails.py::test_the_outputs_are_byte_identical_with_and_without_thumbnails",
-       "file": "tests/test_thumbnails.py",
-       "lines": [
-        202,
-        224
-       ]
-      },
-      {
-       "id": "tests/test_thumb_card.py::test_the_outputs_are_the_same_bytes_with_the_card_wanted",
-       "file": "tests/test_thumb_card.py",
-       "lines": [
-        39,
-        53
-       ]
-      },
-      {
-       "id": "tests/test_unwired_thumbs.py::test_the_outputs_are_the_same_bytes_and_the_node_stays_unbuilt",
-       "file": "tests/test_unwired_thumbs.py",
-       "lines": [
-        63,
-        79
-       ]
-      },
-      {
-       "id": "tests/test_shape_wire.py::test_the_outputs_are_byte_identical_with_and_without_the_wireframe",
-       "file": "tests/test_shape_wire.py",
-       "lines": [
-        24,
-        39
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failed_frame_makes_no_thumbnail_and_the_next_lights_it",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a frame that fails before its graph dims the thumbnail and the next real frame relights it",
-     "outcomes": [
-      {
-       "id": "render.2",
-       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
-       "severity": 3
-      },
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_rate.py::test_a_failed_frame_makes_nothing_and_the_next_lights_it",
-       "file": "tests/test_thumb_rate.py",
-       "lines": [
-        123,
-        137
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failing_flip_read_costs_one_thumbnail_not_the_frames_end",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a raising mask_flip loses one thumbnail, the other is copied, the error kept and the frame ends",
-     "outcomes": [
-      {
-       "id": "render.2",
-       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
-       "severity": 3
-      },
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mask_thumbnails.py::test_a_failing_flip_read_costs_one_thumbnail_not_the_frames_end",
-       "file": "tests/test_mask_thumbnails.py",
-       "lines": [
-        289,
-        303
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_file_that_does_not_compile_shows_the_plain_card_and_says_why",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a non-compiling file's preview is the plain card, marked failed",
-     "outcomes": [
-      {
-       "id": "render.4",
-       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
-       "severity": 3
-      },
-      {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_effect_previews.py::test_a_file_that_does_not_compile_shows_the_plain_card_and_says_why",
-       "file": "tests/test_effect_previews.py",
-       "lines": [
-        149,
-        157
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_small_fields_thumbnail_fills_its_grey",
-     "how": "rewrite",
-     "tier": "slow",
-     "asserts": "a small field's thumbnail pixels are range-scaled to fill the grey (no private gain dict)",
-     "outcomes": [
-      {
-       "id": "render.26",
-       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "id": "render.25",
+       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
        "severity": 2
-      },
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
       }
      ],
      "sources": [
       {
-       "id": "tests/test_field_wire.py::test_a_small_fields_thumbnail_fills_its_grey",
-       "file": "tests/test_field_wire.py",
-       "lines": [
-        470,
-        487
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_mattes_thumbnail_is_what_its_promotion_shows_the_right_way_up",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a matte's thumbnail is grey and has the same halves as its promotion, the right way up",
-     "outcomes": [
-      {
-       "id": "render.30",
-       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
-       "severity": 2
-      },
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mask_thumbnails.py::test_a_mattes_thumbnail_is_what_its_promotion_shows_the_right_way_up",
-       "file": "tests/test_mask_thumbnails.py",
-       "lines": [
-        115,
-        125
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_copy_that_ends_past_a_beat_does_not_use_it_up",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "at 25 fps with copy work inside the frame, every frame copies, so 50 copies in 50 frames",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_rate.py::test_a_copy_that_ends_past_a_beat_does_not_use_it_up",
-       "file": "tests/test_thumb_rate.py",
-       "lines": [
-        173,
-        183
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_mask_nothing_pulled_is_not_made_for_its_thumbnail",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a matte on an unselected switch input makes no thumbnail and is thumbnailed once selected",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mask_thumbnails.py::test_a_mask_nothing_pulled_is_not_made_for_its_thumbnail",
-       "file": "tests/test_mask_thumbnails.py",
-       "lines": [
-        214,
-        227
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_mask_only_anothers_repaint_makes_is_never_dimmed",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a mask made only by the cut's repaint stays lit and is copied on the cut's beats at several rates",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_rate.py::test_a_mask_only_anothers_repaint_makes_is_never_dimmed",
-       "file": "tests/test_thumb_rate.py",
-       "lines": [
-        112,
-        120
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_mask_thumbnail_shows_the_matte_whatever_the_order",
-     "how": "rewrite",
-     "tier": "slow",
-     "asserts": "with cut and matte thumbnails wanted in either order the matte thumbnail's pixels equal the matte",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mask_thumbnails.py::test_a_mask_a_pictures_repaint_made_shows_whatever_the_order",
-       "file": "tests/test_mask_thumbnails.py",
-       "lines": [
-        274,
-        286
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_node_behind_an_unpicked_switch_input_is_not_made",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a composite only the unpicked switch input reads is not copied, dims then goes black, and relights when picked",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumbnails.py::test_a_node_behind_an_unpicked_switch_input_is_not_made",
-       "file": "tests/test_thumbnails.py",
-       "lines": [
-        324,
-        366
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_node_not_built_or_not_drawing_makes_nothing",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "wants nodes that are unbuilt or draw nothing and checks no thumbnail, no error and shade 0",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumbnails.py::test_a_node_not_built_or_not_drawing_makes_nothing",
-       "file": "tests/test_thumbnails.py",
-       "lines": [
-        269,
-        278
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_node_that_is_no_effect_has_no_card",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "wants card pictures for scene and composite and checks nothing is copied and no error",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_card.py::test_a_node_that_is_no_effect_has_no_card",
-       "file": "tests/test_thumb_card.py",
-       "lines": [
-        124,
-        128
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_node_that_made_nothing_is_dimmed_then_black_after_a_second",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "checks dim after THUMB_LATE_S, black after THUMB_BLACK_S and lit again on a copy",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumbnails.py::test_a_node_that_made_nothing_is_dimmed_then_black_after_a_second",
-       "file": "tests/test_thumbnails.py",
-       "lines": [
-        87,
-        104
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_picture_after_a_mask_is_still_in_colour",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a picture node's thumbnail after a mask thumbnail keeps its colour",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_mask_thumbnails.py::test_a_picture_after_a_mask_is_still_in_colour",
-       "file": "tests/test_mask_thumbnails.py",
-       "lines": [
-        139,
-        146
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_thumbnail_is_the_pictures_aspect_and_shows_it",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "output 2's thumbnail is opaque, at thumb_size's long side and the picture's aspect, and matches the output's mean brightness",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumbnails.py::test_a_thumbnail_is_the_pictures_aspect_and_shows_it",
-       "file": "tests/test_thumbnails.py",
-       "lines": [
-        251,
-        266
-       ]
-      },
-      {
-       "id": "tests/test_thumbnails.py::test_a_thumbnails_size_is_its_long_side_at_the_pictures_aspect",
-       "file": "tests/test_thumbnails.py",
-       "lines": [
-        117,
-        122
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_wish_between_two_beats_is_kept_until_its_beat",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "checks a wish made between beats is copied on its beat even when no longer wanted, and only once",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_rate.py::test_a_wish_between_two_beats_is_kept_until_its_beat",
-       "file": "tests/test_thumb_rate.py",
-       "lines": [
-        88,
-        100
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_input_the_frame_did_not_make_gives_the_card",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "wave fed by an unreached acid shows the bright opaque card, not black",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_unwired_thumbs.py::test_an_input_the_frame_did_not_make_gives_the_card",
-       "file": "tests/test_unwired_thumbs.py",
-       "lines": [
-        101,
-        113
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_node_is_copied_25_times_a_second_and_never_dimmed_between",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "over 4 s at several frame rates, and through a real Renderer for a second, each wired node is copied about 25 times a second and stays lit",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_rate.py::test_each_node_is_copied_25_times_a_second_and_is_never_dimmed_between",
-       "file": "tests/test_thumb_rate.py",
-       "lines": [
-        51,
-        58
-       ]
-      },
-      {
-       "id": "tests/test_thumb_rate.py::test_the_renderer_copies_a_wired_node_25_times_a_second",
-       "file": "tests/test_thumb_rate.py",
+       "id": "tests/test_retaper.py::test_an_amount_flag_wants_a_float_from_zero",
+       "file": "tests/test_retaper.py",
        "lines": [
         159,
         170
@@ -903,606 +163,329 @@
      ]
     },
     {
-     "name": "test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail",
-     "how": "as-is",
+     "name": "test_each_field_library_function_matches_its_numpy_oracle",
+     "how": "merge",
      "tier": "slow",
-     "asserts": "field range readbacks are counted per frame, not per thumbnail",
+     "asserts": "parametrized over line, point, soft key, cells, quantise, read_signed, remap/combine, rings and spokes: the GPU function equals its numpy oracle, and the centre of rings and spokes has zero direction, not NaN",
      "outcomes": [
       {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_field_wire.py::test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail",
-       "file": "tests/test_field_wire.py",
+       "id": "tests/test_field_lib.py::test_a_line_is_the_distance_along_its_angle",
+       "file": "tests/test_field_lib.py",
        "lines": [
-        513,
-        535
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_graph_picture_is_asked_only_for_the_wanted_nodes",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "counts picture requests: none unwanted, only the wanted node when wanted",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumbnails.py::test_graph_picture_is_asked_only_for_the_wanted_nodes",
-       "file": "tests/test_thumbnails.py",
-       "lines": [
-        227,
-        248
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_its_input_through_it_when_the_frame_made_the_input_else_the_card",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "wave thumb is the scene through wave, acid with no input shows the card bars",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_unwired_thumbs.py::test_its_input_through_it_when_the_frame_made_the_input_else_the_card",
-       "file": "tests/test_unwired_thumbs.py",
-       "lines": [
-        82,
-        98
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_card_is_drawn_again_only_when_it_changed",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "counts testcard passes over frames: once while unchanged, again after a knob, not when unwanted",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_card.py::test_the_card_is_drawn_again_only_when_it_changed",
-       "file": "tests/test_thumb_card.py",
-       "lines": [
-        102,
-        121
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_card_needs_no_test_card_in_the_graph",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "holds only kaleido in FxState and still gets a card thumbnail, then a held Test card's knobs change it",
-     "outcomes": [
-      {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_card.py::test_the_card_needs_no_test_card_in_the_graph",
-       "file": "tests/test_thumb_card.py",
-       "lines": [
-        81,
+        91,
         99
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_card_thumbnail_is_the_card_through_the_effect_not_its_picture",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "reads the card thumbnail back and checks it differs from the effect's picture and, with the effect off, shows the card cross and bars",
-     "outcomes": [
+      },
       {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_card.py::test_the_card_thumbnail_is_the_card_through_the_effect_not_its_picture",
-       "file": "tests/test_thumb_card.py",
+       "id": "tests/test_field_lib.py::test_a_point_is_centre_x_and_y_in_frame_heights",
+       "file": "tests/test_field_lib.py",
        "lines": [
-        56,
-        78
+        73,
+        80
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_copies_are_spread_over_the_frames",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "checks no frame copies more than its share of many wanted nodes",
-     "outcomes": [
+      },
       {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_rate.py::test_the_copies_are_spread_over_the_frames",
-       "file": "tests/test_thumb_rate.py",
+       "id": "tests/test_field_lib.py::test_a_soft_key_ramps_across_key_and_softness",
+       "file": "tests/test_field_lib.py",
        "lines": [
-        67,
-        72
+        175,
+        181
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_unwired_budget_goes_round_and_loses_no_wish",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "over 60 frames at most UNWIRED_PER_FRAME unwired thumbs a frame, each about 25 copies, all lit",
-     "outcomes": [
+      },
       {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_rate.py::test_the_unwired_budget_goes_round_and_loses_no_wish",
-       "file": "tests/test_thumb_rate.py",
+       "id": "tests/test_field_lib.py::test_cells_follow_their_rule",
+       "file": "tests/test_field_lib.py",
        "lines": [
-        140,
-        156
+        129,
+        146
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_wanted_for_the_first_time_or_found_another_way_is_copied_at_once",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "checks a new, newly named or changed-kind or dropped-then-wanted node is copied the same frame",
-     "outcomes": [
+      },
       {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumb_rate.py::test_wanted_for_the_first_time_or_found_another_way_is_copied_at_once",
-       "file": "tests/test_thumb_rate.py",
+       "id": "tests/test_field_lib.py::test_quantise_rounds_to_steps_each_side_of_zero",
+       "file": "tests/test_field_lib.py",
        "lines": [
-        75,
-        85
+        162,
+        172
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_wanted_is_made_next_frame_and_dropped_after_a_second_unwanted",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "walks a wanted node to made, kept unwanted, dropped after THUMB_DROP_S and made again",
-     "outcomes": [
+      },
       {
-       "id": "render.40",
-       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_thumbnails.py::test_wanted_is_made_next_frame_and_dropped_after_a_second_unwanted",
-       "file": "tests/test_thumbnails.py",
+       "id": "tests/test_field_lib.py::test_read_signed_is_zero_at_mid_grey_and_on_a_see_through_pixel",
+       "file": "tests/test_field_lib.py",
        "lines": [
-        66,
-        84
+        151,
+        157
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_canvas_tap_never_shows_a_torn_or_freed_picture",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "a texture held by a Lease survives a later grab and a resize, a lease dropped on another thread is handed back and counted on the frame thread, and fit_size keeps the aspect",
-     "outcomes": [
+      },
       {
-       "id": "render.41",
-       "outcome": "The GRAPH canvas tap never shows a torn or freed picture: a frame holding a texture's lease keeps it from any later grab or resize, a lease dropped on any thread is handed back and counted on the frame thread, and a failed grab leaves the last frame standing.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    },
-    {
-     "name": "test_a_file_changed_on_disk_is_made_again_and_only_it",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "an edited file is made again and others are not; a removed file is freed",
-     "outcomes": [
-      {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_effect_previews.py::test_a_file_changed_on_disk_is_made_again_and_only_it",
-       "file": "tests/test_effect_previews.py",
+       "id": "tests/test_field_lib.py::test_remap_and_combine",
+       "file": "tests/test_field_lib.py",
        "lines": [
-        98,
+        184,
+        193
+       ]
+      },
+      {
+       "id": "tests/test_field_lib.py::test_rings_are_the_distance_from_the_point_and_grow_outward",
+       "file": "tests/test_field_lib.py",
+       "lines": [
+        102,
+        111
+       ]
+      },
+      {
+       "id": "tests/test_field_lib.py::test_spokes_are_turns_round_the_point_and_grow_anticlockwise",
+       "file": "tests/test_field_lib.py",
+       "lines": [
+        114,
+        121
+       ]
+      },
+      {
+       "id": "tests/test_field_lib.py::test_the_centre_of_rings_has_no_direction",
+       "file": "tests/test_field_lib.py",
+       "lines": [
+        124,
         126
        ]
       }
      ]
     },
     {
-     "name": "test_a_loop_is_made_only_for_the_tile_asked",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a loop is made only for the tile asked",
-     "outcomes": [
-      {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_effect_previews.py::test_a_loop_is_made_only_for_the_tile_asked",
-       "file": "tests/test_effect_previews.py",
-       "lines": [
-        72,
-        81
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_no_op_mix_is_shown_at_full_mix",
+     "name": "test_each_file_says_what_its_ports_carry",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a file whose mix defaults to 0 is previewed at full mix",
+     "asserts": "shipped files declare their @makes/@takes ports",
      "outcomes": [
       {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_effect_previews.py::test_a_no_op_mix_is_shown_at_full_mix",
-       "file": "tests/test_effect_previews.py",
+       "id": "tests/test_field_wire.py::test_each_file_says_what_its_ports_carry",
+       "file": "tests/test_field_wire.py",
        "lines": [
-        265,
-        269
+        64,
+        75
        ]
       }
      ]
     },
     {
-     "name": "test_an_aux_effects_preview_has_the_known_aux_and_shows_it",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "blend and displace previews show the known aux disc",
-     "outcomes": [
-      {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_effect_previews.py::test_an_aux_effects_preview_has_the_known_aux_and_shows_it",
-       "file": "tests/test_effect_previews.py",
-       "lines": [
-        291,
-        302
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_never_more_than_the_budget_a_frame_and_the_stills_first",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "makes at most PASSES_PER_FRAME a frame, stills before loop cells",
-     "outcomes": [
-      {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_effect_previews.py::test_never_more_than_the_budget_a_frame_and_the_stills_first",
-       "file": "tests/test_effect_previews.py",
-       "lines": [
-        54,
-        69
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_nothing_is_made_until_asked_and_no_gl_object_before",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "nothing is made and no chain exists until the page asks",
-     "outcomes": [
-      {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_effect_previews.py::test_nothing_is_made_until_asked_and_no_gl_object_before",
-       "file": "tests/test_effect_previews.py",
-       "lines": [
-        48,
-        51
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_outputs_are_the_same_bytes_and_the_shows_values_untouched",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "outputs are byte-equal and the show values and clocks untouched with previews running",
-     "outcomes": [
-      {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_effect_previews.py::test_the_outputs_are_the_same_bytes_and_the_shows_values_untouched",
-       "file": "tests/test_effect_previews.py",
-       "lines": [
-        162,
-        181
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_search_filters_on_label_and_tip",
+     "name": "test_every_factory_effect_parses",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "the picker search matches label, tip and family words, case-insensitively",
+     "asserts": "every shipped effect file parses with no error and declares params with tips",
      "outcomes": [
       {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_effect_previews.py::test_the_search_filters_on_label_and_tip",
-       "file": "tests/test_effect_previews.py",
+       "id": "tests/test_fx.py::test_every_factory_effect_parses",
+       "file": "tests/test_fx.py",
        "lines": [
-        246,
-        262
+        100,
+        107
        ]
       }
      ]
     },
     {
-     "name": "test_the_shared_lib_changing_makes_every_file_again",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "an edit to the shared lib makes every file again",
-     "outcomes": [
-      {
-       "id": "render.42",
-       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_effect_previews.py::test_the_shared_lib_changing_makes_every_file_again",
-       "file": "tests/test_effect_previews.py",
-       "lines": [
-        129,
-        146
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/render/test_decks.py",
-   "topic": "a second renderer shares the first's context and clock",
-   "tests": [
-    {
-     "name": "test_each_deck_has_its_own_budget_so_one_never_starves_the_other",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "with two sibling decks each keeps up to its own BUDGET and the second deck still shows frames",
-     "outcomes": [
-      {
-       "id": "render.29",
-       "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
-       "severity": 2
-      },
-      {
-       "id": "render.43",
-       "outcome": "A second renderer (deck 2) shares the first's context and its one wall clock; copy on air takes the patterns' and effects' running clocks; a deck off air lets its frame-sized targets go and keeps its delays and stacks.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_delay_stack.py::test_each_deck_has_its_own_budget_so_one_never_starves_the_other",
-       "file": "tests/test_delay_stack.py",
-       "lines": [
-        269,
-        302
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_second_deck_shares_the_context_and_the_clock_and_takes_the_running_clocks",
-     "how": "new",
-     "tier": "slow",
-     "asserts": "Renderer.sibling shares the first's context and now(); take_running copies the patterns' and effects' running clocks on air; release on going off air frees the frame-sized targets and keeps the delays",
-     "outcomes": [
-      {
-       "id": "render.43",
-       "outcome": "A second renderer (deck 2) shares the first's context and its one wall clock; copy on air takes the patterns' and effects' running clocks; a deck off air lets its frame-sized targets go and keeps its delays and stacks.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/render/test_boundary.py",
-   "topic": "the render stack reads parameters and imports no writer",
-   "tests": [
-    {
-     "name": "test_handmesh_is_a_leaf",
+     "name": "test_face_map_is_one_switch_for_every_effect",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "walks the module's AST and asserts it imports only json, struct, numpy and standard modules, no package",
+     "asserts": "fx.face_map is one persisted modulatable enum that sets state.face_map, with no per-effect target param",
      "outcomes": [
       {
-       "id": "render.44",
-       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
-       "severity": 1
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_handmesh.py::test_handmesh_is_a_leaf",
-       "file": "tests/test_handmesh.py",
+       "id": "tests/test_fx.py::test_face_map_is_one_switch_for_every_effect",
+       "file": "tests/test_fx.py",
        "lines": [
-        136,
-        144
+        761,
+        778
        ]
       }
      ]
     },
     {
-     "name": "test_outputs_imports_nothing_from_app_ui_or_params",
+     "name": "test_one_rule_for_running_with_no_input",
      "how": "as-is",
-     "tier": "slow",
-     "asserts": "parses outputs.py imports and bans app, ui, params, routing, library and others",
+     "tier": "fast",
+     "asserts": "generators run fed by nothing and every other effect is left dormant",
      "outcomes": [
       {
-       "id": "render.44",
-       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
-       "severity": 1
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_outputs.py::test_outputs_imports_nothing_from_app_ui_or_params",
-       "file": "tests/test_outputs.py",
+       "id": "tests/test_field_wire.py::test_one_rule_for_running_with_no_input",
+       "file": "tests/test_field_wire.py",
        "lines": [
-        81,
-        95
+        400,
+        432
        ]
       }
      ]
     },
     {
-     "name": "test_the_core_never_imports_the_dream_worker",
+     "name": "test_parse_reads_the_header_and_params",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "parses label, blend, speed, tips and every @param flag (log, wrap, integer, clamped default) from an effect file",
+     "outcomes": [
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_parse_reads_the_header_and_params",
+       "file": "tests/test_fx.py",
+       "lines": [
+        67,
+        77
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_parse_refuses_a_bad_header_or_name_in_words",
      "how": "merge",
-     "tier": "slow",
-     "asserts": "importing the core leaves hyperspace.dream and torch unloaded, and _open_dream off or unset returns (None, '') without importing it",
+     "tier": "fast",
+     "asserts": "each malformed header line and a non snake-case name raise SpecError naming the fault",
      "outcomes": [
       {
-       "id": "render.44",
-       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
-       "severity": 1
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dream.py::test_core_does_not_import_the_worker",
-       "file": "tests/test_dream.py",
+       "id": "tests/test_fx.py::test_parse_rejects_a_bad_header",
+       "file": "tests/test_fx.py",
        "lines": [
-        50,
-        79
+        80,
+        92
        ]
       },
       {
-       "id": "tests/test_dream.py::test_open_dream_off_imports_nothing",
-       "file": "tests/test_dream.py",
+       "id": "tests/test_fx.py::test_parse_wants_snake_case_names",
+       "file": "tests/test_fx.py",
        "lines": [
-        94,
-        100
+        95,
+        97
        ]
       }
      ]
     },
     {
-     "name": "test_the_render_stack_imports_no_registry",
+     "name": "test_the_choice_form_is_parsed_and_refused_when_bad",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "parses render.py and fx.py for banned imports and registry write calls",
+     "asserts": "@param choice parses names, default and range and five bad forms raise SpecError with a reason, and a renamed choice changes the signature",
      "outcomes": [
       {
-       "id": "render.44",
-       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
-       "severity": 1
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_render.py::test_the_render_stack_imports_no_registry",
-       "file": "tests/test_render.py",
+       "id": "tests/test_palette.py::test_the_choice_form_is_parsed_and_refused_when_bad",
+       "file": "tests/test_palette.py",
        "lines": [
-        1767,
-        1791
+        184,
+        201
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_effect_params_are_declared_as_ordinary_params",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "build_registry and declare put fx.<file>.<key> params in the registry for live files, and a fader write reaches the state on the amount taper",
+     "outcomes": [
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      },
+      {
+       "id": "render.25",
+       "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_build_registry_declares_the_group",
+       "file": "tests/test_fx.py",
+       "lines": [
+        148,
+        159
+       ]
+      },
+      {
+       "id": "tests/test_fx.py::test_declare_makes_ordinary_params",
+       "file": "tests/test_fx.py",
+       "lines": [
+        112,
+        131
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_file_declares_its_hook_and_a_wrong_hook_is_refused",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "mandel.glsl declares its hook and a header with an unknown @hook raises SpecError",
+     "outcomes": [
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      },
+      {
+       "id": "render.27",
+       "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mandel.py::test_the_file_declares_its_hook_and_a_wrong_hook_is_refused",
+       "file": "tests/test_mandel.py",
+       "lines": [
+        312,
+        315
        ]
       }
      ]

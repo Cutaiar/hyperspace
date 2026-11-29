@@ -1,0 +1,1004 @@
+{
+ "batch": "devices-12",
+ "area": "devices",
+ "files": [
+  {
+   "path": "tests/devices/test_kinect.py",
+   "topic": "a Kinect publishes its cloud and pictures, placement per run, a missing or silent sensor (devices.35)",
+   "tests": [
+    {
+     "name": "test_a_bad_kinect_entry_is_refused_by_name",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "each malformed entry raises ValueError naming the bad key",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect.py::test_a_bad_entry_is_refused_by_name",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        102,
+        107
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pixel_becomes_the_point_it_was_seen_at",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "deproject turns pixels to metre points on the pinhole model mirrored by default, zero and out-of-range depths drop while the limits are kept, step 2 is the stride subset with no point moved, and colours are each point's own pixel",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect.py::test_a_pixel_becomes_the_point_it_was_seen_at",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        62,
+        70
+       ]
+      },
+      {
+       "id": "tests/test_kinect.py::test_no_reading_and_out_of_range_are_dropped_and_the_edges_kept",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        73,
+        78
+       ]
+      },
+      {
+       "id": "tests/test_kinect.py::test_a_step_samples_pixels_and_moves_none",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        81,
+        86
+       ]
+      },
+      {
+       "id": "tests/test_kinect.py::test_colours_are_the_points_own",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        89,
+        93
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_frames_become_the_cloud_and_held_pictures_on_the_registry",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "frames become a cloud on poll that is not re-uploaded, the depth picture publishes once held, a registry from a kinect entry publishes cloud:room and its depth feed, and close drops them",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      },
+      {
+       "id": "devices.34",
+       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect.py::test_frames_become_the_devices_cloud_and_a_held_picture",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        115,
+        138
+       ]
+      },
+      {
+       "id": "tests/test_kinect.py::test_the_registry_publishes_its_cloud_and_its_picture",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        237,
+        248
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_depth_and_video_pictures_are_drawn_as_their_mode",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "depth reads near white, far grey, unread black and mirrored; an infrared frame lands IR-sized and renders to RGBA",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect.py::test_the_depth_picture_is_near_white_far_grey_unread_black_and_mirrored",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        96,
+        99
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_video_frame_is_the_modes_shape",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        519,
+        526
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_colour_picture_is_published_once_and_a_silent_stream_let_go",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "through the published colour source a picture is not re-published and a silent stream's last picture is dropped",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect.py::test_a_colour_picture_is_published_once_and_a_silent_colour_stream_is_let_go",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        141,
+        169
+       ]
+      }
+     ],
+     "rewrite": "assert only through the published colour source that the same picture is not re-published and a silent stream's last picture is dropped, without reading d._fresh or Sensor._lib/_rgb/_heard"
+    },
+    {
+     "name": "test_a_missing_busy_or_silent_sensor_is_said_and_tried_again",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "open returns within half a second and a busy sensor is an error status; a sensor fault drops the cloud and a second sensor brings it back with counting frame ids; a silent sensor is reopened and connects; a silent stream is restarted",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      },
+      {
+       "id": "devices.2",
+       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect.py::test_opening_waits_for_nothing_and_a_busy_sensor_is_said",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        220,
+        228
+       ]
+      },
+      {
+       "id": "tests/test_kinect.py::test_a_sensor_that_stops_is_said_its_cloud_goes_and_it_comes_back",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        172,
+        186
+       ]
+      },
+      {
+       "id": "tests/test_kinect.py::test_a_silent_sensor_is_reopened",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        189,
+        196
+       ]
+      },
+      {
+       "id": "tests/test_kinect.py::test_a_stream_that_starts_silent_is_started_again",
+       "file": "tests/test_kinect.py",
+       "lines": [
+        199,
+        217
+       ]
+      }
+     ],
+     "rewrite": "after a silent sensor assert a second sensor is opened and the device becomes connected, not only the status words"
+    },
+    {
+     "name": "test_the_placement_changes_this_run_and_the_entry_stays",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "place changes the run's options and cloud, leaves the entry dict, and reopening returns to the entry's values",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_the_placement_changes_this_run_and_the_entry_stays",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        256,
+        278
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_shipped_kinect_patch_opens_with_no_note",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the shipped demo patch loads with no note or warning and lands its routes and values",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_preset.py::test_it_opens_with_no_note",
+       "file": "tests/test_kinect_preset.py",
+       "lines": [
+        21,
+        33
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_telemetry_is_swapped_in_whole",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "the published telemetry is a new frozen object each time and live goes false on close",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_the_snapshot_is_whole_and_swapped_in_not_edited",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        163,
+        183
+       ]
+      }
+     ],
+     "rewrite": "assert only that the published telemetry is a new frozen object each time and live goes false on close, not each pane field's number"
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_kinect_requests.py",
+   "topic": "nothing moves the Kinect by itself: requests checked, clamped, served on its thread; sink rows (devices.35)",
+   "tests": [
+    {
+     "name": "test_nothing_is_sent_that_was_not_asked",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "opening makes no move call, never selects the audio part and starts only depth; streaming and polling the motor send nothing; with no sink rows nothing is requested",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_opening_reads_the_motor_and_the_camera_and_moves_nothing",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        358,
+        368
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_nothing_is_sent_that_was_not_asked",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        106,
+        117
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_no_row_means_no_request_and_the_pane_keeps_the_hand_on_it",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        659,
+        668
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_motor_is_only_a_1414s_and_only_read_slowly",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the motor part is selected only for a 1414 and never the audio bit, and polling it is rate-limited with no move call",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_the_motor_is_asked_for_only_of_a_1414_so_the_audio_is_never_claimed",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        745,
+        756
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_the_motor_is_polled_slowly_and_only_read",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        371,
+        383
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_request_is_checked_and_clamped_before_it_is_queued",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "bad requests and those with no sensor are refused before queuing, tilt, infrared and exposure clamp to range, tilt is sent only for a request and a refused one is not the target, and each valid LED code is sent and read back",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_a_request_is_checked_before_it_is_queued",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        120,
+        137
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_drag_that_overshoots_lands_on_the_edge",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        140,
+        144
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_tilt_is_clamped_and_sent_only_when_asked",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        431,
+        442
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_the_led_has_six_colours_and_five_is_not_one",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        445,
+        453
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_requests_are_served_on_the_devices_thread_in_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "four requests are applied in order on the device's own thread, never the caller's",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_requests_are_served_on_the_devices_thread_in_the_order_asked",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        90,
+        103
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_waiting_requests_are_dropped_when_the_sensor_goes_or_the_device_closes",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "requests queued behind a reconnect are not replayed to the new sensor and those behind a held one are never sent on close; a refused request is said and the stream and next request go on",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_a_reconnect_does_not_send_what_was_waiting_to_the_next_sensor",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        206,
+        224
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_close_with_requests_waiting_drops_them",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        186,
+        203
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_failed_request_is_said_and_the_stream_goes_on",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        147,
+        160
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_motor_or_call_that_is_missing_costs_the_camera_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a refused motor leaves the camera streaming with tilt and LED refused, a libfreenect missing one call disables only that control, and a camera that will not open raises a Fault",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_a_motor_that_will_not_open_costs_the_camera_nothing",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        386,
+        400
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_libfreenect_without_a_call_disables_that_control_only",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        423,
+        428
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_camera_that_will_not_open_is_still_the_cameras_fault",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        403,
+        407
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_exposure_waits_for_colour_with_auto_exposure_off",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "exposure is refused until colour is on and auto exposure off, then the flags and value are sent",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_exposure_waits_for_auto_exposure_to_be_off_and_for_colour",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        484,
+        497
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_video_mode_change_stops_and_starts_the_streams_and_the_pictures_follow",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "switching video stops and restarts with the right depth and video modes and a no-op sends nothing; a mode requested through d.request updates the options and media sources",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_video_is_one_stream_and_a_change_stops_and_starts_them",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        464,
+        481
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_the_video_choice_reaches_the_devices_options_and_pictures",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        529,
+        543
+       ]
+      }
+     ],
+     "rewrite": "request the mode through d.request instead of calling the private _video_began hook"
+    },
+    {
+     "name": "test_infrared_and_exposure_sink_rows_are_requested_only_when_they_move",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "the kinect offers infrared and exposure sink ports and no tilt or LED one; a row's value is requested once, not while steady, rate-limited; a refused one is retried when the setting opens or a sensor appears; a deleted row releases the setting and its return sends again; an unknown channel sends nothing",
+     "outcomes": [
+      {
+       "id": "devices.35",
+       "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_kinect_control.py::test_the_sinks_are_the_infrared_and_the_exposure_and_the_numbers_are_kept",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        619,
+        627
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_sink_row_sends_its_reading_as_a_request_only_when_it_moves",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        637,
+        656
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_refused_sink_request_is_asked_again_when_the_setting_opens_up",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        697,
+        721
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_sink_row_with_no_sensor_is_tried_again_when_one_is_there",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        671,
+        682
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_route_that_stops_driving_a_setting_sends_it_again_when_it_resumes",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        724,
+        742
+       ]
+      },
+      {
+       "id": "tests/test_kinect_control.py::test_a_row_on_a_channel_the_kinect_has_not_is_ignored",
+       "file": "tests/test_kinect_control.py",
+       "lines": [
+        685,
+        694
+       ]
+      }
+     ],
+     "rewrite": "assert the ports and the clamping, not label strings"
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_device_list_roles.py",
+   "topic": "devices.json never renumbers or loses a role; both Macs converge (devices.36)",
+   "tests": [
+    {
+     "name": "test_a_new_controller_gets_a_role_from_what_it_is",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a port's role is its name's slug, named APC40s and Launch desks are their own controllers, three APC40 forms absorb one adopt, the same port twice is one role and the same pad model twice xbox and xbox-2, and a player's name or a taken name gets -2",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_a_ports_role_is_from_its_name",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        210,
+        215
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_a_desk_with_its_own_name_is_its_own_controller",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        624,
+        629
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_an_apc40_named_or_not_is_one_controller",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        615,
+        621
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_the_same_port_twice_is_one_controller_and_the_same_pad_twice_is_two_seats",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        225,
+        231
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_a_role_is_never_a_players_name_nor_one_taken",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        218,
+        222
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_any_adopt_order_gives_every_controller_the_same_role_and_moves_no_row",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "eight controllers adopted in many orders get the same roles with the old rows first, existing qualifiers never change, and two Macs over separate folders name each controller alike",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      },
+      {
+       "id": "devices.3",
+       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_any_order_of_adopting_gives_every_controller_the_same_role",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        185,
+        199
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_adopting_moves_no_saved_rows_address",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        234,
+        253
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_both_macs_name_one_controller_alike_with_nothing_between_them",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        202,
+        207
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_read_merge_write_converges_both_macs_on_the_union",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "after a last-writer overwrite both Macs converge on the union and stop writing, a removal by hand stands after HOLD_S, the same content is no change, and look reports only the other Mac's change",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      },
+      {
+       "id": "devices.4",
+       "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_a_file_landing_without_our_adopt_gets_it_back_and_no_one_fights",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        375,
+        397
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_a_removal_by_hand_stands_once_the_hold_is_over",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        400,
+        411
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_drive_touching_the_file_is_no_change",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        352,
+        356
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_a_change_from_the_other_mac_lands_and_our_own_write_does_not_read_as_one",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        338,
+        349
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_name_for_two_controllers_keeps_the_files_and_ours_moves_with_its_holders",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a role taken by two controllers keeps the file's and ours becomes the next free name, players' holds and this Mac's on / off follow the rename, and a rename found at launch reaches the registry on its first watch",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      },
+      {
+       "id": "devices.38",
+       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_one_name_for_two_controllers_keeps_the_files_and_ours_moves",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        414,
+        427
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_a_rename_takes_who_holds_it_with_it",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        911,
+        928
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_a_rename_takes_this_macs_on_or_off_with_it",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        931,
+        947
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_a_rename_at_launch_waits_for_a_taker_though_the_list_says_no_change",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        964,
+        973
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_list_that_cannot_be_read_is_never_written_over",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an unreadable or newer file is left byte-identical while an adopt stands and lands once readable, and thirteen garbage files never raise a launch or look and recover when fixed",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      },
+      {
+       "id": "devices.4",
+       "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_a_list_that_will_not_read_is_never_written_over_and_is_read_again",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        359,
+        372
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_no_bytes_in_the_file_reach_a_launch_or_a_look",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        456,
+        465
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_garbage_in_this_macs_own_files_still_launches",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "garbage in the local copy and the here file still launches on the library's list",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_no_bytes_in_this_macs_own_files_stop_a_launch",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        468,
+        474
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_folder_with_no_file_gets_the_list_back",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a deleted file in a present folder is rewritten with the list",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_a_folder_with_no_file_gets_the_list_back",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        327,
+        333
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_failed_write_is_said_kept_and_tried_again",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a refused write is said, the adopt kept, and written on the next sync",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      },
+      {
+       "id": "devices.37",
+       "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_a_write_that_fails_is_said_kept_and_tried_again",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        430,
+        445
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_relative_path_is_each_macs_home_and_stays_relative_in_the_file",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two Macs resolve a relative tape path against their own home while the shared file stays relative",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_a_relative_path_means_this_macs_home_and_stays_relative_in_the_file",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        163,
+        171
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_devices_json_in_the_library_root_is_no_patch",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "devices.json and its tmp file in the library root are no group or loadable file and the migrate tool ignores them",
+     "outcomes": [
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_a_root_file_is_safe_in_the_library",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        1120,
+        1138
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

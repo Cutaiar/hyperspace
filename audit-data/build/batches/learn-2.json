@@ -1,0 +1,554 @@
+{
+ "batch": "learn-2",
+ "area": "learn",
+ "files": [
+  {
+   "path": "tests/learn/test_route_table.py",
+   "topic": "the one table of what a hand, stick, lane or LFO learn lands as (row_for, land_moved)",
+   "tests": [
+    {
+     "name": "test_a_hand_learn_lands_a_position_route_in_the_patch_with_no_file_or_midi",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a hand learn lands a position row at depth 1 with no file and no MIDI, a learn onto an owned target is held, and a re-arm drops the question",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      },
+      {
+       "id": "learn.13",
+       "outcome": "A hand / stick learn onto a target another performer owns writes nothing and is held for the Replace / Keep prompt; Replace lands it through the table's replace_owner, removing whoever owns the target at the moment of the answer, Keep leaves the table untouched and says so. An Unbind that removes the held question's owner drops the question.",
+       "severity": 3
+      },
+      {
+       "id": "learn.3",
+       "outcome": "Arming starts clean: it forgets a held Replace / Keep question and a held pair question, clears an earlier refusal, lets a picked desk control go, resets the first pair pole and counts the arm; arming None cancels. An adapter about to complete takes the armed id first, so the same learn cannot complete twice.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_learn_source_writes_a_position_route_without_any_midi",
+       "file": "tests/test_learn.py",
+       "lines": [
+        33,
+        56
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_centred_target_is_a_declared_symmetric_linear_continuous_range",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "centred_target is true only for a declared continuous non-log range with lo == -hi",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_centred_target_reads_the_declared_range",
+       "file": "tests/test_learn.py",
+       "lines": [
+        370,
+        385
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_centred_axis_lands_a_push_about_the_base_at_the_learn_depth",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a centred axis lands a push at the learn depth with no rest and played frames show the base at rest and plus or minus depth/2 at the ends",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_a_centred_axis_learns_as_a_push_about_the_base_at_the_learn_depth",
+       "file": "tests/test_learn.py",
+       "lines": [
+        194,
+        232
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pad_pair_source_is_treated_as_centred",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "row_for on a pair source gives a push with the default feel",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_row_for_treats_a_pair_as_centred",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        408,
+        410
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_one_sided_axis_on_a_one_sided_param_is_the_fader_at_one",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a one-sided axis on a one-sided param lands a position row at 1 whatever depth is named and plays as the fader end to end",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_a_one_sided_axis_on_a_one_sided_param_is_still_the_fader",
+       "file": "tests/test_learn.py",
+       "lines": [
+        235,
+        252
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_one_sided_axis_on_a_zero_centred_param_pushes_up_from_the_base",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a one-sided axis on rate, yaw and pan lands a push at PUSH_DEPTH adding nothing at 0 and depth at 1",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_a_one_sided_axis_on_a_zero_centred_range_pushes_up_from_the_base",
+       "file": "tests/test_learn.py",
+       "lines": [
+        255,
+        278
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_discrete_or_whole_number_target_keeps_the_position_row",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over toggle, enum, trigger and fx.dream.steps: centred and one-sided axes land a position row at 1, and the whole-number row reaches every step where a push would not",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_a_discrete_target_keeps_the_position_row",
+       "file": "tests/test_learn.py",
+       "lines": [
+        281,
+        294
+       ]
+      },
+      {
+       "id": "tests/test_learn.py::test_a_whole_number_param_keeps_the_position_row",
+       "file": "tests/test_learn.py",
+       "lines": [
+        345,
+        367
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a lane lands a push at LANE_DEPTH and an LFO at PUSH_DEPTH on continuous targets, discrete ones keep position, and the played lane adds LANE_DEPTH/CEIL",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base",
+       "file": "tests/test_learn.py",
+       "lines": [
+        297,
+        342
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_new_route_has_the_default_feel_but_an_envelopes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "row_for gives DEFAULT_ROUTE_FEEL on every new route except an envelope's, and an old file row without a feel stays auto",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_every_learned_row_is_the_smooth_spring_but_an_envelopes",
+       "file": "tests/test_learn.py",
+       "lines": [
+        162,
+        191
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_modulatable_param_takes_a_learn_from_each_axis_kind",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "renamed to what it asserts: every modulatable continuous non-meta param takes a learn from each axis kind with nothing refused and lands as row_for says (push or position)",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_no_target_is_refused_or_flagged",
+       "file": "tests/test_learn.py",
+       "lines": [
+        388,
+        411
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hand_axis_learned_onto_the_eye_rides_the_framing_and_lets_go",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "hand learns onto eye.fov and eye.distance land rows, and a played offset rides the fov base then returns to it",
+     "outcomes": [
+      {
+       "id": "learn.9",
+       "outcome": "A hand, stick, OSC axis or modifier lane completing a learn lands a route in the loaded patch (no file written, one undo step) by the one table: push at the learn depth (PUSH_DEPTH 0.25 by default) for a centred axis or a target centred on zero; position at 1 for a one-sided axis on a one-sided param or any discrete (enum, toggle, trigger, whole-number) target; a band lane as push at LANE_DEPTH 0.12 and an LFO or a spring pair as a push on any continuous target; an envelope as a push of the base's headroom (at least PUSH_DEPTH) with no feel; every other new route carries the smooth spring (DEFAULT_ROUTE_FEEL); a learned push has no rest of its own.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_camera.py::test_a_hand_axis_learns_onto_the_eye_and_breathes_the_framing",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        158,
+        178
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_room_lane_onto_a_wrapping_target_is_a_turn_gated_by_the_same_hands_grab",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "row_for on a hand's room lane gives a turn at depth 1 with no feel gated by that hand's grab (or a named gate) on a wrapping target, and the position fader at 1 with no feel on any other continuous target",
+     "outcomes": [
+      {
+       "id": "learn.10",
+       "outcome": "A hand's room lane onto a wrapping continuous target lands as a turn at depth 1 with no feel, gated by the same hand's grab unless a gate is named; onto any other continuous target it is the position fader at 1 with no feel.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_a_repointed_route_lands_as_row_for_would",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "land_moved on a room-lane or turn route moved to the other hand moves an auto fist clutch to the new hand, keeps a picked gate, turns a turn on a non-wrapping target into that target's row, and keeps op, depth and feel on any other moved row",
+     "outcomes": [
+      {
+       "id": "learn.11",
+       "outcome": "A route re-pointed (a GRAPH cable or a ROUTING retarget) with a room lane or a turn in it lands as row_for would: a clutch that was the old hand's fist follows to the new hand, a gate someone picked stays, a turn on a target that no longer wraps or a source that is no circle becomes that target's row; any other moved row keeps its op, depth and feel.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_the_default_push_depth_agrees_with_the_hands_adapter",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "PUSH_DEPTH equals HandSettings().learn_depth equals 0.25",
+     "outcomes": [
+      {
+       "id": "learn.26",
+       "outcome": "The default push depth agrees with the hands adapter's own default for hands.learn_depth (written twice because hands/core imports nothing from the package).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_the_two_default_depths_agree",
+       "file": "tests/test_learn.py",
+       "lines": [
+        478,
+        483
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/learn/test_one_axis_one_param.py",
+   "topic": "one learned axis drives one param, and a performer's target is asked for (Replace / Keep)",
+   "tests": [
+    {
+     "name": "test_a_learned_axis_drives_one_param",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "learning an axis onto a new param removes its other push / position rows, enabled or not, and leaves other schemes untouched",
+     "outcomes": [
+      {
+       "id": "learn.12",
+       "outcome": "A learned axis drives one param: a hand learn removes that axis's other push / position rows (enabled or not, under either name of the same lane) before landing, and learning the same axis onto the same param again only refreshes its gate, keeping the row's op and depth; one undo step brings the removed rows back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_a_learned_axis_drives_one_param",
+       "file": "tests/test_learn.py",
+       "lines": [
+        59,
+        97
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_learning_the_same_axis_again_only_refreshes_the_gate_under_either_name",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "re-learning an axis onto the same param, named as hand:right.y or its numbered row hand:7, keeps a tuned push's depth, rest and scale or a position row's op, changes only the gate, asks nothing, and the axis moves when learned elsewhere",
+     "outcomes": [
+      {
+       "id": "learn.12",
+       "outcome": "A learned axis drives one param: a hand learn removes that axis's other push / position rows (enabled or not, under either name of the same lane) before landing, and learning the same axis onto the same param again only refreshes its gate, keeping the row's op and depth; one undo step brings the removed rows back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_the_same_axis_again_only_refreshes_the_gate_whatever_the_op",
+       "file": "tests/test_learn.py",
+       "lines": [
+        414,
+        434
+       ]
+      },
+      {
+       "id": "tests/test_hand_names.py::test_a_learn_knows_a_numbered_row_is_the_same_axis",
+       "file": "tests/test_hand_names.py",
+       "lines": [
+        154,
+        187
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_rows_already_in_the_table_are_never_rewritten_by_a_learn",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "rows in the table keep their json through learns on other params and round-trip unchanged",
+     "outcomes": [
+      {
+       "id": "learn.12",
+       "outcome": "A learned axis drives one param: a hand learn removes that axis's other push / position rows (enabled or not, under either name of the same lane) before landing, and learning the same axis onto the same param again only refreshes its gate, keeping the row's op and depth; one undo step brings the removed rows back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_existing_rows_are_never_rewritten",
+       "file": "tests/test_learn.py",
+       "lines": [
+        459,
+        475
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_learn_onto_an_owned_target_is_held_and_replace_or_keep_settles_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a hand owner and an LFO owner: the learn is held with nothing moved, Keep leaves the table, Replace lands the new row and removes the owner and the axis's other row",
+     "outcomes": [
+      {
+       "id": "learn.13",
+       "outcome": "A hand / stick learn onto a target another performer owns writes nothing and is held for the Replace / Keep prompt; Replace lands it through the table's replace_owner, removing whoever owns the target at the moment of the answer, Keep leaves the table untouched and says so. An Unbind that removes the held question's owner drops the question.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_learn.py::test_the_prompts_answer_replaces_or_keeps",
+       "file": "tests/test_learn.py",
+       "lines": [
+        100,
+        111
+       ]
+      },
+      {
+       "id": "tests/test_learn.py::test_a_learn_onto_a_performed_param_is_still_held_whatever_the_op",
+       "file": "tests/test_learn.py",
+       "lines": [
+        437,
+        456
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/learn/test_pad_and_sink_rows.py",
+   "topic": "meta rows in bindings.json: pad button and D-pad learns, and Learn sink",
+   "tests": [
+    {
+     "name": "test_a_button_learns_a_meta_row_by_the_params_kind",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "pad and hat learns, the Share button among them, land toggle, fire or step rows with the sign by param kind and hat direction, written to bindings.json",
+     "outcomes": [
+      {
+       "id": "learn.15",
+       "outcome": "A pad button or D-pad learn lands a meta row in bindings.json, written at once, with no undo step and no patch dirt: fire for a trigger, step of one detent for a continuous param (down for hat S / W, up otherwise), momentary for a held-only param, toggle otherwise. It replaces every row on that button and leaves the param's other controls; a pair's step row on that button splits, the other pole keeping its row.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_a_button_learns_a_meta_row_by_the_params_kind",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        61,
+        77
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_the_share_button_is_named_and_free",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        35,
+        47
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_button_learn_replaces_the_buttons_row_and_keeps_the_params_others",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "learning on pad:S replaces its old row, names it let go and keeps the param's other button",
+     "outcomes": [
+      {
+       "id": "learn.15",
+       "outcome": "A pad button or D-pad learn lands a meta row in bindings.json, written at once, with no undo step and no patch dirt: fire for a trigger, step of one detent for a continuous param (down for hat S / W, up otherwise), momentary for a held-only param, toggle otherwise. It replaces every row on that button and leaves the param's other controls; a pair's step row on that button splits, the other pole keeping its row.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_a_button_learn_replaces_the_buttons_row_and_keeps_the_params_others",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        80,
+        91
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_button_learn_on_one_pole_of_a_pair_leaves_the_other_moving",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a button learn on one pole of a pair row splits it so the other pole keeps a step with the opposite sign, on either pad",
+     "outcomes": [
+      {
+       "id": "learn.15",
+       "outcome": "A pad button or D-pad learn lands a meta row in bindings.json, written at once, with no undo step and no patch dirt: fire for a trigger, step of one detent for a continuous param (down for hat S / W, up otherwise), momentary for a held-only param, toggle otherwise. It replaces every row on that button and leaves the param's other controls; a pair's step row on that button splits, the other pole keeping its row.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_a_button_learn_on_one_pole_leaves_the_other_moving",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        606,
+        620
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_learn_sink_sends_a_param_on_a_port_as_a_meta_row_at_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "learn_sink writes a send row to bindings.json at once, takes the port from the earlier param, refuses a trigger and a bad port, and leaves a hand performer alone",
+     "outcomes": [
+      {
+       "id": "learn.19",
+       "outcome": "Learn sink sends a param out on a sink port at once as a meta row in bindings.json, written now, with no undo step, no patch dirt and no question; it takes the port from whatever sent on it before, leaves the param's other ports, is a no-op when that param already sends there, and is refused in words with nothing changed for an unknown param, a trigger, or a port that is not role:channel. It arms nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sinks.py::test_learn_sink_on_a_param_lands_a_meta_row_with_no_question",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        369,
+        396
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

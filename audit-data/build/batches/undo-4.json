@@ -1,0 +1,114 @@
+{
+ "batch": "undo-4",
+ "area": "undo",
+ "files": [
+  {
+   "path": "tests/undo/test_safety_net.py",
+   "topic": "the safety net never breaks a frame or a load; a leaf module that survives a hot reload",
+   "tests": [
+    {
+     "name": "test_the_frame_ticks_every_stack_and_one_raising_stops_none",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "app.frame ticks every stack in place and a stack that raises does not stop the others",
+     "outcomes": [
+      {
+       "id": "undo.1",
+       "outcome": "One gesture is one step whatever wrote it (a panel slider drag, a desk knob turn, a typed value, a toggle, a key row, the mouse): the step opens on the first change, stays open while changes keep coming and closes after SETTLE_S (0.4 s) of quiet; Cmd/Ctrl+Z then puts back the value from before the gesture.",
+       "severity": 3
+      },
+      {
+       "id": "undo.23",
+       "outcome": "The safety net never breaks a load or a frame: an exception inside the module-level push, push_on, push_meta, keep_open, let_close, undo or redo is printed to stderr and said on the status line, and the caller goes on; a raising where() counts as not inside a meta section.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_undo_stacks.py::test_the_frame_ticks_all_three",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        169,
+        187
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_where_that_raises_counts_as_outside_a_meta_section",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a raising where() leaves here() on the deck's stack and undo says nothing yet without raising",
+     "outcomes": [
+      {
+       "id": "undo.23",
+       "outcome": "The safety net never breaks a load or a frame: an exception inside the module-level push, push_on, push_meta, keep_open, let_close, undo or redo is printed to stderr and said on the status line, and the caller goes on; a raising where() counts as not inside a meta section.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_undo_stacks.py::test_a_where_that_raises_is_not_inside_a_meta_section",
+       "file": "tests/test_undo_stacks.py",
+       "lines": [
+        383,
+        390
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_exception_inside_the_module_calls_is_printed_said_and_the_caller_goes_on",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "parametrized over push, push_on, push_meta, keep_open, let_close, undo and redo with a stack whose registry raises: each call returns, the error is on stderr and the status line, and a following load and frame complete",
+     "outcomes": [
+      {
+       "id": "undo.23",
+       "outcome": "The safety net never breaks a load or a frame: an exception inside the module-level push, push_on, push_meta, keep_open, let_close, undo or redo is printed to stderr and said on the status line, and the caller goes on; a raising where() counts as not inside a meta section.",
+       "severity": 3
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_a_hot_reload_keeps_the_stacks_focus_and_watching",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "after importlib.reload(undo) the installed stacks, meta stack, focus, on-air deck and watching map are the same, and an Undo built before the reload still ticks, undoes and redoes",
+     "outcomes": [
+      {
+       "id": "undo.28",
+       "outcome": "A hot reload of undo.py keeps the installed stacks, the meta stack, focus, the on-air deck and the watching map, and a live Undo built before a reload still works through class-level defaults.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_undo_imports_nothing_from_the_package",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "undo.py's AST has no hyperspace import and no call of modulate or feed, and the module functions are no-ops uninstalled",
+     "outcomes": [
+      {
+       "id": "undo.29",
+       "outcome": "undo.py is a leaf: it imports nothing from the hyperspace package (the registry, table, marks, banks, moves and beside arrive as arguments, duck-typed), and never calls Param.modulate or a feed, so any module may import it.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_undo.py::test_undo_imports_nothing_from_the_package",
+       "file": "tests/test_undo.py",
+       "lines": [
+        51,
+        69
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

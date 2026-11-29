@@ -1,0 +1,791 @@
+{
+ "batch": "render-17",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_ghost_hands.py",
+   "topic": "the ghost hands: in the shape's camera, every style, the guide",
+   "tests": [
+    {
+     "name": "test_the_hands_calibration_is_the_meta_reference_eye",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "calibration takes no eye and a zoomed eye scales the hands' clip picture by the shape eye_matrix's tan-fov ratio",
+     "outcomes": [
+      {
+       "id": "render.7",
+       "outcome": "One camera: the shape goes to 3D on the CPU (rot.*, the 4D divide, the yaw/pitch turntable) and to the clip through the eye (eye.* or a scene's EyeState) after camera.zoom / camera.pan in world units and the world's offset; at the default eye, zoom 1, pan 0 every vertex lands within 1e-4 px of the project_h oracle, and an identity offset is the matrix of before, byte for byte.",
+       "severity": 2
+      },
+      {
+       "id": "render.34",
+       "outcome": "The ghost hands are drawn in the shape's camera: the Leap calibration (hands.json's units, fitted to the meta controller's reference eye, kept until box, basis or units change) through the eye, so a hand in front of the shape is in front of it; through another scene's eye by Settled.through; settled once a frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_camera.py::test_the_hands_calibration_is_the_meta_reference_eye",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        275,
+        302
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_depth_laid_hands_layer_is_in_the_world_through_the_eye",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a depth-laid hands layer scales with the eye and hides behind the shape where it is nearer, matching the in-scene picture",
+     "outcomes": [
+      {
+       "id": "render.14",
+       "outcome": "The scene pass draws the solid geometry first, then the see-through shape painter-sorted and depth-tested against it, its visible surface (alpha over DEPTH_ALPHA) written to depth after its colour; lines and points are quads with a real depth whose width follows depth and brightness, in world or screen space by view.screen_strokes, each at view.lines_alpha / points_alpha.",
+       "severity": 2
+      },
+      {
+       "id": "render.34",
+       "outcome": "The ghost hands are drawn in the shape's camera: the Leap calibration (hands.json's units, fitted to the meta controller's reference eye, kept until box, basis or units change) through the eye, so a hand in front of the shape is in front of it; through another scene's eye by Settled.through; settled once a frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_camera.py::test_a_layer_laid_depth_aware_is_in_the_world_through_the_loadables_eye",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        398,
+        419
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_calibration_in_mm_puts_the_hands_at_that_scale",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a point mm to the right lands where the shape's unit point does through the shared camera",
+     "outcomes": [
+      {
+       "id": "render.34",
+       "outcome": "The ghost hands are drawn in the shape's camera: the Leap calibration (hands.json's units, fitted to the meta controller's reference eye, kept until box, basis or units change) through the eye, so a hand in front of the shape is in front of it; through another scene's eye by Settled.through; settled once a frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_camera.py::test_a_calibration_in_mm_puts_the_hands_at_that_scale",
+       "file": "tests/test_camera.py",
+       "lines": [
+        377,
+        388
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "draws the eye at 47.6 then 60 degrees and checks shape and scene-hands spans shrink by the tan ratio while a hands layer is pixel-identical",
+     "outcomes": [
+      {
+       "id": "render.34",
+       "outcome": "The ghost hands are drawn in the shape's camera: the Leap calibration (hands.json's units, fitted to the meta controller's reference eye, kept until box, basis or units change) through the eye, so a hand in front of the shape is in front of it; through another scene's eye by Settled.through; settled once a frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_camera.py::test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        378,
+        395
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_ghost_fits_its_calibration_once_until_the_meta_changes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "counts calibration fits: once for repeated calls, again only when basis, units or box change",
+     "outcomes": [
+      {
+       "id": "render.34",
+       "outcome": "The ghost hands are drawn in the shape's camera: the Leap calibration (hands.json's units, fitted to the meta controller's reference eye, kept until box, basis or units change) through the eye, so a hand in front of the shape is in front of it; through another scene's eye by Settled.through; settled once a frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_camera.py::test_the_ghost_fits_its_calibration_once_until_the_meta_changes",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        305,
+        324
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_shared_camera_frames_the_padded_box_like_the_ghost_camera",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "shared_camera frames the padded box at the picture centre with the box touching the edge, the same world at any aspect, eye above and behind",
+     "outcomes": [
+      {
+       "id": "render.34",
+       "outcome": "The ghost hands are drawn in the shape's camera: the Leap calibration (hands.json's units, fitted to the meta controller's reference eye, kept until box, basis or units change) through the eye, so a hand in front of the shape is in front of it; through another scene's eye by Settled.through; settled once a frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_camera.py::test_the_shared_camera_frames_the_padded_box_like_the_ghost_camera",
+       "file": "tests/test_camera.py",
+       "lines": [
+        341,
+        374
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hand_that_leaves_fades_out_where_it_was_and_comes_back_up",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a hand lost or driven outside the box fades over FADE_OUT holding its last skeleton and rises again on return",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_a_hand_that_leaves_fades_out_where_it_was_and_comes_back_up",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        200,
+        224
+       ]
+      },
+      {
+       "id": "tests/test_ghost.py::test_a_hand_outside_the_box_fades_out",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        139,
+        167
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_palm_only_hand_draws_in_every_style",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts every style draws a palm-only hand on both sides with no error",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_a_palm_only_hand_draws_in_every_style",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        928,
+        948
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_tether_names_what_its_mark_drives_from_a_fixed_anchor",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts the tether labels are the parameter names each routed hand row drives, joined, truncated with an ellipsis",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_a_tether_names_what_its_mark_drives_from_a_fixed_anchor",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        423,
+        443
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_extra_node_on_a_bare_registry_declares_the_one_mirror_and_follows_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a second ghost node adds no ghost.2.mirror param and both GhostStates follow the one ghost.mirror",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_mirror.py::test_an_extra_node_on_a_bare_registry_declares_the_one_mirror_and_follows_it",
+       "file": "tests/test_one_mirror.py",
+       "lines": [
+        191,
+        198
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_open_hand_and_a_fist_differ",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts the fist's mask is smaller than the open hand's on the right and the left half is unchanged",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_an_open_hand_and_a_fist_differ",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        691,
+        696
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_desktop_keeps_left_on_the_left_and_mirror_flips_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "on desktop the left hand projects left of the right, and the mirror flips x (y kept) in the ghost and the shared camera alike",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_desktop_keeps_left_on_the_left_and_mirror_flips_it",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        187,
+        197
+       ]
+      },
+      {
+       "id": "tests/test_camera.py::test_ghost_mirror_flips_the_hands_in_the_shared_camera_too",
+       "file": "tests/test_camera.py",
+       "lines": [
+        391,
+        397
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_material_draws_the_same_bones_differently",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "draws BONES under each material and asserts a hand's worth of pixels and a different picture each",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_handmesh.py::test_every_material_draws_the_same_bones_differently",
+       "file": "tests/test_handmesh.py",
+       "lines": [
+        218,
+        239
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_style_behaves_as_the_hands_in_every_state",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "for each of eight hand styles the eight states hold: 3=4, 7=8, six pictures, bent through effects, guide readout unbent",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_every_style_behaves_as_the_hands_in_every_state",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        862,
+        886
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_style_draws_from_the_same_poses",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts the STYLES list, that each style gives distinct finite parts for a pose, openness, and junk indexes draw HANDS",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_every_style_draws_from_the_same_poses",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        852,
+        886
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_glass_leaves_the_scene_visible_through_the_hand",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts the GLASS hand writes a subset of PLAIN's depth and opens some of the silhouette",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_glass_leaves_the_scene_visible_through_the_hand",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        1154,
+        1182
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_off_or_no_tracker_shows_nothing_and_forgets",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts poses is None for off, no source and no hand, and fades clear when turned off",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_off_or_no_tracker_shows_nothing_and_forgets",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        227,
+        242
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_on_draws_both_hands_and_off_is_the_old_frame_exactly",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts off and on-with-no-hand frames equal the no-tracker frame and on draws a hand on each side",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_on_draws_both_hands_and_off_is_the_old_frame_exactly",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        489,
+        503
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_layer_composites_onto_many_targets_as_draw_does",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts layer once then composite onto two targets gives the bytes draw gives, and nothing composited with no hand",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_one_layer_composites_onto_many_targets_as_draw_does",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        748,
+        783
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_tethers_draw_only_when_toggled_and_keep_the_alpha",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts tethers change pixels at both edges only when toggled, with the guide on, and alpha stays 255",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_tethers_draw_only_when_toggled_and_keep_the_alpha",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        543,
+        566
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_box_is_the_calibrated_ranges_else_the_defaults",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the interaction box is each calibrated axis range, else the default, and a hand on an axis the setup lacks is still in frame",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_the_box_is_the_calibrated_ranges_else_the_defaults",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        57,
+        68
+       ]
+      },
+      {
+       "id": "tests/test_ghost.py::test_a_hand_the_setup_has_no_axis_for_is_still_in_frame",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        71,
+        80
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_effects_never_touch_the_hands",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts hand pixels are equal with the FX chain on or off while the rest changes, and the scene texture holds no hand",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_the_effects_never_touch_the_hands",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        699,
+        721
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_ghost_camera_frames_the_padded_box",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "across modes and aspects, with or without a set box, the padded box's corners are in clip space with one on the edge",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_the_camera_fits_the_padded_box_in_frame",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        170,
+        184
+       ]
+      },
+      {
+       "id": "tests/test_ghost.py::test_the_camera_frames_the_interaction_box_when_one_is_set",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        107,
+        136
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_guide_draws_beside_and_on_the_hand_and_keeps_the_alpha",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "draws the guide in two placements and asserts pixels change and alpha stays 255",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_the_guide_draws_beside_and_on_the_hand_and_keeps_the_alpha",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        526,
+        540
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_guide_is_drawn_plain_and_unbent_under_every_material_and_effect",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "the readout layer's guide pixels under each material equal the PLAIN ones while the hands change, equal over and through effects, and no readout is drawn when not needed (no spy on draw)",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_the_guide_is_drawn_plain_under_every_material",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        1114,
+        1151
+       ]
+      },
+      {
+       "id": "tests/test_outputs.py::test_the_guide_is_never_distorted",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        787,
+        821
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_guide_is_its_own_layer_apart_from_the_hands",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "in every style the hands layer with the guide split off equals the no-guide layer and the readout holds the guide's colours",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_a_style_never_draws_the_guide",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        889,
+        925
+       ]
+      },
+      {
+       "id": "tests/test_ghost.py::test_the_readout_layer_is_the_guide_apart_from_the_hands",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        786,
+        823
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_guide_lights_what_the_table_routes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "routes real bindings and asserts the left gauge is lit, the right dark, a disabled row drives nothing, and no table lights all",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_the_guide_lights_what_the_table_routes",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        329,
+        344
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_hands_add_coverage_and_never_touch_an_opaque_alpha",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "on a see-through ground alpha is 255 where the hands are; on an opaque one the frame's alpha equals the no-hands frame at two opacities",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_a_see_through_ground_gains_the_hands_coverage",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        724,
+        731
+       ]
+      },
+      {
+       "id": "tests/test_ghost.py::test_the_target_alpha_is_untouched",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        518,
+        523
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts ghost.* params persist as patch parts, ghost.mirror as shared_meta, and only on and alpha modulatable",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        38,
+        54
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutral",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts show_look is on, BONES, PLAIN, 0.5, keeps a held state, and bare GhostState stays neutral",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutral",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        1185,
+        1194
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_through_with_no_hand_showing_draws_the_same",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "with ghost off, no hand or hands muted, through equals over and ghost.readout is None (no ends label lists)",
+     "outcomes": [
+      {
+       "id": "render.35",
+       "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_through_with_no_hand_showing_draws_the_same",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        748,
+        768
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

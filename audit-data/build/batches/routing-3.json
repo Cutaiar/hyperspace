@@ -3,353 +3,443 @@
  "area": "routing",
  "files": [
   {
-   "path": "tests/routing/test_players.py",
-   "topic": "players: who holds which controller, its address, and players.json",
+   "path": "tests/routing/test_bindings_file.py",
+   "topic": "bindings.json: the meta controller's rows only, backed up before any rewrite, and older files brought forward",
    "tests": [
     {
-     "name": "test_a_role_names_its_player_and_a_bare_role_is_player_1",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "player_of maps p2-p4 to their players and every other role to player 1, default Players publish the same addresses as none, and a lone pad called p2 stays the primary with the bare rows",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_patch_names_a_player_and_bare_is_player_1",
-       "file": "tests/test_players.py",
-       "lines": [
-        123,
-        130
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_list_publishes_what_it_did_under_the_default_players",
-       "file": "tests/test_players.py",
-       "lines": [
-        133,
-        145
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_primary_called_p2_keeps_its_alias_while_nobody_else_is_p2",
-       "file": "tests/test_players.py",
-       "lines": [
-        258,
-        261
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_no_two_controllers_share_an_address",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a pad held by player 2 publishes as p2, a second of its kind or one spelled p3 gets its own address, and swapping two pads never gives two the same lane at any step",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_player_s_pad_publishes_under_the_player_whatever_its_role",
-       "file": "tests/test_players.py",
-       "lines": [
-        148,
-        161
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_swapping_two_pads_collides_at_no_step",
-       "file": "tests/test_players.py",
-       "lines": [
-        176,
-        183
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_role_spelled_as_a_player_s_name_never_answers_for_another_player",
-       "file": "tests/test_players.py",
-       "lines": [
-        186,
-        191
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_at_p2_follows_player_2_whatever_its_role",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "with roles swapped, axis@p2 follows player 2's pad through real frames and moves only the right pan, and the graph pin and wanted list name that pad and its lost state",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      },
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_at_p2_is_player_2_even_with_a_primary_spelled_p2",
-       "file": "tests/test_players.py",
-       "lines": [
-        211,
-        225
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_readers_ask_who_publishes_a_player_s_name",
-       "file": "tests/test_players.py",
-       "lines": [
-        243,
-        255
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_a_controller_is_held",
+     "name": "test_two_decks_share_the_meta_rows_by_reference",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "make_all registers controllers as players' holdings and not a cloud",
+     "asserts": "a meta row learned on one deck's table is on the other's at once, with latch and slew shared and the file written once",
      "outcomes": [
       {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_line.py::test_two_decks_tables_hold_the_meta_rows_by_reference",
+       "file": "tests/test_meta_line.py",
+       "lines": [
+        47,
+        76
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a write puts meta rows one per line at the newest schema and never a performer row, route, macro, modifier or patch-layer row; a reload gives the same meta rows, a restart lands nothing from it, and an unparsable file loads the factory table with an error; no hasattr or META_TABLE_ATTRS checks",
+     "outcomes": [
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      },
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_line.py::test_the_meta_table_reads_and_writes_the_file",
+       "file": "tests/test_meta_line.py",
+       "lines": [
+        79,
+        93
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_table_file_round_trip_and_path",
+       "file": "tests/test_routing.py",
+       "lines": [
+        167,
+        188
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_the_live_table_writes_only_the_meta_controls",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1577,
+        1602
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_learn_on_one_view_lands_in_bindings_json",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a learn through the MIDI view lands in the shared table and in bindings.json, and a meta row cannot be unbound from the panel; no factory row counts",
+     "outcomes": [
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      },
+      {
+       "id": "routing.16",
+       "outcome": "No row of a loadable patch may drive or set a meta controller param (shared meta, or per-deck preset.*, deck.chase, totem.*, poi.*): add, bind, replace_owner and set_desk refuse it in words and loads drop it with a note; a macro base subscriber on a meta, alias or non-persisted param and a depth subscriber on a route onto a meta param are dropped with a note; the meta controller's own rows (keys, pad buttons, invariant and global MIDI rows, sinks) are never refused by this rule.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_players.py::test_only_a_controller_is_held",
-       "file": "tests/test_players.py",
+       "id": "tests/test_routing.py::test_midi_view_shares_the_table",
+       "file": "tests/test_routing.py",
        "lines": [
-        286,
+        673,
+        697
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_backup_no_rewrite",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "from a bindings/3 file: the first rewrite keeps .bak-v3, a second gets a dated name, a hand-made copy is never overwritten, and a backup that fails leaves the file as it was",
+     "outcomes": [
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_a_backup_is_kept_before_every_rewrite_and_never_over_a_hand_made_one",
+       "file": "tests/test_routing.py",
+       "lines": [
+        955,
+        995
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unknown_schema_is_reported_and_the_file_left_alone",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a file at an unknown schema loads the factory table with an error and is left untouched; no schema-1 migration lines",
+     "outcomes": [
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_an_unknown_schema_is_reported_not_migrated",
+       "file": "tests/test_routing.py",
+       "lines": [
+        998,
+        1014
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_saved_table_carries_the_units_marker_and_an_old_one_is_backed_up_and_written_once",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a saved table and the factory file carry the units marker, and loading an older file backs it up and rewrites it once; no retaper arithmetic",
+     "outcomes": [
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      },
+      {
+       "id": "routing.38",
+       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_retaper.py::test_the_meta_table_is_read_as_it_was_marked_on_write_and_rewritten_once",
+       "file": "tests/test_retaper.py",
+       "lines": [
+        363,
+        388
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bindings_3_file_moves_to_todays_words_once_with_a_backup",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a bindings/3 file, stamped or not, is backed up as .bak-v3, rewritten once at the newest schema with the new pad words and notes, and a second load writes and copies nothing",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      },
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_format_lane.py::test_the_owners_bindings_move_at_the_first_launch_with_a_backup",
+       "file": "tests/test_format_lane.py",
+       "lines": [
+        298,
+        315
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_the_new_row_reaches_an_existing_bindings_json_once",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        555,
+        582
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_old_factory_pad_rows_move_to_todays_layout",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over the older pad layouts (including 10-14): exact factory rows are remapped to the newest layout with their notes, the owner's row stays, and a second load changes nothing",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_an_older_files_pad_rows_move_to_the_new_layout_and_the_owners_stay",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        258,
+        287
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_the_10_14_layout_goes_straight_to_the_newest",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        318,
+        342
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_owners_changed_deleted_or_relearned_row_stays_as_it_is",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "rows the owner deleted are not given back, changed rows survive repeated loads (a stamped file keeps a hand-made row), and a row learned onto a freed button is written and neither moved nor noted on reload",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      },
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_a_deleted_chase_row_stays_deleted",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        585,
+        596
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_a_d_pad_row_the_owner_changed_stays",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        631,
+        660
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_learn_can_put_them_back_and_a_reload_leaves_them",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        663,
+        675
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_missing_factory_rows_are_added_only_where_free",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an older file gains the missing factory rows once with a .bak copy and a quiet second load, keeping the owner's rows",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      },
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_an_older_file_gets_home_where_it_is_free",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1165,
+        1217
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_old_crossfader_row_moves_to_the_decks_with_a_backup",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "parametrized over overlay.bg and output.dim: the old crossfader row moves to output.xfade once with a backup, and an owner-changed row is untouched",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      },
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_an_old_crossfader_row_moves_to_the_decks_with_a_backup",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1276,
+        1330
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_rows_saved.py",
+   "topic": "a Binding row saved and read back",
+   "tests": [
+    {
+     "name": "test_a_row_writes_only_what_differs_and_reads_back_equal",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a plain, gated, performer, cc abs and pair row: to_json writes only non-defaults (never caught, rest only when set, when only when gated, pickup only on a cc abs row), from_json ignores unknown keys, and each reads back equal",
+     "outcomes": [
+      {
+       "id": "routing.20",
+       "outcome": "A Binding saved and read back is the same row: to_json writes only what differs from the defaults, a motion as its mode and that mode's knobs, never the runtime fields, and never pickup on a continuous row; from_json ignores unknown keys and turns a motion dict into a Motion.",
+       "severity": 2
+      },
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_json_rows_carry_only_what_differs",
+       "file": "tests/test_routing.py",
+       "lines": [
+        116,
+        131
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_pickup_never_rides_on_a_performer_row",
+       "file": "tests/test_routing.py",
+       "lines": [
+        134,
+        141
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_a_gated_row_round_trips_and_stays_out_of_ungated_files",
+       "file": "tests/test_routing.py",
+       "lines": [
+        700,
+        705
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_a_saved_route_on_a_pair_survives_a_save_and_reload",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        268,
         291
        ]
       }
      ]
     },
     {
-     "name": "test_players_json_holds_only_what_differs",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "players.json is absent until a move, then holds only the differences and reloads to the same duties and holds",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_nobody_moved_writes_nothing_and_a_move_writes_only_what_differs",
-       "file": "tests/test_players.py",
-       "lines": [
-        306,
-        318
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_unreadable_players_json_is_set_aside_and_everyone_is_on_air",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "parametrized over six unreadable shapes: the file is set aside as .bad, everyone is on air and a note says so",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_file_that_cannot_be_read_is_set_aside_and_everyone_is_on_air",
-       "file": "tests/test_players.py",
-       "lines": [
-        321,
-        333
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failed_players_json_write_is_said_and_the_move_stands",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a failing write keeps the move for the run and sets an error and a note",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_write_that_fails_is_said_and_the_move_stands",
-       "file": "tests/test_players.py",
-       "lines": [
-        336,
-        340
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_patch_carries_no_player",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "saving a patch with a player off air writes no player data into it",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_patch_carries_no_player",
-       "file": "tests/test_players.py",
-       "lines": [
-        351,
-        356
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_rename_moves_the_holder_the_seat_the_pointer_and_the_file",
+     "name": "test_a_rows_motion_files_only_its_modes_knobs_and_reads_back_the_same_spring",
      "how": "merge",
      "tier": "fast",
-     "asserts": "renaming a controller moves its player, seat, pointer and players.json entry, and renaming onto an already-open name keeps that device's pointer and sends it to its player's deck",
+     "asserts": "no motion means no key, a mode writes only its own knobs, an unknown mode reads as OFF, a spring round-trips equal, and an hz/damp spring reads as the same spring and files out as dur/bounce",
      "outcomes": [
       {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "id": "routing.20",
+       "outcome": "A Binding saved and read back is the same row: to_json writes only what differs from the defaults, a motion as its mode and that mode's knobs, never the runtime fields, and never pickup on a continuous row; from_json ignores unknown keys and turns a motion dict into a Motion.",
        "severity": 2
       },
       {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
+       "id": "routing.31",
+       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_players.py::test_a_rename_moves_the_holder_the_seat_and_the_pointer",
-       "file": "tests/test_players.py",
+       "id": "tests/test_motion.py::test_motion_files_only_the_knobs_its_mode_reads",
+       "file": "tests/test_motion.py",
        "lines": [
-        1208,
-        1222
+        211,
+        216
        ]
       },
       {
-       "id": "tests/test_players.py::test_a_rename_after_its_new_name_opened_leaves_that_device_its_pointer",
-       "file": "tests/test_players.py",
+       "id": "tests/test_motion.py::test_a_route_rows_motion_round_trips_and_is_absent_by_default",
+       "file": "tests/test_motion.py",
        "lines": [
-        1736,
-        1747
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_registering_goes_to_that_players_deck_and_tells_the_list",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "registering a controller to an off-air player puts it on deck 2 and tells the list listeners once",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      },
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_registering_goes_to_that_player_s_deck_and_tells_the_list",
-       "file": "tests/test_players.py",
-       "lines": [
-        382,
-        387
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_registry_follows_the_shared_controller_list",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a landing entry is opened alone and a second look finds nothing; a half-written list, a vanished drive and a bad entry from the other Mac close nothing and are said; an adopted device stays open through the other Mac's next list (reader-flagged outcome, filed under routing.34)",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_the_registry_watches_the_list_not_config_toml",
-       "file": "tests/test_players.py",
-       "lines": [
-        1146,
-        1152
+        219,
+        227
        ]
       },
       {
-       "id": "tests/test_players.py::test_a_list_that_will_not_read_closes_nothing",
-       "file": "tests/test_players.py",
+       "id": "tests/test_motion.py::test_a_spring_written_as_hz_and_damping_reads_as_the_same_spring",
+       "file": "tests/test_motion.py",
        "lines": [
-        1155,
-        1160
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_drive_going_away_closes_nothing",
-       "file": "tests/test_players.py",
-       "lines": [
-        1163,
-        1170
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_bad_entry_from_the_other_mac_is_said_and_the_old_list_stands",
-       "file": "tests/test_players.py",
-       "lines": [
-        1173,
-        1178
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_adopting_opens_only_the_new_one_and_a_change_from_the_other_mac_keeps_it",
-       "file": "tests/test_players.py",
-       "lines": [
-        1181,
-        1195
+        180,
+        188
        ]
       }
      ]
@@ -357,889 +447,103 @@
    ]
   },
   {
-   "path": "tests/routing/test_player_undo.py",
-   "topic": "a player move or give as one step on the meta undo stack (reader-flagged outcome, filed under routing.34)",
+   "path": "tests/routing/test_keys.py",
+   "topic": "keys and the discrete ops a row does on its target",
    "tests": [
     {
-     "name": "test_a_duty_move_is_one_undo_step_and_the_file_follows",
+     "name": "test_a_key_fires_only_its_own_chord",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a duty move is one labelled meta step whose undo and redo restore duty, pointer and players.json, moving nobody makes no step, and two moves undo in turn",
+     "asserts": "parametrized over key:B vs key:SHIFT+B, cmd/ctrl-Z vs shifted Z, R, F3, shift-F8 and F1+F2: each fires only its own row, an unnamed modifier leaves the bare row firing, unspelled chords fire nothing, and the edge is asked once",
      "outcomes": [
       {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "id": "routing.21",
+       "outcome": "A key press fires only its own chord: rows on one key are settled together and a row fires when its modifiers equal the held modifiers some row on that key names, so key:B and key:SHIFT+B are two controls, cmd-shift-Z fires only SHIFT+SUPER+Z, and a held modifier no row names changes nothing. R, F1-F8, shift-F1-F8, undo/redo and Home are table rows.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_players.py::test_a_duty_move_is_one_step_and_the_file_follows",
-       "file": "tests/test_players.py",
+       "id": "tests/test_routing.py::test_key_rows_with_modifiers_are_distinct_controls",
+       "file": "tests/test_routing.py",
        "lines": [
-        1258,
-        1274
+        389,
+        426
        ]
       },
       {
-       "id": "tests/test_players.py::test_moving_nobody_makes_no_step",
-       "file": "tests/test_players.py",
+       "id": "tests/test_routing.py::test_a_chord_fires_only_its_own_row",
+       "file": "tests/test_routing.py",
        "lines": [
-        1277,
-        1284
+        1097,
+        1128
        ]
       },
       {
-       "id": "tests/test_players.py::test_two_moves_are_two_steps_each_taken_back_in_turn",
-       "file": "tests/test_players.py",
+       "id": "tests/test_routing.py::test_r_and_the_f_keys_are_table_rows_that_fire_their_params",
+       "file": "tests/test_routing.py",
        "lines": [
-        1287,
-        1299
+        1036,
+        1062
        ]
       }
      ]
     },
     {
-     "name": "test_after_an_undo_a_players_rows_act_only_on_the_deck_it_is_back_on",
+     "name": "test_the_key_adapter_fires_step_and_toggle_rows_and_skips_dormant_ones",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "after undoing a move the player's rows act again on deck 1 and go quiet on deck 2",
+     "asserts": "Router.keys fires step and toggle rows and leaves unknown-key, missing-param and disabled rows dormant",
      "outcomes": [
       {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "id": "routing.21",
+       "outcome": "A key press fires only its own chord: rows on one key are settled together and a row fires when its modifiers equal the held modifiers some row on that key names, so key:B and key:SHIFT+B are two controls, cmd-shift-Z fires only SHIFT+SUPER+Z, and a held modifier no row names changes nothing. R, F1-F8, shift-F1-F8, undo/redo and Home are table rows.",
        "severity": 2
       },
       {
-       "id": "routing.4",
-       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "id": "routing.22",
+       "outcome": "A discrete row's act does its op on the base: step moves value detents, toggle flips a toggle or cycles an enum, fire fires, set lands by kind (a fader's norm, a toggle's state, an enum's choice); a disabled row, an unknown target, or a hold row does nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_players.py::test_after_an_undo_a_player_s_rows_act_only_on_the_deck_it_is_back_on",
-       "file": "tests/test_players.py",
+       "id": "tests/test_routing.py::test_key_adapter_routes_the_old_keymap",
+       "file": "tests/test_routing.py",
        "lines": [
-        1302,
-        1316
+        360,
+        386
        ]
       }
      ]
     },
     {
-     "name": "test_a_duty_goes_back_as_a_duty",
+     "name": "test_act_does_its_op_by_the_params_kind",
      "how": "merge",
      "tier": "fast",
-     "asserts": "undo restores the duty so the player lands on today's on-air deck, even with the player's controller unplugged",
+     "asserts": "act sets, toggles and fires by param kind, fires a trigger whatever its modulatable flag, and ignores an unknown target",
      "outcomes": [
       {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+       "id": "routing.22",
+       "outcome": "A discrete row's act does its op on the base: step moves value detents, toggle flips a toggle or cycles an enum, fire fires, set lands by kind (a fader's norm, a toggle's state, an enum's choice); a disabled row, an unknown target, or a hold row does nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_players.py::test_a_duty_goes_back_as_a_duty_after_the_crossfader_moved",
-       "file": "tests/test_players.py",
-       "lines": [
-        1339,
-        1348
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_duty_goes_back_with_what_the_player_holds_unplugged",
-       "file": "tests/test_players.py",
-       "lines": [
-        1484,
-        1492
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_given_controller_goes_back_and_is_listed_again_on_the_next_tick",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "undoing a register restores the holder and relists on the next tick, not inside the press",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_given_controller_goes_back_and_the_list_reads_it_again_from_the_tick",
-       "file": "tests/test_players.py",
-       "lines": [
-        1361,
-        1380
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_undo_of_a_give_is_refused_while_the_controller_is_unplugged",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "an undo of a give is refused in words while that controller is unplugged, leaving stack and file, and works once it is back; the question is asked per step in both orders across three undos; a controller off the list passes and the step below stays reachable",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_controller_unplugged_since_is_not_brought_back",
-       "file": "tests/test_players.py",
-       "lines": [
-        1389,
-        1412
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_question_belongs_to_each_step_given_there_then_given_gone",
-       "file": "tests/test_players.py",
-       "lines": [
-        1425,
-        1439
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_question_belongs_to_each_step_given_gone_then_given_there",
-       "file": "tests/test_players.py",
-       "lines": [
-        1442,
-        1461
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_controller_off_the_list_passes_and_nothing_waits_behind_it",
-       "file": "tests/test_players.py",
-       "lines": [
-        1464,
-        1481
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_reopened_controller_counts_as_there_until_its_grace_runs_out",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "presence maps connected, lost and off roles to there, unplugged or unlisted; a just-reopened controller is there until REOPEN_S, one lost before the reopen gets no grace, and one found again reads unplugged at once when pulled later",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_controller_just_reopened_is_no_unplugged_one",
-       "file": "tests/test_players.py",
-       "lines": [
-        1521,
-        1535
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_controller_reopened_and_never_found_is_unplugged",
-       "file": "tests/test_players.py",
-       "lines": [
-        1538,
-        1547
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_controller_lost_before_the_reopen_gets_no_grace",
-       "file": "tests/test_players.py",
-       "lines": [
-        1550,
-        1557
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_found_again_a_reopened_controller_owes_nothing",
-       "file": "tests/test_players.py",
-       "lines": [
-        1560,
-        1568
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_registry_says_where_a_controller_is",
-       "file": "tests/test_players.py",
-       "lines": [
-        1571,
-        1584
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_move_is_taken_back_only_from_the_player_board",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "on one meta stack the board undoes only moves and a section only its own changes, each refusing the other's in words and opening no device, and a deck's cmd-Z never reaches a move",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_setting_is_not_taken_back_from_the_player_screen",
-       "file": "tests/test_players.py",
-       "lines": [
-        1599,
-        1610
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_move_is_not_taken_back_from_another_section_and_opens_no_device",
-       "file": "tests/test_players.py",
-       "lines": [
-        1613,
-        1628
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_one_stack_one_order_each_place_taking_its_own_in_turn",
-       "file": "tests/test_players.py",
-       "lines": [
-        1631,
-        1654
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_deck_s_cmd_z_does_not_reach_a_move",
-       "file": "tests/test_players.py",
-       "lines": [
-        1725,
-        1733
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_undone_move_puts_a_controller_back_on_its_side",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "undo returns a moved or given controller to its side (off air stays off the room's deck, a hand-mapped pointer is kept by reseat), and redo restores the side the undo found",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      },
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_moved_controller_mapped_off_air_never_lands_on_the_room_s_deck",
-       "file": "tests/test_players.py",
-       "lines": [
-        1660,
-        1671
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_moved_controller_goes_back_to_its_side_after_the_fader_crossed",
-       "file": "tests/test_players.py",
-       "lines": [
-        1674,
-        1683
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_given_controller_goes_back_to_its_side_and_reseat_leaves_it",
-       "file": "tests/test_players.py",
-       "lines": [
-        1686,
-        1694
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_redo_puts_a_controller_back_on_the_side_the_undo_found_it",
-       "file": "tests/test_players.py",
-       "lines": [
-        1697,
-        1707
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_undo_whose_file_write_fails_still_restores_and_says_so",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an undo whose players.json write fails still restores the duty and says it is not remembered",
-     "outcomes": [
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_write_that_fails_is_said_by_the_undo",
-       "file": "tests/test_players.py",
-       "lines": [
-        1710,
-        1717
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_decks_and_pointers.py",
-   "topic": "which deck a controller acts on: pointers, holders, and what follows a player",
-   "tests": [
-    {
-     "name": "test_a_holder_reads_through_its_pointer_and_refuses_assignment",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a holder with a pointer reads its deck's field through it each time and raises on assignment",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_meta_controller.py::test_through_is_an_attribute_until_it_has_a_pointer_then_refuses_a_write",
-       "file": "tests/test_meta_controller.py",
-       "lines": [
-        123,
-        137
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_each_player_moves_only_the_deck_it_is_on",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "through real frames each player's route, gate and modifier input act only on its deck; with everyone on air deck 2 stays unmodulated; moving away returns the base that frame and coming back reapplies the push",
-     "outcomes": [
-      {
-       "id": "routing.4",
-       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
-       "severity": 2
-      },
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_each_player_moves_only_the_deck_it_is_on",
-       "file": "tests/test_players.py",
-       "lines": [
-        421,
-        436
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_controller_with_every_player_on_air_drives_deck_1_and_only_deck_1",
-       "file": "tests/test_players.py",
-       "lines": [
-        439,
-        447
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_coming_back_to_a_deck_starts_afresh",
-       "file": "tests/test_players.py",
+       "id": "tests/test_routing.py::test_discrete_ops",
+       "file": "tests/test_routing.py",
        "lines": [
         450,
-        461
+        464
        ]
       },
       {
-       "id": "tests/test_players.py::test_a_gate_and_a_modifier_on_a_player_elsewhere_read_nothing",
-       "file": "tests/test_players.py",
+       "id": "tests/test_meta_rule.py::test_a_pad_button_still_fires_a_meta_trigger",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        464,
-        477
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_devices_rows_go_with_whoever_holds_it",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over the hands and the bridge: their rows drive deck 1 until held by an off-air player, then deck 2",
-     "outcomes": [
-      {
-       "id": "routing.4",
-       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
-       "severity": 2
-      },
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_the_hands_go_with_whoever_holds_them",
-       "file": "tests/test_players.py",
-       "lines": [
-        480,
-        493
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_bridge_goes_with_whoever_holds_it",
-       "file": "tests/test_players.py",
-       "lines": [
-        496,
-        512
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_row_on_an_absent_or_away_player_is_dormant_and_drawn_dormant",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a row on absent p3 moves nothing, is wanted as MISSING and drawn as a dormant cable, and a live cable is drawn dormant once its player moves off",
-     "outcomes": [
-      {
-       "id": "routing.4",
-       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
-       "severity": 2
-      },
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      },
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_row_on_a_player_with_no_controller_is_dormant_and_drawn",
-       "file": "tests/test_players.py",
-       "lines": [
-        580,
-        592
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_row_on_a_player_on_the_other_deck_is_drawn_dormant_too",
-       "file": "tests/test_players.py",
-       "lines": [
-        595,
-        605
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_away_set_lists_controller_schemes_and_refreshes_on_every_move",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "away_from is empty with no or a bare registry, lists controller schemes for the other deck but never lane, lfo or env, and is right at once after a pointer move and after a list change; no identity check on the cached set",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      },
-      {
-       "id": "routing.30",
-       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
-       "severity": 2
-      },
-      {
-       "id": "routing.4",
-       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_sources_with_no_registry_or_a_bare_one_hide_nothing",
-       "file": "tests/test_players.py",
-       "lines": [
-        563,
-        567
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_analyzer_and_a_deck_s_own_lanes_are_nobody_s",
-       "file": "tests/test_players.py",
-       "lines": [
-        515,
-        519
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_hide_set_is_kept_until_a_pointer_moves_or_the_list_changes",
-       "file": "tests/test_players.py",
-       "lines": [
-        548,
-        560
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_players_pointers_follow_its_duty",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "moving player 2 off air moves its hands and pad pointers to deck 2 and back and leaves panel, on air, keys and mouse; when on air moves the off-air pointer follows to the other deck; a saved off-air player starts on deck 2",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      },
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_moving_a_player_moves_everything_it_holds_and_nothing_else",
-       "file": "tests/test_players.py",
-       "lines": [
-        371,
-        379
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_duty_means_a_deck_until_the_crossfader_says_otherwise",
-       "file": "tests/test_players.py",
-       "lines": [
-        361,
-        368
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_an_off_air_player_stays_with_the_off_air_deck_when_on_air_moves",
-       "file": "tests/test_players.py",
-       "lines": [
-        390,
-        397
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_player_off_air_at_launch_starts_there",
-       "file": "tests/test_players.py",
-       "lines": [
-        343,
-        348
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_reseat_follows_a_list_change_and_leaves_a_hand_mapped_controller",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "after a list change makes p2 player 1's, reseat moves its pointer to the on-air deck, and a controller mapped by hand to deck 2 stays there",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      },
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_list_change_that_changes_a_player_moves_the_pointer",
-       "file": "tests/test_players.py",
-       "lines": [
-        264,
-        271
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_reseat_leaves_a_controller_mapped_elsewhere_alone",
-       "file": "tests/test_players.py",
-       "lines": [
-        274,
-        278
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_osc_device_closed_after_a_move_takes_its_lanes_with_it",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "closing an OSC device after its player moved pops its lanes from the shared sources and both routers",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      },
-      {
-       "id": "routing.30",
-       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_an_osc_device_closed_after_a_move_takes_its_lanes_with_it",
-       "file": "tests/test_players.py",
-       "lines": [
-        652,
-        663
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_mapping_a_controller_on_the_other_deck_moves_it_there",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "learning a pad button or relearning an axis on deck 2 moves that controller's pointer there (one row, player unmoved), a refused or foreign learn moves nothing, and controller_of finds a hands row's device and None for a non-controller row",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_mapping_a_controller_on_the_other_deck_moves_it_there",
-       "file": "tests/test_players.py",
-       "lines": [
-        750,
-        762
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_same_axis_learned_again_on_the_other_deck_moves_it_too",
-       "file": "tests/test_players.py",
-       "lines": [
-        765,
-        773
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_learn_that_makes_no_row_moves_nothing",
-       "file": "tests/test_players.py",
-       "lines": [
-        776,
-        784
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_controller_of_finds_a_row_s_device",
-       "file": "tests/test_players.py",
-       "lines": [
-        799,
-        805
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_player_on_air_is_to_the_bit_what_no_players_was",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "every param matches repr for repr over 40 frames with and without a meta controller",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_every_player_on_air_is_to_the_bit_what_no_players_was",
-       "file": "tests/test_players.py",
-       "lines": [
-        1076,
-        1081
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_totem_keeps_its_angles_per_deck",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the totem follows its pad's player between decks adopting each deck's phases without a jump, gives tilt and pan back to the deck they were added to when it moves or is switched off elsewhere, and a reset touches only its deck (reader-flagged outcome, filed under routing.35)",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_turn_on_deck_2_does_not_jump_deck_1s_phase",
-       "file": "tests/test_players.py",
-       "lines": [
-        826,
-        842
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_tilt_goes_back_to_the_deck_it_was_added_to",
-       "file": "tests/test_players.py",
-       "lines": [
-        858,
-        874
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_switching_off_on_the_other_deck_gives_the_pan_back_where_it_was",
-       "file": "tests/test_players.py",
-       "lines": [
-        877,
-        888
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_reset_of_the_other_deck_leaves_the_angles_alone",
-       "file": "tests/test_players.py",
-       "lines": [
-        891,
-        903
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_pad_device_carries_the_totem_to_the_player_s_deck",
-       "file": "tests/test_players.py",
-       "lines": [
-        906,
-        920
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_poi_keeps_its_home_per_deck",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the poi sends the deck it leaves home (sensors dropped or switched off elsewhere too), writes only the deck it is on and owns the pan only there (reader-flagged outcome, filed under routing.35)",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_the_poi_leaves_a_deck_at_home_and_writes_only_the_next",
-       "file": "tests/test_players.py",
-       "lines": [
-        977,
-        996
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_poi_whose_sensors_dropped_still_leaves_its_deck_at_home",
-       "file": "tests/test_players.py",
-       "lines": [
-        999,
-        1017
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_switching_the_poi_off_on_the_other_deck_sends_home_where_it_swung",
-       "file": "tests/test_players.py",
-       "lines": [
-        1020,
-        1027
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_poi_owns_the_pan_only_on_its_own_deck",
-       "file": "tests/test_players.py",
-       "lines": [
-        1030,
-        1043
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_camera_job_goes_to_the_first_pad_on_each_deck",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "steer goes to the first pad on each deck as players move, a lone pad held by player 2 steers with a note, and that pad moves deck 2's yaw from its own lanes and not deck 1's (reader-flagged outcome, filed under routing.35)",
-     "outcomes": [
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      },
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_the_pad_with_the_camera_job_is_the_first_on_its_deck",
-       "file": "tests/test_players.py",
-       "lines": [
-        923,
-        939
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_only_pad_given_to_player_2_steers_and_it_is_said",
-       "file": "tests/test_players.py",
-       "lines": [
-        942,
-        959
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_the_steering_second_pad_reads_its_own_lanes",
-       "file": "tests/test_players.py",
-       "lines": [
-        962,
-        968
+        439,
+        445
        ]
       }
      ]
@@ -1247,117 +551,15 @@
    ]
   },
   {
-   "path": "tests/routing/test_factory_table.py",
-   "topic": "the factory meta table a fresh install gets",
+   "path": "tests/routing/test_pad_buttons.py",
+   "topic": "the pad's buttons: momentary, hold and learn presses, per pad and per deck",
    "tests": [
     {
-     "name": "test_the_factory_table_binds_only_real_params",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "every factory row targets a real param with a valid op, performer targets are modulatable, one row per control per layer, and the referee and remap_factory leave it clean; no hard-coded row counts",
-     "outcomes": [
-      {
-       "id": "routing.38",
-       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_routing.py::test_factory_table_binds_only_real_params",
-       "file": "tests/test_routing.py",
-       "lines": [
-        292,
-        316
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_bindings_default_json_is_the_factory_table",
+     "name": "test_pad_buttons_and_hat_fire_their_factory_targets",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "hyperspace/bindings.default.json equals Bindings.factory().to_json() at the current schema and holds only meta rows",
+     "asserts": "button and hat presses through Router.pad step and toggle the factory targets",
      "outcomes": [
-      {
-       "id": "routing.38",
-       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_routing.py::test_factory_files_match_the_code",
-       "file": "tests/test_routing.py",
-       "lines": [
-        338,
-        351
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_deleted_reserved_row_comes_back_and_a_changed_one_stays",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a deleted reserved xfade row returns on load with a note, a second load is quiet, and an owner's changed row stays",
-     "outcomes": [
-      {
-       "id": "routing.38",
-       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
-       "severity": 2
-      },
-      {
-       "id": "routing.24",
-       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_on_off_air.py::test_a_deleted_reserved_row_comes_back_at_the_next_load_and_a_changed_one_stays",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        249,
-        259
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_generic_table_gains_no_apc_rows",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "remap_factory adds no APC rows to a generic profile and adds preset.select to apc40",
-     "outcomes": [
-      {
-       "id": "routing.38",
-       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_on_off_air.py::test_a_generic_table_gains_no_apc_rows",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        480,
-        485
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_factory_pad_rows_do_what_the_pad_promises",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "no factory pad row walks the list or taps tempo, VIEW is the momentary chase and holding START saves nothing, the right-stick click resets only the W planes, and the factory hat and bumper rows stay two rows each stepping once per press",
-     "outcomes": [
-      {
-       "id": "routing.38",
-       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
-       "severity": 2
-      },
       {
        "id": "routing.22",
        "outcome": "A discrete row's act does its op on the base: step moves value detents, toggle flips a toggle or cycles an enum, fire fires, set lands by kind (a fader's norm, a toggle's state, an enum's choice); a disabled row, an unknown target, or a hold row does nothing.",
@@ -1371,211 +573,495 @@
      ],
      "sources": [
       {
-       "id": "tests/test_pad_learn.py::test_no_factory_pad_row_loads_a_loadable_or_taps_the_tempo",
-       "file": "tests/test_pad_learn.py",
+       "id": "tests/test_routing.py::test_pad_adapter_routes_buttons_and_hat",
+       "file": "tests/test_routing.py",
        "lines": [
-        225,
-        256
+        429,
+        447
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_momentary_row_holds_until_its_release",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a toggle, deck.chase and both Joy-Con shoulders: a momentary row holds across frames and lets go on release",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_a_layout_rows_momentary_press_holds_until_the_release",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        224,
+        243
        ]
       },
       {
-       "id": "tests/test_pad_learn.py::test_back_chases_and_start_is_free_on_the_generic_rows",
+       "id": "tests/test_pad_learn.py::test_momentary_holds_a_toggle_while_the_button_is_down",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        156,
+        169
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_back_held_chases_and_the_release_lets_go",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        678,
+        688
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_the_chase_is_the_real_param_held_across_frames_and_let_go_when_the_pad_goes",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        523,
+        541
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_lost_or_sleeping_pad_lets_go_only_of_what_it_held",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a pad lost or asleep with a button down lets go of its own presses and returns their params to the base, leaves a toggle set elsewhere alone, and keeps its rows in the file",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      },
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_pad_button_learned_on_it_is_held_and_a_lost_pad_lets_go",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        803,
+        833
+       ]
+      },
+      {
+       "id": "tests/test_base_chase.py::test_a_lost_pad_leaves_a_toggle_it_did_not_hold",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        922,
+        927
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_a_sleeping_pad_lets_go_of_back",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        691,
+        698
+       ]
+      },
+      {
+       "id": "tests/test_node_mode_pad.py::test_a_pad_gone_lets_go_and_the_camera_returns_when_it_comes_back",
+       "file": "tests/test_node_mode_pad.py",
+       "lines": [
+        474,
+        487
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_presses_on_one_param_hold_it_until_the_last_lets_go",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "two buttons, a desk and a pad button, or a layout and a table row on one momentary param hold it until the last releases, and a lost desk lets go only of its own press",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_desk_button_and_a_pad_button_hold_it_together",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        836,
+        860
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_two_buttons_on_the_chase_hold_it_until_the_last_lets_go",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        744,
+        756
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_a_hidden_table_row_on_the_same_param_lets_nothing_go",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        246,
+        257
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_skipped_button_lets_go_and_the_others_stay_held",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "Router.pad(skip=) holds a skipped button's row off, layout rows too, and lets go of its press while another button's chase stays held",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_skip_holds_a_layout_row_off_too",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        174,
+        181
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_the_totem_skipping_a_learned_row_leaves_backs_press_alone",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        723,
+        741
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_removing_a_row_under_a_held_button_lets_go",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "removing the row under a held button lets go of its chase",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_a_row_removed_under_a_held_button_lets_go",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        759,
+        767
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hold_row_fires_once_after_hold_s_on_each_pads_own_timer",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a hold row fires once after HOLD_S, a tap fires nothing, and each pad's hold runs on its own timer that another pad's press does not reset",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_hold_fires_once_after_hold_s",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        172,
+        193
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_each_pad_times_its_own_holds",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1833,
+        1860
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_edges_layout_saves_on_a_long_hold_only_for_its_own_pad",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "with the table row removed, the Edge's layout alone saves once on a long hold and a brush saves nothing; no other model gets it; a pad@edge row survives write and load and fires only for that pad, primary or second",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_hold_to_save_is_in_the_edges_layout_once_and_only_when_held",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        280,
+        286
+       ]
+      },
+      {
+       "id": "tests/test_joycon_v0.py::test_an_edge_on_any_table_saves_and_no_other_pad_gets_it_from_the_layout",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        289,
+        295
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone",
        "file": "tests/test_pad_learn.py",
        "lines": [
         388,
-        401
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_the_right_stick_click_resets_the_4d_spin",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        445,
-        464
-       ]
-      },
-      {
-       "id": "tests/test_paired_axes.py::test_the_factory_pairs_act_exactly_as_they_did",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        220,
-        254
+        413
        ]
       }
      ]
     },
     {
-     "name": "test_register_desk_declares_the_desk_params_once_per_meta_controller",
-     "how": "new",
+     "name": "test_the_joycons_sl_and_sr_step_the_shape_in_both_modes",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "register_desk declares desk.shift, desk.save, desk.fine and desk.slew once per meta controller; shift, save and fine are never saved or performed, and slew clamps under SLEW_MAX_S",
+     "asserts": "parametrized over both Joy-Con models with the totem on and off: SL and SR step view.shape",
      "outcomes": [
       {
-       "id": "routing.38",
-       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
        "severity": 2
       }
      ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_pinch.py",
-   "topic": "the trackpad pinch",
-   "tests": [
+     "sources": [
+      {
+       "id": "tests/test_joycon_v0.py::test_sl_and_sr_step_the_shape_in_both_modes",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        162,
+        171
+       ]
+      }
+     ]
+    },
     {
-     "name": "test_a_pinch_is_handed_over_once_and_a_stale_one_is_dropped",
-     "how": "new",
+     "name": "test_a_second_pads_layout_is_under_its_own_role",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "with a fake clock, summed magnification is returned once by take and 0.0 after; a pinch untaken for STALE_S is dropped; with AppKit unimportable install returns False and take returns 0.0",
+     "asserts": "a second pad's layout rows carry its role and hold the chase under that role",
      "outcomes": [
       {
-       "id": "routing.36",
-       "outcome": "The trackpad pinch hands its summed magnification over once per take and a pinch nothing took within STALE_S is dropped, so it never lands later as a jump; off macOS or without AppKit, install returns False and take returns 0.0.",
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
        "severity": 2
       }
      ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_legacy6.py",
-   "topic": "Legacy 6 parity with the reference drive",
-   "tests": [
-    {
-     "name": "test_legacy6_routes_drive_the_reference_rate_and_a_gated_band_stops_its_plane",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "lane i pushed onto rot.rate.<plane> at dir x ROT_DEPTH scaled by master.gain on a base of 0 matches the reference driven rate to round-off while live, a gated band leaves exactly 0.0, and pattern routes push at PATTERN_DEPTH; a short synthetic band trace, not the golden sweep",
-     "outcomes": [
+     "sources": [
       {
-       "id": "routing.37",
-       "outcome": "Legacy 6 parity: lane i onto rot.rate.<plane> as a push at dir x ROT_DEPTH scaled by master.gain on a base of 0 gives the reference's driven rate to round-off while the band is live, and a gated band stops its plane at exactly 0.0; the pattern routes push at PATTERN_DEPTH.",
-       "severity": 2
+       "id": "tests/test_joycon_v0.py::test_a_second_pads_layout_is_under_its_own_role",
+       "file": "tests/test_joycon_v0.py",
+       "lines": [
+        544,
+        554
+       ]
       }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_import_walls.py",
-   "topic": "what routing and its leaves may import",
-   "tests": [
+     ]
+    },
     {
-     "name": "test_routing_imports_nothing_above_it_and_pulls_in_no_adapter",
+     "name": "test_a_press_given_to_a_learn_fires_and_releases_nothing",
      "how": "merge",
      "tier": "fast",
-     "asserts": "parametrized over routing.py and routing_sources.py: no import of ui, app, hands, midi, bridge, learn, dream, hotreload or library, only routing_sources imports glfw and gamepad lazily, and a fresh interpreter importing them loads no adapter or panel module",
+     "asserts": "a press that completes a learn fires neither the row it replaced nor a pair step row, and its release lets go of no chase held elsewhere",
      "outcomes": [
       {
-       "id": "routing.39",
-       "outcome": "routing imports nothing above it (no ui, app, hands, midi, bridge, learn, dream, hotreload, library) and importing it pulls in no device adapter or panel module; routing_sources sits below it, imports no routing, params or devices, writes no param, and alone imports glfw and gamepad, lazily, to resolve key and pad names.",
-       "severity": 1
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_routing_boundary.py::test_routing_imports_nothing_above_it",
-       "file": "tests/test_routing_boundary.py",
+       "id": "tests/test_pad_learn.py::test_the_learning_press_does_not_fire_the_old_row",
+       "file": "tests/test_pad_learn.py",
        "lines": [
-        123,
-        129
+        94,
+        102
        ]
       },
       {
-       "id": "tests/test_routing_boundary.py::test_the_lazy_imports_are_the_pinned_ones",
-       "file": "tests/test_routing_boundary.py",
+       "id": "tests/test_pad_learn.py::test_a_release_this_pad_did_not_press_touches_nothing",
+       "file": "tests/test_pad_learn.py",
        "lines": [
-        132,
-        141
+        770,
+        780
        ]
       },
       {
-       "id": "tests/test_routing_boundary.py::test_importing_routing_pulls_in_no_adapter_or_panel",
-       "file": "tests/test_routing_boundary.py",
+       "id": "tests/test_paired_axes.py::test_a_learn_press_lets_a_step_row_be",
+       "file": "tests/test_paired_axes.py",
        "lines": [
-        152,
-        169
+        243,
+        253
        ]
       }
      ]
     },
     {
-     "name": "test_the_shared_sources_write_no_param",
-     "how": "as-is",
+     "name": "test_two_pads_feed_and_fire_only_their_own_rows",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "routing_sources calls no param writer and names no registry or param",
+     "asserts": "a second pad feeds axis@p2 and fires only its rows, axis and axis@p2 routes each drive only their own param and are claimed per role, and an unplugged pad's lanes go dark",
      "outcomes": [
       {
-       "id": "routing.39",
-       "outcome": "routing imports nothing above it (no ui, app, hands, midi, bridge, learn, dream, hotreload, library) and importing it pulls in no device adapter or panel module; routing_sources sits below it, imports no routing, params or devices, writes no param, and alone imports glfw and gamepad, lazily, to resolve key and pad names.",
-       "severity": 1
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      },
+      {
+       "id": "routing.29",
+       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+       "severity": 2
+      },
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_routing_boundary.py::test_the_shared_sources_write_no_param",
-       "file": "tests/test_routing_boundary.py",
+       "id": "tests/test_routing.py::test_the_router_keeps_two_pads_apart",
+       "file": "tests/test_routing.py",
        "lines": [
-        68,
-        81
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_router_modulate_calls_param_modulate",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "an AST walk of the package finds Param.modulate called only inside Router.modulate",
-     "outcomes": [
-      {
-       "id": "routing.40",
-       "outcome": "Router.modulate is the only call site of Param.modulate in the package: adapters only feed, and every other writer goes through the base.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_routing_boundary.py::test_only_router_modulate_calls_param_modulate",
-       "file": "tests/test_routing_boundary.py",
-       "lines": [
-        43,
-        57
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_modgraph_motion_players_and_pointer_are_leaves",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "parametrized over modgraph, motion, players and pointer: each imports nothing from the package, and modifiers imports only motion and tapers; no MODULES order or meta.targets counts",
-     "outcomes": [
-      {
-       "id": "routing.41",
-       "outcome": "modgraph, motion, players and pointer are leaves importing nothing from the package; modifiers imports only motion and tapers.",
-       "severity": 1
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_modgraph.py::test_modgraph_is_a_leaf",
-       "file": "tests/test_modgraph.py",
-       "lines": [
-        167,
-        177
+        1796,
+        1830
        ]
       },
       {
-       "id": "tests/test_players.py::test_the_new_module_is_watched_and_a_leaf",
+       "id": "tests/test_pad_learn.py::test_two_pads_drive_their_own_routes",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        465,
+        487
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_a_routed_axis_drives_its_param_and_is_claimed",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        138,
+        153
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_press_ends_on_the_deck_it_began_on",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a pointer move, a duty change, an undone move and an OSC hit: a held press lets go on the deck it began on, and the new deck fires nothing until a fresh press",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      },
+      {
+       "id": "routing.35",
+       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_a_pad_moved_mid_press_lets_go_on_the_deck_it_left_and_not_on_the_new",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        381,
+        405
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_a_duty_change_mid_press_lets_go_on_the_deck_left",
        "file": "tests/test_players.py",
        "lines": [
-        409,
-        416
+        610,
+        631
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_an_osc_press_ends_on_the_deck_it_was_made_on",
+       "file": "tests/test_players.py",
+       "lines": [
+        634,
+        649
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_a_chase_held_when_the_player_moves_ends_on_the_deck_it_held",
+       "file": "tests/test_players.py",
+       "lines": [
+        692,
+        704
+       ]
+      },
+      {
+       "id": "tests/test_players.py::test_an_undo_mid_press_lets_go_on_the_deck_left",
+       "file": "tests/test_players.py",
+       "lines": [
+        1319,
+        1336
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_chase_follows_the_players_deck",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a chase row on player 2 chases deck 2 only, keeps the look and makes one undo step there",
+     "outcomes": [
+      {
+       "id": "routing.23",
+       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "severity": 2
+      },
+      {
+       "id": "routing.35",
+       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_a_chase_follows_the_player_s_deck",
+       "file": "tests/test_players.py",
+       "lines": [
+        666,
+        689
        ]
       }
      ]

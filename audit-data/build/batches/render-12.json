@@ -1,0 +1,473 @@
+{
+ "batch": "render-12",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_field_wires.py",
+   "topic": "fields wired into a pass or a knob",
+   "tests": [
+    {
+     "name": "test_a_depth_changed_alone_reaches_the_picture",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "changes only a wire's depth after a frame and asserts the next frame draws the new depth",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_a_depth_changed_alone_reaches_the_picture",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        349,
+        375
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_displace_slot_takes_a_field",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a field wired into a Displace slot moves that slot picture",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_displace_slot_takes_a_field",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        331,
+        340
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_field_is_raw_signed_and_unbounded",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the field pass writes raw signed float32 past 1 with .a 0 or 1",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_field_is_raw_signed_and_unbounded",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        194,
+        202
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_field_on_a_knob_moves_the_picture_in_all_outputs_run",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "draws through the renderer with a Line field into Wave Amount: depth 0 equals no field and depth 0.1 moves the picture",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_a_field_on_a_knob_moves_the_picture_in_all_outputs_run",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        260,
+        273
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_field_reaches_displace_in_all_outputs_run",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a field reaches Displace wired into output.all and moves the picture",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_field_reaches_displace_in_all_outputs_run",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        259,
+        282
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_field_shown_as_a_picture_is_grey_about_the_middle",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a field pass into RGBA8 or promoted for a picture port is grey 128 in the middle and lighter at the corners",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_into_a_target_that_is_no_field_it_shows_grey",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        205,
+        210
+       ]
+      },
+      {
+       "id": "tests/test_field_wire.py::test_the_promoted_field_is_grey_about_the_middle",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        154,
+        163
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_field_varies_a_knob_per_pixel",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts a zero field draws the unwired knob and half the frame at lo and half at hi equals the effect drawn at each value",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_a_field_varies_a_knob_per_pixel",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        109,
+        133
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fields_range_is_its_largest_magnitude_not_a_samples",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "field_range reduces every texel, not a sample",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_fields_range_is_its_largest_magnitude_not_a_samples",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        484,
+        504
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_keyed_displace_still_reads_its_field",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a keyed Displace still reads its field",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_keyed_displace_still_reads_its_field",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        322,
+        328
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_knob_stays_in_its_range_or_wraps",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "asserts fade's level clamps to its top and palette's hue_turn wraps by its range",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_a_knob_stays_in_its_range_or_wraps",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        136,
+        151
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_refused_knob_is_left_out_of_the_pass",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "hands a field to a choice knob and asserts the picture equals the unwired one",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_a_refused_knob_is_left_out_of_the_pass",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        154,
+        161
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_wire_a_field_cannot_take_is_refused_in_words",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a field wired to a mask port and three other bad wires are refused with their words",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_field_is_no_mask",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        106,
+        111
+       ]
+      },
+      {
+       "id": "tests/test_field_wire.py::test_a_wire_a_field_cannot_take_is_refused_in_words",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        95,
+        103
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_displace_moves_the_picture_by_the_field",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a constant vector field pushes a white column by the expected pixels, and with the field off nothing moves",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_displace_moves_the_picture_by_the_field_and_not_without_it",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        166,
+        174
+       ]
+      },
+      {
+       "id": "tests/test_field_wire.py::test_displace_pushes_a_column_by_a_constant_vector_field",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        227,
+        238
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_field_maker_shows_on_the_faces",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "each field maker wired onto the faces compiles, draws as grey with no error and changes the frame",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_every_field_maker_shows_on_the_faces",
+       "file": "tests/test_fx.py",
+       "lines": [
+        934,
+        965
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_file_compiles_with_all_its_knobs_wired",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "compiles each shipped file with up to KNOB_UNITS knobs wired and asserts a program results",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_every_file_compiles_with_all_its_knobs_wired",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        99,
+        106
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_knob_takes_a_field_or_says_why_not",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "walks every shipped spec and asserts each knob either takes a field port or is refused with the right reason",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_every_knob_takes_a_field_or_says_why_not",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        63,
+        80
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_knob_wired_is_the_files_program_string_for_string",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "asserts with_knob_fields with no knob equals each spec's source and fragment_source is unchanged",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_knob_fields.py::test_no_knob_wired_is_the_files_program_string_for_string",
+       "file": "tests/test_knob_fields.py",
+       "lines": [
+        89,
+        96
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_field_is_made_once_for_every_reader",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "the field maker runs once a frame for both its field and picture readers and nothing is dormant (no node-class checks)",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_the_build_makes_the_field_once_and_promotes_it_for_a_picture_port",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        141,
+        151
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_to_field_reads_mid_grey_as_zero_signed",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "To field reads mid-grey as zero signed",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_to_field_reads_mid_grey_as_zero_signed",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        213,
+        224
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

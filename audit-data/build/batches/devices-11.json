@@ -1,0 +1,686 @@
+{
+ "batch": "devices-11",
+ "area": "devices",
+ "files": [
+  {
+   "path": "tests/devices/test_hand_tapes.py",
+   "topic": "a hand tape plays as the camera, on a loop, never levelled (devices.32)",
+   "tests": [
+    {
+     "name": "test_a_recorded_tape_keeps_every_frame_and_skeleton",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a tape recorded from a fake Leap saves and loads its frames, departures and skeleton shape, and a document of another schema is refused",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_tape.py::test_a_recorded_tape_keeps_every_frame_with_its_skeletons",
+       "file": "tests/test_hands_tape.py",
+       "lines": [
+        59,
+        69
+       ]
+      },
+      {
+       "id": "tests/test_hands_tape.py::test_a_tape_that_is_not_one_is_refused",
+       "file": "tests/test_hands_tape.py",
+       "lines": [
+        72,
+        76
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_handsio_plays_a_tape_instead_of_the_camera",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "HandsIO on a tape plays its mode, frames and loop, opens no Leap and the ghost draws it; every fixture tape replays through HandsIO and the ghost with finite joints",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_tape.py::test_the_app_plays_a_tape_instead_of_the_camera",
+       "file": "tests/test_hands_tape.py",
+       "lines": [
+        79,
+        102
+       ]
+      },
+      {
+       "id": "tests/test_hands_tape.py::test_every_recorded_tape_replays_through_the_ghost",
+       "file": "tests/test_hands_tape.py",
+       "lines": [
+        167,
+        185
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_tape_that_does_not_loop_goes_quiet_stale_s_after_its_end",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a non-looping tape holds its last frame briefly then reports no hands",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_tape.py::test_a_tape_that_does_not_loop_goes_stale_after_its_end",
+       "file": "tests/test_hands_tape.py",
+       "lines": [
+        105,
+        113
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_tape_reads_in_its_own_frame_and_never_gets_the_rooms_levelling",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a screentop tape on a levelled desktop rig reads in its own frame and leaves hands.json byte-equal, and each fixture tape's room lanes are on the circle or NaN",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_room.py::test_a_tape_plays_in_its_own_frame_and_never_touches_the_meta_file",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        396,
+        409
+       ]
+      },
+      {
+       "id": "tests/test_hands_room.py::test_a_real_tape_plays_room_lanes_when_there_is_one",
+       "file": "tests/test_hands_room.py",
+       "lines": [
+        617,
+        627
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_hands_drawn.py",
+   "topic": "the hands drawn in the scene or as a layer, the mirror and the flips (devices.32, ghost hands; no spec outcome of its own)",
+   "tests": [
+    {
+     "name": "test_hands_in_the_scene_are_solid_and_depth_tested",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "in front they hide the shape exactly, behind the shape lies over them, they are solid, effects bend them and history keeps them",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_node.py::test_hands_in_the_scene_are_solid_and_in_front_of_or_behind_the_shape",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        122,
+        149
+       ]
+      },
+      {
+       "id": "tests/test_hands_node.py::test_the_scene_holds_the_hands_so_the_effects_bend_them_and_the_history_keeps_them",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        152,
+        169
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_depth_aware_layer_goes_behind_a_nearer_shape",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "the depth blend equals plain over in front of the shape and shows the picture beneath where the shape is nearer, using depth resolved out of a 4x MSAA scene",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_node.py::test_a_depth_aware_layer_goes_behind_the_shape",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        213,
+        233
+       ]
+      },
+      {
+       "id": "tests/test_hands_node.py::test_the_scenes_depth_resolves_out_of_the_multisampled_target",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        236,
+        245
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_presenter_shows_the_same_hands_as_the_target",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "a second hands node on a presenter glass matches the target's bytes, the presenter matches the target per wiring, and a scene-off glass gets the default graph's hands layer",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_node.py::test_a_second_hands_node_on_a_presenter_glass_matches_the_target",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        283,
+        299
+       ]
+      },
+      {
+       "id": "tests/test_hands_node.py::test_the_presenter_carries_the_hands_the_readout_and_the_dim_in_every_wiring",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        248,
+        280
+       ]
+      },
+      {
+       "id": "tests/test_hands_node.py::test_a_glass_without_the_scene_still_gets_the_hands_layer",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        172,
+        182
+       ]
+      }
+     ],
+     "rewrite": "drop the asserts on handoff attribute names"
+    },
+    {
+     "name": "test_a_raising_hand_draw_costs_the_scene_nothing",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a raising hand draw leaves the picture equal to the no-hands render and records the error",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      },
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_node.py::test_a_raising_hand_in_the_scene_costs_the_scene_nothing",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        201,
+        210
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mirror_and_an_output_flip_each_flip_the_hands_once",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "ghost.mirror and an output flip each flip the hands once and cancel together",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_node.py::test_the_mirror_and_an_output_flip_each_flip_the_hands_once",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        302,
+        325
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_guide_never_rides_the_scene",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the scene texture is identical with the guide on or off while the output differs by the readout",
+     "outcomes": [
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_node.py::test_the_guide_never_rides_the_scene",
+       "file": "tests/test_hands_node.py",
+       "lines": [
+        185,
+        198
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_osc.py",
+   "topic": "an OSC device added by its entry alone: axes, hits, connected, ports, learn (devices.33)",
+   "tests": [
+    {
+     "name": "test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an OSC device from its entry alone, sent /x and /y over real UDP, moves the routed params with the base untouched and the lanes NaN before the first message",
+     "outcomes": [
+      {
+       "id": "devices.33",
+       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+       "severity": 2
+      },
+      {
+       "id": "devices.7",
+       "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_osc.py::test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param",
+       "file": "tests/test_osc.py",
+       "lines": [
+        101,
+        143
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_axis_is_the_first_number_mapped_from_range_and_clamped",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an axis maps the first number through range and clamps",
+     "outcomes": [
+      {
+       "id": "devices.33",
+       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_osc.py::test_the_osc_value_mapping",
+       "file": "tests/test_osc.py",
+       "lines": [
+        360,
+        365
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_connected_within_timeout_and_held_while_silent_unless_hold_false",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "connected inside timeout, lost after it with the fader held, connected on the next message; with hold = false the route goes dormant on silence",
+     "outcomes": [
+      {
+       "id": "devices.33",
+       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_osc.py::test_lost_after_the_timeout_and_back_on_the_next_message",
+       "file": "tests/test_osc.py",
+       "lines": [
+        171,
+        189
+       ]
+      },
+      {
+       "id": "tests/test_osc.py::test_hold_false_lets_the_routes_go_in_a_silence",
+       "file": "tests/test_osc.py",
+       "lines": [
+        192,
+        206
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hit_fires_its_rows_by_velocity",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a /hit with velocity flips the toggle, abs lands the velocity, 0 presses nothing and a stray address does nothing",
+     "outcomes": [
+      {
+       "id": "devices.33",
+       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_osc.py::test_a_hit_with_velocity_fires_its_rows",
+       "file": "tests/test_osc.py",
+       "lines": [
+        146,
+        168
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_momentary_hit_holds_until_0_silence_the_row_going_or_close",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a held momentary press ends at /hit 0 at once, at the sender's silence past the timeout, when its row goes, and when the device closes; a dead sender does not block another button's release",
+     "outcomes": [
+      {
+       "id": "devices.33",
+       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+       "severity": 2
+      },
+      {
+       "id": "devices.5",
+       "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_osc.py::test_a_sender_that_releases_lets_go_at_once_and_is_forgotten",
+       "file": "tests/test_osc.py",
+       "lines": [
+        439,
+        445
+       ]
+      },
+      {
+       "id": "tests/test_osc.py::test_a_sender_that_dies_mid_press_lets_go_at_its_silence",
+       "file": "tests/test_osc.py",
+       "lines": [
+        413,
+        421
+       ]
+      },
+      {
+       "id": "tests/test_osc.py::test_a_row_going_under_an_osc_press_lets_go",
+       "file": "tests/test_osc.py",
+       "lines": [
+        448,
+        454
+       ]
+      },
+      {
+       "id": "tests/test_osc.py::test_an_osc_device_closed_mid_press_lets_go",
+       "file": "tests/test_osc.py",
+       "lines": [
+        457,
+        462
+       ]
+      },
+      {
+       "id": "tests/test_osc.py::test_a_dead_sender_does_not_block_another_buttons_release",
+       "file": "tests/test_osc.py",
+       "lines": [
+        424,
+        436
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_busy_udp_port_is_an_error_retried_on_schedule",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a held UDP port gives an error status with one note, and the device comes up after RETRY_S once freed",
+     "outcomes": [
+      {
+       "id": "devices.33",
+       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+       "severity": 2
+      },
+      {
+       "id": "devices.2",
+       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_osc.py::test_a_busy_port_is_an_error_line_and_comes_up_when_it_frees",
+       "file": "tests/test_osc.py",
+       "lines": [
+        235,
+        258
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_learn_for_the_role_takes_a_hit_as_a_row_and_a_moved_fader_as_a_route",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a hit lands a toggle row, a small nudge does not end the learn and a fader moved LEARN_TRAVEL lands the route",
+     "outcomes": [
+      {
+       "id": "devices.33",
+       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_osc.py::test_a_learn_armed_for_the_role_takes_a_hit_as_a_row_and_a_fader_as_a_route",
+       "file": "tests/test_osc.py",
+       "lines": [
+        209,
+        230
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_point_clouds.py",
+   "topic": "point clouds on the registry, the cloud file, cloud devices playing at their own rate (devices.34)",
+   "tests": [
+    {
+     "name": "test_a_point_cloud_is_a_read_only_float32_buffer_with_bounds",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a PointCloud holds read-only float32 N x 3 points copied from the caller, with bounds, and refuses bad shapes",
+     "outcomes": [
+      {
+       "id": "devices.34",
+       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_clouds.py::test_a_point_cloud_is_a_read_only_gpu_ready_buffer_with_its_bounds",
+       "file": "tests/test_clouds.py",
+       "lines": [
+        35,
+        61
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_cloud_file_round_trips_and_refuses_a_bad_one",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a ragged-frame npz reads back the same and a missing or other version or bad offsets raise ValueError",
+     "outcomes": [
+      {
+       "id": "devices.34",
+       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_clouds.py::test_the_cloud_file_round_trips_ragged_frames_and_refuses_a_bad_one",
+       "file": "tests/test_clouds.py",
+       "lines": [
+        64,
+        92
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_cloud_is_on_the_registry_never_the_router",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a cloud has no router feed, scheme or wants while rig.clouds holds cloud:scan",
+     "outcomes": [
+      {
+       "id": "devices.34",
+       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
+       "severity": 2
+      },
+      {
+       "id": "devices.7",
+       "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_clouds.py::test_a_cloud_is_on_the_registry_not_the_router",
+       "file": "tests/test_clouds.py",
+       "lines": [
+        184,
+        200
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_cloud_device_plays_at_its_own_rate_looping_or_holding",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "two seconds at 60 Hz play the file's 12 fps frames looping as cloud:scan, and rate with loop = false holds the last frame",
+     "outcomes": [
+      {
+       "id": "devices.34",
+       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_clouds.py::test_a_cloud_entry_publishes_the_recording_at_its_own_rate",
+       "file": "tests/test_clouds.py",
+       "lines": [
+        132,
+        170
+       ]
+      },
+      {
+       "id": "tests/test_clouds.py::test_a_cloud_entry_can_set_its_rate_and_stop_at_the_end",
+       "file": "tests/test_clouds.py",
+       "lines": [
+        173,
+        181
+       ]
+      }
+     ],
+     "rewrite": "drop the exact SYSTEM-line string"
+    },
+    {
+     "name": "test_a_bad_rate_or_missing_file_is_an_error_line",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "each bad rate reads an error status with no cloud, and a missing file is said once and connects on the retry schedule once it appears",
+     "outcomes": [
+      {
+       "id": "devices.34",
+       "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
+       "severity": 2
+      },
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
+      },
+      {
+       "id": "devices.2",
+       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_clouds.py::test_a_bad_rate_is_an_error_line",
+       "file": "tests/test_clouds.py",
+       "lines": [
+        230,
+        238
+       ]
+      },
+      {
+       "id": "tests/test_clouds.py::test_a_missing_recording_is_an_error_line_and_comes_up_when_it_appears",
+       "file": "tests/test_clouds.py",
+       "lines": [
+        203,
+        220
+       ]
+      }
+     ],
+     "rewrite": "assert the error status, not the exact message"
+    }
+   ]
+  }
+ ]
+}

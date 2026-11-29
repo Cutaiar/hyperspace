@@ -3,1420 +3,169 @@
  "area": "routing",
  "files": [
   {
-   "path": "tests/routing/test_rows_saved.py",
-   "topic": "a Binding row saved and read back",
+   "path": "tests/routing/test_modifiers.py",
+   "topic": "the modifiers: what each kind computes, the mod:<n> lane it publishes, and how they live in the patch",
    "tests": [
     {
-     "name": "test_a_row_writes_only_what_differs_and_reads_back_equal",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a plain, gated, performer, cc abs and pair row: to_json writes only non-defaults (never caught, rest only when set, when only when gated, pickup only on a cc abs row), from_json ignores unknown keys, and each reads back equal",
-     "outcomes": [
-      {
-       "id": "routing.20",
-       "outcome": "A Binding saved and read back is the same row: to_json writes only what differs from the defaults, a motion as its mode and that mode's knobs, never the runtime fields, and never pickup on a continuous row; from_json ignores unknown keys and turns a motion dict into a Motion.",
-       "severity": 2
-      },
-      {
-       "id": "routing.17",
-       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_routing.py::test_json_rows_carry_only_what_differs",
-       "file": "tests/test_routing.py",
-       "lines": [
-        159,
-        174
-       ]
-      },
-      {
-       "id": "tests/test_routing.py::test_pickup_never_rides_on_a_performer_row",
-       "file": "tests/test_routing.py",
-       "lines": [
-        177,
-        184
-       ]
-      },
-      {
-       "id": "tests/test_routing.py::test_a_gated_row_round_trips_and_stays_out_of_ungated_files",
-       "file": "tests/test_routing.py",
-       "lines": [
-        743,
-        748
-       ]
-      },
-      {
-       "id": "tests/test_paired_axes.py::test_a_saved_route_on_a_pair_survives_a_save_and_reload",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        309,
-        332
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_rows_motion_files_only_its_modes_knobs_and_reads_back_the_same_spring",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "no motion means no key, a mode writes only its own knobs, an unknown mode reads as OFF, a spring round-trips equal, and an hz/damp spring reads as the same spring and files out as dur/bounce",
-     "outcomes": [
-      {
-       "id": "routing.20",
-       "outcome": "A Binding saved and read back is the same row: to_json writes only what differs from the defaults, a motion as its mode and that mode's knobs, never the runtime fields, and never pickup on a continuous row; from_json ignores unknown keys and turns a motion dict into a Motion.",
-       "severity": 2
-      },
-      {
-       "id": "routing.31",
-       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_motion.py::test_motion_files_only_the_knobs_its_mode_reads",
-       "file": "tests/test_motion.py",
-       "lines": [
-        211,
-        216
-       ]
-      },
-      {
-       "id": "tests/test_motion.py::test_a_route_rows_motion_round_trips_and_is_absent_by_default",
-       "file": "tests/test_motion.py",
-       "lines": [
-        219,
-        227
-       ]
-      },
-      {
-       "id": "tests/test_motion.py::test_a_spring_written_as_hz_and_damping_reads_as_the_same_spring",
-       "file": "tests/test_motion.py",
-       "lines": [
-        180,
-        188
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_keys.py",
-   "topic": "keys and the discrete ops a row does on its target",
-   "tests": [
-    {
-     "name": "test_a_key_fires_only_its_own_chord",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over key:B vs key:SHIFT+B, cmd/ctrl-Z vs shifted Z, R, F3, shift-F8 and F1+F2: each fires only its own row, an unnamed modifier leaves the bare row firing, unspelled chords fire nothing, and the edge is asked once",
-     "outcomes": [
-      {
-       "id": "routing.21",
-       "outcome": "A key press fires only its own chord: rows on one key are settled together and a row fires when its modifiers equal the held modifiers some row on that key names, so key:B and key:SHIFT+B are two controls, cmd-shift-Z fires only SHIFT+SUPER+Z, and a held modifier no row names changes nothing. R, F1-F8, shift-F1-F8, undo/redo and Home are table rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_routing.py::test_key_rows_with_modifiers_are_distinct_controls",
-       "file": "tests/test_routing.py",
-       "lines": [
-        432,
-        469
-       ]
-      },
-      {
-       "id": "tests/test_routing.py::test_a_chord_fires_only_its_own_row",
-       "file": "tests/test_routing.py",
-       "lines": [
-        1140,
-        1171
-       ]
-      },
-      {
-       "id": "tests/test_routing.py::test_r_and_the_f_keys_are_table_rows_that_fire_their_params",
-       "file": "tests/test_routing.py",
-       "lines": [
-        1079,
-        1105
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_key_adapter_fires_step_and_toggle_rows_and_skips_dormant_ones",
+     "name": "test_curve_bends_by_four_to_the_shape_and_inverts",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "Router.keys fires step and toggle rows and leaves unknown-key, missing-param and disabled rows dormant",
+     "asserts": "curve is linear at shape 0, bends by 4^shape both ways and invert flips it",
      "outcomes": [
       {
-       "id": "routing.21",
-       "outcome": "A key press fires only its own chord: rows on one key are settled together and a row fires when its modifiers equal the held modifiers some row on that key names, so key:B and key:SHIFT+B are two controls, cmd-shift-Z fires only SHIFT+SUPER+Z, and a held modifier no row names changes nothing. R, F1-F8, shift-F1-F8, undo/redo and Home are table rows.",
-       "severity": 2
-      },
-      {
-       "id": "routing.22",
-       "outcome": "A discrete row's act does its op on the base: step moves value detents, toggle flips a toggle or cycles an enum, fire fires, set lands by kind (a fader's norm, a toggle's state, an enum's choice); a disabled row, an unknown target, or a hold row does nothing.",
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_routing.py::test_key_adapter_routes_the_old_keymap",
-       "file": "tests/test_routing.py",
+       "id": "tests/test_modifiers.py::test_curve_is_linear_at_zero_bends_both_ways_and_inverts",
+       "file": "tests/test_modifiers.py",
        "lines": [
-        403,
-        429
+        70,
+        78
        ]
       }
      ]
     },
     {
-     "name": "test_act_does_its_op_by_the_params_kind",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "act sets, toggles and fires by param kind, fires a trigger whatever its modulatable flag, and ignores an unknown target",
-     "outcomes": [
-      {
-       "id": "routing.22",
-       "outcome": "A discrete row's act does its op on the base: step moves value detents, toggle flips a toggle or cycles an enum, fire fires, set lands by kind (a fader's norm, a toggle's state, an enum's choice); a disabled row, an unknown target, or a hold row does nothing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_routing.py::test_discrete_ops",
-       "file": "tests/test_routing.py",
-       "lines": [
-        493,
-        507
-       ]
-      },
-      {
-       "id": "tests/test_meta_rule.py::test_a_pad_button_still_fires_a_meta_trigger",
-       "file": "tests/test_meta_rule.py",
-       "lines": [
-        439,
-        445
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_pad_buttons.py",
-   "topic": "the pad's buttons: momentary, hold and learn presses, per pad and per deck",
-   "tests": [
-    {
-     "name": "test_pad_buttons_and_hat_fire_their_factory_targets",
+     "name": "test_scale_multiplies_offsets_and_clamps_unless_told_not_to",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "button and hat presses through Router.pad step and toggle the factory targets",
+     "asserts": "scale multiplies, offsets and clamps to 0..1 unless clamp is off",
      "outcomes": [
       {
-       "id": "routing.22",
-       "outcome": "A discrete row's act does its op on the base: step moves value detents, toggle flips a toggle or cycles an enum, fire fires, set lands by kind (a fader's norm, a toggle's state, an enum's choice); a disabled row, an unknown target, or a hold row does nothing.",
-       "severity": 2
-      },
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_routing.py::test_pad_adapter_routes_buttons_and_hat",
-       "file": "tests/test_routing.py",
+       "id": "tests/test_modifiers.py::test_scale_multiplies_offsets_and_clamps_unless_told_not_to",
+       "file": "tests/test_modifiers.py",
        "lines": [
-        472,
-        490
+        81,
+        85
        ]
       }
      ]
     },
     {
-     "name": "test_a_momentary_row_holds_until_its_release",
+     "name": "test_smooth_follows_with_attack_and_release_or_springs",
      "how": "merge",
      "tier": "fast",
-     "asserts": "parametrized over a toggle, deck.chase and both Joy-Con shoulders: a momentary row holds across frames and lets go on release",
+     "asserts": "smooth rises at the attack constant and falls at the release one, a zero attack arrives at once, and with spring on it overshoots and settles on the reading",
      "outcomes": [
       {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_joycon_v0.py::test_a_layout_rows_momentary_press_holds_until_the_release",
-       "file": "tests/test_joycon_v0.py",
+       "id": "tests/test_modifiers.py::test_smooth_follows_with_its_attack_and_release",
+       "file": "tests/test_modifiers.py",
        "lines": [
-        224,
-        243
+        88,
+        101
        ]
       },
       {
-       "id": "tests/test_pad_learn.py::test_momentary_holds_a_toggle_while_the_button_is_down",
-       "file": "tests/test_pad_learn.py",
+       "id": "tests/test_modifiers.py::test_smooth_with_spring_on_overshoots_and_settles",
+       "file": "tests/test_modifiers.py",
        "lines": [
-        185,
-        198
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_back_held_chases_and_the_release_lets_go",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        707,
-        717
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_the_chase_is_the_real_param_held_across_frames_and_let_go_when_the_pad_goes",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        523,
-        541
+        104,
+        108
        ]
       }
      ]
     },
     {
-     "name": "test_a_lost_or_sleeping_pad_lets_go_only_of_what_it_held",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a pad lost or asleep with a button down lets go of its own presses and returns their params to the base, leaves a toggle set elsewhere alone, and keeps its rows in the file",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      },
-      {
-       "id": "routing.4",
-       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_base_chase.py::test_a_pad_button_learned_on_it_is_held_and_a_lost_pad_lets_go",
-       "file": "tests/test_base_chase.py",
-       "lines": [
-        803,
-        833
-       ]
-      },
-      {
-       "id": "tests/test_base_chase.py::test_a_lost_pad_leaves_a_toggle_it_did_not_hold",
-       "file": "tests/test_base_chase.py",
-       "lines": [
-        922,
-        927
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_a_sleeping_pad_lets_go_of_back",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        720,
-        727
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_pad_gone_lets_go_and_the_camera_returns_when_it_comes_back",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        474,
-        487
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_two_presses_on_one_param_hold_it_until_the_last_lets_go",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "two buttons, a desk and a pad button, or a layout and a table row on one momentary param hold it until the last releases, and a lost desk lets go only of its own press",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_base_chase.py::test_a_desk_button_and_a_pad_button_hold_it_together",
-       "file": "tests/test_base_chase.py",
-       "lines": [
-        836,
-        860
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_two_buttons_on_the_chase_hold_it_until_the_last_lets_go",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        773,
-        785
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_a_hidden_table_row_on_the_same_param_lets_nothing_go",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        246,
-        257
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_skipped_button_lets_go_and_the_others_stay_held",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "Router.pad(skip=) holds a skipped button's row off, layout rows too, and lets go of its press while another button's chase stays held",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_skip_holds_a_layout_row_off_too",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        174,
-        181
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_the_totem_skipping_a_learned_row_leaves_backs_press_alone",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        752,
-        770
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_removing_a_row_under_a_held_button_lets_go",
+     "name": "test_combine_adds_multiplies_takes_min_max_and_crossfades",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "removing the row under a held button lets go of its chase",
+     "asserts": "combine adds, multiplies, takes min and max and crossfades by balance",
      "outcomes": [
       {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_pad_learn.py::test_a_row_removed_under_a_held_button_lets_go",
-       "file": "tests/test_pad_learn.py",
+       "id": "tests/test_modifiers.py::test_combine_mul_and_cross",
+       "file": "tests/test_modifiers.py",
        "lines": [
-        788,
-        796
+        111,
+        121
        ]
       }
      ]
     },
     {
-     "name": "test_a_hold_row_fires_once_after_hold_s_on_each_pads_own_timer",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a hold row fires once after HOLD_S, a tap fires nothing, and each pad's hold runs on its own timer that another pad's press does not reset",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pad_learn.py::test_hold_fires_once_after_hold_s",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        201,
-        222
-       ]
-      },
-      {
-       "id": "tests/test_routing.py::test_each_pad_times_its_own_holds",
-       "file": "tests/test_routing.py",
-       "lines": [
-        1876,
-        1903
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_edges_layout_saves_on_a_long_hold_only_for_its_own_pad",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "with the table row removed, the Edge's layout alone saves once on a long hold and a brush saves nothing; no other model gets it; a pad@edge row survives write and load and fires only for that pad, primary or second",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_hold_to_save_is_in_the_edges_layout_once_and_only_when_held",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        280,
-        286
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_an_edge_on_any_table_saves_and_no_other_pad_gets_it_from_the_layout",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        289,
-        295
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        417,
-        442
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_joycons_sl_and_sr_step_the_shape_in_both_modes",
+     "name": "test_threshold_fires_once_on_the_rising_edge_and_holds",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "parametrized over both Joy-Con models with the totem on and off: SL and SR step view.shape",
+     "asserts": "threshold fires on the rising edge, holds, and fires again only after falling under off",
      "outcomes": [
       {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_joycon_v0.py::test_sl_and_sr_step_the_shape_in_both_modes",
-       "file": "tests/test_joycon_v0.py",
+       "id": "tests/test_modifiers.py::test_threshold_fires_once_on_the_rising_edge_and_holds",
+       "file": "tests/test_modifiers.py",
        "lines": [
-        162,
-        171
+        124,
+        133
        ]
       }
      ]
     },
     {
-     "name": "test_a_second_pads_layout_is_under_its_own_role",
+     "name": "test_delay_outputs_last_frames_input",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a second pad's layout rows carry its role and hold the chase under that role",
+     "asserts": "a delay outputs the previous frame's input",
      "outcomes": [
       {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      },
+      {
+       "id": "routing.9",
+       "outcome": "A delay modifier that closes a loop runs first and emits its input's lane as it stood last frame, so the loop is exactly one frame late (its rest on the very first frame); a delay on no loop runs after its input and holds it for the next frame.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_joycon_v0.py::test_a_second_pads_layout_is_under_its_own_role",
-       "file": "tests/test_joycon_v0.py",
+       "id": "tests/test_modifiers.py::test_delay_is_one_frame_late",
+       "file": "tests/test_modifiers.py",
        "lines": [
-        544,
-        554
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_press_given_to_a_learn_fires_and_releases_nothing",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a press that completes a learn fires neither the row it replaced nor a pair step row, and its release lets go of no chase held elsewhere",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pad_learn.py::test_the_learning_press_does_not_fire_the_old_row",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        123,
-        131
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_a_release_this_pad_did_not_press_touches_nothing",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        799,
-        809
-       ]
-      },
-      {
-       "id": "tests/test_paired_axes.py::test_a_learn_press_lets_a_step_row_be",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        284,
-        294
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_two_pads_feed_and_fire_only_their_own_rows",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a second pad feeds axis@p2 and fires only its rows, axis and axis@p2 routes each drive only their own param and are claimed per role, and an unplugged pad's lanes go dark",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      },
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      },
-      {
-       "id": "routing.4",
-       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_routing.py::test_the_router_keeps_two_pads_apart",
-       "file": "tests/test_routing.py",
-       "lines": [
-        1839,
-        1873
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_two_pads_drive_their_own_routes",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        494,
-        516
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_a_routed_axis_drives_its_param_and_is_claimed",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        167,
-        182
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_press_ends_on_the_deck_it_began_on",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a pointer move, a duty change, an undone move and an OSC hit: a held press lets go on the deck it began on, and the new deck fires nothing until a fresh press",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      },
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_meta_controller.py::test_a_pad_moved_mid_press_lets_go_on_the_deck_it_left_and_not_on_the_new",
-       "file": "tests/test_meta_controller.py",
-       "lines": [
-        393,
-        417
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_duty_change_mid_press_lets_go_on_the_deck_left",
-       "file": "tests/test_players.py",
-       "lines": [
-        610,
-        631
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_an_osc_press_ends_on_the_deck_it_was_made_on",
-       "file": "tests/test_players.py",
-       "lines": [
-        634,
-        649
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_chase_held_when_the_player_moves_ends_on_the_deck_it_held",
-       "file": "tests/test_players.py",
-       "lines": [
-        692,
-        704
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_an_undo_mid_press_lets_go_on_the_deck_left",
-       "file": "tests/test_players.py",
-       "lines": [
-        1319,
-        1336
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_chase_follows_the_players_deck",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a chase row on player 2 chases deck 2 only, keeps the look and makes one undo step there",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      },
-      {
-       "id": "routing.35",
-       "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_chase_follows_the_player_s_deck",
-       "file": "tests/test_players.py",
-       "lines": [
-        666,
-        689
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_pad_pairs.py",
-   "topic": "pair addresses: two buttons read as one lane",
-   "tests": [
-    {
-     "name": "test_a_pair_lane_reads_its_poles_and_rests_at_half",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a pair lane reads 1.0 on one pole and 0.0 on the other, and rests at 0.5 on release, with both held, or with a pole the totem skips",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_paired_axes.py::test_each_pole_moves_the_lane_and_a_release_rests_it",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        87,
-        104
-       ]
-      },
-      {
-       "id": "tests/test_paired_axes.py::test_both_poles_held_is_the_rest",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        107,
-        112
-       ]
-      },
-      {
-       "id": "tests/test_paired_axes.py::test_a_pole_the_totem_holds_reads_as_not_pressed",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        177,
-        181
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_lost_or_closed_pad_unfeeds_its_pairs_and_the_route_lets_go",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "after the pad is lost or its device closed while held, only that role's pair lane is unfed and the pushed param returns to its base",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      },
-      {
-       "id": "routing.4",
-       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_paired_axes.py::test_a_pad_lost_while_held_lets_the_route_go",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        115,
+        136,
         137
        ]
-      },
-      {
-       "id": "tests/test_paired_axes.py::test_a_device_closed_while_held_lets_the_route_go",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        140,
-        151
-       ]
       }
      ]
     },
     {
-     "name": "test_a_step_row_on_a_pair_acts_as_the_two_rows_it_stands_for",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a pair step row gives the same position sequence as two step rows, and both poles held cancel",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_paired_axes.py::test_a_step_row_on_a_pair_acts_as_the_two_rows_it_stands_for",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        257,
-        281
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_other_button_ops_on_a_pair_are_refused",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "adding a toggle on a pair address raises ValueError",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_paired_axes.py::test_other_button_ops_on_a_pair_are_refused",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        297,
-        299
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_second_pads_pair_is_its_own",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "pair@p2 reads only the second pad and its step row fires from player 2's pad and never player 1's",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      },
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      },
-      {
-       "id": "routing.34",
-       "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_paired_axes.py::test_a_second_pad_is_apart_from_the_first",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        154,
-        174
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_pair_step_on_at_p2_fires_from_player_2_s_pad_only",
-       "file": "tests/test_players.py",
-       "lines": [
-        228,
-        240
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_d_pad_and_the_cluster_are_two_namespaces",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "pair_poles gives hat sources for the D-pad pair and pad sources for the cluster pair",
-     "outcomes": [
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_format_lane.py::test_the_d_pad_and_the_cluster_are_two_namespaces",
-       "file": "tests/test_format_lane.py",
-       "lines": [
-        279,
-        284
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_pair_resolves_only_from_two_real_buttons",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a row naming pair:S/hat.N makes that lane live on both poles, pairs naming the same, one, an unknown or a non-button control resolve to no lane, and resolving one before the first frame leaves the natural pairs working",
-     "outcomes": [
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      },
-      {
-       "id": "routing.4",
-       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
-       "severity": 2
-      },
-      {
-       "id": "routing.23",
-       "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_paired_axes.py::test_a_pair_no_model_has_is_declared_by_its_row",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        186,
-        197
-       ]
-      },
-      {
-       "id": "tests/test_paired_axes.py::test_a_pair_that_names_no_two_controls_is_dormant",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        209,
-        211
-       ]
-      },
-      {
-       "id": "tests/test_paired_axes.py::test_a_row_naming_a_pair_before_the_first_frame_keeps_the_natural_ones",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        200,
-        206
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_pad_publishes_only_the_pairs_it_has",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an x360 publishes no edge-only pairs and a later Edge adds them with its own words",
-     "outcomes": [
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_paired_axes.py::test_a_pad_publishes_only_the_pairs_it_has",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        618,
-        624
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_with_no_window_system_a_pair_is_dormant_and_retried",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with gamepad unimportable a pair resolves to no lane and is resolved again later",
-     "outcomes": [
-      {
-       "id": "routing.39",
-       "outcome": "routing imports nothing above it (no ui, app, hands, midi, bridge, learn, dream, hotreload, library) and importing it pulls in no device adapter or panel module; routing_sources sits below it, imports no routing, params or devices, writes no param, and alone imports glfw and gamepad, lazily, to resolve key and pad names.",
-       "severity": 1
-      },
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_paired_axes.py::test_no_window_system_leaves_a_pair_dormant",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        685,
-        694
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_midi_desk.py",
-   "topic": "the MIDI desk: dispatch by device and layer, set_desk, and the lights",
-   "tests": [
-    {
-     "name": "test_a_midi_message_goes_to_its_own_devices_rows_only",
+     "name": "test_smoothed_energy_times_a_band_drives_a_route_and_lets_go",
      "how": "rewrite",
      "tier": "fast",
-     "asserts": "unqualified rows belong to the first MIDI role and qualified rows only to theirs, so two desks' same numbers are two controls; no describe() string",
+     "asserts": "a smooth into a combine-mul with a band, built inline, gives the expected arithmetic on the route; the lane goes NaN when the hand leaves and removing a modifier leaves its route dormant; no ui_routing helpers or fixture file",
      "outcomes": [
       {
-       "id": "routing.24",
-       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
-       "severity": 2
-      },
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_device_inputs.py::test_an_unqualified_row_is_the_first_midi_roles",
-       "file": "tests/test_device_inputs.py",
-       "lines": [
-        232,
-        250
-       ]
-      },
-      {
-       "id": "tests/test_device_inputs.py::test_a_qualified_source_is_its_roles_and_adds_no_colon",
-       "file": "tests/test_device_inputs.py",
-       "lines": [
-        205,
-        229
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_the_first_apc_desk_reserves_its_controls",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "CC 14/15 are invariant only on the first apc40 desk and another desk's are its own",
-     "outcomes": [
-      {
-       "id": "routing.24",
-       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_on_off_air.py::test_only_the_first_desk_of_the_apc_profile_is_reserved",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        230,
-        239
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_layered_row_on_a_reserved_control_never_acts",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "dispatch and active ignore a global-layer row on a reserved control while a generic profile still dispatches it",
-     "outcomes": [
-      {
-       "id": "routing.24",
-       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_on_off_air.py::test_a_layered_row_on_a_reserved_control_never_acts_its_row_disabled",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        465,
-        477
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_qualified_midi_row_wants_its_own_role",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "wants names the qualified desk's own role as missing while an unqualified row wants the primary",
-     "outcomes": [
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      },
-      {
-       "id": "routing.24",
-       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_device_wants.py::test_a_qualified_midi_row_wants_its_role_not_the_primary",
-       "file": "tests/test_device_wants.py",
-       "lines": [
-        116,
-        123
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_set_desk_drops_rows_on_invariant_controls_with_a_note",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "set_desk drops rows on invariant controls and non-desk sources with notes, forces the layer and leaves the factory row",
-     "outcomes": [
-      {
-       "id": "routing.25",
-       "outcome": "set_desk replaces every patch-layer row with the loaded patch's, dropping with a note each row that is not a MIDI control, would latch SAVE, sits on an invariant control (a retired factory row there quietly) or targets a meta param; a load drops the desk to the patch layer and clears the faders' catch, an undo's restore (load=False) only redraws. bind replaces every row of its own layer on the same physical control (an any-channel row included) and the param's previous control of the same role on that desk, and never takes a row of another layer.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_desk.py::test_a_desk_row_on_an_invariant_control_is_dropped_with_a_note",
-       "file": "tests/test_desk.py",
-       "lines": [
-        290,
-        303
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_row_that_could_latch_the_held_only_param_is_refused",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "parametrized over key, note-toggle and set rows: latch_refusal, bind and a file load refuse a row that would latch the held-only param",
-     "outcomes": [
-      {
-       "id": "routing.25",
-       "outcome": "set_desk replaces every patch-layer row with the loaded patch's, dropping with a note each row that is not a MIDI control, would latch SAVE, sits on an invariant control (a retired factory row there quietly) or targets a meta param; a load drops the desk to the patch layer and clears the faders' catch, an undo's restore (load=False) only redraws. bind replaces every row of its own layer on the same physical control (an any-channel row included) and the param's previous control of the same role on that desk, and never takes a row of another layer.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_base_chase.py::test_a_row_that_could_latch_it_is_refused",
-       "file": "tests/test_base_chase.py",
-       "lines": [
-        930,
-        939
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_note_rows_light_is_one_rule_for_the_device_and_the_screen",
-     "how": "new",
-     "tier": "fast",
-     "asserts": "parametrized over a toggle on, an enum's chosen value, a continuous set row at its norm, a trigger echo, a filled unloaded bank pad and an off row: the device and the on-screen desk give the same 2, 1 or 0",
-     "outcomes": [
-      {
-       "id": "routing.27",
-       "outcome": "A note row's light is one rule for the device and the on-screen desk: 2 lit (a toggle on, the enum's chosen value, a continuous set row at its norm, a trigger's echo or own light), 1 for a bank pad whose slot is filled and not loaded, 0 off.",
-       "severity": 2
-      }
-     ],
-     "sources": []
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_sinks.py",
-   "topic": "sink rows: what goes out to the bridge each frame",
-   "tests": [
-    {
-     "name": "test_a_sink_row_is_a_meta_row_that_round_trips",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a sink row is a meta row and never a performer, writes and reloads equal, and a bad row is refused; no router.describe strings",
-     "outcomes": [
-      {
-       "id": "routing.28",
-       "outcome": "A sink row's reading, after reg.apply, is the param's effective norm (0 for a trigger or a missing id), or an analyzer lane / CEIL (0 with no analyzer); lane:* fills every lane from its channel on and falls to 0 once when the analyzer stops; an explicit row wins a channel a star also fills; a sink row with a bad source or port is refused in words and is never a performer.",
-       "severity": 2
-      },
-      {
-       "id": "routing.17",
-       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sinks.py::test_a_sink_row_is_a_meta_row_never_a_performer_and_round_trips",
-       "file": "tests/test_sinks.py",
-       "lines": [
-        82,
-        115
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_sink_row_on_an_owned_param_asks_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a sink row on a hand-owned param raises nothing and leaves the owner",
-     "outcomes": [
-      {
-       "id": "routing.28",
-       "outcome": "A sink row's reading, after reg.apply, is the param's effective norm (0 for a trigger or a missing id), or an analyzer lane / CEIL (0 with no analyzer); lane:* fills every lane from its channel on and falls to 0 once when the analyzer stops; an explicit row wins a channel a star also fills; a sink row with a bad source or port is refused in words and is never a performer.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sinks.py::test_a_sink_row_on_an_owned_param_asks_nothing",
-       "file": "tests/test_sinks.py",
-       "lines": [
-        118,
-        126
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_sink_reads_the_effective_norm_or_the_lane_after_apply",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "sink_values gives a param's effective norm after reg.apply (landed early in the pass or by apply), a lane as lane / CEIL, 0 without an analyzer, and an explicit row beats lane:* on its channel",
-     "outcomes": [
-      {
-       "id": "routing.28",
-       "outcome": "A sink row's reading, after reg.apply, is the param's effective norm (0 for a trigger or a missing id), or an analyzer lane / CEIL (0 with no analyzer); lane:* fills every lane from its channel on and falls to 0 once when the analyzer stops; an explicit row wins a channel a star also fills; a sink row with a bad source or port is refused in words and is never a performer.",
-       "severity": 2
-      },
-      {
-       "id": "routing.7",
-       "outcome": "The modulation pass runs the table as a graph in dependency order, so everything a performer moves lands the same frame: an LFO owning another LFO's depth, a macro behind a depth subscriber scaling a push, a modulated scale, a modifier reading a lane or its own params, and an envelope's fire and gate all land before their reader. Only params a later node reads are landed inside the pass (under the frame's mark, never twice); every other param lands in reg.apply in registry order.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_sinks.py::test_sink_values_read_effective_values_and_an_explicit_row_wins_its_channel",
-       "file": "tests/test_sinks.py",
-       "lines": [
-        137,
-        152
-       ]
-      },
-      {
-       "id": "tests/test_routing.py::test_sinks_still_send_after_apply",
-       "file": "tests/test_routing.py",
-       "lines": [
-        1972,
-        1998
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/routing/test_sources.py",
-   "topic": "the shared sources: the address grammar, resolution, and each deck's own layer and clock",
-   "tests": [
-    {
-     "name": "test_the_source_grammar_parses_channels_numbers_and_performers",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "matches(), channel and number parsing and is_performer give the expected results for each source form; no describe() string",
-     "outcomes": [
-      {
-       "id": "routing.14",
-       "outcome": "A param has at most one performer: add, bind and enable raise Owned when another enabled performer holds the target (a row that fails to wake stays off); replace_owner is the one door onto a taken target and removes whoever performs it at commit time, retargeting and waking an existing row; disabled rows own nothing, and gates do not exempt a row.",
-       "severity": 2
-      },
-      {
-       "id": "routing.24",
-       "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
-       "severity": 2
-      },
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_routing.py::test_source_grammar",
-       "file": "tests/test_routing.py",
-       "lines": [
-        129,
-        156
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_source_qualified_with_the_primarys_own_role_reads_the_bare_lanes",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "pad@pad and axis@pad rows fire and read only for the primary pad, and axis@pad:RT reads the bare lanes only on the router whose table's primary is that pad, re-resolving when it changes",
-     "outcomes": [
-      {
-       "id": "routing.29",
-       "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_routing.py::test_a_row_qualified_with_the_primary_pads_own_role_is_its",
-       "file": "tests/test_routing.py",
-       "lines": [
-        1906,
-        1929
-       ]
-      },
-      {
-       "id": "tests/test_routing_sources.py::test_each_router_resolves_an_address_against_its_own_tables_primaries",
-       "file": "tests/test_routing_sources.py",
-       "lines": [
-        27,
-        39
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_two_decks_read_one_shared_lane_and_keep_their_own_rows",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "two routers over one Sources read one lane and a press acts only on the table whose router got the pad",
-     "outcomes": [
-      {
-       "id": "routing.30",
-       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_paired_axes.py::test_two_decks_read_one_lane_and_keep_their_rows",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        574,
-        595
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_layered_view_hides_shared_schemes_on_read_and_writes_through",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a Layered view hides shared schemes on read, writes, pops and setdefaults through to the shared store, and keeps its own lanes its own",
-     "outcomes": [
-      {
-       "id": "routing.30",
-       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_players.py::test_a_view_hides_a_read_and_not_a_write",
-       "file": "tests/test_players.py",
-       "lines": [
-        522,
-        530
-       ]
-      },
-      {
-       "id": "tests/test_players.py::test_a_view_pops_and_defaults_as_it_writes",
-       "file": "tests/test_players.py",
-       "lines": [
-        533,
-        545
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_decks_modifier_lanes_are_its_own",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "mod lanes live on each router's own layer, never on the shared sources, and vanish with the modifier",
-     "outcomes": [
-      {
-       "id": "routing.30",
-       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
        "severity": 2
       },
       {
@@ -1427,34 +176,257 @@
      ],
      "sources": [
       {
-       "id": "tests/test_routing_sources.py::test_a_routers_modifiers_stay_off_the_sources",
-       "file": "tests/test_routing_sources.py",
+       "id": "tests/test_modifiers.py::test_the_routing_page_builds_the_smoothed_energy_times_band_patch",
+       "file": "tests/test_modifiers.py",
        "lines": [
-        57,
-        77
+        381,
+        437
        ]
       }
      ]
     },
     {
-     "name": "test_one_clock_for_every_router_over_the_sources",
-     "how": "as-is",
+     "name": "test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_drops",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "the first bank's clock is shared by every router, the same clock again is fine and a different one is refused",
+     "asserts": "a modifier publishes mod:<n>, a route follows it, a missing or never-fed input makes the lane NaN so the route lets go without a note, and the scheme goes with the modifier",
      "outcomes": [
       {
-       "id": "routing.30",
-       "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_routing_sources.py::test_one_clock_for_every_router_over_the_sources",
-       "file": "tests/test_routing_sources.py",
+       "id": "tests/test_modifiers.py::test_a_modifier_publishes_a_lane_a_route_can_source",
+       "file": "tests/test_modifiers.py",
        "lines": [
-        128,
-        140
+        198,
+        219
+       ]
+      },
+      {
+       "id": "tests/test_modifiers.py::test_a_modifier_whose_input_the_meta_lacks_is_dormant",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        317,
+        329
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_non_finite_output_reads_nan_and_the_next_reading_starts_afresh",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "after a non-finite output the lane reads NaN and the next finite reading comes out as it is, proven only through the lane readings and not router._mod_states",
+     "outcomes": [
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_a_non_finite_output_drops_the_memory_and_the_next_reading_starts_afresh",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        487,
+        501
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_learn_takes_a_mod_lane_as_a_continuous_source",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a learn for a continuous param takes a mod lane and a desk learn does not",
+     "outcomes": [
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_learn_takes_a_mod_lane_as_a_continuous_source",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        362,
+        370
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_modifier_entry_round_trips_and_refuses_a_bad_enum",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a modifier entry loads, saves and reloads to the same JSON, and a bad enum is refused",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_the_entry_round_trips_and_names_its_enums_and_toggles",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        140,
+        150
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_modifier_params_are_patch_params_declared_and_removed_with_them",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "mod.<n>.<p> params are declared and removed with their modifiers, are patch params, and the next id is one past the highest",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      },
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_the_mod_group_is_patch_and_its_params_come_and_go",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        179,
+        195
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_modifiers_live_in_the_patch_and_never_in_bindings_json",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "modifiers load from, save to and dirty the loaded patch, are replaced on the next load, and never appear in bindings.json",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      },
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_modifiers_live_in_the_loadable_and_never_in_bindings_json",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        272,
+        304
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_route_on_a_modifier_param_moves_it_while_the_doc_keeps_the_base",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a route drives a modifier's param and modifiers_doc still writes the param's base, not the ride",
+     "outcomes": [
+      {
+       "id": "routing.7",
+       "outcome": "The modulation pass runs the table as a graph in dependency order, so everything a performer moves lands the same frame: an LFO owning another LFO's depth, a macro behind a depth subscriber scaling a push, a modulated scale, a modifier reading a lane or its own params, and an envelope's fire and gate all land before their reader. Only params a later node reads are landed inside the pass (under the frame's mark, never twice); every other param lands in reg.apply in registry order.",
+       "severity": 2
+      },
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_a_modifiers_param_is_modulatable_by_a_route",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        251,
+        261
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bad_entry_or_a_route_onto_a_missing_modifier_is_dropped_with_a_note",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an unreadable entry, a non-object and a route on a modifier id the patch lacks are each dropped with a note naming them, the good modifiers load and the file is left alone",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_a_bad_modifier_entry_is_a_note_and_the_rest_load",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        332,
+        342
+       ]
+      },
+      {
+       "id": "tests/test_modifiers.py::test_a_route_onto_a_missing_modifier_is_dropped_with_a_note",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        307,
+        314
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_adding_editing_or_repicking_a_modifier_is_one_undo_step",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "adding, editing and picking a new input are one undo step each; undo restores the knob, the removal and the old input with its params, and redo puts them back",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_adding_and_editing_a_modifier_are_undo_steps",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        347,
+        359
+       ]
+      },
+      {
+       "id": "tests/test_modifiers.py::test_picking_an_input_replaces_the_modifier_whole_as_one_undo_step",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        504,
+        522
        ]
       }
      ]
@@ -1462,392 +434,259 @@
    ]
   },
   {
-   "path": "tests/routing/test_motion.py",
-   "topic": "the motion kernels and a row's feel",
+   "path": "tests/routing/test_one_performer.py",
+   "topic": "the referee: one performer per param, at the door and on every load",
    "tests": [
     {
-     "name": "test_pole_and_follow_are_the_analyzers_arithmetic_to_the_bit",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "pole equals the analyzer's exponential-pole line exactly with tau 0 jumping, and follow attacks away from rest and releases toward it to the bit, about rest 0 and rest 0.5",
-     "outcomes": [
-      {
-       "id": "routing.31",
-       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_motion.py::test_pole_is_the_analyzers_line_to_the_bit",
-       "file": "tests/test_motion.py",
-       "lines": [
-        53,
-        56
-       ]
-      },
-      {
-       "id": "tests/test_motion.py::test_follow_at_rest_zero_is_attack_up_decay_down",
-       "file": "tests/test_motion.py",
-       "lines": [
-        59,
-        61
-       ]
-      },
-      {
-       "id": "tests/test_motion.py::test_follow_about_a_centred_rest_is_fast_out_slow_home_both_ways",
-       "file": "tests/test_motion.py",
-       "lines": [
-        64,
-        68
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_spring_is_exact_stable_and_seamless_at_critical",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over dampings 0.2, 1 and 2.5: 240 Hz and 30 Hz agree and one huge step stays stable; underdamped rings past 1.3, critical and over never exceed 1, and 1 +/- 1e-5 gives the same step",
-     "outcomes": [
-      {
-       "id": "routing.31",
-       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_motion.py::test_spring_is_exact_so_the_frame_rate_does_not_matter",
-       "file": "tests/test_motion.py",
-       "lines": [
-        79,
-        85
-       ]
-      },
-      {
-       "id": "tests/test_motion.py::test_spring_rings_below_critical_and_never_overshoots_at_or_above",
-       "file": "tests/test_motion.py",
-       "lines": [
-        88,
-        93
-       ]
-      },
-      {
-       "id": "tests/test_motion.py::test_spring_near_critical_is_continuous",
-       "file": "tests/test_motion.py",
-       "lines": [
-        96,
-        100
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_follower_lands_once_settled",
+     "name": "test_a_target_has_one_performer",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a Follower reaches exactly the target with zero velocity, so it stops writing",
+     "asserts": "add and bind raise Owned naming owner and asker on a taken target, and a free target takes the row",
      "outcomes": [
       {
-       "id": "routing.31",
-       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "id": "routing.14",
+       "outcome": "A param has at most one performer: add, bind and enable raise Owned when another enabled performer holds the target (a row that fails to wake stays off); replace_owner is the one door onto a taken target and removes whoever performs it at commit time, retargeting and waking an existing row; disabled rows own nothing, and gates do not exempt a row.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_motion.py::test_a_follower_lands_once_settled",
-       "file": "tests/test_motion.py",
+       "id": "tests/test_routing.py::test_a_target_has_one_performer",
+       "file": "tests/test_routing.py",
        "lines": [
-        103,
-        107
+        754,
+        775
        ]
       }
      ]
     },
     {
-     "name": "test_a_response_is_the_kernel_stepped_once_over_the_whole_time",
+     "name": "test_disabled_rows_own_nothing_and_waking_onto_a_taken_target_stays_off",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "response matches the closed form and a Follower stepped frame by frame",
+     "asserts": "a disabled row owns nothing, and enabling it onto an owned target raises Owned and leaves it off",
      "outcomes": [
       {
-       "id": "routing.31",
-       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "id": "routing.14",
+       "outcome": "A param has at most one performer: add, bind and enable raise Owned when another enabled performer holds the target (a row that fails to wake stays off); replace_owner is the one door onto a taken target and removes whoever performs it at commit time, retargeting and waking an existing row; disabled rows own nothing, and gates do not exempt a row.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_motion.py::test_a_response_is_the_kernel_stepped_once_over_the_whole_time",
-       "file": "tests/test_motion.py",
+       "id": "tests/test_routing.py::test_disabling_releases_and_enabling_asks_again",
+       "file": "tests/test_routing.py",
        "lines": [
-        121,
-        132
+        778,
+        793
        ]
       }
      ]
     },
     {
-     "name": "test_settle_is_when_a_jump_stays_within_the_band",
+     "name": "test_replace_owner_is_the_one_door_onto_a_taken_target",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "settle time keeps the response within BAND from then on, is infinite undamped and zero for off",
+     "asserts": "replace_owner removes whoever owns the target at commit time and retargets and wakes rows in place",
      "outcomes": [
       {
-       "id": "routing.31",
-       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "id": "routing.14",
+       "outcome": "A param has at most one performer: add, bind and enable raise Owned when another enabled performer holds the target (a row that fails to wake stays off); replace_owner is the one door onto a taken target and removes whoever performs it at commit time, retargeting and waking an existing row; disabled rows own nothing, and gates do not exempt a row.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_motion.py::test_settle_is_when_a_jump_stays_within_the_band",
-       "file": "tests/test_motion.py",
+       "id": "tests/test_routing.py::test_replace_owner_is_the_one_door_onto_a_taken_target",
+       "file": "tests/test_routing.py",
        "lines": [
-        135,
-        147
+        815,
+        848
        ]
       }
      ]
     },
     {
-     "name": "test_duration_and_bounce_are_exactly_a_frequency_and_a_damping_ratio",
+     "name": "test_a_load_keeps_the_first_performer_and_lists_the_rest_as_dropped",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "duration and bounce map exactly to hz and damping and back",
+     "asserts": "a load with two performers on one target keeps the first in table order, lists the second in dropped with a reason, and an edit clears the list",
      "outcomes": [
       {
-       "id": "routing.31",
-       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+       "id": "routing.15",
+       "outcome": "Every load runs the referee: first performer per target wins in table order, the rest go to dropped with a reason; a loadable patch's row on a meta param is dropped first and owns nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_motion.py::test_duration_and_bounce_are_exactly_a_frequency_and_a_damping_ratio",
-       "file": "tests/test_motion.py",
+       "id": "tests/test_routing.py::test_a_loadable_load_lists_what_it_dropped",
+       "file": "tests/test_routing.py",
        "lines": [
-        152,
-        166
+        851,
+        867
        ]
       }
      ]
     },
     {
-     "name": "test_a_row_without_motion_pushes_at_once",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a push row with no feel adds depth x (u - rest) on the first frame",
-     "outcomes": [
-      {
-       "id": "routing.1",
-       "outcome": "A push row adds depth x (u - rest) to its target's base every frame its source is live, centred on the row's own rest or else the rest the source publishes this frame (hand axis rest, LFO 0.5, analyzer and modifiers 0), so an idle source moves nothing; the analyzer's lanes are read as lane / CEIL.",
-       "severity": 2
-      },
-      {
-       "id": "routing.32",
-       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_motion.py::test_a_row_without_motion_is_as_before",
-       "file": "tests/test_motion.py",
-       "lines": [
-        256,
-        260
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_follow_or_spring_row_glides_and_settles",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a follow row attacks from rest, arrives, releases slowly and lands exactly home; a spring row overshoots and settles on its target",
-     "outcomes": [
-      {
-       "id": "routing.32",
-       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
-       "severity": 2
-      },
-      {
-       "id": "routing.31",
-       "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_motion.py::test_a_follow_row_glides_out_and_home_at_its_own_times",
-       "file": "tests/test_motion.py",
-       "lines": [
-        263,
-        276
-       ]
-      },
-      {
-       "id": "tests/test_motion.py::test_a_spring_row_overshoots_and_settles",
-       "file": "tests/test_motion.py",
-       "lines": [
-        279,
-        287
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_position_row_glides_in_from_the_base",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a position row's follower starts at the base and glides toward the source",
-     "outcomes": [
-      {
-       "id": "routing.2",
-       "outcome": "A position row makes the source the param's fader across its whole throw (clamp(depth x u) along the param's taper, no detents); when the source stops being live the base returns that same frame. A text param is never positioned.",
-       "severity": 2
-      },
-      {
-       "id": "routing.32",
-       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_motion.py::test_a_position_row_glides_in_from_the_base",
-       "file": "tests/test_motion.py",
-       "lines": [
-        323,
-        329
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_row_that_stops_acting_glides_in_again_from_its_rest",
+     "name": "test_a_file_load_keeps_pole_rows_and_a_pair_route_both_acting",
      "how": "rewrite",
      "tier": "fast",
-     "asserts": "after a dropout the row's next acting frame glides in again from where it moves nothing; no assert on router._movers",
+     "asserts": "after a load and a patch route on a mapped pole, running the router shows both the pole rows and the pair route acting; no always-true pair_ask check",
      "outcomes": [
       {
-       "id": "routing.32",
-       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+       "id": "routing.15",
+       "outcome": "Every load runs the referee: first performer per target wins in table order, the rest go to dropped with a reason; a loadable patch's row on a meta param is dropped first and owns nothing.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_motion.py::test_a_row_that_stops_acting_starts_afresh_from_rest",
-       "file": "tests/test_motion.py",
+       "id": "tests/test_pair_consent.py::test_a_file_load_does_not_ask_and_both_act",
+       "file": "tests/test_pair_consent.py",
        "lines": [
-        290,
-        299
+        325,
+        335
        ]
       }
      ]
-    },
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_meta_boundary.py",
+   "topic": "the wall between a loadable patch and the meta controller's params",
+   "tests": [
     {
-     "name": "test_an_axis_row_takes_its_tables_pad_feel_unless_it_has_its_own",
+     "name": "test_no_patch_row_reaches_a_meta_param_by_any_door",
      "how": "merge",
      "tier": "fast",
-     "asserts": "axis rows take their own table's pad feel, other sources take none, an own motion of OFF overrides, and followers are per router",
+     "asserts": "parametrized over meta params (master.gain, preset.* list and save verbs, edit.undo, app.restart, seq.page, the per-deck groups) and every op: add, bind, move_route, replace_owner, set_desk and base_refusal refuse a patch row in words, hold rows too, and leave the row where it was",
      "outcomes": [
       {
-       "id": "routing.32",
-       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+       "id": "routing.16",
+       "outcome": "No row of a loadable patch may drive or set a meta controller param (shared meta, or per-deck preset.*, deck.chase, totem.*, poi.*): add, bind, replace_owner and set_desk refuse it in words and loads drop it with a note; a macro base subscriber on a meta, alias or non-persisted param and a depth subscriber on a route onto a meta param are dropped with a note; the meta controller's own rows (keys, pad buttons, invariant and global MIDI rows, sinks) are never refused by this rule.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_motion.py::test_an_axis_row_takes_the_pads_feel_unless_it_has_its_own",
-       "file": "tests/test_motion.py",
+       "id": "tests/test_layer_boundary.py::test_no_patch_row_reaches_one_by_any_door",
+       "file": "tests/test_layer_boundary.py",
        "lines": [
-        356,
-        364
+        177,
+        190
        ]
       },
       {
-       "id": "tests/test_routing_sources.py::test_each_router_reads_the_pad_feel_of_its_own_table",
-       "file": "tests/test_routing_sources.py",
+       "id": "tests/test_meta_rule.py::test_the_five_with_a_foreign_prefix_are_refused_at_the_doors",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        42,
-        54
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_pad_feel_follows_its_knobs",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the table's pad_feel follows the desk.pad knobs, release clamped and spring from duration and bounce; no group or persist flags or preset label",
-     "outcomes": [
-      {
-       "id": "routing.32",
-       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_motion.py::test_the_pad_feel_is_six_meta_params_over_the_table",
-       "file": "tests/test_motion.py",
-       "lines": [
-        334,
-        353
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_stick_let_go_glides_home_through_its_route",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "through Router.pad a released stick glides home under the pad feel instead of snapping, felt is None with the feel off and gives the first value with it on; no read of r._felt",
-     "outcomes": [
-      {
-       "id": "routing.32",
-       "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_motion.py::test_a_stick_let_go_glides_home_through_its_route",
-       "file": "tests/test_motion.py",
-       "lines": [
-        367,
-        382
+        82,
+        89
        ]
       },
       {
-       "id": "tests/test_motion.py::test_felt_is_none_while_the_feel_is_off_and_follows_when_on",
-       "file": "tests/test_motion.py",
+       "id": "tests/test_meta_rule.py::test_a_loadables_rows_are_refused_at_the_one_door",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        385,
-        394
+        105,
+        116
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_a_loadables_row_moved_or_woken_onto_a_meta_param_is_refused",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        142,
+        153
+       ]
+      },
+      {
+       "id": "tests/test_on_off_air.py::test_a_loadable_cannot_carry_a_row_on_a_library_verb_by_any_door",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        341,
+        356
+       ]
+      },
+      {
+       "id": "tests/test_on_off_air.py::test_a_loadable_cannot_carry_a_row_on_a_save_verb_by_any_door",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        365,
+        378
        ]
       }
      ]
     },
     {
-     "name": "test_copy_on_air_to_off_air_carries_what_the_rows_remember",
-     "how": "new",
+     "name": "test_the_meta_controllers_rows_on_meta_params_are_accepted",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "mid-glide, with a smooth modifier and a turn row live, copying deck 1 to deck 2 leaves both decks' next frame continuing from the same followers, modifier memory and last turn reading, with no restart",
+     "asserts": "meta controller rows on per-deck meta params are accepted by add, every factory row on a meta param passes as a meta row, and the factory patch layer holds none",
      "outcomes": [
       {
-       "id": "routing.33",
-       "outcome": "Copy on air to off air carries what the source deck's rows and modifiers remember (followers, the feel's followers, modifier memory and lanes, a turn row's last reading), so neither deck restarts its motion from the copy.",
+       "id": "routing.16",
+       "outcome": "No row of a loadable patch may drive or set a meta controller param (shared meta, or per-deck preset.*, deck.chase, totem.*, poi.*): add, bind, replace_owner and set_desk refuse it in words and loads drop it with a note; a macro base subscriber on a meta, alias or non-persisted param and a depth subscriber on a route onto a meta param are dropped with a note; the meta controller's own rows (keys, pad buttons, invariant and global MIDI rows, sinks) are never refused by this rule.",
+       "severity": 2
+      },
+      {
+       "id": "routing.38",
+       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
        "severity": 2
       }
      ],
-     "sources": []
+     "sources": [
+      {
+       "id": "tests/test_layer_boundary.py::test_the_meta_rows_road_stays_open",
+       "file": "tests/test_layer_boundary.py",
+       "lines": [
+        195,
+        209
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_every_factory_row_on_a_meta_param_is_the_meta_controllers",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        119,
+        127
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_macro_subscribers_on_a_meta_param_are_dropped_with_a_note",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a load and set_macros drop base subscribers on meta, alias and session params and depth subscribers on meta routes with notes, write none of them, and keep the patch subscriber",
+     "outcomes": [
+      {
+       "id": "routing.16",
+       "outcome": "No row of a loadable patch may drive or set a meta controller param (shared meta, or per-deck preset.*, deck.chase, totem.*, poi.*): add, bind, replace_owner and set_desk refuse it in words and loads drop it with a note; a macro base subscriber on a meta, alias or non-persisted param and a depth subscriber on a route onto a meta param are dropped with a note; the meta controller's own rows (keys, pad buttons, invariant and global MIDI rows, sinks) are never refused by this rule.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_macros.py::test_a_base_subscriber_on_a_meta_param_is_dropped_with_a_note",
+       "file": "tests/test_macros.py",
+       "lines": [
+        150,
+        184
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_macro_base_and_depth_subscribers_on_a_meta_param_are_dropped",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        596,
+        606
+       ]
+      }
+     ]
     }
    ]
   }

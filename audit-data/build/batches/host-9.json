@@ -1,0 +1,324 @@
+{
+ "batch": "host-9",
+ "area": "host",
+ "files": [
+  {
+   "path": "tests/host/test_graph_tap.py",
+   "topic": "panel:graph: the canvas replay and the grab",
+   "tests": [
+    {
+     "name": "test_only_the_page_windows_own_list_is_kept",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "only GRAPH's window list passes; side pane, popups, tooltips, foreground and background are dropped",
+     "outcomes": [
+      {
+       "id": "host.49",
+       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_only_the_page_windows_own_list_is_kept",
+       "file": "tests/test_replay.py",
+       "lines": [
+        29,
+        46
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_scissors_move_scale_and_clip_to_the_canvas",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "clip rects move to the canvas origin, scale with the tap and outside rects drop",
+     "outcomes": [
+      {
+       "id": "host.49",
+       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_scissor_moves_scales_and_clips_to_the_canvas",
+       "file": "tests/test_replay.py",
+       "lines": [
+        72,
+        85
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_spans_cut_the_pane_decorations_out_of_a_command",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "index spans cut the side pane's decorations in every before/around/inside case",
+     "outcomes": [
+      {
+       "id": "host.49",
+       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_spans_cut_the_pane_decorations_out_of_a_command",
+       "file": "tests/test_replay.py",
+       "lines": [
+        88,
+        100
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_projection_fills_the_tap_with_the_canvas",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the matrix maps canvas corners onto clip corners",
+     "outcomes": [
+      {
+       "id": "host.49",
+       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_the_projection_maps_the_canvas_rect_onto_clip_space",
+       "file": "tests/test_replay.py",
+       "lines": [
+        103,
+        109
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_canvas_is_replayed_without_what_lies_over_it",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a real imgui frame on GL leaves only the canvas colour in the tap",
+     "outcomes": [
+      {
+       "id": "host.49",
+       "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_the_canvas_is_replayed_into_the_tap_without_what_lies_over_it",
+       "file": "tests/test_replay.py",
+       "lines": [
+        316,
+        344
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_grab_runs_only_when_wanted_and_graph_drew",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "grab consumes the wish and returns False when GRAPH did not draw or the tap was not wanted",
+     "outcomes": [
+      {
+       "id": "host.50",
+       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_grab_takes_the_wish_and_draws_nothing_without_the_page",
+       "file": "tests/test_replay.py",
+       "lines": [
+        114,
+        122
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_minimised_window_grabs_nothing",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a 0x0 display grabs nothing with no error and the next normal grab publishes",
+     "outcomes": [
+      {
+       "id": "host.50",
+       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_a_minimised_window_grabs_nothing_through_the_real_backend",
+       "file": "tests/test_replay.py",
+       "lines": [
+        448,
+        456
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_failing_grab_is_the_taps_error_never_a_raise",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a raising grab returns False, sets tap.error and publishes nothing",
+     "outcomes": [
+      {
+       "id": "host.50",
+       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_a_failing_grab_is_the_taps_error_never_a_raise",
+       "file": "tests/test_replay.py",
+       "lines": [
+        172,
+        177
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_grab_torn_in_begin_or_draw_is_aborted_and_publishes_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a failing begin and a draw torn mid-way: abort runs, tex, frame_no and at are untouched, the error is the tap's and the next grab is whole",
+     "outcomes": [
+      {
+       "id": "host.50",
+       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_a_draw_that_fails_publishes_nothing",
+       "file": "tests/test_replay.py",
+       "lines": [
+        459,
+        484
+       ]
+      },
+      {
+       "id": "tests/test_replay.py::test_a_begin_that_fails_is_aborted_too",
+       "file": "tests/test_replay.py",
+       "lines": [
+        430,
+        445
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_viewport_is_put_back_after_a_grab",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the GL viewport the loop set is restored",
+     "outcomes": [
+      {
+       "id": "host.50",
+       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_the_viewport_is_put_back_after_a_grab",
+       "file": "tests/test_replay.py",
+       "lines": [
+        487,
+        500
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_backend_still_has_what_the_replay_reaches_for",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "missing_backend_names is empty on the installed backend and names a renamed attribute",
+     "outcomes": [
+      {
+       "id": "host.50",
+       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_the_backend_still_has_what_draw_lists_reaches_for",
+       "file": "tests/test_replay.py",
+       "lines": [
+        125,
+        138
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_held_frame_keeps_its_pixels_through_later_grabs_and_a_resize",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over later grabs and a canvas resize: a leased frame's pixels stay unchanged through the public lease and the pool shrinks after release, without tap._slots (readers' new.1, filed under host.50)",
+     "outcomes": [
+      {
+       "id": "host.50",
+       "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_replay.py::test_a_frame_held_at_rate_0_keeps_its_pixels_beside_a_live_reader",
+       "file": "tests/test_replay.py",
+       "lines": [
+        347,
+        370
+       ]
+      },
+      {
+       "id": "tests/test_replay.py::test_a_canvas_resize_leaves_a_held_frame_whole",
+       "file": "tests/test_replay.py",
+       "lines": [
+        373,
+        392
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_headless.py",
+   "topic": "the headless rig the tools resave patches through",
+   "tests": [
+    {
+     "name": "test_resave_returns_the_apps_own_save_bytes_and_writes_nothing_outside_the_scratch",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "make_app wires the app's rig, resave of a user patch returns the bytes LoadedPatch.save writes, leaves no file outside the scratch folder, restores HYPERSPACE_HOME, and writes the spin pose only where the file had one",
+     "outcomes": [
+      {
+       "id": "host.48",
+       "outcome": "headless.make_app wires the registry, library, banks, grip, desk and LoadedPatch as the app does, and resave loads a file as a user's patch in a scratch library and returns the bytes the app's own save writes, writing nothing outside the scratch folder, putting HYPERSPACE_HOME back, and writing the spin's pose only where the file had one.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  }
+ ]
+}

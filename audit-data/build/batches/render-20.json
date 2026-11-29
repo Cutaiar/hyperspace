@@ -1,0 +1,970 @@
+{
+ "batch": "render-20",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_graph_pictures.py",
+   "topic": "GRAPH's thumbnails, canvas tap and the effect picker's previews cost the frame only what the page asks",
+   "tests": [
+    {
+     "name": "test_the_outputs_are_the_same_bytes_whatever_the_graph_page_asks_for",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over every node's thumbnail, card thumbnails, unwired thumbnails and the shape wireframe: three frames on both outputs equal the plain ones byte for byte, unwired effects stay unbuilt and the GPU timer is unqueried",
+     "outcomes": [
+      {
+       "id": "render.1",
+       "outcome": "Every fixture loadable patch, in every output state with hands present, draws its recorded golden frame byte for byte on the gate Mac's renderer; render_offscreen pins pattern time so a frame drawn twice is the same picture.",
+       "severity": 3
+      },
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumbnails.py::test_the_outputs_are_byte_identical_with_and_without_thumbnails",
+       "file": "tests/test_thumbnails.py",
+       "lines": [
+        157,
+        179
+       ]
+      },
+      {
+       "id": "tests/test_thumb_card.py::test_the_outputs_are_the_same_bytes_with_the_card_wanted",
+       "file": "tests/test_thumb_card.py",
+       "lines": [
+        39,
+        53
+       ]
+      },
+      {
+       "id": "tests/test_unwired_thumbs.py::test_the_outputs_are_the_same_bytes_and_the_node_stays_unbuilt",
+       "file": "tests/test_unwired_thumbs.py",
+       "lines": [
+        40,
+        56
+       ]
+      },
+      {
+       "id": "tests/test_shape_wire.py::test_the_outputs_are_byte_identical_with_and_without_the_wireframe",
+       "file": "tests/test_shape_wire.py",
+       "lines": [
+        24,
+        39
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_failed_frame_makes_no_thumbnail_and_the_next_lights_it",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a frame that fails before its graph dims the thumbnail and the next real frame relights it",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_rate.py::test_a_failed_frame_makes_nothing_and_the_next_lights_it",
+       "file": "tests/test_thumb_rate.py",
+       "lines": [
+        123,
+        137
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_failing_flip_read_costs_one_thumbnail_not_the_frames_end",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a raising mask_flip loses one thumbnail, the other is copied, the error kept and the frame ends",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_failing_flip_read_costs_one_thumbnail_not_the_frames_end",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        289,
+        303
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_file_that_does_not_compile_shows_the_plain_card_and_says_why",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a non-compiling file's preview is the plain card, marked failed",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      },
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_a_file_that_does_not_compile_shows_the_plain_card_and_says_why",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        149,
+        157
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_small_fields_thumbnail_fills_its_grey",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "a small field's thumbnail pixels are range-scaled to fill the grey (no private gain dict)",
+     "outcomes": [
+      {
+       "id": "render.26",
+       "outcome": "A field wired into a knob makes it value + depth \u00d7 field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+       "severity": 2
+      },
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_a_small_fields_thumbnail_fills_its_grey",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        464,
+        481
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_mattes_thumbnail_is_what_its_promotion_shows_the_right_way_up",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a matte's thumbnail is grey and has the same halves as its promotion, the right way up",
+     "outcomes": [
+      {
+       "id": "render.30",
+       "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+       "severity": 2
+      },
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_mattes_thumbnail_is_what_its_promotion_shows_the_right_way_up",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        115,
+        125
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_copy_that_ends_past_a_beat_does_not_use_it_up",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "at 25 fps with copy work inside the frame, every frame copies, so 50 copies in 50 frames",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_rate.py::test_a_copy_that_ends_past_a_beat_does_not_use_it_up",
+       "file": "tests/test_thumb_rate.py",
+       "lines": [
+        173,
+        183
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_mask_nothing_pulled_is_not_made_for_its_thumbnail",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a matte on an unselected switch input makes no thumbnail and is thumbnailed once selected",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_mask_nothing_pulled_is_not_made_for_its_thumbnail",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        214,
+        227
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_mask_only_anothers_repaint_makes_is_never_dimmed",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a mask made only by the cut's repaint stays lit and is copied on the cut's beats at several rates",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_rate.py::test_a_mask_only_anothers_repaint_makes_is_never_dimmed",
+       "file": "tests/test_thumb_rate.py",
+       "lines": [
+        112,
+        120
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_mask_thumbnail_shows_the_matte_whatever_the_order",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "with cut and matte thumbnails wanted in either order the matte thumbnail's pixels equal the matte",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_mask_a_pictures_repaint_made_shows_whatever_the_order",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        274,
+        286
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_node_behind_an_unpicked_switch_input_is_not_made",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a composite only the unpicked switch input reads is not copied, dims then goes black, and relights when picked",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumbnails.py::test_a_node_behind_an_unpicked_switch_input_is_not_made",
+       "file": "tests/test_thumbnails.py",
+       "lines": [
+        279,
+        321
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_node_not_built_or_not_drawing_makes_nothing",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "wants nodes that are unbuilt or draw nothing and checks no thumbnail, no error and shade 0",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumbnails.py::test_a_node_not_built_or_not_drawing_makes_nothing",
+       "file": "tests/test_thumbnails.py",
+       "lines": [
+        224,
+        233
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_node_that_is_no_effect_has_no_card",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "wants card pictures for scene and composite and checks nothing is copied and no error",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_card.py::test_a_node_that_is_no_effect_has_no_card",
+       "file": "tests/test_thumb_card.py",
+       "lines": [
+        124,
+        128
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_node_that_made_nothing_is_dimmed_then_black_after_a_second",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "checks dim after THUMB_LATE_S, black after THUMB_BLACK_S and lit again on a copy",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumbnails.py::test_a_node_that_made_nothing_is_dimmed_then_black_after_a_second",
+       "file": "tests/test_thumbnails.py",
+       "lines": [
+        86,
+        103
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_picture_after_a_mask_is_still_in_colour",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a picture node's thumbnail after a mask thumbnail keeps its colour",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_picture_after_a_mask_is_still_in_colour",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        139,
+        146
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_thumbnail_is_the_pictures_aspect_and_shows_it",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "output 2's thumbnail is opaque, at thumb_size's long side and the picture's aspect, and matches the output's mean brightness",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumbnails.py::test_a_thumbnail_is_the_pictures_aspect_and_shows_it",
+       "file": "tests/test_thumbnails.py",
+       "lines": [
+        206,
+        221
+       ]
+      },
+      {
+       "id": "tests/test_thumbnails.py::test_a_thumbnails_size_is_its_long_side_at_the_pictures_aspect",
+       "file": "tests/test_thumbnails.py",
+       "lines": [
+        116,
+        121
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_wish_between_two_beats_is_kept_until_its_beat",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "checks a wish made between beats is copied on its beat even when no longer wanted, and only once",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_rate.py::test_a_wish_between_two_beats_is_kept_until_its_beat",
+       "file": "tests/test_thumb_rate.py",
+       "lines": [
+        88,
+        100
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_input_the_frame_did_not_make_gives_the_card",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "wave fed by an unreached acid shows the bright opaque card, not black",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_unwired_thumbs.py::test_an_input_the_frame_did_not_make_gives_the_card",
+       "file": "tests/test_unwired_thumbs.py",
+       "lines": [
+        78,
+        90
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_node_is_copied_25_times_a_second_and_never_dimmed_between",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "over 4 s at several frame rates, and through a real Renderer for a second, each wired node is copied about 25 times a second and stays lit",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_rate.py::test_each_node_is_copied_25_times_a_second_and_is_never_dimmed_between",
+       "file": "tests/test_thumb_rate.py",
+       "lines": [
+        51,
+        58
+       ]
+      },
+      {
+       "id": "tests/test_thumb_rate.py::test_the_renderer_copies_a_wired_node_25_times_a_second",
+       "file": "tests/test_thumb_rate.py",
+       "lines": [
+        159,
+        170
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "field range readbacks are counted per frame, not per thumbnail",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_field_wire.py::test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail",
+       "file": "tests/test_field_wire.py",
+       "lines": [
+        507,
+        529
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_graph_picture_is_asked_only_for_the_wanted_nodes",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "counts picture requests: none unwanted, only the wanted node when wanted",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumbnails.py::test_graph_picture_is_asked_only_for_the_wanted_nodes",
+       "file": "tests/test_thumbnails.py",
+       "lines": [
+        182,
+        203
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_its_input_through_it_when_the_frame_made_the_input_else_the_card",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "wave thumb is the scene through wave, acid with no input shows the card bars",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_unwired_thumbs.py::test_its_input_through_it_when_the_frame_made_the_input_else_the_card",
+       "file": "tests/test_unwired_thumbs.py",
+       "lines": [
+        59,
+        75
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_card_is_drawn_again_only_when_it_changed",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "counts testcard passes over frames: once while unchanged, again after a knob, not when unwanted",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_card.py::test_the_card_is_drawn_again_only_when_it_changed",
+       "file": "tests/test_thumb_card.py",
+       "lines": [
+        102,
+        121
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_card_needs_no_test_card_in_the_graph",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "holds only kaleido in FxState and still gets a card thumbnail, then a held Test card's knobs change it",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_card.py::test_the_card_needs_no_test_card_in_the_graph",
+       "file": "tests/test_thumb_card.py",
+       "lines": [
+        81,
+        99
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_card_thumbnail_is_the_card_through_the_effect_not_its_picture",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "reads the card thumbnail back and checks it differs from the effect's picture and, with the effect off, shows the card cross and bars",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_card.py::test_the_card_thumbnail_is_the_card_through_the_effect_not_its_picture",
+       "file": "tests/test_thumb_card.py",
+       "lines": [
+        56,
+        78
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_copies_are_spread_over_the_frames",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "checks no frame copies more than its share of many wanted nodes",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_rate.py::test_the_copies_are_spread_over_the_frames",
+       "file": "tests/test_thumb_rate.py",
+       "lines": [
+        67,
+        72
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_unwired_budget_goes_round_and_loses_no_wish",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "over 60 frames at most UNWIRED_PER_FRAME unwired thumbs a frame, each about 25 copies, all lit",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_rate.py::test_the_unwired_budget_goes_round_and_loses_no_wish",
+       "file": "tests/test_thumb_rate.py",
+       "lines": [
+        140,
+        156
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_wanted_for_the_first_time_or_found_another_way_is_copied_at_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "checks a new, newly named or changed-kind or dropped-then-wanted node is copied the same frame",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumb_rate.py::test_wanted_for_the_first_time_or_found_another_way_is_copied_at_once",
+       "file": "tests/test_thumb_rate.py",
+       "lines": [
+        75,
+        85
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_wanted_is_made_next_frame_and_dropped_after_a_second_unwanted",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "walks a wanted node to made, kept unwanted, dropped after THUMB_DROP_S and made again",
+     "outcomes": [
+      {
+       "id": "render.40",
+       "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_thumbnails.py::test_wanted_is_made_next_frame_and_dropped_after_a_second_unwanted",
+       "file": "tests/test_thumbnails.py",
+       "lines": [
+        65,
+        83
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_canvas_tap_never_shows_a_torn_or_freed_picture",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "a texture held by a Lease survives a later grab and a resize, a lease dropped on another thread is handed back and counted on the frame thread, and fit_size keeps the aspect",
+     "outcomes": [
+      {
+       "id": "render.41",
+       "outcome": "The GRAPH canvas tap never shows a torn or freed picture: a frame holding a texture's lease keeps it from any later grab or resize, a lease dropped on any thread is handed back and counted on the frame thread, and a failed grab leaves the last frame standing.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_a_file_changed_on_disk_is_made_again_and_only_it",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an edited file is made again and others are not; a removed file is freed",
+     "outcomes": [
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_a_file_changed_on_disk_is_made_again_and_only_it",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        98,
+        126
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_loop_is_made_only_for_the_tile_asked",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a loop is made only for the tile asked",
+     "outcomes": [
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_a_loop_is_made_only_for_the_tile_asked",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        72,
+        81
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_no_op_mix_is_shown_at_full_mix",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a file whose mix defaults to 0 is previewed at full mix",
+     "outcomes": [
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_a_no_op_mix_is_shown_at_full_mix",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        265,
+        269
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_aux_effects_preview_has_the_known_aux_and_shows_it",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "blend and displace previews show the known aux disc",
+     "outcomes": [
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_an_aux_effects_preview_has_the_known_aux_and_shows_it",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        291,
+        302
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_never_more_than_the_budget_a_frame_and_the_stills_first",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "makes at most PASSES_PER_FRAME a frame, stills before loop cells",
+     "outcomes": [
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_never_more_than_the_budget_a_frame_and_the_stills_first",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        54,
+        69
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_nothing_is_made_until_asked_and_no_gl_object_before",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "nothing is made and no chain exists until the page asks",
+     "outcomes": [
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_nothing_is_made_until_asked_and_no_gl_object_before",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        48,
+        51
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_outputs_are_the_same_bytes_and_the_shows_values_untouched",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "outputs are byte-equal and the show values and clocks untouched with previews running",
+     "outcomes": [
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_the_outputs_are_the_same_bytes_and_the_shows_values_untouched",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        162,
+        181
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_search_filters_on_label_and_tip",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the picker search matches label, tip and family words, case-insensitively",
+     "outcomes": [
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_the_search_filters_on_label_and_tip",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        246,
+        262
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_shared_lib_changing_makes_every_file_again",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an edit to the shared lib makes every file again",
+     "outcomes": [
+      {
+       "id": "render.42",
+       "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_effect_previews.py::test_the_shared_lib_changing_makes_every_file_again",
+       "file": "tests/test_effect_previews.py",
+       "lines": [
+        129,
+        146
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

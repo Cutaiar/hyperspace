@@ -1,0 +1,390 @@
+{
+ "batch": "host-7",
+ "area": "host",
+ "files": [
+  {
+   "path": "tests/host/test_fade_picture.py",
+   "topic": "what the outputs draw through a fade: the off-air deck's draw and mix, the panel's backdrop and the warm draw",
+   "tests": [
+    {
+     "name": "test_k_is_the_off_air_share_and_an_end_is_within_two_steps",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "Fade.k is the off-air share, 0 at either end, and a fader within 2/127 of an end mixes and bars nothing",
+     "outcomes": [
+      {
+       "id": "host.34",
+       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_k_is_the_other_decks_share_and_0_at_either_end",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        483,
+        490
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_a_fader_a_step_off_its_end_is_at_its_end"
+     ]
+    },
+    {
+     "name": "test_at_the_on_air_end_the_off_air_deck_draws_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "at xfade 0 the off-air renderer is not drawn, makes no targets and the on-air view carries no mix",
+     "outcomes": [
+      {
+       "id": "host.34",
+       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_at_xfade_0_deck_2_draws_nothing",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        430,
+        437
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_above_the_end_the_off_air_deck_draws_first_at_each_outputs_size",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "off-air draws first at the output's size (1280 cap when not fading), full dim, under the render cap with bands handed over, and the on-air view carries its mix texture and k",
+     "outcomes": [
+      {
+       "id": "host.34",
+       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_above_0_deck_2_draws_first_and_each_view_carries_its_picture",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        440,
+        452
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_the_off_air_size_is_the_preview_and_the_fade_the_output",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        340,
+        345
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_both_renderers_are_under_the_render_cap_and_deck_2_keeps_full_dim",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        348,
+        360
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_raise_in_the_off_air_draw_costs_the_on_air_picture_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a raising off-air draw lands on fade.error and the on-air deck draws without a mix",
+     "outcomes": [
+      {
+       "id": "host.34",
+       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_a_raise_in_deck_2s_draw_costs_the_on_air_deck_nothing",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        455,
+        462
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_back_at_the_end_the_fade_is_forgotten_and_its_targets_go",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fade state clears at 0 and frame targets are released once after REST_FRAMES",
+     "outcomes": [
+      {
+       "id": "host.34",
+       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_back_at_0_the_system_page_forgets_the_fade_and_its_targets_go",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        505,
+        522
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mix_is_linear_ends_on_the_other_decks_bytes_and_comes_before_the_dim",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "on real GL the pass and the presenter's handoff mix give the other deck's bytes at 1 (a see-through part shows none of the leaving deck), within a step of linear between, and apply before the dim",
+     "outcomes": [
+      {
+       "id": "host.34",
+       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_the_mix_is_linear_and_ends_on_the_other_decks_bytes",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        626,
+        637
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_a_transparent_part_of_the_other_deck_shows_nothing_of_the_leaving_one_at_1",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        640,
+        646
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_the_mix_comes_before_the_dim",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        678,
+        686
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_a_presenter_mixes_as_the_pass_does",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        689,
+        706
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_mix_that_cannot_run_leaves_the_picture_and_says_so",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "failed mixes leave the on-air pixels, set mix_error and a reload clears it",
+     "outcomes": [
+      {
+       "id": "host.34",
+       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_a_mix_that_cannot_run_leaves_the_picture_and_says_so",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        649,
+        675
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_off_air_the_panel_shows_the_off_air_deck_with_the_on_air_inset",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "outputs draw from the on-air renderer, output 1 rides the inset and the backdrop is the panel's deck",
+     "outcomes": [
+      {
+       "id": "host.35",
+       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_on_off_air.py::test_off_air_the_outputs_draw_on_air_and_the_backdrop_is_the_panels_deck",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        143,
+        162
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_on_the_on_air_deck_the_backdrop_is_output_1_and_no_inset",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with the panel on air the backdrop is output 1 and the inset is not drawn",
+     "outcomes": [
+      {
+       "id": "host.35",
+       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_on_off_air.py::test_on_the_on_air_deck_the_backdrop_is_output_1_and_no_inset",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        176,
+        188
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_with_the_page_closed_the_off_air_deck_draws_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "no preview wanted means no off-air draw and no flush",
+     "outcomes": [
+      {
+       "id": "host.35",
+       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_on_off_air.py::test_with_the_page_closed_the_deck_off_air_draws_nothing",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        165,
+        173
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_graph_preview_rides_on_output_1_only_when_asked",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "output 1's view publishes the preview tap only after want()",
+     "outcomes": [
+      {
+       "id": "host.35",
+       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_the_graph_preview_rides_on_output_1_only_when_asked",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        1667,
+        1693
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_new_graph_off_air_is_warm_drawn_once_and_a_save_is_not",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a new graph asks one warm draw, a save none, and none is drawn during a fade or for a deck gone on air",
+     "outcomes": [
+      {
+       "id": "host.35",
+       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_a_save_lands_no_new_graph_so_it_asks_for_no_warm_draw",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        543,
+        554
+       ]
+      },
+      {
+       "id": "tests/test_deck_crossfade.py::test_a_warm_asked_during_a_fade_or_for_a_deck_gone_on_air_draws_nothing",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        557,
+        572
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_failed_warm_draw_is_said_until_a_good_one",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "warm_error is said, persists through frames at 0 and clears after a good draw",
+     "outcomes": [
+      {
+       "id": "host.35",
+       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
+       "severity": 2
+      },
+      {
+       "id": "host.34",
+       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_a_failed_warm_draw_is_said_and_outlasts_the_frames_at_0",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        575,
+        595
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_backdrop_takes_a_fades_texture_only_when_it_drew",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the backdrop gets the fade's texture only when it drew and drops it on close",
+     "outcomes": [
+      {
+       "id": "host.35",
+       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_the_backdrop_never_keeps_a_fades_texture_that_failed_or_went",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        598,
+        610
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

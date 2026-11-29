@@ -1,0 +1,1096 @@
+{
+ "batch": "graph-5",
+ "area": "graph",
+ "files": [
+  {
+   "path": "tests/graph/test_node_params.py",
+   "topic": "each graph node's params come with its node and go with it, and land in the renderer's view state",
+   "tests": [
+    {
+     "name": "test_a_nodes_params_come_and_go_with_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over switch, delay, resize, segment, matte and hand mask: declare_* adds the node's params with their ranges, keeps values while the node is named and drops them when it goes; no registry internals",
+     "outcomes": [
+      {
+       "id": "graph.12",
+       "outcome": "A switch passes through only the input its select picks this frame. When off, out of range or picking an unwired input it reads nothing, so an output shows its ground and the faces show the pattern. Branches behind unpicked inputs are not made and their channels are not read. Moving select is a lookup, never a rebuild.",
+       "severity": 2
+      },
+      {
+       "id": "graph.17",
+       "outcome": "A delay is z\u207b\u00b9: it shows last frame's input at its own size, fitted by cover into a consumer of another size. It reads nothing on the first frame and after any frame its input read nothing, never a stale picture. Its write runs before the sinks, and its rate (every N frames, Hz, tempo cells) takes the first picture always and never stalls on a tempo change.",
+       "severity": 2
+      },
+      {
+       "id": "graph.18",
+       "outcome": "A resize makes its picture once a frame at its own size: the long side `side` in the input's orientation (or square), never under one pixel. With no input it is dormant, and when no wire takes it, it is not built.",
+       "severity": 2
+      },
+      {
+       "id": "graph.19",
+       "outcome": "Masks are their own one-channel wire at the maker's size. A matte makes one from a picture. A cut passes its picture where the mask passes and leaves premultiplied transparent black elsewhere, and with no mask, or one making nothing, it is its picture through untouched. A mask's row order is flipped consistently on every consumer.",
+       "severity": 2
+      },
+      {
+       "id": "graph.20",
+       "outcome": "A segment shows the newest matte that has landed. Before the first, off, on an error, without a worker or with an input reading nothing, `fg` is the input whole and `bg` and `mask` are nothing, each said on the node. graph.py reaches the worker and the mask passes only duck-typed, through the renderer.",
+       "severity": 2
+      },
+      {
+       "id": "graph.21",
+       "outcome": "A hand mask makes the closed polygon of the two thumb tips and two index tips through the chosen camera, with grow, feather and invert. With one hand, no hands, no hands wired, or a fingertip behind the eye it passes nothing and says why.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_switch.py::test_declare_switches_comes_and_goes",
+       "file": "tests/test_graph_switch.py",
+       "lines": [
+        80,
+        92
+       ]
+      },
+      {
+       "id": "tests/test_graph_delay.py::test_delay_params_come_and_go_and_write_the_state",
+       "file": "tests/test_graph_delay.py",
+       "lines": [
+        320,
+        342
+       ]
+      },
+      {
+       "id": "tests/test_graph_resize.py::test_declare_resizes_comes_and_goes",
+       "file": "tests/test_graph_resize.py",
+       "lines": [
+        92,
+        120
+       ]
+      },
+      {
+       "id": "tests/test_graph_segment.py::test_declare_segments_comes_and_goes",
+       "file": "tests/test_graph_segment.py",
+       "lines": [
+        248,
+        275
+       ]
+      },
+      {
+       "id": "tests/test_graph_masks.py::test_declare_mattes_comes_and_goes",
+       "file": "tests/test_graph_masks.py",
+       "lines": [
+        229,
+        254
+       ]
+      },
+      {
+       "id": "tests/test_graph_handmask.py::test_declare_handmasks_comes_and_goes",
+       "file": "tests/test_graph_handmask.py",
+       "lines": [
+        131,
+        149
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_nodes_params_write_the_view_state_the_renderer_reads",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over resize, segment and matte: setting a param through the built registry lands in the ViewState field the renderer reads",
+     "outcomes": [
+      {
+       "id": "graph.18",
+       "outcome": "A resize makes its picture once a frame at its own size: the long side `side` in the input's orientation (or square), never under one pixel. With no input it is dormant, and when no wire takes it, it is not built.",
+       "severity": 2
+      },
+      {
+       "id": "graph.19",
+       "outcome": "Masks are their own one-channel wire at the maker's size. A matte makes one from a picture. A cut passes its picture where the mask passes and leaves premultiplied transparent black elsewhere, and with no mask, or one making nothing, it is its picture through untouched. A mask's row order is flipped consistently on every consumer.",
+       "severity": 2
+      },
+      {
+       "id": "graph.20",
+       "outcome": "A segment shows the newest matte that has landed. Before the first, off, on an error, without a worker or with an input reading nothing, `fg` is the input whole and `bg` and `mask` are nothing, each said on the node. graph.py reaches the worker and the mask passes only duck-typed, through the renderer.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_resize.py::test_the_registry_writes_the_view_states_resizes",
+       "file": "tests/test_graph_resize.py",
+       "lines": [
+        123,
+        136
+       ]
+      },
+      {
+       "id": "tests/test_graph_segment.py::test_the_registry_writes_the_view_states_segments",
+       "file": "tests/test_graph_segment.py",
+       "lines": [
+        278,
+        292
+       ]
+      },
+      {
+       "id": "tests/test_graph_masks.py::test_the_registry_writes_the_view_states_mattes",
+       "file": "tests/test_graph_masks.py",
+       "lines": [
+        257,
+        271
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_declares_the_saved_nodes_params_and_a_new_patch_holds_none",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "loading a wired-frame patch with switch.2 declares its select at the saved value, loading one without removes it, and a new() patch saves no segment values",
+     "outcomes": [
+      {
+       "id": "graph.12",
+       "outcome": "A switch passes through only the input its select picks this frame. When off, out of range or picking an unwired input it reads nothing, so an output shows its ground and the faces show the pattern. Branches behind unpicked inputs are not made and their channels are not read. Moving select is a lookup, never a rebuild.",
+       "severity": 2
+      },
+      {
+       "id": "graph.20",
+       "outcome": "A segment shows the newest matte that has landed. Before the first, off, on an error, without a worker or with an input reading nothing, `fg` is the input whole and `bg` and `mask` are nothing, each said on the node. graph.py reaches the worker and the mask passes only duck-typed, through the renderer.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_switch.py::test_switch_params_come_and_go_with_the_graph",
+       "file": "tests/test_graph_switch.py",
+       "lines": [
+        371,
+        387
+       ]
+      },
+      {
+       "id": "tests/test_graph_segment.py::test_a_new_loadable_holds_no_segment_values",
+       "file": "tests/test_graph_segment.py",
+       "lines": [
+        326,
+        336
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_frame_targets.py",
+   "topic": "sized frame textures are made once, reused while used and released after, so a flick or a load allocates nothing per frame",
+   "tests": [
+    {
+     "name": "test_flicking_a_switch_or_stepping_a_size_reuses_the_textures",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a switch flicked between branches of two sizes for 100 frames holds a stable texture set, and 64-128-64-128 makes two own targets once each",
+     "outcomes": [
+      {
+       "id": "graph.12",
+       "outcome": "A switch passes through only the input its select picks this frame. When off, out of range or picking an unwired input it reads nothing, so an output shows its ground and the faces show the pattern. Branches behind unpicked inputs are not made and their channels are not read. Moving select is a lookup, never a rebuild.",
+       "severity": 2
+      },
+      {
+       "id": "graph.18",
+       "outcome": "A resize makes its picture once a frame at its own size: the long side `side` in the input's orientation (or square), never under one pixel. With no input it is dormant, and when no wire takes it, it is not built.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_switch.py::test_a_switch_flicked_every_frame_reallocates_nothing",
+       "file": "tests/test_graph_switch.py",
+       "lines": [
+        426,
+        461
+       ]
+      },
+      {
+       "id": "tests/test_graph_resize.py::test_a_size_step_reallocates_once_each_way",
+       "file": "tests/test_graph_resize.py",
+       "lines": [
+        387,
+        399
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_frees_the_last_patches_frame_targets",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "60 frames after loading another wiring hold none of the old patch's targets and the same set a fresh renderer holds",
+     "outcomes": [
+      {
+       "id": "graph.7",
+       "outcome": "The graph is WYSIWYG. build_graph of the empty wired frame (EMPTY, or None) is only the outputs, black. It builds only nodes with a drawn-wire path to an output port, All outputs or a sink (reaches). An unreached node stays in the patch and is never built. An unwired (pre-/7) Wiring is refused, never built as a default.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_resize.py::test_a_load_frees_the_last_loadables_frame_targets",
+       "file": "tests/test_graph_resize.py",
+       "lines": [
+        466,
+        490
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_mask_thumbnails.py",
+   "topic": "a GRAPH mask thumbnail is grey and the right way up, and moves no output pixel and feeds no worker twice",
+   "tests": [
+    {
+     "name": "test_a_mask_thumbnail_is_its_matte_in_grey_the_right_way_up",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "GL: a segment's thumbnail is grey with the worker's top rows on top, motion's matte is not flipped and matches its promoted picture, and an off segment has no thumbnail and no feed",
+     "outcomes": [
+      {
+       "id": "graph.19",
+       "outcome": "Masks are their own one-channel wire at the maker's size. A matte makes one from a picture. A cut passes its picture where the mask passes and leaves premultiplied transparent black elsewhere, and with no mask, or one making nothing, it is its picture through untouched. A mask's row order is flipped consistently on every consumer.",
+       "severity": 2
+      },
+      {
+       "id": "graph.20",
+       "outcome": "A segment shows the newest matte that has landed. Before the first, off, on an error, without a worker or with an input reading nothing, `fg` is the input whole and `bg` and `mask` are nothing, each said on the node. graph.py reaches the worker and the mask passes only duck-typed, through the renderer.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_segments_thumbnail_is_its_matte_in_grey_the_right_way_up",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        103,
+        112
+       ]
+      },
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_motion_matte_is_grey_and_not_turned",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        128,
+        136
+       ]
+      },
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_segment_making_no_matte_has_no_thumbnail",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        343,
+        348
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_wanted_thumbnail_changes_no_output_and_costs_no_readback",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "three frames of two outputs are byte for byte equal with and without thumbnails wanted, with no readback, no refit and one worker feed",
+     "outcomes": [
+      {
+       "id": "graph.19",
+       "outcome": "Masks are their own one-channel wire at the maker's size. A matte makes one from a picture. A cut passes its picture where the mask passes and leaves premultiplied transparent black elsewhere, and with no mask, or one making nothing, it is its picture through untouched. A mask's row order is flipped consistently on every consumer.",
+       "severity": 2
+      },
+      {
+       "id": "graph.20",
+       "outcome": "A segment shows the newest matte that has landed. Before the first, off, on an error, without a worker or with an input reading nothing, `fg` is the input whole and `bg` and `mask` are nothing, each said on the node. graph.py reaches the worker and the mask passes only duck-typed, through the renderer.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_mask_thumbnails.py::test_the_outputs_are_byte_identical_with_and_without_a_mask_thumbnail",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        151,
+        165
+       ]
+      },
+      {
+       "id": "tests/test_mask_thumbnails.py::test_a_shown_mask_adds_no_readback_no_refit_and_no_second_feed",
+       "file": "tests/test_mask_thumbnails.py",
+       "lines": [
+        168,
+        184
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_instances.py",
+   "topic": "numbered instances: a second effect or hands node is its own params, clock and place, and a name that reads as an instance is refused",
+   "tests": [
+    {
+     "name": "test_a_second_instance_carries_its_own_values_through_load_and_save",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a patch with acid.2 carries its own ids and values through load and save in run order, its phase runs at its own speed, a re-declare keeps it and going back to one drops it",
+     "outcomes": [
+      {
+       "id": "graph.1",
+       "outcome": "A wired section written by GraphSpec.to_json and read again by read_graph is the same spec: the same nodes, hands entries, slots, keys and wires, and so the same Wiring and the same built graph.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_json.py::test_a_loadable_says_two_acids_in_data_and_carries_the_seconds_values",
+       "file": "tests/test_graph_json.py",
+       "lines": [
+        368,
+        398
+       ]
+      },
+      {
+       "id": "tests/test_graph_json.py::test_a_second_acid_is_its_own_params_clock_and_place_in_the_chain",
+       "file": "tests/test_graph_json.py",
+       "lines": [
+        280,
+        325
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_name_that_would_read_as_an_instance_is_refused",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a param key u_2 and an effect file named acid.2 or 2 are refused, instance_of_name reads only real instance numbers, and a rescan keeps the instance",
+     "outcomes": [
+      {
+       "id": "graph.2",
+       "outcome": "A section this build cannot read at all is refused with GraphError and a reason in words: not an object, an unknown key or node kind, a malformed wire, the same wire twice, two nodes of one instance, two hands laid, `laid` on a hands node that makes no layer, or a frame value other than \"wired\". read_graph never raises any other exception, and a refused section draws nothing. Nothing is filled in.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_json.py::test_a_purely_decimal_param_key_is_refused_at_the_source",
+       "file": "tests/test_graph_json.py",
+       "lines": [
+        256,
+        263
+       ]
+      },
+      {
+       "id": "tests/test_graph_json.py::test_an_effect_file_whose_name_would_read_as_an_instance_is_refused",
+       "file": "tests/test_graph_json.py",
+       "lines": [
+        238,
+        253
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_lands_the_graph_whole_or_not_at_all_and_undo_puts_it_back",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a stray instance id is said unknown, a raise after the graph landed restores the old graph and values, and undo of a load drops acid.2's params and wiring which redo restores",
+     "outcomes": [
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_json.py::test_an_instance_id_is_sorted_against_the_graph_the_load_lands",
+       "file": "tests/test_graph_json.py",
+       "lines": [
+        401,
+        443
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_json.py::test_undoing_a_load_puts_the_graph_back_before_the_values"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_editor_edits.py",
+   "topic": "GRAPH page edits land through the patch's graph section as one undo step; refused edits say why and change nothing (panel.9)",
+   "tests": [
+    {
+     "name": "test_an_edit_lands_through_the_section_as_one_undo_step_and_a_refusal_changes_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "Edit.wire/unwire land in the loadable's section with one undo push, dirty, the renderer's new wiring, undo restoring it, and a refused wire returns its note with nothing changed",
+     "outcomes": [
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_wires.py::test_an_edit_lands_the_wire_through_the_loadable_and_says_its_refusals",
+       "file": "tests/test_graph_wires.py",
+       "lines": [
+        214,
+        267
+       ]
+      },
+      {
+       "id": "tests/test_graph_wires.py::test_an_edit_is_one_undo_step",
+       "file": "tests/test_graph_wires.py",
+       "lines": [
+        270,
+        289
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_drag_that_closes_a_loop_is_refused_pointing_at_a_delay",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "plain and faces loops dragged on GRAPH are refused in words pointing at a delay with nothing changed, and wired through one they land with no notes",
+     "outcomes": [
+      {
+       "id": "graph.6",
+       "outcome": "A wire that closes a loop is refused, and the words point at a delay, naming whether the loop runs through the faces or the backdrop. A wire into a delay is never a dependency, so a feedback loop through a delay is legal and reads last frame's picture.",
+       "severity": 3
+      },
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_a_plain_loop_drag_points_at_a_delay",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1054,
+        1073
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_a_sink_loop_drag_is_refused_in_words",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1039,
+        1051
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_switch_over_the_channels_wires_all_eight_in_one_undo_step",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the pick wires channels a to h, keeps the feeding channel as select, refuses other ports, and one undo removes the switch, its nine wires and its select",
+     "outcomes": [
+      {
+       "id": "graph.12",
+       "outcome": "A switch passes through only the input its select picks this frame. When off, out of range or picking an unwired input it reads nothing, so an output shows its ground and the faces show the pattern. Branches behind unpicked inputs are not made and their channels are not read. Moving select is a lookup, never a rebuild.",
+       "severity": 2
+      },
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_switch_over_the_channels_wires_all_eight_and_keeps_the_channel",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        869,
+        890
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_undo_of_switch_over_the_channels_puts_the_channel_back",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        893,
+        904
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_inserting_an_effect_on_a_cable_is_one_undo_step_with_its_on_value",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "kaleido inserted on a cable rewires it in one step, one undo restores the wire and its on param, and an unknown effect is refused",
+     "outcomes": [
+      {
+       "id": "graph.13",
+       "outcome": "An effect that is off (not live, or its file never compiled) reads its input through, with no pass and no texture. A toggle rebuilds nothing. An effect read by several consumers is made once a frame into a held pool texture, and a held picture is never its consumer's target. The effects' clocks advance once a frame however many chains run.",
+       "severity": 2
+      },
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_insert_effect_on_a_render_cable",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        768,
+        791
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_undo_of_an_insert_restores_the_on_value_too",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        854,
+        866
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_editor_deletes.py",
+   "topic": "what a GRAPH delete takes: a wire, a node with its entry and wires, an effect's slots; the window keeps its ground (panel.10)",
+   "tests": [
+    {
+     "name": "test_deleting_an_effect_takes_its_slots_and_closes_the_chain",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "on inline sections deleting an effect takes its slots and wires and closes the chain, an effect unwired both sides stays faint by its entry and is saved, and one undo puts its wires back",
+     "outcomes": [
+      {
+       "id": "graph.15",
+       "outcome": "An effect draws on further pictures through its declared slots (`<effect>.slot.<k>`, 1 to 8). Each slot has its own image/aux in and its picture out, and runs with the one set of knobs, fields and clock. A wire to an undeclared slot is refused naming how many slots the effect has.",
+       "severity": 2
+      },
+      {
+       "id": "graph.7",
+       "outcome": "The graph is WYSIWYG. build_graph of the empty wired frame (EMPTY, or None) is only the outputs, black. It builds only nodes with a drawn-wire path to an output port, All outputs or a sink (reaches). An unreached node stays in the patch and is never built. An unwired (pre-/7) Wiring is refused, never built as a default.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_the_runs_cables_are_ordinary_wires",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        907,
+        928
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_an_instance_one_effect_taken_out_of_the_run_stays_faint",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        979,
+        1019
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_deleting_an_effect_takes_its_slots"
+     ]
+    },
+    {
+     "name": "test_a_delete_the_patch_cannot_take_is_refused_in_words",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the camera, a group and a lane envelope refuse a delete in words, and a macro delete goes through set_macros",
+     "outcomes": [
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_deleting_a_node_dispatches_by_kind",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        614,
+        642
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_editor_splice.py",
+   "topic": "any picture node dropped on a picture cable is spliced in; several inlets ask; a source takes the cable over (panel.12)",
+   "tests": [
+    {
+     "name": "test_cable_nearness_follows_the_drawn_curve_nearest_first",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a point on the drawn bezier is near and one on the chord is not, cables under a dragged node come nearest first, and the node's own cable is skipped",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_cable_near_follows_the_widgets_curve",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        353,
+        363
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_cables_near_lists_the_cables_under_a_node_nearest_first",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        366,
+        385
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_the_lift_key",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a free effect let go on the curve is inserted and elsewhere is not, place_effect reorders in one undo step, and a wired node moves only with the lift key, bridging its old place",
+     "outcomes": [
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_dropping_a_free_effect_on_the_run_inserts_it",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        947,
+        976
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_reordering_the_run_is_rewiring",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        931,
+        941
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_dragging_a_run_member_onto_another_cable_moves_it",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1076,
+        1115
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_cmd_lifts_a_wired_pattern_onto_a_cable_and_closes_its_gap",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1812,
+        1836
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_source_dropped_on_a_cable_takes_it_over",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a channel or a generator dropped on a cable feeds the port instead of its source and says what the old source feeds now",
+     "outcomes": [
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_a_channel_dropped_on_a_cable_takes_it_over",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1790,
+        1809
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_a_generator_on_a_cable_takes_it_over",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        794,
+        821
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_drop_with_several_choices_asks_and_wires_only_the_pick",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a composite asks under or over, a switch asks in1 to in8, a tie between two cables asks which, and nothing is wired until the pick",
+     "outcomes": [
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_a_free_composite_dropped_on_a_cable_asks_under_or_over",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1735,
+        1759
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_the_chooser_takes_under_too_and_a_switch_asks_its_inputs",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1762,
+        1787
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_a_node_dropped_on_two_cables_as_near_asks_which",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        426,
+        444
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the shape or a matte over a picture cable, a picture node over a value cable, a modifier over a picture cable, an effect over the bus and onto an off effect's through wire are each refused in words with nothing changed; every insert inlet is a picture port",
+     "outcomes": [
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      },
+      {
+       "id": "graph.4",
+       "outcome": "Wires are typed (image, mask, geometry, field, stack, value). A mask or a field wired into a picture port is promoted: a mask reads as white where it passes, a field as grey. A picture into a mask port is refused with words naming a matte, a picture into a field port with words naming To field, and a stack port takes only a delay.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_a_node_that_never_splices_is_refused_in_words_and_dims_nothing",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1839,
+        1858
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_the_other_refusals_are_said_and_cold",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1861,
+        1895
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_a_through_wire_says_what_to_turn_on",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1898,
+        1920
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_the_insert_table_names_picture_ports_only",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        2077,
+        2091
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "onto_plan lights the cable a drop lands on at zoom 1 and zoomed out, teaches the lift key, refuses a geometry cable, and a pin not drawn this frame is no target",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_the_drag_plan_lights_what_the_drop_will_do",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        447,
+        500
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_the_glow_and_the_drop_agree_at_any_zoom",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1923,
+        1943
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_a_pin_not_drawn_this_frame_is_no_drop_target",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1946,
+        1964
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_cable_menu_and_place_node_insert_any_kind_by_its_table",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the cable menu inserts a composite after asking its inlet and a delay in one call, refuses a channel or bad inlet, and place_node bridges a lifted composite and splices a segment by fg",
+     "outcomes": [
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_insert_node_from_the_cable_menu",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        1991,
+        2027
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_place_node_lifts_any_kind_by_its_table",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        2030,
+        2074
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "insert_modifier keeps the route's op and depth, a free modifier let go on the curve goes in and a cabled one does not, and one undo restores the route's source, op, value and rest",
+     "outcomes": [
+      {
+       "id": "graph.30",
+       "outcome": "The words GRAPH, OUTPUT and the patch strip show are read off the wires. They say what each output shows, how the hands are laid, which effects are dormant and why, and every refused wire's note.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_dropping_a_modifier_on_a_cable_inserts_it",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        172,
+        211
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_undoing_an_insert_is_one_step_the_modifier_gone_the_route_as_it_was",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        573,
+        597
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/graph/test_editor_picker_and_starters.py",
+   "topic": "the picker adds nodes on no wire, numbered and switched on; starters land as one undo step (panel.13)",
+   "tests": [
+    {
+     "name": "test_the_picker_adds_a_node_unwired_and_faint",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the picker adds acid.2 and a switch on no wire drawn faint 'reaches nothing', refuses a second pattern, numbers backdrops, adds slots to MAX_SLOTS, lands a modifier and macro, and refuses meta nodes and bankless LFOs in words",
+     "outcomes": [
+      {
+       "id": "graph.7",
+       "outcome": "The graph is WYSIWYG. build_graph of the empty wired frame (EMPTY, or None) is only the outputs, black. It builds only nodes with a drawn-wire path to an output port, All outputs or a sink (reaches). An unreached node stays in the patch and is never built. An unwired (pre-/7) Wiring is refused, never built as a default.",
+       "severity": 3
+      },
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_the_picker_adds_an_effect_unwired",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        739,
+        765
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_nodes_the_picker_adds_and_delete_removes",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        292,
+        350
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_a_frame_node_is_added_once"
+     ]
+    },
+    {
+     "name": "test_an_inserted_effect_takes_the_next_instance_and_is_switched_on",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a first insert is instance 1 and a second kaleido.2, each switching fx.<name>.on in the same landing",
+     "outcomes": [
+      {
+       "id": "graph.1",
+       "outcome": "A wired section written by GraphSpec.to_json and read again by read_graph is the same spec: the same nodes, hands entries, slots, keys and wires, and so the same Wiring and the same built graph.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_edit.py::test_inserting_an_effect_no_one_holds_uses_instance_one_and_switches_it_on",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        824,
+        839
+       ]
+      },
+      {
+       "id": "tests/test_graph_edit.py::test_a_second_insert_of_the_same_file_takes_instance_two",
+       "file": "tests/test_graph_edit.py",
+       "lines": [
+        842,
+        851
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_starter_lands_left_to_right_as_one_undo_step",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the scene-chain and tracers starters and New on the strip land their nodes left to right at the menu point or view corner, holding exactly their wires, and one undo restores wires and layout",
+     "outcomes": [
+      {
+       "id": "graph.7",
+       "outcome": "The graph is WYSIWYG. build_graph of the empty wired frame (EMPTY, or None) is only the outputs, black. It builds only nodes with a drawn-wire path to an output port, All outputs or a sink (reaches). An unreached node stays in the patch and is never built. An unwired (pre-/7) Wiring is refused, never built as a default.",
+       "severity": 3
+      },
+      {
+       "id": "graph.3",
+       "outcome": "A wire the build cannot honour is dropped with a note `wire <from> \u2192 <to> \u2014 why`, and the rest of the section stands. Reasons include: no such node or port, an old id (named by its new one), `frame`/`fx`, geometry outside scene.geometry, `ground` outside an output, an undeclared numbered node or slot, an effect not on disk, and a depth on a non-knob wire. The port it aimed at then takes nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_starters.py::test_a_starter_lands_at_the_point_as_one_undo_step",
+       "file": "tests/test_graph_starters.py",
+       "lines": [
+        80,
+        106
+       ]
+      },
+      {
+       "id": "tests/test_graph_starters.py::test_new_from_the_strip_lays_out_at_the_page_s_view",
+       "file": "tests/test_graph_starters.py",
+       "lines": [
+        43,
+        60
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_the_starter_wires_the_scene_to_all_outputs"
+     ]
+    },
+    {
+     "name": "test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "add feedback after wires the loop under the node's box in one undo step, and node and cable menus offer it per feeding port, disabled with a reason when it feeds nothing, absent on geometry",
+     "outcomes": [
+      {
+       "id": "graph.6",
+       "outcome": "A wire that closes a loop is refused, and the words point at a delay, naming whether the loop runs through the faces or the backdrop. A wire into a delay is never a dependency, so a feedback loop through a delay is legal and reads last frame's picture.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_graph_starters.py::test_add_feedback_after_lays_the_loop_below_the_node_s_box",
+       "file": "tests/test_graph_starters.py",
+       "lines": [
+        132,
+        169
+       ]
+      },
+      {
+       "id": "tests/test_graph_starters.py::test_the_menus_offer_feedback",
+       "file": "tests/test_graph_starters.py",
+       "lines": [
+        172,
+        207
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

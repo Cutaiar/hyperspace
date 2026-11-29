@@ -3,477 +3,601 @@
  "area": "media",
  "files": [
   {
-   "path": "tests/media/test_publishing.py",
-   "topic": "Publishing outputs over Syphon and NDI, and turning NDI on and off from the panel",
+   "path": "tests/media/test_sound_follows_the_transport.py",
+   "topic": "Each voice read by a head slaved to its transport: in order at rate 1, slewed, cut, held",
    "tests": [
     {
-     "name": "test_config_reads_each_outputs_publish_keys",
+     "name": "test_rate_1_reads_every_sample_once_in_order_on_the_transport",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over callbacks in and out of phase with the steps: a ramp track comes out stepping by one sample with the head on the transport",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_rate_1_is_every_sample_once_in_order_and_on_the_transport",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        99,
+        107
+       ]
+      },
+      {
+       "id": "tests/test_media_varispeed.py::test_rate_1_with_the_clocks_out_of_phase_repeats_and_skips_nothing",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        110,
+        122
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_any_rate_reads_that_many_samples_a_sample",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "syphon, ndi and window per output are read into slots, a bad type is a note with the default, and output 1 always has its window",
+     "asserts": "forward and reverse rates read rate samples per output sample",
      "outcomes": [
       {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_publish.py::test_config_reads_publish_keys",
-       "file": "tests/test_media_publish.py",
+       "id": "tests/test_media_varispeed.py::test_any_rate_reads_that_many_samples_a_sample",
+       "file": "tests/test_media_varispeed.py",
        "lines": [
-        24,
-        67
+        144,
+        154
        ]
       }
      ]
     },
     {
-     "name": "test_a_publish_only_output_has_no_window_and_one_with_nothing_to_publish_is_not_drawn",
+     "name": "test_a_real_clip_at_rate_2_is_an_octave_up_and_reversed_is_the_same_tone",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "window=false makes no window yet the slot is drawn and its switches registered; one with nothing to publish is not drawn and said once",
+     "asserts": "a real clip through adapter, channel and callback measures double pitch at rate 2 and the same pitch at -1",
      "outcomes": [
       {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.21",
+       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_publish.py::test_publish_only_output_has_no_window",
-       "file": "tests/test_media_publish.py",
+       "id": "tests/test_media_varispeed.py::test_a_real_clip_at_rate_2_is_an_octave_up_and_backwards_is_the_same_tone",
+       "file": "tests/test_media_varispeed.py",
        "lines": [
-        73,
-        101
+        761,
+        796
        ]
       }
      ]
     },
     {
-     "name": "test_a_publish_only_output_draws_offscreen_at_the_render_cap",
-     "how": "rewrite",
+     "name": "test_the_callback_starts_at_the_playhead_and_never_moves_the_transport",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "the publish-only view is sized at the render cap on an offscreen target with its publishers, and nothing is presented for it; no GLFW call order",
+     "asserts": "the first read is at the playhead and pulling blocks never moves the transport",
      "outcomes": [
       {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_publish.py::test_draw_render_draws_a_publish_only_output_offscreen_at_the_render_cap",
-       "file": "tests/test_media_publish.py",
+       "id": "tests/test_media_mixer.py::test_the_callback_starts_at_the_transports_position_and_moves_nothing_of_it",
+       "file": "tests/test_media_mixer.py",
        "lines": [
-        116,
-        149
+        83,
+        95
        ]
       }
      ]
     },
     {
-     "name": "test_each_published_output_hands_its_picture_to_its_publishers",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "each kind of output hands its picture byte for byte to its publishers, and a raising publisher is said on itself, not the frame",
+     "name": "test_rate_0_fades_over_one_block_then_reads_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "at rate 0 no voice plays, the level fades over one block to exact zeros with no track reads, and the track stays enabled",
      "outcomes": [
       {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_publish.py::test_each_published_output_hands_its_picture_to_its_publishers",
-       "file": "tests/test_media_publish.py",
+       "id": "tests/test_media_varispeed.py::test_rate_0_is_silence_after_one_block_fading_and_reads_nothing",
+       "file": "tests/test_media_varispeed.py",
        "lines": [
-        181,
-        220
+        201,
+        216
+       ]
+      },
+      {
+       "id": "tests/test_media_mixer.py::test_a_hold_is_silence_not_one_block_repeated",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        98,
+        107
        ]
       }
      ]
     },
     {
-     "name": "test_a_windowed_output_publishes_at_the_capped_size",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a window twice the render cap publishes at the capped size, equal byte for byte to a publish-only view",
+     "name": "test_a_jogs_dying_coast_fades_to_silence",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a jog coasting under HOLD_SPEED fades with the speed and ends a hold with no voice",
      "outcomes": [
       {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.8",
+       "outcome": "The transport plays a timed source at `rate` (\u22124\u2026+4, 0 holds), loops by `loop` / `pingpong` / `once` (once parks at either end), treats `pos` as a latch (the frame it moves the playhead jumps to pos \u00d7 duration, at rest the clip plays on), and adds `jog` as a sprung push that coasts back so the rate itself never lags; a clip of unknown length reads 0 and picks up its position once the duration is probed.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_publish.py::test_a_windowed_output_publishes_at_the_capped_size",
-       "file": "tests/test_media_publish.py",
+       "id": "tests/test_media_varispeed.py::test_a_jogs_dying_coast_fades_out_with_the_speed",
+       "file": "tests/test_media_varispeed.py",
        "lines": [
-        308,
-        332
+        233,
+        245
+       ]
+      },
+      {
+       "id": "tests/test_media_mixer.py::test_a_jogs_dying_coast_is_silence",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        257,
+        274
        ]
       }
      ]
     },
     {
-     "name": "test_ndi_out_never_blocks_the_frame",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "30 publishes to a 100 ms sender take under 50 ms, drops are counted, rows go top first, and close is bounded",
+     "name": "test_a_once_clip_parked_at_its_end_is_silent",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a once clip clamped at its end gives zeros and no playing voice though its rate is 1",
      "outcomes": [
       {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.9",
+       "outcome": "Each step the transport also says how the playhead really moves for the sound that follows it: `velocity` signed in clip-seconds per second (0 when parked at a `once` end, a drag of `pos` at the drag's speed, a jump at the rate) and `wrap` the loop length (0 unless looping).",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_publish.py::test_ndi_out_never_blocks",
-       "file": "tests/test_media_publish.py",
+       "id": "tests/test_media_varispeed.py::test_a_once_clip_parked_at_its_end_fades_and_stays_silent",
+       "file": "tests/test_media_varispeed.py",
        "lines": [
-        243,
-        280
+        455,
+        464
        ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failure_is_the_publishers_error_said_once",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a failure in the NDI read-back or the renderer copy becomes that publisher error status, said once",
-     "outcomes": [
+      },
       {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_publish.py::test_a_frame_half_failure_is_the_publishers_error_said_once",
-       "file": "tests/test_media_publish.py",
+       "id": "tests/test_media_mixer.py::test_a_once_clip_parked_at_its_end_is_silence",
+       "file": "tests/test_media_mixer.py",
        "lines": [
-        350,
-        380
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_fps_falls_to_zero_after_a_second_of_nothing",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "fps is about 60 while sending, 0 after a second of nothing, and counted afresh on the next send",
-     "outcomes": [
-      {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_publish.py::test_fps_falls_to_zero_when_nothing_was_sent_for_a_second",
-       "file": "tests/test_media_publish.py",
-       "lines": [
-        383,
-        408
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_missing_publish_library_is_an_error_status",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a missing library is the publisher error status, publishing to it does nothing, and the SYSTEM line reports it",
-     "outcomes": [
-      {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_publish.py::test_publish_lines_and_a_missing_library_is_an_error_status",
-       "file": "tests/test_media_publish.py",
-       "lines": [
-        283,
+        286,
         302
        ]
       }
      ]
     },
     {
-     "name": "test_a_real_ndi_out_is_received_right_way_up",
-     "how": "as-is",
-     "tier": "live",
-     "asserts": "a real NDI out is received by the NDI kind with matching colours, right way up and a positive fps",
-     "outcomes": [
-      {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_publish.py::test_ndi_out_loopback",
-       "file": "tests/test_media_publish.py",
-       "lines": [
-        414,
-        467
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_real_syphon_out_is_read_back_by_the_syphon_source",
-     "how": "as-is",
-     "tier": "live",
-     "asserts": "a real Syphon out is read back by the Syphon source with the picture colours and orientation, no readback",
-     "outcomes": [
-      {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_publish.py::test_syphon_out_loopback",
-       "file": "tests/test_media_publish.py",
-       "lines": [
-        493,
-        561
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_ndi_ask_opens_then_closes_a_sender_and_its_tap_on_the_next_frame",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "parametrized over a fake and a real render context: ask_ndi on then the next frame makes a sender and tap that publish with no error, and off removes them",
-     "outcomes": [
-      {
-       "id": "media.42",
-       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ndi_loop.py::test_an_ask_opens_then_closes_a_sender_and_its_tap",
-       "file": "tests/test_ndi_loop.py",
-       "lines": [
-        39,
-        52
-       ]
-      },
-      {
-       "id": "tests/test_media_publish.py::test_ndi_turned_on_and_off_from_the_panel_on_a_real_context",
-       "file": "tests/test_media_publish.py",
-       "lines": [
-        470,
-        488
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_turning_ndi_off_keeps_syphon_and_the_tap",
+     "name": "test_reverse_and_pingpongs_way_back_are_heard",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "turning NDI off closes only the NDI sender and keeps the Syphon publisher and the tap",
+     "asserts": "reverse and pingpong return leg give voices with speed -1",
      "outcomes": [
       {
-       "id": "media.42",
-       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
+       "id": "media.9",
+       "outcome": "Each step the transport also says how the playhead really moves for the sound that follows it: `velocity` signed in clip-seconds per second (0 when parked at a `once` end, a drag of `pos` at the drag's speed, a jump at the rate) and `wrap` the loop length (0 unless looping).",
        "severity": 2
       },
       {
-       "id": "media.41",
-       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_ndi_loop.py::test_turning_ndi_off_keeps_a_syphon_publisher_and_the_tap",
-       "file": "tests/test_ndi_loop.py",
-       "lines": [
-        55,
-        60
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_ndi_choice_is_this_macs_and_wins_at_launch",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "choices are written to this Mac file and applied over config at the next launch",
-     "outcomes": [
-      {
-       "id": "media.42",
-       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ndi_loop.py::test_the_choice_is_this_macs_file_and_wins_at_launch",
-       "file": "tests/test_ndi_loop.py",
-       "lines": [
-        76,
-        85
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_missing_or_bad_choice_file_is_no_choice",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a missing, corrupt or absent folder gives no choices",
-     "outcomes": [
-      {
-       "id": "media.42",
-       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ndi_loop.py::test_a_missing_or_bad_file_is_no_choice",
-       "file": "tests/test_ndi_loop.py",
-       "lines": [
-        88,
-        92
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_publish_only_output_takes_no_ask",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an output with no window cannot be asked and a saved choice does not apply",
-     "outcomes": [
-      {
-       "id": "media.42",
-       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ndi_loop.py::test_a_publish_only_output_is_configs_alone",
-       "file": "tests/test_ndi_loop.py",
-       "lines": [
-        68,
-        73
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_ndi_name_defaults_to_the_mac_and_keeps_a_configured_one",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the default name is the host without .local plus out n, and asking on for a slot with a configured name keeps it",
-     "outcomes": [
-      {
-       "id": "media.42",
-       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_ndi_loop.py::test_default_name_carries_the_mac",
-       "file": "tests/test_ndi_loop.py",
-       "lines": [
-        34,
-        36
-       ]
-      },
-      {
-       "id": "tests/test_ndi_loop.py::test_on_again_keeps_the_configs_name",
-       "file": "tests/test_ndi_loop.py",
-       "lines": [
-        63,
-        65
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/media/test_hot_reload.py",
-   "topic": "A hot reload of the media modules keeps what is running",
-   "tests": [
-    {
-     "name": "test_a_reload_keeps_the_stream_and_reaches_the_new_callback",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a mixer of an older class is re-classed on poll keeping its stream, backfills a new field, and the stream calls the new callback",
-     "outcomes": [
-      {
-       "id": "media.45",
-       "outcome": "A hot reload of the media modules keeps what is running: the mixer object is re-classed to the reloaded `Mixer` keeping its stream and reaching the new callback, and channels or sources made before a field existed (closer, mixer, sound, media sources) get it on first use.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_media_mixer.py::test_a_reload_of_the_module_keeps_the_stream_and_reaches_the_new_callback",
+       "id": "tests/test_media_mixer.py::test_reverse_and_pingpongs_way_back_are_heard",
        "file": "tests/test_media_mixer.py",
        "lines": [
-        718,
-        736
+        305,
+        320
        ]
       }
      ]
     },
     {
-     "name": "test_state_made_before_a_field_existed_gets_it_on_first_use",
-     "how": "merge",
+     "name": "test_a_drag_of_pos_reads_at_the_speed_of_the_drag",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "parametrized: a state lacking the mixer gets a Mixer on first poll, and one made before sources existed moves its resolver onto sources on first read",
+     "asserts": "a pos drag reads at the drag speed and goes silent at rest",
      "outcomes": [
       {
-       "id": "media.45",
-       "outcome": "A hot reload of the media modules keeps what is running: the mixer object is re-classed to the reloaded `Mixer` keeping its stream and reaching the new callback, and channels or sources made before a field existed (closer, mixer, sound, media sources) get it on first use.",
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.9",
+       "outcome": "Each step the transport also says how the playhead really moves for the sound that follows it: `velocity` signed in clip-seconds per second (0 when parked at a `once` end, a drag of `pos` at the drag's speed, a jump at the rate) and `wrap` the loop length (0 unless looping).",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_media_mixer.py::test_a_media_state_from_before_the_mixer_gets_one",
-       "file": "tests/test_media_mixer.py",
+       "id": "tests/test_media_varispeed.py::test_a_drag_of_pos_reads_at_the_speed_of_the_drag",
+       "file": "tests/test_media_varispeed.py",
        "lines": [
-        750,
-        754
+        279,
+        298
        ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_small_error_slews_shut_without_a_click",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a 100 ms error is closed by a pitch bend with no jump",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_small_error_slews_without_a_click_and_closes",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        303,
+        318
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_slower_audio_clock_is_held_in_sync_by_an_inaudible_bend",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a 0.1 percent clock difference is slewed with no cut and bounded error",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_slower_audio_clock_is_held_in_sync_by_a_bend_too_small_to_hear",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        125,
+        139
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_inside_the_dead_band_the_head_is_left_alone",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an error inside the dead band leaves the head at speed 1",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_inside_the_dead_band_the_head_is_left_alone",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        371,
+        379
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_clock_jitter_is_no_error_at_any_rate",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "jittered frame times at rates up to 15.9 never bend the speed or fade",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_the_clocks_jitter_is_no_error_at_any_rate",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        321,
+        340
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_slew_against_a_slow_transport_never_stops_the_tape",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a large error at rate 0.1 never drives the head speed to a stop",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_slew_against_a_slow_transport_never_stops_the_tape",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        356,
+        368
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_after_a_slew_rate_1_reads_whole_samples_again",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "once a slew settles rate 1 reads whole samples in order",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_after_a_slew_rate_1_comes_back_to_whole_samples",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        343,
+        353
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_error_is_measured_the_short_way_round_the_loop",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a transport wrapped ahead of the head gives no cut and no trim",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_the_error_is_measured_the_short_way_round_the_loop",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        430,
+        443
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_far_scrub_is_one_block_crossfade_then_on_the_transport",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a 10 s jump is cut with an exact one-block crossfade and then plays on the transport",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_far_scrub_is_a_crossfade_within_one_block_then_on_the_transport",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        250,
+        266
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_scrub_at_rate_0_lands_silent",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a jump at rate 0 is silent and the head moves to the new place",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_scrub_at_rate_0_lands_silent",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        269,
+        276
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_play_after_a_hold_starts_on_the_transport_fading_in",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "resuming from rate 0 starts at the transport position and fades in",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
       },
       {
-       "id": "tests/test_meta_line.py::test_a_media_state_from_before_the_split_finds_its_sources",
-       "file": "tests/test_meta_line.py",
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_play_after_a_hold_starts_on_the_transport_and_fades_in",
+       "file": "tests/test_media_varispeed.py",
        "lines": [
-        112,
-        119
+        219,
+        230
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_reverse_through_zero_is_a_turn_not_a_click",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a rate flipping to -1 turns with no step over 1.5 samples and back",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_reverse_through_zero_speed_is_a_turn_not_a_click",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        167,
+        176
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_rate_change_glides_inside_one_block",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a rate change ramps the read step across one block",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_rate_change_glides_inside_one_block",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        157,
+        164
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_stuck_frame_thread_is_ridden_through_then_faded",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with no frame steps the head rides on, then fades to silence, and resumes on the transport",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_stuck_frame_thread_is_ridden_through_then_faded_not_free_run",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        382,
+        398
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_transports_on_one_track_read_apart_and_a_new_voice_fades_in",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two transports on one track get their own heads 4 s apart, each fading in",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_new_voice_fades_in_and_two_transports_on_one_track_read_apart",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        652,
+        666
        ]
       }
      ]

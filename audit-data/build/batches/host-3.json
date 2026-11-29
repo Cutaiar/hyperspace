@@ -3,335 +3,536 @@
  "area": "host",
  "files": [
   {
-   "path": "tests/host/test_windows_and_presenting.py",
-   "topic": "opening the outputs, the hidden root, what a window presents, and pacing the loop",
+   "path": "tests/host/test_hot_reload.py",
+   "topic": "hot reload: the watched list, what a save re-classes, a broken save, and the target list",
    "tests": [
     {
-     "name": "test_one_window_per_listed_output_cascaded_off_output_1",
+     "name": "test_every_package_module_but_the_cold_core_is_watched",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "one window per output, titled, sharing with root and cascaded off output 1's spot",
+     "asserts": "every module under hyperspace/ except the cold set is in MODULES and nothing else is",
      "outcomes": [
       {
-       "id": "host.24",
-       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
-       "severity": 2
+       "id": "host.13",
+       "outcome": "hotreload.MODULES lists every package module but the cold core (app, hotreload, hot_slots, offline, watchdog, segment), in dependency order with leaves first, so a reload rebinds every from-import to the fresh objects.",
+       "severity": 1
       }
      ],
      "sources": [
       {
-       "id": "tests/test_app_boundary.py::test_one_window_per_listed_output",
-       "file": "tests/test_app_boundary.py",
+       "id": "tests/test_hotreload.py::test_every_package_module_but_the_cold_core_is_watched",
+       "file": "tests/test_hotreload.py",
        "lines": [
-        1191,
-        1228
+        279,
+        306
        ]
       }
      ]
     },
     {
-     "name": "test_a_later_output_whose_screen_is_absent_or_ambiguous_is_not_opened",
+     "name": "test_the_watch_list_is_in_dependency_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "no watched module from-imports one later in MODULES",
+     "outcomes": [
+      {
+       "id": "host.13",
+       "outcome": "hotreload.MODULES lists every package module but the cold core (app, hotreload, hot_slots, offline, watchdog, segment), in dependency order with leaves first, so a reload rebinds every from-import to the fresh objects.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_the_watch_list_is_in_dependency_order",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        332,
+        341
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dotted_name_reloads_a_subpackage_module",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a dotted MODULES name reloads a subpackage module",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      },
+      {
+       "id": "host.13",
+       "outcome": "hotreload.MODULES lists every package module but the cold core (app, hotreload, hot_slots, offline, watchdog, segment), in dependency order with leaves first, so a reload rebinds every from-import to the fresh objects.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_dotted_names_reach_a_subpackage_module",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        351,
+        364
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_save_re_classes_live_objects_keeping_state_and_rebinds_downstream",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a saved leaf re-classes a live object with its state, rebinds the downstream from-import and runs on_reload",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_swap_keeps_state_rebinds_downstream_and_hooks",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        94,
+        107
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_saved_importer_reloads_only_itself_and_what_follows",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "saving the importer reloads only it and the leaf's instances stay untouched",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_downstream_change_leaves_leaf_alone",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        179,
+        189
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reloaded_dataclass_backfills_new_fields",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "new fields come from default and default_factory and existing values are untouched",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_dataclass_backfill",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        166,
+        176
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_save_of_deck_py_re_classes_the_live_deck_and_backfills_a_new_field",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a copy of deck.py with a new field re-classes the live deck and backfills it",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck.py::test_a_save_of_deck_py_re_classes_the_live_deck_and_back_fills_a_new_field",
+       "file": "tests/test_deck.py",
+       "lines": [
+        270,
+        321
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_enum_keeps_its_identity_across_a_reload",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "an Enum keeps its class and members and an added member leaves a sticky restart note; a real params.py reload in a subprocess keeps Kind and a live toggle toggles",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_an_enum_a_reloaded_module_defines_keeps_its_identity",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        390,
+        411
+       ]
+      },
+      {
+       "id": "tests/test_hotreload.py::test_reloading_params_keeps_kind_identity",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        483,
+        493
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_module_never_or_late_imported_is_skipped_until_it_exists",
      "how": "merge",
      "tier": "fast",
-     "asserts": "later outputs on missing, ambiguous or out-of-range screens, or whose window cannot be made, are not opened and said once; output 1 always opens",
+     "asserts": "a watched module never imported is skipped with no error, and one first imported after the reloader is recorded, not reloaded, then reloads on a later edit",
      "outcomes": [
       {
-       "id": "host.24",
-       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
-       "severity": 2
-      },
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_app_boundary.py::test_a_later_output_whose_named_screen_is_absent_is_not_opened",
-       "file": "tests/test_app_boundary.py",
+       "id": "tests/test_hotreload.py::test_an_unimported_optional_module_is_skipped",
+       "file": "tests/test_hotreload.py",
        "lines": [
-        919,
-        948
-       ]
-      },
-      {
-       "id": "tests/test_app_boundary.py::test_a_later_output_whose_screen_is_absent_is_not_opened",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        1231,
-        1266
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_later_output_that_cannot_build_is_closed_and_said",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the presenter log shows each output opened, an unbuildable later output closed with a note; no main-source or swap_interval text checks",
-     "outcomes": [
-      {
-       "id": "host.24",
-       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
-       "severity": 2
-      },
-      {
-       "id": "host.33",
-       "outcome": "The first live display window's swap paces the loop (swap interval 1) and every other window swaps without waiting; the handover runs between frames and never touches a window not in the list; under it a floor holds the loop to 240 Hz on average after a paced swap (a burst of 8 free, trusting no display's refresh) and to 60 Hz when nothing swapped or no display is connected, so a healthy loop is never slowed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_app_boundary.py::test_only_the_first_output_waits_for_the_screen",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        1398,
-        1437
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_output_1s_presenter_failing_stops_the_launch",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "output 1's presenter failing raises and leaves the root context current",
-     "outcomes": [
-      {
-       "id": "host.24",
-       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_app_boundary.py::test_output_1_failing_its_presenter_stops_the_launch",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        1440,
-        1451
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_output_whose_display_is_away_says_so_on_its_block",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a slot on an unconnected display carries a missing note and the others do not",
-     "outcomes": [
-      {
-       "id": "host.24",
-       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_an_output_whose_display_is_away_says_so_on_its_block",
-       "file": "tests/test_displays.py",
-       "lines": [
-        505,
-        508
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_display_that_will_not_build_hands_its_output_on",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a failed first display is destroyed and hands the slot to the next with its flips; a failed further display or window is dropped with a note while the first stands",
-     "outcomes": [
-      {
-       "id": "host.24",
-       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_first_display_that_wont_build_hands_over_to_the_next",
-       "file": "tests/test_displays.py",
-       "lines": [
-        917,
-        944
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_further_display_that_wont_build_is_destroyed_and_said",
-       "file": "tests/test_displays.py",
-       "lines": [
-        947,
-        966
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_further_window_that_wont_open_goes_and_the_first_stands",
-       "file": "tests/test_displays.py",
-       "lines": [
-        452,
+        447,
         458
        ]
+      },
+      {
+       "id": "tests/test_hotreload.py::test_a_module_imported_after_the_reloader_is_seen_not_reloaded",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        414,
+        428
+       ]
       }
      ]
     },
     {
-     "name": "test_a_render_on_two_displays_opens_a_window_on_each_with_its_flips",
+     "name": "test_the_library_watchers_are_polled_on_the_same_cadence",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "twin-named displays each get a window with their own flips and fullscreen",
+     "asserts": "a library watcher is polled with the module poll, gated by the same period, its status passed on",
      "outcomes": [
       {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
-      },
-      {
-       "id": "host.24",
-       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_displays.py::test_a_render_on_two_displays_opens_a_window_on_each_with_its_own_flips",
-       "file": "tests/test_displays.py",
+       "id": "tests/test_hotreload.py::test_watchers_are_polled_on_the_same_cadence",
+       "file": "tests/test_hotreload.py",
        "lines": [
-        434,
-        449
+        192,
+        199
        ]
       }
      ]
     },
     {
-     "name": "test_the_root_window_is_hidden_and_shares_with_every_other",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the root's hints are hidden, single-sample and opaque, and every window shares with it; no main-source asserts",
-     "outcomes": [
-      {
-       "id": "host.31",
-       "outcome": "The picture depends on no display: a hidden root window holds the render context, the frame is drawn there onto an explicitly bound offscreen target each frame, every window only presents it, and the root is destroyed last; output 1 with no display connected still draws and publishes.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_app_boundary.py::test_the_root_window_is_hidden_and_shares_with_every_other",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        1327,
-        1343
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_output_1_with_no_display_still_draws_and_the_control_window_opens",
+     "name": "test_a_save_that_does_not_parse_is_refused_naming_file_and_line_until_fixed",
      "how": "merge",
      "tier": "fast",
-     "asserts": "output 1 with no display has no window yet applies and is drawn to publish, the control window opens, and an unconfigured slot is not drawn",
+     "asserts": "a syntax error is refused once on r.error starting with the file path and line, the old code runs on, and the next good save reloads",
      "outcomes": [
       {
-       "id": "host.31",
-       "outcome": "The picture depends on no display: a hidden root window holds the render context, the frame is drawn there onto an explicitly bound offscreen target each frame, every window only presents it, and the root is destroyed last; output 1 with no display connected still draws and publishes.",
+       "id": "host.15",
+       "outcome": "A broken save never kills the app: a file that does not parse is refused before anything reloads, with file:line on the toast; an import error or a target that refuses (layout differs, a raising on_reload) is said on reloader.error naming each with a count, while every other target is still re-classed; the error is shown once, not on every poll, and the next save tries again.",
        "severity": 3
-      },
-      {
-       "id": "host.24",
-       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
-       "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_displays.py::test_output_1_with_no_display_has_no_window_and_the_control_window_still_opens",
-       "file": "tests/test_displays.py",
+       "id": "tests/test_hotreload.py::test_bad_save_keeps_last_good_until_fixed",
+       "file": "tests/test_hotreload.py",
        "lines": [
-        421,
-        431
+        110,
+        125
        ]
       },
       {
-       "id": "tests/test_displays.py::test_a_publisher_with_no_display_keeps_publishing_and_an_empty_slot_is_not_drawn",
-       "file": "tests/test_displays.py",
+       "id": "tests/test_hotreload.py::test_a_syntax_error_names_the_file_by_its_path",
+       "file": "tests/test_hotreload.py",
        "lines": [
-        498,
-        502
+        431,
+        444
        ]
       }
      ]
     },
     {
-     "name": "test_one_output_draws_what_renderer_draw_would",
-     "how": "rewrite",
+     "name": "test_a_refused_target_or_raising_hook_strands_no_other",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "the draw log, the View's fields and the handoff match a direct Renderer.draw; no getsource comparison",
+     "asserts": "parametrized on a layout refusal, a missing target and a raising on_reload: each is named once with a count and every other target is still re-classed and hooked",
      "outcomes": [
       {
-       "id": "host.31",
-       "outcome": "The picture depends on no display: a hidden root window holds the render context, the frame is drawn there onto an explicitly bound offscreen target each frame, every window only presents it, and the root is destroyed last; output 1 with no display connected still draws and publishes.",
-       "severity": 3
-      },
-      {
-       "id": "host.32",
-       "outcome": "A window swaps only a whole picture it was just given: a draw that raises, a view that caught an error, or a present that raises leaves that window on its last frame with the slot's error; a later output's or further display's failure is a warning naming it and the others still present; output 1's caught error or present failure is raised after the others presented, so it reaches the red banner; the root context is current again whatever happened.",
+       "id": "host.15",
+       "outcome": "A broken save never kills the app: a file that does not parse is refused before anything reloads, with file:line on the toast; an import error or a target that refuses (layout differs, a raising on_reload) is said on reloader.error naming each with a count, while every other target is still re-classed; the error is shown once, not on every poll, and the next save tries again.",
        "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_app_boundary.py::test_one_output_draws_the_view_renderer_draw_would",
-       "file": "tests/test_app_boundary.py",
+       "id": "tests/test_hotreload.py::test_a_refused_target_strands_no_other_and_all_are_named",
+       "file": "tests/test_hotreload.py",
        "lines": [
-        1497,
-        1535
+        128,
+        148
+       ]
+      },
+      {
+       "id": "tests/test_hotreload.py::test_a_raising_hook_strands_no_other",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        151,
+        163
        ]
       }
      ]
     },
     {
-     "name": "test_the_root_draws_and_flushes_before_any_window_presents_output_1_last",
+     "name": "test_every_swap_target_lives_in_a_watched_module",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "every Deck.targets and app swap target names a watched module defining its class, deck first, each object once; built from live objects, not app.py source",
+     "outcomes": [
+      {
+       "id": "host.16",
+       "outcome": "The hot-reload target list covers every long-lived object, re-evaluated at each swap: both decks (Deck.targets: the deck first, its renderer parts, view, registry and every param, marks, undo, sources, router, loadable patches, learn, clock, every LFO, envelope and lane, totem, poi and grip state), the meta controller and its pointers and players, the fade and mix, the media channels and folder, the panel, the audio chain, every output, presenter and backend, the display list and hotplug, the root and pacer, the library, the devices and the world.",
+       "severity": 2
+      },
+      {
+       "id": "host.13",
+       "outcome": "hotreload.MODULES lists every package module but the cold core (app, hotreload, hot_slots, offline, watchdog, segment), in dependency order with leaves first, so a reload rebinds every from-import to the fresh objects.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck.py::test_every_swap_target_lives_in_a_watched_module",
+       "file": "tests/test_deck.py",
+       "lines": [
+        247,
+        267
+       ]
+      },
+      {
+       "id": "tests/test_hotreload.py::test_every_swap_target_lives_in_a_watched_module",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        268,
+        276
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_meta_controller_and_its_pointers_are_swap_targets",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "draw, flush, later outputs, then output 1, the root current again and no swap for a zero-size window",
+     "asserts": "MetaController.targets lists the meta, its pointers and each object under a watched module and class",
      "outcomes": [
       {
-       "id": "host.32",
-       "outcome": "A window swaps only a whole picture it was just given: a draw that raises, a view that caught an error, or a present that raises leaves that window on its last frame with the slot's error; a later output's or further display's failure is a warning naming it and the others still present; output 1's caught error or present failure is raised after the others presented, so it reaches the red banner; the root context is current again whatever happened.",
-       "severity": 3
-      },
-      {
-       "id": "host.33",
-       "outcome": "The first live display window's swap paces the loop (swap interval 1) and every other window swaps without waiting; the handover runs between frames and never touches a window not in the list; under it a floor holds the loop to 240 Hz on average after a paced swap (a burst of 8 free, trusting no display's refresh) and to 60 Hz when nothing swapped or no display is connected, so a healthy loop is never slowed.",
+       "id": "host.16",
+       "outcome": "The hot-reload target list covers every long-lived object, re-evaluated at each swap: both decks (Deck.targets: the deck first, its renderer parts, view, registry and every param, marks, undo, sources, router, loadable patches, learn, clock, every LFO, envelope and lane, totem, poi and grip state), the meta controller and its pointers and players, the fade and mix, the media channels and folder, the panel, the audio chain, every output, presenter and backend, the display list and hotplug, the root and pacer, the library, the devices and the world.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_app_boundary.py::test_the_rendering_context_is_flushed_before_a_presenter",
-       "file": "tests/test_app_boundary.py",
+       "id": "tests/test_meta_controller.py::test_the_meta_controller_is_a_swap_target_of_a_watched_module",
+       "file": "tests/test_meta_controller.py",
        "lines": [
-        1538,
-        1561
+        490,
+        506
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_watchdog.py",
+   "topic": "the stall log, render errors and stalls, and the watchdog never stopping the show",
+   "tests": [
+    {
+     "name": "test_a_stall_is_logged_once_with_every_thread",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "on a fake clock no entry under 2 s, one entry with the patch and thread stacks past it, a second only after a pet",
+     "outcomes": [
+      {
+       "id": "host.18",
+       "outcome": "When no frame completes for 2 s the stall log (<home>/stall.log) gets one 'stall' entry with the wall time, the on-air loaded patch, how long it was stuck and every thread's stack, once per stall; a stall holding the GIL is still dumped by faulthandler's own timer, kill -USR1 dumps on demand, and the SYSTEM page counts the entries by kind and the raw dumps.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_watchdog.py::test_a_stall_is_logged_once_with_every_thread",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        44,
+        63
        ]
       }
      ]
     },
     {
-     "name": "test_a_raising_present_leaves_that_window_on_its_last_frame",
-     "how": "merge",
+     "name": "test_a_frame_that_blocks_is_caught_by_the_thread",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "a raising later presenter warns naming the output and others swap; output 1's failure is raised after the others and frame marks a render failure",
+     "asserts": "a real blocking frame is dumped once naming the blocker and the loop goes on",
      "outcomes": [
       {
-       "id": "host.32",
-       "outcome": "A window swaps only a whole picture it was just given: a draw that raises, a view that caught an error, or a present that raises leaves that window on its last frame with the slot's error; a later output's or further display's failure is a warning naming it and the others still present; output 1's caught error or present failure is raised after the others presented, so it reaches the red banner; the root context is current again whatever happened.",
+       "id": "host.18",
+       "outcome": "When no frame completes for 2 s the stall log (<home>/stall.log) gets one 'stall' entry with the wall time, the on-air loaded patch, how long it was stuck and every thread's stack, once per stall; a stall holding the GIL is still dumped by faulthandler's own timer, kill -USR1 dumps on demand, and the SYSTEM page counts the entries by kind and the raw dumps.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_watchdog.py::test_a_frame_that_blocks_is_caught_by_the_thread",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        72,
+        102
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_sigusr1_dumps_on_demand",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "SIGUSR1 writes a raw dump with the current thread and the status counts it",
+     "outcomes": [
+      {
+       "id": "host.18",
+       "outcome": "When no frame completes for 2 s the stall log (<home>/stall.log) gets one 'stall' entry with the wall time, the on-air loaded patch, how long it was stuck and every thread's stack, once per stall; a stall holding the GIL is still dumped by faulthandler's own timer, kill -USR1 dumps on demand, and the SYSTEM page counts the entries by kind and the raw dumps.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_watchdog.py::test_sigusr1_dumps_on_demand",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        105,
+        117
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_stall_that_holds_the_gil_is_caught_by_faulthandler",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a subprocess holding the GIL gets a raw dump from faulthandler's timer",
+     "outcomes": [
+      {
+       "id": "host.18",
+       "outcome": "When no frame completes for 2 s the stall log (<home>/stall.log) gets one 'stall' entry with the wall time, the on-air loaded patch, how long it was stuck and every thread's stack, once per stall; a stall holding the GIL is still dumped by faulthandler's own timer, kill -USR1 dumps on demand, and the SYSTEM page counts the entries by kind and the raw dumps.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_watchdog.py::test_a_stall_that_holds_the_gil_is_caught_by_the_c_backstop",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        296,
+        319
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_watchdog_never_stops_the_show",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a log that will not open leaves it off with the reason and a raising check is kept on error while the thread runs",
+     "outcomes": [
+      {
+       "id": "host.20",
+       "outcome": "The watchdog never stops the show: a log that will not open, a platform with no SIGUSR1, a write or read that fails is kept on error and the show goes on; it starts last, after startup, and is closed first at teardown so neither counts as a stall.",
        "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_watchdog.py::test_it_never_stops_the_show",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        120,
+        146
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_raising_draw_is_logged_once_per_error_and_bannered",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "app.frame with a raising draw gives one render error per distinct error with traceback, the panel still draws and the banner clears on success",
+     "outcomes": [
+      {
+       "id": "host.19",
+       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
+       "severity": 2
       },
+      {
+       "id": "host.3",
+       "outcome": "Each guarded block of the frame (the crossfader, the devices, the media poll, the macros, each undo tick, the audio-to-sinks step, the integrator, the re-root, the world, the render draw, the panel draw) catches its own exception: the error is put on reloader.runtime_error and the control window's toast, the rest of the frame still runs and both windows still draw, and the next clean frame clears it. The integrator is guarded on its own, so the turn keeps moving through a step that raises every frame.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_watchdog.py::test_a_raising_draw_is_logged_once_with_its_traceback_and_bannered",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        161,
+        206
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_stranded_target_nonfinite_params_and_warnings_are_logged_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "each is logged once and a dismissed warning does not come back",
+     "outcomes": [
       {
        "id": "host.19",
        "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
@@ -340,932 +541,111 @@
      ],
      "sources": [
       {
-       "id": "tests/test_app_boundary.py::test_a_raising_presenter_does_not_stop_the_frame",
+       "id": "tests/test_watchdog.py::test_a_stranded_target_nonfinite_params_and_warnings_are_logged_once",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        209,
+        232
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_render_window_that_stops_presenting_is_a_render_stall",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "3 s unpresentable gives one render stall naming the window state, and recovery clears it",
+     "outcomes": [
+      {
+       "id": "host.19",
+       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_watchdog.py::test_a_render_window_that_stops_presenting_is_logged",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        235,
+        271
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_backend_reads_the_window_state",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "GlfwBackend.window_state reports presentable and monitor and flips on minimise",
+     "outcomes": [
+      {
+       "id": "host.19",
+       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_watchdog.py::test_the_backend_reads_the_window_state",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        274,
+        293
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_dark_output_is_a_warning_and_all_dark_is_the_stall",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "one dark output of two is one warning naming it and no stall, a failed present is logged with its traceback, both dark is one render stall and no warning",
+     "outcomes": [
+      {
+       "id": "host.19",
+       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_watchdog.py::test_one_dark_output_of_two_is_a_warning_not_a_stall",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        339,
+        378
+       ]
+      },
+      {
+       "id": "tests/test_watchdog.py::test_no_output_presenting_is_the_stall",
+       "file": "tests/test_watchdog.py",
+       "lines": [
+        381,
+        401
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pending_gl_error_is_told_and_out_of_memory_reaches_the_banner",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "pending GL errors are told before the flush, out-of-memory reaches the banner and the rest the log",
+     "outcomes": [
+      {
+       "id": "host.19",
+       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_a_pending_gl_error_is_told_not_hidden_and_not_blamed_on_the_flush",
        "file": "tests/test_app_boundary.py",
        "lines": [
-        1564,
-        1631
-       ]
-      },
-      {
-       "id": "tests/test_app_boundary.py::test_output_1_failing_its_present_reaches_the_red_banner",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        1673,
-        1710
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_later_output_whose_view_failed_holds_its_last_frame",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "its caught error goes on its slot, it is not swapped, others present, and a good frame clears it",
-     "outcomes": [
-      {
-       "id": "host.32",
-       "outcome": "A window swaps only a whole picture it was just given: a draw that raises, a view that caught an error, or a present that raises leaves that window on its last frame with the slot's error; a later output's or further display's failure is a warning naming it and the others still present; output 1's caught error or present failure is raised after the others presented, so it reaches the red banner; the root context is current again whatever happened.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_app_boundary.py::test_a_later_output_whose_view_failed_says_so_and_holds",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        1634,
-        1670
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_further_display_undoes_output_1s_flips_and_applies_its_own",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "_also_handoff undoes output 1's flips, applies the further display's and keeps a fade's mix flip right",
-     "outcomes": [
-      {
-       "id": "host.32",
-       "outcome": "A window swaps only a whole picture it was just given: a draw that raises, a view that caught an error, or a present that raises leaves that window on its last frame with the slot's error; a later output's or further display's failure is a warning naming it and the others still present; output 1's caught error or present failure is raised after the others presented, so it reaches the red banner; the root context is current again whatever happened.",
-       "severity": 3
-      },
-      {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_also_handoff_undoes_output_1s_flips_and_keeps_anothers_mix_right",
-       "file": "tests/test_displays.py",
-       "lines": [
-        1014,
-        1029
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_first_live_window_paces_and_the_handover_touches_only_listed_windows",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "choose sets interval 1 on the first live window and 0 on the old, touches no GL when unchanged, never makes an unlisted window current, and leaves the root current",
-     "outcomes": [
-      {
-       "id": "host.33",
-       "outcome": "The first live display window's swap paces the loop (swap interval 1) and every other window swaps without waiting; the handover runs between frames and never touches a window not in the list; under it a floor holds the loop to 240 Hz on average after a paced swap (a burst of 8 free, trusting no display's refresh) and to 60 Hz when nothing swapped or no display is connected, so a healthy loop is never slowed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pacing.py::test_the_first_live_window_paces_and_the_old_one_stops_waiting",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        179,
-        189
-       ]
-      },
-      {
-       "id": "tests/test_pacing.py::test_a_window_already_gone_is_not_touched",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        192,
-        201
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_handover_resets_the_floor_and_the_rate_follows",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "after each handover the measured rate follows the new pacing; no floor.tokens assert",
-     "outcomes": [
-      {
-       "id": "host.33",
-       "outcome": "The first live display window's swap paces the loop (swap interval 1) and every other window swaps without waiting; the handover runs between frames and never touches a window not in the list; under it a floor holds the loop to 240 Hz on average after a paced swap (a burst of 8 free, trusting no display's refresh) and to 60 Hz when nothing swapped or no display is connected, so a healthy loop is never slowed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pacing.py::test_a_handover_resets_the_floor_and_the_rate_follows",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        204,
-        213
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_swap_that_does_not_wait_is_held_to_240_hz_believing_no_refresh",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a paced swap returning at once is held near 240 Hz, a 120 fps loop stays at 120 whatever displays say, and a failing get_monitors still holds 240",
-     "outcomes": [
-      {
-       "id": "host.33",
-       "outcome": "The first live display window's swap paces the loop (swap interval 1) and every other window swaps without waiting; the handover runs between frames and never touches a window not in the list; under it a floor holds the loop to 240 Hz on average after a paced swap (a burst of 8 free, trusting no display's refresh) and to 60 Hz when nothing swapped or no display is connected, so a healthy loop is never slowed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pacing.py::test_a_swap_that_does_not_wait_cannot_run_the_loop_away",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        64,
-        69
-       ]
-      },
-      {
-       "id": "tests/test_pacing.py::test_the_floor_believes_no_displays_refresh",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        94,
-        101
-       ]
-      },
-      {
-       "id": "tests/test_pacing.py::test_a_window_system_that_will_not_say_caps_nothing_real",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        126,
-        134
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_healthy_loop_never_waits",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "uneven frames averaging 13 ms and a burst under BURST never sleep, and after a long stall only BURST frames go free",
-     "outcomes": [
-      {
-       "id": "host.33",
-       "outcome": "The first live display window's swap paces the loop (swap interval 1) and every other window swaps without waiting; the handover runs between frames and never touches a window not in the list; under it a floor holds the loop to 240 Hz on average after a paced swap (a burst of 8 free, trusting no display's refresh) and to 60 Hz when nothing swapped or no display is connected, so a healthy loop is never slowed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pacing.py::test_a_healthy_loop_never_waits_however_uneven",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        72,
-        91
-       ]
-      },
-      {
-       "id": "tests/test_pacing.py::test_a_stall_is_not_paid_back_as_a_burst",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        153,
-        162
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_with_nothing_swapped_or_no_display_the_loop_runs_at_60_hz",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over no live window, windows with no display connected and a frame that swapped nothing: 60 Hz; displays going away mid-run drop the rate to 60 without a restart (no call count)",
-     "outcomes": [
-      {
-       "id": "host.33",
-       "outcome": "The first live display window's swap paces the loop (swap interval 1) and every other window swaps without waiting; the handover runs between frames and never touches a window not in the list; under it a floor holds the loop to 240 Hz on average after a paced swap (a burst of 8 free, trusting no display's refresh) and to 60 Hz when nothing swapped or no display is connected, so a healthy loop is never slowed.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pacing.py::test_no_display_live_a_timer_at_60",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        104,
-        108
-       ]
-      },
-      {
-       "id": "tests/test_pacing.py::test_no_display_connected_with_windows_alive_a_timer_at_60",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        111,
-        116
-       ]
-      },
-      {
-       "id": "tests/test_pacing.py::test_a_frame_that_swapped_nothing_is_on_the_timer",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        119,
-        123
-       ]
-      },
-      {
-       "id": "tests/test_pacing.py::test_the_displays_are_counted_about_once_a_second",
-       "file": "tests/test_pacing.py",
-       "lines": [
-        137,
-        150
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/host/test_on_air.py",
-   "topic": "on air and the crossfader: the side, a crossing, timed fades and hand moves, the meta controls, and refusals between ends",
-   "tests": [
-    {
-     "name": "test_on_air_follows_the_faders_side_and_never_flaps_at_the_middle",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "on air and the parked list follow the fader's side, jitter about the middle never flips it, and a crossing past MIDDLE does",
-     "outcomes": [
-      {
-       "id": "host.37",
-       "outcome": "On air follows the crossfader's side, crossing only 0.03 past the middle so a fader at the middle never flaps; going on air lets go of the left deck's base chase, puts every player where its duty says, takes the keys and the mouse to the deck now on air, leaves the panel where it was and latches the undo stack.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_at_0_exactly_today_and_on_air_is_the_side_the_fader_is_on",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        69,
-        81
-       ]
-      },
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_fader_sitting_at_the_middle_does_not_flap",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        84,
-        96
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_crossing_moves_players_keys_and_mouse_and_latches_undo",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "one on_air move, players by duty, keys (even pointed elsewhere) and mouse to the new picture, the panel stays and undo is latched",
-     "outcomes": [
-      {
-       "id": "host.37",
-       "outcome": "On air follows the crossfader's side, crossing only 0.03 past the middle so a fader at the middle never flaps; going on air lets go of the left deck's base chase, puts every player where its duty says, takes the keys and the mouse to the deck now on air, leaves the panel where it was and latches the undo stack.",
-       "severity": 3
-      },
-      {
-       "id": "host.41",
-       "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo \u2318Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
-       "severity": 2
-      },
-      {
-       "id": "host.2",
-       "outcome": "The crossfader is ticked first in the frame, so the deck that arrives on air this frame is the one whose registry, router, dim, bands, render cap and draw the rest of the frame uses; Host's flat handles (reg, view, router, lfos, renderer, deck) read through the on-air pointer and learn and undo through the panel's pointer.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_crossing_moves_on_air_once_and_each_player_with_its_duty",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        107,
-        126
-       ]
-      },
-      {
-       "id": "tests/test_deck_crossfade.py::test_keys_pointed_elsewhere_go_to_the_picture_at_a_crossing",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        129,
-        135
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_held_chase_lets_go_on_the_deck_leaving_air",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a held chase on the leaving deck is released with at most one undo step",
-     "outcomes": [
-      {
-       "id": "host.37",
-       "outcome": "On air follows the crossfader's side, crossing only 0.03 past the middle so a fader at the middle never flaps; going on air lets go of the left deck's base chase, puts every player where its duty says, takes the keys and the mouse to the deck now on air, leaves the panel where it was and latches the undo stack.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_held_chase_lets_go_on_the_deck_left_one_step_on_its_stack",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        138,
-        147
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_the_deck_on_air_lands_the_meta_after_a_crossing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "reg.lands for a meta param moves to the deck now on air",
-     "outcomes": [
-      {
-       "id": "host.2",
-       "outcome": "The crossfader is ticked first in the frame, so the deck that arrives on air this frame is the one whose registry, router, dim, bands, render cap and draw the rest of the frame uses; Host's flat handles (reg, view, router, lfos, renderer, deck) read through the on-air pointer and learn and undo through the panel's pointer.",
-       "severity": 2
-      },
-      {
-       "id": "host.37",
-       "outcome": "On air follows the crossfader's side, crossing only 0.03 past the middle so a fader at the middle never flaps; going on air lets go of the left deck's base chase, puts every player where its duty says, takes the keys and the mouse to the deck now on air, leaves the panel where it was and latches the undo stack.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_only_the_deck_on_air_lands_the_meta_after_a_crossing",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        150,
-        155
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_desk_fader_on_a_meta_param_reads_on_across_the_middle",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a caught desk fader keeps its catch and value across a crossing and moves on a new message",
-     "outcomes": [
-      {
-       "id": "host.41",
-       "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo \u2318Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_desk_fader_on_a_meta_param_reads_on_across_the_middle",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        158,
-        182
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_timed_fade_runs_over_its_seconds_and_crosses_once",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "xfade runs up over xfade_s, crosses once and runs home",
-     "outcomes": [
-      {
-       "id": "host.38",
-       "outcome": "A timed crossfade runs the fader from where it is to the off-air end over output.xfade_s (0 a cut); a hand moving the desk's fader 2.5/127 from its first message ends the fade there, smaller jitter is dropped, and asking again while one runs does nothing. output.xfade and output.xfade_s are the meta controller's: clamped, never saved, not modulatable.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_timed_fade_runs_the_param_over_its_seconds_and_crosses_once",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        187,
-        212
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_zero_seconds_cuts_and_adds_no_undo_step",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a 0 s fade cuts to the far end on the next tick, puts the other deck on air and adds no step to either undo stack",
-     "outcomes": [
-      {
-       "id": "host.38",
-       "outcome": "A timed crossfade runs the fader from where it is to the off-air end over output.xfade_s (0 a cut); a hand moving the desk's fader 2.5/127 from its first message ends the fade there, smaller jitter is dropped, and asking again while one runs does nothing. output.xfade and output.xfade_s are the meta controller's: clamped, never saved, not modulatable.",
-       "severity": 2
-      },
-      {
-       "id": "host.37",
-       "outcome": "On air follows the crossfader's side, crossing only 0.03 past the middle so a fader at the middle never flaps; going on air lets go of the left deck's base chase, puts every player where its duty says, takes the keys and the mouse to the deck now on air, leaves the panel where it was and latches the undo stack.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_0_seconds_cuts_at_the_next_tick",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        215,
-        221
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_on_off_air.py::test_the_crossfader_keeps_its_catch_and_a_timed_fade_is_not_undoable"
-     ]
-    },
-    {
-     "name": "test_a_real_hand_move_ends_a_timed_fade_where_it_is",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a set by hand, a desk move far from the fade's value and a several-step move: the fade ends at that value",
-     "outcomes": [
-      {
-       "id": "host.38",
-       "outcome": "A timed crossfade runs the fader from where it is to the off-air end over output.xfade_s (0 a cut); a hand moving the desk's fader 2.5/127 from its first message ends the fade there, smaller jitter is dropped, and asking again while one runs does nothing. output.xfade and output.xfade_s are the meta controller's: clamped, never saved, not modulatable.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_hand_on_the_fader_ends_a_timed_fade_there",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        224,
-        234
-       ]
-      },
-      {
-       "id": "tests/test_on_off_air.py::test_a_hand_on_the_desks_fader_ends_a_timed_fade_far_from_its_value",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        276,
-        289
-       ]
-      },
-      {
-       "id": "tests/test_on_off_air.py::test_a_real_move_still_ends_it_where_it_is",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        458,
-        462
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_jitter_never_ends_a_timed_fade",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over jitter at rest, jitter caught at the end and a fader resting where the fade passes: the fade runs to its end",
-     "outcomes": [
-      {
-       "id": "host.38",
-       "outcome": "A timed crossfade runs the fader from where it is to the off-air end over output.xfade_s (0 a cut); a hand moving the desk's fader 2.5/127 from its first message ends the fade there, smaller jitter is dropped, and asking again while one runs does nothing. output.xfade and output.xfade_s are the meta controller's: clamped, never saved, not modulatable.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_on_off_air.py::test_a_pot_jittering_at_rest_leaves_a_timed_fade_running",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        292,
-        299
-       ]
-      },
-      {
-       "id": "tests/test_on_off_air.py::test_a_pots_jitter_caught_at_the_end_leaves_a_timed_fade_running",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        428,
-        439
-       ]
-      },
-      {
-       "id": "tests/test_on_off_air.py::test_a_fader_resting_where_the_fade_passes_does_not_strand_it",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        442,
-        455
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_mix_controls_are_clamped_unsaved_unmodulatable_meta_params",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "output.xfade and xfade_s are clamped, unsaved, non-modulatable shared-meta params writing to the Mix",
-     "outcomes": [
-      {
-       "id": "host.38",
-       "outcome": "A timed crossfade runs the fader from where it is to the off-air end over output.xfade_s (0 a cut); a hand moving the desk's fader 2.5/127 from its first message ends the fade there, smaller jitter is dropped, and asking again while one runs does nothing. output.xfade and output.xfade_s are the meta controller's: clamped, never saved, not modulatable.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_the_mix_controls_are_meta_controls_that_nothing_saves",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        80,
-        94
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/host/test_fade_picture.py",
-   "topic": "what the outputs draw through a fade: the off-air deck's draw and mix, the panel's backdrop and the warm draw",
-   "tests": [
-    {
-     "name": "test_k_is_the_off_air_share_and_an_end_is_within_two_steps",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "Fade.k is the off-air share, 0 at either end, and a fader within 2/127 of an end mixes and bars nothing",
-     "outcomes": [
-      {
-       "id": "host.34",
-       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_k_is_the_other_decks_share_and_0_at_either_end",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        483,
-        490
-       ]
-      }
-     ],
-     "gone": [
-      "tests/test_on_off_air.py::test_a_fader_a_step_off_its_end_is_at_its_end"
-     ]
-    },
-    {
-     "name": "test_at_the_on_air_end_the_off_air_deck_draws_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "at xfade 0 the off-air renderer is not drawn, makes no targets and the on-air view carries no mix",
-     "outcomes": [
-      {
-       "id": "host.34",
-       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_at_xfade_0_deck_2_draws_nothing",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        430,
-        437
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_above_the_end_the_off_air_deck_draws_first_at_each_outputs_size",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "off-air draws first at the output's size (1280 cap when not fading), full dim, under the render cap with bands handed over, and the on-air view carries its mix texture and k",
-     "outcomes": [
-      {
-       "id": "host.34",
-       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_above_0_deck_2_draws_first_and_each_view_carries_its_picture",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        440,
-        452
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_the_off_air_size_is_the_preview_and_the_fade_the_output",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        340,
-        345
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_both_renderers_are_under_the_render_cap_and_deck_2_keeps_full_dim",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        348,
-        360
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_raise_in_the_off_air_draw_costs_the_on_air_picture_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a raising off-air draw lands on fade.error and the on-air deck draws without a mix",
-     "outcomes": [
-      {
-       "id": "host.34",
-       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_a_raise_in_deck_2s_draw_costs_the_on_air_deck_nothing",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        455,
-        462
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_back_at_the_end_the_fade_is_forgotten_and_its_targets_go",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "fade state clears at 0 and frame targets are released once after REST_FRAMES",
-     "outcomes": [
-      {
-       "id": "host.34",
-       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_back_at_0_the_system_page_forgets_the_fade_and_its_targets_go",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        505,
-        522
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_mix_is_linear_ends_on_the_other_decks_bytes_and_comes_before_the_dim",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "on real GL the pass and the presenter's handoff mix give the other deck's bytes at 1 (a see-through part shows none of the leaving deck), within a step of linear between, and apply before the dim",
-     "outcomes": [
-      {
-       "id": "host.34",
-       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_the_mix_is_linear_and_ends_on_the_other_decks_bytes",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        626,
-        637
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_a_transparent_part_of_the_other_deck_shows_nothing_of_the_leaving_one_at_1",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        640,
-        646
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_the_mix_comes_before_the_dim",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        678,
-        686
-       ]
-      },
-      {
-       "id": "tests/test_deck_fade.py::test_a_presenter_mixes_as_the_pass_does",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        689,
-        706
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_mix_that_cannot_run_leaves_the_picture_and_says_so",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "failed mixes leave the on-air pixels, set mix_error and a reload clears it",
-     "outcomes": [
-      {
-       "id": "host.34",
-       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_fade.py::test_a_mix_that_cannot_run_leaves_the_picture_and_says_so",
-       "file": "tests/test_deck_fade.py",
-       "lines": [
-        649,
-        675
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_off_air_the_panel_shows_the_off_air_deck_with_the_on_air_inset",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "outputs draw from the on-air renderer, output 1 rides the inset and the backdrop is the panel's deck",
-     "outcomes": [
-      {
-       "id": "host.35",
-       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_on_off_air.py::test_off_air_the_outputs_draw_on_air_and_the_backdrop_is_the_panels_deck",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        143,
-        162
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_on_the_on_air_deck_the_backdrop_is_output_1_and_no_inset",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with the panel on air the backdrop is output 1 and the inset is not drawn",
-     "outcomes": [
-      {
-       "id": "host.35",
-       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_on_off_air.py::test_on_the_on_air_deck_the_backdrop_is_output_1_and_no_inset",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        176,
-        188
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_with_the_page_closed_the_off_air_deck_draws_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "no preview wanted means no off-air draw and no flush",
-     "outcomes": [
-      {
-       "id": "host.35",
-       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_on_off_air.py::test_with_the_page_closed_the_deck_off_air_draws_nothing",
-       "file": "tests/test_on_off_air.py",
-       "lines": [
-        165,
-        173
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_graph_preview_rides_on_output_1_only_when_asked",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "output 1's view publishes the preview tap only after want()",
-     "outcomes": [
-      {
-       "id": "host.35",
-       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_app_boundary.py::test_the_graph_preview_rides_on_output_1_only_when_asked",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        1939,
-        1965
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_new_graph_off_air_is_warm_drawn_once_and_a_save_is_not",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a new graph asks one warm draw, a save none, and none is drawn during a fade or for a deck gone on air",
-     "outcomes": [
-      {
-       "id": "host.35",
-       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_save_lands_no_new_graph_so_it_asks_for_no_warm_draw",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        543,
-        554
-       ]
-      },
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_warm_asked_during_a_fade_or_for_a_deck_gone_on_air_draws_nothing",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        557,
-        572
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_failed_warm_draw_is_said_until_a_good_one",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "warm_error is said, persists through frames at 0 and clears after a good draw",
-     "outcomes": [
-      {
-       "id": "host.35",
-       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
-       "severity": 2
-      },
-      {
-       "id": "host.34",
-       "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_a_failed_warm_draw_is_said_and_outlasts_the_frames_at_0",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        575,
-        595
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_backdrop_takes_a_fades_texture_only_when_it_drew",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the backdrop gets the fade's texture only when it drew and drops it on close",
-     "outcomes": [
-      {
-       "id": "host.35",
-       "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_deck_crossfade.py::test_the_backdrop_never_keeps_a_fades_texture_that_failed_or_went",
-       "file": "tests/test_deck_crossfade.py",
-       "lines": [
-        598,
-        610
+        1441,
+        1472
        ]
       }
      ]

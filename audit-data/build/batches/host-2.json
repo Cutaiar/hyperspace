@@ -3,855 +3,74 @@
  "area": "host",
  "files": [
   {
-   "path": "tests/host/test_watchdog.py",
-   "topic": "the stall log, render errors and stalls, and the watchdog never stopping the show",
+   "path": "tests/host/test_leaving.py",
+   "topic": "every way out: the one teardown and its order, Ctrl-C, Cmd+R's exec and keep-awake",
    "tests": [
     {
-     "name": "test_a_stall_is_logged_once_with_every_thread",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "on a fake clock no entry under 2 s, one entry with the patch and thread stacks past it, a second only after a pet",
-     "outcomes": [
-      {
-       "id": "host.18",
-       "outcome": "When no frame completes for 2 s the stall log (<home>/stall.log) gets one 'stall' entry with the wall time, the on-air loaded patch, how long it was stuck and every thread's stack, once per stall; a stall holding the GIL is still dumped by faulthandler's own timer, kill -USR1 dumps on demand, and the SYSTEM page counts the entries by kind and the raw dumps.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_watchdog.py::test_a_stall_is_logged_once_with_every_thread",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        44,
-        63
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_frame_that_blocks_is_caught_by_the_thread",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a real blocking frame is dumped once naming the blocker and the loop goes on",
-     "outcomes": [
-      {
-       "id": "host.18",
-       "outcome": "When no frame completes for 2 s the stall log (<home>/stall.log) gets one 'stall' entry with the wall time, the on-air loaded patch, how long it was stuck and every thread's stack, once per stall; a stall holding the GIL is still dumped by faulthandler's own timer, kill -USR1 dumps on demand, and the SYSTEM page counts the entries by kind and the raw dumps.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_watchdog.py::test_a_frame_that_blocks_is_caught_by_the_thread",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        72,
-        102
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_sigusr1_dumps_on_demand",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "SIGUSR1 writes a raw dump with the current thread and the status counts it",
-     "outcomes": [
-      {
-       "id": "host.18",
-       "outcome": "When no frame completes for 2 s the stall log (<home>/stall.log) gets one 'stall' entry with the wall time, the on-air loaded patch, how long it was stuck and every thread's stack, once per stall; a stall holding the GIL is still dumped by faulthandler's own timer, kill -USR1 dumps on demand, and the SYSTEM page counts the entries by kind and the raw dumps.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_watchdog.py::test_sigusr1_dumps_on_demand",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        105,
-        117
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_stall_that_holds_the_gil_is_caught_by_faulthandler",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a subprocess holding the GIL gets a raw dump from faulthandler's timer",
-     "outcomes": [
-      {
-       "id": "host.18",
-       "outcome": "When no frame completes for 2 s the stall log (<home>/stall.log) gets one 'stall' entry with the wall time, the on-air loaded patch, how long it was stuck and every thread's stack, once per stall; a stall holding the GIL is still dumped by faulthandler's own timer, kill -USR1 dumps on demand, and the SYSTEM page counts the entries by kind and the raw dumps.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_watchdog.py::test_a_stall_that_holds_the_gil_is_caught_by_the_c_backstop",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        296,
-        319
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_watchdog_never_stops_the_show",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a log that will not open leaves it off with the reason and a raising check is kept on error while the thread runs",
-     "outcomes": [
-      {
-       "id": "host.20",
-       "outcome": "The watchdog never stops the show: a log that will not open, a platform with no SIGUSR1, a write or read that fails is kept on error and the show goes on; it starts last, after startup, and is closed first at teardown so neither counts as a stall.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_watchdog.py::test_it_never_stops_the_show",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        120,
-        146
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_raising_draw_is_logged_once_per_error_and_bannered",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "app.frame with a raising draw gives one render error per distinct error with traceback, the panel still draws and the banner clears on success",
-     "outcomes": [
-      {
-       "id": "host.19",
-       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
-       "severity": 2
-      },
-      {
-       "id": "host.3",
-       "outcome": "Each guarded block of the frame (the crossfader, the devices, the media poll, the macros, each undo tick, the audio-to-sinks step, the integrator, the re-root, the world, the render draw, the panel draw) catches its own exception: the error is put on reloader.runtime_error and the control window's toast, the rest of the frame still runs and both windows still draw, and the next clean frame clears it. The integrator is guarded on its own, so the turn keeps moving through a step that raises every frame.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_watchdog.py::test_a_raising_draw_is_logged_once_with_its_traceback_and_bannered",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        161,
-        206
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_stranded_target_nonfinite_params_and_warnings_are_logged_once",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "each is logged once and a dismissed warning does not come back",
-     "outcomes": [
-      {
-       "id": "host.19",
-       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_watchdog.py::test_a_stranded_target_nonfinite_params_and_warnings_are_logged_once",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        209,
-        232
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_render_window_that_stops_presenting_is_a_render_stall",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "3 s unpresentable gives one render stall naming the window state, and recovery clears it",
-     "outcomes": [
-      {
-       "id": "host.19",
-       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_watchdog.py::test_a_render_window_that_stops_presenting_is_logged",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        235,
-        271
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_backend_reads_the_window_state",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "GlfwBackend.window_state reports presentable and monitor and flips on minimise",
-     "outcomes": [
-      {
-       "id": "host.19",
-       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_watchdog.py::test_the_backend_reads_the_window_state",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        274,
-        293
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_one_dark_output_is_a_warning_and_all_dark_is_the_stall",
+     "name": "test_close_all_closes_every_adapter_in_order_and_survives_a_broken_one",
      "how": "merge",
      "tier": "fast",
-     "asserts": "one dark output of two is one warning naming it and no stall, a failed present is logged with its traceback, both dark is one render stall and no warning",
+     "asserts": "close_all closes media first, devices last-listed first, audio last, and a raising close does not stop the next; no source-text checks",
      "outcomes": [
       {
-       "id": "host.19",
-       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
-       "severity": 2
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_watchdog.py::test_one_dark_output_of_two_is_a_warning_not_a_stall",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        339,
-        378
-       ]
-      },
-      {
-       "id": "tests/test_watchdog.py::test_no_output_presenting_is_the_stall",
-       "file": "tests/test_watchdog.py",
-       "lines": [
-        381,
-        401
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_pending_gl_error_is_told_and_out_of_memory_reaches_the_banner",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "pending GL errors are told before the flush, out-of-memory reaches the banner and the rest the log",
-     "outcomes": [
-      {
-       "id": "host.19",
-       "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_app_boundary.py::test_a_pending_gl_error_is_told_not_hidden_and_not_blamed_on_the_flush",
+       "id": "tests/test_app_boundary.py::test_close_all_closes_every_adapter_then_stops_audio_and_survives_a_broken_one",
        "file": "tests/test_app_boundary.py",
        "lines": [
-        1713,
-        1744
+        278,
+        285
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_a_raise_in_one_close_leaves_the_others_to_close",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        748,
+        764
        ]
       }
      ]
-    }
-   ]
-  },
-  {
-   "path": "tests/host/test_placement.py",
-   "topic": "where each window opens, how screens are named, windows.json, and GRAPH's first zoom",
-   "tests": [
+    },
     {
-     "name": "test_first_launch_opens_at_the_default_spots",
+     "name": "test_the_host_adapters_are_media_devices_and_dream_in_shutdown_order",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "no file and one screen place render and controls at the default spots with no note",
+     "asserts": "Host.adapters equals (media, devices, dream_io) and the close order is media, devices last-first, then audio",
      "outcomes": [
       {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
        "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_first_launch_places_as_before",
-       "file": "tests/test_placement.py",
-       "lines": [
-        31,
-        43
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_remembered_rect_is_restored_and_clipped_to_its_screen",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a saved rect on a connected screen comes back as is, an oversized one is clipped to its screen and the default control width is clipped",
-     "outcomes": [
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_a_remembered_rect_is_restored",
-       "file": "tests/test_placement.py",
-       "lines": [
-        46,
-        50
-       ]
       },
       {
-       "id": "tests/test_placement.py::test_a_remembered_size_is_clipped_to_its_screen",
-       "file": "tests/test_placement.py",
-       "lines": [
-        130,
-        147
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_rect_gone_or_off_screen_falls_back_with_a_note",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over an unplugged projector, a sliver and rects above and below the work area: the default spot with a note; just enough showing is kept",
-     "outcomes": [
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
+       "id": "host.11",
+       "outcome": "Importing app imports no gated adapter: no midi, bridge, osc, pythonosc, torch, leap, hyperspace.segment, Vision, CoreML or torchvision, nor the media adapter libraries; the device registry is built only by _open_devices from config.toml's [[devices]] entries, the dream worker only by _open_dream behind [dream] enabled, and Host.adapters is exactly (media, devices, dream_io).",
+       "severity": 1
       }
      ],
      "sources": [
       {
-       "id": "tests/test_placement.py::test_a_rect_on_a_screen_that_is_gone_falls_back",
-       "file": "tests/test_placement.py",
-       "lines": [
-        53,
-        58
-       ]
-      },
-      {
-       "id": "tests/test_placement.py::test_an_off_screen_rect_falls_back",
-       "file": "tests/test_placement.py",
-       "lines": [
-        61,
-        76
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_config_screen_beats_the_remembered_one_and_keeps_a_rect_already_there",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "config monitor=1 opens at its default spot despite a rect on screen 0, and a remembered rect on the configured screen is kept",
-     "outcomes": [
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_a_config_monitor_beats_the_remembered_screen",
-       "file": "tests/test_placement.py",
-       "lines": [
-        79,
-        87
-       ]
-      },
-      {
-       "id": "tests/test_placement.py::test_a_remembered_rect_on_the_configured_screen_is_kept",
-       "file": "tests/test_placement.py",
-       "lines": [
-        90,
-        92
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_config_screen_that_cannot_be_used_falls_back_with_a_note",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a missing, non-numeric and odd monitor: it settles to -1, one note is returned (wording not compared) and the window opens at the default spot",
-     "outcomes": [
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_a_config_monitor_that_is_not_there_is_a_note",
-       "file": "tests/test_placement.py",
-       "lines": [
-        95,
-        115
-       ]
-      },
-      {
-       "id": "tests/test_app_boundary.py::test_a_config_screen_that_cannot_be_used_is_minus_one_and_one_note",
+       "id": "tests/test_app_boundary.py::test_the_host_close_list_is_every_adapter_in_shutdown_order",
        "file": "tests/test_app_boundary.py",
        "lines": [
-        821,
-        851
+        567,
+        577
        ]
       }
      ]
     },
     {
-     "name": "test_the_windows_open_where_placement_says_and_a_placement_failure_opens_defaults",
-     "how": "as-is",
+     "name": "test_both_exits_destroy_every_window_before_terminate",
+     "how": "rewrite",
      "tier": "fast",
-     "asserts": "first launch, a remembered rect, config screens, an unplugged projector, no screens and a raising placement each open where expected",
+     "asserts": "_destroy_windows skips None, survives a raising destroy and destroys the root last, and restart runs it before terminate; no main-source asserts",
      "outcomes": [
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_app_boundary.py::test_the_windows_open_where_placement_says",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        951,
-        1016
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_screens_reads_the_work_areas_in_monitor_order",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "screens() reads fake monitors in order and tolerates a window system that will not say",
-     "outcomes": [
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_screens_reads_the_work_areas_in_monitor_order",
-       "file": "tests/test_placement.py",
-       "lines": [
-        259,
-        266
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_control_window_seeded_onto_a_renders_display_stays_there",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "control_monitor naming the render's display seeds floats_control and opens the control window there",
-     "outcomes": [
-      {
-       "id": "host.29",
-       "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
-       "severity": 2
-      },
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_control_window_seeded_onto_a_renders_display_stays_there",
-       "file": "tests/test_displays.py",
-       "lines": [
-        990,
-        1000
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_name_is_exact_and_whole",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "'TV' does not match 'TV Samsung', case and substring do not match, spaces are trimmed",
-     "outcomes": [
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_a_name_is_exact_and_whole",
-       "file": "tests/test_placement.py",
-       "lines": [
-        413,
-        421
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_twins_are_numbered_across_the_desk_by_their_frames",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "'MStar #1' and '#2' find the two twins left to right (stacked top to bottom by monitor frame) whatever the plug order, and out-of-range ordinals find none",
-     "outcomes": [
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_two_screens_of_one_name_are_two_screens_not_a_first_hit",
-       "file": "tests/test_placement.py",
-       "lines": [
-        377,
-        381
-       ]
-      },
-      {
-       "id": "tests/test_placement.py::test_the_ordinal_counts_across_the_desk_not_the_plug_order",
-       "file": "tests/test_placement.py",
-       "lines": [
-        384,
-        392
-       ]
-      },
-      {
-       "id": "tests/test_placement.py::test_the_dock_does_not_flip_stacked_twins",
-       "file": "tests/test_placement.py",
-       "lines": [
-        395,
-        401
-       ]
-      },
-      {
-       "id": "tests/test_app_boundary.py::test_screens_by_name_survive_the_plug_order",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        873,
-        895
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_macs_own_numbers_do_not_count",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a ' (n)' suffix is not counted, an exact name is used with a warning, a bare family is two screens",
-     "outcomes": [
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_a_macs_own_numbers_do_not_count",
-       "file": "tests/test_placement.py",
-       "lines": [
-        440,
-        460
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_lone_twin_or_ambiguous_bare_name_is_used_with_a_note",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a lone twin is used with a note every time, a missing ordinal is refused, a bare name on twins settles to the first with a note",
-     "outcomes": [
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_a_twin_alone_is_used_and_said_every_time",
-       "file": "tests/test_placement.py",
-       "lines": [
-        424,
-        437
-       ]
-      },
-      {
-       "id": "tests/test_placement.py::test_a_bare_name_on_two_screens_says_so",
-       "file": "tests/test_placement.py",
-       "lines": [
-        497,
-        504
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_ordinal_past_the_family_falls_through_to_a_screen_really_called_that",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a lone screen really named 'TV #2' beside 'TV' is found by its exact name",
-     "outcomes": [
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_an_ordinal_goes_before_a_screen_really_called_that",
-       "file": "tests/test_placement.py",
-       "lines": [
-        463,
-        471
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_hostile_ordinal_never_raises",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "5000 digits, unicode digits and negatives match nothing and never raise",
-     "outcomes": [
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_an_ordinal_of_any_length_never_raises",
-       "file": "tests/test_placement.py",
-       "lines": [
-        474,
-        477
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_label_finds_its_own_screen",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "for eleven layouts each label from labels() matches back to its own screen",
-     "outcomes": [
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_every_label_finds_its_own_screen",
-       "file": "tests/test_placement.py",
-       "lines": [
-        480,
-        494
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_settle_turns_names_into_indices_once_and_places_there",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "settle turns a name into an index once and an unknown into -1 with a note, leaves indices alone, a settled 'MStar #2' opens there and a name only in [[output.screens]] reaches output 1",
-     "outcomes": [
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      },
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_settle_makes_names_indices_once_and_leaves_the_rest",
-       "file": "tests/test_placement.py",
-       "lines": [
-        507,
-        516
-       ]
-      },
-      {
-       "id": "tests/test_placement.py::test_a_settled_name_places_the_window_on_that_screen",
-       "file": "tests/test_placement.py",
-       "lines": [
-        519,
-        528
-       ]
-      },
-      {
-       "id": "tests/test_app_boundary.py::test_output_1_named_only_in_the_list_is_resolved_and_said",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        898,
-        916
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_windows_json_round_trips_atomically_by_display_label",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "rects save, reload and re-place, no tmp file is left, each window keeps its label",
-     "outcomes": [
-      {
-       "id": "host.23",
-       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_save_round_trips_and_render_is_a_list",
-       "file": "tests/test_placement.py",
-       "lines": [
-        152,
-        171
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_window_not_saved_keeps_its_old_entry",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a minimised or unrestorable window keeps its old entry; an empty slot is a first launch",
-     "outcomes": [
-      {
-       "id": "host.23",
-       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_a_none_keeps_the_old_entry",
-       "file": "tests/test_placement.py",
-       "lines": [
-        174,
-        194
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_bad_windows_json_costs_only_its_bad_entries",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "six malformed or foreign files load as empty and thirteen bad entries each cost only that window",
-     "outcomes": [
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
-      },
-      {
-       "id": "host.23",
-       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_a_bad_file_is_ignored",
-       "file": "tests/test_placement.py",
-       "lines": [
-        197,
-        207
-       ]
-      },
-      {
-       "id": "tests/test_placement.py::test_a_bad_file_is_ignored_entry_by_entry",
-       "file": "tests/test_placement.py",
-       "lines": [
-        210,
-        225
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_unwritable_home_costs_only_the_memory",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a failed save says so on stderr, raises nothing, creates no folder and leaves no tmp",
-     "outcomes": [
-      {
-       "id": "host.23",
-       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_placement.py::test_an_unwritable_home_costs_only_the_memory",
-       "file": "tests/test_placement.py",
-       "lines": [
-        228,
-        237
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_exits_save_each_windowed_rect_by_its_display",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "quit and restart write one windowed rect per open window by its display label, never a fullscreen cover, and unopened or minimised ones keep their entry; no source-index asserts",
-     "outcomes": [
-      {
-       "id": "host.23",
-       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
-       "severity": 2
-      },
       {
        "id": "host.7",
        "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
@@ -865,104 +84,277 @@
      ],
      "sources": [
       {
-       "id": "tests/test_app_boundary.py::test_the_exits_save_the_windowed_rects",
+       "id": "tests/test_app_boundary.py::test_both_exits_destroy_every_window_before_terminate",
        "file": "tests/test_app_boundary.py",
        "lines": [
-        1019,
-        1088
-       ]
-      },
-      {
-       "id": "tests/test_app_boundary.py::test_the_exits_save_one_rect_per_output",
-       "file": "tests/test_app_boundary.py",
-       "lines": [
-        1269,
-        1302
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_the_exits_save_every_windows_spot_by_its_display",
-       "file": "tests/test_displays.py",
-       "lines": [
-        479,
-        495
+        909,
+        948
        ]
       }
      ]
     },
     {
-     "name": "test_a_spot_goes_by_the_display_not_the_outputs_place",
+     "name": "test_the_media_exit_joins_everything_within_two_seconds",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "an output moved to another display finds that display's own spot",
+     "asserts": "real media closes inside 2 s and leaves no media thread",
      "outcomes": [
       {
-       "id": "host.23",
-       "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+       "severity": 3
+      },
+      {
+       "id": "host.46",
+       "outcome": "Media: every source is read once a frame whichever deck asks, the deck not heard is polled first so what it lets go is released before the on-air deck asks, the mixer plays only the deck on air, and the resolver answers panel:graph from the app's built-in before the devices' feeds, looking up only what scans already made.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_displays.py::test_a_spot_goes_by_the_display_not_the_outputs_place",
-       "file": "tests/test_displays.py",
+       "id": "tests/test_app_boundary.py::test_the_media_exit_joins_everything_within_two_seconds",
+       "file": "tests/test_app_boundary.py",
        "lines": [
-        461,
-        476
+        1551,
+        1581
        ]
       }
      ]
     },
     {
-     "name": "test_graphs_first_zoom_follows_the_display_height",
+     "name": "test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck",
      "how": "as-is",
-     "tier": "fast",
-     "asserts": "display heights give 1.3 from 960, easing to 1 at 720, the square-root rule above and the 1.5 cap",
+     "tier": "slow",
+     "asserts": "a subprocess app with stuck reads and transcode exits in under 2 s",
      "outcomes": [
       {
-       "id": "host.25",
-       "outcome": "GRAPH's first zoom follows the display the control window opens on, by its height alone: 1.3 from 960 points, easing to 1 at 720, the square root of height over 1080 above that, at most 1.5, and 1.3 when the window system will not say.",
-       "severity": 2
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_placement.py::test_start_zoom_follows_the_display",
-       "file": "tests/test_placement.py",
+       "id": "tests/test_app_boundary.py::test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck",
+       "file": "tests/test_app_boundary.py",
        "lines": [
-        288,
-        304
+        1640,
+        1664
        ]
       }
      ]
     },
     {
-     "name": "test_graphs_zoom_reads_the_display_the_window_is_on_and_never_stops_a_launch",
+     "name": "test_the_first_ctrl_c_asks_the_loop_to_quit_and_arms_the_backstop",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "first SIGINT sets Quit.at and arms a kernel alarm within QUIT_HARD_S with no Python SIGALRM handler",
+     "outcomes": [
+      {
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_the_first_signal_asks_the_loop_to_quit_and_arms_the_backstop",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        253,
+        263
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_restore_disarms_the_backstop_and_gives_the_signals_back",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "restore cancels the alarm and puts the SIGINT and SIGALRM handlers back",
+     "outcomes": [
+      {
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_the_restore_disarms_the_backstop_and_gives_the_signals_back",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        266,
+        276
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_deadline_someone_else_set_is_never_taken_over",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a caller's interval timer is neither armed over nor shortened by restore",
+     "outcomes": [
+      {
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_a_deadline_someone_else_set_is_never_taken_over",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        279,
+        296
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_ctrl_c_is_a_double_tap_inside_the_grace_window_and_an_exit_after_it",
      "how": "merge",
      "tier": "fast",
-     "asserts": "zoom follows the screen under the window's position across two fake screens, and a raising window system or no screen gives 1.3",
+     "asserts": "parametrized on the gap: inside 2 s a second SIGINT is ignored, at 2 s it calls the hard exit with 130",
      "outcomes": [
       {
-       "id": "host.25",
-       "outcome": "GRAPH's first zoom follows the display the control window opens on, by its height alone: 1.3 from 960 points, easing to 1 at 720, the square root of height over 1080 above that, at most 1.5, and 1.3 when the window system will not say.",
-       "severity": 2
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_placement.py::test_window_zoom_reads_the_display_the_window_is_on",
-       "file": "tests/test_placement.py",
+       "id": "tests/test_quit_signal.py::test_a_second_ctrl_c_inside_the_grace_window_is_a_double_tap",
+       "file": "tests/test_quit_signal.py",
        "lines": [
-        343,
-        345
+        312,
+        319
        ]
       },
       {
-       "id": "tests/test_placement.py::test_window_zoom_never_stops_a_launch",
-       "file": "tests/test_placement.py",
+       "id": "tests/test_quit_signal.py::test_a_ctrl_c_after_the_grace_window_leaves_at_once",
+       "file": "tests/test_quit_signal.py",
        "lines": [
-        348,
-        355
+        322,
+        329
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_sigterm_is_left_to_the_kernel",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "installing leaves SIGTERM's disposition untouched and a second install returns the same Quit",
+     "outcomes": [
+      {
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_sigterm_is_nobody_of_ours",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        332,
+        340
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_caffeinate_holds_display_and_idle_sleep_tied_to_our_pid",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a fake popen sees caffeinate -d -i -w pid and close terminates it once",
+     "outcomes": [
+      {
+       "id": "host.10",
+       "outcome": "The Mac stays out of the screensaver and display sleep for the run (caffeinate -d -i -w <pid>) unless [output] keep_awake = false; it is ended at quit and before Cmd+R's exec, and a non-Mac or a missing caffeinate is a note, never a dead launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_awake.py::test_caffeinate_holds_display_and_idle_sleep_tied_to_our_pid",
+       "file": "tests/test_awake.py",
+       "lines": [
+        26,
+        34
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_mac_or_no_caffeinate_is_a_note_never_a_raise",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "non-Mac, missing caffeinate and a denied popen are notes with no process",
+     "outcomes": [
+      {
+       "id": "host.10",
+       "outcome": "The Mac stays out of the screensaver and display sleep for the run (caffeinate -d -i -w <pid>) unless [output] keep_awake = false; it is ended at quit and before Cmd+R's exec, and a non-Mac or a missing caffeinate is a note, never a dead launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_awake.py::test_not_macos_or_no_caffeinate_is_a_note_never_a_raise",
+       "file": "tests/test_awake.py",
+       "lines": [
+        37,
+        47
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_keep_awake_is_on_unless_the_config_turns_it_off",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "_open_awake returns None only for keep_awake = false",
+     "outcomes": [
+      {
+       "id": "host.10",
+       "outcome": "The Mac stays out of the screensaver and display sleep for the run (caffeinate -d -i -w <pid>) unless [output] keep_awake = false; it is ended at quit and before Cmd+R's exec, and a non-Mac or a missing caffeinate is a note, never a dead launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_awake.py::test_keep_awake_is_on_by_default_and_the_config_can_turn_it_off",
+       "file": "tests/test_awake.py",
+       "lines": [
+        50,
+        57
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_real_caffeinate_holds_off_display_sleep_and_lets_go",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "on a Mac pmset shows the display-sleep assertion for the real child and close ends it",
+     "outcomes": [
+      {
+       "id": "host.10",
+       "outcome": "The Mac stays out of the screensaver and display sleep for the run (caffeinate -d -i -w <pid>) unless [output] keep_awake = false; it is ended at quit and before Cmd+R's exec, and a non-Mac or a missing caffeinate is a note, never a dead launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_awake.py::test_the_real_caffeinate_asserts_no_display_sleep_and_lets_go",
+       "file": "tests/test_awake.py",
+       "lines": [
+        69,
+        88
        ]
       }
      ]
@@ -970,764 +362,151 @@
    ]
   },
   {
-   "path": "tests/host/test_display_rows.py",
-   "topic": "the display rows: what each display shows, the shared displays.json, the library away, the seed from config.toml and which library opens",
+   "path": "tests/host/test_boundary.py",
+   "topic": "what importing and launching the app opens: the gated adapters, the cold modules' imports and the config's device readings",
    "tests": [
     {
-     "name": "test_a_display_has_one_target_and_a_target_may_go_to_several",
+     "name": "test_importing_app_leaves_every_gated_adapter_unimported",
      "how": "as-is",
-     "tier": "fast",
-     "asserts": "wanted() maps rows to one render per display with its own flips and fullscreen",
+     "tier": "slow",
+     "asserts": "a subprocess import of app lists no gated adapter module",
      "outcomes": [
       {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
+       "id": "host.11",
+       "outcome": "Importing app imports no gated adapter: no midi, bridge, osc, pythonosc, torch, leap, hyperspace.segment, Vision, CoreML or torchvision, nor the media adapter libraries; the device registry is built only by _open_devices from config.toml's [[devices]] entries, the dream worker only by _open_dream behind [dream] enabled, and Host.adapters is exactly (media, devices, dream_io).",
+       "severity": 1
       }
      ],
      "sources": [
       {
-       "id": "tests/test_displays.py::test_a_display_has_one_target_and_a_target_may_go_to_several",
-       "file": "tests/test_displays.py",
-       "lines": [
-        60,
-        67
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_control_window_goes_to_one_display",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "two rows asking for control leave it on the first across the desk with a note, and picking it on a display clears this Mac's previous control row",
-     "outcomes": [
-      {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_the_control_window_goes_to_one_whatever_two_macs_wrote",
-       "file": "tests/test_displays.py",
-       "lines": [
-        70,
-        75
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_choosing_the_control_window_takes_it_from_where_it_was",
-       "file": "tests/test_displays.py",
-       "lines": [
-        652,
-        659
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_row_on_a_display_away_opens_nothing",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a row for an unconnected display opens nothing and lands in want.away",
-     "outcomes": [
-      {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_row_on_a_display_away_says_so_and_opens_nothing",
-       "file": "tests/test_displays.py",
-       "lines": [
-        78,
-        80
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_panel_has_a_target_row_per_connected_display",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "one target row per connected display across the desk with flips and fullscreen on render displays only; no checks of retired ids",
-     "outcomes": [
-      {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_one_row_per_connected_display_across_the_desk",
-       "file": "tests/test_displays.py",
-       "lines": [
-        572,
-        581
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_change_of_target_is_written_and_acts_at_once",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "a pick writes the row and the next wanted() reflects it; no hasattr checks of retired names",
-     "outcomes": [
-      {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_change_of_target_is_written_and_says_nothing_of_a_restart",
-       "file": "tests/test_displays.py",
-       "lines": [
-        640,
-        649
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_flips_and_fullscreen_ticks_go_to_their_own_display",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "on the real panel the first display's flips go to the output param and a further display's to its own, a retargeted display keeps its flips, and a fullscreen tick reads what the desk set",
-     "outcomes": [
-      {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_render_on_two_displays_has_flips_on_each_at_once",
-       "file": "tests/test_displays.py",
-       "lines": [
-        584,
-        601
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_window_with_other_target_chosen_keeps_its_flips",
-       "file": "tests/test_displays.py",
-       "lines": [
-        662,
-        669
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_fullscreen_tick_reads_what_the_desk_set",
-       "file": "tests/test_displays.py",
-       "lines": [
-        969,
-        978
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_output_slot_exists_from_launch",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "one row for output 3 still makes four slots and registers every output.N switch, opening only what is wanted",
-     "outcomes": [
-      {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
-      },
-      {
-       "id": "host.24",
-       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_every_output_has_a_slot_from_launch_with_or_without_a_display",
-       "file": "tests/test_displays.py",
-       "lines": [
-        406,
-        418
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_switches_are_registered_from_the_configs_launch_values",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "output.N switches hold the config's launch values and the next frame's View uses them; no src.index asserts",
-     "outcomes": [
-      {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_app_boundary.py::test_the_switches_are_registered_from_the_configs_launch_values",
+       "id": "tests/test_app_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported",
        "file": "tests/test_app_boundary.py",
        "lines": [
-        1787,
-        1820
+        63,
+        79
        ]
       }
      ]
     },
     {
-     "name": "test_names_survive_plug_order_and_twins_come_and_go_as_one_memory",
+     "name": "test_a_shut_gate_opens_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "disabled [[devices]] entries open nothing and _open_dream is off by default",
+     "outcomes": [
+      {
+       "id": "host.11",
+       "outcome": "Importing app imports no gated adapter: no midi, bridge, osc, pythonosc, torch, leap, hyperspace.segment, Vision, CoreML or torchvision, nor the media adapter libraries; the device registry is built only by _open_devices from config.toml's [[devices]] entries, the dream worker only by _open_dream behind [dream] enabled, and Host.adapters is exactly (media, devices, dream_io).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_a_shut_gate_opens_nothing",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        95,
+        118
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_broken_adapter_is_a_note_not_a_crash",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "failing adapters and a missing torch give error status, notes and a fix-naming dream message",
+     "outcomes": [
+      {
+       "id": "host.11",
+       "outcome": "Importing app imports no gated adapter: no midi, bridge, osc, pythonosc, torch, leap, hyperspace.segment, Vision, CoreML or torchvision, nor the media adapter libraries; the device registry is built only by _open_devices from config.toml's [[devices]] entries, the dream worker only by _open_dream behind [dream] enabled, and Host.adapters is exactly (media, devices, dream_io).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_a_broken_adapter_is_a_note_not_a_crash",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        147,
+        183
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_placement_imports_nothing_from_the_package",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an AST walk finds no import of hyperspace, glfw, moderngl or imgui in placement",
+     "outcomes": [
+      {
+       "id": "host.12",
+       "outcome": "placement, watchdog, pacing and hot_slots import nothing from the app or the render stack (placement and hot_slots nothing from the package; glfw is handed in); displays is imported only by app, hotplug and ui_displays and never by library.py; replay imports only outputs, imgui and GL.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_placement_imports_nothing_from_the_package",
+       "file": "tests/test_placement.py",
+       "lines": [
+        269,
+        283
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_displays_is_imported_by_no_loadable_or_library_module",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "library, loadable, patches, graph and render sources import no displays",
+     "outcomes": [
+      {
+       "id": "host.12",
+       "outcome": "placement, watchdog, pacing and hot_slots import nothing from the app or the render stack (placement and hot_slots nothing from the package; glfw is handed in); displays is imported only by app, hotplug and ui_displays and never by library.py; replay imports only outputs, imgui and GL.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_displays.py::test_the_file_is_the_meta_controllers_and_no_loadable_patch_reaches_it",
+       "file": "tests/test_displays.py",
+       "lines": [
+        375,
+        380
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_dial_readings_come_from_the_first_enabled_gamepad",
      "how": "merge",
      "tier": "fast",
-     "asserts": "rows under 'TV' and 'TV #1' are one display, two plug orders give each job the same display, a twin plugged in and out keeps one row, and a twin plugged mid-run keeps its window",
+     "asserts": "_dial_launch takes the first enabled gamepad's readings, skips a disabled entry, leaves a bad value at the default and notes a later pad's keys (the readers' spec_missing new.1, filed under host.42 until the spec carries it)",
      "outcomes": [
       {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      },
-      {
-       "id": "host.26",
-       "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
+       "id": "host.42",
+       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_displays.py::test_a_lone_display_and_the_first_of_a_pair_are_one_memory",
-       "file": "tests/test_displays.py",
+       "id": "tests/test_dial.py::test_config_picks_the_launch_readings",
+       "file": "tests/test_dial.py",
        "lines": [
-        83,
-        88
+        173,
+        183
        ]
       },
       {
-       "id": "tests/test_displays.py::test_an_order_of_plugging_doesnt_move_a_job",
-       "file": "tests/test_displays.py",
+       "id": "tests/test_dial.py::test_a_disabled_entry_is_not_read_and_a_later_pads_keys_are_said",
+       "file": "tests/test_dial.py",
        "lines": [
-        91,
-        96
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_second_tv_plugged_in_and_out_is_one_memory",
-       "file": "tests/test_displays.py",
-       "lines": [
-        889,
-        907
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_second_of_a_name_plugged_in_mid_run_is_the_same_window",
-       "file": "tests/test_displays.py",
-       "lines": [
-        604,
-        637
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_row_under_an_old_label_is_put_right_once",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a row under 'TV #1' in the shared file is rewritten under 'TV' once",
-     "outcomes": [
-      {
-       "id": "host.22",
-       "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
-       "severity": 2
-      },
-      {
-       "id": "host.27",
-       "outcome": "displays.json in the shared library is merged row by row with the later 'at' winning (the file's on a tie), so both Macs converge in any order; nothing is written when the file already says it, rows are never removed, and a file that cannot be read (half synced, another schema) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_row_under_an_old_label_in_the_file_is_put_right_once",
-       "file": "tests/test_displays.py",
-       "lines": [
-        910,
-        914
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_two_macs_converge_with_no_ping_pong",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "two stores converge on the later 'at' and then neither writes the file again",
-     "outcomes": [
-      {
-       "id": "host.27",
-       "outcome": "displays.json in the shared library is merged row by row with the later 'at' winning (the file's on a tie), so both Macs converge in any order; nothing is written when the file already says it, rows are never removed, and a file that cannot be read (half synced, another schema) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_two_macs_converge_with_no_ping_pong",
-       "file": "tests/test_displays.py",
-       "lines": [
-        194,
-        215
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_older_copy_landing_over_ours_loses_but_keeps_its_rows",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "our newer row wins and the rows it held that we lacked are kept",
-     "outcomes": [
-      {
-       "id": "host.27",
-       "outcome": "displays.json in the shared library is merged row by row with the later 'at' winning (the file's on a tie), so both Macs converge in any order; nothing is written when the file already says it, rows are never removed, and a file that cannot be read (half synced, another schema) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_an_older_copy_drive_lands_over_ours_loses_once",
-       "file": "tests/test_displays.py",
-       "lines": [
-        222,
-        233
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_edit_beats_the_row_it_replaces_whatever_the_clock",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an edit after a read wins over a future-dated row even with a slow clock",
-     "outcomes": [
-      {
-       "id": "host.27",
-       "outcome": "displays.json in the shared library is merged row by row with the later 'at' winning (the file's on a tie), so both Macs converge in any order; nothing is written when the file already says it, rows are never removed, and a file that cannot be read (half synced, another schema) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_an_edit_beats_the_row_it_replaces_whatever_this_macs_clock_says",
-       "file": "tests/test_displays.py",
-       "lines": [
-        236,
-        242
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_unreadable_displays_json_is_never_written_over",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "each junk or newer-schema file stays byte for byte, is said unreadable, and is merged once good",
-     "outcomes": [
-      {
-       "id": "host.27",
-       "outcome": "displays.json in the shared library is merged row by row with the later 'at' winning (the file's on a tie), so both Macs converge in any order; nothing is written when the file already says it, rows are never removed, and a file that cannot be read (half synced, another schema) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_file_half_synced_or_a_newer_builds_is_never_raised_or_written_over",
-       "file": "tests/test_displays.py",
-       "lines": [
-        245,
-        259
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_library_away_runs_on_this_macs_copy_and_catches_up",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "rows come from the home copy, nothing is created, a change waits and reaches the shared file when it is back",
-     "outcomes": [
-      {
-       "id": "host.28",
-       "outcome": "With the library folder not there at launch the show still starts on <home>/displays.last.json, nothing is created in the missing folder, the panel says so, and a change made meanwhile is kept and reaches the shared file when it is back with no restart; no disk is touched on the frame thread, a launch waits at most 3 s for the first read, and a quit writes this Mac's copy (saying so if it fails).",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_the_library_not_there_falls_back_on_this_macs_copy_and_says_so",
-       "file": "tests/test_displays.py",
-       "lines": [
-        262,
-        280
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_stalled_drive_holds_up_neither_the_launch_nor_a_frame",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the launch returns after LAUNCH_S on the seed and look() never blocks",
-     "outcomes": [
-      {
-       "id": "host.28",
-       "outcome": "With the library folder not there at launch the show still starts on <home>/displays.last.json, nothing is created in the missing folder, the panel says so, and a change made meanwhile is kept and reaches the shared file when it is back with no restart; no disk is touched on the frame thread, a launch waits at most 3 s for the first read, and a quit writes this Mac's copy (saying so if it fails).",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_stalled_drive_holds_up_neither_the_launch_nor_a_frame",
-       "file": "tests/test_displays.py",
-       "lines": [
-        340,
-        356
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_quit_writes_this_macs_copy_and_says_when_it_cannot",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a quit writes the newest row to the copy even with the worker's write stuck, the late write does not go over it, and a failing write is a note and a stderr line",
-     "outcomes": [
-      {
-       "id": "host.28",
-       "outcome": "With the library folder not there at launch the show still starts on <home>/displays.last.json, nothing is created in the missing folder, the panel says so, and a change made meanwhile is kept and reaches the shared file when it is back with no restart; no disk is touched on the frame thread, a launch waits at most 3 s for the first read, and a quit writes this Mac's copy (saying so if it fails).",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_row_chosen_survives_a_quit_with_this_macs_own_disk_stalled",
-       "file": "tests/test_displays.py",
-       "lines": [
-        283,
-        310
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_quit_says_a_copy_it_cant_write",
-       "file": "tests/test_displays.py",
-       "lines": [
-        313,
-        325
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_seed_turns_the_configs_output_keys_into_rows",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "monitor/control_monitor/fullscreen and [[output.screens]] become rows with per-entry flips, and a display wanted by two outputs says a clash",
-     "outcomes": [
-      {
-       "id": "host.29",
-       "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_the_seed_says_where_each_window_would_have_opened",
-       "file": "tests/test_displays.py",
-       "lines": [
-        106,
-        111
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_the_seed_of_a_list_keeps_each_entrys_flips_and_says_a_clash",
-       "file": "tests/test_displays.py",
-       "lines": [
-        114,
-        124
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_with_no_say_the_seed_follows_where_the_windows_were",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "with nothing said the seed follows where windows were seen and a lone display floats the control on the render",
-     "outcomes": [
-      {
-       "id": "host.29",
-       "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_the_seed_of_no_say_is_where_the_windows_were_and_the_control_floats_on_a_render",
-       "file": "tests/test_displays.py",
-       "lines": [
-        127,
-        133
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_name_away_is_seeded_and_an_index_away_is_not",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "an unconnected monitor name is still seeded, an out-of-range index is dropped with a note",
-     "outcomes": [
-      {
-       "id": "host.29",
-       "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
-       "severity": 2
-      },
-      {
-       "id": "host.21",
-       "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_name_away_is_remembered_and_an_index_away_is_not",
-       "file": "tests/test_displays.py",
-       "lines": [
-        136,
-        140
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_seed_is_spent_once_per_mac",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a first launch writes the file from the seed and a later one notes config.toml is not read, the home as library spends it too, and a launch seeing no displays spends nothing",
-     "outcomes": [
-      {
-       "id": "host.29",
-       "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
-       "severity": 2
-      },
-      {
-       "id": "host.27",
-       "outcome": "displays.json in the shared library is merged row by row with the later 'at' winning (the file's on a tie), so both Macs converge in any order; nothing is written when the file already says it, rows are never removed, and a file that cannot be read (half synced, another schema) is never written over.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_first_launch_makes_the_file_and_a_later_one_doesnt_read_the_config",
-       "file": "tests/test_displays.py",
-       "lines": [
-        146,
-        156
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_the_seed_is_spent_when_the_library_is_the_home",
-       "file": "tests/test_displays.py",
-       "lines": [
-        816,
-        828
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_no_display_connected_spends_no_seed",
-       "file": "tests/test_displays.py",
-       "lines": [
-        831,
-        843
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_second_mac_adds_only_what_the_rows_lack",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a second Mac's seed adds only the missing display, a no-say Mac adds nothing to rows it finds, and an existing row keeps its target",
-     "outcomes": [
-      {
-       "id": "host.27",
-       "outcome": "displays.json in the shared library is merged row by row with the later 'at' winning (the file's on a tie), so both Macs converge in any order; nothing is written when the file already says it, rows are never removed, and a file that cannot be read (half synced, another schema) is never written over.",
-       "severity": 3
-      },
-      {
-       "id": "host.29",
-       "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_mac_that_finds_rows_adds_what_they_lack_and_the_shared_row_stands",
-       "file": "tests/test_displays.py",
-       "lines": [
-        159,
-        163
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_mac_with_no_say_adds_no_display_to_rows_it_finds",
-       "file": "tests/test_displays.py",
-       "lines": [
-        846,
-        861
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_no_say_never_replaces_a_row_with_another_job",
-       "file": "tests/test_displays.py",
-       "lines": [
-        864,
-        872
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_config_that_did_not_read_seeds_nothing_and_runs_on_a_default",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "hold_seed writes nothing and says so, a choice under it keeps the default's other rows, real rows found replace the default, and with the library away the default is unspent",
-     "outcomes": [
-      {
-       "id": "host.29",
-       "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_a_config_that_didnt_read_seeds_nothing_and_spends_nothing",
-       "file": "tests/test_displays.py",
-       "lines": [
-        166,
-        176
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_tick_under_a_held_seed_keeps_the_other_rows",
-       "file": "tests/test_displays.py",
-       "lines": [
-        725,
-        731
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_real_rows_read_under_a_held_seed_replace_the_default",
-       "file": "tests/test_displays.py",
-       "lines": [
-        738,
-        742
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_no_say_with_the_library_away_runs_on_a_default_and_isnt_spent",
-       "file": "tests/test_displays.py",
-       "lines": [
-        875,
-        886
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_library_opened_is_the_configs_or_this_macs_last_never_the_home",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "DisplayList.open uses the configured library, a config with an error opens the library the Mac's copy names, with none known nothing is written until a good launch, and a home displays.json with no copy means the home is the library",
-     "outcomes": [
-      {
-       "id": "host.47",
-       "outcome": "The library the app opens is [library] path's as Library(path, machine=home); no path is the no-library state, and a config.toml that did not read opens the library this Mac's copy says it last was, never the home; the media folder follows the same root.",
-       "severity": 3
-      },
-      {
-       "id": "host.29",
-       "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
-       "severity": 2
-      },
-      {
-       "id": "host.28",
-       "outcome": "With the library folder not there at launch the show still starts on <home>/displays.last.json, nothing is created in the missing folder, the panel says so, and a change made meanwhile is kept and reaches the shared file when it is back with no restart; no disk is touched on the frame thread, a launch waits at most 3 s for the first read, and a quit writes this Mac's copy (saying so if it fails).",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_the_open_reads_the_configured_library_and_a_bad_toml_holds",
-       "file": "tests/test_displays.py",
-       "lines": [
-        179,
-        191
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_config_that_wont_parse_finds_the_library_from_this_macs_copy",
-       "file": "tests/test_displays.py",
-       "lines": [
-        745,
-        760
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_choice_with_no_library_known_is_kept_for_a_good_launch",
-       "file": "tests/test_displays.py",
-       "lines": [
-        763,
-        777
-       ]
-      },
-      {
-       "id": "tests/test_displays.py::test_a_library_in_the_home_is_still_found_with_no_copy",
-       "file": "tests/test_displays.py",
-       "lines": [
-        780,
-        786
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_laptop_opens_one_plain_window_and_leaves_the_rows_alone",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "with config.laptop, _windows opens one plain window, no later outputs, and the rows are neither read nor written; no grep of app.main",
-     "outcomes": [
-      {
-       "id": "host.30",
-       "outcome": "--laptop (or --single) launches for one screen: output 1 a plain window, later outputs not opened, both windows on the primary screen with the controls in front, windows.json and the display rows neither read nor written, publishing and output 1's switches standing.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_displays.py::test_the_laptop_leaves_the_rows_alone",
-       "file": "tests/test_displays.py",
-       "lines": [
-        511,
-        523
+        186,
+        195
        ]
       }
      ]

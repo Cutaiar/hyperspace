@@ -1,0 +1,346 @@
+{
+ "batch": "registry-3",
+ "area": "registry",
+ "files": [
+  {
+   "path": "tests/registry/test_writes.py",
+   "topic": "telling undo there was a write: marks on every base road, Observed settings",
+   "tests": [
+    {
+     "name": "test_an_idle_or_performer_only_frame_takes_no_fingerprint",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "idle ticks and offset-only landings leave the write serial unchanged; adopting a base and letting go each mark once and make no undo step",
+     "outcomes": [
+      {
+       "id": "registry.25",
+       "outcome": "Every road that moves a base marks a write after it: Param.set (even when its put raises), follow, a modulate that adopts a base, a release that writes the base back, a fold into a persisted base, a chase commit, take_running; an ordinary frame's offset landing does not mark, so an idle or performer-only frame takes no undo fingerprint.",
+       "severity": 2
+      },
+      {
+       "id": "registry.4",
+       "outcome": "Base and effective: an unmodulated param's base is its object's value; the first modulate adopts the object's value as the base; each frame apply writes base + the sum of this frame's offsets to the object; the first frame no source calls, apply writes the base back and the param is unmodulated again.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_writes.py::test_an_idle_frame_takes_no_fingerprint",
+       "file": "tests/test_writes.py",
+       "lines": [
+        61,
+        62
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_a_performer_marks_only_as_it_takes_and_lets_go",
+       "file": "tests/test_writes.py",
+       "lines": [
+        89,
+        101
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_a_step_under_a_performer_marks_only_as_it_is_taken",
+       "file": "tests/test_writes.py",
+       "lines": [
+        254,
+        266
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_road_of_a_write_is_looked_at_the_frame_it_lands",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over set, nudge, follow, a cell attribute, row edits, declare and a second param sharing a cell: each write is fingerprinted the frame it lands and not again, unmarking row objects are read every frame, and a discarded fingerprint takes no mark; no private _polled list",
+     "outcomes": [
+      {
+       "id": "registry.25",
+       "outcome": "Every road that moves a base marks a write after it: Param.set (even when its put raises), follow, a modulate that adopts a base, a release that writes the base back, a fold into a persisted base, a chase commit, take_running; an ordinary frame's offset landing does not mark, so an idle or performer-only frame takes no undo fingerprint.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_writes.py::test_every_road_of_a_write_is_looked_at_the_frame_it_lands",
+       "file": "tests/test_writes.py",
+       "lines": [
+        65,
+        79
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_a_cell_two_params_write_is_polled",
+       "file": "tests/test_writes.py",
+       "lines": [
+        117,
+        127
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_rows_that_do_not_mark_are_read_every_frame",
+       "file": "tests/test_writes.py",
+       "lines": [
+        173,
+        181
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_a_fingerprint_thrown_away_takes_no_mark_with_it",
+       "file": "tests/test_writes.py",
+       "lines": [
+        184,
+        187
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_write_under_a_performer_marks_when_the_base_takes_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a write behind a modulated param is folded at apply, marks then, and opens one undo step",
+     "outcomes": [
+      {
+       "id": "registry.25",
+       "outcome": "Every road that moves a base marks a write after it: Param.set (even when its put raises), follow, a modulate that adopts a base, a release that writes the base back, a fold into a persisted base, a chase commit, take_running; an ordinary frame's offset landing does not mark, so an idle or performer-only frame takes no undo fingerprint.",
+       "severity": 2
+      },
+      {
+       "id": "registry.6",
+       "outcome": "A write to the live object behind a modulated param (the rotation integrator, a load, a reset) is folded into the base by the same delta at the next apply, wrapped or clamped; Param.follow moves object and base together once, modulated or not, without a double adoption, and records its drift so a running dive makes no undo step.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_writes.py::test_a_write_under_a_performer_marks_when_the_base_takes_it",
+       "file": "tests/test_writes.py",
+       "lines": [
+        104,
+        114
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_param_declared_again_under_its_id_is_looked_at",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "redeclaring a param over a new cell makes the next tick look and a later undo restore the new base; no rig._fp or _params",
+     "outcomes": [
+      {
+       "id": "registry.25",
+       "outcome": "Every road that moves a base marks a write after it: Param.set (even when its put raises), follow, a modulate that adopts a base, a release that writes the base back, a fold into a persisted base, a chase commit, take_running; an ordinary frame's offset landing does not mark, so an idle or performer-only frame takes no undo fingerprint.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_writes.py::test_a_param_declared_again_under_its_id_is_looked_at",
+       "file": "tests/test_writes.py",
+       "lines": [
+        316,
+        332
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_observed_attribute_marks_only_on_a_real_change",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "assigning an unequal cell attribute on an Observed marks and becomes one undo step; an equal value, an unread attribute and construction do not mark",
+     "outcomes": [
+      {
+       "id": "registry.26",
+       "outcome": "Observed settings say they were written: assigning a cell attribute of an Observed to an unequal value marks (not while the object is being built, not for an equal value, a value that will not compare counts as a write, deleting a cell marks), other attributes never mark; every mutation of an ObservedDict or ObservedList marks; cell / key / item / getter carry a `.cell` only when the read is observable, and their put writes round the hook; the serial and the known cells survive a hot reload of writes.py and never go back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_writes.py::test_an_edit_round_param_is_a_step",
+       "file": "tests/test_writes.py",
+       "lines": [
+        82,
+        86
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_the_same_value_again_and_an_unread_attribute_mark_nothing",
+       "file": "tests/test_writes.py",
+       "lines": [
+        141,
+        146
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_mutation_of_an_observed_dict_or_list_marks",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over every mutating method of dict and list: each raises the serial on the Observed class, and every non-read builtin method is overridden",
+     "outcomes": [
+      {
+       "id": "registry.26",
+       "outcome": "Observed settings say they were written: assigning a cell attribute of an Observed to an unequal value marks (not while the object is being built, not for an equal value, a value that will not compare counts as a write, deleting a cell marks), other attributes never mark; every mutation of an ObservedDict or ObservedList marks; cell / key / item / getter carry a `.cell` only when the read is observable, and their put writes round the hook; the serial and the known cells survive a hot reload of writes.py and never go back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_writes.py::test_an_observed_dict_marks_every_change",
+       "file": "tests/test_writes.py",
+       "lines": [
+        149,
+        157
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_an_observed_list_marks_every_change",
+       "file": "tests/test_writes.py",
+       "lines": [
+        210,
+        219
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_every_way_of_writing_a_mutable_builtin_marks",
+       "file": "tests/test_writes.py",
+       "lines": [
+        222,
+        229
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_cell_and_key_puts_carry_a_cell_only_when_observable_and_do_not_mark",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "getter on a property or plain object has no .cell and its put still coerces; a key() put writes the dict without marking, leaving the mark to Param.set",
+     "outcomes": [
+      {
+       "id": "registry.26",
+       "outcome": "Observed settings say they were written: assigning a cell attribute of an Observed to an unequal value marks (not while the object is being built, not for an equal value, a value that will not compare counts as a write, deleting a cell marks), other attributes never mark; every mutation of an ObservedDict or ObservedList marks; cell / key / item / getter carry a `.cell` only when the read is observable, and their put writes round the hook; the serial and the known cells survive a hot reload of writes.py and never go back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_writes.py::test_a_property_and_a_plain_object_are_no_cell",
+       "file": "tests/test_writes.py",
+       "lines": [
+        130,
+        138
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_a_dicts_put_is_no_mark",
+       "file": "tests/test_writes.py",
+       "lines": [
+        160,
+        165
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_settings_behind_params_mark_by_every_road",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "sequencer step, lane, gate and toggle writes and hands axis/settings writes by attribute, param and mirror all mark; sequencer run state does not",
+     "outcomes": [
+      {
+       "id": "registry.26",
+       "outcome": "Observed settings say they were written: assigning a cell attribute of an Observed to an unequal value marks (not while the object is being built, not for an equal value, a value that will not compare counts as a write, deleting a cell marks), other attributes never mark; every mutation of an ObservedDict or ObservedList marks; cell / key / item / getter carry a `.cell` only when the read is observable, and their put writes round the hook; the serial and the known cells survive a hot reload of writes.py and never go back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_writes.py::test_the_sequencers_steps_and_lanes_mark",
+       "file": "tests/test_writes.py",
+       "lines": [
+        232,
+        251
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_the_hands_settings_mark_by_every_road",
+       "file": "tests/test_writes.py",
+       "lines": [
+        269,
+        288
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reload_keeps_the_serial_the_cells_and_live_objects_marking",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "reloading writes.py keeps the serial (never back) and the known cell names, and a live sequencer object still marks after its module reloads",
+     "outcomes": [
+      {
+       "id": "registry.26",
+       "outcome": "Observed settings say they were written: assigning a cell attribute of an Observed to an unequal value marks (not while the object is being built, not for an equal value, a value that will not compare counts as a write, deleting a cell marks), other attributes never mark; every mutation of an ObservedDict or ObservedList marks; cell / key / item / getter carry a `.cell` only when the read is observable, and their put writes round the hook; the serial and the known cells survive a hot reload of writes.py and never go back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_writes.py::test_a_reload_keeps_the_count_and_the_cells",
+       "file": "tests/test_writes.py",
+       "lines": [
+        197,
+        207
+       ]
+      },
+      {
+       "id": "tests/test_writes.py::test_a_live_settings_object_marks_after_a_reload_of_its_module",
+       "file": "tests/test_writes.py",
+       "lines": [
+        291,
+        313
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_import_walls.py",
+   "topic": "the import walls ARCHITECTURE names",
+   "tests": [
+    {
+     "name": "test_the_leaves_import_nothing_and_params_no_adapter",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "in a fresh interpreter tapers and writes import nothing from the package, and importing params loads none of hyperspace.midi, bridge or dream",
+     "outcomes": [
+      {
+       "id": "registry.28",
+       "outcome": "The import walls ARCHITECTURE names hold: tapers and writes are leaves importing nothing from the package, and params never imports midi, bridge or dream.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_params.py::test_core_does_not_import_the_midi_adapter",
+       "file": "tests/test_params.py",
+       "lines": [
+        460,
+        470
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

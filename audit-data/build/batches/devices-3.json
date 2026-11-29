@@ -3,75 +3,402 @@
  "area": "devices",
  "files": [
   {
-   "path": "tests/devices/test_apc40_profile.py",
-   "topic": "the APC40: modes on open and close, falling back to power-up mode, its default map (devices.21)",
+   "path": "tests/devices/test_midi_ports.py",
+   "topic": "looking for MIDI ports never crashes the app (devices.13)",
    "tests": [
     {
-     "name": "test_open_puts_the_desk_in_alternate_ableton_mode",
-     "how": "as-is",
+     "name": "test_a_coremidi_refusal_is_words_with_no_names_and_rtmidi_untouched",
+     "how": "merge",
      "tier": "fast",
-     "asserts": "the first message on open is the Alternate Ableton mode sysex",
+     "asserts": "a refused client and a missing framework return words and no names with RtMidi never reached, midi.Ports opens nothing and says why, the bridge's out port opens nothing and makes no virtual port",
      "outcomes": [
       {
-       "id": "devices.21",
-       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
-       "severity": 2
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_midi.py::test_power_up_sends_mode_sysex",
-       "file": "tests/test_midi.py",
+       "id": "tests/test_midiports.py::test_a_refused_client_is_a_sentence_and_rtmidi_is_never_reached",
+       "file": "tests/test_midiports.py",
        "lines": [
-        101,
-        104
+        51,
+        54
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_no_client_framework_is_no_midi_and_no_crash",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        134,
+        138
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_ports_open_nothing_while_coremidi_refuses_and_say_why",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        187,
+        190
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_the_bridges_out_port_opens_nothing_and_makes_no_virtual_port",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        193,
+        194
        ]
       }
      ]
     },
     {
-     "name": "test_a_desk_that_fell_back_to_generic_mode_is_put_back_once",
+     "name": "test_a_refusal_is_asked_again_slowly_and_clears_when_coremidi_comes_back",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a revealing second note-on re-enters once with a dark echo and a quiet next press, QUANT on a banked channel still steps the bank and re-sends the intro, and a learn on a toggle is no sign of generic mode",
+     "asserts": "a refusal is retried only on the slow schedule however often it is called, a recovery sticks and the Ports error clears",
      "outcomes": [
       {
-       "id": "devices.21",
-       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_a_refused_client_is_asked_for_again_slowly_however_often_it_is_called",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        57,
+        70
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_a_refusal_doesnt_outlive_itself",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        167,
+        176
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_sandboxed_refusal_leaves_the_process_alive",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "on a Mac a sandbox makes CoreMIDI refuse and the process survives with words",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_a_real_refusal_is_a_sentence_and_the_process_lives",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        213,
+        225
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_broken_backend_list_stops_only_who_needs_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a raising backend list is a sentence while the other list comes back, an out-only bridge opens on a broken input list and a desk needing both opens neither, and None names are left out",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_a_broken_backend_is_a_sentence_too",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        141,
+        148
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_a_broken_side_stops_only_who_needs_it",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        151,
+        164
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_a_port_going_away_lists_as_none_and_is_left_out",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        179,
+        184
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_plain_look_is_shared_for_look_s",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "one look is shared for LOOK_S, a fresh look forces one and CoreMIDI is asked once",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_yes_is_asked_for_once_and_a_look_is_shared_for_look_s",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        73,
+        95
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_midiports_lists_ports",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a source scan finds no module that lists or opens MIDI ports bypassing midiports",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_only_midiports_lists_ports_and_only_two_modules_open_one",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        197,
+        210
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_port_is_found_by_exact_name_before_substring",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "find_port prefers an exact name so Launch Control XL never opens Launch Control XL 2, and each bridge side opens by its own name",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_an_exact_name_opens_that_port_not_one_it_is_part_of",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        632,
+        638
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_ports_open_each_side_by_its_own_name",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        348,
+        359
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dead_port_drops_both_sides_and_is_looked_for_again_at_one_pace",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a raising send drops both ports with an error and waits before looking; a port absent for a minute is looked for at the steady pace and found when plugged late",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_a_dead_port_drops_both_and_retries_later",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        362,
+        376
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_a_port_that_stays_missing_is_looked_for_at_one_pace",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        379,
+        407
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_midi_off_on_this_mac_means_no_port_look",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a Mac saying MIDI off does no port look while a list with no MIDI entry does not count as that",
+     "outcomes": [
+      {
+       "id": "devices.38",
+       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
        "severity": 2
       },
       {
-       "id": "devices.20",
-       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_midi_off_on_this_mac_means_no_look_even_with_a_list",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        152,
+        160
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_desk_dispatch.py",
+   "topic": "which rows a desk message goes to: invariant, the layer that is up, a second desk, the desk log (devices.14)",
+   "tests": [
+    {
+     "name": "test_invariant_controls_mean_one_thing_on_both_layers",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "MASTER, the metronome, select and the scene render toggles act the same on both layers with no layered row firing, and the toggles' LEDs show the live state after panel moves and loads",
+     "outcomes": [
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      },
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_desk_findings.py::test_a_learn_on_a_toggle_button_is_no_sign_of_generic_mode",
-       "file": "tests/test_desk_findings.py",
+       "id": "tests/test_desk.py::test_invariant_controls_mean_one_thing_on_both_layers",
+       "file": "tests/test_desk.py",
        "lines": [
-        110,
-        115
+        263,
+        287
        ]
       }
      ],
      "gone": [
-      "tests/test_desk_findings.py::test_a_revealing_press_is_finished_so_the_next_press_is_no_second_sign",
-      "tests/test_desk_findings.py::test_quant_sent_on_a_banked_channel_still_steps_the_bank"
+      "tests/test_desk_trust.py::test_the_render_toggles_are_invariant_and_their_leds_show_the_live_state"
      ]
     },
     {
-     "name": "test_the_default_map_binds_real_params_one_control_per_key",
-     "how": "merge",
+     "name": "test_an_unmapped_control_is_dark_and_does_nothing_on_either_layer",
+     "how": "as-is",
      "tier": "fast",
-     "asserts": "every default row targets a registered param with enum values in range and no two rows share a key on one layer",
+     "asserts": "unmapped knobs and pads are dark and inert on both layers with no fall-through",
      "outcomes": [
       {
-       "id": "devices.21",
-       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
        "severity": 2
       },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_an_unmapped_control_is_dark_and_does_nothing",
+       "file": "tests/test_desk.py",
+       "lines": [
+        231,
+        260
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_shift_latches_the_layer_per_desk",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "SHIFT latches the layer and lights its LED, its release does nothing, the next press unlatches, and the second desk stays on its own layer",
+     "outcomes": [
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      },
+      {
+       "id": "devices.8",
+       "outcome": "One desk owns the unqualified MIDI rows and SHIFT: the first MIDI entry whose profile is bindings.json's (apc40 by default), else the first listed; every other desk's rows are its own `cc@<role>:...`. Every other scheme's bare rows belong to the first enabled, unqualified device publishing it. The table is told both before any desk opens and on every list change.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_shift_latches_the_layer_and_lights_its_led",
+       "file": "tests/test_desk.py",
+       "lines": [
+        42,
+        57
+       ]
+      },
+      {
+       "id": "tests/test_device_inputs.py::test_the_latch_is_per_role",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        136,
+        172
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_note_off_goes_to_the_rows_its_note_on_went_to",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a momentary held across a SHIFT press releases the row it pressed",
+     "outcomes": [
       {
        "id": "devices.14",
        "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
@@ -80,839 +407,80 @@
      ],
      "sources": [
       {
-       "id": "tests/test_midi.py::test_default_map_binds_only_real_params",
-       "file": "tests/test_midi.py",
-       "lines": [
-        88,
-        93
-       ]
-      },
-      {
-       "id": "tests/test_midi.py::test_default_map_has_no_two_controls_on_one_key",
-       "file": "tests/test_midi.py",
-       "lines": [
-        96,
-        98
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_only_track_eights_clip_stop_is_reserved",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "track 8's clip stop is the invariant SAVE row and the other seven are free and learnable",
-     "outcomes": [
-      {
-       "id": "devices.21",
-       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_desk.py::test_the_clip_stop_row_is_free",
+       "id": "tests/test_desk.py::test_shift_release_never_reevaluates_a_held_button",
        "file": "tests/test_desk.py",
        "lines": [
-        538,
-        559
+        80,
+        100
        ]
       }
      ]
     },
     {
-     "name": "test_no_performer_row_moves_a_meta_controller_param",
+     "name": "test_a_patch_load_drops_to_the_patch_layer",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "a turn row left in a live table moves a patch param from the hand script but never master.gain",
+     "asserts": "loading a patch while global puts the patch layer up, the new rows act and old ones are dark",
      "outcomes": [
       {
-       "id": "devices.21",
-       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_meta_rule.py::test_a_turn_row_past_every_door_turns_no_meta_param",
-       "file": "tests/test_meta_rule.py",
+       "id": "tests/test_desk.py::test_a_loadable_load_drops_to_the_loadable_layer",
+       "file": "tests/test_desk.py",
        "lines": [
-        463,
-        474
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_idle_lights.py",
-   "topic": "idle lights: when they start, what counts as a touch, yield_to apps, ending dark (devices.22)",
-   "tests": [
-    {
-     "name": "test_idle_starts_only_after_after_seconds_untouched",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "nothing is sent before `after` seconds and every light at it; through a real MidiIO a generic desk sends nothing until idle, animates, then a pad press darkens every lit light",
-     "outcomes": [
-      {
-       "id": "devices.22",
-       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_idle_lights.py::test_it_starts_only_after_the_device_is_untouched_for_a_while",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        32,
-        39
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_a_generic_desk_sends_nothing_until_idle_then_animates_then_darkens_on_a_touch",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        187,
-        202
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_touch_ends_it_and_every_light_it_drew_goes_dark",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "after a touch the tick returns a dark message for each lit light then waits, and closing the desk mid-animation sends a zero for every lit light",
-     "outcomes": [
-      {
-       "id": "devices.22",
-       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
-       "severity": 2
-      },
-      {
-       "id": "devices.5",
-       "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_idle_lights.py::test_a_touch_ends_it_and_every_light_it_drew_goes_dark",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        51,
-        68
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_closing_a_desk_mid_animation_leaves_nothing_lit",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        249,
-        256
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_what_counts_as_a_touch",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized: a three-step fader move, a pad, a sysex answer and a jog spin past its burst rate are touches; a single step, a MIDI clock and a twitching crossfader through a real MidiIO are not",
-     "outcomes": [
-      {
-       "id": "devices.22",
-       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_idle_lights.py::test_a_real_move_is_a_touch",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        288,
-        297
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_a_sysex_answer_to_another_app_counts_as_a_touch",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        215,
-        221
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_a_jog_spin_is_a_touch_by_its_rate",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        300,
-        306
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_a_clock_tick_does_not_count_as_a_touch",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        205,
-        212
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_a_twitching_crossfader_on_a_desk_lets_the_animation_run",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        316,
-        328
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_lsb_is_only_one_straight_after_its_msb",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a CC 63 straight after CC 31 is an LSB and no touch, a late one is its own control, and an APC40 track knob after a device knob is a touch",
-     "outcomes": [
-      {
-       "id": "devices.22",
-       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_idle_lights.py::test_an_lsb_is_one_only_straight_after_its_msb",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        361,
-        370
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_an_apc40_track_knob_ends_it_after_its_device_knob_was_turned",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        349,
-        358
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_it_never_runs_while_a_yield_to_app_runs",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a Rekordbox process darkens the lights and keeps them quiet, then it resumes when gone; AppWatch matches a name part ignoring case and runs on its own thread so the frame never lists processes",
-     "outcomes": [
-      {
-       "id": "devices.22",
-       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_idle_lights.py::test_it_never_runs_while_an_app_it_yields_to_runs_and_ends_when_one_starts",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        71,
-        84
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_the_app_watch_matches_part_of_a_name_ignoring_case",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        87,
-        92
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_the_app_watch_thread_looks_on_its_own_and_stops",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        95,
-        104
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_an_idle_entry_reads_its_shorthands_and_a_bad_one_says_what_is_wrong",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "entry shorthands default to yielding to rekordbox, `never` lights are removed, and a malformed entry raises ValueError naming idle",
-     "outcomes": [
-      {
-       "id": "devices.22",
-       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_idle_lights.py::test_from_entry_reads_the_shorthands_and_the_table",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        135,
-        147
-       ]
-      },
-      {
-       "id": "tests/test_idle_lights.py::test_a_bad_entry_says_what_is_wrong",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        150,
-        157
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_set_and_pattern_stays_in_midi_range",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "every light of each set under each pattern is a valid MIDI value, channel and number with no light twice",
-     "outcomes": [
-      {
-       "id": "devices.22",
-       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_idle_lights.py::test_every_set_and_pattern_stays_in_midi_range",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        121,
-        129
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_apc40_holds_its_feedback_while_idle_and_redraws_it_after",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "the APC40's own LED messages are absent while idle and re-sent after the touch",
-     "outcomes": [
-      {
-       "id": "devices.22",
-       "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_idle_lights.py::test_the_apc40_holds_its_feedback_while_idle_and_redraws_it_after",
-       "file": "tests/test_idle_lights.py",
-       "lines": [
-        224,
-        246
-       ]
-      }
-     ],
-     "rewrite": "assert the APC40's own LED messages are absent while idle and re-sent after the touch, not counts of monkeypatched feedback/redraw calls"
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_pads_xbox_and_usb.py",
-   "topic": "Xbox pads over GLFW and the wired 360 over libusb read in the pad vocabulary (devices.23)",
-   "tests": [
-    {
-     "name": "test_a_wired_360_report_decodes_onto_the_shared_vocabulary",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a rest report is nothing held and centred; buttons land on the GLFW indices, the d-pad on the hat, stick and trigger extremes with GLFW sign; non-input messages decode to None",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_gamepad.py::test_decode_rest_is_centred_and_released",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        297,
-        301
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_decode_buttons_land_on_the_glfw_indices",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        304,
-        309
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_decode_dpad_is_the_hat",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        312,
-        316
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_decode_sticks_and_triggers",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        319,
-        323
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_decode_ignores_other_messages",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        326,
-        328
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_sticks_cut_their_dead_zone_and_rest_at_half_triggers_at_0",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "inside the dead zone a stick reads 0 and full travel +-1; lanes rest at 0.5 for sticks and 0 for triggers and full deflection reaches 0 / 1",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_gamepad.py::test_axis_deadzone_and_rescale",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        51,
-        63
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_trigger_travel",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        66,
-        74
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_lanes_rest_and_travel",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        55,
-        61
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_buttons_and_hat_fire_on_the_edge_only",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a button edge fires once then holds and hat directions fire on the edge",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_gamepad.py::test_pressed_fires_on_the_edge_only",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        23,
-        36
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_hat_edges",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        39,
-        48
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_glfw_wins_and_usb_is_read_only_where_glfw_has_none",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "GLFW is read when both are present, a USB pad is read when GLFW has none and goes inert when gone, and usb off starts no reader",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_gamepad.py::test_glfw_wins_over_usb",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        358,
-        366
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_usb_pad_when_glfw_has_none",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        339,
-        355
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_usb_off_never_starts_a_reader",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        369,
-        375
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_lost_pad_is_inert_and_picked_up_again",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a lost pad is inert and is picked up again with a fresh edge",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_gamepad.py::test_disconnect_goes_inert_and_reconnects",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        77,
-        93
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_pads_sony.py",
-   "topic": "DualSense and Edge over hidapi USB and Bluetooth, and GLFW where hidapi cannot load (devices.23)",
-   "tests": [
-    {
-     "name": "test_every_sony_report_bit_lands_as_its_vocabulary_name",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "each report bit lands exactly its button, the hat and stick signs decode with triggers resting at -1, and a recorded Edge's back buttons decode to exactly LP and RP",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_sony.py::test_every_button_lands_in_the_pads_vocabulary",
-       "file": "tests/test_pads_sony.py",
-       "lines": [
-        70,
-        83
-       ]
-      },
-      {
-       "id": "tests/test_pads_sony.py::test_the_hat_sticks_and_triggers",
-       "file": "tests/test_pads_sony.py",
-       "lines": [
-        86,
-        92
-       ]
-      },
-      {
-       "id": "tests/test_pads_real.py::test_the_back_buttons_report_their_own_bits",
-       "file": "tests/test_pads_real.py",
-       "lines": [
-        45,
-        48
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_usb_and_bluetooth_decode_alike_and_bad_reports_are_refused",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the same payload decodes alike over USB and Bluetooth whichever bus hidapi claimed; the simple BT report decodes and bad CRC, mic, unknown and short reports return nothing, a refused report keeping the last frame",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_sony.py::test_usb_and_bluetooth_decode_the_same_payload",
-       "file": "tests/test_pads_sony.py",
-       "lines": [
-        59,
-        67
-       ]
-      },
-      {
-       "id": "tests/test_pads_hid.py::test_a_report_is_kept_whatever_hidapi_said_of_the_bus",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        69,
+        60,
         77
        ]
-      },
-      {
-       "id": "tests/test_pads_sony.py::test_bluetooth_simple_and_rejects",
-       "file": "tests/test_pads_sony.py",
-       "lines": [
-        111,
-        126
-       ]
-      },
-      {
-       "id": "tests/test_pads_hid.py::test_a_refused_report_keeps_the_last_frame_so_nothing_fires_again",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        444,
-        455
-       ]
       }
      ]
     },
     {
-     "name": "test_the_crc_and_every_real_edge_report_validate",
+     "name": "test_shift_layer_controls_drive_the_selected_band",
      "how": "merge",
      "tier": "fast",
-     "asserts": "real Edge BT bytes and the spec's CRC vectors validate, and every recorded Edge report is a full BT frame with a good CRC",
+     "asserts": "the device knob is dead on the patch layer and drives the selected band under SHIFT, re-basing on a band switch; a fader on channel n writes band n's post gain and channel 8 the master trim",
      "outcomes": [
       {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      },
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_pads_sony.py::test_the_spec_vectors_crc",
-       "file": "tests/test_pads_sony.py",
+       "id": "tests/test_midi.py::test_device_knob_drives_selected_band_under_shift",
+       "file": "tests/test_midi.py",
        "lines": [
-        46,
-        56
+        50,
+        72
        ]
       },
       {
-       "id": "tests/test_pads_real.py::test_every_report_is_a_full_bluetooth_report_with_a_good_crc",
-       "file": "tests/test_pads_real.py",
+       "id": "tests/test_midi.py::test_faders_on_channels_pick_their_band",
+       "file": "tests/test_midi.py",
        "lines": [
-        31,
-        36
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_calibration_matches_the_linux_selftest_and_nonsense_falls_back",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a real calibration dump gives the Linux selftest values and nonsense falls back to nominal",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_sony.py::test_calibration_matches_linux_selftest_and_rejects_nonsense",
-       "file": "tests/test_pads_sony.py",
-       "lines": [
-        129,
-        141
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_reader_calibrates_learns_its_link_and_decodes_once_a_frame",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a fake hidapi reader calibrates, detects its link and decodes once per report",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_hid.py::test_the_reader_calibrates_learns_its_link_and_decodes_once_a_frame",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        54,
-        66
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_sony_pad_through_pad_reads_the_vocabulary_with_touch_and_motion",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a Sony reader polled through Pad gives buttons, lanes, touch and motion in the pad vocabulary; an Xbox pad and a simple-report Sony pad give no touch or motion lanes",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.27",
-       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_hid.py::test_a_sony_pad_reads_as_the_pads_vocabulary_with_touch_and_motion",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        193,
-        217
-       ]
-      },
-      {
-       "id": "tests/test_pads_hid.py::test_an_xbox_pad_has_no_extras_and_a_simple_report_none",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        220,
-        234
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_glfw_reads_a_sony_pad_through_its_own_map",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "GLFW remaps a Sony pad to the vocabulary with the resting axis at 0.5 (also with hid off) and controller = sony / xbox picks the right joystick",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.24",
-       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_hid.py::test_glfw_reads_a_sony_pad_through_its_own_map_and_respects_the_controller",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        237,
-        256
-       ]
-      },
-      {
-       "id": "tests/test_pads_hid.py::test_hid_off_still_reads_a_sony_pad_through_its_own_map",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        481,
-        491
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_hid_reads_the_edge_even_when_glfw_sees_it_too",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the hid road wins for an Edge GLFW also sees and a second entry does not read it again",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.24",
-       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_hid.py::test_hid_reads_the_edge_even_when_glfw_sees_it_too",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        394,
-        405
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_recorded_motion_turns_the_way_the_lanes_say",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "parametrized over a recorded Edge and a recorded Joy-Con: roll, pitch and yaw go the documented way",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.27",
-       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_real.py::test_tilt_and_turn_read_the_way_the_lanes_say",
-       "file": "tests/test_pads_real.py",
-       "lines": [
-        62,
-        66
-       ]
-      },
-      {
-       "id": "tests/test_pads_joycon_real.py::test_tilt_and_turn_read_the_way_the_lanes_say",
-       "file": "tests/test_pads_joycon_real.py",
-       "lines": [
-        107,
-        113
+        127,
+        136
        ]
       }
      ]
@@ -920,1202 +488,235 @@
    ]
   },
   {
-   "path": "tests/devices/test_pads_nintendo.py",
-   "topic": "Joy-Cons and the Pro Controller: setup, flash calibration, drift, sleep and wake (devices.23)",
+   "path": "tests/devices/test_desk_ops.py",
+   "topic": "each desk op writes the base as it says, and every op is a scene-setter (devices.15)",
    "tests": [
     {
-     "name": "test_each_nintendo_button_lands_by_position",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "every (L) bit has its vocabulary name with ZL as LT and no hat; both sides read the face by position; the (R) stick is the left stick, ZR the right trigger, HOME the guide; the Pro's A/B/X/Y decode to position names",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_l_joycons_buttons_land_by_position",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        110,
-        120
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_both_sides_read_the_face_by_position",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        133,
-        151
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_r_joycons_stick_is_the_left_stick_and_the_pro_has_the_whole_face",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        123,
-        130
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_pro_reads_its_face_by_position_too",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        732,
-        742
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_recorded_joycon_button_press_reaches_the_pad",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the owner's recorded reports for each button decode to that named button down on the pad and to exactly its vocabulary button",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_every_real_button_press_reaches_the_pad",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        101,
-        104
-       ]
-      },
-      {
-       "id": "tests/test_pads_joycon_real.py::test_every_button_lands_where_the_vocabulary_says",
-       "file": "tests/test_pads_joycon_real.py",
-       "lines": [
-        74,
-        78
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_flash_calibrates_the_stick_and_sensors_and_a_users_record_wins",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "flash records calibrate the stick norm and the accel and gyro scales, a user record beats the factory one and blank or implausible ones fall back, and every recorded report decodes full through the flash calibration",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_flash_calibrates_the_stick_and_the_sensors",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        237,
-        248
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_users_record_wins_and_a_bad_one_falls_back",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        251,
-        265
-       ]
-      },
-      {
-       "id": "tests/test_pads_joycon_real.py::test_every_report_is_the_full_report_and_the_flash_calibrated_it",
-       "file": "tests/test_pads_joycon_real.py",
-       "lines": [
-        45,
-        60
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_silent_flash_leaves_nominal_calibration_and_the_pad_still_reads",
-     "how": "as-is",
-     "tier": "slow",
-     "asserts": "a flash that never answers leaves nominal calibration, a note, and the pad still reads",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_nintendo.py::test_a_silent_flash_leaves_the_nominal_calibration_and_the_pad_still_reads",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        380,
-        385
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_reader_sets_up_the_pad_waiting_for_each_ack",
+     "name": "test_abs_rows_set_the_norm",
      "how": "merge",
      "tier": "slow",
-     "asserts": "the reader sends mode, IMU and vibration setup, reads the flash and recentres; a deaf subcommand is resent until acked or SETUP_TRIES and the note names what never answered",
+     "asserts": "an abs row without pickup writes the fader's norm at once, a global-layer abs row sets each meta param's norm unmodulated, and an abs knob on the pattern enum lands every pattern in order with its ring following",
      "outcomes": [
       {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.1",
-       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_reader_sets_the_pad_up_reads_the_flash_and_recentres",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        315,
-        328
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_setup_waits_for_each_ack_and_says_what_never_answered",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        331,
-        347
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_resting_stick_becomes_its_centre_and_still_reaches_full_deflection",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a resting drifted stick becomes the centre while a held or wobbling one does not, it keeps the flash extremes at +-1, and the recorded stick reaches +-0.95 each way and rests about 0",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_pads_nintendo.py::test_a_resting_stick_becomes_its_own_centre_but_not_a_held_one",
-       "file": "tests/test_pads_nintendo.py",
+       "id": "tests/test_midi.py::test_fader_without_pickup_jumps",
+       "file": "tests/test_midi.py",
        "lines": [
-        268,
-        281
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_a_recentred_stick_still_reaches_full_deflection",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        170,
-        178
-       ]
-      },
-      {
-       "id": "tests/test_pads_joycon_real.py::test_the_stick_reaches_each_way_and_rests_at_centre",
-       "file": "tests/test_pads_joycon_real.py",
-       "lines": [
-        81,
-        91
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_newest_sensor_sample_is_read_and_a_reply_is_no_frame",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the newest of three sensor samples, battery and charging decode, a reply is no frame, and a tape with a recorded reply keeps the last frame standing",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_newest_of_the_three_sensor_samples_is_read_and_the_battery_scales",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        218,
-        232
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_a_joycon_tape_reads_back_with_the_last_frame_standing_over_a_reply",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        438,
-        451
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_joycon_that_sleeps_goes_quiet_or_wakes_is_picked_up_with_no_restart",
-     "how": "merge",
-     "tier": "slow",
-     "asserts": "a reader silent for QUIET_S lets go with a note while a streaming one is kept, the hub opens a let-go Joy-Con afresh on its next scan, and a Joy-Con woken after launch is set up again and streams",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.2",
-       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_nintendo.py::test_a_joycon_that_says_nothing_is_let_go_for_the_hub_to_open_afresh",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        687,
-        698
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_hub_opens_a_let_go_joycon_afresh_on_its_next_scan",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        720,
-        729
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_a_joycon_woken_after_launch_is_set_up_again_and_streams",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        655,
-        684
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_setup_is_repeated_only_for_a_pad_back_in_the_simple_report",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "setup is repeated once for a pad back in the simple report and never for a streaming or Sony pad",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_nintendo.py::test_a_streaming_joycon_is_never_set_up_again_and_a_sony_pad_is_not_tended",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        701,
-        717
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_nintendo_pad_is_never_seized_on_a_guess_about_its_bus",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "pad_devices takes a Bluetooth Joy-Con and leaves USB or unknown-bus ones to GLFW",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_nintendo.py::test_a_nintendo_pad_is_never_seized_on_a_guess_about_its_bus",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        181,
-        193
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_joycon_through_pad_is_one_stick_and_its_motion",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a Joy-Con through Pad gives its buttons, no touch, and flat and tilted motion lanes",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.27",
-       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_pad_reads_a_joycon_as_one_stick_and_its_motion_through_its_own_axes",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        467,
-        488
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_joycon_gyro_offset_is_learned_away_but_never_a_real_move",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a 5 deg/s rest offset is learned away within seconds, recorded carry, swing and thrust stay under 1 deg/s learned, and a dead-even 10 deg/s turn is never learned as rest",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_a_joycon_whose_rest_reads_past_the_dead_band_stops_turning_within_seconds",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        418,
-        427
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_a_real_moving_hand_is_never_learned_as_an_offset",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        466,
-        470
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_a_steady_slow_turn_past_the_ceiling_is_never_learned",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        444,
-        451
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_real_thrust_and_swing_fire_shake_and_a_rest_does_not",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "the recorded thrust and swing tapes fire shake at least three times and the rest tape never",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.27",
-       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_a_real_thrust_and_swing_fire_shake_and_a_real_rest_does_not",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        397,
-        401
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_every_report_in_a_burst_counts_once",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "120 reports in one slow frame all add to the turn decoding at most once, 20 buffered reports after a pause integrate on their own clock, and a reply as newest report adds no second turn",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_a_1000_hz_burst_through_a_slow_frame_loses_no_turn_and_decodes_once",
-       "file": "tests/test_totem.py",
-       "lines": [
-        663,
-        684
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_a_joycon_burst_after_a_pause_integrates_the_whole_turn",
-       "file": "tests/test_totem.py",
-       "lines": [
-        828,
-        846
-       ]
-      },
-      {
-       "id": "tests/test_totem.py::test_a_reply_as_the_newest_report_adds_no_second_turn",
-       "file": "tests/test_totem.py",
-       "lines": [
-        687,
-        707
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_pad_tapes.py",
-   "topic": "a recorded pad tape plays as a pad (devices.23)",
-   "tests": [
-    {
-     "name": "test_a_pad_tape_records_reads_back_and_plays_ahead_of_glfw",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a recorded tape reads back looped on a clock and a wrong schema is refused; a pad entry with a tape reads it ahead of GLFW",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_hid.py::test_a_tape_records_and_reads_back",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        141,
-        161
-       ]
-      },
-      {
-       "id": "tests/test_pads_hid.py::test_a_pad_entry_with_a_tape_plays_it",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        352,
-        365
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_bad_tape_is_said_once_and_a_cut_line_is_skipped",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a truncated last line is skipped and a missing tape is said only once",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.1",
-       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
-       "severity": 3
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_hid.py::test_a_bad_tape_is_said_once_and_a_cut_line_is_skipped",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        494,
-        511
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_looping_tape_delivers_every_reports_turn_round_the_seam",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "a looping pad tape delivers every report's turn including across the seam and nothing when none is new",
-     "outcomes": [
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_totem.py::test_a_tape_takes_its_turn_across_the_loops_seam",
-       "file": "tests/test_totem.py",
-       "lines": [
-        609,
-        627
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_pad_roles.py",
-   "topic": "which pad is which role: controller specs, joystick pins, the lent USB reader, layouts (devices.24)",
-   "tests": [
-    {
-     "name": "test_a_controller_spec_matches_models_by_id_family_and_usb_id",
-     "how": "as-is",
-     "tier": "fast",
-     "asserts": "controller specs match the right models by id, family and USB id and GLFW guids parse to ids",
-     "outcomes": [
-      {
-       "id": "devices.24",
-       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_gesture.py::test_models_ids_specs_and_glfw_guids",
-       "file": "tests/test_pads_gesture.py",
-       "lines": [
-        98,
-        114
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_pads_take_joysticks_in_list_order_and_a_pin_holds_one",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "two pads take joysticks 0 and 1 in list order and keep them; joystick = n pins one that waits for its index; a bad or duplicate pin is noted and dropped; an unpinned pad lets go of one pinned elsewhere; a pad whose joystick leaves is lost and takes the next free",
-     "outcomes": [
-      {
-       "id": "devices.24",
-       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.3",
-       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_gamepad.py::test_two_pads_take_different_joysticks_in_list_order",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        126,
-        139
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_a_pinned_pad_waits_for_its_index",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        163,
-        180
-       ]
-      },
-      {
-       "id": "tests/test_devices.py::test_the_joystick_key_is_checked",
-       "file": "tests/test_devices.py",
-       "lines": [
-        284,
-        306
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_keeping_a_joystick_respects_another_pads_pin",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        268,
-        281
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_an_unpinned_pad_whose_joystick_leaves_is_lost_then_takes_the_next_free",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        142,
-        160
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_usb_reader_is_lent_to_the_pad_with_no_joystick",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the one USB reader is lent sticky to the pad without a GLFW joystick (the lines say so), handed back when it finds one, honours controller, and closes with the last borrower",
-     "outcomes": [
-      {
-       "id": "devices.24",
-       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_devices.py::test_two_pads_with_usb_on_the_reader_is_lent_to_the_one_without_a_joystick",
-       "file": "tests/test_devices.py",
-       "lines": [
-        225,
-        255
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_a_pad_that_finds_a_joystick_hands_the_reader_back",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        252,
-        265
-       ]
-      },
-      {
-       "id": "tests/test_gamepad.py::test_one_usb_reader_across_two_pads",
-       "file": "tests/test_gamepad.py",
-       "lines": [
-        193,
-        237
-       ]
-      },
-      {
-       "id": "tests/test_pads_hid.py::test_the_libusb_road_honours_controller",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        514,
-        519
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_the_hubs_lend_pads_by_controller_in_list_order",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the hid hub lends by controller spec in list order, keeps a held one, takes unplugged ones back, lends Joy-Cons only to entries that may take them, an xbox-only entry builds no hid hub, and a pad on a joystick keeps it when an Edge arrives",
-     "outcomes": [
-      {
-       "id": "devices.24",
-       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_pads_hid.py::test_the_hub_lends_pads_by_controller_in_list_order",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        116,
-        138
-       ]
-      },
-      {
-       "id": "tests/test_pads_nintendo.py::test_the_hub_lends_a_joycon_to_an_entry_that_may_take_it",
-       "file": "tests/test_pads_nintendo.py",
-       "lines": [
-        422,
-        435
-       ]
-      },
-      {
-       "id": "tests/test_pads_hid.py::test_an_xbox_only_entry_opens_no_sony_pad",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        427,
-        430
-       ]
-      },
-      {
-       "id": "tests/test_pads_hid.py::test_a_pad_on_a_joystick_keeps_it_when_an_edge_arrives",
-       "file": "tests/test_pads_hid.py",
-       "lines": [
-        408,
-        424
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_models_layout_rows_stand_in_on_that_pad_alone",
-     "how": "rewrite",
-     "tier": "fast",
-     "asserts": "each Joy-Con layout's reset and switch buttons zero the totem and toggle totem.on, its SL/SR are no pole; the Edge keeps its factory rows, its camera job and A as reset, checked through a press and a frame",
-     "outcomes": [
-      {
-       "id": "devices.24",
-       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_minus_resets_the_totem_and_capture_switches_it",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        192,
-        203
-       ]
-      },
-      {
-       "id": "tests/test_paired_axes.py::test_a_layout_holds_its_controls",
-       "file": "tests/test_paired_axes.py",
-       "lines": [
-        759,
-        765
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_the_edge_keeps_its_table_its_a_reset_and_its_camera_job",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        377,
-        392
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_a_layout_alone_gives_a_pad_none_of_the_totems_gates",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        298,
-        307
-       ]
-      }
-     ],
-     "rewrite": "assert through a press and a frame, not private quiet_stick / _no_camera_job / _totem_skip results"
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_pad_rows_and_camera.py",
-   "topic": "a pad's rows each frame and the steering pad's camera job (devices.25)",
-   "tests": [
-    {
-     "name": "test_the_pad_feeds_its_lanes_fires_its_rows_and_its_unrouted_stick_orbits",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the pad feeds axis lanes, its stick orbits unless routed, a learning press only learns, a lost pad clears the feed, and only the primary pad's unrouted stick moves camera.yaw",
-     "outcomes": [
-      {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
-       "severity": 2
-      },
-      {
-       "id": "devices.6",
-       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_device_inputs.py::test_the_pad_runs_on_the_registry_rows_axes_and_its_camera_job",
-       "file": "tests/test_device_inputs.py",
-       "lines": [
-        358,
-        392
-       ]
-      },
-      {
-       "id": "tests/test_pad_learn.py::test_the_camera_job_is_the_primary_pads_only",
-       "file": "tests/test_pad_learn.py",
-       "lines": [
-        519,
-        542
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_routed_stick_leaves_the_camera_job",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the Edge's routed stick is heard at 1.0 and the camera does not orbit, and a pad that does not steer on its deck still hears its stick route",
-     "outcomes": [
-      {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
-       "severity": 2
-      },
-      {
-       "id": "devices.24",
-       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_the_edges_stick_route_is_heard_as_ever",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        350,
-        355
-       ]
-      },
-      {
-       "id": "tests/test_joycon_v0.py::test_a_joycon_with_no_camera_job_keeps_its_stick_routes",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        624,
-        632
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_a_real_joycon_stick_orbits_with_the_totem_off",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "recorded stick tapes orbit yaw and pitch with the totem off, rest moves nothing, ZL leaves depth alone; a routed Joy-Con stick lane is NaN while the camera orbits and the reverse with the totem on",
-     "outcomes": [
-      {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
-       "severity": 2
-      },
-      {
-       "id": "devices.23",
-       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
-       "severity": 2
-      },
-      {
-       "id": "devices.41",
-       "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_joycon_v0.py::test_the_real_stick_orbits_the_view_with_the_totem_off_and_zl_is_free",
-       "file": "tests/test_joycon_v0.py",
-       "lines": [
-        107,
+        108,
         116
        ]
       },
       {
-       "id": "tests/test_joycon_v0.py::test_a_stick_route_is_heard_only_with_the_totem_on_and_the_stick_orbits_with_it_off",
-       "file": "tests/test_joycon_v0.py",
+       "id": "tests/test_meta_rule.py::test_a_meta_desk_row_still_moves_its_param",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        332,
-        347
+        394,
+        407
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_a_knob_on_the_pattern_steps_through_every_pattern",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1018,
+        1050
        ]
       }
      ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_pad_dial.py",
-   "topic": "a stick read as a dial: eight sectors, petal or blend (devices.25)",
-   "tests": [
+    },
     {
-     "name": "test_sectors_run_clockwise_from_straight_up",
+     "name": "test_the_factory_shift_faders_ride_the_band_and_master",
      "how": "as-is",
      "tier": "fast",
-     "asserts": "each 45 degree step picks sector k clockwise from up",
+     "asserts": "with SHIFT up the factory faders catch their value then move band.0.post, master.dyn and master.trim",
      "outcomes": [
       {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      },
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      },
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dial.py::test_sectors_run_clockwise_from_straight_up",
-       "file": "tests/test_dial.py",
+       "id": "tests/test_meta_rule.py::test_the_factorys_shift_faders_still_ride_the_band_and_the_master",
+       "file": "tests/test_meta_rule.py",
        "lines": [
-        41,
-        45
+        410,
+        421
        ]
       }
      ]
     },
     {
-     "name": "test_every_dial_lane_is_zero_at_rest_and_rises_to_1_past_the_dead_zone",
+     "name": "test_abs14_joins_the_msb_and_its_lsb",
      "how": "merge",
      "tier": "fast",
-     "asserts": "lanes are zero at rest and inside the dead zone in both modes, half at the midpoint past it and one at a square corner",
+     "asserts": "an abs14 row joins MSB and LSB (an LSB alone and an MSB alone the same), an MSB with its LSB in one poll writes once, the LSB reaches no other row, and abs14 rests between detents while abs does not",
      "outcomes": [
       {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dial.py::test_at_rest_every_lane_is_zero",
-       "file": "tests/test_dial.py",
+       "id": "tests/test_midi14.py::test_an_msb_and_its_lsb_land_as_one_14_bit_value",
+       "file": "tests/test_midi14.py",
        "lines": [
-        35,
-        38
+        64,
+        71
        ]
       },
       {
-       "id": "tests/test_dial.py::test_the_radius_runs_zero_to_one_past_the_deadzone_and_stops_at_the_rim",
-       "file": "tests/test_dial.py",
+       "id": "tests/test_midi14.py::test_the_msb_waits_for_its_lsb_so_no_value_in_between_is_written",
+       "file": "tests/test_midi14.py",
        "lines": [
-        48,
-        51
+        74,
+        83
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_the_lsb_of_a_14_bit_row_reaches_no_other_row",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        86,
+        93
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_a_14_bit_row_rests_between_detents_and_a_7_bit_row_does_not",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        96,
+        115
        ]
       }
      ]
     },
     {
-     "name": "test_petal_gives_one_sector_with_a_sticky_border_and_blend_crossfades",
+     "name": "test_relative_step_and_pitch_bend_ops",
      "how": "merge",
      "tier": "fast",
-     "asserts": "petal lights exactly one lane and holds its sector across the border with wrap; blend shares neighbours summing to the radius; the mode is per stick",
+     "asserts": "the cue encoder steps by two's complement both ways, step buttons move by steps clamping at the first band, and a pitch bend row writes the 14-bit norm",
      "outcomes": [
       {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dial.py::test_petal_gives_the_whole_push_to_one_sector",
-       "file": "tests/test_dial.py",
+       "id": "tests/test_midi.py::test_relative_encoder_steps_shape",
+       "file": "tests/test_midi.py",
        "lines": [
-        54,
-        56
+        119,
+        124
        ]
       },
       {
-       "id": "tests/test_dial.py::test_a_petal_border_is_sticky",
-       "file": "tests/test_dial.py",
+       "id": "tests/test_midi.py::test_step_buttons",
+       "file": "tests/test_midi.py",
        "lines": [
-        59,
-        67
+        179,
+        187
        ]
       },
       {
-       "id": "tests/test_dial.py::test_blend_crossfades_neighbours_and_sums_to_the_radius",
-       "file": "tests/test_dial.py",
+       "id": "tests/test_midi.py::test_pitch_bend",
+       "file": "tests/test_midi.py",
        "lines": [
-        70,
-        76
-       ]
-      },
-      {
-       "id": "tests/test_dial.py::test_the_mode_is_per_stick",
-       "file": "tests/test_dial.py",
-       "lines": [
-        92,
-        99
+        442,
+        446
        ]
       }
      ]
     },
     {
-     "name": "test_a_dial_lane_claims_its_whole_stick_and_follows_the_axes",
+     "name": "test_note_toggles_and_triggers_act_on_the_press",
      "how": "merge",
      "tier": "fast",
-     "asserts": "a dial lane claims both axes of its stick, dialed names the stick, and a scripted pad lights L.N and R.E and returns to zero",
+     "asserts": "a note toggle flips on the press with its LED following, and a trigger fires on the press with its LED echoing while held",
      "outcomes": [
       {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
        "severity": 2
       }
      ],
      "sources": [
       {
-       "id": "tests/test_dial.py::test_a_dial_lane_claims_its_whole_stick",
-       "file": "tests/test_dial.py",
+       "id": "tests/test_midi.py::test_toggle_button_flips_and_lights",
+       "file": "tests/test_midi.py",
        "lines": [
-        102,
-        105
+        156,
+        165
        ]
       },
       {
-       "id": "tests/test_dial.py::test_the_dial_lanes_follow_the_axes",
-       "file": "tests/test_dial.py",
+       "id": "tests/test_midi.py::test_trigger_echoes_while_held",
+       "file": "tests/test_midi.py",
        "lines": [
-        81,
-        89
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "path": "tests/devices/test_pad_node_mode.py",
-   "topic": "a pad's node-mode map from its model, and its rows as pushes (devices.25)",
-   "tests": [
-    {
-     "name": "test_the_node_mode_map_fills_from_the_pads_model",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "a Joy-Con's trigger lane fills and pushes its param to full, a pad never seen fills by its entry's model, a hat pair pushes both ways and returns, and a button steps a dropdown with wrap and the choice stays",
-     "outcomes": [
-      {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_joycons_trigger_fills_with_no_camera_job_to_stand_down",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        529,
-        538
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_pad_never_seen_fills_as_its_entry_says",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        1013,
-        1019
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_pair_moves_its_param_both_ways_and_comes_back",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        208,
-        220
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_press_cycles_the_dropdown_and_the_choice_stays",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        324,
-        340
+        168,
+        176
        ]
       }
      ]
     },
     {
-     "name": "test_the_pad_in_hand_holds_node_mode",
+     "name": "test_a_momentary_desk_row_holds_the_chase_while_down",
      "how": "merge",
      "tier": "fast",
-     "asserts": "node mode goes to the pad in hand, not an unplugged one listed first, back when plugged, and to the first listed with none in hand",
+     "asserts": "a momentary row on the chase param follows the button down and up, and the note-off still ends it after the row is removed, retargeted, disabled or forgotten",
      "outcomes": [
       {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
        "severity": 2
       },
       {
-       "id": "devices.24",
-       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
-       "severity": 2
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
       }
      ],
      "sources": [
       {
-       "id": "tests/test_node_mode_pad.py::test_the_pad_in_hand_holds_node_mode_not_an_unplugged_one_listed_first",
-       "file": "tests/test_node_mode_pad.py",
+       "id": "tests/test_base_chase.py::test_a_desk_row_on_it_is_held_not_latched",
+       "file": "tests/test_base_chase.py",
        "lines": [
-        1022,
-        1039
+        758,
+        768
        ]
       },
       {
-       "id": "tests/test_node_mode_pad.py::test_with_none_in_hand_it_is_the_first_listed",
-       "file": "tests/test_node_mode_pad.py",
+       "id": "tests/test_base_chase.py::test_a_desk_row_changed_under_its_button_still_releases",
+       "file": "tests/test_base_chase.py",
        "lines": [
-        1042,
-        1048
-       ]
-      }
-     ]
-    },
-    {
-     "name": "test_node_mode_stands_the_camera_down_only_on_the_axes_it_holds",
-     "how": "merge",
-     "tier": "fast",
-     "asserts": "the camera yaw stops on the held axis while pitch still orbits, the held stick axis drives its row while the other orbits, a saved route beside the mode still moves its param, and leaving gives the stick back",
-     "outcomes": [
-      {
-       "id": "devices.25",
-       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
-       "severity": 2
-      }
-     ],
-     "sources": [
-      {
-       "id": "tests/test_node_mode_pad.py::test_steer_stands_down_only_on_the_axes_the_mode_holds",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        454,
-        461
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_joycons_stick_is_heard_where_the_mode_holds_it",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        490,
-        510
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_a_joycons_saved_route_beside_the_mode_still_lets_go",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        513,
-        526
-       ]
-      },
-      {
-       "id": "tests/test_node_mode_pad.py::test_leaving_gives_the_stick_back_to_the_view",
-       "file": "tests/test_node_mode_pad.py",
-       "lines": [
-        464,
-        471
+        901,
+        919
        ]
       }
      ]
