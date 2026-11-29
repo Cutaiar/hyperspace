@@ -33,8 +33,11 @@
 //   git fetch origin test-audit/data
 //   git worktree add "$HOME/audit-wt" origin/test-audit/data -b audit-data-work
 //   auditDir = the absolute path of "$HOME/audit-wt/audit-data"
-// After: read the result, `git add -A hyperspace-python` and commit on the branch; the
-// audit folder's new build/ goes back to test-audit/data. Nothing here commits.
+// Checkpoints: a clerk commits and pushes the session's branch after Scaffold, after each
+// part's batches are all checked, after Carry and after Switch, so a restart loses one
+// part's work at most. The first also commits the audit folder's build/ and pushes it to
+// test-audit/data. Commits name only their own paths and run one at a time; no other agent
+// touches git. After: read the result; the branch holds every step.
 //
 // args: { auditDir: "/abs/path", batch?: 30, parts?: ["registry", ...], built?: ["registry", ...] }
 //   parts: build only these (a trial); Carry and Switch then do not run, and the old suite
@@ -53,6 +56,7 @@ export const meta = {
     { title: 'Build', detail: 'per batch: write tests/<part>/ files, then check them against their sources' },
     { title: 'Carry', detail: 'tests the audit never saw, moved into tests/<part>/ as they are' },
     { title: 'Switch', detail: 'delete the old suite, repoint its references, fast tier green' },
+    { title: 'Checkpoint', detail: 'commit and push after Scaffold, each part, Carry and Switch' },
   ],
 }
 
@@ -110,6 +114,40 @@ if (!loaded || loaded.error) throw new Error(`buildplan failed: ${loaded ? loade
 const P = loaded.root
 const TOOL = `python3 ${P}/tools/suite_audit.py`
 
+const SAVED = {
+  type: 'object',
+  properties: {
+    ok: { type: 'boolean', description: 'the commit (or nothing to commit) and every push succeeded' },
+    commits: { type: 'array', items: { type: 'string' }, description: 'short hash and subject of each commit made' },
+    error: { type: 'string', description: 'empty unless a command failed: which, its exit code and output' },
+  },
+  required: ['ok', 'commits', 'error'],
+}
+let saving = Promise.resolve()
+// One commit at a time, of `paths` only (relative to the project), pushed to the session's
+// branch; with `audit`, the audit folder's build/ is committed and pushed too. A failed
+// checkpoint is logged and the run goes on: the work is still on disk.
+function checkpoint(label, subject, paths, audit = false) {
+  const push = 'for i in 1 2 3 4; do git push -u origin HEAD && break; done'
+  let cmds =
+    `cd ${P}\n` +
+    `git add -A -- ${paths.join(' ')}\n` +
+    `git diff --cached --quiet -- ${paths.join(' ')} || git commit -q -m "${subject}" -- ${paths.join(' ')}\n` +
+    `${push}\n`
+  if (audit) cmds +=
+    `cd "$(git -C ${D} rev-parse --show-toplevel)"\n` +
+    `git add -A -- ${D}/build\n` +
+    `git diff --cached --quiet -- ${D}/build || git commit -q -m "Test rebuild: build/ for the run" -- ${D}/build\n` +
+    `for i in 1 2 3 4; do git push origin HEAD:test-audit/data && break; done\n`
+  saving = saving.then(() => agent(
+    `Run these commands in order, each in the same shell, and stop at the first that fails ` +
+    `(a push loop fails only if all four tries fail):\n${cmds}` +
+    `Return the commits made (\`git log --oneline -1\` after each commit), and error empty unless one failed.`,
+    { label: `save:${label}`, phase: 'Checkpoint', schema: SAVED, agentType: 'test-clerk', effort: 'low' })
+    .then(r => { if (!r || !r.ok) log(`checkpoint ${label} failed: ${r ? r.error : 'no result'}`); return r }))
+  return saving
+}
+
 phase('Scaffold')
 const scaffold = []
 for (const h of loaded.helper_batches) {       // one at a time, in order: a batch imports earlier ones
@@ -129,6 +167,8 @@ const plan = await agent(
   `unaudited), and error empty. If it fails, return error and empty lists.`,
   { label: 'replan', phase: 'Scaffold', schema: PLAN, agentType: 'test-clerk', effort: 'low' })
 if (!plan || plan.error) throw new Error(`buildplan after the scaffold failed: ${plan ? plan.error : 'no result'}`)
+await checkpoint('scaffold', 'Test rebuild: shared helpers in tests/support/', ['tests'], true)
+
 let parts = plan.parts
 if (trial) parts = parts.filter(p => A.parts.includes(p.area))
 const already = Array.isArray(A.built) ? A.built : []
@@ -144,6 +184,8 @@ for (const p of parts) {
   if (p.outcomes_lost.length) log(`${p.area}: no test left for ${p.outcomes_lost.join(', ')} (its sources are gone)`)
 }
 
+const left = Object.fromEntries(parts.map(p => [p.area, p.batches.length]))
+const parted = []
 const built = await pipeline(batches,
   b => agent(
     `Build batch: ${D}/build/batches/${b.batch}.json\nPart: ${b.area}\nProject: ${P} (run from here)\n` +
@@ -153,7 +195,11 @@ const built = await pipeline(batches,
     `Batch: ${D}/build/batches/${b.batch}.json\nPart: ${b.area}\nProject: ${P} (run from here)\n` +
     `Audit dir: ${D}\nCheck with: ${TOOL} buildcheck ${D} ${b.batch}\nThe builder said: ${r ? r.summary + (r.failing.length ? ' Failing: ' + r.failing.join('; ') : '') : 'nothing (it did not finish)'}\n`,
     { label: `check:${b.batch}`, phase: 'Build', schema: DONE, agentType: 'test-build-checker' })
-    .then(c => ({ ...b, build: r, check: c })))
+    .then(c => {
+      if (--left[b.area] === 0) parted.push(checkpoint(b.area, `Test rebuild: tests/${b.area}/ built`, [`tests/${b.area}`]))
+      return { ...b, build: r, check: c }
+    }))
+await Promise.all(parted)
 const results = built.filter(Boolean)
 const red = results.filter(r => !r.check || !r.check.ok)
 if (red.length) log(`not green after checking: ${red.map(r => r.batch).join(', ')}`)
@@ -171,6 +217,7 @@ for (const c of plan.carry_batches) {          // one at a time: they append to 
     { label: `carry:${c}`, phase: 'Carry', schema: DONE, agentType: 'test-builder' })
   carried.push({ batch: c, ...(r || { ok: false, summary: 'no result', failing: [] }) })
 }
+await checkpoint('carry', 'Test rebuild: tests added since the audit carried into tests/<part>/', ['tests'])
 
 if (red.length) {
   log('Switch skipped: some batches are not green; fix them, then resume this run')
@@ -183,6 +230,7 @@ const switched = await agent(
   `Check with: ${TOOL} buildcheck ${D} all\nOld files to delete: ${TOOL} switchlist ${D}\n` +
   `The rebuild plans: ${D}/rebuild/<part>.json (each new test's "from" names the old tests it holds).\n`,
   { label: 'switch', phase: 'Switch', schema: DONE, agentType: 'test-switcher' })
+await checkpoint('switch', 'Test rebuild: the old suite deleted; the fast tier runs tests/<part>/', [':/'])
 
 return {
   plan,
