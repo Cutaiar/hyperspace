@@ -1,0 +1,1846 @@
+{
+ "unit": "library-1",
+ "area": "library",
+ "tests": [
+  {
+   "id": "tests/test_awake.py::test_a_keep_awake_that_is_not_a_switch_stays_on_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a non-bool keep_awake in config.toml becomes the default True with a note, and a missing file gives True"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_patchs_backdrop_spawns_as_the_next_one",
+   "verdict": "keep",
+   "outcomes": [
+    "library.24"
+   ],
+   "why": "spawns a backdrop patch into a host holding one and asserts it lands renamed backdrop.2 with its value renamed and nothing refused"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_load_under_a_live_route_inherits_no_commit",
+   "verdict": "keep",
+   "outcomes": [
+    "library.2",
+    "library.22"
+   ],
+   "why": "after a chase commit, loading the saved look lands the saved base plus the route's full offset, and undo restores the committed state"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_load_with_the_same_value_as_the_commit_inherits_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "library.2"
+   ],
+   "why": "a load whose saved base equals the committed value still clears the commit's trim, so the route rides in full on top"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_loads_pose_inherits_no_commit",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.2"
+   ],
+   "rewrite": "assert the loaded phase's eff_norm equals its saved base plus the live route offset, as the sibling tests do, instead of reading the private _trim",
+   "why": "checks a load clears a committed trim on a rotation phase, but only through the private _trim attribute"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_node_saved_as_a_patch_spawns_keyed",
+   "verdict": "keep",
+   "outcomes": [
+    "library.24"
+   ],
+   "why": "lifts a keyed composite into a patch with its renamed key knobs and spawns it into a host, asserting the landing is keyed under the host's name with its values"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_patch_from_before_keys_nothing_and_saves_the_same",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "only asserts an unkeyed save writes no keys entry and no key.* values; writing an empty keys list would be a correct change that breaks it"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_eye_params_are_the_loadables_and_default_to_the_old_view",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the eye params' ranges, tapers, log flag and defaults; that patch params are saved and loaded with the look is held by the loadable round-trip tests"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_loadable_2_pan_in_px_is_read_in_world_units",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "reads a preset/2 file's pan in px through pan_world, a rung below /11 the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_saved_loadable_says_its_pan_is_in_world_units_and_loads_as_saved",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "its subject is the units marker that exists only for the px-pan migration below /11; a camera pan round trip is covered by the loadable round trips"
+  },
+  {
+   "id": "tests/test_camera.py::test_an_old_camera_module_loads_at_its_converted_pan",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "converts a pre-A2 camera module preset's px pan, the pan_world migration the spec rules out"
+  },
+  {
+   "id": "tests/test_camera.py::test_an_old_camera_default_fills_a_loadable_at_its_converted_pan",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "an old camera default.json's px pan conversion; the build-value fill it also checks is held by test_module_labels_are_dropped_and_a_missing_id_is_the_build_value"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_camera_module_saved_now_says_its_pan_is_in_world_units",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "asserts the px-migration units marker on a camera module save; the marker only matters to the retired pan_world rung"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_hand_edited_units_that_is_no_object_is_no_marker",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "edge cases of pan_world's marker reading, a migration below /11"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_a_cut_cloud_wire_stays_cut",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "a /12 file whose bus cut a cloud wire gains no cloud node for it, and cutting both leaves no clouds and no cloud params"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_no_cloud_listed_makes_no_cloud_and_says_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "a /12 file opened on a Mac with no cloud device gains no cloud node and no migration note"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_the_first_save_over_an_old_file_backs_it_up_once",
+   "verdict": "keep",
+   "outcomes": [
+    "library.8"
+   ],
+   "why": "the first save over a /12 file keeps the old bytes as the clouds backup, a second save makes no second copy, and with no backup the save raises and the file stays /12"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_thirteen_is_pure_and_says_the_rows_on_the_shared_look",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "thirteen leaves its input unchanged, copies the shared cloud look per device with a note, adds nothing to a section without the scene, and a /13 doc is not migrated again"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_the_first_save_over_a_file_before_the_wired_frame_backs_it_up",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "opens a pre-/7 file through the seven rung, which the spec lists as not an outcome; the backup rule is held by test_the_first_save_over_an_old_file_backs_it_up_once"
+  },
+  {
+   "id": "tests/test_config.py::test_output_defaults_fill_and_a_file_overrides",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "no file gives the output defaults and a file's keys override while the defaults fill the rest"
+  },
+  {
+   "id": "tests/test_config.py::test_overlay_is_an_alias_merged_under_output_and_noted_once",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "the [overlay] alias still in the owner's file merges under [output] key by key with one note, and a real [output] wins"
+  },
+  {
+   "id": "tests/test_config.py::test_a_file_with_only_output_says_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts only that stderr is empty for a plain [output] file; no outcome depends on silence"
+  },
+  {
+   "id": "tests/test_config.py::test_a_screen_that_is_not_a_number_is_minus_one_and_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a monitor value that is neither a number nor a name becomes -1 with a note, nan/inf too, and valid numbers and names pass without notes"
+  },
+  {
+   "id": "tests/test_config.py::test_a_bad_file_keeps_the_defaults_and_carries_the_error",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a config.toml that will not parse gives the defaults and an error string, never a raise"
+  },
+  {
+   "id": "tests/test_config.py::test_a_scalar_in_place_of_any_section_is_an_error_and_the_defaults_stand",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a scalar where a table belongs is named in the error and that section keeps its defaults while good sections still land"
+  },
+  {
+   "id": "tests/test_config.py::test_a_scalar_output_beside_a_legacy_overlay_is_reported_not_dropped",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "an edge of the [overlay] alias next to a scalar output; the scalar-section rule is held by test_a_scalar_in_place_of_any_section_is_an_error_and_the_defaults_stand"
+  },
+  {
+   "id": "tests/test_config.py::test_every_test_runs_with_its_own_home",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "checks the test harness's HYPERSPACE_HOME fixture, a subject that lives only under tests/"
+  },
+  {
+   "id": "tests/test_config.py::test_library_path_is_empty_by_default",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the default [library] path is an empty string; what no path means for the library is library.12's and is held elsewhere"
+  },
+  {
+   "id": "tests/test_config.py::test_library_path_expands_the_user",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a ~ in [library] path is expanded and resolved to an absolute path"
+  },
+  {
+   "id": "tests/test_config.py::test_library_path_relative_to_the_config_folder",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a relative [library] path resolves against the config file's folder, an absolute one stays"
+  },
+  {
+   "id": "tests/test_config.py::test_library_path_not_text_stays_in_the_home",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a non-text [library] path becomes empty with a note instead of raising"
+  },
+  {
+   "id": "tests/test_config.py::test_library_git_leftover_is_ignored_with_a_note",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the note for the retired [library] git key"
+  },
+  {
+   "id": "tests/test_config.py::test_no_screens_list_is_one_output_as_today",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a config without [[output.screens]] yields one output from the scalar keys and screens() is never empty"
+  },
+  {
+   "id": "tests/test_config.py::test_a_through_key_is_said_once",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the note for the retired through key in [[output.screens]]"
+  },
+  {
+   "id": "tests/test_config.py::test_a_screens_list_wins_over_the_scalar_keys_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a screens list overrides the scalar monitor keys with a note, and every bad key in an entry becomes its default with a note"
+  },
+  {
+   "id": "tests/test_config.py::test_a_fifth_screen_is_dropped_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "outputs past four, non-table entries and an empty or non-list screens are each dropped with a note, the rest kept"
+  },
+  {
+   "id": "tests/test_config.py::test_a_config_dim_cannot_launch_an_output_black",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a dim below 0.1 is raised to 0.1 with a note so no output launches black, and a dim above 1 is clamped"
+  },
+  {
+   "id": "tests/test_config.py::test_a_ground_or_opacity_that_is_not_a_number_is_the_default_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "non-number bg and alpha become their defaults with a note, numbers pass silently"
+  },
+  {
+   "id": "tests/test_config.py::test_no_devices_list_translates_the_old_tables_with_one_note_each",
+   "verdict": "keep",
+   "outcomes": [
+    "library.28"
+   ],
+   "why": "without [[devices]], the old [midi]/[gamepad]/[hands] tables become the equivalent entries (hands adding its DAW sink) with one note each"
+  },
+  {
+   "id": "tests/test_config.py::test_a_devices_list_wins_and_is_checked_per_entry",
+   "verdict": "keep",
+   "outcomes": [
+    "library.28"
+   ],
+   "why": "a [[devices]] list is checked entry by entry: bad roles, kinds and duplicates are dropped with problems, defaults fill, the old tables are ignored with a note"
+  },
+  {
+   "id": "tests/test_config.py::test_read_devices_reports_problems_and_prints_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "library.28"
+   ],
+   "why": "read_devices returns the checked entries and the problems, including an unparsable file, without printing, and ignores errors outside the list"
+  },
+  {
+   "id": "tests/test_config.py::test_laptop_reads_a_meta_config_for_one_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "config.laptop turns a rig config into one plain window on the primary screen with no overlay at launch, keeps publishing, says it once, and survives odd configs"
+  },
+  {
+   "id": "tests/test_config.py::test_the_laptop_flag_and_its_alias",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks argparse spelling of --laptop and --single, an internal choice of the CLI"
+  },
+  {
+   "id": "tests/test_config.py::test_a_screen_named_in_a_list_is_kept_for_the_launch",
+   "verdict": "keep",
+   "outcomes": [
+    "library.27"
+   ],
+   "why": "a monitor given by name in a screens list is kept as the name, and output 1's name reaches [output] monitor, without a note"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_failed_write_leaves_nothing_and_a_retry_installs_it",
+   "verdict": "keep",
+   "outcomes": [
+    "library.9"
+   ],
+   "why": "a disk error halfway through one patch leaves no truncated file and no temp file, and the next run copies it whole"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_rerun_into_a_folder_it_may_not_write_still_says_what_it_has",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the tool reports have on a read-only folder; no library outcome depends on that report"
+  },
+  {
+   "id": "tests/test_desk.py::test_overdub_is_home_on_both_layers_and_is_lit",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "OVERDUB loads the install's startup patch from either layer, its LED lit while there is one, and a patch desk row on it is dropped with a note"
+  },
+  {
+   "id": "tests/test_desk.py::test_rows_four_and_five_load_slots_nine_to_twenty_four_on_both_layers",
+   "verdict": "keep",
+   "outcomes": [
+    "library.16"
+   ],
+   "why": "each of the sixteen far bank pads loads its slot on both layers, and an empty slot's pad loads nothing, says so and stays dark"
+  },
+  {
+   "id": "tests/test_desk.py::test_the_bank_pads_are_invariant",
+   "verdict": "keep",
+   "outcomes": [
+    "library.16"
+   ],
+   "why": "every bank pad is a layerless preset.select row that loads its slot even while a Learn is armed, refuses Learn and pick-to-map, and drops a patch desk row on it"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_the_committed_report_is_fresh_and_regenerates_byte_identical",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "holds a report committed under docs/plans/assets to the tool's output, a plan's record"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_every_corpus_loadables_numbers_are_in_the_report",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks counts over tests/corpus quoted in a PR body and the decisions file"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_a_library_loadable_that_named_a_template_is_reported_with_its_own_rows",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "reports a fixture that named a retired desk template; templates are gone and the rung that drops them is below /11"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_every_corpus_loadable_leaves_the_faders_dark_and_shift_lights_the_audio",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "asserts a property of every file under tests/corpus, which the app does not ship"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_track_fader_is_a_loadable_layer_row_with_soft_pickup",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the fields of the helper loadable.track_fader's row"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_loadable_with_fader_rows_lights_s1_s8_and_drives_them",
+   "verdict": "keep",
+   "outcomes": [
+    "library.1"
+   ],
+   "why": "a patch whose desk binds S1-S8 loads clean with no note, lights the eight and each fader drives its param once picked up"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_the_fader_rows_round_trip_through_save_and_load",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the desk round trip is proven by test_a_loadable_with_a_desk_and_macros_round_trips; fader rows are ordinary desk rows",
+   "covered_by": "tests/test_loadable.py::test_a_loadable_with_a_desk_and_macros_round_trips"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_fader_on_its_value_when_the_layer_switches_is_caught_at_once",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a fader already standing on the other layer's value catches on its first move after SHIFT, no dead travel"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_loadable_row_on_an_owners_invariant_fader_drops_with_the_d6_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.4"
+   ],
+   "why": "a patch desk row on a fader the owner kept invariant is dropped with the invariant note and the rest loads"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_ten_drops_the_template_and_its_dark_rows_and_the_labels",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests the ten rung that retires desk templates, below /11"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_an_old_templated_loadable_loads_its_own_rows_and_saves_without_the_key",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "opens a pre-/10 templated fixture; the template retirement is a finished migration"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_the_tool_rewrites_a_templated_loadable_on_a_scratch_copy",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "runs migrate_library over a templated fixture, a migration the library has been through"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_no_desk_group_default",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a retired desk/ folder is no group default"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_failed_save_into_a_filled_slot_leaves_the_slot_and_blinks_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "library.18"
+   ],
+   "why": "when the install cannot be written after a two-handed save the slot keeps its patch, the new patch is listed, the reason is said and nothing blinks"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_save_into_and_save_empty_on_the_project",
+   "verdict": "keep",
+   "outcomes": [
+    "library.17"
+   ],
+   "why": "save_into on a filled slot makes a new patch the slot points at, save_empty refuses a filled slot, and out-of-range slots are refused"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_an_older_loadables_toggle_rows_drop_quietly_and_an_owners_row_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.4"
+   ],
+   "why": "a patch holding the retired toggle rows loads with them dropped quietly, an owner's row on SAVE dropped with a note, and a clean dot"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_dial_preset_fills_both_clocks",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "loads DIAL from tests/corpus and checks its own routes; the corpus lives only under tests/"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_loadable_patch_keeps_its_readings",
+   "verdict": "keep",
+   "outcomes": [
+    "library.1",
+    "library.2"
+   ],
+   "why": "the dial readings are saved in a patch's values and put back by its load, and a file naming none gets the launch readings, clean"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_deck_built_later_starts_on_the_launch_readings",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks a second deck's registry starts on the launch readings with an empty undo stack, the deck builder's choice, not a library outcome"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_patch_fragment_may_not_carry_a_reading",
+   "verdict": "keep",
+   "outcomes": [
+    "library.23"
+   ],
+   "why": "patches.check refuses a fragment that carries a pad.dial reading"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_load_on_the_other_deck_changes_nothing_a_pad_reads",
+   "verdict": "keep",
+   "outcomes": [
+    "library.30"
+   ],
+   "why": "a patch loaded on the deck a pad is not pointed at leaves that pad's readings and lanes exactly as they were, both ways round"
+  },
+  {
+   "id": "tests/test_distort_presets.py::test_a_distortion_patch_opens_with_no_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "each distortion patch in the repo's set loads from its library folder by folder-qualified name with no unknown id or warning and every route and value landed"
+  },
+  {
+   "id": "tests/test_distort_presets.py::test_the_readme_copies_into_the_library_the_config_names",
+   "verdict": "keep",
+   "outcomes": [
+    "library.12"
+   ],
+   "why": "the README's copy command lands the set in the library config.toml names, never the machine home, and it opens there"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_each_copy_is_its_effects_next_slot",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "slots_of_copies turns each copy into its effect's next slot with wires and keys renamed, drops a copy of a missing effect with a note, and builds Slot passes on the copies' pictures"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_a_copy_past_the_most_slots_is_dropped_and_said",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "copies beyond MAX_SLOTS are dropped with a note and the rest read clean"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_an_old_loadable_with_copies_loads_as_slots_and_saves_twelve",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "an /11 doc with copies goes up the ladder to /13 as slots with layout and group members of copies dropped, and a second forward changes nothing"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_a_six_with_a_copy_goes_up_the_whole_ladder",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "feeds a /6 fixture through rungs below /11; the copy-to-slot step is held by test_an_old_loadable_with_copies_loads_as_slots_and_saves_twelve"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_an_old_patch_fragment_with_a_copy_reads_as_slots",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7",
+    "library.23"
+   ],
+   "why": "a patch/2 fragment with a copy forwards to patch/3 with the slot, its ports, layout and keys renamed, passes check and is a fixed point"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_slots_round_trip_and_a_spawn_renames_them_with_their_effect",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.24"
+   ],
+   "rewrite": "spawn a fragment holding acid with slots into a host that has acid and acid.2 and assert the landing renames acid.slot.2 to acid.3.slot.2 in nodes and wires",
+   "why": "the slots round trip is real but the spawn half only drives private _family/_node_of/_Renamer instead of patches.spawn"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_a_keyed_copys_knobs_and_node_mode_follow_it_to_its_slot",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "a copy's key knobs in values and routes and a node-mode pointer move to its slot or effect through forward, for a whole patch and a fragment"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_a_keyed_slot_is_read_and_spawned_with_its_effect",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.24"
+   ],
+   "rewrite": "after patches.read, spawn the fragment into a host holding acid and assert landing.keys names the renamed slot (acid.2.slot.2)",
+   "why": "its name claims a spawn but the body only checks patches.read's keys"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_through_traces_all_outputs_run_through_its_slots",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "through_wires puts the hands through every pass of All outputs' run including slots, allocating new slots on the effect"
+  },
+  {
+   "id": "tests/test_faces_map.py::test_the_map_matches_every_loadable_and_fixture_as_loaded",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "holds a migration map under docs/plans/assets to the corpus, a plan's record"
+  },
+  {
+   "id": "tests/test_faces_map.py::test_the_usage_reads_the_drawn_faces_wire",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the faces_sheets tool's usage report over tests/corpus for that same plan record"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_kinds_say_one_thing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts module constants equal one another; any refactor of the names breaks it with no outcome changed"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_no_scene_says_preset",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the band scenes reading as patch/3 of the band group is proven by test_the_band_scenes_ship_in_the_package",
+   "covered_by": "tests/test_library.py::test_the_band_scenes_ship_in_the_package"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_show_as_its_install_keeps_every_live_value",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "converts a project/3 show to install/1, a migration the library has been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_what_a_save_stopped_writing_goes",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks which project session keys the project-to-install conversion drops"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_an_install_round_trips_through_the_project",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.19"
+   ],
+   "rewrite": "write an install/1 file with plays, open it through Install.load and assert to_doc gives the same startup, tuning, modules and plays",
+   "why": "the install round trip matters but the test builds its file through install_doc(project) and the private _take"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_newer_install_says_what_to_do",
+   "verdict": "keep",
+   "outcomes": [
+    "library.6"
+   ],
+   "why": "an install of a newer schema is refused with the update-this-Mac words"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_newer_loadable_says_what_to_do",
+   "verdict": "keep",
+   "outcomes": [
+    "library.6"
+   ],
+   "why": "a loadable of a newer schema is refused on read with the update-this-Mac words"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_fresh_library_is_the_new_folders",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the not-moved folder fallback is off on a fresh library, a fallback the spec rules out"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_library_not_moved_opens_and_says_so",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the presets/ and projects/ fallback, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_save_on_a_library_not_moved_stays_in_its_folder_at_the_newest",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "saving into the not-moved projects/ folder"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_last_show_is_read_until_last_install_is_written",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the last_show to last_install file-name fallback of the folder move"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_what_was_trashed_under_the_old_names_comes_back_under_the_new",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "restores trash kept under the pre-move presets/ and projects/ names"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_dry_run_says_it_all_and_writes_nothing",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_apply_backs_up_first_then_moves_and_a_second_run_does_nothing",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_apply_refuses_while_the_app_is_open",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_an_old_builds_save_after_the_run_is_taken_in",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_library_that_is_the_home_keeps_this_macs_trash",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_cart_starts_by_itself_when_its_install_says",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "playlist.at_launch plays the list the install names, does nothing with none, and does not play a list that cannot be selected"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_install_keeps_which_list_at_once",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "play_at_launch writes plays into the install file at once and removes it when cleared"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_skipped_patch_keeps_the_shows_it_reads",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_config_that_wont_parse_is_never_the_home",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_apply_refuses_when_it_cant_tell_unless_told",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_backup_short_of_files_stops_the_run",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_an_empty_folder_the_owner_made_under_presets_moves",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_start_at_launch_on_an_unsaved_show_writes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "setting the launch playlist on an unsaved install writes no file into installs/"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_linked_folder_counts_the_same_in_the_backup",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_loadable_with_its_main_run_grouped_draws_its_goldens",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.1"
+   ],
+   "rewrite": "run one or two representative slugs rather than every corpus file, asserting a grouped twin draws exactly the ungrouped picture",
+   "why": "groups are layout only and must not change the picture, but eight golden renders prove nothing one does not"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_a_value_moved_in_the_resaved_file_moves_the_picture",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "checks the golden tool's picture can differ, a property of the test oracle not the app"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_document_naming_no_hue_cycle_is_itself",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "hue_turns returns a document without Hue cycle as the same object with no notes"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_rows_values_macros_layout_and_groups_follow",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "a Hue cycle's values, routes, desk rows, macros, layout and groups land on Hue turn and its band fields with the conversions and notes asserted"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_second_instance_and_its_slot_are_renamed_to_free_names",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "a second Hue cycle instance with a slot becomes hueturn.2 and its slot, its bands renamed past existing nodes, and the section reads clean"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_one_named_by_its_knobs_alone_is_renamed_with_no_bands",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "Hue cycle values and macro subs with no node in the graph are renamed to Hue turn and no bands are added"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_patch_fragment_is_retired_through_its_ladder",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7",
+    "library.23"
+   ],
+   "why": "a patch/3 fragment holding Hue cycle forwards to Hue turn with its ports retargeted and the bands wired, and passes check"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_an_old_file_loads_retired_and_resaves_as_itself",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "resaves a /2 fixture through rungs below /11; the hue-turn step itself is held by the pure migration tests here"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_black_is_clear_follows_the_rename",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "a keyed Hue cycle's keys entry and key.* values follow it to hueturn"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_field_on_spread_or_rings_lands_where_that_knob_is_now",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "field wires into Spread and Rings land on the band Scale nodes with the right depths and the section reads clean"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_spread_push_with_no_depth_is_written_halved",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "a push on Spread with no value becomes a push of 0.5 on the band scale"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_spread_position_row_is_kept_and_said",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "a position row on Spread is retargeted with its value and the migration says so"
+  },
+  {
+   "id": "tests/test_kinetic_presets.py::test_a_kinetic_preset_opens_with_no_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.7"
+   ],
+   "why": "each kinetic patch loads by folder-qualified name with only the look-back's migration note and every migrated route and value landed"
+  },
+  {
+   "id": "tests/test_kinetic_presets.py::test_the_readme_copies_into_the_library_the_config_names",
+   "verdict": "keep",
+   "outcomes": [
+    "library.12"
+   ],
+   "why": "the kinetic README's own copy command lands the set in the configured library, never the machine home, and it opens"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_file_saved_after_it_holds_none_of_them",
+   "verdict": "keep",
+   "outcomes": [
+    "library.5"
+   ],
+   "why": "a patch loaded with a desk row on a meta param and saved writes no desk or route row on a meta param"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_shift_f_keys_save_by_the_real_road",
+   "verdict": "keep",
+   "outcomes": [
+    "library.18"
+   ],
+   "why": "shift-F1 through the router writes the live value into the slot's patch file"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_finding_1_a_macros_subscriber_on_the_class_is_a_meta_sub",
+   "verdict": "keep",
+   "outcomes": [
+    "library.23"
+   ],
+   "why": "a macro subscriber on a per-deck meta param is reported by meta_subs and refused by patches.check"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_finding_3_a_patch_with_a_row_on_the_class_is_refused_whole",
+   "verdict": "keep",
+   "outcomes": [
+    "library.23"
+   ],
+   "why": "patches.check refuses a patch whose route targets a per-deck meta param"
+  },
+  {
+   "id": "tests/test_library.py::test_home_resolves_env_then_default",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts library.home() reads the env var, else the default constant; no library outcome hangs on it"
+  },
+  {
+   "id": "tests/test_library.py::test_first_run_migrates_working_directory_files",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the first-run copy of config.toml and midi_map.json from the working directory, which the spec rules out"
+  },
+  {
+   "id": "tests/test_library.py::test_config_explicit_path_keeps_working",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "an explicit config path with defaults filling is proven by test_output_defaults_fill_and_a_file_overrides",
+   "covered_by": "tests/test_config.py::test_output_defaults_fill_and_a_file_overrides"
+  },
+  {
+   "id": "tests/test_library.py::test_the_band_scenes_ship_in_the_package",
+   "verdict": "keep",
+   "outcomes": [
+    "library.25"
+   ],
+   "why": "the eleven band scenes ship under hyperspace/scenes/band, read through patches.forward as patch/3 band patches with their layouts, and a missing scene is refused"
+  },
+  {
+   "id": "tests/test_library.py::test_slug",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins slug's spelling of three names; the outcomes on file names are held through save_as and rename"
+  },
+  {
+   "id": "tests/test_library.py::test_macros_are_patch_state",
+   "verdict": "keep",
+   "outcomes": [
+    "library.1",
+    "library.19"
+   ],
+   "why": "a macro value is saved in the slot's patch and put back by its load, dirties the patch, and never reaches the install's tuning or modules"
+  },
+  {
+   "id": "tests/test_library.py::test_a_project_keeps_the_meta_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "an install saves the shared meta tuning and bank and not patch values, dirties only on meta, bank or startup changes, and a short tuning loads clean"
+  },
+  {
+   "id": "tests/test_library.py::test_load_fills_missing_ids_from_the_default_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "library.25"
+   ],
+   "why": "a band module patch loads by replacing the group's values, filling what it leaves out from the group default, and names an unknown id"
+  },
+  {
+   "id": "tests/test_library.py::test_dirty_save_as_overwrite_reset",
+   "verdict": "keep",
+   "outcomes": [
+    "library.25"
+   ],
+   "why": "a view module patch saves every persisted id of its group with the group, overwrite writes the edit, and reset returns to build values or the named default"
+  },
+  {
+   "id": "tests/test_library.py::test_a_band_preset_saved_from_the_strip_carries_its_layout",
+   "verdict": "keep",
+   "outcomes": [
+    "library.25"
+   ],
+   "why": "an eight-band preset saves its layout and loads onto a six-band analyzer as eight bands with names and values"
+  },
+  {
+   "id": "tests/test_library.py::test_a_projects_inline_band_copy_carries_the_layout",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "an install whose band module has no file saves it inline with its layout, so the install stays whole"
+  },
+  {
+   "id": "tests/test_library.py::test_delete_and_rename",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "delete removing a module patch is proven, trash and all, by test_a_delete_keeps_the_file_in_the_trash_or_does_not_delete; the rest pins RENAMABLE",
+   "covered_by": "tests/test_library.py::test_a_delete_keeps_the_file_in_the_trash_or_does_not_delete"
+  },
+  {
+   "id": "tests/test_library.py::test_a_group_registered_after_attach_has_a_default_too",
+   "verdict": "keep",
+   "outcomes": [
+    "library.21"
+   ],
+   "why": "a param group registered after attach dirties, resets to its build value, and a new install resets it"
+  },
+  {
+   "id": "tests/test_library.py::test_the_home_is_ensured_once_per_process",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks ensure_home memoises the first-run migration, an internal cache"
+  },
+  {
+   "id": "tests/test_library.py::test_a_project_restores_a_modules_layout",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19",
+    "library.25"
+   ],
+   "why": "an install saved on eight bands reopens with eight, its edited module dirty against the label, a new install back to six, and an inline copy when the file is gone"
+  },
+  {
+   "id": "tests/test_library.py::test_loadables_are_the_librarys_one_document_kind",
+   "verdict": "keep",
+   "outcomes": [
+    "library.1",
+    "library.14"
+   ],
+   "why": "loadable patches list, load clean, dirty on a route edit, save as the newest schema into loadable/, reload their routes and delete through the library"
+  },
+  {
+   "id": "tests/test_library.py::test_a_bad_loadable_is_reported_not_fatal",
+   "verdict": "keep",
+   "outcomes": [
+    "library.6"
+   ],
+   "why": "a loadable of another kind, with a malformed row or no schema is refused with LibraryError and the rest of the library still lists"
+  },
+  {
+   "id": "tests/test_library.py::test_the_loadable_kind_reaches_loadables_at_call_time",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks hot reload's bound-method lookup, which the spec assigns to the host part's hot reload contract"
+  },
+  {
+   "id": "tests/test_library.py::test_a_project_naming_the_old_routing_layer_is_ignored",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "a project/2 naming the retired bindings module"
+  },
+  {
+   "id": "tests/test_library.py::test_a_project_never_carries_the_loaded_loadable",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "asserts the retired Install.io and bindings module are absent from an install"
+  },
+  {
+   "id": "tests/test_library.py::test_next_prev_cycle_by_name",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "module strip next/prev cycling by name; no outcome in the spec depends on it"
+  },
+  {
+   "id": "tests/test_library.py::test_layout_hook_runs_before_values",
+   "verdict": "keep",
+   "outcomes": [
+    "library.25"
+   ],
+   "why": "a band module load runs the layout hook before any value lands"
+  },
+  {
+   "id": "tests/test_library.py::test_bad_files_are_reported_not_fatal",
+   "verdict": "keep",
+   "outcomes": [
+    "library.6"
+   ],
+   "why": "a broken, newer-schema or other-group module file is listed but refused on load with the reason named"
+  },
+  {
+   "id": "tests/test_library.py::test_schema_migration_table",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "exercises the project ladder of migrate_doc with a monkeypatched table; installs are install/1 now"
+  },
+  {
+   "id": "tests/test_library.py::test_project_save_load_new",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "an install saves tuning, module label and bank, new gives an untitled empty install, and loading it back restores tuning, module and the startup slot"
+  },
+  {
+   "id": "tests/test_library.py::test_project_unknown_ids_and_a_short_bank",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "opens a project/2 file; the short-bank padding is held by test_an_eight_slot_show_loads_and_is_not_rewritten"
+  },
+  {
+   "id": "tests/test_library.py::test_the_users_copy_of_the_last_show_opens_on_attach",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "a second launch opens the install opened last with its tuning and module"
+  },
+  {
+   "id": "tests/test_library.py::test_editing_the_loaded_loadable_reflects_in_the_app",
+   "verdict": "keep",
+   "outcomes": [
+    "library.20"
+   ],
+   "why": "an edit on disk to the loaded module patch is applied at the next poll, our own write is not, and a half-written file is said with the last state kept"
+  },
+  {
+   "id": "tests/test_library.py::test_editing_the_open_project_reloads_it",
+   "verdict": "keep",
+   "outcomes": [
+    "library.20"
+   ],
+   "why": "an edit on disk to the open install re-applies its tuning and bank at the next poll without a startup load"
+  },
+  {
+   "id": "tests/test_library.py::test_a_band_presets_normalisation_switch_round_trips",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins band.norm's flags plus one more value through the band module round trip held by test_a_band_preset_saved_from_the_strip_carries_its_layout"
+  },
+  {
+   "id": "tests/test_library.py::test_the_librarys_shows_are_listed_and_load_by_name",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "installs list by name and opening one lands its bank and its startup patch"
+  },
+  {
+   "id": "tests/test_library.py::test_a_save_over_a_loadable_keeps_the_old_file_in_the_trash",
+   "verdict": "keep",
+   "outcomes": [
+    "library.10"
+   ],
+   "why": "a save over a module patch, a shift-F slot save and a band overwrite each copy the old bytes to the trash under a timestamped name, and a failed copy warns but saves"
+  },
+  {
+   "id": "tests/test_library.py::test_a_delete_keeps_the_file_in_the_trash_or_does_not_delete",
+   "verdict": "keep",
+   "outcomes": [
+    "library.10"
+   ],
+   "why": "a delete copies the file to the trash first, and when that copy fails the delete is refused and the file stays"
+  },
+  {
+   "id": "tests/test_library.py::test_a_save_that_changes_nothing_trashes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "library.10"
+   ],
+   "why": "repeated saves of unchanged module and loadable patches create no trash, a changed one trashes once"
+  },
+  {
+   "id": "tests/test_library.py::test_two_trashings_in_one_second_do_not_collide",
+   "verdict": "keep",
+   "outcomes": [
+    "library.10"
+   ],
+   "why": "four trashings in one second get unique -2/-3/-4 names and each keeps its own bytes"
+  },
+  {
+   "id": "tests/test_library.py::test_the_trash_is_no_group_and_is_never_watched",
+   "verdict": "keep",
+   "outcomes": [
+    "library.20"
+   ],
+   "why": "trash files are no group, not listed and not watched, so editing or adding one in the trash re-applies nothing"
+  },
+  {
+   "id": "tests/test_library.py::test_next_name_counts_on_from_a_trailing_number",
+   "verdict": "keep",
+   "outcomes": [
+    "library.17"
+   ],
+   "why": "next_name grows TRIP to TRIP 2 and counts on past taken slugs, case and punctuation folded"
+  },
+  {
+   "id": "tests/test_library.py::test_next_empty_reads_the_banks_own_length",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.17"
+   ],
+   "rewrite": "keep the save_new and slot assertions and drop the inspect.getsource check that SLOTS is not named in the source",
+   "why": "save_new takes the next empty slot including far ones, but the source inspection pins an implementation choice"
+  },
+  {
+   "id": "tests/test_library.py::test_the_bank_is_twenty_four_and_the_f_keys_eight",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the bank being twenty-four reachable slots is proven by loading each far slot in test_rows_four_and_five_load_slots_nine_to_twenty_four_on_both_layers",
+   "covered_by": "tests/test_desk.py::test_rows_four_and_five_load_slots_nine_to_twenty_four_on_both_layers"
+  },
+  {
+   "id": "tests/test_library.py::test_a_bank_is_written_as_far_as_its_last_filled_slot",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "bank_doc writes to the last filled slot, never fewer than eight, keeps holes and copies the list"
+  },
+  {
+   "id": "tests/test_library.py::test_the_owner_home_is_shaped_like_the_owners",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "checks the owner_home fixture's own shape, a subject that lives only under tests/"
+  },
+  {
+   "id": "tests/test_library.py::test_an_eight_slot_show_loads_and_is_not_rewritten",
+   "verdict": "keep",
+   "outcomes": [
+    "library.4",
+    "library.16",
+    "library.19"
+   ],
+   "why": "an eight-slot install opens padded and clean, and loads, home, an empty slot and a quit leave every file's bytes and mtime unchanged"
+  },
+  {
+   "id": "tests/test_library.py::test_loading_never_rewrites_a_loadable_file",
+   "verdict": "keep",
+   "outcomes": [
+    "library.4"
+   ],
+   "why": "loading every patch from bank, list and watcher leaves every loadable file's bytes and mtime unchanged and adds no trash"
+  },
+  {
+   "id": "tests/test_library.py::test_a_show_that_uses_only_the_first_eight_is_written_with_eight",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the bank written to its last filled slot and never under eight is proven by test_a_bank_is_written_as_far_as_its_last_filled_slot; the rest pins key order and the bank8 backup",
+   "covered_by": "tests/test_library.py::test_a_bank_is_written_as_far_as_its_last_filled_slot"
+  },
+  {
+   "id": "tests/test_library.py::test_the_first_write_past_slot_eight_keeps_the_eight_slot_file",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "its subject is the bank8 backup the spec lists as not an outcome; the install-write failure it drives is held by test_save_new_on_a_full_bank_saves_to_the_list_and_says_so"
+  },
+  {
+   "id": "tests/test_library.py::test_save_as_lands_on_slot_nine_once_the_f_keys_are_full",
+   "verdict": "keep",
+   "outcomes": [
+    "library.17"
+   ],
+   "why": "with F1-F8 full the desk's save-as lands in slot 9 then 10 under grown names, lit and written into the install"
+  },
+  {
+   "id": "tests/test_library.py::test_a_long_bank_read_by_eight_slots_shows_the_first_eight",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "simulates a build from before the bank of twenty-four reading the file"
+  },
+  {
+   "id": "tests/test_library.py::test_rename_updates_every_show_and_keeps_each_old_file",
+   "verdict": "keep",
+   "outcomes": [
+    "library.15",
+    "library.10"
+   ],
+   "why": "a rename keeps the document but its name, trashes the old file and each install it rewrites, makes slots and startup follow, skips what it cannot back up with a warning, and changes nothing else"
+  },
+  {
+   "id": "tests/test_library.py::test_rename_refuses_a_taken_name",
+   "verdict": "keep",
+   "outcomes": [
+    "library.15"
+   ],
+   "why": "a rename to an empty, taken or same-slug name or of a missing patch is refused with nothing on disk changed, and a case-only rename rewrites in place with the old text trashed"
+  },
+  {
+   "id": "tests/test_library.py::test_a_rename_that_cannot_keep_the_old_file_changes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "library.10"
+   ],
+   "why": "when the trash copy fails a rename is refused and nothing on disk or in the bank changes"
+  },
+  {
+   "id": "tests/test_library.py::test_renaming_the_loaded_loadable_keeps_its_unsaved_edit",
+   "verdict": "keep",
+   "outcomes": [
+    "library.15"
+   ],
+   "why": "renaming the loaded patch keeps it loaded and dirty under the new name and the next save writes the new file"
+  },
+  {
+   "id": "tests/test_library.py::test_a_deleted_loadable_says_which_slots_still_name_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the exact wording of the delete warning and that slots are left naming the file; wording is ruled out and library.16 holds what an orphan slot does"
+  },
+  {
+   "id": "tests/test_library.py::test_the_watcher_never_resurrects_or_reloads",
+   "verdict": "keep",
+   "outcomes": [
+    "library.20"
+   ],
+   "why": "after rename, delete, restore and empty the next poll applies nothing, recreates nothing and the current name is right"
+  },
+  {
+   "id": "tests/test_library.py::test_restore_never_overwrites",
+   "verdict": "keep",
+   "outcomes": [
+    "library.11"
+   ],
+   "why": "restore returns a free stem byte for byte, a taken stem or name under the next free name written inside, keeps the trash copy when the write fails, and refuses what is not in the trash"
+  },
+  {
+   "id": "tests/test_library.py::test_empty_trash_removes_only_the_trash",
+   "verdict": "keep",
+   "outcomes": [
+    "library.11"
+   ],
+   "why": "empty removes exactly the listed trash files, newest first, and refuses symlinks out and .. paths, leaving everything outside the trash"
+  },
+  {
+   "id": "tests/test_library.py::test_the_trash_lists_only_what_it_kept",
+   "verdict": "keep",
+   "outcomes": [
+    "library.11"
+   ],
+   "why": "files to_trash did not write are not listed, not restorable and not emptied"
+  },
+  {
+   "id": "tests/test_library.py::test_an_old_shows_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the stick spring rename and its spring backup, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_folders_lists_every_folder_down_empty_ones_too_never_hidden",
+   "verdict": "keep",
+   "outcomes": [
+    "library.14"
+   ],
+   "why": "folders() lists every folder down including empty ones"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_move_keeps_the_bytes_and_the_bank_and_the_shows_follow",
+   "verdict": "keep",
+   "outcomes": [
+    "library.15"
+   ],
+   "why": "a move keeps the file's bytes, lists it folder-qualified, keeps it loaded and clean, and makes the bank, startup and another install follow, each install trashed first"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_move_into_a_nested_folder_and_its_refusals",
+   "verdict": "keep",
+   "outcomes": [
+    "library.15"
+   ],
+   "why": "a move into a nested folder follows in the bank, matches the folder case-folded, and is refused for a missing folder, a missing patch or a taken name with nothing moved"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_make_folder_at_the_top_and_inside_and_its_refusals",
+   "verdict": "keep",
+   "outcomes": [
+    "library.14"
+   ],
+   "why": "make_folder creates top and nested folders and refuses slashes, hidden names, empty names, taken names and a missing parent"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_folder_rename_keeps_every_leaf_and_the_slots_follow",
+   "verdict": "keep",
+   "outcomes": [
+    "library.15"
+   ],
+   "why": "a folder rename keeps every file's bytes and leaf, the bank, loaded name and install follow, nested renames keep their parent, and a taken name is refused"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_remove_folder_takes_an_empty_folder_only",
+   "verdict": "keep",
+   "outcomes": [
+    "library.15"
+   ],
+   "why": "remove_folder removes a folder holding only Finder junk and refuses one holding patches or a hidden file of the owner's"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_folder_named_like_a_loadable_file_is_refused_and_never_listed",
+   "verdict": "keep",
+   "outcomes": [
+    "library.14"
+   ],
+   "why": "a folder named *.json is refused by make_folder, and one made elsewhere is listed as a folder, never as a patch"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_control_character_in_a_folder_name_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "library.14"
+   ],
+   "why": "make_folder and rename_folder refuse names with control characters, leaving the folder as it was"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_case_change_renames_and_another_folder_by_that_name_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "library.15"
+   ],
+   "why": "a case-only folder rename is allowed and followed, and renaming onto a different folder of that name is refused with nothing replaced"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_load_lands_every_base_and_replaces_every_route",
+   "verdict": "keep",
+   "outcomes": [
+    "library.2"
+   ],
+   "why": "a load sets every patch param to the file's value or its build value, replaces every route with the file's, keeps the input rows and leaves the dot clean"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_with_per_frame_echo_ids_is_read_in_seconds",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "reads the per-frame dream.decay/every ids in seconds, the echo_seconds rung the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_load_never_touches_a_meta_param",
+   "verdict": "keep",
+   "outcomes": [
+    "library.2"
+   ],
+   "why": "a patch naming tempo, desk.slew, scene and output.dim leaves every shared meta value as it was through patch and install loads, with notes, and an install round-trips desk.slew"
+  },
+  {
+   "id": "tests/test_loadable.py::test_meta_ids_in_a_loadable_are_noted_and_ignored",
+   "verdict": "keep",
+   "outcomes": [
+    "library.4"
+   ],
+   "why": "a patch's meta ids, unknown ids, non-performer rows and second performer are each noted and dropped while the rest lands"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_value_that_will_not_land_leaves_the_state_whole",
+   "verdict": "keep",
+   "outcomes": [
+    "library.3"
+   ],
+   "why": "a value that will not take refuses the load whole: registry, routes and loaded name stay as they were and the error is raised"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_project_reload_keeps_the_loaded_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "library.20"
+   ],
+   "why": "an install edited on disk re-applies its tuning at the next poll and keeps the loaded patch, its clean dot and lit slot, as does opening an install with no startup"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_strip_save_as_moves_the_banks_light",
+   "verdict": "keep",
+   "outcomes": [
+    "library.16"
+   ],
+   "why": "saving under a name the bank lacks puts the slot light out and a name the bank holds lights that slot"
+  },
+  {
+   "id": "tests/test_loadable.py::test_rotation_phases_survive_a_loadable_load",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts view.ang is untouched by a slot load; the spin's saved pose is library.1's and is held by the round trips"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_carries_the_macros",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the macro value saved by save_slot and restored by load_slot is the same check as test_macros_are_patch_state",
+   "covered_by": "tests/test_library.py::test_macros_are_patch_state"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_step_or_cycle_on_the_bank_skips_empty_slots",
+   "verdict": "keep",
+   "outcomes": [
+    "library.16"
+   ],
+   "why": "a step or cycle on preset.select walks only filled slots, stopping or wrapping, and lands the slot's patch"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_bank_names_the_house_loadables",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "checks the seeded corpus house show's bank names and select labels, data under tests/"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_slot_names_a_loadable_file",
+   "verdict": "keep",
+   "outcomes": [
+    "library.16"
+   ],
+   "why": "an F-key loads its slot's patch, and an empty slot or a dangling name loads nothing, changes nothing and says so"
+  },
+  {
+   "id": "tests/test_loadable.py::test_cycle_flips_through_the_filled_slots",
+   "verdict": "keep",
+   "outcomes": [
+    "library.16"
+   ],
+   "why": "Install.cycle (preset.next/prev) skips empty slots, wraps both ways and includes far slots"
+  },
+  {
+   "id": "tests/test_loadable.py::test_shift_f_saves_the_live_state_as_the_slots_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "library.18",
+    "library.17"
+   ],
+   "why": "shift-F writes the live state over the slot's patch, without meta values, writes the install, and an empty slot gets a new unique name"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_full_disk_does_not_stop_the_show",
+   "verdict": "keep",
+   "outcomes": [
+    "library.18"
+   ],
+   "why": "a save_slot whose patch write raises records the reason in bank_error instead of raising"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_startup_loadable_loads_on_launch",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "a launch loads the install's startup patch, and a startup with no file says so, loads nothing and the bank still works"
+  },
+  {
+   "id": "tests/test_loadable.py::test_home_loads_what_the_show_starts_on",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "home loads the startup patch over unsaved edits as a full clean load, follows a later startup, and a missing startup is said and loads nothing"
+  },
+  {
+   "id": "tests/test_loadable.py::test_home_with_no_starts_on_says_so_and_loads_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19"
+   ],
+   "why": "home with no startup is dark, says so and changes nothing, and works once a startup is set"
+  },
+  {
+   "id": "tests/test_loadable.py::test_home_is_one_undo_step",
+   "verdict": "keep",
+   "outcomes": [
+    "library.19",
+    "library.22"
+   ],
+   "why": "home is one undo step whose undo restores the previous look with its unsaved edit, redo goes home again, and a home that loads nothing leaves no step"
+  },
+  {
+   "id": "tests/test_loadable.py::test_module_labels_are_dropped_and_a_missing_id_is_the_build_value",
+   "verdict": "keep",
+   "outcomes": [
+    "library.2"
+   ],
+   "why": "an old file's module labels name nothing and a value it leaves out lands the build value, never the group's default.json, and the save has no modules"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_fx_presets_are_retired",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "asserts the retired fx module presets and their hooks are absent"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_round_trips",
+   "verdict": "keep",
+   "outcomes": [
+    "library.1",
+    "library.5"
+   ],
+   "why": "save writes the newest schema with desk, macros, note and every patch value and no retired id, and the load gives the same signature, clean"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_load_replaces_the_desk_and_the_macros",
+   "verdict": "keep",
+   "outcomes": [
+    "library.2"
+   ],
+   "why": "a load replaces the desk's patch layer and the macros with the file's, drops an invariant row with a note, keeps the meta rows, and an empty desk leaves every patch control dark"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_without_a_desk_gets_the_fresh_loadable_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "library.21"
+   ],
+   "why": "no desk key gives the default patch layer, and an explicit empty desk gives none"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_with_a_desk_and_macros_round_trips",
+   "verdict": "keep",
+   "outcomes": [
+    "library.1"
+   ],
+   "why": "desk and macro edits dirty the patch, a save writes them, and a load after another patch brings them back clean"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_edited_on_disk_is_re_applied",
+   "verdict": "keep",
+   "outcomes": [
+    "library.20"
+   ],
+   "why": "an edit on disk to the loaded patch is re-applied at the next poll"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_project_load_brings_its_startup_loadable",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "opening an install lands its startup patch, as test_the_librarys_shows_are_listed_and_load_by_name proves",
+   "covered_by": "tests/test_library.py::test_the_librarys_shows_are_listed_and_load_by_name"
+  },
+  {
+   "id": "tests/test_loadable.py::test_lfo_breathes_macro_moves_brightness_up_and_speed_down",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "checks the behaviour of the corpus patch lfo-breathe, a file under tests/corpus"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_load_tells_the_listeners_its_name",
+   "verdict": "keep",
+   "outcomes": [
+    "library.3"
+   ],
+   "why": "every load tells its listeners the name, and a listener that raises is a warning, never a failed load"
+  },
+  {
+   "id": "tests/test_loadable.py::test_save_new_never_overwrites",
+   "verdict": "keep",
+   "outcomes": [
+    "library.17"
+   ],
+   "why": "save_new picks a name whose slug is free among files, listed names and the bank, case-folded, never writes over or trashes a file, and starts at PATCH 1 with nothing loaded"
+  },
+  {
+   "id": "tests/test_loadable.py::test_save_new_fills_the_next_empty_slot_and_becomes_the_loaded_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "library.17"
+   ],
+   "why": "the new patch takes the first empty slot, the install is written at once, it becomes the loaded clean patch, and a second save counts on"
+  },
+  {
+   "id": "tests/test_loadable.py::test_save_new_on_a_full_bank_saves_to_the_list_and_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "library.17",
+    "library.18"
+   ],
+   "why": "on a full bank the patch is saved, listed and loaded with no slot lit and it is said; when the install will not write the slot stays and the reason is said"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_new_slot_loads_from_the_loadable_row",
+   "verdict": "keep",
+   "outcomes": [
+    "library.16"
+   ],
+   "why": "the pad over a slot save-as filled loads that patch clean and lights green"
+  },
+  {
+   "id": "tests/test_loadable.py::test_put_and_clear_slot_write_the_show_and_delete_no_file",
+   "verdict": "keep",
+   "outcomes": [
+    "library.16"
+   ],
+   "why": "put and clear slot write the install at once, never touch a patch file, move the light with the loaded patch, and refuse a dangling name or bad slot"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_bank_calls_are_no_undo_step",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts slot edits push no undo step, a choice of the undo part with no library outcome on it"
+  },
+  {
+   "id": "tests/test_loadable.py::test_rename_and_trash_are_no_undo_step",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts rename, delete, restore and empty push no undo step, a choice of the undo part with no library outcome on it"
+  },
+  {
+   "id": "tests/test_loadable.py::test_save_new_lands_past_the_f_keys_and_a_full_bank_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "library.17"
+   ],
+   "why": "fifteen save-as calls fill slots 10-24 each said by slot with the install written, and the sixteenth saves to the list with the bank full said"
+  },
+  {
+   "id": "tests/test_loadable.py::test_active_follows_the_loaded_loadable_from_one_place",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.16"
+   ],
+   "rewrite": "keep the behavioural asserts on which slot lights and drop the inspect.getsource checks of which functions call follow()",
+   "why": "the lit slot following the loaded patch is real, but the source inspection pins a refactor choice"
+  },
+  {
+   "id": "tests/test_loadable.py::test_an_old_loadable_loads_without_its_shape_pads_and_its_file_is_untouched",
+   "verdict": "keep",
+   "outcomes": [
+    "library.4"
+   ],
+   "why": "a patch holding the retired shape-pad rows loads with them dropped quietly, an owner's re-aimed pad dropped with a note, a learned knob kept, clean, and no file rewritten"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_next_save_of_an_old_loadable_writes_the_desk_without_the_pads",
+   "verdict": "keep",
+   "outcomes": [
+    "library.5",
+    "library.10"
+   ],
+   "why": "the next save of such a patch writes its desk without the retired pad rows, the old file trashed byte for byte, other files untouched"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_users_desk_is_untouched_by_the_recut",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a plan's desk re-cut did not reach saved desks; the no-desk-key rule is held by test_a_loadable_without_a_desk_gets_the_fresh_loadable_layer"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_saved_route_onto_a_setting_is_dropped_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "library.4"
+   ],
+   "why": "routes onto ghost.mirror and non-modulatable ghost settings are dropped with notes, the other route lands, and the file is not rewritten"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_wired_loadable_saves_as_v6",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.5",
+    "library.6"
+   ],
+   "rewrite": "keep the newest-schema save of an edited section and the refusal of a preset/11 file, and drop the asserts pinning loadable.VERSIONS and WIRED_SCHEMA",
+   "why": "a save writes /13 and another kind is refused, but the constant pins break on any ladder change"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_wired_frame_loadable_saves_and_loads",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "round-trips /6 fixtures through rungs below /11; the graph round trip is held by test_a_loadable_round_trips"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_is_fresh_values_and_the_scene_chain",
+   "verdict": "keep",
+   "outcomes": [
+    "library.21"
+   ],
+   "why": "new gives build values for every patch group, no routes, the default desk, unchanged meta, and the visible shape-scene-output chain, dirty and unsaved"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_does_not_depend_on_what_was_loaded",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the fresh-values test already runs New after two different patches and asserts the same build values",
+   "covered_by": "tests/test_loadable.py::test_a_new_loadable_is_fresh_values_and_the_scene_chain"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_undoes_in_one_step",
+   "verdict": "keep",
+   "outcomes": [
+    "library.21",
+    "library.22"
+   ],
+   "why": "New is one undo step whose undo restores the previous values, name, routes and dirty dot"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_empties_the_bins_macros_and_modifiers",
+   "verdict": "keep",
+   "outcomes": [
+    "library.21"
+   ],
+   "why": "New leaves no media bin, macro subscriber or modifier, and its save writes none"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_saves_and_loads_back_as_the_scene_chain",
+   "verdict": "keep",
+   "outcomes": [
+    "library.21",
+    "library.1"
+   ],
+   "why": "a saved new patch loads back as the scene chain with its layout, no routes and the default desk"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_draws_a_shape",
+   "verdict": "keep",
+   "outcomes": [
+    "library.21"
+   ],
+   "why": "the new patch's frame drawn on two views is not ground alone"
+  },
+  {
+   "id": "tests/test_loadable.py::test_resize_values_save_and_load_with_the_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "library.1"
+   ],
+   "why": "a resize node's values save and load with the graph into a fresh rig without unknown-id notes, are undeclared without the node, and declared with an unwired node"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_carries_no_resize_values",
+   "verdict": "keep",
+   "outcomes": [
+    "library.21"
+   ],
+   "why": "New after a patch with a resize node leaves no resize params and its document has no resize values"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "--laptop reads a rig's config.toml as one plain window on the primary screen: no overlay at launch, later outputs dropped, publishing kept, said once; any config, never a dead launch.",
+   "severity": 2,
+   "why": "the owner runs the laptop against the rig config; a projector config covering the laptop black stops work away from the rig, and config.laptop lives in the library's config.py"
+  },
+  {
+   "outcome": "A fader moved on one desk layer picks up its own param on the other layer instead of jumping it, and one already on the other layer's value catches on its first move.",
+   "severity": 2,
+   "why": "soft pickup across SHIFT is what keeps a fader from snapping a param mid-show; it is the desk part's, but these tests drive it through a loaded patch's fader rows"
+  },
+  {
+   "outcome": "Hands through the effects puts the hands through every pass of an output's run, each slot by its own name, allocating new slots on the effect.",
+   "severity": 1,
+   "why": "graphview's through toggle rewires saved graphs through graphmigrate.through_wires; a wrong wire draws the hands outside the effects on stage"
+  }
+ ]
+}

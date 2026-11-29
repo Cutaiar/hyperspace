@@ -1,0 +1,803 @@
+{
+ "unit": "library-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_awake.py::test_a_keep_awake_that_is_not_a_switch_stays_on_with_a_note",
+   "overturn": false,
+   "why": "body asserts what the reading says (a non-bool keep_awake in config.toml becomes the default True with a note, and a missing file gives True), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_patchs_backdrop_spawns_as_the_next_one",
+   "overturn": false,
+   "why": "body asserts what the reading says (spawns a backdrop patch into a host holding one and asserts it lands renamed backdrop.2 with its value renamed and nothing refused), which is the outcome library.24 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_load_under_a_live_route_inherits_no_commit",
+   "overturn": false,
+   "why": "body asserts what the reading says (after a chase commit, loading the saved look lands the saved base plus the route's full offset, and undo restores the committed state), which is the outcome library.2, library.22 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_load_with_the_same_value_as_the_commit_inherits_nothing",
+   "overturn": false,
+   "why": "body asserts what the reading says (a load whose saved base equals the committed value still clears the commit's trim, so the route rides in full on top), which is the outcome library.2 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_loads_pose_inherits_no_commit",
+   "overturn": false,
+   "why": "rotation phases ride a different path (the pose) from the plain param in the sibling; the outcome is real, only the _trim read wants the public eff_norm check the sibling uses: rewrite stands"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_node_saved_as_a_patch_spawns_keyed",
+   "overturn": false,
+   "why": "body asserts what the reading says (lifts a keyed composite into a patch with its renamed key knobs and spawns it into a host, asserting the landing is keyed under the host's name with its values), which is the outcome library.24 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_a_cut_cloud_wire_stays_cut",
+   "overturn": false,
+   "why": "body asserts what the reading says (a /12 file whose bus cut a cloud wire gains no cloud node for it, and cutting both leaves no clouds and no cloud params), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_no_cloud_listed_makes_no_cloud_and_says_nothing",
+   "overturn": false,
+   "why": "body asserts what the reading says (a /12 file opened on a Mac with no cloud device gains no cloud node and no migration note), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_the_first_save_over_an_old_file_backs_it_up_once",
+   "overturn": false,
+   "why": "body asserts what the reading says (the first save over a /12 file keeps the old bytes as the clouds backup, a second save makes no second copy, and with no backup the save raises and the file stays /12), which is the outcome library.8 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_thirteen_is_pure_and_says_the_rows_on_the_shared_look",
+   "overturn": false,
+   "why": "purity and the /13 fixed point are both named in library.7"
+  },
+  {
+   "id": "tests/test_config.py::test_output_defaults_fill_and_a_file_overrides",
+   "overturn": false,
+   "why": "body asserts what the reading says (no file gives the output defaults and a file's keys override while the defaults fill the rest), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_overlay_is_an_alias_merged_under_output_and_noted_once",
+   "overturn": false,
+   "why": "body asserts what the reading says (the [overlay] alias still in the owner's file merges under [output] key by key with one note, and a real [output] wins), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_a_screen_that_is_not_a_number_is_minus_one_and_a_note",
+   "overturn": false,
+   "why": "body asserts what the reading says (a monitor value that is neither a number nor a name becomes -1 with a note, nan/inf too, and valid numbers and names pass without notes), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_a_bad_file_keeps_the_defaults_and_carries_the_error",
+   "overturn": false,
+   "why": "body asserts what the reading says (a config.toml that will not parse gives the defaults and an error string, never a raise), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_a_scalar_in_place_of_any_section_is_an_error_and_the_defaults_stand",
+   "overturn": false,
+   "why": "body asserts what the reading says (a scalar where a table belongs is named in the error and that section keeps its defaults while good sections still land), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_library_path_expands_the_user",
+   "overturn": false,
+   "why": "body asserts what the reading says (a ~ in [library] path is expanded and resolved to an absolute path), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_library_path_relative_to_the_config_folder",
+   "overturn": false,
+   "why": "body asserts what the reading says (a relative [library] path resolves against the config file's folder, an absolute one stays), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_library_path_not_text_stays_in_the_home",
+   "overturn": false,
+   "why": "asserts a non-text path is '' with a note and no raise (library.27); '' is no library, which library.12 then handles"
+  },
+  {
+   "id": "tests/test_config.py::test_no_screens_list_is_one_output_as_today",
+   "overturn": false,
+   "why": "body asserts what the reading says (a config without [[output.screens]] yields one output from the scalar keys and screens() is never empty), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_a_screens_list_wins_over_the_scalar_keys_with_a_note",
+   "overturn": false,
+   "why": "body asserts what the reading says (a screens list overrides the scalar monitor keys with a note, and every bad key in an entry becomes its default with a note), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_a_fifth_screen_is_dropped_with_a_note",
+   "overturn": false,
+   "why": "body asserts what the reading says (outputs past four, non-table entries and an empty or non-list screens are each dropped with a note, the rest kept), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_a_config_dim_cannot_launch_an_output_black",
+   "overturn": false,
+   "why": "body asserts what the reading says (a dim below 0.1 is raised to 0.1 with a note so no output launches black, and a dim above 1 is clamped), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_a_ground_or_opacity_that_is_not_a_number_is_the_default_with_a_note",
+   "overturn": false,
+   "why": "body asserts what the reading says (non-number bg and alpha become their defaults with a note, numbers pass silently), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_no_devices_list_translates_the_old_tables_with_one_note_each",
+   "overturn": false,
+   "why": "body asserts what the reading says (without [[devices]], the old [midi]/[gamepad]/[hands] tables become the equivalent entries (hands adding its DAW sink) with one note each), which is the outcome library.28 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_a_devices_list_wins_and_is_checked_per_entry",
+   "overturn": false,
+   "why": "body asserts what the reading says (a [[devices]] list is checked entry by entry: bad roles, kinds and duplicates are dropped with problems, defaults fill, the old tables are ignored with a note), which is the outcome library.28 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_read_devices_reports_problems_and_prints_nothing",
+   "overturn": false,
+   "why": "body asserts what the reading says (read_devices returns the checked entries and the problems, including an unparsable file, without printing, and ignores errors outside the list), which is the outcome library.28 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_laptop_reads_a_meta_config_for_one_screen",
+   "overturn": false,
+   "why": "body asserts what the reading says (config.laptop turns a rig config into one plain window on the primary screen with no overlay at launch, keeps publishing, says it once, and survives odd configs), which is the outcome new.1 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_config.py::test_a_screen_named_in_a_list_is_kept_for_the_launch",
+   "overturn": false,
+   "why": "body asserts what the reading says (a monitor given by name in a screens list is kept as the name, and output 1's name reaches [output] monitor, without a note), which is the outcome library.27 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_failed_write_leaves_nothing_and_a_retry_installs_it",
+   "overturn": false,
+   "why": "body asserts what the reading says (a disk error halfway through one patch leaves no truncated file and no temp file, and the next run copies it whole), which is the outcome library.9 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_desk.py::test_overdub_is_home_on_both_layers_and_is_lit",
+   "overturn": false,
+   "why": "body asserts what the reading says (OVERDUB loads the install's startup patch from either layer, its LED lit while there is one, and a patch desk row on it is dropped with a note), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_desk.py::test_rows_four_and_five_load_slots_nine_to_twenty_four_on_both_layers",
+   "overturn": false,
+   "why": "body asserts what the reading says (each of the sixteen far bank pads loads its slot on both layers, and an empty slot's pad loads nothing, says so and stays dark), which is the outcome library.16 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_desk.py::test_the_bank_pads_are_invariant",
+   "overturn": false,
+   "why": "body asserts what the reading says (every bank pad is a layerless preset.select row that loads its slot even while a Learn is armed, refuses Learn and pick-to-map, and drops a patch desk row on it), which is the outcome library.16 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_loadable_with_fader_rows_lights_s1_s8_and_drives_them",
+   "overturn": false,
+   "why": "body asserts what the reading says (a patch whose desk binds S1-S8 loads clean with no note, lights the eight and each fader drives its param once picked up), which is the outcome library.1 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_fader_on_its_value_when_the_layer_switches_is_caught_at_once",
+   "overturn": false,
+   "why": "body asserts what the reading says (a fader already standing on the other layer's value catches on its first move after SHIFT, no dead travel), which is the outcome new.2 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_loadable_row_on_an_owners_invariant_fader_drops_with_the_d6_note",
+   "overturn": false,
+   "why": "body asserts what the reading says (a patch desk row on a fader the owner kept invariant is dropped with the invariant note and the rest loads), which is the outcome library.4 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_failed_save_into_a_filled_slot_leaves_the_slot_and_blinks_nothing",
+   "overturn": false,
+   "why": "body asserts what the reading says (when the install cannot be written after a two-handed save the slot keeps its patch, the new patch is listed, the reason is said and nothing blinks), which is the outcome library.18 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_save_into_and_save_empty_on_the_project",
+   "overturn": false,
+   "why": "body asserts what the reading says (save_into on a filled slot makes a new patch the slot points at, save_empty refuses a filled slot, and out-of-range slots are refused), which is the outcome library.17 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_an_older_loadables_toggle_rows_drop_quietly_and_an_owners_row_with_a_note",
+   "overturn": false,
+   "why": "RETIRED_DESK_ROWS is live; asserts the quiet drop, the noted drop and a clean dot (library.4)"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_loadable_patch_keeps_its_readings",
+   "overturn": false,
+   "why": "body asserts what the reading says (the dial readings are saved in a patch's values and put back by its load, and a file naming none gets the launch readings, clean), which is the outcome library.1, library.2 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_patch_fragment_may_not_carry_a_reading",
+   "overturn": false,
+   "why": "body asserts what the reading says (patches.check refuses a fragment that carries a pad.dial reading), which is the outcome library.23 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_load_on_the_other_deck_changes_nothing_a_pad_reads",
+   "overturn": false,
+   "why": "body asserts what the reading says (a patch loaded on the deck a pad is not pointed at leaves that pad's readings and lanes exactly as they were, both ways round), which is the outcome library.30 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_distort_presets.py::test_a_distortion_patch_opens_with_no_note",
+   "overturn": false,
+   "why": "body asserts what the reading says (each distortion patch in the repo's set loads from its library folder by folder-qualified name with no unknown id or warning and every route and value landed), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_distort_presets.py::test_the_readme_copies_into_the_library_the_config_names",
+   "overturn": false,
+   "why": "body asserts what the reading says (the README's copy command lands the set in the library config.toml names, never the machine home, and it opens there), which is the outcome library.12 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_each_copy_is_its_effects_next_slot",
+   "overturn": false,
+   "why": "body asserts what the reading says (slots_of_copies turns each copy into its effect's next slot with wires and keys renamed, drops a copy of a missing effect with a note, and builds Slot passes on the copies' pictures), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_a_copy_past_the_most_slots_is_dropped_and_said",
+   "overturn": false,
+   "why": "body asserts what the reading says (copies beyond MAX_SLOTS are dropped with a note and the rest read clean), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_an_old_loadable_with_copies_loads_as_slots_and_saves_twelve",
+   "overturn": false,
+   "why": "body asserts what the reading says (an /11 doc with copies goes up the ladder to /13 as slots with layout and group members of copies dropped, and a second forward changes nothing), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_an_old_patch_fragment_with_a_copy_reads_as_slots",
+   "overturn": false,
+   "why": "body asserts what the reading says (a patch/2 fragment with a copy forwards to patch/3 with the slot, its ports, layout and keys renamed, passes check and is a fixed point), which is the outcome library.7, library.23 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_slots_round_trip_and_a_spawn_renames_them_with_their_effect",
+   "overturn": false,
+   "why": "slot rename on spawn is a real library.24 outcome but is checked through private _Renamer; rewrite through patches.spawn"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_a_keyed_copys_knobs_and_node_mode_follow_it_to_its_slot",
+   "overturn": false,
+   "why": "body asserts what the reading says (a copy's key knobs in values and routes and a node-mode pointer move to its slot or effect through forward, for a whole patch and a fragment), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_a_keyed_slot_is_read_and_spawned_with_its_effect",
+   "overturn": false,
+   "why": "no other test spawns a keyed slot (the composite keyed spawn test uses a plain node, not acid.slot.2 -> acid.3.slot.2); rewrite to assert landing.keys"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_through_traces_all_outputs_run_through_its_slots",
+   "overturn": false,
+   "why": "body asserts what the reading says (through_wires puts the hands through every pass of All outputs' run including slots, allocating new slots on the effect), which is the outcome new.3 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_an_install_round_trips_through_the_project",
+   "overturn": false,
+   "why": "install round trip is library.19; rewrite to go through Install.save/load rather than _take"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_newer_install_says_what_to_do",
+   "overturn": false,
+   "why": "body asserts what the reading says (an install of a newer schema is refused with the update-this-Mac words), which is the outcome library.6 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_newer_loadable_says_what_to_do",
+   "overturn": false,
+   "why": "body asserts what the reading says (a loadable of a newer schema is refused on read with the update-this-Mac words), which is the outcome library.6 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_cart_starts_by_itself_when_its_install_says",
+   "overturn": false,
+   "why": "body asserts what the reading says (playlist.at_launch plays the list the install names, does nothing with none, and does not play a list that cannot be selected), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_install_keeps_which_list_at_once",
+   "overturn": false,
+   "why": "body asserts what the reading says (play_at_launch writes plays into the install file at once and removes it when cleared), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_start_at_launch_on_an_unsaved_show_writes_nothing",
+   "overturn": false,
+   "why": "body asserts what the reading says (setting the launch playlist on an unsaved install writes no file into installs/), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_loadable_with_its_main_run_grouped_draws_its_goldens",
+   "overturn": false,
+   "why": "groups must not change the picture (library.1); one loadable is enough to prove it: rewrite stands"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_document_naming_no_hue_cycle_is_itself",
+   "overturn": false,
+   "why": "the 'a /13 file passes unchanged' half of library.7 for this rung"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_rows_values_macros_layout_and_groups_follow",
+   "overturn": false,
+   "why": "body asserts what the reading says (a Hue cycle's values, routes, desk rows, macros, layout and groups land on Hue turn and its band fields with the conversions and notes asserted), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_second_instance_and_its_slot_are_renamed_to_free_names",
+   "overturn": false,
+   "why": "body asserts what the reading says (a second Hue cycle instance with a slot becomes hueturn.2 and its slot, its bands renamed past existing nodes, and the section reads clean), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_one_named_by_its_knobs_alone_is_renamed_with_no_bands",
+   "overturn": false,
+   "why": "body asserts what the reading says (Hue cycle values and macro subs with no node in the graph are renamed to Hue turn and no bands are added), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_patch_fragment_is_retired_through_its_ladder",
+   "overturn": false,
+   "why": "body asserts what the reading says (a patch/3 fragment holding Hue cycle forwards to Hue turn with its ports retargeted and the bands wired, and passes check), which is the outcome library.7, library.23 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_black_is_clear_follows_the_rename",
+   "overturn": false,
+   "why": "body asserts what the reading says (a keyed Hue cycle's keys entry and key.* values follow it to hueturn), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_field_on_spread_or_rings_lands_where_that_knob_is_now",
+   "overturn": false,
+   "why": "body asserts what the reading says (field wires into Spread and Rings land on the band Scale nodes with the right depths and the section reads clean), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_spread_push_with_no_depth_is_written_halved",
+   "overturn": false,
+   "why": "body asserts what the reading says (a push on Spread with no value becomes a push of 0.5 on the band scale), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_spread_position_row_is_kept_and_said",
+   "overturn": false,
+   "why": "body asserts what the reading says (a position row on Spread is retargeted with its value and the migration says so), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_kinetic_presets.py::test_a_kinetic_preset_opens_with_no_note",
+   "overturn": false,
+   "why": "body asserts what the reading says (each kinetic patch loads by folder-qualified name with only the look-back's migration note and every migrated route and value landed), which is the outcome library.7 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_kinetic_presets.py::test_the_readme_copies_into_the_library_the_config_names",
+   "overturn": true,
+   "why": "same readme_copy.run road and same assertions (lands in [library] path, never the machine home, opens) as the distort set's test; the only difference is which README is copied, and a wrong command in a README is a doc break, not an app one; the kinetic set opening is already proven by test_a_kinetic_preset_opens_with_no_note",
+   "reason": "duplicate",
+   "covered_by": "tests/test_distort_presets.py::test_the_readme_copies_into_the_library_the_config_names"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_file_saved_after_it_holds_none_of_them",
+   "overturn": false,
+   "why": "body asserts what the reading says (a patch loaded with a desk row on a meta param and saved writes no desk or route row on a meta param), which is the outcome library.5 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_shift_f_keys_save_by_the_real_road",
+   "overturn": false,
+   "why": "body asserts what the reading says (shift-F1 through the router writes the live value into the slot's patch file), which is the outcome library.18 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_finding_1_a_macros_subscriber_on_the_class_is_a_meta_sub",
+   "overturn": false,
+   "why": "body asserts what the reading says (a macro subscriber on a per-deck meta param is reported by meta_subs and refused by patches.check), which is the outcome library.23 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_finding_3_a_patch_with_a_row_on_the_class_is_refused_whole",
+   "overturn": false,
+   "why": "body asserts what the reading says (patches.check refuses a patch whose route targets a per-deck meta param), which is the outcome library.23 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_the_band_scenes_ship_in_the_package",
+   "overturn": false,
+   "why": "body asserts what the reading says (the eleven band scenes ship under hyperspace/scenes/band, read through patches.forward as patch/3 band patches with their layouts, and a missing scene is refused), which is the outcome library.25 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_macros_are_patch_state",
+   "overturn": false,
+   "why": "body asserts what the reading says (a macro value is saved in the slot's patch and put back by its load, dirties the patch, and never reaches the install's tuning or modules), which is the outcome library.1, library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_project_keeps_the_meta_apart",
+   "overturn": false,
+   "why": "body asserts what the reading says (an install saves the shared meta tuning and bank and not patch values, dirties only on meta, bank or startup changes, and a short tuning loads clean), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_load_fills_missing_ids_from_the_default_loadable",
+   "overturn": false,
+   "why": "body asserts what the reading says (a band module patch loads by replacing the group's values, filling what it leaves out from the group default, and names an unknown id), which is the outcome library.25 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_dirty_save_as_overwrite_reset",
+   "overturn": false,
+   "why": "body asserts what the reading says (a view module patch saves every persisted id of its group with the group, overwrite writes the edit, and reset returns to build values or the named default), which is the outcome library.25 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_band_preset_saved_from_the_strip_carries_its_layout",
+   "overturn": false,
+   "why": "body asserts what the reading says (an eight-band preset saves its layout and loads onto a six-band analyzer as eight bands with names and values), which is the outcome library.25 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_projects_inline_band_copy_carries_the_layout",
+   "overturn": false,
+   "why": "body asserts what the reading says (an install whose band module has no file saves it inline with its layout, so the install stays whole), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_group_registered_after_attach_has_a_default_too",
+   "overturn": false,
+   "why": "body asserts what the reading says (a param group registered after attach dirties, resets to its build value, and a new install resets it), which is the outcome library.21 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_project_restores_a_modules_layout",
+   "overturn": false,
+   "why": "body asserts what the reading says (an install saved on eight bands reopens with eight, its edited module dirty against the label, a new install back to six, and an inline copy when the file is gone), which is the outcome library.19, library.25 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_loadables_are_the_librarys_one_document_kind",
+   "overturn": false,
+   "why": "body asserts what the reading says (loadable patches list, load clean, dirty on a route edit, save as the newest schema into loadable/, reload their routes and delete through the library), which is the outcome library.1, library.14 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_bad_loadable_is_reported_not_fatal",
+   "overturn": false,
+   "why": "body asserts what the reading says (a loadable of another kind, with a malformed row or no schema is refused with LibraryError and the rest of the library still lists), which is the outcome library.6 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_layout_hook_runs_before_values",
+   "overturn": false,
+   "why": "body asserts what the reading says (a band module load runs the layout hook before any value lands), which is the outcome library.25 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_bad_files_are_reported_not_fatal",
+   "overturn": false,
+   "why": "body asserts what the reading says (a broken, newer-schema or other-group module file is listed but refused on load with the reason named), which is the outcome library.6 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_project_save_load_new",
+   "overturn": false,
+   "why": "body asserts what the reading says (an install saves tuning, module label and bank, new gives an untitled empty install, and loading it back restores tuning, module and the startup slot), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_the_users_copy_of_the_last_show_opens_on_attach",
+   "overturn": false,
+   "why": "body asserts what the reading says (a second launch opens the install opened last with its tuning and module), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_editing_the_loaded_loadable_reflects_in_the_app",
+   "overturn": false,
+   "why": "body asserts what the reading says (an edit on disk to the loaded module patch is applied at the next poll, our own write is not, and a half-written file is said with the last state kept), which is the outcome library.20 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_editing_the_open_project_reloads_it",
+   "overturn": false,
+   "why": "body asserts what the reading says (an edit on disk to the open install re-applies its tuning and bank at the next poll without a startup load), which is the outcome library.20 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_the_librarys_shows_are_listed_and_load_by_name",
+   "overturn": false,
+   "why": "body asserts what the reading says (installs list by name and opening one lands its bank and its startup patch), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_save_over_a_loadable_keeps_the_old_file_in_the_trash",
+   "overturn": false,
+   "why": "body asserts what the reading says (a save over a module patch, a shift-F slot save and a band overwrite each copy the old bytes to the trash under a timestamped name, and a failed copy warns but saves), which is the outcome library.10 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_delete_keeps_the_file_in_the_trash_or_does_not_delete",
+   "overturn": false,
+   "why": "body asserts what the reading says (a delete copies the file to the trash first, and when that copy fails the delete is refused and the file stays), which is the outcome library.10 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_save_that_changes_nothing_trashes_nothing",
+   "overturn": false,
+   "why": "body asserts what the reading says (repeated saves of unchanged module and loadable patches create no trash, a changed one trashes once), which is the outcome library.10 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_two_trashings_in_one_second_do_not_collide",
+   "overturn": false,
+   "why": "body asserts what the reading says (four trashings in one second get unique -2/-3/-4 names and each keeps its own bytes), which is the outcome library.10 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_the_trash_is_no_group_and_is_never_watched",
+   "overturn": false,
+   "why": "body asserts what the reading says (trash files are no group, not listed and not watched, so editing or adding one in the trash re-applies nothing), which is the outcome library.20 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_next_name_counts_on_from_a_trailing_number",
+   "overturn": false,
+   "why": "body asserts what the reading says (next_name grows TRIP to TRIP 2 and counts on past taken slugs, case and punctuation folded), which is the outcome library.17 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_next_empty_reads_the_banks_own_length",
+   "overturn": false,
+   "why": "save_new reaching far slots and holes is library.17; the inspect.getsource asserts are the only part to drop: rewrite stands"
+  },
+  {
+   "id": "tests/test_library.py::test_a_bank_is_written_as_far_as_its_last_filled_slot",
+   "overturn": false,
+   "why": "body asserts what the reading says (bank_doc writes to the last filled slot, never fewer than eight, keeps holes and copies the list), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_an_eight_slot_show_loads_and_is_not_rewritten",
+   "overturn": false,
+   "why": "body asserts what the reading says (an eight-slot install opens padded and clean, and loads, home, an empty slot and a quit leave every file's bytes and mtime unchanged), which is the outcome library.4, library.16, library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_loading_never_rewrites_a_loadable_file",
+   "overturn": false,
+   "why": "loads every listed patch (not just the bank's) and checks bytes and mtime; the eight-slot test covers only the bank and home roads"
+  },
+  {
+   "id": "tests/test_library.py::test_save_as_lands_on_slot_nine_once_the_f_keys_are_full",
+   "overturn": false,
+   "why": "body asserts what the reading says (with F1-F8 full the desk's save-as lands in slot 9 then 10 under grown names, lit and written into the install), which is the outcome library.17 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_rename_updates_every_show_and_keeps_each_old_file",
+   "overturn": false,
+   "why": "body asserts what the reading says (a rename keeps the document but its name, trashes the old file and each install it rewrites, makes slots and startup follow, skips what it cannot back up with a warning, and changes nothing else), which is the outcome library.15, library.10 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_rename_refuses_a_taken_name",
+   "overturn": false,
+   "why": "body asserts what the reading says (a rename to an empty, taken or same-slug name or of a missing patch is refused with nothing on disk changed, and a case-only rename rewrites in place with the old text trashed), which is the outcome library.15 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_a_rename_that_cannot_keep_the_old_file_changes_nothing",
+   "overturn": false,
+   "why": "body asserts what the reading says (when the trash copy fails a rename is refused and nothing on disk or in the bank changes), which is the outcome library.10 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_renaming_the_loaded_loadable_keeps_its_unsaved_edit",
+   "overturn": false,
+   "why": "body asserts what the reading says (renaming the loaded patch keeps it loaded and dirty under the new name and the next save writes the new file), which is the outcome library.15 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_the_watcher_never_resurrects_or_reloads",
+   "overturn": false,
+   "why": "body asserts what the reading says (after rename, delete, restore and empty the next poll applies nothing, recreates nothing and the current name is right), which is the outcome library.20 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_restore_never_overwrites",
+   "overturn": false,
+   "why": "body asserts what the reading says (restore returns a free stem byte for byte, a taken stem or name under the next free name written inside, keeps the trash copy when the write fails, and refuses what is not in the trash), which is the outcome library.11 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_empty_trash_removes_only_the_trash",
+   "overturn": false,
+   "why": "body asserts what the reading says (empty removes exactly the listed trash files, newest first, and refuses symlinks out and .. paths, leaving everything outside the trash), which is the outcome library.11 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library.py::test_the_trash_lists_only_what_it_kept",
+   "overturn": false,
+   "why": "body asserts what the reading says (files to_trash did not write are not listed, not restorable and not emptied), which is the outcome library.11 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_folders_lists_every_folder_down_empty_ones_too_never_hidden",
+   "overturn": false,
+   "why": "body asserts what the reading says (folders() lists every folder down including empty ones), which is the outcome library.14 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_move_keeps_the_bytes_and_the_bank_and_the_shows_follow",
+   "overturn": false,
+   "why": "body asserts what the reading says (a move keeps the file's bytes, lists it folder-qualified, keeps it loaded and clean, and makes the bank, startup and another install follow, each install trashed first), which is the outcome library.15 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_move_into_a_nested_folder_and_its_refusals",
+   "overturn": false,
+   "why": "body asserts what the reading says (a move into a nested folder follows in the bank, matches the folder case-folded, and is refused for a missing folder, a missing patch or a taken name with nothing moved), which is the outcome library.15 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_make_folder_at_the_top_and_inside_and_its_refusals",
+   "overturn": false,
+   "why": "body asserts what the reading says (make_folder creates top and nested folders and refuses slashes, hidden names, empty names, taken names and a missing parent), which is the outcome library.14 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_folder_rename_keeps_every_leaf_and_the_slots_follow",
+   "overturn": false,
+   "why": "body asserts what the reading says (a folder rename keeps every file's bytes and leaf, the bank, loaded name and install follow, nested renames keep their parent, and a taken name is refused), which is the outcome library.15 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_remove_folder_takes_an_empty_folder_only",
+   "overturn": false,
+   "why": "body asserts what the reading says (remove_folder removes a folder holding only Finder junk and refuses one holding patches or a hidden file of the owner's), which is the outcome library.15 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_folder_named_like_a_loadable_file_is_refused_and_never_listed",
+   "overturn": false,
+   "why": "body asserts what the reading says (a folder named *.json is refused by make_folder, and one made elsewhere is listed as a folder, never as a patch), which is the outcome library.14 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_control_character_in_a_folder_name_is_refused",
+   "overturn": false,
+   "why": "a NUL reaching the OS raises ValueError, not LibraryError, and would escape the panel's handler; the test pins the worded refusal and the folder left as it was"
+  },
+  {
+   "id": "tests/test_library_folders.py::test_a_case_change_renames_and_another_folder_by_that_name_is_refused",
+   "overturn": false,
+   "why": "body asserts what the reading says (a case-only folder rename is allowed and followed, and renaming onto a different folder of that name is refused with nothing replaced), which is the outcome library.15 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_load_lands_every_base_and_replaces_every_route",
+   "overturn": false,
+   "why": "body asserts what the reading says (a load sets every patch param to the file's value or its build value, replaces every route with the file's, keeps the input rows and leaves the dot clean), which is the outcome library.2 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_load_never_touches_a_meta_param",
+   "overturn": false,
+   "why": "body asserts what the reading says (a patch naming tempo, desk.slew, scene and output.dim leaves every shared meta value as it was through patch and install loads, with notes, and an install round-trips desk.slew), which is the outcome library.2 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_meta_ids_in_a_loadable_are_noted_and_ignored",
+   "overturn": false,
+   "why": "body asserts what the reading says (a patch's meta ids, unknown ids, non-performer rows and second performer are each noted and dropped while the rest lands), which is the outcome library.4 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_value_that_will_not_land_leaves_the_state_whole",
+   "overturn": false,
+   "why": "body asserts what the reading says (a value that will not take refuses the load whole: registry, routes and loaded name stay as they were and the error is raised), which is the outcome library.3 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_project_reload_keeps_the_loaded_loadable",
+   "overturn": false,
+   "why": "body asserts what the reading says (an install edited on disk re-applies its tuning at the next poll and keeps the loaded patch, its clean dot and lit slot, as does opening an install with no startup), which is the outcome library.20 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_strip_save_as_moves_the_banks_light",
+   "overturn": false,
+   "why": "the strip save_as road to the lit slot is not covered by test_active_follows (which loads, puts and clears); distinct road"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_step_or_cycle_on_the_bank_skips_empty_slots",
+   "overturn": false,
+   "why": "body asserts what the reading says (a step or cycle on preset.select walks only filled slots, stopping or wrapping, and lands the slot's patch), which is the outcome library.16 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_slot_names_a_loadable_file",
+   "overturn": false,
+   "why": "body asserts what the reading says (an F-key loads its slot's patch, and an empty slot or a dangling name loads nothing, changes nothing and says so), which is the outcome library.16 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_cycle_flips_through_the_filled_slots",
+   "overturn": false,
+   "why": "body asserts what the reading says (Install.cycle (preset.next/prev) skips empty slots, wraps both ways and includes far slots), which is the outcome library.16 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_shift_f_saves_the_live_state_as_the_slots_loadable",
+   "overturn": false,
+   "why": "body asserts what the reading says (shift-F writes the live state over the slot's patch, without meta values, writes the install, and an empty slot gets a new unique name), which is the outcome library.18, library.17 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_full_disk_does_not_stop_the_show",
+   "overturn": false,
+   "why": "save_slot (shift-F) with a failing patch write must record, not raise; the save_new full-disk case in test_save_new_on_a_full_bank is a different road"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_startup_loadable_loads_on_launch",
+   "overturn": false,
+   "why": "body asserts what the reading says (a launch loads the install's startup patch, and a startup with no file says so, loads nothing and the bank still works), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_home_loads_what_the_show_starts_on",
+   "overturn": false,
+   "why": "body asserts what the reading says (home loads the startup patch over unsaved edits as a full clean load, follows a later startup, and a missing startup is said and loads nothing), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_home_with_no_starts_on_says_so_and_loads_nothing",
+   "overturn": false,
+   "why": "body asserts what the reading says (home with no startup is dark, says so and changes nothing, and works once a startup is set), which is the outcome library.19 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_home_is_one_undo_step",
+   "overturn": false,
+   "why": "body asserts what the reading says (home is one undo step whose undo restores the previous look with its unsaved edit, redo goes home again, and a home that loads nothing leaves no step), which is the outcome library.19, library.22 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_module_labels_are_dropped_and_a_missing_id_is_the_build_value",
+   "overturn": false,
+   "why": "body asserts what the reading says (an old file's module labels name nothing and a value it leaves out lands the build value, never the group's default.json, and the save has no modules), which is the outcome library.2 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_round_trips",
+   "overturn": false,
+   "why": "body asserts what the reading says (save writes the newest schema with desk, macros, note and every patch value and no retired id, and the load gives the same signature, clean), which is the outcome library.1, library.5 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_load_replaces_the_desk_and_the_macros",
+   "overturn": false,
+   "why": "body asserts what the reading says (a load replaces the desk's patch layer and the macros with the file's, drops an invariant row with a note, keeps the meta rows, and an empty desk leaves every patch control dark), which is the outcome library.2 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_without_a_desk_gets_the_fresh_loadable_layer",
+   "overturn": false,
+   "why": "body asserts what the reading says (no desk key gives the default patch layer, and an explicit empty desk gives none), which is the outcome library.21 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_with_a_desk_and_macros_round_trips",
+   "overturn": false,
+   "why": "body asserts what the reading says (desk and macro edits dirty the patch, a save writes them, and a load after another patch brings them back clean), which is the outcome library.1 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_edited_on_disk_is_re_applied",
+   "overturn": false,
+   "why": "body asserts what the reading says (an edit on disk to the loaded patch is re-applied at the next poll), which is the outcome library.20 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_load_tells_the_listeners_its_name",
+   "overturn": false,
+   "why": "body asserts what the reading says (every load tells its listeners the name, and a listener that raises is a warning, never a failed load), which is the outcome library.3 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_save_new_never_overwrites",
+   "overturn": false,
+   "why": "body asserts what the reading says (save_new picks a name whose slug is free among files, listed names and the bank, case-folded, never writes over or trashes a file, and starts at PATCH 1 with nothing loaded), which is the outcome library.17 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_save_new_fills_the_next_empty_slot_and_becomes_the_loaded_loadable",
+   "overturn": false,
+   "why": "body asserts what the reading says (the new patch takes the first empty slot, the install is written at once, it becomes the loaded clean patch, and a second save counts on), which is the outcome library.17 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_save_new_on_a_full_bank_saves_to_the_list_and_says_so",
+   "overturn": false,
+   "why": "body asserts what the reading says (on a full bank the patch is saved, listed and loaded with no slot lit and it is said; when the install will not write the slot stays and the reason is said), which is the outcome library.17, library.18 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_new_slot_loads_from_the_loadable_row",
+   "overturn": false,
+   "why": "body asserts what the reading says (the pad over a slot save-as filled loads that patch clean and lights green), which is the outcome library.16 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_put_and_clear_slot_write_the_show_and_delete_no_file",
+   "overturn": false,
+   "why": "body asserts what the reading says (put and clear slot write the install at once, never touch a patch file, move the light with the loaded patch, and refuse a dangling name or bad slot), which is the outcome library.16 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_save_new_lands_past_the_f_keys_and_a_full_bank_says_so",
+   "overturn": false,
+   "why": "body asserts what the reading says (fifteen save-as calls fill slots 10-24 each said by slot with the install written, and the sixteenth saves to the list with the bank full said), which is the outcome library.17 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_active_follows_the_loaded_loadable_from_one_place",
+   "overturn": false,
+   "why": "the lit-slot behaviour assertions protect library.16; the source-inspection tail pins a refactor: rewrite stands"
+  },
+  {
+   "id": "tests/test_loadable.py::test_an_old_loadable_loads_without_its_shape_pads_and_its_file_is_untouched",
+   "overturn": false,
+   "why": "RETIRED_DESK_ROWS is live code and migrated files keep their desk rows until saved; asserts the drop and that no file is rewritten (library.4)"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_next_save_of_an_old_loadable_writes_the_desk_without_the_pads",
+   "overturn": false,
+   "why": "body asserts what the reading says (the next save of such a patch writes its desk without the retired pad rows, the old file trashed byte for byte, other files untouched), which is the outcome library.5, library.10 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_saved_route_onto_a_setting_is_dropped_with_a_note",
+   "overturn": false,
+   "why": "body asserts what the reading says (routes onto ghost.mirror and non-modulatable ghost settings are dropped with notes, the other route lands, and the file is not rewritten), which is the outcome library.4 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_wired_loadable_saves_as_v6",
+   "overturn": false,
+   "why": "save in /13 and refusal of another kind are real; the VERSIONS/WIRED_SCHEMA constant pins are the part to drop: rewrite stands"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_is_fresh_values_and_the_scene_chain",
+   "overturn": false,
+   "why": "body asserts what the reading says (new gives build values for every patch group, no routes, the default desk, unchanged meta, and the visible shape-scene-output chain, dirty and unsaved), which is the outcome library.21 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_undoes_in_one_step",
+   "overturn": false,
+   "why": "body asserts what the reading says (New is one undo step whose undo restores the previous values, name, routes and dirty dot), which is the outcome library.21, library.22 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_empties_the_bins_macros_and_modifiers",
+   "overturn": false,
+   "why": "body asserts what the reading says (New leaves no media bin, macro subscriber or modifier, and its save writes none), which is the outcome library.21 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_saves_and_loads_back_as_the_scene_chain",
+   "overturn": false,
+   "why": "body asserts what the reading says (a saved new patch loads back as the scene chain with its layout, no routes and the default desk), which is the outcome library.21, library.1 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_draws_a_shape",
+   "overturn": false,
+   "why": "body asserts what the reading says (the new patch's frame drawn on two views is not ground alone), which is the outcome library.21 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_resize_values_save_and_load_with_the_loadable",
+   "overturn": false,
+   "why": "body asserts what the reading says (a resize node's values save and load with the graph into a fresh rig without unknown-id notes, are undeclared without the node, and declared with an unwired node), which is the outcome library.1 names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_carries_no_resize_values",
+   "overturn": false,
+   "why": "body asserts what the reading says (New after a patch with a resize node leaves no resize params and its document has no resize values), which is the outcome library.21 names; no sibling proves the same"
+  }
+ ]
+}

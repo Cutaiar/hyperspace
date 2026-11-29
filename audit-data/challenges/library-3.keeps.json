@@ -1,0 +1,393 @@
+{
+ "unit": "library-3",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_playlist.py::test_the_file_round_trips",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26, library.5): saves a playlist through the library and reads it back equal, checking the playlist/1 schema and that entries hold only a name and a dwell"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_save_goes_over_the_file_the_name_resolves_to",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.14): a save of a name held by 'my cart v2.json' writes over that file and makes no second slug file"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_save_by_the_key_keeps_a_conflict_copy_itself",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.14, new.3): saving the Drive conflict copy by its listed key changes the copy and leaves the real cart.json untouched"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_file_of_another_kind_or_a_newer_build_is_refused",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.6): a playlist/2 file is refused with the update words and a preset file in playlists/ is refused naming the kind"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_bad_row_is_left_out_and_said_and_the_rest_plays",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): each out-of-range or malformed row is left out with a note naming it, said once, and the good row still loads off air"
+  },
+  {
+   "id": "tests/test_playlist.py::test_it_cannot_write_what_it_will_not_read",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): Entry refuses an infinite, zero or over-30 s dwell/fade and an empty name, so a save cannot write a row the read would drop"
+  },
+  {
+   "id": "tests/test_playlist.py::test_play_lands_the_entry_on_the_deck_off_air_and_fades",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26, library.30): play loads the first entry on deck 2 (off air), never deck 1, and fades only on the next tick after the warm"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_next_look_loads_lead_seconds_before_its_fade_and_the_dwell_runs_fade_to_fade",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): the next entry loads exactly LEAD_S before its fade, waits, then fades and sets the following fade a dwell later"
+  },
+  {
+   "id": "tests/test_playlist.py::test_it_wraps_and_runs_on_through_many_advances",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): 400 s of ticks play a,b,a,b... about forty advances onto both decks: an unattended cart keeps going"
+  },
+  {
+   "id": "tests/test_playlist.py::test_fade_seconds_come_from_the_entry_and_zero_is_a_cut",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): the crossfade asked for carries each entry's fade_s, 8.0 then 0.0"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_missing_patch_is_skipped_and_said_and_the_next_plays",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): a missing entry is warned as skipped and the next entry loads off air and becomes the one played"
+  },
+  {
+   "id": "tests/test_playlist.py::test_every_entry_missing_stays_on_says_once_and_plays_when_they_are_back",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): with every entry gone it stays on, fades nothing, says so once, retries a dwell later and plays when the files return"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_empty_list_stays_on_and_plays_when_it_has_something",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): an empty file keeps it on with a warning and the entry added later is loaded"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_advance_waits_for_a_fade_or_a_fader_between_its_ends",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.30, library.26): while the meta controller is mixing nothing loads or fades, the wait is said once, and the load happens once mixing stops"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_hand_across_to_the_look_armed_has_played_it_and_it_moves_on",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.2): a hand taking the armed look on air counts as played: no fade into itself, the dwell runs from the hand, and the next entry loads"
+  },
+  {
+   "id": "tests/test_playlist.py::test_step_goes_on_or_back_now",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.2): step(1) loads b and step(-1) loads a again, each at the next tick"
+  },
+  {
+   "id": "tests/test_playlist.py::test_two_quick_steps_back_go_back_two",
+   "overturn": false,
+   "why": "steps adding up (and wrapping) is a named new.2 outcome the single-step test cannot show"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_step_when_a_look_is_armed_fades_to_it_and_a_second_goes_past",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.2): a step with c armed fades to c with no extra load and moves the place to c"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_step_while_stopped_moves_where_play_goes_on_from",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.2): steps while stopped load and fade nothing, and play then starts from the stepped entry"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_edit_to_the_file_lands_at_the_next_load",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): a changed file's new second entry z is what loads at the next advance"
+  },
+  {
+   "id": "tests/test_playlist.py::test_it_reads_again_by_the_name_it_was_chosen_by_not_the_name_inside",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26, library.14): a conflict copy whose inner name is 'cart' is re-read only by its own key"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_file_that_has_gone_keeps_the_last_list_and_says_so",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): with the file unreadable, the next entry from the last read still loads and the warning says so"
+  },
+  {
+   "id": "tests/test_playlist.py::test_stop_stops_and_play_goes_on",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.2): after stop no load or fade happens and left() is None; play resumes with the next entry"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_warm_draw_is_waited_for_and_a_look_that_will_not_draw_is_skipped",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): no fade starts while the warm is pending, a warm error skips the look with a warning, and the next entry loads and fades"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_missing_patch_on_the_real_decks_is_the_librarys_own_refusal_and_is_skipped",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): on the real decks the library's refusal for a missing patch is skipped and the next patch lands on the off-air deck while on air stays"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_advance_is_one_mix_pass",
+   "overturn": false,
+   "why": "rewrite upheld: the import set is library.29's rule and test_layer_boundary does not check playlist's imports; the banned-names list pins spellings"
+  },
+  {
+   "id": "tests/test_playlist.py::test_on_the_real_decks_an_advance_loads_off_air_and_the_fader_takes_it_on_air",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26, library.30): real decks: the entry loads off air without touching the room's patch values, the fader takes it on air, the next loads off air, and a 0 s fade cuts"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_dirty_deck_off_air_is_written_over",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): a dirty off-air deck is loaded over by the advance and ends clean, so an unattended cart never stalls"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_patch_file_with_a_row_on_it_loses_the_row_and_says_so",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.4): a loadable patch with a route and a desk row onto playlist params loads with both dropped and noted, and the table holds neither"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_latch_on_an_install_load_and_fade_refuse_undo_until_a_change",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.4): after playlist loads and fades, undo leaves the panel deck's values unchanged and says nothing to undo"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_change_opens_the_stack_and_undo_can_then_reach_a_load_the_playlist_made",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.4): after a person's change, two undos take the deck back past the playlist's WAKE load"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_long_run_keeps_the_undo_stacks_bounded",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.4): a long run of advances leaves it playing with every undo stack at or under LIMIT, so a cart does not grow memory"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_chip_opens_the_popup_and_it_works",
+   "overturn": false,
+   "why": "rewrite upheld: the only end-to-end proof that the popup edits the file (new.3), but its width/geometry/label asserts are layout"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_new_list_named_like_one_there_empties_nothing",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.3): a new list whose slug is cart's is refused with a warning and cart's entries survive; a free name makes and selects an empty list"
+  },
+  {
+   "id": "tests/test_playlist.py::test_removing_an_entry_before_the_place_keeps_the_place",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.3): removing the row before b leaves b on air and c next"
+  },
+  {
+   "id": "tests/test_playlist.py::test_removing_an_entry_keeps_what_is_armed_and_says_the_right_one",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.3): removing a row before the armed c keeps c's fade and dwell and the status names c, 2 of 3"
+  },
+  {
+   "id": "tests/test_playlist.py::test_removing_what_is_on_air_or_armed_lets_it_go",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.3): removing the on-air or armed entry clears it and points next at c"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_save_from_the_other_mac_keeps_the_place_too",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): a re-read file with a row inserted keeps a as the place and loads b next"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_edit_is_over_the_file_as_it_is_now",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.3): removing a after the other Mac added a row writes [theirs, b], keeping their row"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_row_gone_from_the_file_is_said_and_nothing_changes",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.3): removing a row already gone from the file returns False, warns, and leaves the file as it is"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_refused_save_leaves_memory_as_the_disk_has_it",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.3): when save_playlist raises, the in-memory list is unchanged and the reason is warned"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_typed_dwell_is_brought_into_range_and_the_line_can_say_it",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.26): inf, 1e39, 0 and nan typed as a dwell are clamped into range in the file and the status line draws without raising"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_edit_in_the_section_stays_in_the_file_it_was_chosen_from",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.3, library.14): adding to a conflict copy writes only that copy and leaves cart.json as it was"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_params_walk_too",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.2): firing playlist.prev twice on the real registry moves next two back and the advance loads ACID off air"
+  },
+  {
+   "id": "tests/test_playlist.py::test_cmd_z_over_the_section_takes_back_nothing_and_says_so",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.4): a cmd-Z over the playlist section leaves the master gain and the deck's bright as they were, moves no focus, and says nothing here"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_scene_target_lets_go_of_all_it_made",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.5): every GL object a SceneTarget makes over three resizes is released exactly once at release"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_dwell_typed_and_then_the_popup_dismissed_is_kept",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.3): a dwell typed in the popup and then dismissed by an outside click is written to the file and to the playing list"
+  },
+  {
+   "id": "tests/test_retaper.py::test_a_file_written_without_the_marker_says_which_depths_it_rescaled",
+   "overturn": false,
+   "why": "body resaves a hand-written unmarked patch and asserts the rescale stands and one note names each route; the marked resave says nothing: library.4's say-not-fail on a live road"
+  },
+  {
+   "id": "tests/test_save_live.py::test_it_is_the_learnable_action_a_pad_presses",
+   "overturn": false,
+   "why": "rewrite upheld: the pad's save_new action is library.17, but current != before is weak and the label pins wording"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_slash_typed_in_the_name_is_part_of_the_name_not_a_folder",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.14): a typed 'AC/DC' saves as 'AC - DC' in the loaded patch's folder, not into a new AC folder"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_named_save_refuses_a_file_on_disk_the_list_does_not_see",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.17): a named save onto a file the list misses (case-folded disk) is refused and the file kept, while a free name saves"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_wire_to_an_undeclared_scene_is_refused_in_words",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.1, library.4): a wire to scene.2 with no scene.2 entry reads with a note saying to add the entry"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_scenes_instance_is_a_whole_number_from_1",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.1, library.3): a scene entry with instance 0, -1, True or '2' makes read_graph raise GraphError, so the load is refused"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_declare_scenes_comes_and_goes_and_keeps_the_first",
+   "overturn": false,
+   "why": "rewrite upheld: the first eye keeping its ids is what keeps saved looks drawing (new.1); the helper identity asserts are detail"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_two_outputs_show_one_tesseract_from_two_angles_posed_once",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.1): two scenes into two outputs draw different pictures, posed once, the first equal to a lone scene and the second equal to a lone scene.2 at the same yaw"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_each_scene_has_its_own_target",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.1, new.5): each scene has its own pass and texture, and a graph without scene.2 drops its pass"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_the_picker_adds_the_next_scene_seeing_what_the_first_sees",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.1): adding a scene in GRAPH makes scene.2 with the first's geometry wires in order and its eye params at the origin; dropping it removes its eye params"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_scenes_eye_params_are_listed_on_its_node",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.1): scene.2's node lists exactly its eye.2.* params and the first scene's node lists none of them"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_patchs_scene_spawns_as_the_next_one_its_eye_renamed",
+   "overturn": true,
+   "reason": "duplicate",
+   "covered_by": "tests/test_scenes_numbered.py::test_a_numbered_scene_saved_alone_stays_numbered_and_spawns_numbered",
+   "why": "the sibling spawns the same scene.2 into a host holding scene and scene.2 and asserts the rename to scene.3 and the eye value renamed to eye.3.yaw; the node-entry and ONE_PER_FRAME asserts add only derived detail"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_patchs_first_scene_lands_beside_the_hosts",
+   "overturn": false,
+   "why": "the only check that an unnumbered first scene spawned into a host holding scene renames to scene.2; the numbered-scene test spawns a first scene only into an empty host"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_keyed_scenes_cover_masks_its_own_pass",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.1): with either scene keyed, each cover belongs to its own scene, no key pass is made, and both outputs draw"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_numbered_scene_saved_alone_stays_numbered_and_spawns_numbered",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.24): lifting scene.2 keeps its number and eye value; spawning keeps or renumbers it by the host's scenes"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_graph_draws_every_scenes_pins_and_their_cables",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.1): GRAPH shows scene.2's cover and depth pins on its own node and draws the cover cable as a mask"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_dry_run_writes_nothing_and_says_what_it_would_do",
+   "overturn": false,
+   "why": "the tool's own main decides dry run vs apply; a dry run that wrote would rewrite the shared library (new.6)"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_apply_backs_up_then_writes_the_look_and_the_wires",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.6): --apply makes a byte-equal backup, writes the look and standard wires into three patches, leaves the two others, and a second run writes nothing and makes no backup"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_apply_refuses_while_the_app_is_open",
+   "overturn": false,
+   "why": "the refusal is wired in this tool's main, not inherited; new.6"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_change_that_lands_something_else_is_not_written",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (new.6): a look change that also moves view.bright is not written and is named as landing something else"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_save_lands_in_the_library_and_last_show_in_the_machine_home",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.12, library.19): a patch and install save land in the library with only last_install in the machine home; with the folder gone a relaunch warns, lists nothing, refuses a save and creates nothing"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_every_write_into_a_missing_library_is_refused",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.12): save, module save, delete, rename, empty trash, install save and write, and a raw write each raise naming the missing library, and nothing is made in the library or the home"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_bank_save_into_a_missing_library_is_said_not_raised",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.12, library.18): a slot save with the library gone reports on the footer instead of raising and creates nothing"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_write_is_atomic_and_leaves_no_temp_file",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.9): two writes leave only a.json with the last text; a failed replace raises naming the file, keeps the old text and leaves no temp"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_the_temp_file_is_never_a_loadable",
+   "overturn": false,
+   "why": "distinct from the atomic test: it checks the temp is dot-named .tmp and no *.json is visible mid-write, which keeps Drive and the list from seeing it (library.9)"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_cloud_conflict_copy_is_listed_beside_its_file",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.14, library.15): a Drive conflict copy lists as its own name beside the original, loads, renames and deletes on its own, leaving one HI FREK"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_no_library_path_is_no_library_and_the_home_gets_nothing",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.12): with no [library] path nothing lists, patch and install saves are refused naming config.toml, and the home gets no folder"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_home_that_still_holds_a_library_says_so",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.12): strays names loadable/ and installs/ in the home, never machine folders, and says nothing when home and library are one"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_ensure_home_makes_the_home_and_no_library_in_it",
+   "overturn": false,
+   "why": "ensure_home runs at every launch (config.load, Library()); a change that made library folders in the home would make strays warn on every Mac; no other test asserts the fresh home is empty"
+  },
+  {
+   "id": "tests/test_sinks.py::test_hands_out_becomes_the_hands_daw_entry_with_a_note_when_written",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road (library.28): [hands] out becomes one hands-daw midi-out entry with one note, none when out is empty or hands off, and an explicit [[devices]] list is kept as written"
+  }
+ ]
+}

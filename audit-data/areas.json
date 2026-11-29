@@ -1,0 +1,1213 @@
+{
+ "areas": [
+  {
+   "area": "library",
+   "units": [
+    "library-1",
+    "library-2",
+    "library-3"
+   ],
+   "functions": 624,
+   "cases": 787
+  },
+  {
+   "area": "panel",
+   "units": [
+    "panel-1",
+    "panel-2",
+    "panel-3",
+    "panel-4",
+    "panel-5",
+    "panel-6",
+    "panel-7",
+    "panel-8",
+    "panel-9"
+   ],
+   "functions": 989,
+   "cases": 1342
+  },
+  {
+   "area": "registry",
+   "units": [
+    "registry-1",
+    "registry-2"
+   ],
+   "functions": 134,
+   "cases": 191
+  },
+  {
+   "area": "routing",
+   "units": [
+    "routing-1",
+    "routing-2",
+    "routing-3",
+    "routing-4"
+   ],
+   "functions": 412,
+   "cases": 498
+  },
+  {
+   "area": "learn",
+   "units": [
+    "learn-1"
+   ],
+   "functions": 90,
+   "cases": 118
+  },
+  {
+   "area": "devices",
+   "units": [
+    "devices-1",
+    "devices-2",
+    "devices-3",
+    "devices-4",
+    "devices-5",
+    "devices-6",
+    "devices-7",
+    "devices-8",
+    "devices-9"
+   ],
+   "functions": 1052,
+   "cases": 1278
+  },
+  {
+   "area": "audio",
+   "units": [
+    "audio-1"
+   ],
+   "functions": 96,
+   "cases": 109
+  },
+  {
+   "area": "modulators",
+   "units": [
+    "modulators-1",
+    "modulators-2"
+   ],
+   "functions": 136,
+   "cases": 169
+  },
+  {
+   "area": "world",
+   "units": [
+    "world-1"
+   ],
+   "functions": 77,
+   "cases": 87
+  },
+  {
+   "area": "graph",
+   "units": [
+    "graph-1",
+    "graph-2",
+    "graph-3",
+    "graph-4",
+    "graph-5",
+    "graph-6",
+    "graph-7"
+   ],
+   "functions": 768,
+   "cases": 1368
+  },
+  {
+   "area": "media",
+   "units": [
+    "media-1",
+    "media-2",
+    "media-3"
+   ],
+   "functions": 318,
+   "cases": 332
+  },
+  {
+   "area": "undo",
+   "units": [
+    "undo-1",
+    "undo-2"
+   ],
+   "functions": 157,
+   "cases": 165
+  },
+  {
+   "area": "render",
+   "units": [
+    "render-1",
+    "render-2",
+    "render-3",
+    "render-4",
+    "render-5",
+    "render-6",
+    "render-7",
+    "render-8",
+    "render-9"
+   ],
+   "functions": 981,
+   "cases": 2620
+  },
+  {
+   "area": "host",
+   "units": [
+    "host-1",
+    "host-2",
+    "host-3",
+    "host-4"
+   ],
+   "functions": 383,
+   "cases": 477
+  },
+  {
+   "area": "contracts",
+   "units": [
+    "contracts-1",
+    "contracts-2"
+   ],
+   "functions": 238,
+   "cases": 505
+  }
+ ],
+ "units": [
+  {
+   "unit": "library-1",
+   "area": "library",
+   "files": [
+    "tests/test_awake.py",
+    "tests/test_backdrops_numbered.py",
+    "tests/test_base_chase.py",
+    "tests/test_black_is_clear.py",
+    "tests/test_camera.py",
+    "tests/test_cloud_migration.py",
+    "tests/test_config.py",
+    "tests/test_copy_patches.py",
+    "tests/test_desk.py",
+    "tests/test_desk_coverage.py",
+    "tests/test_desk_faders.py",
+    "tests/test_desk_templates.py",
+    "tests/test_desk_trust.py",
+    "tests/test_dial.py",
+    "tests/test_distort_presets.py",
+    "tests/test_effect_slots.py",
+    "tests/test_faces_map.py",
+    "tests/test_format_lane.py",
+    "tests/test_golden_frames.py",
+    "tests/test_hue_turn.py",
+    "tests/test_kinetic_presets.py",
+    "tests/test_layer_boundary.py",
+    "tests/test_library.py",
+    "tests/test_library_folders.py",
+    "tests/test_loadable.py"
+   ],
+   "functions": 245,
+   "cases": 290,
+   "seconds": 58.6
+  },
+  {
+   "unit": "library-2",
+   "area": "library",
+   "files": [
+    "tests/test_loadable_folders.py",
+    "tests/test_macro_candidates.py",
+    "tests/test_meta_controller.py",
+    "tests/test_meta_line.py",
+    "tests/test_meta_rule.py",
+    "tests/test_migrate_library.py",
+    "tests/test_move_library.py",
+    "tests/test_node_mode_pad.py",
+    "tests/test_on_off_air.py",
+    "tests/test_one_camera.py",
+    "tests/test_one_mirror.py",
+    "tests/test_palette.py",
+    "tests/test_patches.py",
+    "tests/test_patches_frame_kinds.py",
+    "tests/test_patches_one_format.py",
+    "tests/test_person_words_saved.py",
+    "tests/test_plan31_32_merge.py",
+    "tests/test_plan31_review.py",
+    "tests/test_plan31_wiring.py",
+    "tests/test_plan36_edges.py",
+    "tests/test_plan36_lookback_dream.py",
+    "tests/test_plan36_seven.py",
+    "tests/test_plan39_graph.py"
+   ],
+   "functions": 260,
+   "cases": 358,
+   "seconds": 71.2
+  },
+  {
+   "unit": "library-3",
+   "area": "library",
+   "files": [
+    "tests/test_playlist.py",
+    "tests/test_retaper.py",
+    "tests/test_save_live.py",
+    "tests/test_scenes_numbered.py",
+    "tests/test_set_hands_look.py",
+    "tests/test_shared_library.py",
+    "tests/test_sinks.py",
+    "tests/test_stroke_space.py"
+   ],
+   "functions": 119,
+   "cases": 139,
+   "seconds": 32.7
+  },
+  {
+   "unit": "panel-1",
+   "area": "panel",
+   "files": [
+    "tests/test_aux_ports.py",
+    "tests/test_backdrops_numbered.py",
+    "tests/test_black_is_clear.py",
+    "tests/test_cloud_migration.py",
+    "tests/test_control.py",
+    "tests/test_control_widgets.py",
+    "tests/test_delay_stack.py",
+    "tests/test_desk.py",
+    "tests/test_desk_coverage.py",
+    "tests/test_desk_findings.py",
+    "tests/test_device_wants.py",
+    "tests/test_dial.py",
+    "tests/test_effect_picker.py",
+    "tests/test_effect_slots.py",
+    "tests/test_golden_frames.py",
+    "tests/test_gpu_cost.py"
+   ],
+   "functions": 95,
+   "cases": 134,
+   "seconds": 16.5
+  },
+  {
+   "unit": "panel-2",
+   "area": "panel",
+   "files": [
+    "tests/test_graphview.py",
+    "tests/test_graphview_devices.py",
+    "tests/test_hand_names.py",
+    "tests/test_joycon_v0.py",
+    "tests/test_knob_fields.py",
+    "tests/test_layer_boundary.py",
+    "tests/test_mask_thumbnails.py",
+    "tests/test_meta_controller.py",
+    "tests/test_meta_rule.py",
+    "tests/test_midi14.py",
+    "tests/test_ndi_loop.py"
+   ],
+   "functions": 88,
+   "cases": 99,
+   "seconds": 18.3
+  },
+  {
+   "unit": "panel-3",
+   "area": "panel",
+   "files": [
+    "tests/test_node_desk.py",
+    "tests/test_node_mode_graph.py"
+   ],
+   "functions": 100,
+   "cases": 114,
+   "seconds": 34.6
+  },
+  {
+   "unit": "panel-4",
+   "area": "panel",
+   "files": [
+    "tests/test_node_mode_pad.py",
+    "tests/test_nodemode.py",
+    "tests/test_on_off_air.py",
+    "tests/test_one_camera.py",
+    "tests/test_pair_consent.py",
+    "tests/test_paired_axes.py",
+    "tests/test_palette.py",
+    "tests/test_person_words.py",
+    "tests/test_person_words_saved.py",
+    "tests/test_plan31_review.py"
+   ],
+   "functions": 126,
+   "cases": 190,
+   "seconds": 21.5
+  },
+  {
+   "unit": "panel-5",
+   "area": "panel",
+   "files": [
+    "tests/test_plan36_bus.py",
+    "tests/test_plan36_edges.py",
+    "tests/test_plan39_graph.py",
+    "tests/test_save_live.py",
+    "tests/test_seq_page.py",
+    "tests/test_shape_wire.py",
+    "tests/test_shared_library.py",
+    "tests/test_sinks.py",
+    "tests/test_thumb_card.py",
+    "tests/test_thumbnails.py",
+    "tests/test_ui_bands.py",
+    "tests/test_ui_browse.py",
+    "tests/test_ui_camera.py",
+    "tests/test_ui_desk.py",
+    "tests/test_ui_driver.py"
+   ],
+   "functions": 124,
+   "cases": 129,
+   "seconds": 20.8
+  },
+  {
+   "unit": "panel-6",
+   "area": "panel",
+   "files": [
+    "tests/test_ui_feel.py",
+    "tests/test_ui_fine.py",
+    "tests/test_ui_kept.py",
+    "tests/test_ui_kinect.py",
+    "tests/test_ui_lfo.py",
+    "tests/test_ui_loadable.py",
+    "tests/test_ui_media.py",
+    "tests/test_ui_on_change.py"
+   ],
+   "functions": 123,
+   "cases": 133,
+   "seconds": 15.6
+  },
+  {
+   "unit": "panel-7",
+   "area": "panel",
+   "files": [
+    "tests/test_ui_output.py",
+    "tests/test_ui_pad.py",
+    "tests/test_ui_pane.py",
+    "tests/test_ui_patterns.py"
+   ],
+   "functions": 125,
+   "cases": 232,
+   "seconds": 35.3
+  },
+  {
+   "unit": "panel-8",
+   "area": "panel",
+   "files": [
+    "tests/test_ui_players.py",
+    "tests/test_ui_routing.py",
+    "tests/test_ui_seq.py"
+   ],
+   "functions": 121,
+   "cases": 214,
+   "seconds": 28.5
+  },
+  {
+   "unit": "panel-9",
+   "area": "panel",
+   "files": [
+    "tests/test_ui_shell.py",
+    "tests/test_unwired_thumbs.py",
+    "tests/test_video_sound_path.py",
+    "tests/test_wire_take_over.py"
+   ],
+   "functions": 87,
+   "cases": 97,
+   "seconds": 21.4
+  },
+  {
+   "unit": "registry-1",
+   "area": "registry",
+   "files": [
+    "tests/test_backdrops_numbered.py",
+    "tests/test_base_chase.py",
+    "tests/test_black_is_clear.py",
+    "tests/test_camera.py",
+    "tests/test_cloud_node.py",
+    "tests/test_cloud_test_patch.py",
+    "tests/test_dial.py",
+    "tests/test_hue_turn.py",
+    "tests/test_joycon_v0.py",
+    "tests/test_layer_boundary.py",
+    "tests/test_matte_peak.py",
+    "tests/test_meta_line.py",
+    "tests/test_meta_rule.py",
+    "tests/test_modulation.py",
+    "tests/test_on_off_air.py",
+    "tests/test_one_mirror.py",
+    "tests/test_paired_axes.py",
+    "tests/test_palette.py",
+    "tests/test_params.py",
+    "tests/test_plan39_graph.py",
+    "tests/test_retaper.py",
+    "tests/test_step_continuity.py",
+    "tests/test_stroke_space.py",
+    "tests/test_video_sound_path.py"
+   ],
+   "functions": 112,
+   "cases": 142,
+   "seconds": 10.4
+  },
+  {
+   "unit": "registry-2",
+   "area": "registry",
+   "files": [
+    "tests/test_writes.py"
+   ],
+   "functions": 22,
+   "cases": 49,
+   "seconds": 0.3
+  },
+  {
+   "unit": "routing-1",
+   "area": "routing",
+   "files": [
+    "tests/test_base_chase.py",
+    "tests/test_calm_lanes.py",
+    "tests/test_desk.py",
+    "tests/test_desk_coverage.py",
+    "tests/test_desk_faders.py",
+    "tests/test_desk_findings.py",
+    "tests/test_desk_trust.py",
+    "tests/test_device_inputs.py",
+    "tests/test_device_wants.py",
+    "tests/test_dial.py",
+    "tests/test_format_lane.py",
+    "tests/test_joycon_v0.py",
+    "tests/test_layer_boundary.py",
+    "tests/test_macros.py",
+    "tests/test_meta_controller.py",
+    "tests/test_meta_line.py",
+    "tests/test_meta_rule.py",
+    "tests/test_midi14.py",
+    "tests/test_modgraph.py",
+    "tests/test_modifiers.py"
+   ],
+   "functions": 114,
+   "cases": 153,
+   "seconds": 6.3
+  },
+  {
+   "unit": "routing-2",
+   "area": "routing",
+   "files": [
+    "tests/test_motion.py",
+    "tests/test_node_mode_graph.py",
+    "tests/test_node_mode_pad.py",
+    "tests/test_on_off_air.py",
+    "tests/test_pad_learn.py",
+    "tests/test_pair_consent.py",
+    "tests/test_paired_axes.py",
+    "tests/test_person_words.py",
+    "tests/test_plan31_wiring.py"
+   ],
+   "functions": 96,
+   "cases": 116,
+   "seconds": 4.3
+  },
+  {
+   "unit": "routing-3",
+   "area": "routing",
+   "files": [
+    "tests/test_players.py",
+    "tests/test_retaper.py"
+   ],
+   "functions": 106,
+   "cases": 111,
+   "seconds": 26.5
+  },
+  {
+   "unit": "routing-4",
+   "area": "routing",
+   "files": [
+    "tests/test_routing.py",
+    "tests/test_routing_boundary.py",
+    "tests/test_routing_sources.py",
+    "tests/test_sinks.py"
+   ],
+   "functions": 96,
+   "cases": 118,
+   "seconds": 24.3
+  },
+  {
+   "unit": "learn-1",
+   "area": "learn",
+   "files": [
+    "tests/test_base_chase.py",
+    "tests/test_desk_coverage.py",
+    "tests/test_desk_trust.py",
+    "tests/test_hand_names.py",
+    "tests/test_layer_boundary.py",
+    "tests/test_learn.py",
+    "tests/test_meta_rule.py",
+    "tests/test_midi14.py",
+    "tests/test_one_camera.py",
+    "tests/test_pad_learn.py",
+    "tests/test_pair_consent.py",
+    "tests/test_paired_axes.py",
+    "tests/test_person_words.py",
+    "tests/test_plan36_lookback_dream.py",
+    "tests/test_sinks.py"
+   ],
+   "functions": 90,
+   "cases": 118,
+   "seconds": 20.4
+  },
+  {
+   "unit": "devices-1",
+   "area": "devices",
+   "files": [
+    "tests/test_base_chase.py",
+    "tests/test_bridge.py",
+    "tests/test_camera.py",
+    "tests/test_cloud_migration.py",
+    "tests/test_cloud_node.py",
+    "tests/test_clouds.py",
+    "tests/test_desk.py",
+    "tests/test_desk_faders.py",
+    "tests/test_desk_findings.py",
+    "tests/test_desk_trust.py",
+    "tests/test_device_inputs.py",
+    "tests/test_device_wants.py"
+   ],
+   "functions": 103,
+   "cases": 126,
+   "seconds": 13.2
+  },
+  {
+   "unit": "devices-2",
+   "area": "devices",
+   "files": [
+    "tests/test_devicelist.py",
+    "tests/test_devices.py",
+    "tests/test_dial.py",
+    "tests/test_gamepad.py"
+   ],
+   "functions": 129,
+   "cases": 187,
+   "seconds": 5.7
+  },
+  {
+   "unit": "devices-3",
+   "area": "devices",
+   "files": [
+    "tests/test_hand_names.py",
+    "tests/test_hands.py",
+    "tests/test_hands_boundary.py",
+    "tests/test_hands_dance.py",
+    "tests/test_hands_grab.py"
+   ],
+   "functions": 126,
+   "cases": 135,
+   "seconds": 4.3
+  },
+  {
+   "unit": "devices-4",
+   "area": "devices",
+   "files": [
+    "tests/test_hands_leap.py",
+    "tests/test_hands_node.py",
+    "tests/test_hands_orbit.py"
+   ],
+   "functions": 90,
+   "cases": 99,
+   "seconds": 14.0
+  },
+  {
+   "unit": "devices-5",
+   "area": "devices",
+   "files": [
+    "tests/test_hands_room.py",
+    "tests/test_hands_tape.py",
+    "tests/test_hotplug.py"
+   ],
+   "functions": 109,
+   "cases": 145,
+   "seconds": 6.5
+  },
+  {
+   "unit": "devices-6",
+   "area": "devices",
+   "files": [
+    "tests/test_idle_lights.py",
+    "tests/test_joycon_v0.py",
+    "tests/test_kinect.py",
+    "tests/test_kinect_control.py",
+    "tests/test_kinect_preset.py",
+    "tests/test_layer_boundary.py",
+    "tests/test_meta_controller.py",
+    "tests/test_meta_rule.py"
+   ],
+   "functions": 127,
+   "cases": 169,
+   "seconds": 18.0
+  },
+  {
+   "unit": "devices-7",
+   "area": "devices",
+   "files": [
+    "tests/test_midi.py",
+    "tests/test_midi14.py",
+    "tests/test_midiports.py",
+    "tests/test_node_mode_pad.py",
+    "tests/test_on_off_air.py"
+   ],
+   "functions": 116,
+   "cases": 129,
+   "seconds": 17.3
+  },
+  {
+   "unit": "devices-8",
+   "area": "devices",
+   "files": [
+    "tests/test_osc.py",
+    "tests/test_pad_learn.py",
+    "tests/test_pads_examples.py",
+    "tests/test_pads_gesture.py",
+    "tests/test_pads_hid.py",
+    "tests/test_pads_joycon_real.py",
+    "tests/test_pads_nintendo.py",
+    "tests/test_pads_real.py",
+    "tests/test_pads_sony.py",
+    "tests/test_paired_axes.py"
+   ],
+   "functions": 127,
+   "cases": 155,
+   "seconds": 18.9
+  },
+  {
+   "unit": "devices-9",
+   "area": "devices",
+   "files": [
+    "tests/test_poi.py",
+    "tests/test_poi_guide.py",
+    "tests/test_poi_real.py",
+    "tests/test_sinks.py",
+    "tests/test_totem.py"
+   ],
+   "functions": 125,
+   "cases": 133,
+   "seconds": 9.2
+  },
+  {
+   "unit": "audio-1",
+   "area": "audio",
+   "files": [
+    "tests/test_analyzer.py",
+    "tests/test_analyzer_words.py",
+    "tests/test_audio.py",
+    "tests/test_audio_boundary.py",
+    "tests/test_audio_mix.py",
+    "tests/test_core.py",
+    "tests/test_meta_rule.py",
+    "tests/test_one_mirror.py",
+    "tests/test_video_sound_path.py"
+   ],
+   "functions": 96,
+   "cases": 109,
+   "seconds": 13.3
+  },
+  {
+   "unit": "modulators-1",
+   "area": "modulators",
+   "files": [
+    "tests/test_envelope.py",
+    "tests/test_envelope_boundary.py",
+    "tests/test_lfo.py",
+    "tests/test_lfo_boundary.py",
+    "tests/test_modbank.py",
+    "tests/test_person_words.py",
+    "tests/test_plan31_review.py",
+    "tests/test_plan31_wiring.py",
+    "tests/test_sequencer.py"
+   ],
+   "functions": 123,
+   "cases": 154,
+   "seconds": 1.8
+  },
+  {
+   "unit": "modulators-2",
+   "area": "modulators",
+   "files": [
+    "tests/test_tempo.py"
+   ],
+   "functions": 13,
+   "cases": 15,
+   "seconds": 0.1
+  },
+  {
+   "unit": "world-1",
+   "area": "world",
+   "files": [
+    "tests/test_grip.py",
+    "tests/test_world.py"
+   ],
+   "functions": 77,
+   "cases": 87,
+   "seconds": 5.4
+  },
+  {
+   "unit": "graph-1",
+   "area": "graph",
+   "files": [
+    "tests/test_backdrops_numbered.py",
+    "tests/test_black_is_clear.py",
+    "tests/test_blocks_patch.py",
+    "tests/test_cloud_migration.py",
+    "tests/test_cloud_node.py",
+    "tests/test_delay_stack.py",
+    "tests/test_effect_slots.py",
+    "tests/test_golden_frames.py",
+    "tests/test_graph.py",
+    "tests/test_graph_areas.py",
+    "tests/test_graph_copy_paste.py",
+    "tests/test_graph_cut.py"
+   ],
+   "functions": 123,
+   "cases": 313,
+   "seconds": 139.2
+  },
+  {
+   "unit": "graph-2",
+   "area": "graph",
+   "files": [
+    "tests/test_graph_delay.py",
+    "tests/test_graph_edit.py",
+    "tests/test_graph_effects.py"
+   ],
+   "functions": 124,
+   "cases": 128,
+   "seconds": 24.3
+  },
+  {
+   "unit": "graph-3",
+   "area": "graph",
+   "files": [
+    "tests/test_graph_faces.py",
+    "tests/test_graph_far.py",
+    "tests/test_graph_feedback.py",
+    "tests/test_graph_fit.py",
+    "tests/test_graph_fixes_h2.py",
+    "tests/test_graph_frame.py",
+    "tests/test_graph_free.py"
+   ],
+   "functions": 98,
+   "cases": 255,
+   "seconds": 34.1
+  },
+  {
+   "unit": "graph-4",
+   "area": "graph",
+   "files": [
+    "tests/test_graph_groups.py",
+    "tests/test_graph_handmask.py",
+    "tests/test_graph_head.py",
+    "tests/test_graph_hot.py",
+    "tests/test_graph_hover.py",
+    "tests/test_graph_json.py"
+   ],
+   "functions": 116,
+   "cases": 166,
+   "seconds": 35.9
+  },
+  {
+   "unit": "graph-5",
+   "area": "graph",
+   "files": [
+    "tests/test_graph_legible.py",
+    "tests/test_graph_masks.py",
+    "tests/test_graph_migrate.py",
+    "tests/test_graph_patch_only.py",
+    "tests/test_graph_placement.py"
+   ],
+   "functions": 119,
+   "cases": 302,
+   "seconds": 45.4
+  },
+  {
+   "unit": "graph-6",
+   "area": "graph",
+   "files": [
+    "tests/test_graph_resize.py",
+    "tests/test_graph_segment.py",
+    "tests/test_graph_seq.py",
+    "tests/test_graph_starters.py",
+    "tests/test_graph_switch.py",
+    "tests/test_graph_wired.py"
+   ],
+   "functions": 121,
+   "cases": 125,
+   "seconds": 10.4
+  },
+  {
+   "unit": "graph-7",
+   "area": "graph",
+   "files": [
+    "tests/test_graph_wires.py",
+    "tests/test_hue_turn.py",
+    "tests/test_knob_fields.py",
+    "tests/test_mask_thumbnails.py",
+    "tests/test_meta_line.py",
+    "tests/test_one_camera.py",
+    "tests/test_person_words.py",
+    "tests/test_person_words_saved.py",
+    "tests/test_plan36_bus.py",
+    "tests/test_plan36_edges.py",
+    "tests/test_plan36_lookback_dream.py",
+    "tests/test_plan36_seven.py",
+    "tests/test_plan39_graph.py",
+    "tests/test_set_hands_look.py",
+    "tests/test_thumbnails.py",
+    "tests/test_wave_patch.py"
+   ],
+   "functions": 67,
+   "cases": 79,
+   "seconds": 5.2
+  },
+  {
+   "unit": "media-1",
+   "area": "media",
+   "files": [
+    "tests/test_live_lock.py",
+    "tests/test_media_audio.py",
+    "tests/test_media_channels.py",
+    "tests/test_media_core.py",
+    "tests/test_media_faces_aux.py",
+    "tests/test_media_folder.py"
+   ],
+   "functions": 112,
+   "cases": 113,
+   "seconds": 16.2
+  },
+  {
+   "unit": "media-2",
+   "area": "media",
+   "files": [
+    "tests/test_media_live.py",
+    "tests/test_media_loadable.py",
+    "tests/test_media_mixer.py",
+    "tests/test_media_panel.py",
+    "tests/test_media_publish.py",
+    "tests/test_media_render.py"
+   ],
+   "functions": 121,
+   "cases": 122,
+   "seconds": 25.2
+  },
+  {
+   "unit": "media-3",
+   "area": "media",
+   "files": [
+    "tests/test_media_transport.py",
+    "tests/test_media_varispeed.py",
+    "tests/test_media_video.py",
+    "tests/test_meta_line.py",
+    "tests/test_ndi_loop.py",
+    "tests/test_video_sound_path.py"
+   ],
+   "functions": 85,
+   "cases": 97,
+   "seconds": 4.5
+  },
+  {
+   "unit": "undo-1",
+   "area": "undo",
+   "files": [
+    "tests/test_base_chase.py",
+    "tests/test_meta_controller.py",
+    "tests/test_on_off_air.py",
+    "tests/test_plan31_wiring.py",
+    "tests/test_undo.py",
+    "tests/test_undo_hand.py",
+    "tests/test_undo_latch.py"
+   ],
+   "functions": 128,
+   "cases": 134,
+   "seconds": 98.0
+  },
+  {
+   "unit": "undo-2",
+   "area": "undo",
+   "files": [
+    "tests/test_undo_stacks.py"
+   ],
+   "functions": 29,
+   "cases": 31,
+   "seconds": 10.7
+  },
+  {
+   "unit": "render-1",
+   "area": "render",
+   "files": [
+    "tests/test_backdrops_numbered.py",
+    "tests/test_black_is_clear.py",
+    "tests/test_blocks_patch.py",
+    "tests/test_camera.py",
+    "tests/test_catalog.py",
+    "tests/test_cloud_node.py",
+    "tests/test_core.py",
+    "tests/test_cover_into_a_cut.py",
+    "tests/test_curve_and_ramp.py",
+    "tests/test_delay_stack.py",
+    "tests/test_desk_faders.py",
+    "tests/test_dream.py",
+    "tests/test_dream_effect.py"
+   ],
+   "functions": 118,
+   "cases": 434,
+   "seconds": 53.0
+  },
+  {
+   "unit": "render-2",
+   "area": "render",
+   "files": [
+    "tests/test_dream_migration.py",
+    "tests/test_effect_picker.py",
+    "tests/test_effect_previews.py",
+    "tests/test_effect_slots.py",
+    "tests/test_field.py",
+    "tests/test_field_examples.py",
+    "tests/test_field_lib.py",
+    "tests/test_field_wire.py",
+    "tests/test_fractal.py"
+   ],
+   "functions": 115,
+   "cases": 273,
+   "seconds": 15.0
+  },
+  {
+   "unit": "render-3",
+   "area": "render",
+   "files": [
+    "tests/test_fractal_dive.py",
+    "tests/test_fractal_gpu.py",
+    "tests/test_fractal_grab.py"
+   ],
+   "functions": 89,
+   "cases": 302,
+   "seconds": 41.3
+  },
+  {
+   "unit": "render-4",
+   "area": "render",
+   "files": [
+    "tests/test_fx.py",
+    "tests/test_fx_clock.py",
+    "tests/test_fx_colour.py",
+    "tests/test_fx_distort.py",
+    "tests/test_fx_edges.py",
+    "tests/test_fx_palette.py"
+   ],
+   "functions": 110,
+   "cases": 254,
+   "seconds": 31.4
+  },
+  {
+   "unit": "render-5",
+   "area": "render",
+   "files": [
+    "tests/test_fx_prismatic.py",
+    "tests/test_fx_testcard.py",
+    "tests/test_fx_wavetable.py",
+    "tests/test_geometry.py",
+    "tests/test_ghost.py",
+    "tests/test_golden.py",
+    "tests/test_golden_frames.py",
+    "tests/test_gpu_cost.py",
+    "tests/test_handmesh.py",
+    "tests/test_hue_turn.py",
+    "tests/test_knob_fields.py",
+    "tests/test_lookback.py"
+   ],
+   "functions": 126,
+   "cases": 249,
+   "seconds": 25.6
+  },
+  {
+   "unit": "render-6",
+   "area": "render",
+   "files": [
+    "tests/test_lookback_migration.py",
+    "tests/test_lookback_parts_exact.py",
+    "tests/test_mandel.py",
+    "tests/test_mask_thumbnails.py",
+    "tests/test_matte_peak.py",
+    "tests/test_meta_line.py",
+    "tests/test_migrate_library.py",
+    "tests/test_modulation.py",
+    "tests/test_on_off_air.py"
+   ],
+   "functions": 122,
+   "cases": 222,
+   "seconds": 23.2
+  },
+  {
+   "unit": "render-7",
+   "area": "render",
+   "files": [
+    "tests/test_one_camera.py",
+    "tests/test_one_mirror.py",
+    "tests/test_outputs.py",
+    "tests/test_overlay.py",
+    "tests/test_palette.py",
+    "tests/test_patterns.py",
+    "tests/test_plan36_bus.py",
+    "tests/test_plan36_edges.py",
+    "tests/test_plan36_seven.py"
+   ],
+   "functions": 119,
+   "cases": 247,
+   "seconds": 19.7
+  },
+  {
+   "unit": "render-8",
+   "area": "render",
+   "files": [
+    "tests/test_render.py",
+    "tests/test_retaper.py",
+    "tests/test_root_frame.py",
+    "tests/test_segment.py",
+    "tests/test_set_hands_look.py",
+    "tests/test_shader_time_lint.py",
+    "tests/test_shape_wire.py",
+    "tests/test_shapes3d.py",
+    "tests/test_shapes4d.py"
+   ],
+   "functions": 128,
+   "cases": 507,
+   "seconds": 53.7
+  },
+  {
+   "unit": "render-9",
+   "area": "render",
+   "files": [
+    "tests/test_step_continuity.py",
+    "tests/test_stroke_space.py",
+    "tests/test_thumb_card.py",
+    "tests/test_thumb_rate.py",
+    "tests/test_thumbnails.py",
+    "tests/test_time_displace_488.py",
+    "tests/test_trip_patch.py",
+    "tests/test_unwired_thumbs.py",
+    "tests/test_view_phase.py",
+    "tests/test_wave_patch.py"
+   ],
+   "functions": 54,
+   "cases": 132,
+   "seconds": 58.0
+  },
+  {
+   "unit": "host-1",
+   "area": "host",
+   "files": [
+    "tests/test_app_bands.py",
+    "tests/test_app_boundary.py",
+    "tests/test_app_relative.py",
+    "tests/test_awake.py",
+    "tests/test_deck.py",
+    "tests/test_deck_crossfade.py"
+   ],
+   "functions": 123,
+   "cases": 154,
+   "seconds": 97.9
+  },
+  {
+   "unit": "host-2",
+   "area": "host",
+   "files": [
+    "tests/test_deck_fade.py",
+    "tests/test_deck_words.py",
+    "tests/test_dial.py"
+   ],
+   "functions": 69,
+   "cases": 102,
+   "seconds": 20.3
+  },
+  {
+   "unit": "host-3",
+   "area": "host",
+   "files": [
+    "tests/test_displays.py",
+    "tests/test_hotreload.py",
+    "tests/test_meta_controller.py",
+    "tests/test_on_off_air.py",
+    "tests/test_pacing.py"
+   ],
+   "functions": 113,
+   "cases": 125,
+   "seconds": 10.3
+  },
+  {
+   "unit": "host-4",
+   "area": "host",
+   "files": [
+    "tests/test_placement.py",
+    "tests/test_quit_signal.py",
+    "tests/test_replay.py",
+    "tests/test_root_frame.py",
+    "tests/test_watchdog.py"
+   ],
+   "functions": 78,
+   "cases": 96,
+   "seconds": 3.6
+  },
+  {
+   "unit": "contracts-1",
+   "area": "contracts",
+   "files": [
+    "tests/test_black_is_clear.py",
+    "tests/test_blocks_patch.py",
+    "tests/test_camera.py",
+    "tests/test_catalog.py",
+    "tests/test_ci_layout.py",
+    "tests/test_cloud_test_patch.py",
+    "tests/test_copy_patches.py",
+    "tests/test_core.py",
+    "tests/test_delay_stack.py",
+    "tests/test_desk_coverage.py",
+    "tests/test_desk_templates.py",
+    "tests/test_device_wants.py",
+    "tests/test_distort_presets.py",
+    "tests/test_doc_numbers.py",
+    "tests/test_faces_map.py",
+    "tests/test_format_lane.py",
+    "tests/test_gl_probe.py",
+    "tests/test_golden.py",
+    "tests/test_golden_frames.py",
+    "tests/test_hot_reload_app.py",
+    "tests/test_hue_turn.py",
+    "tests/test_kinetic_presets.py",
+    "tests/test_knob_fields.py",
+    "tests/test_layer_boundary.py",
+    "tests/test_leapc_build.py",
+    "tests/test_live_lock.py",
+    "tests/test_macro_candidates.py",
+    "tests/test_mask_thumbnails.py",
+    "tests/test_matte_peak.py",
+    "tests/test_meta_controller.py",
+    "tests/test_meta_line.py",
+    "tests/test_meta_rule.py",
+    "tests/test_node_mode_graph.py",
+    "tests/test_node_mode_pad.py",
+    "tests/test_on_off_air.py",
+    "tests/test_one_mirror.py",
+    "tests/test_pad_learn.py",
+    "tests/test_paired_axes.py",
+    "tests/test_palette.py"
+   ],
+   "functions": 130,
+   "cases": 243,
+   "seconds": 59.5
+  },
+  {
+   "unit": "contracts-2",
+   "area": "contracts",
+   "files": [
+    "tests/test_person_words.py",
+    "tests/test_person_words_saved.py",
+    "tests/test_plan31_32_merge.py",
+    "tests/test_plan36_edges.py",
+    "tests/test_quit_signal.py",
+    "tests/test_retaper.py",
+    "tests/test_shapes3d.py",
+    "tests/test_sort_register.py",
+    "tests/test_tool_names.py",
+    "tests/test_tools_args.py",
+    "tests/test_type_ratchet.py",
+    "tests/test_wait_green.py",
+    "tests/test_wave_patch.py"
+   ],
+   "functions": 108,
+   "cases": 262,
+   "seconds": 75.6
+  }
+ ]
+}

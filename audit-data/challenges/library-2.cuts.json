@@ -1,0 +1,556 @@
+{
+ "unit": "library-2",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_loadable_folders.py::test_a_folder_slot_on_an_older_build_is_a_filled_slot_that_loads_nothing",
+   "overturn": false,
+   "why": "the body asserts old_path_of, a function defined in the test; no app change can make it fail"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_conflict_loser_is_listed_in_its_own_folder",
+   "overturn": false,
+   "why": "the listing test already lists party/b (Dan's conflicted copy) by its stem; path_of for that name is the same index lookup the listing test's other path_of asserts exercise"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_the_loadables_walk_is_kept_until_a_folder_moves",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_one_folder_is_one_library_and_trash",
+   "overturn": false,
+   "why": "library.12 says no [library] path is no library; a Library on the machine home with no shared path is not a setup the app launches, and the trash outcomes are held by the kept trash/restore/empty tests"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_kept_walk_is_trusted_one_tick_at_most",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_restore_clears_the_delete_warning_of_a_slashed_name",
+   "overturn": false,
+   "why": "what is asserted is the warning text and its clearing; restore itself is held by the kept restore tests"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_miss_reuses_the_kept_fold_map",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_save_says_a_files_own_slash_went",
+   "overturn": false,
+   "why": "pins exact status strings, which not_outcomes exclude; the slash-in-name rule is held by test_a_slash_in_a_files_own_name_is_never_a_folder"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_symlinked_home_lists_its_trash_once",
+   "overturn": false,
+   "why": "needs a [library] path that is a link to the machine home, which the owner's Drive library is not; the trash-once rule for a real setup is held by the kept trash tests"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_library_before_the_migration_follows_a_move_too",
+   "overturn": false,
+   "why": "the presets/ fallback is a not_outcome; both libraries are on loadable/"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_name_at_is_the_listed_name_of_a_picked_file",
+   "overturn": false,
+   "why": "the picker's road through name_at is proved end to end by tests/test_ui_browse.py::test_a_picked_file_loads_by_its_listed_name_and_a_stranger_is_refused"
+  },
+  {
+   "id": "tests/test_macro_candidates.py::test_every_subscriber_names_a_real_param_or_a_route_of_its_file",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_macro_candidates.py::test_turning_a_macro_moves_its_bases_and_scales_its_routes",
+   "overturn": false,
+   "why": "the macro throw is routing's; test_macros holds it"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_each_deck_keeps_its_own_section_references",
+   "overturn": false,
+   "why": "deck-own marks after a deck-2 load are asserted through marks.lands() by the kept panel-on-deck-2 test; both read the same per-deck Marks, so no break separates them"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_nothing_of_a_deck_s_view_is_a_second_copy",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_every_pointer_on_deck_1_lands_every_corpus_loadable_as_before",
+   "overturn": false,
+   "why": "the same pointed-vs-plain corpus walk, with players added on top, is tests/test_players.py::test_every_corpus_loadable_lands_as_before_with_players_and_a_list; a pointer bug that changes a deck-1 load fails that test too"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_an_old_loadable_opened_with_an_old_show_takes_its_look_and_cuts_end_to_end",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_the_tool_writes_the_shows_look_and_cuts_into_every_loadable_every_folder_down",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_an_old_shows_extra_hands_look_is_no_unknown_id_for_a_loadable_without_the_node",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_one_look_id_set_reads_an_old_show_and_hands_on_to_old_loadables",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_deck_build_names_its_registry_the_lead",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_row_standing_on_a_meta_param_is_dormant_in_the_rules_words",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_patch_params_position_row_and_chase_read_as_before",
+   "overturn": false,
+   "why": "a position row landing its value on a patch param is routing's outcome, held by the routing position test"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_the_loadables_it_finds",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_a_dry_run_writes_nothing",
+   "overturn": false,
+   "why": "the dry run's destination check is folded into the keep-and-dry-run rewrite, which then proves the same outcome"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_apply_backs_up_migrates_and_leaves_seven_and_the_rest_alone",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_to_writes_each_seven_elsewhere_and_never_the_library",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_a_loadable_whose_picture_moves_is_not_written_unless_forced",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_an_old_file_whose_section_is_not_read_is_never_written",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_a_file_that_raises_runtime_error_is_skipped_alone",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_the_library_defaults_to_the_configs",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_a_folder_made_after_the_last_run_is_migrated_too",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_the_clouds_are_the_checked_list_and_an_empty_list_is_the_list",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_move_library.py::test_a_second_run_changes_nothing",
+   "overturn": false,
+   "why": "its covered_by asserts the same outcome"
+  },
+  {
+   "id": "tests/test_move_library.py::test_a_conflict_keeps_theirs_and_says_where_yours_is",
+   "overturn": false,
+   "why": "the kept main conflict test asserts the shared file kept and the home copy's location said, through main rather than run()"
+  },
+  {
+   "id": "tests/test_move_library.py::test_a_dry_run_writes_nothing",
+   "overturn": false,
+   "why": "the dry run's destination check is folded into the keep-and-dry-run rewrite, which then proves the same outcome"
+  },
+  {
+   "id": "tests/test_move_library.py::test_main_prints_the_config_lines_and_never_edits_config",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_move_library.py::test_an_old_layout_home_is_refused_and_left_alone",
+   "overturn": false,
+   "why": "a layout or retired data both Macs are past, a not_outcome"
+  },
+  {
+   "id": "tests/test_move_library.py::test_shows_and_a_hidden_presets_cache_are_no_old_layout",
+   "overturn": false,
+   "why": "a layout or retired data both Macs are past, a not_outcome"
+  },
+  {
+   "id": "tests/test_move_library.py::test_an_old_show_behind_an_install_of_its_name_is_kept_back",
+   "overturn": false,
+   "why": "a layout or retired data both Macs are past, a not_outcome"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_words_after_a_press_name_cmd_z_only_where_it_is_true",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_names_is_settles_one_road",
+   "overturn": false,
+   "why": "asserts nothing a behaviour change would break"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_eye_is_the_looks_and_the_pose_is_no_base",
+   "overturn": false,
+   "why": "if the pose became a persisted base it would be written into values, which the frame save/load test refuses (no rot.phase.* in values), and an eye moved to shared meta would not reset on the DIAL load it asserts"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_migrations_resave_writes_a_pose_only_where_the_file_had_one",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_nine_is_pure_one_way_and_keeps_what_the_file_says",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_an_old_show_hands_its_eye_to_old_loadables_and_keeps_none_itself",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_bank_autosave_before_the_tool_still_hands_old_loadables_the_eye",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_tool_copies_nothing_when_nothing_it_reads_is_retapered",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_an_old_loadable_with_no_old_eye_takes_the_builds",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_shows_mark_carries_its_old_eye",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_show_without_eye_is_pure",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_one_reader_of_a_shows_camera_and_its_backup_is_remembered",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_nine_leaves_values_that_are_no_map_to_the_load",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_tool_retapers_backs_up_and_moves_the_eye_into_every_loadable",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_tool_takes_the_named_or_last_show_and_refuses_an_unknown_one",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_an_old_show_with_the_camera_under_its_old_id_and_no_eye",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_show_with_nothing_of_the_camera_seeds_nothing",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_a_deck_taking_or_dropping_a_hands_node_adds_nothing_to_what_is_shared",
+   "overturn": false,
+   "why": "its covered_by asserts the same outcome"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_a_show_that_holds_the_old_id_still_opens_clean_and_keeps_it",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_only_a_mirror_that_differs_is_said",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_palette.py::test_a_converted_centre_push_turns_the_slice_through_a_full_turn",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_palette.py::test_centre_and_width_become_the_slice_s_ends",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_palette.py::test_a_wide_fold_is_said_only_when_it_shows",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_palette.py::test_a_full_snapshot_from_before_loads_with_no_note_and_no_dot",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_palette.py::test_the_macros_follow_their_params_and_routes",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_palette.py::test_a_centre_set_outright_becomes_the_turn",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_palette.py::test_an_old_loadable_loads_as_the_same_slice",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_palette.py::test_the_fixtures_carry_the_slice",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_patches.py::test_the_meta_nodes_are_graphviews_not_removable",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_patches.py::test_the_slug_is_the_librarys",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_fresh_library_lists_no_patch",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_patch_saved_in_the_old_pad_words_reads_in_todays",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_save_still_refuses_the_camera_and_a_lane_envelope_in_words",
+   "overturn": false,
+   "why": "the kept lift refusal test refuses the camera, a lane envelope and the window through the same select rule, in words"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_the_host_having_only_a_second_dream_leaves_the_first_free",
+   "overturn": false,
+   "why": "dreams are any number, so taken is () whatever the renamer does; the next-instance test holds the landing"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_landing_from_before_a_hot_reload_still_lands",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_file_an_older_build_saved_with_a_layer_alone_still_reads",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_read_orders_ports_by_number",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_shape_of_reads_the_one_shape_three_ways",
+   "overturn": false,
+   "why": "its covered_by asserts the same outcome"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_the_corpus_is_in_the_one_shape",
+   "overturn": false,
+   "why": "a layout or retired data both Macs are past, a not_outcome"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_the_loadables_ladder_is_one_function_the_load_reads_through",
+   "overturn": false,
+   "why": "the /11 pass-through it asserts is held byte for byte by the corpus round trip; the rest is a source inspection and a /2 rung"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_an_old_module_preset_in_its_folder_opens_end_to_end",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_an_old_patch_1_reads_as_its_2_through_the_library",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_the_tool_moves_module_presets_and_patch_1_into_the_shape",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_the_tool_dry_run_writes_nothing_and_apply_backs_up_first",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_the_tool_says_an_unreadable_patch",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_a_headless_resave_sees_the_librarys_patches",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_to_moves_no_patch_with_or_without_apply",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_a_patch_reads_the_same_whatever_controls_word_is",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_a_saved_show_holds_no_cable_id",
+   "overturn": false,
+   "why": "no install key is written from cable ids; the guard is against a rename's leftovers, and no concrete change would make an install save carry one without other layout tests failing"
+  },
+  {
+   "id": "tests/test_plan31_32_merge.py::test_what_each_branch_wrote_loads_and_saves_as_6",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan31_review.py::test_desk_rows_and_layout_keys_on_plan_31_ids_survive_a_build_without_it",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_this_build_reads_every_old_schema_and_an_older_build_refuses_a_6",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_migration_wires_the_faces_pattern",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_migration_wires_the_cover_where_both_are_reached",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_migration_wires_each_layer_and_guide_its_hands",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_migration_wires_the_depth_for_laid_depth",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_through_on_a_depth_laid_frame_wires_its_composites_depth",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_an_old_sections_loop_through_its_frame_is_left_out_by_the_migration",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_an_old_dream_loadable_migrates_to_the_drawn_chain",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_a_driven_dream_on_at_rest_off_draws_the_chain_and_says_so",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_a_driven_dream_on_with_no_mix_draws_the_trail_alone",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_a_driven_dream_mix_at_zero_draws_the_dream",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_plan_34s_echo_and_dream_readers_fold_into_the_two_nodes",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_the_migration_drops_the_values_of_effects_not_in_the_section",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_an_old_section_less_loadable_migrates_to_todays_frame",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_an_old_file_loads_through_the_migration_with_a_note",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_placements_become_the_wires_they_stood_for",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_a_cut_migrated_wire_stays_cut_through_a_save_and_a_reload",
+   "overturn": false,
+   "why": "a rung or layout the not_outcomes list as past (migration below /11, old shows, palette_slice, presets/ folders, or the migration tool over them); no file in the owner's library needs it"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_every_corpus_loadable_is_its_sources_seven_and_round_trips",
+   "overturn": false,
+   "why": "the /2-source comparison is history; corpus-wide load/save fidelity is held by test_node_mode_round_trips_over_the_corpus, the graph_json corpus walk and the byte-for-byte round trip"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_the_picker_lists_the_three_in_their_groups",
+   "overturn": false,
+   "why": "asserts wording, a cache, display order, a wiring identity or hot-reload plumbing, none of which a spec outcome depends on; no break that matters gets past the kept tests"
+  }
+ ]
+}

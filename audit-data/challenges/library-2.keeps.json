@@ -1,0 +1,764 @@
+{
+ "unit": "library-2",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_loadable_folders.py::test_the_list_is_every_folder_down_by_qualified_name",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: lists A, party/B, party/deep/C and the conflict copy, skips the hidden .cache folder, and resolves each qualified name to its file"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_name_never_reaches_outside_the_loadables_folder",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: path_slug and save_as refuse ../, absolute and hidden names and no escape.json is written"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_load_and_save_round_trip_in_place",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: overwrite of a loaded party/deep/C writes its own file, adds no file, and leaves the dot clean"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_save_as_a_qualified_name_writes_into_its_folder",
+   "overturn": true,
+   "why": "save_as into the existing party/ folder, landing there and listed, is asserted by the case test's save_as Party/NEW (current party/NEW, listed, no second folder); test_a_save_into_a_folder_not_there covers the slugged leaf path",
+   "reason": "duplicate",
+   "covered_by": "tests/test_loadable_folders.py::test_a_folder_named_in_another_case_is_the_folder_on_disk"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_the_watcher_sees_a_subfolder",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: an editor edit to a loaded file in a subfolder is taken by poll and said in status"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_rename_keeps_the_folder_and_repoints_the_show",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: rename keeps the folder, rewrites the install's bank slot on disk, refuses a cross-folder rename"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_the_bank_holds_a_folder_loadable_and_cycle_and_walk_reach_it",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: slots naming folder-qualified patches load them, cycle/walk reach them and the slot is named"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_an_old_show_with_a_bare_name_still_loads_its_top_level_loadable",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: load_startup and slot 0 naming bare A load the top-level patch"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_the_two_handed_save_lands_beside_the_loaded_loadable",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: save_into from party/deep/C writes c-2.json in that folder, fills the slot and makes it current"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_the_trash_is_this_macs_and_restore_returns_to_the_folder",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: delete and overwrite copy into the machine's trash only, never the library, and restore puts the file back in its folder"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_restore_into_a_taken_name_takes_the_next_in_its_folder",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: restore over a newer C writes c-2.json instead of overwriting"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_empty_removes_only_this_macs_trash_and_lists_the_old_one",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: empty deletes the machine's trash copy only, leaves the library's old trash, and restores it as a copy"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_slash_in_a_files_own_name_is_never_a_folder",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a file named AC/DC is listed, saved, two-hand-saved and renamed at the top level with no AC folder made"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_one_fold_a_folder_with_a_trailing_space_counts_on",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a save_into in a folder ending in a space makes TRIP 3 and leaves TRIP 2's bytes"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_folder_named_in_another_case_is_the_folder_on_disk",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: Party/B resolves to party/b.json and a save as Party/NEW lands in party/ with no second folder"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_save_into_a_folder_not_there_never_writes_over_a_flat_file",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: save_as nope/TRIP makes nope/trip.json and leaves nope-trip.json's bytes, delete/rename of it find nothing"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_rename_repoints_a_slot_that_named_it_by_an_old_spelling",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a slot spelled Ac/Dc follows a rename and the install file on disk says THUNDER"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_restore_into_a_folder_spelled_otherwise_takes_the_next_name",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a trash copy under Party/ restores beside an existing party/b.json as b-2.json, never over it"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_folder_with_no_name_is_refused",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: save_as 'party/' raises and the tree is unchanged with nothing loaded"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_pad_naming_its_loadable_by_another_spelling_lights",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: slots spelled Ac/Dc and Party/B load their patches and the active pad follows"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_non_loadable_file_kept_deeper_goes_back_to_its_group",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a module patch held a folder down in the trash restores into patches/<group>/, not a subfolder"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_two_files_of_one_spelling_are_never_picked_by_sort_order",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a loose name two files fold to resolves to neither and warns, the exact keys still find their own"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_slot_whose_folder_went_while_the_app_was_shut_finds_its_patch",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a slot whose folder was renamed while shut resolves to the one leaf on a read, never on a write"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_missing_patch_whose_folder_is_still_there_is_not_guessed",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a slot whose file left a folder still on disk resolves to nothing, not another folder's same-name patch"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_two_loadables_of_one_name_are_not_guessed_between",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: two candidate leaves for a vanished folder resolve to none and warn"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_patch_edited_and_then_moved_is_followed_and_applied_again",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a hand move of an edited file is followed in the name and bank and applied again by poll"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_the_running_app_follows_a_move_made_by_hand",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a Finder move is followed in the loaded name, bank, startup and the install file, edits kept and the next save lands where it is"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_the_running_app_follows_a_folder_renamed_by_hand",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a folder renamed by hand repoints the loaded name and every slot under it"
+  },
+  {
+   "id": "tests/test_loadable_folders.py::test_a_copy_made_by_hand_is_no_move",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a hand copy leaves the slot on the original and both are listed"
+  },
+  {
+   "id": "tests/test_macro_candidates.py::test_each_candidate_loads_with_no_note_and_keeps_every_row",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: each candidate patch loads through the ladder with no note, every route and macro kept, and every base at the file's value"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_what_the_panel_does_on_deck_2_stays_on_deck_2",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a load, base, route, group reset and undo done with the panel on deck 2 leave deck 1's look, name and marks unchanged"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_deck_s_own_verbs_land_on_that_deck_wherever_the_panel_is",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: deck 2's load and save_as land on deck 2 and the saved file holds deck 2's value while deck 1 is untouched"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_save_on_deck_2_captures_deck_2",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: preset.save_new fired on deck 2 writes a new file with deck 2's value and makes it deck 2's loaded patch"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_deck_2s_load_leaves_deck_1s_labels_and_light",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: deck 2's load and its undo leave the strip labels, lit slot and dirty dots the panel reads for deck 1"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_new_loadable_on_deck_2_stays_on_deck_2",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a new patch on deck 2 is untitled with an undo step there and deck 1's look and name are unchanged"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_cut_is_the_loadables_undone_with_it_and_held_in_its_dot",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a bus cut dirties the patch, is saved in the bus key, cleared by another load and put back by that load's undo"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_newer_file_is_refused_as_an_older_build_refuses_a_ten",
+   "overturn": true,
+   "why": "the install/2 refusal with the update words is test_format_lane's newer-install test, and the loadable-above-newest refusal the rewrite asks for is test_format_lane::test_a_newer_loadable_says_what_to_do; the only remaining assert, a project/4, is a kind no build writes any more (installs replaced shows)",
+   "reason": "duplicate",
+   "covered_by": "tests/test_format_lane.py::test_a_newer_install_says_what_to_do"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_the_ghost_groups_roads_leave_the_mirror_alone",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the ghost group's snapshot, reset, dirty dot and module-patch load leave the shared ghost.mirror as it was"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_masters_row_survives_a_load_that_drops_a_loadables",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a patch route onto output.dim is dropped at load and the meta controller's own master row stays in the table"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_saved_row_drops_with_a_note_and_a_later_save_removes_it",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: routes, desk rows and macro subscribers on meta params are dropped with notes, the file untouched and clean, and the next save omits them"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_hand_or_a_stick_learn_on_a_meta_param_is_refused_in_words",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: Learn armed on master.gain refuses a hand and a stick source in words and adds no route"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_row_a_hot_reload_left_is_not_saved",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: rows on master.gain and tempo.bpm already in the live table are not written by document()"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_row_past_every_door_moves_no_meta_param",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a push or position row on master.gain in the live table leaves its value and modulated flag as they were"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_patch_row_may_still_read_master_gain_as_its_scale",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a row scaled by master.gain moves view.bright by the gain while the gain itself is never modulated"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_saved_scale_on_a_meta_param_loads",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: party-tumble's six rows scaled by master.gain load with no meta-controller note"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_modifier_has_no_target_its_route_is_refused",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a route from a modifier lane onto master.gain is refused by the table with the rule's words"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_patch_naming_a_meta_param_is_refused_by_check_in_words",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: check refuses a patch whose route, macro base, macro depth or desk row names a meta param"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_spawn_lands_the_rest_and_says_what_it_refused",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a spawn built past check drops the meta rows, lands the rest and says each refusal"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_the_clouds_an_old_file_drew_are_this_macs_cloud_devices",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a /12 resave with a cloud device makes the patch's own cloud node wired into scene.geometry"
+  },
+  {
+   "id": "tests/test_move_library.py::test_a_fresh_copy_takes_the_library_and_leaves_the_machine",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the copy holds exactly the library files and the home's bytes are unchanged"
+  },
+  {
+   "id": "tests/test_move_library.py::test_machine_files_trash_git_and_backups_stay_behind",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: config, bindings, trash, .git and .bak files are not copied into the shared folder"
+  },
+  {
+   "id": "tests/test_move_library.py::test_a_loadable_folder_is_copied_every_folder_down_hidden_ones_not",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: loadable subfolders are copied every folder down and hidden folders are not"
+  },
+  {
+   "id": "tests/test_move_library.py::test_main_moves_the_copied_folders_out_of_the_home",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: after the copy the home's library folders move whole into an archive, machine files stay, strays() is empty and a rerun copies nothing"
+  },
+  {
+   "id": "tests/test_move_library.py::test_a_conflict_says_where_yours_went",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: on a conflict the shared file is kept and the home's version is in the archive at the path said"
+  },
+  {
+   "id": "tests/test_move_library.py::test_keep_and_dry_run_leave_the_home_as_it_was",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: --dry-run and --keep leave every home file's bytes"
+  },
+  {
+   "id": "tests/test_move_library.py::test_group_patches_are_copied_before_their_folder_is_cleared",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: patches/<group>/ files are copied before the patches folder is set aside"
+  },
+  {
+   "id": "tests/test_move_library.py::test_backups_of_the_home_are_never_copied",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: library-backup folders holding machine files are not copied into the shared folder"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_save_after_leaving_is_what_it_was",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: after entering and leaving node mode on a pad the patch document equals the one before"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_pad_press_on_the_off_air_deck_reaches_only_it",
+   "overturn": true,
+   "why": "sets preset.select on deck 2 and asserts deck 2 loaded and deck 1's state unchanged; the parametrized every-verb test presses preset.select (same reg.set road) from both decks with the same deck-1 state assert plus the undo step",
+   "reason": "duplicate",
+   "covered_by": "tests/test_on_off_air.py::test_a_library_verb_from_either_deck_loads_off_air_and_the_room_is_as_it_was"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_whole_new_look_off_air_is_one_step_back_and_one_forward",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a load on deck 2 is one undo step that restores the previous name and bases, redo brings it back, deck 1 stays"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_load_resets_the_delays_of_its_own_deck_only",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a load on deck 2 resets deck 2's delays and not deck 1's"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_load_off_air_keeps_the_eye_and_turn_on_air_and_brings_its_own",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a load with a pose and fov on deck 2 sets deck 2's turn and eye, deck 1's stay, and deck 2's save writes the pose"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_library_verb_from_either_deck_loads_off_air_and_the_room_is_as_it_was",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: every preset.* verb pressed on either deck loads onto the off-air deck with one undo step there and deck 1's state untouched"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_strip_reads_the_panels_deck_whichever_deck_a_press_loaded",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the strip's current name follows the deck the panel is on, not the deck a press loaded"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_next_and_prev_step_from_what_the_deck_off_air_holds",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: next, prev and list.next step from the off-air deck's slot and listing, wrapping, and leave the on-air slot"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_landing_follows_the_crossfader",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: with the fader across, presses on either deck load deck 1 and deck 2's state is unchanged"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_between_the_ends_both_decks_are_on_air_and_a_press_is_refused",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: with the fader at 0.3 every library verb from either deck changes neither deck and warns"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_apc_on_air_loads_off_air_by_a_real_press_and_lights_that",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: real APC40 clip, QUANT and OVERDUB presses load off air and the pad LEDs light the off-air slot"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_pads_light_says_the_deck_off_air_from_both_decks_and_follows_the_fader",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: preset.select reads the off-air deck's slot on both decks and switches when the fader goes across"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_f_keys_and_home_load_off_air",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: F2 and Home load onto the off-air deck and deck 1's state is unchanged"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_an_empty_pad_says_how_to_fill_it_and_a_hold_still_saves_on_air",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: pressing an empty slot warns and loads nothing, holding it saves a new patch into that slot"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_panels_own_load_on_air_is_the_intentional_one",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the panel's load lands on the deck the panel is on and leaves the other"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_panels_save_still_saves",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the panel's save_as writes a listed file and only the panel's deck takes the name"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_edges_hold_to_save_still_saves",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: holding the Edge pad's MENU for HOLD_S saves exactly one new patch"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_load_with_nowhere_to_land_is_refused_never_this_deck",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: load_slot with no landing deck returns None, deck 1 is unchanged and the warning says not loaded"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_pose_that_is_not_six_numbers_is_said_and_the_turn_left_spinning",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: short, non-number, NaN and list poses load with the pose-unread note and the turn untouched"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_pose_in_values_is_no_pose",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a rot.phase id in values is ignored with a note and the turn untouched"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_pose_at_the_edge_of_the_turn_saves_loads_and_saves_as_itself",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: poses at and past \u00b1\u03c0 save, load and save again to the same bytes"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_a_deck_dropping_its_hands_node_takes_nothing_from_the_other",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: one deck loading a patch without hands 2 leaves the other deck's params and the shared table, and the one mirror still reaches its node"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_a_node_taken_with_the_mirror_on_starts_flipped_on_either_deck",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a hands node landed by a load while the shared mirror is on starts mirrored on both decks, each its own state"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_no_section_a_deck_drops_reaches_the_shared_table",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: per-deck sections filled, emptied and swept on one deck leave the other deck's and the meta controller's params and meta rows the same objects"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_a_patch_file_naming_the_old_id_is_ignored_with_a_note_not_unknown",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a loadable with ghost.2.mirror in values loads with a meta-controller note and no unknown id"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_no_normal_load_raises_the_shared_drop_warning",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: every corpus patch on both decks, every show and a new show never remove a shared param"
+  },
+  {
+   "id": "tests/test_patches.py::test_patches_is_a_leaf",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: walks patches.py's imports and calls and fails on any app module or a registry/table mutation"
+  },
+  {
+   "id": "tests/test_patches.py::test_the_example_is_a_patch",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the fixture every check and read test edits passes check clean, so their refusals are the edit's"
+  },
+  {
+   "id": "tests/test_patches.py::test_check_refuses_each_refusable_thing_in_words",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: each of twelve forbidden contents (camera, output, channel, crossing wire, host value, lane envelope, old schema) is refused by check"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_wire_across_the_edge_is_refused_even_where_a_port_says_it",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: wires from the host into a member and from a member into All outputs are refused by check"
+  },
+  {
+   "id": "tests/test_patches.py::test_spawn_lands_only_the_patchs_own_wires",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a spawn of a file holding host wires lands only wires between its own members"
+  },
+  {
+   "id": "tests/test_patches.py::test_spawn_lands_only_the_members_values",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a host param's value in the file does not land in the spawn's values"
+  },
+  {
+   "id": "tests/test_patches.py::test_read_classifies_the_example",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: read gives the lane route and desk row as control rows verbatim and the two picture ports as host ports"
+  },
+  {
+   "id": "tests/test_patches.py::test_read_derives_the_value_ports",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: read derives host value ports from routes, a macro base and a modifier input crossing the edge"
+  },
+  {
+   "id": "tests/test_patches.py::test_lift_of_noitas_core",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: lifting warp, doublevision and fractals gives one inlet and one outlet port, the inside wires and only those effects' values and rows"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_lift_that_names_the_meta_refuses_it_and_keeps_the_rest",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a lift naming output.all, camera, seq, a lane envelope and a device refuses each in words and keeps warp"
+  },
+  {
+   "id": "tests/test_patches.py::test_lift_renames_to_the_lowest_ids_and_rebases_the_layout",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: acid.2/4, mod.3, lfo.5, env.7 renamed to the lowest ids with every route, macro and modifier reference, layout rebased to 0,0"
+  },
+  {
+   "id": "tests/test_patches.py::test_spawn_into_a_host_that_holds_warp_renames_every_reference",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: spawning into a host holding the same effects renames them .2 through values, rows, ports and group and lists desk and source conflicts"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_spawn_with_k1_already_mapped_lists_one_conflict_and_lands_nothing",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: one desk conflict on cc:0:48 is listed and the host table, macros and modifiers are unchanged"
+  },
+  {
+   "id": "tests/test_patches.py::test_spawn_renames_the_modulation_by_the_hosts_rules",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: modifier, LFO, envelope and macro ids move to the host's next free ones with every reference and layout key"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_macro_with_no_free_number_is_a_note_and_the_rest_spawns",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a full macro bank drops that macro, its value and desk row with a note and spawns the rest"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_full_bank_is_a_note_and_its_lane_reads_nothing",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: an LFO that cannot spawn takes its routes and subscribers with it and leaves the modifier input empty, never the host's lfo:0"
+  },
+  {
+   "id": "tests/test_patches.py::test_used_up_voice_ids_are_a_note",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a bank whose next id is past MAX_ID refuses the LFO with a note and no lane reference"
+  },
+  {
+   "id": "tests/test_patches.py::test_host_of_without_banks_starts_past_every_voice_the_table_names",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: Host.of without banks numbers new voices past every id the table names, so a spawned LFO reads no host lane"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_patch_twice_collides_with_itself_row_by_row",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a second spawn of one patch renames to .2 and lists its desk and hand rows as conflicts with the first"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_route_onto_a_host_param_another_performer_owns_is_a_conflict",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a patch route onto a host param an LFO owns is listed as a target conflict"
+  },
+  {
+   "id": "tests/test_patches.py::test_the_example_round_trips",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: spawn then lift of the example in three hosts reads the same as the example"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_patch_cut_from_every_corpus_loadables_main_run_round_trips",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: each corpus patch's main run lifted, spawned back as .2 and lifted again reads the same"
+  },
+  {
+   "id": "tests/test_patches.py::test_select_is_the_lifts_rule_and_refuses_a_group",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: select keeps warp, env.7 and macro.3 and refuses a window, a group, a lane envelope and a missing modifier in words"
+  },
+  {
+   "id": "tests/test_patches.py::test_crossing_and_the_sides_classify_what_crosses_a_region",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: crossing, side, sub_side and input_side put each wire, row, subscriber and modifier input inside, into, out or control"
+  },
+  {
+   "id": "tests/test_patches.py::test_save_patch_then_read_patch_is_the_same_dict",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: save_patch then read_patch returns the same dict, a changed save trashes the old text and an unchanged one trashes nothing"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_bad_patch_is_a_library_error",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: save_patch refuses a nameless or host-value patch; read_patch refuses a newer schema and a camera; load refuses a patch"
+  },
+  {
+   "id": "tests/test_patches.py::test_patches_list_rename_and_delete_as_loadables_do",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: patches list, rename (taken refused) and delete, each old file into the trash"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_field_wire_into_a_knob_keeps_its_depth_through_a_lift_and_a_spawn",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a field wire's depth survives a lift and a spawn, and an inlet across the edge carries it"
+  },
+  {
+   "id": "tests/test_patches.py::test_a_field_outlet_into_a_knob_keeps_its_depth",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: an outlet port lifted from a field into a host knob keeps the wire's depth"
+  },
+  {
+   "id": "tests/test_patches.py::test_wire_as_saved_lands_a_field_outlet_at_its_depth",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: wire-as-saved of a field outlet lands the wire at its saved depth"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_patch_holds_the_frames_kinds",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: held_words allows each frame kind, hands, effects, segment and clouds in a patch"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_the_meta_and_the_one_camera_stay_refused",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: held_words refuses windows, channels, the camera and retired names in their words"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_every_frame_kind_is_held_and_every_meta_kind_refused",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: every graph frame kind is in MAY_HOLD and no fixture kind is, so a new kind cannot slip through"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_frame_kinds_params_are_the_canvas_owners",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: over the registry, a frame kind's lifted params are the ones the canvas puts on that node and never a shared meta group's"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_the_dream_owns_its_knobs_and_the_trails_parts_their_own",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a lifted dream takes its fx.dream knobs only, and the trail and delay take their own"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_frame_kinds_values_lift_and_keep_their_ids",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a lifted shape keeps rot and view ids and not the pattern's, and the pattern takes its own"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_dream_and_a_composite_lift_as_a_patch",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the dream chain lifts as a patch/3 with its seven nodes, wires, ports and dream values"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_dream_patch_spawns_where_the_host_has_no_dream",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the dream patch spawns into a dreamless host with its name and values"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_host_with_a_dream_takes_another_and_its_single_instance_nodes_are_said",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a second dream lands as dream.2 and a spawn holding the shape into a host with one is refused in words"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_second_dream_is_held_and_lands_as_the_next_instance",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: dream.2 is selectable, passes check and lands renamed past the host's dreams"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_spawn_of_a_shape_into_a_loadable_with_one_refuses_nothing_landed",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: spawning a shape into a patch with one says the refusal and leaves state, files and undo stack unchanged"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_the_edit_refuses_a_landing_with_a_taken_node_as_well",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the edit door refuses a landing with a taken node and the state is unchanged"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_dream_fx_composite_saved_spawned_and_undone_through_the_doors",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: the dream group saved as a patch, spawned beside itself and into noita as one undo step with only its own wires, and undone whole"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_trails_delay_lands_as_a_second_delay_with_its_own_knobs",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a lifted delay spawns as delay.2 with its own depth, the host's untouched, and wire-as-saved feeds it"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_hands_one_lifts_as_a_new_hands",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: hands 1 and its layer lift as hands.2 with ghost.2 values and spawn as hands.3 where taken"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_hands_layer_is_taken_with_its_hands",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a layer alone is refused at the lift; with its hands it spawns whole with its values"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_an_inlet_into_the_scene_says_where_it_drew",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: an inlet into scene.geometry records which wire it drew before, renamed by the spawn"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_wire_as_saved_puts_a_scene_inlet_back_in_its_draw_order",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: wire-as-saved puts the shape back between the two hands in scene.geometry's order"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_read_keeps_the_scenes_draw_order",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: read keeps the file's order of wires into scene.geometry, the draw order"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_whole_loadable_spawned_into_an_empty_frame_is_that_loadable",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: each corpus patch lifted whole and spawned into an empty frame gives the same wires and scene draw order"
+  },
+  {
+   "id": "tests/test_patches_frame_kinds.py::test_a_new_loadable_holds_a_scene_so_a_whole_frame_is_refused_there",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a whole frame spawned into a new patch is refused for its shape"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_the_one_ladder_reads_every_fragment_as_its_newest",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: forward leaves its input, makes /3 a fixed point and refuses patch/4 and non-patch schemas"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_a_group_patch_spawns_as_its_values_replacing_its_group",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a group patch spawns as its values replacing its group, and nodes or routes in it are refused"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_a_corpus_loadable_round_trips_byte_for_byte_through_the_one_loader",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: three /11 corpus files resave as /13 with only the schema and retired dream lines changed and no note"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_a_module_preset_lives_and_loads_as_a_patch_of_its_group",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a camera patch/3 lists under camera, loads its value clean, saves as patch/3 in its folder and is refused as a canvas patch"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_a_group_never_holds_the_meta_kinds_one_list_with_graphview",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: Group refuses a media channel and All outputs in words and keeps warp"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_an_empty_group_key_is_one_refusal_and_one_reading",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: an empty or non-text group key is read as a group patch and refused in one line"
+  },
+  {
+   "id": "tests/test_patches_one_format.py::test_a_groups_folder_refuses_what_is_no_patch_of_that_group",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a whole loadable, a canvas patch, another group's patch and a blank group in patches/dream are each refused naming the mismatch"
+  },
+  {
+   "id": "tests/test_plan31_32_merge.py::test_a_pattern_and_a_bin_save_as_6_and_round_trip",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: steps, an envelope attack, a media bin and a backdrop wire save in the newest schema, reload and resave byte-stable"
+  },
+  {
+   "id": "tests/test_plan31_32_merge.py::test_an_older_build_refuses_the_combined_save",
+   "overturn": true,
+   "why": "narrowing the loadable kind's versions so the newest save reads as newer proves the same refusal-with-update-words as a /14 file read through the app's library",
+   "reason": "duplicate",
+   "covered_by": "tests/test_format_lane.py::test_a_newer_loadable_says_what_to_do"
+  },
+  {
+   "id": "tests/test_plan31_32_merge.py::test_a_media_value_is_saved_wherever_it_stands",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a media value is written whether at the module default or the build's, and a load lands the file's value, never default.json's"
+  },
+  {
+   "id": "tests/test_plan31_review.py::test_a_refused_load_keeps_the_extra_voices_and_their_values",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a load that raises on a bad value leaves the extra LFO and envelope and every patch value as they were"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_an_untouched_loadable_saves_as_6_with_every_value",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a save holds every patch value, effects only where the section names them, never the transport, and resaves byte-stable"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_a_3_round_trips_and_a_2_after_it_puts_the_defaults_back",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a saved pattern reloads as saved, and loading the plain patch after it puts the step and envelope back to build values"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_a_section_less_seven_loads_black_and_says_so",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a file with no, an empty or a bare graph section loads as outputs only, no effect, said, and saves that frame"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_a_seven_is_never_migrated_or_filled_in",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: a wired frame with a look-back is folded to its public parts and nothing else is added or said migrated"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_an_effect_not_in_a_seven_section_is_absent_everywhere",
+   "overturn": false,
+   "why": "body asserts the named outcome through the public road: palette values with no palette in the section become no params, no node, no FX row, a note, and are not saved"
+  }
+ ]
+}

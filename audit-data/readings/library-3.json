@@ -1,0 +1,940 @@
+{
+ "unit": "library-3",
+ "area": "library",
+ "tests": [
+  {
+   "id": "tests/test_playlist.py::test_the_file_round_trips",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26",
+    "library.5"
+   ],
+   "why": "saves a playlist through the library and reads it back equal, checking the playlist/1 schema and that entries hold only a name and a dwell"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_save_goes_over_the_file_the_name_resolves_to",
+   "verdict": "keep",
+   "outcomes": [
+    "library.14"
+   ],
+   "why": "a save of a name held by 'my cart v2.json' writes over that file and makes no second slug file"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_save_by_the_key_keeps_a_conflict_copy_itself",
+   "verdict": "keep",
+   "outcomes": [
+    "library.14",
+    "new.3"
+   ],
+   "why": "saving the Drive conflict copy by its listed key changes the copy and leaves the real cart.json untouched"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_playlist_is_never_landed_and_says_so",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "lib.load on the playlists group raising and group_folder naming 'playlists' are internal; no app road loads a playlist as a look"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_file_of_another_kind_or_a_newer_build_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "library.6"
+   ],
+   "why": "a playlist/2 file is refused with the update words and a preset file in playlists/ is refused naming the kind"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_bad_row_is_left_out_and_said_and_the_rest_plays",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "each out-of-range or malformed row is left out with a note naming it, said once, and the good row still loads off air"
+  },
+  {
+   "id": "tests/test_playlist.py::test_it_cannot_write_what_it_will_not_read",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "Entry refuses an infinite, zero or over-30 s dwell/fade and an empty name, so a save cannot write a row the read would drop"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_huge_number_in_a_real_file_is_only_a_row_left_out",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the same infinite and 10**400 rows are already parametrized cases of the bad-row test",
+   "covered_by": "tests/test_playlist.py::test_a_bad_row_is_left_out_and_said_and_the_rest_plays"
+  },
+  {
+   "id": "tests/test_playlist.py::test_its_top_fade_is_the_crossfaders_own",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares two constants (FADE_MAX_S and output.xfade_s's hi); no outcome changes if they differ"
+  },
+  {
+   "id": "tests/test_playlist.py::test_no_patchs_row_may_press_one_on_this_head_too",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "meta_refusal/is_shared_meta_id on the ids is a property; the real load dropping such rows is checked on real decks",
+   "covered_by": "tests/test_playlist.py::test_a_patch_file_with_a_row_on_it_loses_the_row_and_says_so"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_missing_dwell_is_five_minutes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the default dwell value, an internal choice"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_library_lists_playlists_as_a_kind_and_never_as_a_module_group",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the kinds set, a folder's absence and a dirty flag after poll; listing and saving playlists is proven by the round-trip test"
+  },
+  {
+   "id": "tests/test_playlist.py::test_library_tool_ignores_playlists",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks migrate_library's group_plan on a playlists folder, a one-off migration tool the library has been run through"
+  },
+  {
+   "id": "tests/test_playlist.py::test_play_lands_the_entry_on_the_deck_off_air_and_fades",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26",
+    "library.30"
+   ],
+   "why": "play loads the first entry on deck 2 (off air), never deck 1, and fades only on the next tick after the warm"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_next_look_loads_lead_seconds_before_its_fade_and_the_dwell_runs_fade_to_fade",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "the next entry loads exactly LEAD_S before its fade, waits, then fades and sets the following fade a dwell later"
+  },
+  {
+   "id": "tests/test_playlist.py::test_it_wraps_and_runs_on_through_many_advances",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "400 s of ticks play a,b,a,b... about forty advances onto both decks: an unattended cart keeps going"
+  },
+  {
+   "id": "tests/test_playlist.py::test_fade_seconds_come_from_the_entry_and_zero_is_a_cut",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "the crossfade asked for carries each entry's fade_s, 8.0 then 0.0"
+  },
+  {
+   "id": "tests/test_playlist.py::test_no_guard_a_deck_with_an_open_step_is_written_over",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the stand-in's undo.open is never read by Playing, so it cannot fail; the real-deck dirty test proves no guard",
+   "covered_by": "tests/test_playlist.py::test_a_dirty_deck_off_air_is_written_over"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_missing_patch_is_skipped_and_said_and_the_next_plays",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "a missing entry is warned as skipped and the next entry loads off air and becomes the one played"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_bad_file_is_skipped_too",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same skip path as the missing-patch test with a different LibraryError text",
+   "covered_by": "tests/test_playlist.py::test_a_missing_patch_is_skipped_and_said_and_the_next_plays"
+  },
+  {
+   "id": "tests/test_playlist.py::test_every_entry_missing_stays_on_says_once_and_plays_when_they_are_back",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "with every entry gone it stays on, fades nothing, says so once, retries a dwell later and plays when the files return"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_empty_list_stays_on_and_plays_when_it_has_something",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "an empty file keeps it on with a warning and the entry added later is loaded"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_advance_waits_for_a_fade_or_a_fader_between_its_ends",
+   "verdict": "keep",
+   "outcomes": [
+    "library.30",
+    "library.26"
+   ],
+   "why": "while the meta controller is mixing nothing loads or fades, the wait is said once, and the load happens once mixing stops"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_hand_across_to_the_look_armed_has_played_it_and_it_moves_on",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a hand taking the armed look on air counts as played: no fade into itself, the dwell runs from the hand, and the next entry loads"
+  },
+  {
+   "id": "tests/test_playlist.py::test_step_goes_on_or_back_now",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "step(1) loads b and step(-1) loads a again, each at the next tick"
+  },
+  {
+   "id": "tests/test_playlist.py::test_two_quick_steps_back_go_back_two",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "two steps back from b before a tick land d (wrapping), not a"
+  },
+  {
+   "id": "tests/test_playlist.py::test_two_quick_steps_on_go_on_two",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the mirror of the two-steps-back case, which also exercises the wrap",
+   "covered_by": "tests/test_playlist.py::test_two_quick_steps_back_go_back_two"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_step_when_a_look_is_armed_fades_to_it_and_a_second_goes_past",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a step with c armed fades to c with no extra load and moves the place to c"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_step_while_stopped_moves_where_play_goes_on_from",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "steps while stopped load and fade nothing, and play then starts from the stepped entry"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_edit_to_the_file_lands_at_the_next_load",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "a changed file's new second entry z is what loads at the next advance"
+  },
+  {
+   "id": "tests/test_playlist.py::test_it_reads_again_by_the_name_it_was_chosen_by_not_the_name_inside",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26",
+    "library.14"
+   ],
+   "why": "a conflict copy whose inner name is 'cart' is re-read only by its own key"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_file_that_has_gone_keeps_the_last_list_and_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "with the file unreadable, the next entry from the last read still loads and the warning says so"
+  },
+  {
+   "id": "tests/test_playlist.py::test_stop_stops_and_play_goes_on",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "after stop no load or fade happens and left() is None; play resumes with the next entry"
+  },
+  {
+   "id": "tests/test_playlist.py::test_play_with_nothing_chosen_says_so",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the warning text when no list is chosen; nothing plays either way"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_warm_draw_is_waited_for_and_a_look_that_will_not_draw_is_skipped",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "no fade starts while the warm is pending, a warm error skips the look with a warning, and the next entry loads and fades"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_missing_patch_on_the_real_decks_is_the_librarys_own_refusal_and_is_skipped",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "on the real decks the library's refusal for a missing patch is skipped and the next patch lands on the off-air deck while on air stays"
+  },
+  {
+   "id": "tests/test_playlist.py::test_crossfade_seconds_zero_is_a_cut_on_the_real_meta_controller",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the real-deck advance test ends on an entry with fade 0 and asserts the cut",
+   "covered_by": "tests/test_playlist.py::test_on_the_real_decks_an_advance_loads_off_air_and_the_fader_takes_it_on_air"
+  },
+  {
+   "id": "tests/test_playlist.py::test_crossfade_seconds_write_nothing_over_output_xfade_s",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the real-deck advance test asserts output.xfade_s base stays 4.0 after an entry's own fade",
+   "covered_by": "tests/test_playlist.py::test_on_the_real_decks_an_advance_loads_off_air_and_the_fader_takes_it_on_air"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_advance_is_one_mix_pass",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.29"
+   ],
+   "rewrite": "assert only that playlist.py imports nothing of the package but library (plus stdlib); drop the list of forbidden attribute names",
+   "why": "the import set is the layering rule; the banned-names list pins spellings and fails on harmless renames"
+  },
+  {
+   "id": "tests/test_playlist.py::test_it_is_a_watched_module_after_the_library",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "hot-reload module order belongs to the host part's hot reload, a not-outcome here"
+  },
+  {
+   "id": "tests/test_playlist.py::test_on_the_real_decks_an_advance_loads_off_air_and_the_fader_takes_it_on_air",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26",
+    "library.30"
+   ],
+   "why": "real decks: the entry loads off air without touching the room's patch values, the fader takes it on air, the next loads off air, and a 0 s fade cuts"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_dirty_deck_off_air_is_written_over",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "a dirty off-air deck is loaded over by the advance and ends clean, so an unattended cart never stalls"
+  },
+  {
+   "id": "tests/test_playlist.py::test_it_ticks_after_the_fader_so_it_sees_the_frames_deck_on_air",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the call order inside MetaController.tick; the real-deck advance test shows loads go off air"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_hot_reload_lists_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "hot-reload targets are the host part's contract, a not-outcome here"
+  },
+  {
+   "id": "tests/test_playlist.py::test_no_patch_can_press_it_and_it_is_in_one_layer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks param flags and identity across decks; what matters, that a patch's rows onto them are dropped, is the next test"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_patch_file_with_a_row_on_it_loses_the_row_and_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "library.4"
+   ],
+   "why": "a loadable patch with a route and a desk row onto playlist params loads with both dropped and noted, and the table holds neither"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_latch_on_an_install_load_and_fade_refuse_undo_until_a_change",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "after playlist loads and fades, undo leaves the panel deck's values unchanged and says nothing to undo"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_change_opens_the_stack_and_undo_can_then_reach_a_load_the_playlist_made",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "after a person's change, two undos take the deck back past the playlist's WAKE load"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_long_run_keeps_the_undo_stacks_bounded",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "a long run of advances leaves it playing with every undo stack at or under LIMIT, so a cart does not grow memory"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_playlist_is_no_section_of_the_pane",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins pane key and tab tables; no outcome of the library"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_chip_opens_the_popup_and_it_works",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "keep the drive: chip opens the popup, play toggles playlist.play, removing a row rewrites the file, next and play-off work; drop the popup width, the under-the-chip geometry and the truncated label text",
+   "why": "it is the one end-to-end check that the popup edits the file, but most of its asserts pin layout"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_new_list_named_like_one_there_empties_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a new list whose slug is cart's is refused with a warning and cart's entries survive; a free name makes and selects an empty list"
+  },
+  {
+   "id": "tests/test_playlist.py::test_removing_an_entry_before_the_place_keeps_the_place",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "removing the row before b leaves b on air and c next"
+  },
+  {
+   "id": "tests/test_playlist.py::test_removing_an_entry_keeps_what_is_armed_and_says_the_right_one",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "removing a row before the armed c keeps c's fade and dwell and the status names c, 2 of 3"
+  },
+  {
+   "id": "tests/test_playlist.py::test_removing_what_is_on_air_or_armed_lets_it_go",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "removing the on-air or armed entry clears it and points next at c"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_save_from_the_other_mac_keeps_the_place_too",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "a re-read file with a row inserted keeps a as the place and loads b next"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_edit_is_over_the_file_as_it_is_now",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "removing a after the other Mac added a row writes [theirs, b], keeping their row"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_row_gone_from_the_file_is_said_and_nothing_changes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "removing a row already gone from the file returns False, warns, and leaves the file as it is"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_refused_save_leaves_memory_as_the_disk_has_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "when save_playlist raises, the in-memory list is unchanged and the reason is warned"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_typed_dwell_is_brought_into_range_and_the_line_can_say_it",
+   "verdict": "keep",
+   "outcomes": [
+    "library.26"
+   ],
+   "why": "inf, 1e39, 0 and nan typed as a dwell are clamped into range in the file and the status line draws without raising"
+  },
+  {
+   "id": "tests/test_playlist.py::test_an_edit_in_the_section_stays_in_the_file_it_was_chosen_from",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3",
+    "library.14"
+   ],
+   "why": "adding to a conflict copy writes only that copy and leaves cart.json as it was"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_params_walk_too",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "firing playlist.prev twice on the real registry moves next two back and the advance loads ACID off air"
+  },
+  {
+   "id": "tests/test_playlist.py::test_cmd_z_over_the_section_takes_back_nothing_and_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "a cmd-Z over the playlist section leaves the master gain and the deck's bright as they were, moves no focus, and says nothing here"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_section_says_when_nothing_will_play",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins status-line words, a not-outcome"
+  },
+  {
+   "id": "tests/test_playlist.py::test_the_section_says_where_it_has_got_to",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins exact status-line strings, a not-outcome"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_scene_target_lets_go_of_all_it_made",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "every GL object a SceneTarget makes over three resizes is released exactly once at release"
+  },
+  {
+   "id": "tests/test_playlist.py::test_a_dwell_typed_and_then_the_popup_dismissed_is_kept",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a dwell typed in the popup and then dismissed by an outside click is written to the file and to the playing list"
+  },
+  {
+   "id": "tests/test_retaper.py::test_an_old_loadable_loads_as_the_tool_rewrites_it",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "proves the one-off retaper tool and the load agree byte for byte on a pre-taper file; the library has been through it and the test pins byte layout and a count of 23 dream knobs"
+  },
+  {
+   "id": "tests/test_retaper.py::test_a_file_written_without_the_marker_says_which_depths_it_rescaled",
+   "verdict": "keep",
+   "outcomes": [
+    "library.4"
+   ],
+   "why": "a hand-written loadable with no units key loads with its depths rescaled and one note naming each route's old and new depth; the saved marked file loads with no notes"
+  },
+  {
+   "id": "tests/test_retaper.py::test_a_patch_carries_the_marker_and_an_old_one_is_read_as_it_was",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "reads a pre-taper patch fixture; patches are migrated to patch/3 and lift writes the marker"
+  },
+  {
+   "id": "tests/test_save_live.py::test_it_is_the_learnable_action_a_pad_presses",
+   "verdict": "rewrite",
+   "outcomes": [
+    "library.17"
+   ],
+   "rewrite": "fire preset.save_new and assert a new file was written, it is the loaded patch with a clean dot, and the file it was saved from is unchanged; drop the label string",
+   "why": "current != before is a weak proof of the save a pad presses, and the label pins wording"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_slash_typed_in_the_name_is_part_of_the_name_not_a_folder",
+   "verdict": "keep",
+   "outcomes": [
+    "library.14"
+   ],
+   "why": "a typed 'AC/DC' saves as 'AC - DC' in the loaded patch's folder, not into a new AC folder"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_named_save_refuses_a_file_on_disk_the_list_does_not_see",
+   "verdict": "keep",
+   "outcomes": [
+    "library.17"
+   ],
+   "why": "a named save onto a file the list misses (case-folded disk) is refused and the file kept, while a free name saves"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_library_not_yet_moved_saves_into_presets",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the presets/ not-moved fallback is a not-outcome; both libraries are moved to loadable/"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_library_not_yet_moved_refuses_a_name_another_folder_holds",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the presets/ not-moved fallback is a not-outcome; both libraries are moved to loadable/"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_second_scene_is_declared_by_its_entry",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins graph helper names (SceneAt, NUMBERED_FRAME_KINDS, entry_declares); a second scene declaring and drawing is proven by the two-angle draw"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_wire_to_an_undeclared_scene_is_refused_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "library.4"
+   ],
+   "why": "a wire to scene.2 with no scene.2 entry reads with a note saying to add the entry"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_scenes_instance_is_a_whole_number_from_1",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "library.3"
+   ],
+   "why": "a scene entry with instance 0, -1, True or '2' makes read_graph raise GraphError, so the load is refused"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_scenes_pins_are_its_own",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "mostly pins pin-parsing helpers; the cover-into-mask rule is shown by the keyed cover draw"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_two_scenes_build_side_by_side_each_with_its_own_cover",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "build_graph node names for two scenes and their covers are checked, and drawn, by the keyed cover test",
+   "covered_by": "tests/test_scenes_numbered.py::test_a_keyed_scenes_cover_masks_its_own_pass"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_the_eye_orbits_the_origin_and_is_the_old_one_at_rest",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "eye matrix maths; the first scene at rest drawing as before and the turned eye are checked in pixels",
+   "covered_by": "tests/test_scenes_numbered.py::test_two_outputs_show_one_tesseract_from_two_angles_posed_once"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_declare_scenes_comes_and_goes_and_keeps_the_first",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1",
+    "library.1"
+   ],
+   "rewrite": "assert the first scene's eye ids are exactly eye.fov/eye.distance (no yaw/pitch added) and that eye.<n>.* appear and go with scene.<n>; drop the group, PATCH_GROUPS, is_eye_id and EYE_KEYS identity asserts",
+   "why": "keeping the first eye's ids keeps saved shows loading as before, but half the asserts pin helpers"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_each_eye_is_on_its_scenes_node",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "graphview's owner rule is what param_ids uses; the eye params listed on each node are checked there",
+   "covered_by": "tests/test_scenes_numbered.py::test_a_scenes_eye_params_are_listed_on_its_node"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_two_outputs_show_one_tesseract_from_two_angles_posed_once",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "two scenes into two outputs draw different pictures, posed once, the first equal to a lone scene and the second equal to a lone scene.2 at the same yaw"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_second_scene_at_the_default_eye_draws_as_the_first",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a default eye drawing as the first is the base of the two-angle proof",
+   "covered_by": "tests/test_scenes_numbered.py::test_two_outputs_show_one_tesseract_from_two_angles_posed_once"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_each_scene_has_its_own_target",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "new.5"
+   ],
+   "why": "each scene has its own pass and texture, and a graph without scene.2 drops its pass"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_the_picker_adds_the_next_scene_seeing_what_the_first_sees",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "adding a scene in GRAPH makes scene.2 with the first's geometry wires in order and its eye params at the origin; dropping it removes its eye params"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_scenes_eye_params_are_listed_on_its_node",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "scene.2's node lists exactly its eye.2.* params and the first scene's node lists none of them"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_patchs_scene_spawns_as_the_next_one_its_eye_renamed",
+   "verdict": "keep",
+   "outcomes": [
+    "library.24"
+   ],
+   "why": "spawning a patch's scene.2 into a host holding scene.2 renames it scene.3 with its eye value renamed to eye.3.yaw"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_patchs_first_scene_lands_beside_the_hosts",
+   "verdict": "keep",
+   "outcomes": [
+    "library.24"
+   ],
+   "why": "a patch's first scene spawned into a host with one lands as scene.2"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_keyed_scenes_cover_masks_its_own_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "with either scene keyed, each cover belongs to its own scene, no key pass is made, and both outputs draw"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_a_numbered_scene_saved_alone_stays_numbered_and_spawns_numbered",
+   "verdict": "keep",
+   "outcomes": [
+    "library.24"
+   ],
+   "why": "lifting scene.2 keeps its number and eye value; spawning keeps or renumbers it by the host's scenes"
+  },
+  {
+   "id": "tests/test_scenes_numbered.py::test_graph_draws_every_scenes_pins_and_their_cables",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "GRAPH shows scene.2's cover and depth pins on its own node and draws the cover cable as a mask"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_dry_run_writes_nothing_and_says_what_it_would_do",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a run without --apply leaves every library byte and makes no backup"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_apply_backs_up_then_writes_the_look_and_the_wires",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "--apply makes a byte-equal backup, writes the look and standard wires into three patches, leaves the two others, and a second run writes nothing and makes no backup"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_written_patch_loads_with_the_notes_it_had",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the tool's own guard compares loads before writing; that guard refusing a drift is the stronger test",
+   "covered_by": "tests/test_set_hands_look.py::test_a_change_that_lands_something_else_is_not_written"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_apply_refuses_while_the_app_is_open",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "with the app open --apply returns 1, says quit first, and changes no byte"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_the_loadable_folder_itself_names_the_library",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "argument parsing of the folder form; the dry-run output it checks is the same as the dry-run test"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_null_values_patch_is_set_and_does_not_end_the_run",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a values:null edge case inside a one-off tool's walk"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_an_older_whole_patch_is_named_for_the_migration_and_left",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "a hyperspace.preset file in presets/; the library is past that schema and folder"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_pairs_patch_lands_its_camera_as_it_did",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "values as pairs with an unmarked camera pan is an old file shape the library no longer holds"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_change_that_lands_something_else_is_not_written",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a look change that also moves view.bright is not written and is named as landing something else"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_no_machine_is_todays_library",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "last_install written to the machine home is asserted in the split test",
+   "covered_by": "tests/test_shared_library.py::test_a_save_lands_in_the_library_and_last_show_in_the_machine_home"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_save_lands_in_the_library_and_last_show_in_the_machine_home",
+   "verdict": "keep",
+   "outcomes": [
+    "library.12",
+    "library.19"
+   ],
+   "why": "a patch and install save land in the library with only last_install in the machine home; with the folder gone a relaunch warns, lists nothing, refuses a save and creates nothing"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_missing_library_is_said_and_never_created",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the warning and the folder not created are asserted by the split test",
+   "covered_by": "tests/test_shared_library.py::test_a_save_lands_in_the_library_and_last_show_in_the_machine_home"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_missing_library_lists_nothing",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "an empty list and the untitled install with the folder gone are asserted by the split test",
+   "covered_by": "tests/test_shared_library.py::test_a_save_lands_in_the_library_and_last_show_in_the_machine_home"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_every_write_into_a_missing_library_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "library.12"
+   ],
+   "why": "save, module save, delete, rename, empty trash, install save and write, and a raw write each raise naming the missing library, and nothing is made in the library or the home"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_bank_save_into_a_missing_library_is_said_not_raised",
+   "verdict": "keep",
+   "outcomes": [
+    "library.12",
+    "library.18"
+   ],
+   "why": "a slot save with the library gone reports on the footer instead of raising and creates nothing"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_library_given_alone_is_created_as_today",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "Library(path) with no machine making its folder is how tests build libraries, not an app road"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_write_is_atomic_and_leaves_no_temp_file",
+   "verdict": "keep",
+   "outcomes": [
+    "library.9"
+   ],
+   "why": "two writes leave only a.json with the last text; a failed replace raises naming the file, keeps the old text and leaves no temp"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_the_temp_file_is_never_a_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "library.9"
+   ],
+   "why": "mid-write no *.json is visible and the temp is a dot-named .tmp"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_cloud_conflict_copy_is_listed_beside_its_file",
+   "verdict": "keep",
+   "outcomes": [
+    "library.14",
+    "library.15"
+   ],
+   "why": "a Drive conflict copy lists as its own name beside the original, loads, renames and deletes on its own, leaving one HI FREK"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_two_files_of_one_name_neither_canonical_both_list",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which path the private _index picks for a shared inner name, using an old preset/1 module file"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_no_library_path_is_no_library_and_the_home_gets_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "library.12"
+   ],
+   "why": "with no [library] path nothing lists, patch and install saves are refused naming config.toml, and the home gets no folder"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_a_home_that_still_holds_a_library_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "library.12"
+   ],
+   "why": "strays names loadable/ and installs/ in the home, never machine folders, and says nothing when home and library are one"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_ensure_home_makes_the_home_and_no_library_in_it",
+   "verdict": "keep",
+   "outcomes": [
+    "library.12"
+   ],
+   "why": "ensure_home makes an empty home with no library folders in it"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_strays_name_no_folder_when_there_is_no_library",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which words the strays line uses when there is no library; wording is a not-outcome"
+  },
+  {
+   "id": "tests/test_sinks.py::test_hands_out_becomes_the_hands_daw_entry_with_a_note_when_written",
+   "verdict": "keep",
+   "outcomes": [
+    "library.28"
+   ],
+   "why": "[hands] out becomes one hands-daw midi-out entry with one note, none when out is empty or hands off, and an explicit [[devices]] list is kept as written"
+  },
+  {
+   "id": "tests/test_stroke_space.py::test_the_switch_is_in_a_saved_loadable_and_loads_back",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "one param's save/load and its build value when absent are what the generic round-trip and missing-id tests prove for every persisted param",
+   "covered_by": "tests/test_loadable.py::test_a_loadable_round_trips"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A graph may hold any number of scenes: each scene.<n> is declared by its entry, has its own eye params (eye.<n>.*) listed on its node, draws the one shared world through its own eye into its own target, and the first scene's eye keeps its ids so saved looks draw as before; a wire to an undeclared scene is said.",
+   "severity": 2,
+   "why": "two outputs showing one show from two angles is a live feature; a break shows the wrong or a black picture on the second projector"
+  },
+  {
+   "outcome": "The playlist's play/next/prev controls start, stop and step it: a step goes on or back at the next tick (steps add up), a step while stopped moves where play resumes, and a hand on the crossfader that takes the armed look on air counts as having played it.",
+   "severity": 2,
+   "why": "the operator drives an install's cart by these controls; a break skips or repeats looks or fades a look into itself"
+  },
+  {
+   "outcome": "Editing a playlist from the panel (new, add, remove, dwell) writes over the file as it is on disk now by the key it was chosen by, never empties another list, keeps what is on air and armed, and a stale or refused edit changes nothing and is said.",
+   "severity": 2,
+   "why": "the other Mac's edits through Drive or a conflict copy would be lost or the cart would jump"
+  },
+  {
+   "outcome": "On an install the loads and fades a playlist makes are never taken back by a cmd-Z until a person changes something, a cmd-Z over the playlist section takes back nothing, and a long run keeps every undo stack bounded.",
+   "severity": 2,
+   "why": "a cmd-Z at a cart left running would swap the look on air, and unbounded stacks grow memory over a night"
+  },
+  {
+   "outcome": "A render target releases every GL object it made, across resizes and at release, and a graph that drops a scene lets its target go.",
+   "severity": 3,
+   "why": "a leak of 10-15 MB per fade ends an unattended cart"
+  },
+  {
+   "outcome": "A tool that rewrites the owner's library writes nothing on a dry run, backs the library up before --apply, refuses while the app is open, and leaves (and names) any file whose load would change beyond the intended edit.",
+   "severity": 3,
+   "why": "the tools run on the shared Drive library; a bad run would rewrite every show patch with no way back"
+  }
+ ]
+}

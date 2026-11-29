@@ -1,0 +1,2374 @@
+{
+ "area": "library",
+ "files": [
+  {
+   "path": "tests/library/test_config.py",
+   "topic": "config.toml: defaults, bad values, the library path, the devices list",
+   "tests": [
+    {
+     "name": "test_a_config_that_will_not_parse_is_the_defaults_with_the_error_said",
+     "outcomes": [
+      "library.27"
+     ],
+     "how": "merge",
+     "asserts": "an unparsable file, or a scalar where a table belongs, gives the defaults for that section and an error string, never a raise, while good sections still land",
+     "tier": "fast",
+     "from": [
+      "tests/test_config.py::test_a_bad_file_keeps_the_defaults_and_carries_the_error",
+      "tests/test_config.py::test_a_scalar_in_place_of_any_section_is_an_error_and_the_defaults_stand"
+     ]
+    },
+    {
+     "name": "test_every_key_has_a_default_and_a_file_overrides_it",
+     "outcomes": [
+      "library.27"
+     ],
+     "how": "merge",
+     "asserts": "no file gives the defaults, a file overrides key by key with the defaults filling the rest, screens() is never empty, and the [overlay] alias merges under [output] with one note",
+     "tier": "fast",
+     "from": [
+      "tests/test_config.py::test_output_defaults_fill_and_a_file_overrides",
+      "tests/test_config.py::test_no_screens_list_is_one_output_as_today",
+      "tests/test_config.py::test_overlay_is_an_alias_merged_under_output_and_noted_once"
+     ]
+    },
+    {
+     "name": "test_a_bad_scalar_value_becomes_its_default_with_a_note",
+     "outcomes": [
+      "library.27"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over keep_awake, output dim, bg and alpha: a wrong-typed or out-of-range value becomes its default (dim floored at 0.1) with a note and a good value passes silently",
+     "tier": "fast",
+     "from": [
+      "tests/test_awake.py::test_a_keep_awake_that_is_not_a_switch_stays_on_with_a_note",
+      "tests/test_config.py::test_a_config_dim_cannot_launch_an_output_black",
+      "tests/test_config.py::test_a_ground_or_opacity_that_is_not_a_number_is_the_default_with_a_note"
+     ]
+    },
+    {
+     "name": "test_the_screens_list_is_checked_entry_by_entry",
+     "outcomes": [
+      "library.27"
+     ],
+     "how": "merge",
+     "asserts": "a screens list wins over the scalar keys with a note; outputs past four and non-table entries drop with a note; a monitor by name is kept; a non-number, nan or inf monitor is -1 with a note",
+     "tier": "fast",
+     "from": [
+      "tests/test_config.py::test_a_fifth_screen_is_dropped_with_a_note",
+      "tests/test_config.py::test_a_screens_list_wins_over_the_scalar_keys_with_a_note",
+      "tests/test_config.py::test_a_screen_named_in_a_list_is_kept_for_the_launch",
+      "tests/test_config.py::test_a_screen_that_is_not_a_number_is_minus_one_and_a_note"
+     ]
+    },
+    {
+     "name": "test_the_library_path_is_resolved_to_an_absolute_path",
+     "outcomes": [
+      "library.27"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: ~ expands, a relative path resolves against the config folder, an absolute one stays, and a non-text path is empty with a note",
+     "tier": "fast",
+     "from": [
+      "tests/test_config.py::test_library_path_expands_the_user",
+      "tests/test_config.py::test_library_path_relative_to_the_config_folder",
+      "tests/test_config.py::test_library_path_not_text_stays_in_the_home"
+     ]
+    },
+    {
+     "name": "test_laptop_reads_a_rig_config_as_one_plain_window",
+     "outcomes": [
+      "library.27"
+     ],
+     "how": "as-is",
+     "asserts": "config.laptop turns any rig config into one window on the primary screen with no overlay at launch, later outputs dropped, publishing kept, said once",
+     "tier": "fast",
+     "from": [
+      "tests/test_config.py::test_laptop_reads_a_meta_config_for_one_screen"
+     ]
+    },
+    {
+     "name": "test_the_devices_list_is_checked_per_entry",
+     "outcomes": [
+      "library.28"
+     ],
+     "how": "merge",
+     "asserts": "bad roles, kinds and duplicates in [[devices]] drop with a problem each while the rest keep, and read_devices returns entries and problems (an unparsable file included) without printing",
+     "tier": "fast",
+     "from": [
+      "tests/test_config.py::test_a_devices_list_wins_and_is_checked_per_entry",
+      "tests/test_config.py::test_read_devices_reports_problems_and_prints_nothing"
+     ]
+    },
+    {
+     "name": "test_the_old_device_tables_translate_into_entries",
+     "outcomes": [
+      "library.28"
+     ],
+     "how": "merge",
+     "asserts": "without [[devices]], [midi]/[gamepad]/[hands] and [hands] out become the equivalent entries with one note each, and an explicit list is kept as written",
+     "tier": "fast",
+     "from": [
+      "tests/test_config.py::test_no_devices_list_translates_the_old_tables_with_one_note_each",
+      "tests/test_sinks.py::test_hands_out_becomes_the_hands_daw_entry_with_a_note_when_written"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_save_and_load.py",
+   "topic": "a loadable patch saved and loaded again lands the same look, written in the newest schema",
+   "tests": [
+    {
+     "name": "test_a_saved_patch_loads_back_as_the_same_look_and_clean",
+     "outcomes": [
+      "library.1",
+      "library.5"
+     ],
+     "how": "merge",
+     "asserts": "a patch with edited values, desk rows, macros, steps, an envelope, a media bin and a backdrop wire saves as /13, loads back after another patch with the same signature and a clean dot, and resaves byte-stable; macros never reach the install",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_loadable_round_trips",
+      "tests/test_loadable.py::test_a_loadable_with_a_desk_and_macros_round_trips",
+      "tests/test_library.py::test_macros_are_patch_state",
+      "tests/test_plan31_32_merge.py::test_a_pattern_and_a_bin_save_as_6_and_round_trip",
+      "tests/test_plan31_wiring.py::test_a_3_round_trips_and_a_2_after_it_puts_the_defaults_back"
+     ]
+    },
+    {
+     "name": "test_a_patch_carries_its_dial_readings_resize_values_and_node_mode",
+     "outcomes": [
+      "library.1"
+     ],
+     "how": "merge",
+     "asserts": "dial readings and a resize node's values save and load into a fresh rig with no unknown-id note, a file naming no reading gets the launch readings, and entering and leaving node mode leaves the document as it was",
+     "tier": "fast",
+     "from": [
+      "tests/test_dial.py::test_a_loadable_patch_keeps_its_readings",
+      "tests/test_loadable.py::test_resize_values_save_and_load_with_the_loadable",
+      "tests/test_node_mode_pad.py::test_a_save_after_leaving_is_what_it_was"
+     ]
+    },
+    {
+     "name": "test_the_spin_pose_saves_and_loads_as_itself",
+     "outcomes": [
+      "library.1"
+     ],
+     "how": "as-is",
+     "asserts": "poses at and past plus or minus pi save, load and save again to the same bytes",
+     "tier": "fast",
+     "from": [
+      "tests/test_one_camera.py::test_a_pose_at_the_edge_of_the_turn_saves_loads_and_saves_as_itself"
+     ]
+    },
+    {
+     "name": "test_desk_fader_rows_land_lit_and_drive_their_params_after_pickup",
+     "outcomes": [
+      "library.1",
+      "library.2"
+     ],
+     "how": "merge",
+     "asserts": "a patch binding S1-S8 loads with no note and lights the eight; each fader drives its param once picked up, and one already on the other layer's value catches on its first move",
+     "tier": "fast",
+     "from": [
+      "tests/test_desk_faders.py::test_a_loadable_with_fader_rows_lights_s1_s8_and_drives_them",
+      "tests/test_desk_faders.py::test_a_fader_on_its_value_when_the_layer_switches_is_caught_at_once"
+     ]
+    },
+    {
+     "name": "test_a_bus_cut_is_saved_cleared_by_another_load_and_put_back_by_its_undo",
+     "outcomes": [
+      "library.1",
+      "library.22"
+     ],
+     "how": "as-is",
+     "asserts": "a bus cut dirties the patch, is saved under bus, cleared by loading another patch, and that load's undo puts it back",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_line.py::test_a_cut_is_the_loadables_undone_with_it_and_held_in_its_dot"
+     ]
+    },
+    {
+     "name": "test_a_save_writes_the_newest_schema_with_effects_only_where_the_graph_names_them",
+     "outcomes": [
+      "library.5",
+      "library.4"
+     ],
+     "how": "rewrite",
+     "asserts": "a save is /13 holding every patch value and no transport, a media value is written at any value, an effect the graph section does not name is no param, no node, a note and not saved; no assert on VERSIONS or WIRED_SCHEMA",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan31_wiring.py::test_an_untouched_loadable_saves_as_6_with_every_value",
+      "tests/test_loadable.py::test_a_wired_loadable_saves_as_v6",
+      "tests/test_plan31_32_merge.py::test_a_media_value_is_saved_wherever_it_stands",
+      "tests/test_plan36_seven.py::test_an_effect_not_in_a_seven_section_is_absent_everywhere"
+     ]
+    },
+    {
+     "name": "test_a_save_writes_no_row_on_a_meta_param",
+     "outcomes": [
+      "library.5"
+     ],
+     "how": "merge",
+     "asserts": "neither a desk row loaded onto a meta param nor a meta row already in the live table is written by the next save",
+     "tier": "fast",
+     "from": [
+      "tests/test_layer_boundary.py::test_a_file_saved_after_it_holds_none_of_them",
+      "tests/test_meta_rule.py::test_a_row_a_hot_reload_left_is_not_saved"
+     ]
+    },
+    {
+     "name": "test_the_next_save_of_an_old_patch_drops_its_retired_desk_rows",
+     "outcomes": [
+      "library.5",
+      "library.10"
+     ],
+     "how": "as-is",
+     "asserts": "the next save of a patch holding retired pad rows writes its desk without them, trashes the old file byte for byte and leaves other files untouched",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_the_next_save_of_an_old_loadable_writes_the_desk_without_the_pads"
+     ]
+    },
+    {
+     "name": "test_a_loadable_lists_loads_saves_and_deletes_in_the_library",
+     "outcomes": [
+      "library.1",
+      "library.14"
+     ],
+     "how": "as-is",
+     "asserts": "a loadable lists, loads clean, dirties on a route edit, saves as the newest schema into loadable/, reloads its routes and deletes through the trash",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_loadables_are_the_librarys_one_document_kind"
+     ]
+    },
+    {
+     "name": "test_grouping_a_run_never_changes_the_picture",
+     "outcomes": [
+      "library.1"
+     ],
+     "how": "rewrite",
+     "asserts": "for one or two representative patches, a twin with its main run grouped draws exactly the ungrouped picture",
+     "tier": "slow",
+     "from": [
+      "tests/test_golden_frames.py::test_every_loadable_with_its_main_run_grouped_draws_its_goldens"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_what_a_load_replaces.py",
+   "topic": "a load replaces what the patch owns, nothing else, is refused whole when it cannot land, and is one undo step",
+   "tests": [
+    {
+     "name": "test_a_load_sets_every_patch_param_to_the_file_or_its_build_value",
+     "outcomes": [
+      "library.2"
+     ],
+     "how": "merge",
+     "asserts": "every persisted patch param takes the file's value or its build value, never a default.json or the previous patch's, every route is the file's and the input rows stay",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_loadable_load_lands_every_base_and_replaces_every_route",
+      "tests/test_loadable.py::test_module_labels_are_dropped_and_a_missing_id_is_the_build_value"
+     ]
+    },
+    {
+     "name": "test_a_load_under_a_live_route_lands_the_saved_base_plus_the_route",
+     "outcomes": [
+      "library.2",
+      "library.22"
+     ],
+     "how": "rewrite",
+     "asserts": "parametrized over a knob, a knob already on the committed value and a rotation phase: after a chase commit, the loaded eff_norm is the saved base plus the full route offset, and undo restores the committed state; no private _trim read",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_a_load_under_a_live_route_inherits_no_commit",
+      "tests/test_base_chase.py::test_a_load_with_the_same_value_as_the_commit_inherits_nothing",
+      "tests/test_base_chase.py::test_a_loads_pose_inherits_no_commit"
+     ]
+    },
+    {
+     "name": "test_a_load_replaces_the_desk_layer_and_the_macros",
+     "outcomes": [
+      "library.2"
+     ],
+     "how": "as-is",
+     "asserts": "the desk's patch layer and the macros become the file's, an invariant row drops with a note, the meta rows stay, and an empty desk clears the layer",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_loadable_load_replaces_the_desk_and_the_macros"
+     ]
+    },
+    {
+     "name": "test_a_load_never_touches_a_shared_meta_param",
+     "outcomes": [
+      "library.2"
+     ],
+     "how": "merge",
+     "asserts": "tempo, desk.slew, output.dim and ghost.mirror keep their values through patch, install and module loads and group resets, and the meta controller's own master row stays in the table",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_loadable_load_never_touches_a_meta_param",
+      "tests/test_meta_line.py::test_the_ghost_groups_roads_leave_the_mirror_alone",
+      "tests/test_meta_rule.py::test_the_masters_row_survives_a_load_that_drops_a_loadables"
+     ]
+    },
+    {
+     "name": "test_a_deck_load_never_reaches_the_shared_table_or_the_other_deck",
+     "outcomes": [
+      "library.2",
+      "library.30"
+     ],
+     "how": "merge",
+     "asserts": "sections filled, emptied and swept on one deck leave the other deck's params and the shared meta params the same objects, and a hands node landed with the mirror on starts mirrored",
+     "tier": "fast",
+     "from": [
+      "tests/test_one_mirror.py::test_a_deck_dropping_its_hands_node_takes_nothing_from_the_other",
+      "tests/test_one_mirror.py::test_a_node_taken_with_the_mirror_on_starts_flipped_on_either_deck",
+      "tests/test_one_mirror.py::test_no_section_a_deck_drops_reaches_the_shared_table"
+     ]
+    },
+    {
+     "name": "test_no_corpus_patch_or_install_load_removes_a_shared_param",
+     "outcomes": [
+      "library.2"
+     ],
+     "how": "as-is",
+     "asserts": "every corpus patch on both decks, every install and a new install load without removing a shared param",
+     "tier": "slow",
+     "from": [
+      "tests/test_one_mirror.py::test_no_normal_load_raises_the_shared_drop_warning"
+     ]
+    },
+    {
+     "name": "test_a_load_that_cannot_land_is_refused_whole",
+     "outcomes": [
+      "library.3"
+     ],
+     "how": "merge",
+     "asserts": "a value that will not take raises and leaves the registry, routes, extra LFO and envelope voices, values and loaded name as they were",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_value_that_will_not_land_leaves_the_state_whole",
+      "tests/test_plan31_review.py::test_a_refused_load_keeps_the_extra_voices_and_their_values"
+     ]
+    },
+    {
+     "name": "test_a_listener_that_raises_never_fails_a_load",
+     "outcomes": [
+      "library.3"
+     ],
+     "how": "as-is",
+     "asserts": "every load tells its listeners the name and a listener that raises is a warning, never a failed load",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_load_tells_the_listeners_its_name"
+     ]
+    },
+    {
+     "name": "test_a_load_undo_restores_the_previous_groups_and_group_floor",
+     "outcomes": [
+      "library.22"
+     ],
+     "how": "new",
+     "asserts": "load a patch with groups over one with others, undo, and assert the previous groups and group-number floor are back, a new group never reuses a number, and deleting a member drops it from its group before a save",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_what_a_load_drops.py",
+   "topic": "a load says, rather than fails on, what a patch may not carry, and never rewrites the file",
+   "tests": [
+    {
+     "name": "test_ids_a_patch_may_not_carry_are_dropped_with_a_note_and_the_rest_lands",
+     "outcomes": [
+      "library.4"
+     ],
+     "how": "merge",
+     "asserts": "meta ids, unknown ids, the old per-deck mirror id, a rot.phase in values, non-performer rows and a second performer are each noted and dropped while the rest lands",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_meta_ids_in_a_loadable_are_noted_and_ignored",
+      "tests/test_one_mirror.py::test_a_patch_file_naming_the_old_id_is_ignored_with_a_note_not_unknown",
+      "tests/test_one_camera.py::test_a_pose_in_values_is_no_pose"
+     ]
+    },
+    {
+     "name": "test_routes_onto_settings_or_meta_params_drop_with_a_note_and_the_file_is_untouched",
+     "outcomes": [
+      "library.4",
+      "library.5"
+     ],
+     "how": "merge",
+     "asserts": "routes, desk rows and macro subscribers on ghost.mirror, non-modulatable settings, meta and playlist params drop with notes, the other rows land, the file is unchanged and clean, and the next save omits them",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_saved_route_onto_a_setting_is_dropped_with_a_note",
+      "tests/test_meta_rule.py::test_a_saved_row_drops_with_a_note_and_a_later_save_removes_it",
+      "tests/test_playlist.py::test_a_patch_file_with_a_row_on_it_loses_the_row_and_says_so"
+     ]
+    },
+    {
+     "name": "test_a_row_scaled_by_a_meta_param_loads_and_moves_only_its_target",
+     "outcomes": [
+      "library.4"
+     ],
+     "how": "merge",
+     "asserts": "a patch's rows scaled by master.gain load with no note and move view.bright by the gain while master.gain is never modulated",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_rule.py::test_a_saved_scale_on_a_meta_param_loads",
+      "tests/test_meta_rule.py::test_a_patch_row_may_still_read_master_gain_as_its_scale"
+     ]
+    },
+    {
+     "name": "test_no_door_lets_a_performer_row_move_a_meta_param",
+     "outcomes": [
+      "library.4"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over Learn by hand, Learn by stick, a modifier-lane route and a row already in the live table: master.gain is refused in words or left unmoved and unmodulated",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_rule.py::test_a_hand_or_a_stick_learn_on_a_meta_param_is_refused_in_words",
+      "tests/test_meta_rule.py::test_a_modifier_has_no_target_its_route_is_refused",
+      "tests/test_meta_rule.py::test_a_row_past_every_door_moves_no_meta_param"
+     ]
+    },
+    {
+     "name": "test_an_unreadable_pose_is_said_and_the_turn_left_spinning",
+     "outcomes": [
+      "library.4"
+     ],
+     "how": "as-is",
+     "asserts": "parametrized over short, non-number, NaN and list poses: the load notes the pose was unread and the turn is untouched",
+     "tier": "fast",
+     "from": [
+      "tests/test_one_camera.py::test_a_pose_that_is_not_six_numbers_is_said_and_the_turn_left_spinning"
+     ]
+    },
+    {
+     "name": "test_retired_and_invariant_desk_rows_drop_and_the_rest_loads",
+     "outcomes": [
+      "library.4"
+     ],
+     "how": "merge",
+     "asserts": "retired toggle and shape-pad rows drop quietly, an owner's row on an invariant control drops with a note, a learned knob stays, the dot is clean and the file untouched",
+     "tier": "fast",
+     "from": [
+      "tests/test_desk_faders.py::test_a_loadable_row_on_an_owners_invariant_fader_drops_with_the_d6_note",
+      "tests/test_desk_trust.py::test_an_older_loadables_toggle_rows_drop_quietly_and_an_owners_row_with_a_note",
+      "tests/test_loadable.py::test_an_old_loadable_loads_without_its_shape_pads_and_its_file_is_untouched"
+     ]
+    },
+    {
+     "name": "test_loading_never_rewrites_a_patch_or_install_file",
+     "outcomes": [
+      "library.4",
+      "library.16",
+      "library.19"
+     ],
+     "how": "merge",
+     "asserts": "loading every patch from bank, list and watcher, home, an empty slot and a quit leave every file's bytes and mtime unchanged and add no trash; an eight-slot install opens padded and clean",
+     "tier": "slow",
+     "from": [
+      "tests/test_library.py::test_loading_never_rewrites_a_loadable_file",
+      "tests/test_library.py::test_an_eight_slot_show_loads_and_is_not_rewritten"
+     ]
+    },
+    {
+     "name": "test_a_file_without_the_units_marker_loads_with_its_depths_rescaled_and_said",
+     "outcomes": [
+      "library.4"
+     ],
+     "how": "as-is",
+     "asserts": "a loadable with no units key loads its route depths rescaled with one note naming each old and new depth, and the next save writes the marker",
+     "tier": "fast",
+     "from": [
+      "tests/test_retaper.py::test_a_file_written_without_the_marker_says_which_depths_it_rescaled"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_schemas_and_ladder.py",
+   "topic": "newer files refused, older files climbed through the one ladder, and the first save keeps a backup",
+   "tests": [
+    {
+     "name": "test_a_file_from_a_newer_build_is_refused_with_update_words",
+     "outcomes": [
+      "library.6"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a loadable and an install of a newer schema: the read is refused with the update-this-Mac words and the file is unchanged",
+     "tier": "fast",
+     "from": [
+      "tests/test_format_lane.py::test_a_newer_install_says_what_to_do",
+      "tests/test_format_lane.py::test_a_newer_loadable_says_what_to_do"
+     ]
+    },
+    {
+     "name": "test_a_bad_or_other_kind_file_is_refused_and_the_rest_still_lists",
+     "outcomes": [
+      "library.6"
+     ],
+     "how": "merge",
+     "asserts": "loadables and module files of another kind, malformed, newer or schema-less are listed but refused on load with the reason named, and the rest of the library loads",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_a_bad_loadable_is_reported_not_fatal",
+      "tests/test_library.py::test_bad_files_are_reported_not_fatal"
+     ]
+    },
+    {
+     "name": "test_the_fragment_ladder_reads_every_patch_as_its_newest",
+     "outcomes": [
+      "library.6",
+      "library.7"
+     ],
+     "how": "rewrite",
+     "asserts": "forward leaves its input untouched, patch/3 is a fixed point, and patch/4 and non-patch schemas are refused; no pre-/11 inputs",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches_one_format.py::test_the_one_ladder_reads_every_fragment_as_its_newest"
+     ]
+    },
+    {
+     "name": "test_an_old_patch_with_copies_opens_with_them_as_effect_slots",
+     "outcomes": [
+      "library.7"
+     ],
+     "how": "merge",
+     "asserts": "an /11 doc's copies become their effect's next slots with wires, keys, key knobs and node-mode pointers renamed, copies past MAX_SLOTS or of a missing effect drop with a note, and a second forward changes nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_effect_slots.py::test_an_old_loadable_with_copies_loads_as_slots_and_saves_twelve",
+      "tests/test_effect_slots.py::test_each_copy_is_its_effects_next_slot",
+      "tests/test_effect_slots.py::test_a_copy_past_the_most_slots_is_dropped_and_said",
+      "tests/test_effect_slots.py::test_a_keyed_copys_knobs_and_node_mode_follow_it_to_its_slot"
+     ]
+    },
+    {
+     "name": "test_an_old_fragment_with_a_copy_reads_as_slots",
+     "outcomes": [
+      "library.7",
+      "library.23"
+     ],
+     "how": "as-is",
+     "asserts": "a patch/2 fragment with a copy forwards to patch/3 with the slot, ports, layout and keys renamed, passes check and is a fixed point",
+     "tier": "fast",
+     "from": [
+      "tests/test_effect_slots.py::test_an_old_patch_fragment_with_a_copy_reads_as_slots"
+     ]
+    },
+    {
+     "name": "test_old_point_clouds_open_as_the_patchs_own_cloud_nodes",
+     "outcomes": [
+      "library.7"
+     ],
+     "how": "merge",
+     "asserts": "a /12 file opens with a cloud node per cloud device wired into scene.geometry, a cut cloud wire gains no node, no device means no node and no note, and thirteen is pure",
+     "tier": "fast",
+     "from": [
+      "tests/test_migrate_library.py::test_the_clouds_an_old_file_drew_are_this_macs_cloud_devices",
+      "tests/test_cloud_migration.py::test_a_cut_cloud_wire_stays_cut",
+      "tests/test_cloud_migration.py::test_no_cloud_listed_makes_no_cloud_and_says_nothing",
+      "tests/test_cloud_migration.py::test_thirteen_is_pure_and_says_the_rows_on_the_shared_look"
+     ]
+    },
+    {
+     "name": "test_the_first_save_over_an_old_file_keeps_a_clouds_backup_or_is_refused",
+     "outcomes": [
+      "library.8"
+     ],
+     "how": "as-is",
+     "asserts": "the first save over a /12 file keeps the old bytes as the clouds backup, a second save makes no second copy, and with no backup possible the save is refused and the file unchanged",
+     "tier": "fast",
+     "from": [
+      "tests/test_cloud_migration.py::test_the_first_save_over_an_old_file_backs_it_up_once"
+     ]
+    },
+    {
+     "name": "test_a_retired_hue_cycle_opens_as_hue_turn_and_its_fields",
+     "outcomes": [
+      "library.7"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a plain, keyed, second-instance, knobs-only and field-wired Hue cycle: values, routes, desk rows, macros, layout, groups and keys land on Hue turn and its band scales and the section reads clean",
+     "tier": "fast",
+     "from": [
+      "tests/test_hue_turn.py::test_rows_values_macros_layout_and_groups_follow",
+      "tests/test_hue_turn.py::test_a_field_on_spread_or_rings_lands_where_that_knob_is_now",
+      "tests/test_hue_turn.py::test_a_second_instance_and_its_slot_are_renamed_to_free_names",
+      "tests/test_hue_turn.py::test_a_spread_position_row_is_kept_and_said",
+      "tests/test_hue_turn.py::test_a_spread_push_with_no_depth_is_written_halved",
+      "tests/test_hue_turn.py::test_black_is_clear_follows_the_rename",
+      "tests/test_hue_turn.py::test_one_named_by_its_knobs_alone_is_renamed_with_no_bands"
+     ]
+    },
+    {
+     "name": "test_a_document_without_hue_cycle_passes_through_unchanged",
+     "outcomes": [
+      "library.7"
+     ],
+     "how": "as-is",
+     "asserts": "hue_turns returns a document without Hue cycle as the same object with no notes",
+     "tier": "fast",
+     "from": [
+      "tests/test_hue_turn.py::test_a_document_naming_no_hue_cycle_is_itself"
+     ]
+    },
+    {
+     "name": "test_a_hue_cycle_fragment_retires_through_its_ladder",
+     "outcomes": [
+      "library.7",
+      "library.23"
+     ],
+     "how": "as-is",
+     "asserts": "a patch/3 fragment holding Hue cycle forwards to Hue turn with its ports retargeted and bands wired, and passes check",
+     "tier": "fast",
+     "from": [
+      "tests/test_hue_turn.py::test_a_patch_fragment_is_retired_through_its_ladder"
+     ]
+    },
+    {
+     "name": "test_a_saved_look_back_opens_as_its_public_parts_and_nothing_else",
+     "outcomes": [
+      "library.7"
+     ],
+     "how": "as-is",
+     "asserts": "a wired frame with a look-back folds to its public parts, nothing else is added and no migration is said",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan36_seven.py::test_a_seven_is_never_migrated_or_filled_in"
+     ]
+    },
+    {
+     "name": "test_hands_through_the_effects_runs_through_every_pass_and_slot",
+     "outcomes": [
+      "library.7"
+     ],
+     "how": "as-is",
+     "asserts": "through_wires puts the hands through every pass of All outputs' run including slots, allocating new slots on the effect",
+     "tier": "fast",
+     "from": [
+      "tests/test_effect_slots.py::test_through_traces_all_outputs_run_through_its_slots"
+     ]
+    },
+    {
+     "name": "test_the_shipped_patches_open_through_the_ladder_with_no_note",
+     "outcomes": [
+      "library.7",
+      "library.1"
+     ],
+     "how": "merge",
+     "asserts": "each kinetic, distortion and macro-candidate patch loads by folder-qualified name with no unknown id or unexpected note and every route, macro and base landed",
+     "tier": "slow",
+     "from": [
+      "tests/test_kinetic_presets.py::test_a_kinetic_preset_opens_with_no_note",
+      "tests/test_distort_presets.py::test_a_distortion_patch_opens_with_no_note",
+      "tests/test_macro_candidates.py::test_each_candidate_loads_with_no_note_and_keeps_every_row"
+     ]
+    },
+    {
+     "name": "test_an_old_corpus_file_resaves_with_only_its_schema_and_retired_lines_changed",
+     "outcomes": [
+      "library.7",
+      "library.5"
+     ],
+     "how": "as-is",
+     "asserts": "three /11 corpus files resave as /13 with only the schema and retired dream lines changed and no note",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches_one_format.py::test_a_corpus_loadable_round_trips_byte_for_byte_through_the_one_loader"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_new_patch.py",
+   "topic": "a new patch: build values, no routes, the default desk, the visible scene chain",
+   "tests": [
+    {
+     "name": "test_a_new_patch_is_build_values_no_routes_and_the_visible_scene_chain",
+     "outcomes": [
+      "library.21"
+     ],
+     "how": "merge",
+     "asserts": "New gives build values for every patch group (one registered after attach too), no routes, the default desk, unchanged meta and the shape-scene-output chain that draws more than ground, dirty and unsaved",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_new_loadable_is_fresh_values_and_the_scene_chain",
+      "tests/test_loadable.py::test_a_new_loadable_draws_a_shape",
+      "tests/test_library.py::test_a_group_registered_after_attach_has_a_default_too"
+     ]
+    },
+    {
+     "name": "test_a_new_patch_inherits_nothing_from_the_last_look",
+     "outcomes": [
+      "library.21"
+     ],
+     "how": "merge",
+     "asserts": "New after a patch with a resize node, bins, macros and modifiers leaves none of them and its save writes none",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_new_loadable_carries_no_resize_values",
+      "tests/test_loadable.py::test_a_new_loadable_empties_the_bins_macros_and_modifiers"
+     ]
+    },
+    {
+     "name": "test_a_new_patch_saves_and_loads_back_as_the_scene_chain",
+     "outcomes": [
+      "library.21",
+      "library.1"
+     ],
+     "how": "as-is",
+     "asserts": "a saved new patch loads back as the scene chain with its layout, no routes and the default desk",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_new_loadable_saves_and_loads_back_as_the_scene_chain"
+     ]
+    },
+    {
+     "name": "test_a_new_patch_is_one_undo_step",
+     "outcomes": [
+      "library.21",
+      "library.22"
+     ],
+     "how": "as-is",
+     "asserts": "undo after New restores the previous values, name, routes and dirty dot",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_new_loadable_undoes_in_one_step"
+     ]
+    },
+    {
+     "name": "test_no_desk_key_is_the_default_layer_and_an_empty_desk_is_dark",
+     "outcomes": [
+      "library.21"
+     ],
+     "how": "as-is",
+     "asserts": "a file with no desk key gets the default patch layer and an explicit empty desk leaves every patch control dark",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_loadable_without_a_desk_gets_the_fresh_loadable_layer"
+     ]
+    },
+    {
+     "name": "test_a_file_with_no_graph_section_opens_as_the_empty_frame_and_says_so",
+     "outcomes": [
+      "library.21",
+      "library.4"
+     ],
+     "how": "rewrite",
+     "asserts": "a save-schema file with no, an empty or a bare graph section loads as the outputs only with no effect, says so, and saves that frame",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan36_seven.py::test_a_section_less_seven_loads_black_and_says_so"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_shared_folder.py",
+   "topic": "the shared Drive folder: whole writes, a missing library, no library path, a stray home",
+   "tests": [
+    {
+     "name": "test_a_write_is_atomic_and_a_failed_write_leaves_the_old_file_and_no_temp",
+     "outcomes": [
+      "library.9"
+     ],
+     "how": "merge",
+     "asserts": "mid-write no extra *.json is visible (the temp is dot-named), two writes leave the last text, a failed replace raises naming the file with the old text kept and no temp left",
+     "tier": "fast",
+     "from": [
+      "tests/test_shared_library.py::test_a_write_is_atomic_and_leaves_no_temp_file",
+      "tests/test_shared_library.py::test_the_temp_file_is_never_a_loadable",
+      "tests/test_copy_patches.py::test_a_failed_write_leaves_nothing_and_a_retry_installs_it"
+     ]
+    },
+    {
+     "name": "test_a_missing_shared_library_refuses_every_write_and_is_never_created",
+     "outcomes": [
+      "library.12",
+      "library.18"
+     ],
+     "how": "merge",
+     "asserts": "with the configured folder gone, every save, delete, rename, empty, install write and slot save is refused naming the path (a slot save on the footer, never raised), nothing lists and nothing is created; with it present saves land there and only last_install in the home",
+     "tier": "fast",
+     "from": [
+      "tests/test_shared_library.py::test_every_write_into_a_missing_library_is_refused",
+      "tests/test_shared_library.py::test_a_bank_save_into_a_missing_library_is_said_not_raised",
+      "tests/test_shared_library.py::test_a_save_lands_in_the_library_and_last_show_in_the_machine_home"
+     ]
+    },
+    {
+     "name": "test_no_library_path_is_no_library_and_every_save_says_how_to_set_it",
+     "outcomes": [
+      "library.12"
+     ],
+     "how": "merge",
+     "asserts": "with no [library] path nothing lists, patch and install saves are refused naming config.toml, and the home is made with no library folder in it",
+     "tier": "fast",
+     "from": [
+      "tests/test_shared_library.py::test_no_library_path_is_no_library_and_the_home_gets_nothing",
+      "tests/test_shared_library.py::test_ensure_home_makes_the_home_and_no_library_in_it"
+     ]
+    },
+    {
+     "name": "test_a_home_still_holding_library_folders_is_said_and_never_read",
+     "outcomes": [
+      "library.12"
+     ],
+     "how": "as-is",
+     "asserts": "strays names loadable/ and installs/ left in the home, never machine folders, and says nothing when home and library are one",
+     "tier": "fast",
+     "from": [
+      "tests/test_shared_library.py::test_a_home_that_still_holds_a_library_says_so"
+     ]
+    },
+    {
+     "name": "test_the_readme_copy_lands_in_the_library_config_names",
+     "outcomes": [
+      "library.12"
+     ],
+     "how": "as-is",
+     "asserts": "the README copy command lands the distortion set in the library config.toml names, never the machine home, and it opens there",
+     "tier": "fast",
+     "from": [
+      "tests/test_distort_presets.py::test_the_readme_copies_into_the_library_the_config_names"
+     ]
+    },
+    {
+     "name": "test_a_config_that_will_not_parse_keeps_the_library_where_it_last_was",
+     "outcomes": [
+      "library.13"
+     ],
+     "how": "new",
+     "asserts": "with a config.toml that will not parse, library_root is the last known library (never the home), and with no last known one the launch has no library",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_library_tools.py",
+   "topic": "the tools that move or rewrite the owner's library",
+   "tests": [
+    {
+     "name": "test_move_library_copies_only_library_files_and_never_over_a_shared_one",
+     "outcomes": [
+      "library.12"
+     ],
+     "how": "merge",
+     "asserts": "the copy holds exactly the library files every folder down (hidden ones, config, bindings, trash, .git, .bak and backups left behind), and a conflict keeps the shared file and says where the home's went",
+     "tier": "fast",
+     "from": [
+      "tests/test_move_library.py::test_a_fresh_copy_takes_the_library_and_leaves_the_machine",
+      "tests/test_move_library.py::test_a_loadable_folder_is_copied_every_folder_down_hidden_ones_not",
+      "tests/test_move_library.py::test_backups_of_the_home_are_never_copied",
+      "tests/test_move_library.py::test_group_patches_are_copied_before_their_folder_is_cleared",
+      "tests/test_move_library.py::test_machine_files_trash_git_and_backups_stay_behind",
+      "tests/test_move_library.py::test_a_conflict_says_where_yours_went"
+     ]
+    },
+    {
+     "name": "test_move_library_sets_the_home_folders_aside_and_a_rerun_copies_nothing",
+     "outcomes": [
+      "library.12"
+     ],
+     "how": "as-is",
+     "asserts": "after the copy the home's library folders move whole into an archive, machine files stay, strays() is empty and a rerun copies nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_move_library.py::test_main_moves_the_copied_folders_out_of_the_home"
+     ]
+    },
+    {
+     "name": "test_move_library_dry_run_and_keep_change_nothing",
+     "outcomes": [
+      "library.12"
+     ],
+     "how": "rewrite",
+     "asserts": "--dry-run and --keep leave every home byte, and the dry run creates no destination",
+     "tier": "fast",
+     "from": [
+      "tests/test_move_library.py::test_keep_and_dry_run_leave_the_home_as_it_was"
+     ]
+    },
+    {
+     "name": "test_a_library_rewrite_tool_writes_nothing_on_a_dry_run",
+     "outcomes": [
+      "library.8"
+     ],
+     "how": "as-is",
+     "asserts": "a run without --apply leaves every library byte and makes no backup",
+     "tier": "fast",
+     "from": [
+      "tests/test_set_hands_look.py::test_a_dry_run_writes_nothing_and_says_what_it_would_do"
+     ]
+    },
+    {
+     "name": "test_a_library_rewrite_tool_backs_up_first_and_writes_only_the_intended_edit",
+     "outcomes": [
+      "library.8"
+     ],
+     "how": "merge",
+     "asserts": "--apply makes a byte-equal backup, writes the intended edit into the patches it applies to, leaves and names a patch whose load would change beyond it, and a second run writes nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_set_hands_look.py::test_apply_backs_up_then_writes_the_look_and_the_wires",
+      "tests/test_set_hands_look.py::test_a_change_that_lands_something_else_is_not_written"
+     ]
+    },
+    {
+     "name": "test_a_library_rewrite_tool_refuses_while_the_app_is_open",
+     "outcomes": [
+      "library.8"
+     ],
+     "how": "as-is",
+     "asserts": "with the app open --apply returns 1, says quit first and changes no byte",
+     "tier": "fast",
+     "from": [
+      "tests/test_set_hands_look.py::test_apply_refuses_while_the_app_is_open"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_trash.py",
+   "topic": "this Mac's trash: what goes in before a change, listing, restore and empty",
+   "tests": [
+    {
+     "name": "test_a_save_that_changes_a_file_first_copies_it_to_the_trash",
+     "outcomes": [
+      "library.10"
+     ],
+     "how": "merge",
+     "asserts": "a save over a loadable, module patch, slot or band file copies the old bytes to the trash under a timestamped name, a failed copy warns and the save goes on, and an unchanged save trashes nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_a_save_over_a_loadable_keeps_the_old_file_in_the_trash",
+      "tests/test_library.py::test_a_save_that_changes_nothing_trashes_nothing"
+     ]
+    },
+    {
+     "name": "test_a_delete_or_rename_whose_trash_copy_fails_is_refused",
+     "outcomes": [
+      "library.10"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over delete and rename: the file is copied to the trash first, and when that copy fails the operation is refused and nothing on disk or in the bank changes",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_a_delete_keeps_the_file_in_the_trash_or_does_not_delete",
+      "tests/test_library.py::test_a_rename_that_cannot_keep_the_old_file_changes_nothing"
+     ]
+    },
+    {
+     "name": "test_trash_copies_never_overwrite_each_other",
+     "outcomes": [
+      "library.10"
+     ],
+     "how": "as-is",
+     "asserts": "four trashings in one second get unique names, each holding its own bytes",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_two_trashings_in_one_second_do_not_collide"
+     ]
+    },
+    {
+     "name": "test_the_trash_is_this_macs_and_restore_returns_to_the_folder",
+     "outcomes": [
+      "library.10",
+      "library.11"
+     ],
+     "how": "merge",
+     "asserts": "delete and overwrite copy into this Mac's trash only, never the library, and restore puts a loadable back in its folder and a module patch back in patches/<group>/",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable_folders.py::test_the_trash_is_this_macs_and_restore_returns_to_the_folder",
+      "tests/test_loadable_folders.py::test_a_non_loadable_file_kept_deeper_goes_back_to_its_group"
+     ]
+    },
+    {
+     "name": "test_restore_never_writes_over_a_file",
+     "outcomes": [
+      "library.11"
+     ],
+     "how": "merge",
+     "asserts": "restore returns a free name byte for byte, a taken name (in any spelling of its folder) under the next free name written inside, and keeps the trash copy when the write fails",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_restore_never_overwrites",
+      "tests/test_loadable_folders.py::test_a_restore_into_a_folder_spelled_otherwise_takes_the_next_name",
+      "tests/test_loadable_folders.py::test_a_restore_into_a_taken_name_takes_the_next_in_its_folder"
+     ]
+    },
+    {
+     "name": "test_empty_deletes_only_what_the_trash_lists",
+     "outcomes": [
+      "library.11"
+     ],
+     "how": "merge",
+     "asserts": "the trash lists newest first only what to_trash wrote; empty removes exactly those, refuses symlinks out and .. paths, and leaves the library's old trash",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_empty_trash_removes_only_the_trash",
+      "tests/test_library.py::test_the_trash_lists_only_what_it_kept",
+      "tests/test_loadable_folders.py::test_empty_removes_only_this_macs_trash_and_lists_the_old_one"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_names_and_folders.py",
+   "topic": "names, folders, rename and move, and following hand moves",
+   "tests": [
+    {
+     "name": "test_the_list_is_every_folder_down_by_qualified_name",
+     "outcomes": [
+      "library.14"
+     ],
+     "how": "merge",
+     "asserts": "patches list every folder down by folder-qualified name with hidden folders skipped, folders() lists empty ones, a folder named *.json is a folder not a patch, and a Drive conflict copy lists, loads, renames and deletes as its own name",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable_folders.py::test_the_list_is_every_folder_down_by_qualified_name",
+      "tests/test_library_folders.py::test_folders_lists_every_folder_down_empty_ones_too_never_hidden",
+      "tests/test_library_folders.py::test_a_folder_named_like_a_loadable_file_is_refused_and_never_listed",
+      "tests/test_shared_library.py::test_a_cloud_conflict_copy_is_listed_beside_its_file"
+     ]
+    },
+    {
+     "name": "test_a_save_by_qualified_name_lands_in_that_folder_as_spelled_on_disk",
+     "outcomes": [
+      "library.14",
+      "library.1"
+     ],
+     "how": "merge",
+     "asserts": "Party/NEW lands in party/ with no second folder, nope/TRIP never writes over nope-trip.json, and overwriting a loaded party/deep/C writes its own file, adds none, and leaves the dot clean",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable_folders.py::test_a_folder_named_in_another_case_is_the_folder_on_disk",
+      "tests/test_loadable_folders.py::test_a_save_into_a_folder_not_there_never_writes_over_a_flat_file",
+      "tests/test_loadable_folders.py::test_a_load_and_save_round_trip_in_place"
+     ]
+    },
+    {
+     "name": "test_a_slash_in_a_name_is_never_a_folder",
+     "outcomes": [
+      "library.14"
+     ],
+     "how": "merge",
+     "asserts": "a file named AC/DC lists, saves, two-hand-saves and renames at its own level, and a typed AC/DC saves as AC - DC in the loaded patch's folder; no AC folder is made",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable_folders.py::test_a_slash_in_a_files_own_name_is_never_a_folder",
+      "tests/test_save_live.py::test_a_slash_typed_in_the_name_is_part_of_the_name_not_a_folder"
+     ]
+    },
+    {
+     "name": "test_names_that_would_escape_the_library_are_refused",
+     "outcomes": [
+      "library.14"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over ../, absolute, hidden and party/: save_as and path_slug refuse, nothing is written and nothing is loaded",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable_folders.py::test_a_name_never_reaches_outside_the_loadables_folder",
+      "tests/test_loadable_folders.py::test_a_folder_with_no_name_is_refused"
+     ]
+    },
+    {
+     "name": "test_make_folder_makes_folders_and_refuses_bad_names",
+     "outcomes": [
+      "library.14"
+     ],
+     "how": "merge",
+     "asserts": "make_folder creates top and nested folders and refuses slashes, hidden, empty, taken, control-character names and a missing parent, leaving the tree as it was",
+     "tier": "fast",
+     "from": [
+      "tests/test_library_folders.py::test_make_folder_at_the_top_and_inside_and_its_refusals",
+      "tests/test_library_folders.py::test_a_control_character_in_a_folder_name_is_refused"
+     ]
+    },
+    {
+     "name": "test_a_rename_to_a_taken_or_bad_name_changes_nothing",
+     "outcomes": [
+      "library.15"
+     ],
+     "how": "as-is",
+     "asserts": "a rename to an empty, taken or same-slug name or of a missing patch is refused with nothing on disk changed, and a case-only rename goes through",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_rename_refuses_a_taken_name"
+     ]
+    },
+    {
+     "name": "test_a_rename_makes_the_loaded_name_and_every_install_follow",
+     "outcomes": [
+      "library.15",
+      "library.10"
+     ],
+     "how": "merge",
+     "asserts": "a rename keeps the bytes but the name and its folder, trashes the old file and each install it rewrites, makes slots (any spelling) and startup follow on disk, keeps the loaded patch loaded and dirty, and refuses a cross-folder rename",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_rename_updates_every_show_and_keeps_each_old_file",
+      "tests/test_library.py::test_renaming_the_loaded_loadable_keeps_its_unsaved_edit",
+      "tests/test_loadable_folders.py::test_rename_keeps_the_folder_and_repoints_the_show",
+      "tests/test_loadable_folders.py::test_a_rename_repoints_a_slot_that_named_it_by_an_old_spelling"
+     ]
+    },
+    {
+     "name": "test_a_move_keeps_the_bytes_and_the_bank_and_installs_follow",
+     "outcomes": [
+      "library.15"
+     ],
+     "how": "merge",
+     "asserts": "a move keeps the bytes and leaf, lists folder-qualified, keeps it loaded and clean, makes bank, startup and other installs follow, and is refused for a missing folder, missing patch or taken name",
+     "tier": "fast",
+     "from": [
+      "tests/test_library_folders.py::test_a_move_keeps_the_bytes_and_the_bank_and_the_shows_follow",
+      "tests/test_library_folders.py::test_a_move_into_a_nested_folder_and_its_refusals"
+     ]
+    },
+    {
+     "name": "test_a_folder_rename_keeps_every_leaf_and_the_slots_follow",
+     "outcomes": [
+      "library.15"
+     ],
+     "how": "merge",
+     "asserts": "a folder rename (case-only too) keeps every file's bytes and leaf with bank, loaded name and install following, and onto another folder's name is refused with nothing replaced",
+     "tier": "fast",
+     "from": [
+      "tests/test_library_folders.py::test_a_folder_rename_keeps_every_leaf_and_the_slots_follow",
+      "tests/test_library_folders.py::test_a_case_change_renames_and_another_folder_by_that_name_is_refused"
+     ]
+    },
+    {
+     "name": "test_remove_folder_takes_an_empty_folder_only",
+     "outcomes": [
+      "library.15"
+     ],
+     "how": "as-is",
+     "asserts": "remove_folder removes a folder holding only Finder junk and refuses one holding patches or the owner's hidden file",
+     "tier": "fast",
+     "from": [
+      "tests/test_library_folders.py::test_remove_folder_takes_an_empty_folder_only"
+     ]
+    },
+    {
+     "name": "test_a_move_made_by_hand_is_followed_at_the_next_poll",
+     "outcomes": [
+      "library.15",
+      "library.20"
+     ],
+     "how": "merge",
+     "asserts": "a Finder move or folder rename is followed in the loaded name, bank, startup and install file with edits kept and applied, the next save lands where it is, and a hand copy moves nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable_folders.py::test_the_running_app_follows_a_move_made_by_hand",
+      "tests/test_loadable_folders.py::test_the_running_app_follows_a_folder_renamed_by_hand",
+      "tests/test_loadable_folders.py::test_a_copy_made_by_hand_is_no_move",
+      "tests/test_loadable_folders.py::test_a_patch_edited_and_then_moved_is_followed_and_applied_again"
+     ]
+    },
+    {
+     "name": "test_module_patches_list_rename_and_delete_through_the_trash",
+     "outcomes": [
+      "library.15",
+      "library.10"
+     ],
+     "how": "as-is",
+     "asserts": "patches list, rename (a taken name refused) and delete, each old file into the trash",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_patches_list_rename_and_delete_as_loadables_do"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_bank.py",
+   "topic": "the bank of twenty-four: loading a slot, saving new patches into it, a write that fails",
+   "tests": [
+    {
+     "name": "test_a_slot_loads_its_patch_and_an_empty_or_dangling_slot_loads_nothing",
+     "outcomes": [
+      "library.16"
+     ],
+     "how": "merge",
+     "asserts": "an F-key loads its slot's patch; an empty slot or a name with no file loads nothing, changes nothing and says so (holding it saves into it), and a missing file is never stood in for by another folder's",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_slot_names_a_loadable_file",
+      "tests/test_loadable_folders.py::test_a_missing_patch_whose_folder_is_still_there_is_not_guessed",
+      "tests/test_on_off_air.py::test_an_empty_pad_says_how_to_fill_it_and_a_hold_still_saves_on_air"
+     ]
+    },
+    {
+     "name": "test_every_bank_pad_loads_its_slot_on_both_layers",
+     "outcomes": [
+      "library.16"
+     ],
+     "how": "merge",
+     "asserts": "every bank pad is a layerless preset.select row that loads its slot on both layers even while Learn is armed, refuses Learn, and an empty slot's pad stays dark and says so",
+     "tier": "slow",
+     "from": [
+      "tests/test_desk.py::test_rows_four_and_five_load_slots_nine_to_twenty_four_on_both_layers",
+      "tests/test_desk.py::test_the_bank_pads_are_invariant"
+     ]
+    },
+    {
+     "name": "test_step_and_cycle_walk_only_filled_slots",
+     "outcomes": [
+      "library.16"
+     ],
+     "how": "merge",
+     "asserts": "step, cycle, next and prev walk only filled slots including far and folder-qualified ones, stopping or wrapping both ways, and land the slot's patch",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_step_or_cycle_on_the_bank_skips_empty_slots",
+      "tests/test_loadable.py::test_cycle_flips_through_the_filled_slots",
+      "tests/test_loadable_folders.py::test_the_bank_holds_a_folder_loadable_and_cycle_and_walk_reach_it"
+     ]
+    },
+    {
+     "name": "test_the_lit_slot_follows_the_loaded_patch",
+     "outcomes": [
+      "library.16"
+     ],
+     "how": "rewrite",
+     "asserts": "the lit slot is the one naming the loaded patch in any spelling, goes out on a save under a name the bank lacks, and a slot just filled loads clean and lights; no source inspection",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_active_follows_the_loaded_loadable_from_one_place",
+      "tests/test_loadable.py::test_a_strip_save_as_moves_the_banks_light",
+      "tests/test_loadable.py::test_the_new_slot_loads_from_the_loadable_row",
+      "tests/test_loadable_folders.py::test_a_pad_naming_its_loadable_by_another_spelling_lights"
+     ]
+    },
+    {
+     "name": "test_put_and_clear_slot_write_the_install_and_no_patch_file",
+     "outcomes": [
+      "library.16"
+     ],
+     "how": "as-is",
+     "asserts": "put and clear slot write the install at once, never touch a patch file, move the light and refuse a dangling name",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_put_and_clear_slot_write_the_show_and_delete_no_file"
+     ]
+    },
+    {
+     "name": "test_a_slot_name_is_never_guessed_between_files",
+     "outcomes": [
+      "library.16",
+      "library.15"
+     ],
+     "how": "merge",
+     "asserts": "a slot whose folder went while shut resolves to the one leaf on a read, never on a write, and two candidate files resolve to neither with a warning",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable_folders.py::test_two_files_of_one_spelling_are_never_picked_by_sort_order",
+      "tests/test_loadable_folders.py::test_two_loadables_of_one_name_are_not_guessed_between",
+      "tests/test_loadable_folders.py::test_a_slot_whose_folder_went_while_the_app_was_shut_finds_its_patch"
+     ]
+    },
+    {
+     "name": "test_save_new_never_writes_over_a_file",
+     "outcomes": [
+      "library.17"
+     ],
+     "how": "merge",
+     "asserts": "the new name grows TRIP to TRIP 2 and on, free among files (case-folded as the disk), listed names and the bank; a named save onto a file the list misses is refused; no file is written over or trashed",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_save_new_never_overwrites",
+      "tests/test_library.py::test_next_name_counts_on_from_a_trailing_number",
+      "tests/test_loadable_folders.py::test_one_fold_a_folder_with_a_trailing_space_counts_on",
+      "tests/test_save_live.py::test_a_named_save_refuses_a_file_on_disk_the_list_does_not_see"
+     ]
+    },
+    {
+     "name": "test_save_new_takes_the_next_empty_slot_and_becomes_the_loaded_patch",
+     "outcomes": [
+      "library.17"
+     ],
+     "how": "rewrite",
+     "asserts": "firing preset.save_new writes a new file into the first empty slot (far ones too), writes the install, makes it the loaded clean patch, leaves the source file unchanged, and a second save counts on; no source or label checks",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_save_new_fills_the_next_empty_slot_and_becomes_the_loaded_loadable",
+      "tests/test_library.py::test_next_empty_reads_the_banks_own_length",
+      "tests/test_save_live.py::test_it_is_the_learnable_action_a_pad_presses"
+     ]
+    },
+    {
+     "name": "test_save_new_past_the_f_keys_and_on_a_full_bank_still_saves",
+     "outcomes": [
+      "library.17",
+      "library.18"
+     ],
+     "how": "merge",
+     "asserts": "with F1-F8 full saves fill slots 9-24 under grown names, lit and written; on a full bank the patch is saved, listed and loaded with no slot lit and it is said; when the install will not write the slot stays",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_save_new_lands_past_the_f_keys_and_a_full_bank_says_so",
+      "tests/test_library.py::test_save_as_lands_on_slot_nine_once_the_f_keys_are_full",
+      "tests/test_loadable.py::test_save_new_on_a_full_bank_saves_to_the_list_and_says_so"
+     ]
+    },
+    {
+     "name": "test_the_two_handed_save_lands_beside_the_loaded_patch",
+     "outcomes": [
+      "library.17"
+     ],
+     "how": "merge",
+     "asserts": "save_into from party/deep/C writes c-2.json in that folder and fills the slot, save_empty refuses a filled slot, and out-of-range slots are refused",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable_folders.py::test_the_two_handed_save_lands_beside_the_loaded_loadable",
+      "tests/test_desk_trust.py::test_save_into_and_save_empty_on_the_project"
+     ]
+    },
+    {
+     "name": "test_holding_an_empty_pad_saves_exactly_one_new_patch",
+     "outcomes": [
+      "library.17"
+     ],
+     "how": "as-is",
+     "asserts": "holding the pad for HOLD_S saves exactly one new patch",
+     "tier": "fast",
+     "from": [
+      "tests/test_on_off_air.py::test_the_edges_hold_to_save_still_saves"
+     ]
+    },
+    {
+     "name": "test_a_slot_save_writes_the_live_state_over_its_patch",
+     "outcomes": [
+      "library.18",
+      "library.17"
+     ],
+     "how": "merge",
+     "asserts": "shift-F through the router writes the live state without meta values over the slot's patch, old text in the trash, writes the install, and an empty slot gets a new unique name",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_shift_f_saves_the_live_state_as_the_slots_loadable",
+      "tests/test_layer_boundary.py::test_shift_f_keys_save_by_the_real_road"
+     ]
+    },
+    {
+     "name": "test_an_install_that_cannot_be_written_leaves_the_patch_saved_and_the_bank_as_it_was",
+     "outcomes": [
+      "library.18"
+     ],
+     "how": "merge",
+     "asserts": "when the install or slot patch cannot be written the patch stays saved and listed, the slot keeps what the file has, the reason goes to bank_error, and nothing raises",
+     "tier": "fast",
+     "from": [
+      "tests/test_desk_trust.py::test_a_failed_save_into_a_filled_slot_leaves_the_slot_and_blinks_nothing",
+      "tests/test_loadable.py::test_a_full_disk_does_not_stop_the_show"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_installs.py",
+   "topic": "installs: save and open, launch, home, the bank's length, the launch playlist",
+   "tests": [
+    {
+     "name": "test_an_install_saved_and_opened_again_restores_its_meta_tuning_modules_and_bank",
+     "outcomes": [
+      "library.19",
+      "library.25"
+     ],
+     "how": "rewrite",
+     "asserts": "an install/1 file written and opened through Install.load gives back its tuning, module labels and layouts (inline band copy too), bank, startup and plays; it holds no patch values and dirties only on meta, bank or startup",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_project_save_load_new",
+      "tests/test_format_lane.py::test_an_install_round_trips_through_the_project",
+      "tests/test_library.py::test_a_project_keeps_the_meta_apart",
+      "tests/test_library.py::test_a_project_restores_a_modules_layout",
+      "tests/test_library.py::test_a_projects_inline_band_copy_carries_the_layout"
+     ]
+    },
+    {
+     "name": "test_opening_an_install_lands_its_bank_and_startup_patch",
+     "outcomes": [
+      "library.19"
+     ],
+     "how": "merge",
+     "asserts": "installs list by name, opening one (or a launch) lands its bank and startup patch (a bare name finds the top-level file), and a startup with no file says so and loads nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_the_librarys_shows_are_listed_and_load_by_name",
+      "tests/test_loadable.py::test_the_startup_loadable_loads_on_launch",
+      "tests/test_loadable_folders.py::test_an_old_show_with_a_bare_name_still_loads_its_top_level_loadable"
+     ]
+    },
+    {
+     "name": "test_a_launch_opens_the_install_opened_last",
+     "outcomes": [
+      "library.19"
+     ],
+     "how": "as-is",
+     "asserts": "a second launch opens the install opened last with its tuning and module",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_the_users_copy_of_the_last_show_opens_on_attach"
+     ]
+    },
+    {
+     "name": "test_home_loads_the_startup_patch_as_a_clean_load",
+     "outcomes": [
+      "library.19"
+     ],
+     "how": "merge",
+     "asserts": "Home (and OVERDUB on either layer, lit while there is a startup) loads the startup patch over unsaved edits as a full clean load; no startup is dark, says so and changes nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_home_loads_what_the_show_starts_on",
+      "tests/test_loadable.py::test_home_with_no_starts_on_says_so_and_loads_nothing",
+      "tests/test_desk.py::test_overdub_is_home_on_both_layers_and_is_lit"
+     ]
+    },
+    {
+     "name": "test_home_is_one_undo_step",
+     "outcomes": [
+      "library.19",
+      "library.22"
+     ],
+     "how": "as-is",
+     "asserts": "home's undo restores the previous look with its unsaved edit, redo goes home again, and a home that loads nothing leaves the stack",
+     "tier": "slow",
+     "from": [
+      "tests/test_loadable.py::test_home_is_one_undo_step"
+     ]
+    },
+    {
+     "name": "test_the_bank_is_written_to_its_last_filled_slot_and_never_fewer_than_eight",
+     "outcomes": [
+      "library.19"
+     ],
+     "how": "as-is",
+     "asserts": "bank_doc writes to the last filled slot, never fewer than eight, keeping holes",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_a_bank_is_written_as_far_as_its_last_filled_slot"
+     ]
+    },
+    {
+     "name": "test_the_launch_playlist_is_kept_in_the_install",
+     "outcomes": [
+      "library.19"
+     ],
+     "how": "merge",
+     "asserts": "play_at_launch writes plays into the install at once (nothing on an unsaved install), clearing removes it, and a launch plays the list named and none that cannot be selected",
+     "tier": "fast",
+     "from": [
+      "tests/test_format_lane.py::test_a_cart_starts_by_itself_when_its_install_says",
+      "tests/test_format_lane.py::test_start_at_launch_on_an_unsaved_show_writes_nothing",
+      "tests/test_format_lane.py::test_the_install_keeps_which_list_at_once"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_watching.py",
+   "topic": "edits on disk re-applied at the next poll, our own writes not",
+   "tests": [
+    {
+     "name": "test_an_edit_on_disk_to_the_loaded_patch_is_re_applied",
+     "outcomes": [
+      "library.20"
+     ],
+     "how": "merge",
+     "asserts": "an edit to the loaded patch or module patch, in any folder, is applied at the next poll and said, our own write is not, and a half-written file is said with the look kept",
+     "tier": "fast",
+     "from": [
+      "tests/test_loadable.py::test_a_loadable_edited_on_disk_is_re_applied",
+      "tests/test_library.py::test_editing_the_loaded_loadable_reflects_in_the_app",
+      "tests/test_loadable_folders.py::test_the_watcher_sees_a_subfolder"
+     ]
+    },
+    {
+     "name": "test_an_edit_to_the_open_install_re_applies_it_and_keeps_the_loaded_patch",
+     "outcomes": [
+      "library.20"
+     ],
+     "how": "merge",
+     "asserts": "an edit to the open install re-applies its tuning and bank at the next poll with no startup load, keeping the loaded patch, its clean dot and lit slot",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_editing_the_open_project_reloads_it",
+      "tests/test_loadable.py::test_a_project_reload_keeps_the_loaded_loadable"
+     ]
+    },
+    {
+     "name": "test_our_own_file_operations_are_never_taken_for_edits",
+     "outcomes": [
+      "library.20",
+      "library.11"
+     ],
+     "how": "merge",
+     "asserts": "after rename, delete, restore and empty the next poll applies and recreates nothing, and files in the trash are never listed or watched",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_the_watcher_never_resurrects_or_reloads",
+      "tests/test_library.py::test_the_trash_is_no_group_and_is_never_watched"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_patch_check.py",
+   "topic": "a patch fragment is checked on read and save and read with its boundary classified",
+   "tests": [
+    {
+     "name": "test_check_refuses_what_a_patch_may_not_hold_in_words",
+     "outcomes": [
+      "library.23"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over edits of a fixture that passes clean: camera, output, channel, crossing wire, host value, lane envelope, old schema, a dial reading and a route, macro or desk row on a meta param are each refused in words",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_check_refuses_each_refusable_thing_in_words",
+      "tests/test_patches.py::test_the_example_is_a_patch",
+      "tests/test_patches.py::test_a_wire_across_the_edge_is_refused_even_where_a_port_says_it",
+      "tests/test_dial.py::test_a_patch_fragment_may_not_carry_a_reading",
+      "tests/test_layer_boundary.py::test_finding_1_a_macros_subscriber_on_the_class_is_a_meta_sub",
+      "tests/test_layer_boundary.py::test_finding_3_a_patch_with_a_row_on_the_class_is_refused_whole",
+      "tests/test_meta_rule.py::test_a_patch_naming_a_meta_param_is_refused_by_check_in_words"
+     ]
+    },
+    {
+     "name": "test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused",
+     "outcomes": [
+      "library.23"
+     ],
+     "how": "merge",
+     "asserts": "every graph frame kind, hands, effects, segment and clouds may be held, and windows, channels, All outputs, the camera and retired names are refused in words by check and by Group alike",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches_frame_kinds.py::test_every_frame_kind_is_held_and_every_meta_kind_refused",
+      "tests/test_patches_frame_kinds.py::test_a_patch_holds_the_frames_kinds",
+      "tests/test_patches_frame_kinds.py::test_the_meta_and_the_one_camera_stay_refused",
+      "tests/test_patches_one_format.py::test_a_group_never_holds_the_meta_kinds_one_list_with_graphview"
+     ]
+    },
+    {
+     "name": "test_save_and_read_refuse_a_bad_patch_as_a_library_error",
+     "outcomes": [
+      "library.23",
+      "library.6"
+     ],
+     "how": "as-is",
+     "asserts": "save_patch refuses a nameless or host-value patch, read_patch a newer schema or a camera, and load a refused patch, each a LibraryError",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_a_bad_patch_is_a_library_error"
+     ]
+    },
+    {
+     "name": "test_a_saved_patch_reads_back_the_same_and_trashes_only_on_change",
+     "outcomes": [
+      "library.23",
+      "library.10"
+     ],
+     "how": "as-is",
+     "asserts": "save_patch then read_patch is the same dict, a changed save trashes the old text and an unchanged one nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_save_patch_then_read_patch_is_the_same_dict"
+     ]
+    },
+    {
+     "name": "test_read_classifies_the_boundary",
+     "outcomes": [
+      "library.23"
+     ],
+     "how": "merge",
+     "asserts": "each wire, row, subscriber and modifier input is inside, a control row kept verbatim, or a host port, and host value ports derive from routes, macro bases and modifier inputs crossing the edge",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_read_classifies_the_example",
+      "tests/test_patches.py::test_read_derives_the_value_ports",
+      "tests/test_patches.py::test_crossing_and_the_sides_classify_what_crosses_a_region"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_lift_and_spawn.py",
+   "topic": "lifting a selection into a patch and spawning it into a host",
+   "tests": [
+    {
+     "name": "test_lift_renames_to_the_lowest_ids_and_records_each_crossing_as_a_port",
+     "outcomes": [
+      "library.24"
+     ],
+     "how": "merge",
+     "asserts": "members rename to the lowest ids with every route, macro and modifier reference, the layout rebases to 0,0, and each crossing cable is one inlet or outlet port with only the members' values and rows",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_lift_renames_to_the_lowest_ids_and_rebases_the_layout",
+      "tests/test_patches.py::test_lift_of_noitas_core"
+     ]
+    },
+    {
+     "name": "test_select_and_lift_refuse_what_a_patch_may_not_hold_and_keep_the_rest",
+     "outcomes": [
+      "library.24",
+      "library.23"
+     ],
+     "how": "merge",
+     "asserts": "a window, group, lane envelope, missing modifier, output, camera, seq or device is refused in words and the rest kept; a hands layer alone is refused and with its hands lifts whole",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_select_is_the_lifts_rule_and_refuses_a_group",
+      "tests/test_patches.py::test_a_lift_that_names_the_meta_refuses_it_and_keeps_the_rest",
+      "tests/test_patches_frame_kinds.py::test_a_hands_layer_is_taken_with_its_hands"
+     ]
+    },
+    {
+     "name": "test_a_lifted_node_takes_its_own_knobs_and_no_shared_ones",
+     "outcomes": [
+      "library.24",
+      "library.5"
+     ],
+     "how": "merge",
+     "asserts": "over the registry, each lifted kind takes the params the canvas puts on its node (shape its rot and view ids, dream its fx.dream knobs, trail and delay their own), never a shared meta group's, and the dream chain lifts as patch/3",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches_frame_kinds.py::test_a_frame_kinds_params_are_the_canvas_owners",
+      "tests/test_patches_frame_kinds.py::test_a_frame_kinds_values_lift_and_keep_their_ids",
+      "tests/test_patches_frame_kinds.py::test_the_dream_owns_its_knobs_and_the_trails_parts_their_own",
+      "tests/test_patches_frame_kinds.py::test_a_dream_and_a_composite_lift_as_a_patch"
+     ]
+    },
+    {
+     "name": "test_a_spawn_renames_its_nodes_by_the_hosts_rules",
+     "outcomes": [
+      "library.24"
+     ],
+     "how": "rewrite",
+     "asserts": "parametrized over warp, backdrop, a keyed composite, effect slots, hands, dream, delay and a numbered scene: spawned into a host holding one, the kind lands as the next free instance with values, rows, keys, slots, ports and group renamed through patches.spawn, and as itself where the host has none",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_spawn_into_a_host_that_holds_warp_renames_every_reference",
+      "tests/test_backdrops_numbered.py::test_a_patchs_backdrop_spawns_as_the_next_one",
+      "tests/test_black_is_clear.py::test_a_keyed_node_saved_as_a_patch_spawns_keyed",
+      "tests/test_effect_slots.py::test_a_keyed_slot_is_read_and_spawned_with_its_effect",
+      "tests/test_effect_slots.py::test_slots_round_trip_and_a_spawn_renames_them_with_their_effect",
+      "tests/test_patches_frame_kinds.py::test_hands_one_lifts_as_a_new_hands",
+      "tests/test_patches_frame_kinds.py::test_a_second_dream_is_held_and_lands_as_the_next_instance",
+      "tests/test_patches_frame_kinds.py::test_a_dream_patch_spawns_where_the_host_has_no_dream",
+      "tests/test_patches_frame_kinds.py::test_a_trails_delay_lands_as_a_second_delay_with_its_own_knobs",
+      "tests/test_scenes_numbered.py::test_a_numbered_scene_saved_alone_stays_numbered_and_spawns_numbered",
+      "tests/test_scenes_numbered.py::test_a_patchs_first_scene_lands_beside_the_hosts"
+     ]
+    },
+    {
+     "name": "test_a_spawn_renames_the_modulation_and_says_what_will_not_fit",
+     "outcomes": [
+      "library.24"
+     ],
+     "how": "merge",
+     "asserts": "modifier, LFO, envelope and macro ids move past every id the host uses with every reference; a voice or macro that cannot fit is a note and takes its routes, subscribers and desk row with it, never reading a host lane",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_spawn_renames_the_modulation_by_the_hosts_rules",
+      "tests/test_patches.py::test_host_of_without_banks_starts_past_every_voice_the_table_names",
+      "tests/test_patches.py::test_used_up_voice_ids_are_a_note",
+      "tests/test_patches.py::test_a_full_bank_is_a_note_and_its_lane_reads_nothing",
+      "tests/test_patches.py::test_a_macro_with_no_free_number_is_a_note_and_the_rest_spawns"
+     ]
+    },
+    {
+     "name": "test_a_spawn_of_a_kind_the_host_holds_one_of_is_refused_whole",
+     "outcomes": [
+      "library.24",
+      "library.21"
+     ],
+     "how": "merge",
+     "asserts": "a spawn holding a shape or whole frame into a host (a new patch included) that has one is refused in words, and the state, files and undo stack are unchanged, by spawn and by the edit door",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches_frame_kinds.py::test_a_host_with_a_dream_takes_another_and_its_single_instance_nodes_are_said",
+      "tests/test_patches_frame_kinds.py::test_a_spawn_of_a_shape_into_a_loadable_with_one_refuses_nothing_landed",
+      "tests/test_patches_frame_kinds.py::test_a_new_loadable_holds_a_scene_so_a_whole_frame_is_refused_there",
+      "tests/test_patches_frame_kinds.py::test_the_edit_refuses_a_landing_with_a_taken_node_as_well"
+     ]
+    },
+    {
+     "name": "test_a_spawn_lands_only_its_own_wires_and_values",
+     "outcomes": [
+      "library.24"
+     ],
+     "how": "merge",
+     "asserts": "a file holding host values, host wires or meta rows spawns only its members' values and wires between its own members, and each refusal is said",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_spawn_lands_only_the_members_values",
+      "tests/test_patches.py::test_spawn_lands_only_the_patchs_own_wires",
+      "tests/test_meta_rule.py::test_a_spawn_lands_the_rest_and_says_what_it_refused"
+     ]
+    },
+    {
+     "name": "test_a_spawn_lists_every_conflict_with_the_host",
+     "outcomes": [
+      "library.24"
+     ],
+     "how": "merge",
+     "asserts": "an overlapping desk control, a hand source already routed and a param another performer owns are each listed as a conflict, a second spawn of one patch lists its rows against the first, and the host table is unchanged",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_a_patch_twice_collides_with_itself_row_by_row",
+      "tests/test_patches.py::test_a_route_onto_a_host_param_another_performer_owns_is_a_conflict",
+      "tests/test_patches.py::test_a_spawn_with_k1_already_mapped_lists_one_conflict_and_lands_nothing"
+     ]
+    },
+    {
+     "name": "test_a_wire_keeps_its_depth_through_lift_spawn_and_wire_as_saved",
+     "outcomes": [
+      "library.24"
+     ],
+     "how": "merge",
+     "asserts": "a field wire into a host knob keeps its depth as an outlet port, through a spawn, and when wired as saved",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_a_field_outlet_into_a_knob_keeps_its_depth",
+      "tests/test_patches.py::test_a_field_wire_into_a_knob_keeps_its_depth_through_a_lift_and_a_spawn",
+      "tests/test_patches.py::test_wire_as_saved_lands_a_field_outlet_at_its_depth"
+     ]
+    },
+    {
+     "name": "test_scene_inlets_keep_their_draw_order",
+     "outcomes": [
+      "library.24"
+     ],
+     "how": "merge",
+     "asserts": "read keeps the file's order of wires into scene.geometry, an inlet records the wire it drew before (renamed by the spawn), and wire-as-saved puts it back in that order",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches_frame_kinds.py::test_read_keeps_the_scenes_draw_order",
+      "tests/test_patches_frame_kinds.py::test_an_inlet_into_the_scene_says_where_it_drew",
+      "tests/test_patches_frame_kinds.py::test_wire_as_saved_puts_a_scene_inlet_back_in_its_draw_order"
+     ]
+    },
+    {
+     "name": "test_lift_then_spawn_of_the_example_reads_the_same",
+     "outcomes": [
+      "library.24"
+     ],
+     "how": "as-is",
+     "asserts": "spawn then lift of the example in three hosts reads the same as the example",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_the_example_round_trips"
+     ]
+    },
+    {
+     "name": "test_every_corpus_patch_lifts_and_spawns_back_as_itself",
+     "outcomes": [
+      "library.24"
+     ],
+     "how": "rewrite",
+     "asserts": "each corpus patch's main run lifted, spawned back as .2 and lifted again reads the same, and each lifted whole into an empty frame gives the same wires and draw order; no pinned NO_RUN set",
+     "tier": "slow",
+     "from": [
+      "tests/test_patches.py::test_a_patch_cut_from_every_corpus_loadables_main_run_round_trips",
+      "tests/test_patches_frame_kinds.py::test_a_whole_loadable_spawned_into_an_empty_frame_is_that_loadable"
+     ]
+    },
+    {
+     "name": "test_a_spawn_through_the_doors_is_one_undo_step",
+     "outcomes": [
+      "library.24",
+      "library.22"
+     ],
+     "how": "as-is",
+     "asserts": "a group saved as a patch, spawned beside itself and into another patch lands only its own wires as one undo step and undoes whole",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches_frame_kinds.py::test_dream_fx_composite_saved_spawned_and_undone_through_the_doors"
+     ]
+    },
+    {
+     "name": "test_a_lifted_patch_carries_the_units_marker",
+     "outcomes": [
+      "library.24",
+      "library.5"
+     ],
+     "how": "as-is",
+     "asserts": "lift writes the units marker and a pre-taper patch reads through the ladder as patch/3 with its depths as they were",
+     "tier": "fast",
+     "from": [
+      "tests/test_retaper.py::test_a_patch_carries_the_marker_and_an_old_one_is_read_as_it_was"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_module_patches.py",
+   "topic": "module patches of one param group, and the shipped band scenes",
+   "tests": [
+    {
+     "name": "test_a_module_patch_loads_by_replacing_its_groups_values_layout_first",
+     "outcomes": [
+      "library.25"
+     ],
+     "how": "merge",
+     "asserts": "a band patch replaces the group's values filling what it leaves out, names an unknown id, runs the layout first, and an eight-band patch loads onto a six-band analyzer as eight bands",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_load_fills_missing_ids_from_the_default_loadable",
+      "tests/test_library.py::test_layout_hook_runs_before_values",
+      "tests/test_library.py::test_a_band_preset_saved_from_the_strip_carries_its_layout"
+     ]
+    },
+    {
+     "name": "test_a_module_patch_saves_as_patch_3_with_its_group",
+     "outcomes": [
+      "library.25"
+     ],
+     "how": "merge",
+     "asserts": "a module patch saves every persisted id of its group as patch/3 with the group in its folder, lists under the group, loads clean, overwrite writes the edit and reset returns to build values",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_dirty_save_as_overwrite_reset",
+      "tests/test_patches_one_format.py::test_a_module_preset_lives_and_loads_as_a_patch_of_its_group"
+     ]
+    },
+    {
+     "name": "test_a_groups_folder_refuses_another_groups_patch_or_a_whole_patch",
+     "outcomes": [
+      "library.25",
+      "library.6"
+     ],
+     "how": "merge",
+     "asserts": "a whole loadable, a canvas patch, another group's patch and an empty or non-text group key in a group's folder are each refused in one line naming the mismatch",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches_one_format.py::test_a_groups_folder_refuses_what_is_no_patch_of_that_group",
+      "tests/test_patches_one_format.py::test_an_empty_group_key_is_one_refusal_and_one_reading"
+     ]
+    },
+    {
+     "name": "test_a_group_patch_spawns_as_its_values",
+     "outcomes": [
+      "library.25"
+     ],
+     "how": "rewrite",
+     "asserts": "a camera group patch/3 spawns as its values replacing its group, and nodes or routes in it are refused",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches_one_format.py::test_a_group_patch_spawns_as_its_values_replacing_its_group"
+     ]
+    },
+    {
+     "name": "test_the_band_scenes_read_through_the_ladder",
+     "outcomes": [
+      "library.25"
+     ],
+     "how": "as-is",
+     "asserts": "the band scenes under hyperspace/scenes/band read through patches.forward as patch/3 band patches with their layouts, and a missing one is said",
+     "tier": "fast",
+     "from": [
+      "tests/test_library.py::test_the_band_scenes_ship_in_the_package"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_playlist.py",
+   "topic": "the playlist: playing unattended, failing safe, its controls, editing it, and undo on an install",
+   "tests": [
+    {
+     "name": "test_the_next_entry_loads_off_air_lead_seconds_before_its_fade",
+     "outcomes": [
+      "library.26",
+      "library.30"
+     ],
+     "how": "merge",
+     "asserts": "play loads the first entry on the off-air deck, the next loads exactly LEAD_S before its fade, no fade starts while the warm is pending (a warm error skips it), each crossfade carries its entry's fade_s with 0 a cut, and dwell runs fade to fade",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_the_next_look_loads_lead_seconds_before_its_fade_and_the_dwell_runs_fade_to_fade",
+      "tests/test_playlist.py::test_play_lands_the_entry_on_the_deck_off_air_and_fades",
+      "tests/test_playlist.py::test_fade_seconds_come_from_the_entry_and_zero_is_a_cut",
+      "tests/test_playlist.py::test_the_warm_draw_is_waited_for_and_a_look_that_will_not_draw_is_skipped"
+     ]
+    },
+    {
+     "name": "test_on_the_real_decks_an_advance_loads_off_air_and_the_fader_takes_it_on_air",
+     "outcomes": [
+      "library.26",
+      "library.30"
+     ],
+     "how": "merge",
+     "asserts": "on the real decks the entry loads off air (over a dirty deck, ending clean) without touching the on-air look, the fader takes it on air, and the next loads onto the deck that just went off air",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_on_the_real_decks_an_advance_loads_off_air_and_the_fader_takes_it_on_air",
+      "tests/test_playlist.py::test_a_dirty_deck_off_air_is_written_over",
+      "tests/test_playlist.py::test_it_ticks_after_the_fader_so_it_sees_the_frames_deck_on_air"
+     ]
+    },
+    {
+     "name": "test_an_advance_waits_while_the_meta_controller_is_mixing",
+     "outcomes": [
+      "library.26",
+      "library.30"
+     ],
+     "how": "as-is",
+     "asserts": "while a fade runs or the fader is between its ends nothing loads or fades, the wait is said once, and the load happens once mixing stops",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_an_advance_waits_for_a_fade_or_a_fader_between_its_ends"
+     ]
+    },
+    {
+     "name": "test_a_missing_or_unreadable_entry_is_skipped_and_said",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "merge",
+     "asserts": "a missing patch (the library's own refusal on real decks) is skipped with a warning and the next loads off air while on air stays; an unreadable list file keeps the last list and says so",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_a_missing_patch_is_skipped_and_said_and_the_next_plays",
+      "tests/test_playlist.py::test_a_missing_patch_on_the_real_decks_is_the_librarys_own_refusal_and_is_skipped",
+      "tests/test_playlist.py::test_a_file_that_has_gone_keeps_the_last_list_and_says_so"
+     ]
+    },
+    {
+     "name": "test_every_entry_failing_keeps_what_is_on_air_and_retries",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "merge",
+     "asserts": "with every entry gone or the list empty it stays on, fades nothing, says so once, retries a dwell later and plays once entries return",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_every_entry_missing_stays_on_says_once_and_plays_when_they_are_back",
+      "tests/test_playlist.py::test_an_empty_list_stays_on_and_plays_when_it_has_something"
+     ]
+    },
+    {
+     "name": "test_an_edited_file_is_read_again_at_the_next_advance",
+     "outcomes": [
+      "library.26",
+      "library.14"
+     ],
+     "how": "merge",
+     "asserts": "a changed file's new entry is what loads next, a row inserted by the other Mac keeps the place, and a conflict copy is re-read by its own key, not its inner name",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_an_edit_to_the_file_lands_at_the_next_load",
+      "tests/test_playlist.py::test_a_save_from_the_other_mac_keeps_the_place_too",
+      "tests/test_playlist.py::test_it_reads_again_by_the_name_it_was_chosen_by_not_the_name_inside"
+     ]
+    },
+    {
+     "name": "test_an_unattended_cart_wraps_and_keeps_going",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "as-is",
+     "asserts": "400 s of ticks play a,b,a,b... about forty advances onto both decks",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_it_wraps_and_runs_on_through_many_advances"
+     ]
+    },
+    {
+     "name": "test_a_long_run_keeps_every_undo_stack_bounded",
+     "outcomes": [
+      "library.26",
+      "library.22"
+     ],
+     "how": "as-is",
+     "asserts": "a long run of advances keeps playing with every undo stack at or under LIMIT",
+     "tier": "slow",
+     "from": [
+      "tests/test_playlist.py::test_a_long_run_keeps_the_undo_stacks_bounded"
+     ]
+    },
+    {
+     "name": "test_dwell_and_fade_out_of_range_are_refused_in_words",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "merge",
+     "asserts": "Entry refuses infinite, zero or over-range dwell and fade and an empty name; a bad row in a file is left out with a note naming it and the rest plays; a typed inf, 1e39, 0 or nan dwell is clamped and the status line draws",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_it_cannot_write_what_it_will_not_read",
+      "tests/test_playlist.py::test_a_bad_row_is_left_out_and_said_and_the_rest_plays",
+      "tests/test_playlist.py::test_a_typed_dwell_is_brought_into_range_and_the_line_can_say_it"
+     ]
+    },
+    {
+     "name": "test_a_playlist_round_trips_holding_only_names_and_timing",
+     "outcomes": [
+      "library.26",
+      "library.5"
+     ],
+     "how": "as-is",
+     "asserts": "a playlist saved through the library reads back equal as playlist/1 whose entries hold only a name and timing",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_the_file_round_trips"
+     ]
+    },
+    {
+     "name": "test_a_playlist_of_another_kind_or_a_newer_build_is_refused",
+     "outcomes": [
+      "library.26",
+      "library.6"
+     ],
+     "how": "as-is",
+     "asserts": "a playlist/2 file is refused with the update words and a preset file in playlists/ is refused naming the kind",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_a_file_of_another_kind_or_a_newer_build_is_refused"
+     ]
+    },
+    {
+     "name": "test_play_stop_and_step_move_the_place",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: stop halts loads and fades and play resumes; steps land at the next tick and add up with wrap; a step while stopped moves where play resumes; a step with a look armed fades to it; the registry params walk the same; play with no list says so and plays nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_stop_stops_and_play_goes_on",
+      "tests/test_playlist.py::test_step_goes_on_or_back_now",
+      "tests/test_playlist.py::test_two_quick_steps_back_go_back_two",
+      "tests/test_playlist.py::test_two_quick_steps_on_go_on_two",
+      "tests/test_playlist.py::test_a_step_while_stopped_moves_where_play_goes_on_from",
+      "tests/test_playlist.py::test_a_step_when_a_look_is_armed_fades_to_it_and_a_second_goes_past",
+      "tests/test_playlist.py::test_the_params_walk_too",
+      "tests/test_playlist.py::test_play_with_nothing_chosen_says_so"
+     ]
+    },
+    {
+     "name": "test_a_hand_taking_the_armed_look_on_air_counts_as_played",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "as-is",
+     "asserts": "a hand on the crossfader taking the armed look on air counts as played: no fade into itself, the dwell runs from the hand, and the next entry loads",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_a_hand_across_to_the_look_armed_has_played_it_and_it_moves_on"
+     ]
+    },
+    {
+     "name": "test_an_edit_writes_over_the_file_as_it_is_now_by_its_key",
+     "outcomes": [
+      "library.26",
+      "library.14"
+     ],
+     "how": "merge",
+     "asserts": "an edit re-reads the file as it is now (keeping the other Mac's row), writes only the file it was chosen by (a conflict copy stays a copy), and a save writes over the file the name resolves to with no second file",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_an_edit_is_over_the_file_as_it_is_now",
+      "tests/test_playlist.py::test_an_edit_in_the_section_stays_in_the_file_it_was_chosen_from",
+      "tests/test_playlist.py::test_a_save_by_the_key_keeps_a_conflict_copy_itself",
+      "tests/test_playlist.py::test_a_save_goes_over_the_file_the_name_resolves_to"
+     ]
+    },
+    {
+     "name": "test_a_new_list_never_empties_another",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "as-is",
+     "asserts": "a new list whose slug is taken is refused with a warning and the other list's entries survive; a free name makes and selects an empty list",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_a_new_list_named_like_one_there_empties_nothing"
+     ]
+    },
+    {
+     "name": "test_a_stale_or_refused_edit_changes_nothing_and_is_said",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "merge",
+     "asserts": "when save_playlist raises or the row is already gone from the file, the list in memory and on disk is unchanged and the reason is warned",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_a_refused_save_leaves_memory_as_the_disk_has_it",
+      "tests/test_playlist.py::test_a_row_gone_from_the_file_is_said_and_nothing_changes"
+     ]
+    },
+    {
+     "name": "test_removing_an_entry_keeps_what_is_on_air_and_armed",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "merge",
+     "asserts": "removing a row before the place keeps the on-air and armed entries, their fade and dwell and the status; removing the on-air or armed entry clears it and points next at the following one",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_removing_an_entry_before_the_place_keeps_the_place",
+      "tests/test_playlist.py::test_removing_an_entry_keeps_what_is_armed_and_says_the_right_one",
+      "tests/test_playlist.py::test_removing_what_is_on_air_or_armed_lets_it_go"
+     ]
+    },
+    {
+     "name": "test_the_panel_popup_edits_the_file",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "rewrite",
+     "asserts": "the chip opens the popup, play toggles playlist.play, removing a row rewrites the file, next and play-off work, and a dwell typed then dismissed is written to the file and the playing list; no layout asserts",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_the_chip_opens_the_popup_and_it_works",
+      "tests/test_playlist.py::test_a_dwell_typed_and_then_the_popup_dismissed_is_kept"
+     ]
+    },
+    {
+     "name": "test_playlist_loads_are_never_undone_until_a_person_changes_something",
+     "outcomes": [
+      "library.26",
+      "library.22"
+     ],
+     "how": "merge",
+     "asserts": "after playlist loads and fades cmd-Z changes nothing and says so, over the playlist section it takes back nothing, and after a person's change undo can reach past the playlist's load",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_the_latch_on_an_install_load_and_fade_refuse_undo_until_a_change",
+      "tests/test_playlist.py::test_a_change_opens_the_stack_and_undo_can_then_reach_a_load_the_playlist_made",
+      "tests/test_playlist.py::test_cmd_z_over_the_section_takes_back_nothing_and_says_so"
+     ]
+    },
+    {
+     "name": "test_a_scene_target_releases_every_gl_object_it_made",
+     "outcomes": [
+      "library.26"
+     ],
+     "how": "as-is",
+     "asserts": "every GL object a SceneTarget makes over three resizes is released exactly once at release",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_a_scene_target_lets_go_of_all_it_made"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_decks.py",
+   "topic": "the library seen from a deck: loads and saves on its own deck, pads land off air",
+   "tests": [
+    {
+     "name": "test_a_decks_load_and_save_land_on_that_deck_only",
+     "outcomes": [
+      "library.30",
+      "library.17"
+     ],
+     "how": "merge",
+     "asserts": "deck 2's load, save_as and save_new land on deck 2, the saved file holds deck 2's value and becomes its loaded patch, the panel's load and save land on the panel's deck, and the other deck is untouched",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_controller.py::test_a_deck_s_own_verbs_land_on_that_deck_wherever_the_panel_is",
+      "tests/test_meta_controller.py::test_a_save_on_deck_2_captures_deck_2",
+      "tests/test_on_off_air.py::test_the_panels_own_load_on_air_is_the_intentional_one",
+      "tests/test_on_off_air.py::test_the_panels_save_still_saves"
+     ]
+    },
+    {
+     "name": "test_a_load_on_one_deck_leaves_everything_the_other_deck_shows",
+     "outcomes": [
+      "library.30",
+      "library.22"
+     ],
+     "how": "merge",
+     "asserts": "a load, base edit, route, group reset and undo on deck 2 leave deck 1's look, name, marks, readings, lanes, delays, labels, lit slot and dirty dots as they were, and the strip reads the panel's deck",
+     "tier": "fast",
+     "from": [
+      "tests/test_dial.py::test_a_load_on_the_other_deck_changes_nothing_a_pad_reads",
+      "tests/test_meta_controller.py::test_deck_2s_load_leaves_deck_1s_labels_and_light",
+      "tests/test_meta_controller.py::test_what_the_panel_does_on_deck_2_stays_on_deck_2",
+      "tests/test_on_off_air.py::test_a_load_resets_the_delays_of_its_own_deck_only",
+      "tests/test_on_off_air.py::test_the_strip_reads_the_panels_deck_whichever_deck_a_press_loaded"
+     ]
+    },
+    {
+     "name": "test_a_new_patch_on_a_deck_is_one_undo_step_there",
+     "outcomes": [
+      "library.30",
+      "library.21",
+      "library.22"
+     ],
+     "how": "merge",
+     "asserts": "New or a load on deck 2 is one undo step there restoring its previous name and bases, redo brings it back, and deck 1's look and name are unchanged",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_controller.py::test_a_new_loadable_on_deck_2_stays_on_deck_2",
+      "tests/test_on_off_air.py::test_a_whole_new_look_off_air_is_one_step_back_and_one_forward"
+     ]
+    },
+    {
+     "name": "test_a_load_off_air_brings_its_own_pose",
+     "outcomes": [
+      "library.30",
+      "library.1"
+     ],
+     "how": "as-is",
+     "asserts": "a load with a pose and fov on deck 2 sets deck 2's turn and eye, deck 1's stay, and deck 2's save writes the pose",
+     "tier": "fast",
+     "from": [
+      "tests/test_on_off_air.py::test_a_load_off_air_keeps_the_eye_and_turn_on_air_and_brings_its_own"
+     ]
+    },
+    {
+     "name": "test_a_pad_load_lands_on_the_deck_off_air",
+     "outcomes": [
+      "library.30",
+      "library.16"
+     ],
+     "how": "rewrite",
+     "asserts": "parametrized over every preset.* verb, F-keys, Home, next/prev and real APC40 presses from either deck: the load is one undo step on the off-air deck, the on-air deck is untouched, the status names the off-air deck, and the pad lights and landing follow the crossfader",
+     "tier": "slow",
+     "from": [
+      "tests/test_on_off_air.py::test_a_library_verb_from_either_deck_loads_off_air_and_the_room_is_as_it_was",
+      "tests/test_on_off_air.py::test_f_keys_and_home_load_off_air",
+      "tests/test_on_off_air.py::test_next_and_prev_step_from_what_the_deck_off_air_holds",
+      "tests/test_on_off_air.py::test_the_apc_on_air_loads_off_air_by_a_real_press_and_lights_that",
+      "tests/test_on_off_air.py::test_the_landing_follows_the_crossfader",
+      "tests/test_on_off_air.py::test_the_pads_light_says_the_deck_off_air_from_both_decks_and_follows_the_fader"
+     ]
+    },
+    {
+     "name": "test_a_pad_load_is_refused_between_the_ends_or_with_no_deck_off_air",
+     "outcomes": [
+      "library.30"
+     ],
+     "how": "merge",
+     "asserts": "with the fader between its ends every library verb changes neither deck and warns, and a load with no landing deck returns None, leaves deck 1 and says not loaded",
+     "tier": "slow",
+     "from": [
+      "tests/test_on_off_air.py::test_between_the_ends_both_decks_are_on_air_and_a_press_is_refused",
+      "tests/test_on_off_air.py::test_a_load_with_nowhere_to_land_is_refused_never_this_deck"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_layering.py",
+   "topic": "which modules the library may import",
+   "tests": [
+    {
+     "name": "test_patches_is_a_leaf",
+     "outcomes": [
+      "library.29"
+     ],
+     "how": "as-is",
+     "asserts": "patches.py imports no app module and mutates no registry or table",
+     "tier": "fast",
+     "from": [
+      "tests/test_patches.py::test_patches_is_a_leaf"
+     ]
+    },
+    {
+     "name": "test_playlist_imports_only_library",
+     "outcomes": [
+      "library.29"
+     ],
+     "how": "rewrite",
+     "asserts": "playlist.py imports nothing of the package but library; no list of forbidden attribute names",
+     "tier": "fast",
+     "from": [
+      "tests/test_playlist.py::test_an_advance_is_one_mix_pass"
+     ]
+    },
+    {
+     "name": "test_library_never_imports_config_and_sharedfile_imports_nothing_of_the_package",
+     "outcomes": [
+      "library.29"
+     ],
+     "how": "new",
+     "asserts": "walks library.py's and sharedfile.py's imports: library imports no config, sharedfile no hyperspace module",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_multi_scene_looks.py",
+   "topic": "a saved look with several scenes: each declared, each its own eye and target",
+   "tests": [
+    {
+     "name": "test_a_scene_entry_brings_its_own_eye_params_and_keeps_the_firsts_ids",
+     "outcomes": [
+      "library.1"
+     ],
+     "how": "rewrite",
+     "asserts": "the first scene's eye ids are exactly eye.fov/eye.distance, eye.<n>.* appear and go with scene.<n> and are listed on its node only, and adding a scene makes the next one with the first's geometry wires",
+     "tier": "fast",
+     "from": [
+      "tests/test_scenes_numbered.py::test_a_scenes_eye_params_are_listed_on_its_node",
+      "tests/test_scenes_numbered.py::test_declare_scenes_comes_and_goes_and_keeps_the_first",
+      "tests/test_scenes_numbered.py::test_the_picker_adds_the_next_scene_seeing_what_the_first_sees"
+     ]
+    },
+    {
+     "name": "test_a_bad_scene_instance_refuses_the_load_and_an_undeclared_wire_is_said",
+     "outcomes": [
+      "library.3",
+      "library.4"
+     ],
+     "how": "merge",
+     "asserts": "a scene instance of 0, -1, True or '2' makes read_graph raise so the load is refused, and a wire to an undeclared scene reads with a note saying to add the entry",
+     "tier": "fast",
+     "from": [
+      "tests/test_scenes_numbered.py::test_a_scenes_instance_is_a_whole_number_from_1",
+      "tests/test_scenes_numbered.py::test_a_wire_to_an_undeclared_scene_is_refused_in_words"
+     ]
+    },
+    {
+     "name": "test_two_scenes_draw_one_world_from_two_eyes",
+     "outcomes": [
+      "library.1"
+     ],
+     "how": "merge",
+     "asserts": "two scenes into two outputs draw different pictures posed once, each equal to that scene alone, each with its own pass and texture (dropped with the scene), and a keyed scene's cover masks only its own pass",
+     "tier": "fast",
+     "from": [
+      "tests/test_scenes_numbered.py::test_two_outputs_show_one_tesseract_from_two_angles_posed_once",
+      "tests/test_scenes_numbered.py::test_each_scene_has_its_own_target",
+      "tests/test_scenes_numbered.py::test_a_keyed_scenes_cover_masks_its_own_pass"
+     ]
+    },
+    {
+     "name": "test_graph_shows_every_scenes_pins",
+     "outcomes": [
+      "library.1"
+     ],
+     "how": "as-is",
+     "asserts": "GRAPH shows scene.2's cover and depth pins on its own node and draws the cover cable as a mask",
+     "tier": "fast",
+     "from": [
+      "tests/test_scenes_numbered.py::test_graph_draws_every_scenes_pins_and_their_cables"
+     ]
+    }
+   ]
+  }
+ ],
+ "gaps": []
+}

@@ -1,0 +1,436 @@
+{
+ "unit": "library-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_black_is_clear.py::test_a_patch_from_before_keys_nothing_and_saves_the_same",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; only asserts an unkeyed save writes no keys entry and no key.* values; writing an empty keys list would be a correct change that breaks it"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_eye_params_are_the_loadables_and_default_to_the_old_view",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; pins the eye params' ranges, tapers, log flag and defaults; that patch params are saved and loaded with the look is held by the loadable round-trip tests"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_loadable_2_pan_in_px_is_read_in_world_units",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; reads a preset/2 file's pan in px through pan_world, a rung below /11 the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_saved_loadable_says_its_pan_is_in_world_units_and_loads_as_saved",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; its subject is the units marker that exists only for the px-pan migration below /11; a camera pan round trip is covered by the loadable round trips"
+  },
+  {
+   "id": "tests/test_camera.py::test_an_old_camera_module_loads_at_its_converted_pan",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; converts a pre-A2 camera module preset's px pan, the pan_world migration the spec rules out"
+  },
+  {
+   "id": "tests/test_camera.py::test_an_old_camera_default_fills_a_loadable_at_its_converted_pan",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; an old camera default.json's px pan conversion; the build-value fill it also checks is held by test_module_labels_are_dropped_and_a_missing_id_is_the_build_value"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_camera_module_saved_now_says_its_pan_is_in_world_units",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; asserts the px-migration units marker on a camera module save; the marker only matters to the retired pan_world rung"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_hand_edited_units_that_is_no_object_is_no_marker",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; edge cases of pan_world's marker reading, a migration below /11"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_the_first_save_over_a_file_before_the_wired_frame_backs_it_up",
+   "overturn": false,
+   "why": "the pre-/7 file needs the seven rung, which no file in the owner's library (migrated to /11) still needs; the clouds backup on a pre-/13 file, and the refusal with no backup, is held by test_the_first_save_over_an_old_file_backs_it_up_once"
+  },
+  {
+   "id": "tests/test_config.py::test_a_file_with_only_output_says_nothing",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; asserts only that stderr is empty for a plain [output] file; no outcome depends on silence"
+  },
+  {
+   "id": "tests/test_config.py::test_a_scalar_output_beside_a_legacy_overlay_is_reported_not_dropped",
+   "overturn": false,
+   "why": "never-raise with the scalar section named is held by test_a_scalar_in_place_of_any_section_is_an_error_and_the_defaults_stand; the [overlay] alias landing is a retired key no outcome needs"
+  },
+  {
+   "id": "tests/test_config.py::test_every_test_runs_with_its_own_home",
+   "overturn": false,
+   "why": "upheld: the subject lives only under tests/ (corpus, fixtures, harness, the golden oracle), not in the app; checks the test harness's HYPERSPACE_HOME fixture, a subject that lives only under tests/"
+  },
+  {
+   "id": "tests/test_config.py::test_library_path_is_empty_by_default",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; asserts the default [library] path is an empty string; what no path means for the library is library.12's and is held elsewhere"
+  },
+  {
+   "id": "tests/test_config.py::test_library_git_leftover_is_ignored_with_a_note",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; checks the note for the retired [library] git key"
+  },
+  {
+   "id": "tests/test_config.py::test_a_through_key_is_said_once",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; checks the note for the retired through key in [[output.screens]]"
+  },
+  {
+   "id": "tests/test_config.py::test_the_laptop_flag_and_its_alias",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; checks argparse spelling of --laptop and --single, an internal choice of the CLI"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_rerun_into_a_folder_it_may_not_write_still_says_what_it_has",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; checks the tool reports have on a read-only folder; no library outcome depends on that report"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_the_committed_report_is_fresh_and_regenerates_byte_identical",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; holds a report committed under docs/plans/assets to the tool's output, a plan's record"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_every_corpus_loadables_numbers_are_in_the_report",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; checks counts over tests/corpus quoted in a PR body and the decisions file"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_a_library_loadable_that_named_a_template_is_reported_with_its_own_rows",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; reports a fixture that named a retired desk template; templates are gone and the rung that drops them is below /11"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_every_corpus_loadable_leaves_the_faders_dark_and_shift_lights_the_audio",
+   "overturn": false,
+   "why": "upheld: the subject lives only under tests/ (corpus, fixtures, harness, the golden oracle), not in the app; asserts a property of every file under tests/corpus, which the app does not ship"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_track_fader_is_a_loadable_layer_row_with_soft_pickup",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; pins the fields of the helper loadable.track_fader's row"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_the_fader_rows_round_trip_through_save_and_load",
+   "overturn": false,
+   "why": "the fader rows differ from the covering round trip only in ring:0 with no feedback, and ring only styles 'ring' feedback, so a save that dropped it changes nothing anyone sees; desk rows round trip through the same Binding.to_json/from_json the kept round trip proves"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_ten_drops_the_template_and_its_dark_rows_and_the_labels",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; tests the ten rung that retires desk templates, below /11"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_an_old_templated_loadable_loads_its_own_rows_and_saves_without_the_key",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; opens a pre-/10 templated fixture; the template retirement is a finished migration"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_the_tool_rewrites_a_templated_loadable_on_a_scratch_copy",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; runs migrate_library over a templated fixture, a migration the library has been through"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_no_desk_group_default",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; checks a retired desk/ folder is no group default"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_dial_preset_fills_both_clocks",
+   "overturn": false,
+   "why": "upheld: the subject lives only under tests/ (corpus, fixtures, harness, the golden oracle), not in the app; loads DIAL from tests/corpus and checks its own routes; the corpus lives only under tests/"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_deck_built_later_starts_on_the_launch_readings",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; checks a second deck's registry starts on the launch readings with an empty undo stack, the deck builder's choice, not a library outcome"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_a_six_with_a_copy_goes_up_the_whole_ladder",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; feeds a /6 fixture through rungs below /11; the copy-to-slot step is held by test_an_old_loadable_with_copies_loads_as_slots_and_saves_twelve"
+  },
+  {
+   "id": "tests/test_faces_map.py::test_the_map_matches_every_loadable_and_fixture_as_loaded",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; holds a migration map under docs/plans/assets to the corpus, a plan's record"
+  },
+  {
+   "id": "tests/test_faces_map.py::test_the_usage_reads_the_drawn_faces_wire",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; checks the faces_sheets tool's usage report over tests/corpus for that same plan record"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_kinds_say_one_thing",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; asserts module constants equal one another; any refactor of the names breaks it with no outcome changed"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_no_scene_says_preset",
+   "overturn": false,
+   "why": "test_the_band_scenes_ship_in_the_package checks every scene's name against SCENES, the patch/3 schema and band group, and reads one through scene_doc and the ladder"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_show_as_its_install_keeps_every_live_value",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; converts a project/3 show to install/1, a migration the library has been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_what_a_save_stopped_writing_goes",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; checks which project session keys the project-to-install conversion drops"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_fresh_library_is_the_new_folders",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; checks the not-moved folder fallback is off on a fresh library, a fallback the spec rules out"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_library_not_moved_opens_and_says_so",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; the presets/ and projects/ fallback, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_save_on_a_library_not_moved_stays_in_its_folder_at_the_newest",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; saving into the not-moved projects/ folder"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_last_show_is_read_until_last_install_is_written",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; the last_show to last_install file-name fallback of the folder move"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_what_was_trashed_under_the_old_names_comes_back_under_the_new",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; restores trash kept under the pre-move presets/ and projects/ names"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_dry_run_says_it_all_and_writes_nothing",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_apply_backs_up_first_then_moves_and_a_second_run_does_nothing",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_apply_refuses_while_the_app_is_open",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_an_old_builds_save_after_the_run_is_taken_in",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_library_that_is_the_home_keeps_this_macs_trash",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_skipped_patch_keeps_the_shows_it_reads",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_config_that_wont_parse_is_never_the_home",
+   "overturn": false,
+   "why": "it drives tools/migrate_library.main, a finished migration tool; library.13 itself (sharedfile.library_root on a config that will not parse) is held by test_displays.py::test_a_config_that_wont_parse_finds_the_library_from_this_macs_copy"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_apply_refuses_when_it_cant_tell_unless_told",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_backup_short_of_files_stops_the_run",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_an_empty_folder_the_owner_made_under_presets_moves",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_a_linked_folder_counts_the_same_in_the_backup",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; drives tools/migrate_library.py's move of presets/ and projects/ into loadable/ and installs/, which both Macs' libraries have been through"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_a_value_moved_in_the_resaved_file_moves_the_picture",
+   "overturn": false,
+   "why": "upheld: the subject lives only under tests/ (corpus, fixtures, harness, the golden oracle), not in the app; checks the golden tool's picture can differ, a property of the test oracle not the app"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_an_old_file_loads_retired_and_resaves_as_itself",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; resaves a /2 fixture through rungs below /11; the hue-turn step itself is held by the pure migration tests here"
+  },
+  {
+   "id": "tests/test_library.py::test_home_resolves_env_then_default",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; asserts library.home() reads the env var, else the default constant; no library outcome hangs on it"
+  },
+  {
+   "id": "tests/test_library.py::test_first_run_migrates_working_directory_files",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; the first-run copy of config.toml and midi_map.json from the working directory, which the spec rules out"
+  },
+  {
+   "id": "tests/test_library.py::test_config_explicit_path_keeps_working",
+   "overturn": false,
+   "why": "upheld: the covering test proves the same outcome; an explicit config path with defaults filling is proven by test_output_defaults_fill_and_a_file_overrides"
+  },
+  {
+   "id": "tests/test_library.py::test_slug",
+   "overturn": false,
+   "why": "slug spelling is not an outcome; escaping names are refused through path_slug and the save/rename outcomes are held by the library.14 keeps"
+  },
+  {
+   "id": "tests/test_library.py::test_delete_and_rename",
+   "overturn": false,
+   "why": "the delete half is proven with its trash copy by the covering test; the rest pins RENAMABLE and a refusal on a module group, no outcome"
+  },
+  {
+   "id": "tests/test_library.py::test_the_home_is_ensured_once_per_process",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; checks ensure_home memoises the first-run migration, an internal cache"
+  },
+  {
+   "id": "tests/test_library.py::test_the_loadable_kind_reaches_loadables_at_call_time",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; checks hot reload's bound-method lookup, which the spec assigns to the host part's hot reload contract"
+  },
+  {
+   "id": "tests/test_library.py::test_a_project_naming_the_old_routing_layer_is_ignored",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; a project/2 naming the retired bindings module"
+  },
+  {
+   "id": "tests/test_library.py::test_a_project_never_carries_the_loaded_loadable",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; asserts the retired Install.io and bindings module are absent from an install"
+  },
+  {
+   "id": "tests/test_library.py::test_next_prev_cycle_by_name",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; module strip next/prev cycling by name; no outcome in the spec depends on it"
+  },
+  {
+   "id": "tests/test_library.py::test_schema_migration_table",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; exercises the project ladder of migrate_doc with a monkeypatched table; installs are install/1 now"
+  },
+  {
+   "id": "tests/test_library.py::test_project_unknown_ids_and_a_short_bank",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; opens a project/2 file; the short-bank padding is held by test_an_eight_slot_show_loads_and_is_not_rewritten"
+  },
+  {
+   "id": "tests/test_library.py::test_a_band_presets_normalisation_switch_round_trips",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; pins band.norm's flags plus one more value through the band module round trip held by test_a_band_preset_saved_from_the_strip_carries_its_layout"
+  },
+  {
+   "id": "tests/test_library.py::test_the_bank_is_twenty_four_and_the_f_keys_eight",
+   "overturn": false,
+   "why": "loading slots nine to twenty-four through the pads proves the bank's reach; the constants agreeing across modules is detail"
+  },
+  {
+   "id": "tests/test_library.py::test_the_owner_home_is_shaped_like_the_owners",
+   "overturn": false,
+   "why": "upheld: the subject lives only under tests/ (corpus, fixtures, harness, the golden oracle), not in the app; checks the owner_home fixture's own shape, a subject that lives only under tests/"
+  },
+  {
+   "id": "tests/test_library.py::test_a_show_that_uses_only_the_first_eight_is_written_with_eight",
+   "overturn": false,
+   "why": "bank_doc's shape is proven directly by the covering test and Install.write uses it; key order and no-backup are byte layout and the bank8 backup, both outside the spec"
+  },
+  {
+   "id": "tests/test_library.py::test_the_first_write_past_slot_eight_keeps_the_eight_slot_file",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; its subject is the bank8 backup the spec lists as not an outcome; the install-write failure it drives is held by test_save_new_on_a_full_bank_saves_to_the_list_and_says_so"
+  },
+  {
+   "id": "tests/test_library.py::test_a_long_bank_read_by_eight_slots_shows_the_first_eight",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; simulates a build from before the bank of twenty-four reading the file"
+  },
+  {
+   "id": "tests/test_library.py::test_a_deleted_loadable_says_which_slots_still_name_it",
+   "overturn": false,
+   "why": "no spec outcome says a delete leaves slots naming the file; what an orphan slot does on a press is library.16's and the delete's trash copy is held by test_a_delete_keeps_the_file_in_the_trash_or_does_not_delete; the rest is warning wording"
+  },
+  {
+   "id": "tests/test_library.py::test_an_old_shows_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; the stick spring rename and its spring backup, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_with_per_frame_echo_ids_is_read_in_seconds",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; reads the per-frame dream.decay/every ids in seconds, the echo_seconds rung the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_loadable.py::test_rotation_phases_survive_a_loadable_load",
+   "overturn": false,
+   "why": "a load leaving the turn spinning is held by test_one_camera's pose tests (a bad pose and a pose in values both assert view.ang untouched after load_doc), and the saved-pose case by the pose round trips"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_loadable_carries_the_macros",
+   "overturn": false,
+   "why": "test_macros_are_patch_state does the same save_slot / change / load_slot round trip on a macro and asserts it comes back"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_bank_names_the_house_loadables",
+   "overturn": false,
+   "why": "upheld: the subject lives only under tests/ (corpus, fixtures, harness, the golden oracle), not in the app; checks the seeded corpus house show's bank names and select labels, data under tests/"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_fx_presets_are_retired",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; asserts the retired fx module presets and their hooks are absent"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_project_load_brings_its_startup_loadable",
+   "overturn": false,
+   "why": "test_the_librarys_shows_are_listed_and_load_by_name opens party and asserts TUMBLE, shape 10, active 0 and band Balanced, the same assertions"
+  },
+  {
+   "id": "tests/test_loadable.py::test_lfo_breathes_macro_moves_brightness_up_and_speed_down",
+   "overturn": false,
+   "why": "upheld: the subject lives only under tests/ (corpus, fixtures, harness, the golden oracle), not in the app; checks the behaviour of the corpus patch lfo-breathe, a file under tests/corpus"
+  },
+  {
+   "id": "tests/test_loadable.py::test_the_bank_calls_are_no_undo_step",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; asserts slot edits push no undo step, a choice of the undo part with no library outcome on it"
+  },
+  {
+   "id": "tests/test_loadable.py::test_rename_and_trash_are_no_undo_step",
+   "overturn": false,
+   "why": "upheld: no concrete change that hurts a spec outcome would trip this and pass the kept tests; asserts rename, delete, restore and empty push no undo step, a choice of the undo part with no library outcome on it"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_users_desk_is_untouched_by_the_recut",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; checks a plan's desk re-cut did not reach saved desks; the no-desk-key rule is held by test_a_loadable_without_a_desk_gets_the_fresh_loadable_layer"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_wired_frame_loadable_saves_and_loads",
+   "overturn": false,
+   "why": "upheld: the subject is a finished migration, retired key or plan record the spec lists as not an outcome, and no file in the owner's library (at /11 and later, installs/ moved) still needs it; round-trips /6 fixtures through rungs below /11; the graph round trip is held by test_a_loadable_round_trips"
+  },
+  {
+   "id": "tests/test_loadable.py::test_a_new_loadable_does_not_depend_on_what_was_loaded",
+   "overturn": false,
+   "why": "test_a_new_loadable_is_fresh_values_and_the_scene_chain spoils the rig per patch and asserts every patch value is the build value, routes empty, the fresh desk and the scene chain, a stronger form of the same independence"
+  }
+ ]
+}
