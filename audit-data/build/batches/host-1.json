@@ -1,0 +1,1568 @@
+{
+ "batch": "host-1",
+ "area": "host",
+ "files": [
+  {
+   "path": "tests/host/test_frame_order.py",
+   "topic": "the one frame: its documented order, the crossfader first, the guards that keep it going, the off-air deck's pass and the bands handed to the renderer",
+   "tests": [
+    {
+     "name": "test_the_frame_runs_in_the_documented_order_and_a_clean_frame_clears_the_toast",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the whole frame call log equals ORDER plus ground and dim, and a clean frame clears the toast",
+     "outcomes": [
+      {
+       "id": "host.1",
+       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+       "severity": 2
+      },
+      {
+       "id": "host.3",
+       "outcome": "Each guarded block of the frame (the crossfader, the devices, the media poll, the macros, each undo tick, the audio-to-sinks step, the integrator, the re-root, the world, the render draw, the panel draw) catches its own exception: the error is put on reloader.runtime_error and the control window's toast, the rest of the frame still runs and both windows still draw, and the next clean frame clears it. The integrator is guarded on its own, so the turn keeps moving through a step that raises every frame.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_the_frame_runs_in_the_documented_order",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        412,
+        421
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_frame_with_no_devices_runs_the_same_order_without_their_steps",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with no devices or an empty registry the frame runs ORDER minus the device steps",
+     "outcomes": [
+      {
+       "id": "host.1",
+       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_an_absent_pad_or_adapter_is_simply_skipped",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        499,
+        518
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_sticks_and_depth_ride_write_camera_bases_between_the_key_rows_and_the_macros",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "Up rides view.depth4 once and the stick writers move camera bases between the key rows and the macros, without pinning the writers' own order",
+     "outcomes": [
+      {
+       "id": "host.1",
+       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+       "severity": 2
+      },
+      {
+       "id": "host.5",
+       "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_the_relative_writers_run_with_the_setters_and_move_the_base",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        578,
+        597
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_leads_row_offset_lands_in_the_same_pass_as_its_apply",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a hand row's offset shows in eff_norm right after the same pass's apply",
+     "outcomes": [
+      {
+       "id": "host.1",
+       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_the_leads_offset_lands_in_the_frame_of_its_pass",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        183,
+        192
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_output_is_applied_and_keys_poll_from_every_window",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "each output's apply runs in order and Keys reads from any render window; no getsource substring asserts on main",
+     "outcomes": [
+      {
+       "id": "host.5",
+       "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+       "severity": 3
+      },
+      {
+       "id": "host.24",
+       "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
+       "severity": 2
+      },
+      {
+       "id": "host.1",
+       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_every_output_is_applied_and_polled_for_keys",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        1747,
+        1767
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_hot_reload_runs_with_the_render_context_current",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the frame log makes the render context current before reloader.poll; no grep of main's source",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      },
+      {
+       "id": "host.1",
+       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_a_hot_reload_runs_with_the_render_context_current",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        1346,
+        1358
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_still_run",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a raising modulate and a raising world.frame: the error lands on runtime_error under its step, the integrator, world and both draws still run",
+     "outcomes": [
+      {
+       "id": "host.3",
+       "outcome": "Each guarded block of the frame (the crossfader, the devices, the media poll, the macros, each undo tick, the audio-to-sinks step, the integrator, the re-root, the world, the render draw, the panel draw) catches its own exception: the error is put on reloader.runtime_error and the control window's toast, the rest of the frame still runs and both windows still draw, and the next clean frame clears it. The integrator is guarded on its own, so the turn keeps moving through a step that raises every frame.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_a_raising_step_is_recorded_and_the_windows_still_draw",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        521,
+        532
+       ]
+      },
+      {
+       "id": "tests/test_app_boundary.py::test_a_raising_world_step_is_recorded_and_the_windows_still_draw",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        535,
+        542
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_raising_adapter_is_a_note_that_survives_the_frame_and_a_clean_frame_clears_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "raising midi, hands and bridge sink are each noted, the frame finishes, and a clean frame clears them",
+     "outcomes": [
+      {
+       "id": "host.3",
+       "outcome": "Each guarded block of the frame (the crossfader, the devices, the media poll, the macros, each undo tick, the audio-to-sinks step, the integrator, the re-root, the world, the render draw, the panel draw) catches its own exception: the error is put on reloader.runtime_error and the control window's toast, the rest of the frame still runs and both windows still draw, and the next clean frame clears it. The integrator is guarded on its own, so the turn keeps moving through a step that raises every frame.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_a_raising_adapter_is_a_note_that_survives_the_frame",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        545,
+        575
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_off_air_deck_runs_after_the_on_air_deck_and_its_raise_costs_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "app.frame runs macros, on-air modulate/apply, then the off-air deck's steps, and an off-air raise is said while render and panel still draw",
+     "outcomes": [
+      {
+       "id": "host.4",
+       "outcome": "A deck off air runs its macros, its modulation pass and apply, its integrator and its re-root straight after the on-air deck's in the same frame, reading this frame's shared meta values; anything it raises is said once and costs the on-air deck nothing.",
+       "severity": 2
+      },
+      {
+       "id": "host.1",
+       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_the_frame_runs_the_off_air_deck_after_the_lead_and_its_raises_cost_nothing",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        721,
+        745
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_frame_runs_the_parked_list_it_is_handed",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the off-air list the frame iterates follows a crossing",
+     "outcomes": [
+      {
+       "id": "host.4",
+       "outcome": "A deck off air runs its macros, its modulation pass and apply, its integrator and its re-root straight after the on-air deck's in the same frame, reading this frame's shared meta values; anything it raises is said once and costs the on-air deck nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_crossfade.py::test_the_frame_runs_the_deck_parked_list_it_is_handed",
+       "file": "tests/test_deck_crossfade.py",
+       "lines": [
+        345,
+        351
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an off-air row scaled by master.gain lands this frame's value in the same pass, and a row reads its own deck's LFO against a solo deck over 40 passes",
+     "outcomes": [
+      {
+       "id": "host.4",
+       "outcome": "A deck off air runs its macros, its modulation pass and apply, its integrator and its re-root straight after the on-air deck's in the same frame, reading this frame's shared meta values; anything it raises is said once and costs the on-air deck nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_a_deck_off_air_reads_this_frames_meta_values",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        216,
+        228
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_a_row_reads_its_own_decks_lfo_not_the_other_decks",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        136,
+        156
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_off_air_macro_never_writes_a_meta_base",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "follow_macros on the off-air deck moves its own base and leaves master.gain's base alone",
+     "outcomes": [
+      {
+       "id": "host.4",
+       "outcome": "A deck off air runs its macros, its modulation pass and apply, its integrator and its re-root straight after the on-air deck's in the same frame, reading this frame's shared meta values; anything it raises is said once and costs the on-air deck nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_a_macro_on_a_deck_off_air_never_writes_a_meta_base",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        231,
+        241
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_deck_takes_a_row_on_a_meta_param",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a row onto master.gain is refused by both tables and one forced in leaves the param unmodulated",
+     "outcomes": [
+      {
+       "id": "host.4",
+       "outcome": "A deck off air runs its macros, its modulation pass and apply, its integrator and its re-root straight after the on-air deck's in the same frame, reading this frame's shared meta values; anything it raises is said once and costs the on-air deck nothing.",
+       "severity": 2
+      },
+      {
+       "id": "host.38",
+       "outcome": "A timed crossfade runs the fader from where it is to the off-air end over output.xfade_s (0 a cut); a hand moving the desk's fader 2.5/127 from its first message ends the fade there, smaller jitter is dropped, and asking again while one runs does nothing. output.xfade and output.xfade_s are the meta controller's: clamped, never saved, not modulatable.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck_fade.py::test_no_deck_takes_a_row_on_a_meta_param_and_one_left_standing_is_dormant",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        195,
+        213
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_renderer_gets_this_frames_lanes_after_the_step_and_before_the_draw",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "lanes are read once between integrate and render.draw and the renderer holds them",
+     "outcomes": [
+      {
+       "id": "host.45",
+       "outcome": "The renderer is handed the analyzer's lanes each frame as out / CEIL, a read-only input and never a param, () while the analyzer is off, and this never raises.",
+       "severity": 2
+      },
+      {
+       "id": "host.1",
+       "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_bands.py::test_the_renderer_gets_this_frames_lanes_after_the_step_and_before_the_draw",
+       "file": "tests/test_app_bands.py",
+       "lines": [
+        37,
+        50
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_bands_never_raise_whatever_the_audio_is",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "lanes arrive as out / CEIL, and () for nine broken or absent analyzers",
+     "outcomes": [
+      {
+       "id": "host.45",
+       "outcome": "The renderer is handed the analyzer's lanes each frame as out / CEIL, a read-only input and never a param, () while the analyzer is off, and this never raises.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_bands.py::test_the_bands_never_raise_whatever_the_audio_is",
+       "file": "tests/test_app_bands.py",
+       "lines": [
+        24,
+        34
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_raising_step_still_hands_over_the_bands_and_draws",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a raising modulate still leaves the bands on the renderer and both windows draw; a raising analyzer gives ()",
+     "outcomes": [
+      {
+       "id": "host.45",
+       "outcome": "The renderer is handed the analyzer's lanes each frame as out / CEIL, a read-only input and never a param, () while the analyzer is off, and this never raises.",
+       "severity": 2
+      },
+      {
+       "id": "host.3",
+       "outcome": "Each guarded block of the frame (the crossfader, the devices, the media poll, the macros, each undo tick, the audio-to-sinks step, the integrator, the re-root, the world, the render draw, the panel draw) catches its own exception: the error is put on reloader.runtime_error and the control window's toast, the rest of the frame still runs and both windows still draw, and the next clean frame clears it. The integrator is guarded on its own, so the turn keeps moving through a step that raises every frame.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_bands.py::test_a_raising_step_still_hands_over_the_bands_and_draws",
+       "file": "tests/test_app_bands.py",
+       "lines": [
+        53,
+        62
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_the_world_steps",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "over a stub host, a frame inside a fractal crosses and re-roots after the integrator and hands world.frame the identity home and the on-air grip; outside it is not re-rooted and the home comes from camera.zoom/pan; another shape resets the dive",
+     "outcomes": [
+      {
+       "id": "host.44",
+       "outcome": "Each frame, after the integrator: inside or outside a self-similar shape is decided and crossed without redrawing (the world's offset handed between object and space), the view is re-rooted only inside so an object is never re-rooted, another shape resets the dive; then the world steps with the shape's home from camera.zoom/pan as they landed (identity inside), the on-air deck's grip, and each palm placed through the ghost hands' calibration (a proper rotation, None for a palm with no frame); inside, the grip's flight is folded into the view.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_keys_and_mouse.py",
+   "topic": "the keys (Q, Esc, Cmd+R, Cmd+[ ], depth ride) and the mouse on output 1's window",
+   "tests": [
+    {
+     "name": "test_keys_fire_on_the_edge_from_either_window_with_their_modifiers_unless_imgui_is_typing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an edge fires once from either window and not from the control window while imgui types, and shift/super/control read from either window",
+     "outcomes": [
+      {
+       "id": "host.5",
+       "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_keys_fire_on_the_edge_from_either_window_unless_imgui_is_typing",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        201,
+        215
+       ]
+      },
+      {
+       "id": "tests/test_app_boundary.py::test_keys_read_the_modifiers_the_table_spells",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        234,
+        246
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_keys_hold_time_reads_the_frames_clock",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "held() is measured on the given now and restarts on a new press",
+     "outcomes": [
+      {
+       "id": "host.5",
+       "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_keys_hold_time_reads_the_frames_clock",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        218,
+        231
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_q_quits_esc_never_and_cmd_r_restarts_and_claims_rs_edge",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "Esc never quits, Q quits, Cmd+R restarts and claims R's edge, and the panel's restart request restarts",
+     "outcomes": [
+      {
+       "id": "host.5",
+       "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+       "severity": 3
+      },
+      {
+       "id": "host.9",
+       "outcome": "Cmd+R (or app.restart from the panel) saves the windows' places, closes the same list a quit closes, shuts imgui, destroys every window, terminates GLFW and execs the same interpreter with the same arguments (so --laptop is kept), in the same terminal.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_the_loop_keys_outside_the_table",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        650,
+        680
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_cmd_brackets_walk_the_pages_visited",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "Cmd+[ and Cmd+] walk the page history and a new visit drops the forward run",
+     "outcomes": [
+      {
+       "id": "host.5",
+       "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_cmd_brackets_go_back_and_forward_through_the_pages_visited",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        626,
+        647
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_riding_depth_moves_the_base_in_octaves_with_or_without_a_performer",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized on a performer present or not: _ride_depth moves the base from the first sub-detent frame and sums in octaves",
+     "outcomes": [
+      {
+       "id": "host.5",
+       "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_relative.py::test_ride_depth_under_a_performer_moves_the_base_in_octaves",
+       "file": "tests/test_app_relative.py",
+       "lines": [
+        85,
+        103
+       ]
+      },
+      {
+       "id": "tests/test_app_relative.py::test_ride_depth_without_a_performer_accumulates_sub_detent_moves",
+       "file": "tests/test_app_relative.py",
+       "lines": [
+        106,
+        118
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mouse_orbits_pans_and_zooms_on_the_base",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "Mouse.poll over fake glfw makes relative base moves for orbit, pan and wheel zoom",
+     "outcomes": [
+      {
+       "id": "host.6",
+       "outcome": "The mouse orbits, pans and zooms only from output 1's window, as relative writes on the camera params' bases of the deck its pointer is on: a wheel zoom keeps the point under the cursor fixed using the effective zoom ratio (a performer pinning the zoom moves neither zoom nor pan on screen), inside a fractal it zooms about the middle, a flipped output mirrors the cursor first, and a window change ends a drag under way.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_mouse_orbits_pans_and_zooms_on_the_base",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        249,
+        282
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "_zoom_about keeps the cursor point fixed; with a performer pinning the zoom the pan does not move, off the stop it follows the effective ratio",
+     "outcomes": [
+      {
+       "id": "host.6",
+       "outcome": "The mouse orbits, pans and zooms only from output 1's window, as relative writes on the camera params' bases of the deck its pointer is on: a wheel zoom keeps the point under the cursor fixed using the effective zoom ratio (a performer pinning the zoom moves neither zoom nor pan on screen), inside a fractal it zooms about the middle, a flipped output mirrors the cursor first, and a window change ends a drag under way.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_relative.py::test_wheel_zoom_keeps_the_point_under_the_cursor",
+       "file": "tests/test_app_relative.py",
+       "lines": [
+        123,
+        133
+       ]
+      },
+      {
+       "id": "tests/test_app_relative.py::test_wheel_zoom_pinned_at_a_stop_by_a_performer_moves_only_the_return_value",
+       "file": "tests/test_app_relative.py",
+       "lines": [
+        136,
+        161
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mouse_drives_the_deck_its_pointer_is_on",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a mouse pointed at deck 2 drags deck 2's camera and leaves deck 1's look unchanged",
+     "outcomes": [
+      {
+       "id": "host.6",
+       "outcome": "The mouse orbits, pans and zooms only from output 1's window, as relative writes on the camera params' bases of the deck its pointer is on: a wheel zoom keeps the point under the cursor fixed using the effective zoom ratio (a performer pinning the zoom moves neither zoom nor pan on screen), inside a fractal it zooms about the middle, a flipped output mirrors the cursor first, and a window change ends a drag under way.",
+       "severity": 2
+      },
+      {
+       "id": "host.41",
+       "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo \u2318Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_the_mouse_on_deck_2_orbits_deck_2",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        441,
+        454
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_leaving.py",
+   "topic": "every way out: the one teardown and its order, Ctrl-C, Cmd+R's exec and keep-awake",
+   "tests": [
+    {
+     "name": "test_close_all_closes_every_adapter_in_order_and_survives_a_broken_one",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "close_all closes media first, devices last-listed first, audio last, and a raising close does not stop the next; no source-text checks",
+     "outcomes": [
+      {
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_close_all_closes_every_adapter_then_stops_audio_and_survives_a_broken_one",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        287,
+        294
+       ]
+      },
+      {
+       "id": "tests/test_deck_fade.py::test_a_raise_in_one_close_leaves_the_others_to_close",
+       "file": "tests/test_deck_fade.py",
+       "lines": [
+        748,
+        764
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_host_adapters_are_media_devices_and_dream_in_shutdown_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "Host.adapters equals (media, devices, dream_io) and the close order is media, devices last-first, then audio",
+     "outcomes": [
+      {
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+       "severity": 3
+      },
+      {
+       "id": "host.11",
+       "outcome": "Importing app imports no gated adapter: no midi, bridge, osc, pythonosc, torch, leap, hyperspace.segment, Vision, CoreML or torchvision, nor the media adapter libraries; the device registry is built only by _open_devices from config.toml's [[devices]] entries, the dream worker only by _open_dream behind [dream] enabled, and Host.adapters is exactly (media, devices, dream_io).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_the_host_close_list_is_every_adapter_in_shutdown_order",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        683,
+        693
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_both_exits_destroy_every_window_before_terminate",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "_destroy_windows skips None, survives a raising destroy and destroys the root last, and restart runs it before terminate; no main-source asserts",
+     "outcomes": [
+      {
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+       "severity": 3
+      },
+      {
+       "id": "host.9",
+       "outcome": "Cmd+R (or app.restart from the panel) saves the windows' places, closes the same list a quit closes, shuts imgui, destroys every window, terminates GLFW and execs the same interpreter with the same arguments (so --laptop is kept), in the same terminal.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_both_exits_destroy_every_window_before_terminate",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        1093,
+        1132
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_media_exit_joins_everything_within_two_seconds",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "real media closes inside 2 s and leaves no media thread",
+     "outcomes": [
+      {
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+       "severity": 3
+      },
+      {
+       "id": "host.46",
+       "outcome": "Media: every source is read once a frame whichever deck asks, the deck not heard is polled first so what it lets go is released before the on-air deck asks, the mixer plays only the deck on air, and the resolver answers panel:graph from the app's built-in before the devices' feeds, looking up only what scans already made.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_the_media_exit_joins_everything_within_two_seconds",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        1823,
+        1853
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a subprocess app with stuck reads and transcode exits in under 2 s",
+     "outcomes": [
+      {
+       "id": "host.7",
+       "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        1912,
+        1936
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_first_ctrl_c_asks_the_loop_to_quit_and_arms_the_backstop",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "first SIGINT sets Quit.at and arms a kernel alarm within QUIT_HARD_S with no Python SIGALRM handler",
+     "outcomes": [
+      {
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_the_first_signal_asks_the_loop_to_quit_and_arms_the_backstop",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        253,
+        263
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_restore_disarms_the_backstop_and_gives_the_signals_back",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "restore cancels the alarm and puts the SIGINT and SIGALRM handlers back",
+     "outcomes": [
+      {
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_the_restore_disarms_the_backstop_and_gives_the_signals_back",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        266,
+        276
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_deadline_someone_else_set_is_never_taken_over",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a caller's interval timer is neither armed over nor shortened by restore",
+     "outcomes": [
+      {
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_a_deadline_someone_else_set_is_never_taken_over",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        279,
+        296
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_ctrl_c_is_a_double_tap_inside_the_grace_window_and_an_exit_after_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized on the gap: inside 2 s a second SIGINT is ignored, at 2 s it calls the hard exit with 130",
+     "outcomes": [
+      {
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_a_second_ctrl_c_inside_the_grace_window_is_a_double_tap",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        312,
+        319
+       ]
+      },
+      {
+       "id": "tests/test_quit_signal.py::test_a_ctrl_c_after_the_grace_window_leaves_at_once",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        322,
+        329
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_sigterm_is_left_to_the_kernel",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "installing leaves SIGTERM's disposition untouched and a second install returns the same Quit",
+     "outcomes": [
+      {
+       "id": "host.8",
+       "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_quit_signal.py::test_sigterm_is_nobody_of_ours",
+       "file": "tests/test_quit_signal.py",
+       "lines": [
+        332,
+        340
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_caffeinate_holds_display_and_idle_sleep_tied_to_our_pid",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a fake popen sees caffeinate -d -i -w pid and close terminates it once",
+     "outcomes": [
+      {
+       "id": "host.10",
+       "outcome": "The Mac stays out of the screensaver and display sleep for the run (caffeinate -d -i -w <pid>) unless [output] keep_awake = false; it is ended at quit and before Cmd+R's exec, and a non-Mac or a missing caffeinate is a note, never a dead launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_awake.py::test_caffeinate_holds_display_and_idle_sleep_tied_to_our_pid",
+       "file": "tests/test_awake.py",
+       "lines": [
+        26,
+        34
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_mac_or_no_caffeinate_is_a_note_never_a_raise",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "non-Mac, missing caffeinate and a denied popen are notes with no process",
+     "outcomes": [
+      {
+       "id": "host.10",
+       "outcome": "The Mac stays out of the screensaver and display sleep for the run (caffeinate -d -i -w <pid>) unless [output] keep_awake = false; it is ended at quit and before Cmd+R's exec, and a non-Mac or a missing caffeinate is a note, never a dead launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_awake.py::test_not_macos_or_no_caffeinate_is_a_note_never_a_raise",
+       "file": "tests/test_awake.py",
+       "lines": [
+        37,
+        47
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_keep_awake_is_on_unless_the_config_turns_it_off",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "_open_awake returns None only for keep_awake = false",
+     "outcomes": [
+      {
+       "id": "host.10",
+       "outcome": "The Mac stays out of the screensaver and display sleep for the run (caffeinate -d -i -w <pid>) unless [output] keep_awake = false; it is ended at quit and before Cmd+R's exec, and a non-Mac or a missing caffeinate is a note, never a dead launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_awake.py::test_keep_awake_is_on_by_default_and_the_config_can_turn_it_off",
+       "file": "tests/test_awake.py",
+       "lines": [
+        50,
+        57
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_real_caffeinate_holds_off_display_sleep_and_lets_go",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "on a Mac pmset shows the display-sleep assertion for the real child and close ends it",
+     "outcomes": [
+      {
+       "id": "host.10",
+       "outcome": "The Mac stays out of the screensaver and display sleep for the run (caffeinate -d -i -w <pid>) unless [output] keep_awake = false; it is ended at quit and before Cmd+R's exec, and a non-Mac or a missing caffeinate is a note, never a dead launch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_awake.py::test_the_real_caffeinate_asserts_no_display_sleep_and_lets_go",
+       "file": "tests/test_awake.py",
+       "lines": [
+        69,
+        88
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_boundary.py",
+   "topic": "what importing and launching the app opens: the gated adapters, the cold modules' imports and the config's device readings",
+   "tests": [
+    {
+     "name": "test_importing_app_leaves_every_gated_adapter_unimported",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a subprocess import of app lists no gated adapter module",
+     "outcomes": [
+      {
+       "id": "host.11",
+       "outcome": "Importing app imports no gated adapter: no midi, bridge, osc, pythonosc, torch, leap, hyperspace.segment, Vision, CoreML or torchvision, nor the media adapter libraries; the device registry is built only by _open_devices from config.toml's [[devices]] entries, the dream worker only by _open_dream behind [dream] enabled, and Host.adapters is exactly (media, devices, dream_io).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        45,
+        61
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_shut_gate_opens_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "disabled [[devices]] entries open nothing and _open_dream is off by default",
+     "outcomes": [
+      {
+       "id": "host.11",
+       "outcome": "Importing app imports no gated adapter: no midi, bridge, osc, pythonosc, torch, leap, hyperspace.segment, Vision, CoreML or torchvision, nor the media adapter libraries; the device registry is built only by _open_devices from config.toml's [[devices]] entries, the dream worker only by _open_dream behind [dream] enabled, and Host.adapters is exactly (media, devices, dream_io).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_a_shut_gate_opens_nothing",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        77,
+        100
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_broken_adapter_is_a_note_not_a_crash",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "failing adapters and a missing torch give error status, notes and a fix-naming dream message",
+     "outcomes": [
+      {
+       "id": "host.11",
+       "outcome": "Importing app imports no gated adapter: no midi, bridge, osc, pythonosc, torch, leap, hyperspace.segment, Vision, CoreML or torchvision, nor the media adapter libraries; the device registry is built only by _open_devices from config.toml's [[devices]] entries, the dream worker only by _open_dream behind [dream] enabled, and Host.adapters is exactly (media, devices, dream_io).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_app_boundary.py::test_a_broken_adapter_is_a_note_not_a_crash",
+       "file": "tests/test_app_boundary.py",
+       "lines": [
+        131,
+        167
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_placement_imports_nothing_from_the_package",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an AST walk finds no import of hyperspace, glfw, moderngl or imgui in placement",
+     "outcomes": [
+      {
+       "id": "host.12",
+       "outcome": "placement, watchdog, pacing and hot_slots import nothing from the app or the render stack (placement and hot_slots nothing from the package; glfw is handed in); displays is imported only by app, hotplug and ui_displays and never by library.py; replay imports only outputs, imgui and GL.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_placement.py::test_placement_imports_nothing_from_the_package",
+       "file": "tests/test_placement.py",
+       "lines": [
+        269,
+        283
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_displays_is_imported_by_no_loadable_or_library_module",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "library, loadable, patches, graph and render sources import no displays",
+     "outcomes": [
+      {
+       "id": "host.12",
+       "outcome": "placement, watchdog, pacing and hot_slots import nothing from the app or the render stack (placement and hot_slots nothing from the package; glfw is handed in); displays is imported only by app, hotplug and ui_displays and never by library.py; replay imports only outputs, imgui and GL.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_displays.py::test_the_file_is_the_meta_controllers_and_no_loadable_patch_reaches_it",
+       "file": "tests/test_displays.py",
+       "lines": [
+        375,
+        380
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_dial_readings_come_from_the_first_enabled_gamepad",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "_dial_launch takes the first enabled gamepad's readings, skips a disabled entry, leaves a bad value at the default and notes a later pad's keys (the readers' spec_missing new.1, filed under host.42 until the spec carries it)",
+     "outcomes": [
+      {
+       "id": "host.42",
+       "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dial.py::test_config_picks_the_launch_readings",
+       "file": "tests/test_dial.py",
+       "lines": [
+        173,
+        183
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_a_disabled_entry_is_not_read_and_a_later_pads_keys_are_said",
+       "file": "tests/test_dial.py",
+       "lines": [
+        186,
+        195
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_hot_reload.py",
+   "topic": "hot reload: the watched list, what a save re-classes, a broken save, and the target list",
+   "tests": [
+    {
+     "name": "test_every_package_module_but_the_cold_core_is_watched",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "every module under hyperspace/ except the cold set is in MODULES and nothing else is",
+     "outcomes": [
+      {
+       "id": "host.13",
+       "outcome": "hotreload.MODULES lists every package module but the cold core (app, hotreload, hot_slots, offline, watchdog, segment), in dependency order with leaves first, so a reload rebinds every from-import to the fresh objects.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_every_package_module_but_the_cold_core_is_watched",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        279,
+        306
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_watch_list_is_in_dependency_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "no watched module from-imports one later in MODULES",
+     "outcomes": [
+      {
+       "id": "host.13",
+       "outcome": "hotreload.MODULES lists every package module but the cold core (app, hotreload, hot_slots, offline, watchdog, segment), in dependency order with leaves first, so a reload rebinds every from-import to the fresh objects.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_the_watch_list_is_in_dependency_order",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        332,
+        341
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dotted_name_reloads_a_subpackage_module",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a dotted MODULES name reloads a subpackage module",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      },
+      {
+       "id": "host.13",
+       "outcome": "hotreload.MODULES lists every package module but the cold core (app, hotreload, hot_slots, offline, watchdog, segment), in dependency order with leaves first, so a reload rebinds every from-import to the fresh objects.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_dotted_names_reach_a_subpackage_module",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        351,
+        364
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_save_re_classes_live_objects_keeping_state_and_rebinds_downstream",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a saved leaf re-classes a live object with its state, rebinds the downstream from-import and runs on_reload",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_swap_keeps_state_rebinds_downstream_and_hooks",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        94,
+        107
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_saved_importer_reloads_only_itself_and_what_follows",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "saving the importer reloads only it and the leaf's instances stay untouched",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_downstream_change_leaves_leaf_alone",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        179,
+        189
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reloaded_dataclass_backfills_new_fields",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "new fields come from default and default_factory and existing values are untouched",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_dataclass_backfill",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        166,
+        176
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_save_of_deck_py_re_classes_the_live_deck_and_backfills_a_new_field",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a copy of deck.py with a new field re-classes the live deck and backfills it",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck.py::test_a_save_of_deck_py_re_classes_the_live_deck_and_back_fills_a_new_field",
+       "file": "tests/test_deck.py",
+       "lines": [
+        285,
+        336
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_enum_keeps_its_identity_across_a_reload",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "an Enum keeps its class and members and an added member leaves a sticky restart note; a real params.py reload in a subprocess keeps Kind and a live toggle toggles",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_an_enum_a_reloaded_module_defines_keeps_its_identity",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        390,
+        411
+       ]
+      },
+      {
+       "id": "tests/test_hotreload.py::test_reloading_params_keeps_kind_identity",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        483,
+        493
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_module_never_or_late_imported_is_skipped_until_it_exists",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a watched module never imported is skipped with no error, and one first imported after the reloader is recorded, not reloaded, then reloads on a later edit",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_an_unimported_optional_module_is_skipped",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        447,
+        458
+       ]
+      },
+      {
+       "id": "tests/test_hotreload.py::test_a_module_imported_after_the_reloader_is_seen_not_reloaded",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        414,
+        428
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_library_watchers_are_polled_on_the_same_cadence",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a library watcher is polled with the module poll, gated by the same period, its status passed on",
+     "outcomes": [
+      {
+       "id": "host.14",
+       "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_watchers_are_polled_on_the_same_cadence",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        192,
+        199
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_save_that_does_not_parse_is_refused_naming_file_and_line_until_fixed",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a syntax error is refused once on r.error starting with the file path and line, the old code runs on, and the next good save reloads",
+     "outcomes": [
+      {
+       "id": "host.15",
+       "outcome": "A broken save never kills the app: a file that does not parse is refused before anything reloads, with file:line on the toast; an import error or a target that refuses (layout differs, a raising on_reload) is said on reloader.error naming each with a count, while every other target is still re-classed; the error is shown once, not on every poll, and the next save tries again.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_bad_save_keeps_last_good_until_fixed",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        110,
+        125
+       ]
+      },
+      {
+       "id": "tests/test_hotreload.py::test_a_syntax_error_names_the_file_by_its_path",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        431,
+        444
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_refused_target_or_raising_hook_strands_no_other",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized on a layout refusal, a missing target and a raising on_reload: each is named once with a count and every other target is still re-classed and hooked",
+     "outcomes": [
+      {
+       "id": "host.15",
+       "outcome": "A broken save never kills the app: a file that does not parse is refused before anything reloads, with file:line on the toast; an import error or a target that refuses (layout differs, a raising on_reload) is said on reloader.error naming each with a count, while every other target is still re-classed; the error is shown once, not on every poll, and the next save tries again.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hotreload.py::test_a_refused_target_strands_no_other_and_all_are_named",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        128,
+        148
+       ]
+      },
+      {
+       "id": "tests/test_hotreload.py::test_a_raising_hook_strands_no_other",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        151,
+        163
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_swap_target_lives_in_a_watched_module",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "every Deck.targets and app swap target names a watched module defining its class, deck first, each object once; built from live objects, not app.py source",
+     "outcomes": [
+      {
+       "id": "host.16",
+       "outcome": "The hot-reload target list covers every long-lived object, re-evaluated at each swap: both decks (Deck.targets: the deck first, its renderer parts, view, registry and every param, marks, undo, sources, router, loadable patches, learn, clock, every LFO, envelope and lane, totem, poi and grip state), the meta controller and its pointers and players, the fade and mix, the media channels and folder, the panel, the audio chain, every output, presenter and backend, the display list and hotplug, the root and pacer, the library, the devices and the world.",
+       "severity": 2
+      },
+      {
+       "id": "host.13",
+       "outcome": "hotreload.MODULES lists every package module but the cold core (app, hotreload, hot_slots, offline, watchdog, segment), in dependency order with leaves first, so a reload rebinds every from-import to the fresh objects.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_deck.py::test_every_swap_target_lives_in_a_watched_module",
+       "file": "tests/test_deck.py",
+       "lines": [
+        262,
+        282
+       ]
+      },
+      {
+       "id": "tests/test_hotreload.py::test_every_swap_target_lives_in_a_watched_module",
+       "file": "tests/test_hotreload.py",
+       "lines": [
+        268,
+        276
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_meta_controller_and_its_pointers_are_swap_targets",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "MetaController.targets lists the meta, its pointers and each object under a watched module and class",
+     "outcomes": [
+      {
+       "id": "host.16",
+       "outcome": "The hot-reload target list covers every long-lived object, re-evaluated at each swap: both decks (Deck.targets: the deck first, its renderer parts, view, registry and every param, marks, undo, sources, router, loadable patches, learn, clock, every LFO, envelope and lane, totem, poi and grip state), the meta controller and its pointers and players, the fade and mix, the media channels and folder, the panel, the audio chain, every output, presenter and backend, the display list and hotplug, the root and pacer, the library, the devices and the world.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_the_meta_controller_is_a_swap_target_of_a_watched_module",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        502,
+        518
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

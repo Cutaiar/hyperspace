@@ -1,0 +1,1513 @@
+{
+ "batch": "library-2",
+ "area": "library",
+ "files": [
+  {
+   "path": "tests/library/test_patch_check.py",
+   "topic": "a patch fragment is checked on read and save and read with its boundary classified",
+   "tests": [
+    {
+     "name": "test_check_refuses_what_a_patch_may_not_hold_in_words",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over edits of a fixture that passes clean: camera, output, channel, crossing wire, host value, lane envelope, old schema, a dial reading and a route, macro or desk row on a meta param are each refused in words",
+     "outcomes": [
+      {
+       "id": "library.23",
+       "outcome": "A patch file is checked on read and on save (refusals in words: a frame singleton, an output, the camera, a media channel, a meta param, a host param's value) and reads with its boundary classified: rows from its own lanes are internal, rows from a knob, hand or band are control rows kept verbatim, everything reaching the host graph is a host port.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches.py::test_check_refuses_each_refusable_thing_in_words",
+       "file": "tests/test_patches.py",
+       "lines": [
+        162,
+        194
+       ]
+      },
+      {
+       "id": "tests/test_patches.py::test_the_example_is_a_patch",
+       "file": "tests/test_patches.py",
+       "lines": [
+        158,
+        159
+       ]
+      },
+      {
+       "id": "tests/test_patches.py::test_a_wire_across_the_edge_is_refused_even_where_a_port_says_it",
+       "file": "tests/test_patches.py",
+       "lines": [
+        197,
+        206
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_a_patch_fragment_may_not_carry_a_reading",
+       "file": "tests/test_dial.py",
+       "lines": [
+        265,
+        269
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_a_patch_naming_a_meta_param_is_refused_by_check_in_words",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        628,
+        639
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_layer_boundary.py::test_finding_1_a_macros_subscriber_on_the_class_is_a_meta_sub",
+      "tests/test_layer_boundary.py::test_finding_3_a_patch_with_a_row_on_the_class_is_refused_whole"
+     ]
+    },
+    {
+     "name": "test_every_frame_kind_may_be_held_and_every_meta_kind_is_refused",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "every graph frame kind, hands, effects, segment and clouds may be held, and windows, channels, All outputs, the camera and retired names are refused in words by check and by Group alike",
+     "outcomes": [
+      {
+       "id": "library.23",
+       "outcome": "A patch file is checked on read and on save (refusals in words: a frame singleton, an output, the camera, a media channel, a meta param, a host param's value) and reads with its boundary classified: rows from its own lanes are internal, rows from a knob, hand or band are control rows kept verbatim, everything reaching the host graph is a host port.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches_frame_kinds.py::test_every_frame_kind_is_held_and_every_meta_kind_refused",
+       "file": "tests/test_patches_frame_kinds.py",
+       "lines": [
+        67,
+        72
+       ]
+      },
+      {
+       "id": "tests/test_patches_frame_kinds.py::test_a_patch_holds_the_frames_kinds",
+       "file": "tests/test_patches_frame_kinds.py",
+       "lines": [
+        50,
+        55
+       ]
+      },
+      {
+       "id": "tests/test_patches_frame_kinds.py::test_the_meta_and_the_one_camera_stay_refused",
+       "file": "tests/test_patches_frame_kinds.py",
+       "lines": [
+        58,
+        64
+       ]
+      },
+      {
+       "id": "tests/test_patches_one_format.py::test_a_group_never_holds_the_meta_kinds_one_list_with_graphview",
+       "file": "tests/test_patches_one_format.py",
+       "lines": [
+        240,
+        253
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_save_and_read_refuse_a_bad_patch_as_a_library_error",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "save_patch refuses a nameless or host-value patch, read_patch a newer schema or a camera, and load a refused patch, each a LibraryError",
+     "outcomes": [
+      {
+       "id": "library.23",
+       "outcome": "A patch file is checked on read and on save (refusals in words: a frame singleton, an output, the camera, a media channel, a meta param, a host param's value) and reads with its boundary classified: rows from its own lanes are internal, rows from a knob, hand or band are control rows kept verbatim, everything reaching the host graph is a host port.",
+       "severity": 2
+      },
+      {
+       "id": "library.6",
+       "outcome": "A file written by a newer build (a schema version above what this build reads) is refused in words telling the operator to update this Mac, and the file is left untouched; a file of another kind in a folder is refused, naming the mismatch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches.py::test_a_bad_patch_is_a_library_error",
+       "file": "tests/test_patches.py",
+       "lines": [
+        476,
+        492
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_read_classifies_the_boundary",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "each wire, row, subscriber and modifier input is inside, a control row kept verbatim, or a host port, and host value ports derive from routes, macro bases and modifier inputs crossing the edge",
+     "outcomes": [
+      {
+       "id": "library.23",
+       "outcome": "A patch file is checked on read and on save (refusals in words: a frame singleton, an output, the camera, a media channel, a meta param, a host param's value) and reads with its boundary classified: rows from its own lanes are internal, rows from a knob, hand or band are control rows kept verbatim, everything reaching the host graph is a host port.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches.py::test_read_classifies_the_example",
+       "file": "tests/test_patches.py",
+       "lines": [
+        235,
+        246
+       ]
+      },
+      {
+       "id": "tests/test_patches.py::test_read_derives_the_value_ports",
+       "file": "tests/test_patches.py",
+       "lines": [
+        249,
+        265
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_patches.py::test_crossing_and_the_sides_classify_what_crosses_a_region"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_lift_and_spawn.py",
+   "topic": "lifting a selection into a patch and spawning it into a host",
+   "tests": [
+    {
+     "name": "test_lift_renames_to_the_lowest_ids_and_records_each_crossing_as_a_port",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "members rename to the lowest ids with every route, macro and modifier reference, the layout rebases to 0,0, and each crossing cable is one inlet or outlet port with only the members' values and rows",
+     "outcomes": [
+      {
+       "id": "library.24",
+       "outcome": "Lifting a selection into a patch renames its members to the lowest ids with every reference, rebases its layout, and records each crossing cable as a port; spawning it into a host renames by the host's rules, lands only its own wires (host ports stay open pins), and lists every conflict with the host (overlapping desk control, a hand/axis source already routed, a param another performer owns); spawning a kind the host holds one of is refused whole. Both are pure.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches.py::test_lift_renames_to_the_lowest_ids_and_rebases_the_layout",
+       "file": "tests/test_patches.py",
+       "lines": [
+        273,
+        321
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_patches.py::test_lift_of_noitas_core"
+     ]
+    },
+    {
+     "name": "test_a_lifted_node_takes_its_own_knobs_and_no_shared_ones",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "over the registry, each lifted kind takes the params the canvas puts on its node (shape its rot and view ids, dream its fx.dream knobs, trail and delay their own), never a shared meta group's, and the dream chain lifts as patch/3",
+     "outcomes": [
+      {
+       "id": "library.24",
+       "outcome": "Lifting a selection into a patch renames its members to the lowest ids with every reference, rebases its layout, and records each crossing cable as a port; spawning it into a host renames by the host's rules, lands only its own wires (host ports stay open pins), and lists every conflict with the host (overlapping desk control, a hand/axis source already routed, a param another performer owns); spawning a kind the host holds one of is refused whole. Both are pure.",
+       "severity": 2
+      },
+      {
+       "id": "library.5",
+       "outcome": "Every save writes the newest schema only (hyperspace.loadable/13; patch/3 for patches; install/1) in today's ids and words, with no retired id written back and no row on a meta param; effects' values are written only for effects the graph section names.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches_frame_kinds.py::test_a_frame_kinds_params_are_the_canvas_owners",
+       "file": "tests/test_patches_frame_kinds.py",
+       "lines": [
+        77,
+        97
+       ]
+      },
+      {
+       "id": "tests/test_patches_frame_kinds.py::test_the_dream_owns_its_knobs_and_the_trails_parts_their_own",
+       "file": "tests/test_patches_frame_kinds.py",
+       "lines": [
+        100,
+        109
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_patches_frame_kinds.py::test_a_frame_kinds_values_lift_and_keep_their_ids",
+      "tests/test_patches_frame_kinds.py::test_a_dream_and_a_composite_lift_as_a_patch"
+     ]
+    },
+    {
+     "name": "test_a_spawn_renames_its_nodes_by_the_hosts_rules",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "parametrized over warp, backdrop, a keyed composite, effect slots, hands, dream, delay and a numbered scene: spawned into a host holding one, the kind lands as the next free instance with values, rows, keys, slots, ports and group renamed through patches.spawn, and as itself where the host has none",
+     "outcomes": [
+      {
+       "id": "library.24",
+       "outcome": "Lifting a selection into a patch renames its members to the lowest ids with every reference, rebases its layout, and records each crossing cable as a port; spawning it into a host renames by the host's rules, lands only its own wires (host ports stay open pins), and lists every conflict with the host (overlapping desk control, a hand/axis source already routed, a param another performer owns); spawning a kind the host holds one of is refused whole. Both are pure.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_backdrops_numbered.py::test_a_patchs_backdrop_spawns_as_the_next_one",
+       "file": "tests/test_backdrops_numbered.py",
+       "lines": [
+        132,
+        141
+       ]
+      },
+      {
+       "id": "tests/test_black_is_clear.py::test_a_keyed_node_saved_as_a_patch_spawns_keyed",
+       "file": "tests/test_black_is_clear.py",
+       "lines": [
+        194,
+        214
+       ]
+      },
+      {
+       "id": "tests/test_effect_slots.py::test_a_keyed_slot_is_read_and_spawned_with_its_effect",
+       "file": "tests/test_effect_slots.py",
+       "lines": [
+        253,
+        261
+       ]
+      },
+      {
+       "id": "tests/test_effect_slots.py::test_slots_round_trip_and_a_spawn_renames_them_with_their_effect",
+       "file": "tests/test_effect_slots.py",
+       "lines": [
+        159,
+        172
+       ]
+      },
+      {
+       "id": "tests/test_patches_frame_kinds.py::test_a_second_dream_is_held_and_lands_as_the_next_instance",
+       "file": "tests/test_patches_frame_kinds.py",
+       "lines": [
+        115,
+        128
+       ]
+      },
+      {
+       "id": "tests/test_scenes_numbered.py::test_a_numbered_scene_saved_alone_stays_numbered_and_spawns_numbered",
+       "file": "tests/test_scenes_numbered.py",
+       "lines": [
+        257,
+        275
+       ]
+      },
+      {
+       "id": "tests/test_scenes_numbered.py::test_a_patchs_first_scene_lands_beside_the_hosts",
+       "file": "tests/test_scenes_numbered.py",
+       "lines": [
+        226,
+        231
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_patches.py::test_spawn_into_a_host_that_holds_warp_renames_every_reference",
+      "tests/test_patches_frame_kinds.py::test_hands_one_lifts_as_a_new_hands",
+      "tests/test_patches_frame_kinds.py::test_a_dream_patch_spawns_where_the_host_has_no_dream",
+      "tests/test_patches_frame_kinds.py::test_a_trails_delay_lands_as_a_second_delay_with_its_own_knobs"
+     ]
+    },
+    {
+     "name": "test_a_spawn_renames_the_modulation_and_says_what_will_not_fit",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "modifier, LFO, envelope and macro ids move past every id the host uses with every reference; a voice or macro that cannot fit is a note and takes its routes, subscribers and desk row with it, never reading a host lane",
+     "outcomes": [
+      {
+       "id": "library.24",
+       "outcome": "Lifting a selection into a patch renames its members to the lowest ids with every reference, rebases its layout, and records each crossing cable as a port; spawning it into a host renames by the host's rules, lands only its own wires (host ports stay open pins), and lists every conflict with the host (overlapping desk control, a hand/axis source already routed, a param another performer owns); spawning a kind the host holds one of is refused whole. Both are pure.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches.py::test_spawn_renames_the_modulation_by_the_hosts_rules",
+       "file": "tests/test_patches.py",
+       "lines": [
+        327,
+        358
+       ]
+      },
+      {
+       "id": "tests/test_patches.py::test_used_up_voice_ids_are_a_note",
+       "file": "tests/test_patches.py",
+       "lines": [
+        418,
+        435
+       ]
+      },
+      {
+       "id": "tests/test_patches.py::test_a_full_bank_is_a_note_and_its_lane_reads_nothing",
+       "file": "tests/test_patches.py",
+       "lines": [
+        402,
+        415
+       ]
+      },
+      {
+       "id": "tests/test_patches.py::test_a_macro_with_no_free_number_is_a_note_and_the_rest_spawns",
+       "file": "tests/test_patches.py",
+       "lines": [
+        361,
+        374
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_patches.py::test_host_of_without_banks_starts_past_every_voice_the_table_names"
+     ]
+    },
+    {
+     "name": "test_a_spawn_lands_only_its_own_wires_and_values",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a file holding host values, host wires or meta rows spawns only its members' values and wires between its own members, and each refusal is said",
+     "outcomes": [
+      {
+       "id": "library.24",
+       "outcome": "Lifting a selection into a patch renames its members to the lowest ids with every reference, rebases its layout, and records each crossing cable as a port; spawning it into a host renames by the host's rules, lands only its own wires (host ports stay open pins), and lists every conflict with the host (overlapping desk control, a hand/axis source already routed, a param another performer owns); spawning a kind the host holds one of is refused whole. Both are pure.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches.py::test_spawn_lands_only_the_members_values",
+       "file": "tests/test_patches.py",
+       "lines": [
+        225,
+        230
+       ]
+      },
+      {
+       "id": "tests/test_patches.py::test_spawn_lands_only_the_patchs_own_wires",
+       "file": "tests/test_patches.py",
+       "lines": [
+        209,
+        222
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_meta_rule.py::test_a_spawn_lands_the_rest_and_says_what_it_refused"
+     ]
+    },
+    {
+     "name": "test_a_spawn_lists_every_conflict_with_the_host",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an overlapping desk control, a hand source already routed and a param another performer owns are each listed as a conflict, a second spawn of one patch lists its rows against the first, and the host table is unchanged",
+     "outcomes": [
+      {
+       "id": "library.24",
+       "outcome": "Lifting a selection into a patch renames its members to the lowest ids with every reference, rebases its layout, and records each crossing cable as a port; spawning it into a host renames by the host's rules, lands only its own wires (host ports stay open pins), and lists every conflict with the host (overlapping desk control, a hand/axis source already routed, a param another performer owns); spawning a kind the host holds one of is refused whole. Both are pure.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches.py::test_a_route_onto_a_host_param_another_performer_owns_is_a_conflict",
+       "file": "tests/test_patches.py",
+       "lines": [
+        438,
+        445
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_patches.py::test_a_patch_twice_collides_with_itself_row_by_row",
+      "tests/test_patches.py::test_a_spawn_with_k1_already_mapped_lists_one_conflict_and_lands_nothing"
+     ]
+    },
+    {
+     "name": "test_a_wire_keeps_its_depth_through_lift_spawn_and_wire_as_saved",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a field wire into a host knob keeps its depth as an outlet port, through a spawn, and when wired as saved",
+     "outcomes": [
+      {
+       "id": "library.24",
+       "outcome": "Lifting a selection into a patch renames its members to the lowest ids with every reference, rebases its layout, and records each crossing cable as a port; spawning it into a host renames by the host's rules, lands only its own wires (host ports stay open pins), and lists every conflict with the host (overlapping desk control, a hand/axis source already routed, a param another performer owns); spawning a kind the host holds one of is refused whole. Both are pure.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches.py::test_wire_as_saved_lands_a_field_outlet_at_its_depth",
+       "file": "tests/test_patches.py",
+       "lines": [
+        526,
+        536
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_patches.py::test_a_field_outlet_into_a_knob_keeps_its_depth",
+      "tests/test_patches.py::test_a_field_wire_into_a_knob_keeps_its_depth_through_a_lift_and_a_spawn"
+     ]
+    },
+    {
+     "name": "test_scene_inlets_keep_their_draw_order",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "read keeps the file's order of wires into scene.geometry, an inlet records the wire it drew before (renamed by the spawn), and wire-as-saved puts it back in that order",
+     "outcomes": [
+      {
+       "id": "library.24",
+       "outcome": "Lifting a selection into a patch renames its members to the lowest ids with every reference, rebases its layout, and records each crossing cable as a port; spawning it into a host renames by the host's rules, lands only its own wires (host ports stay open pins), and lists every conflict with the host (overlapping desk control, a hand/axis source already routed, a param another performer owns); spawning a kind the host holds one of is refused whole. Both are pure.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches_frame_kinds.py::test_read_keeps_the_scenes_draw_order",
+       "file": "tests/test_patches_frame_kinds.py",
+       "lines": [
+        168,
+        177
+       ]
+      },
+      {
+       "id": "tests/test_patches_frame_kinds.py::test_an_inlet_into_the_scene_says_where_it_drew",
+       "file": "tests/test_patches_frame_kinds.py",
+       "lines": [
+        150,
+        160
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_patches_frame_kinds.py::test_wire_as_saved_puts_a_scene_inlet_back_in_its_draw_order"
+     ]
+    },
+    {
+     "name": "test_a_lifted_patch_carries_the_units_marker",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "lift writes the units marker and a pre-taper patch reads through the ladder as patch/3 with its depths as they were",
+     "outcomes": [
+      {
+       "id": "library.24",
+       "outcome": "Lifting a selection into a patch renames its members to the lowest ids with every reference, rebases its layout, and records each crossing cable as a port; spawning it into a host renames by the host's rules, lands only its own wires (host ports stay open pins), and lists every conflict with the host (overlapping desk control, a hand/axis source already routed, a param another performer owns); spawning a kind the host holds one of is refused whole. Both are pure.",
+       "severity": 2
+      },
+      {
+       "id": "library.5",
+       "outcome": "Every save writes the newest schema only (hyperspace.loadable/13; patch/3 for patches; install/1) in today's ids and words, with no retired id written back and no row on a meta param; effects' values are written only for effects the graph section names.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_retaper.py::test_a_patch_carries_the_marker_and_an_old_one_is_read_as_it_was",
+       "file": "tests/test_retaper.py",
+       "lines": [
+        322,
+        360
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_module_patches.py",
+   "topic": "module patches of one param group, and the shipped band scenes",
+   "tests": [
+    {
+     "name": "test_a_module_patch_loads_by_replacing_its_groups_values_layout_first",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a band patch replaces the group's values filling what it leaves out, names an unknown id, runs the layout first, and an eight-band patch loads onto a six-band analyzer as eight bands",
+     "outcomes": [
+      {
+       "id": "library.25",
+       "outcome": "A module patch of one param group (patches/<group>/) loads by replacing that group's values (the analyzer's band layout first), is refused when it names another group or is a whole patch, and a save writes it as patch/3 with its group; the band scenes shipped in hyperspace/scenes/band read through the same ladder.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_library.py::test_load_fills_missing_ids_from_the_default_loadable",
+       "file": "tests/test_library.py",
+       "lines": [
+        169,
+        182
+       ]
+      },
+      {
+       "id": "tests/test_library.py::test_layout_hook_runs_before_values",
+       "file": "tests/test_library.py",
+       "lines": [
+        368,
+        374
+       ]
+      },
+      {
+       "id": "tests/test_library.py::test_a_band_preset_saved_from_the_strip_carries_its_layout",
+       "file": "tests/test_library.py",
+       "lines": [
+        219,
+        244
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_module_patch_saves_as_patch_3_with_its_group",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a module patch saves every persisted id of its group as patch/3 with the group in its folder, lists under the group, loads clean, overwrite writes the edit and reset returns to build values",
+     "outcomes": [
+      {
+       "id": "library.25",
+       "outcome": "A module patch of one param group (patches/<group>/) loads by replacing that group's values (the analyzer's band layout first), is refused when it names another group or is a whole patch, and a save writes it as patch/3 with its group; the band scenes shipped in hyperspace/scenes/band read through the same ladder.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_library.py::test_dirty_save_as_overwrite_reset",
+       "file": "tests/test_library.py",
+       "lines": [
+        185,
+        216
+       ]
+      },
+      {
+       "id": "tests/test_patches_one_format.py::test_a_module_preset_lives_and_loads_as_a_patch_of_its_group",
+       "file": "tests/test_patches_one_format.py",
+       "lines": [
+        110,
+        134
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_groups_folder_refuses_another_groups_patch_or_a_whole_patch",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a whole loadable, a canvas patch, another group's patch and an empty or non-text group key in a group's folder are each refused in one line naming the mismatch",
+     "outcomes": [
+      {
+       "id": "library.25",
+       "outcome": "A module patch of one param group (patches/<group>/) loads by replacing that group's values (the analyzer's band layout first), is refused when it names another group or is a whole patch, and a save writes it as patch/3 with its group; the band scenes shipped in hyperspace/scenes/band read through the same ladder.",
+       "severity": 2
+      },
+      {
+       "id": "library.6",
+       "outcome": "A file written by a newer build (a schema version above what this build reads) is refused in words telling the operator to update this Mac, and the file is left untouched; a file of another kind in a folder is refused, naming the mismatch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches_one_format.py::test_an_empty_group_key_is_one_refusal_and_one_reading",
+       "file": "tests/test_patches_one_format.py",
+       "lines": [
+        256,
+        265
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_patches_one_format.py::test_a_groups_folder_refuses_what_is_no_patch_of_that_group"
+     ]
+    },
+    {
+     "name": "test_a_group_patch_spawns_as_its_values",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a camera group patch/3 spawns as its values replacing its group, and nodes or routes in it are refused",
+     "outcomes": [
+      {
+       "id": "library.25",
+       "outcome": "A module patch of one param group (patches/<group>/) loads by replacing that group's values (the analyzer's band layout first), is refused when it names another group or is a whole patch, and a save writes it as patch/3 with its group; the band scenes shipped in hyperspace/scenes/band read through the same ladder.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches_one_format.py::test_a_group_patch_spawns_as_its_values_replacing_its_group",
+       "file": "tests/test_patches_one_format.py",
+       "lines": [
+        83,
+        93
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_band_scenes_read_through_the_ladder",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the band scenes under hyperspace/scenes/band read through patches.forward as patch/3 band patches with their layouts, and a missing one is said",
+     "outcomes": [
+      {
+       "id": "library.25",
+       "outcome": "A module patch of one param group (patches/<group>/) loads by replacing that group's values (the analyzer's band layout first), is refused when it names another group or is a whole patch, and a save writes it as patch/3 with its group; the band scenes shipped in hyperspace/scenes/band read through the same ladder.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_library.py::test_the_band_scenes_ship_in_the_package",
+       "file": "tests/test_library.py",
+       "lines": [
+        117,
+        135
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_playlist.py",
+   "topic": "the playlist: playing unattended, failing safe, its controls, editing it, and undo on an install",
+   "tests": [
+    {
+     "name": "test_the_next_entry_loads_off_air_lead_seconds_before_its_fade",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "play loads the first entry on the off-air deck, the next loads exactly LEAD_S before its fade, no fade starts while the warm is pending (a warm error skips it), each crossfade carries its entry's fade_s with 0 a cut, and dwell runs fade to fade",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      },
+      {
+       "id": "library.30",
+       "outcome": "A deck's view of the library (DeckLibrary/DeckInstall) loads, saves and marks only on its own deck; a pad's load lands on the deck off air, refused in words while the crossfader is between its ends or no deck is off air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_the_next_look_loads_lead_seconds_before_its_fade_and_the_dwell_runs_fade_to_fade",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        253,
+        267
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_play_lands_the_entry_on_the_deck_off_air_and_fades",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        243,
+        250
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_fade_seconds_come_from_the_entry_and_zero_is_a_cut",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        286,
+        294
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_the_warm_draw_is_waited_for_and_a_look_that_will_not_draw_is_skipped",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        513,
+        527
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_advance_waits_while_the_meta_controller_is_mixing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "while a fade runs or the fader is between its ends nothing loads or fades, the wait is said once, and the load happens once mixing stops",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      },
+      {
+       "id": "library.30",
+       "outcome": "A deck's view of the library (DeckLibrary/DeckInstall) loads, saves and marks only on its own deck; a pad's load lands on the deck off air, refused in words while the crossfader is between its ends or no deck is off air.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_an_advance_waits_for_a_fade_or_a_fader_between_its_ends",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        358,
+        368
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_missing_or_unreadable_entry_is_skipped_and_said",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a missing patch (the library's own refusal on real decks) is skipped with a warning and the next loads off air while on air stays; an unreadable list file keeps the last list and says so",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_a_missing_patch_is_skipped_and_said_and_the_next_plays",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        306,
+        313
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_file_that_has_gone_keeps_the_last_list_and_says_so",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        480,
+        488
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_playlist.py::test_a_missing_patch_on_the_real_decks_is_the_librarys_own_refusal_and_is_skipped"
+     ]
+    },
+    {
+     "name": "test_every_entry_failing_keeps_what_is_on_air_and_retries",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "with every entry gone or the list empty it stays on, fades nothing, says so once, retries a dwell later and plays once entries return",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_every_entry_missing_stays_on_says_once_and_plays_when_they_are_back",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        323,
+        344
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_an_empty_list_stays_on_and_plays_when_it_has_something",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        347,
+        355
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_edited_file_is_read_again_at_the_next_advance",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a changed file's new entry is what loads next, a row inserted by the other Mac keeps the place, and a conflict copy is re-read by its own key, not its inner name",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      },
+      {
+       "id": "library.14",
+       "outcome": "The library lists loadable patches every folder down (less hidden ones) by folder-qualified name (party/TRIP); a save of a folder-qualified name writes into that folder as it is spelled on disk, and a save over a listed name writes over that file, never a second file of the same name; names that would escape the library (../, absolute) are refused.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_an_edit_to_the_file_lands_at_the_next_load",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        459,
+        467
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_save_from_the_other_mac_keeps_the_place_too",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        670,
+        679
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_it_reads_again_by_the_name_it_was_chosen_by_not_the_name_inside",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        470,
+        477
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unattended_cart_wraps_and_keeps_going",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "400 s of ticks play a,b,a,b... about forty advances onto both decks",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_it_wraps_and_runs_on_through_many_advances",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        270,
+        283
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_dwell_and_fade_out_of_range_are_refused_in_words",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "Entry refuses infinite, zero or over-range dwell and fade and an empty name; a bad row in a file is left out with a note naming it and the rest plays; a typed inf, 1e39, 0 or nan dwell is clamped and the status line draws",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_it_cannot_write_what_it_will_not_read",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        180,
+        185
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_bad_row_is_left_out_and_said_and_the_rest_plays",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        149,
+        177
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_typed_dwell_is_brought_into_range_and_the_line_can_say_it",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        714,
+        722
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_playlist_of_another_kind_or_a_newer_build_is_refused",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a playlist/2 file is refused with the update words and a preset file in playlists/ is refused naming the kind",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      },
+      {
+       "id": "library.6",
+       "outcome": "A file written by a newer build (a schema version above what this build reads) is refused in words telling the operator to update this Mac, and the file is left untouched; a file of another kind in a folder is refused, naming the mismatch.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_a_file_of_another_kind_or_a_newer_build_is_refused",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        135,
+        146
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_play_stop_and_step_move_the_place",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized: stop halts loads and fades and play resumes; steps land at the next tick and add up with wrap; a step while stopped moves where play resumes; a step with a look armed fades to it; the registry params walk the same; play with no list says so and plays nothing",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_stop_stops_and_play_goes_on",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        491,
+        502
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_step_goes_on_or_back_now",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        385,
+        399
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_two_quick_steps_back_go_back_two",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        417,
+        422
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_two_quick_steps_on_go_on_two",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        425,
+        430
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_step_while_stopped_moves_where_play_goes_on_from",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        444,
+        456
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_step_when_a_look_is_armed_fades_to_it_and_a_second_goes_past",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        433,
+        441
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_play_with_nothing_chosen_says_so",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        505,
+        510
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_playlist.py::test_the_params_walk_too"
+     ]
+    },
+    {
+     "name": "test_a_hand_taking_the_armed_look_on_air_counts_as_played",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a hand on the crossfader taking the armed look on air counts as played: no fade into itself, the dwell runs from the hand, and the next entry loads",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_a_hand_across_to_the_look_armed_has_played_it_and_it_moves_on",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        371,
+        382
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_edit_writes_over_the_file_as_it_is_now_by_its_key",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an edit re-reads the file as it is now (keeping the other Mac's row), writes only the file it was chosen by (a conflict copy stays a copy), and a save writes over the file the name resolves to with no second file",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      },
+      {
+       "id": "library.14",
+       "outcome": "The library lists loadable patches every folder down (less hidden ones) by folder-qualified name (party/TRIP); a save of a folder-qualified name writes into that folder as it is spelled on disk, and a save over a listed name writes over that file, never a second file of the same name; names that would escape the library (../, absolute) are refused.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_an_edit_is_over_the_file_as_it_is_now",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        682,
+        690
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_an_edit_in_the_section_stays_in_the_file_it_was_chosen_from",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        725,
+        737
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_save_by_the_key_keeps_a_conflict_copy_itself",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        113,
+        124
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_save_goes_over_the_file_the_name_resolves_to",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        101,
+        110
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_new_list_never_empties_another",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a new list whose slug is taken is refused with a warning and the other list's entries survive; a free name makes and selects an empty list",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_a_new_list_named_like_one_there_empties_nothing",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        607,
+        617
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_stale_or_refused_edit_changes_nothing_and_is_said",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "when save_playlist raises or the row is already gone from the file, the list in memory and on disk is unchanged and the reason is warned",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_a_refused_save_leaves_memory_as_the_disk_has_it",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        703,
+        711
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_row_gone_from_the_file_is_said_and_nothing_changes",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        693,
+        700
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_removing_an_entry_keeps_what_is_on_air_and_armed",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "removing a row before the place keeps the on-air and armed entries, their fade and dwell and the status; removing the on-air or armed entry clears it and points next at the following one",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_removing_an_entry_before_the_place_keeps_the_place",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        634,
+        639
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_removing_an_entry_keeps_what_is_armed_and_says_the_right_one",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        642,
+        654
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_removing_what_is_on_air_or_armed_lets_it_go",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        657,
+        667
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_panel_popup_edits_the_file",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the chip opens the popup, play toggles playlist.play, removing a row rewrites the file, next and play-off work, and a dwell typed then dismissed is written to the file and the playing list; no layout asserts",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_the_chip_opens_the_popup_and_it_works",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        570,
+        604
+       ]
+      },
+      {
+       "id": "tests/test_playlist.py::test_a_dwell_typed_and_then_the_popup_dismissed_is_kept",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        790,
+        810
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_scene_target_releases_every_gl_object_it_made",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "every GL object a SceneTarget makes over three resizes is released exactly once at release",
+     "outcomes": [
+      {
+       "id": "library.26",
+       "outcome": "A playlist names loadable patches and holds none of their state; it plays an entry by loading it into the deck off air LEAD_S before its fade, then the one crossfade; a missing or unreadable patch is skipped and said, all failing keeps what is on air and retries; an edited file is read again at the next advance; dwell and fade outside their ranges are refused in words.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_a_scene_target_lets_go_of_all_it_made",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        762,
+        787
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_decks.py",
+   "topic": "the library seen from a deck: loads and saves on its own deck, pads land off air",
+   "tests": [
+    {
+     "name": "test_a_load_on_one_deck_leaves_everything_the_other_deck_shows",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a load, base edit, route, group reset and undo on deck 2 leave deck 1's look, name, marks, readings, lanes, delays, labels, lit slot and dirty dots as they were, and the strip reads the panel's deck",
+     "outcomes": [
+      {
+       "id": "library.30",
+       "outcome": "A deck's view of the library (DeckLibrary/DeckInstall) loads, saves and marks only on its own deck; a pad's load lands on the deck off air, refused in words while the crossfader is between its ends or no deck is off air.",
+       "severity": 3
+      },
+      {
+       "id": "library.22",
+       "outcome": "A load is one undo step whose undo puts back the previous look, its loaded name, groups and group-number floor; a group number is never reused within a patch's life; a group member deleted by any road leaves its group in the same operation so a save never holds a dead member.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dial.py::test_a_load_on_the_other_deck_changes_nothing_a_pad_reads",
+       "file": "tests/test_dial.py",
+       "lines": [
+        342,
+        364
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_meta_controller.py::test_deck_2s_load_leaves_deck_1s_labels_and_light",
+      "tests/test_meta_controller.py::test_what_the_panel_does_on_deck_2_stays_on_deck_2",
+      "tests/test_on_off_air.py::test_a_load_resets_the_delays_of_its_own_deck_only",
+      "tests/test_on_off_air.py::test_the_strip_reads_the_panels_deck_whichever_deck_a_press_loaded"
+     ]
+    },
+    {
+     "name": "test_a_new_patch_on_a_deck_is_one_undo_step_there",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "New or a load on deck 2 is one undo step there restoring its previous name and bases, redo brings it back, and deck 1's look and name are unchanged",
+     "outcomes": [
+      {
+       "id": "library.30",
+       "outcome": "A deck's view of the library (DeckLibrary/DeckInstall) loads, saves and marks only on its own deck; a pad's load lands on the deck off air, refused in words while the crossfader is between its ends or no deck is off air.",
+       "severity": 3
+      },
+      {
+       "id": "library.21",
+       "outcome": "A new patch is the build values for every patch group, no routes, the default desk patch layer, and the visible scene chain shape -> scene -> output.all.image laid out from the drop point, as one undo step, dirty and unsaved until saved; no desk key in a file means the default patch layer and an explicit empty desk means every patch control dark.",
+       "severity": 2
+      },
+      {
+       "id": "library.22",
+       "outcome": "A load is one undo step whose undo puts back the previous look, its loaded name, groups and group-number floor; a group number is never reused within a patch's life; a group member deleted by any road leaves its group in the same operation so a save never holds a dead member.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_a_new_loadable_on_deck_2_stays_on_deck_2",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        304,
+        309
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_a_whole_new_look_off_air_is_one_step_back_and_one_forward"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_layering.py",
+   "topic": "which modules the library may import",
+   "tests": [
+    {
+     "name": "test_patches_is_a_leaf",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "patches.py imports no app module and mutates no registry or table",
+     "outcomes": [
+      {
+       "id": "library.29",
+       "outcome": "The library never imports config; patches.py is a leaf over the pure pieces (graph names, routing's Binding, modifiers, modbank, lfo, envelope) and imports no app module; playlist imports only library; sharedfile imports nothing of the package.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patches.py::test_patches_is_a_leaf",
+       "file": "tests/test_patches.py",
+       "lines": [
+        109,
+        128
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_playlist_imports_only_library",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "playlist.py imports nothing of the package but library; no list of forbidden attribute names",
+     "outcomes": [
+      {
+       "id": "library.29",
+       "outcome": "The library never imports config; patches.py is a leaf over the pure pieces (graph names, routing's Binding, modifiers, modbank, lfo, envelope) and imports no app module; playlist imports only library; sharedfile imports nothing of the package.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_playlist.py::test_an_advance_is_one_mix_pass",
+       "file": "tests/test_playlist.py",
+       "lines": [
+        539,
+        550
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_library_never_imports_config_and_sharedfile_imports_nothing_of_the_package",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "walks library.py's and sharedfile.py's imports: library imports no config, sharedfile no hyperspace module",
+     "outcomes": [
+      {
+       "id": "library.29",
+       "outcome": "The library never imports config; patches.py is a leaf over the pure pieces (graph names, routing's Binding, modifiers, modbank, lfo, envelope) and imports no app module; playlist imports only library; sharedfile imports nothing of the package.",
+       "severity": 1
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/library/test_multi_scene_looks.py",
+   "topic": "a saved look with several scenes: each declared, each its own eye and target",
+   "tests": [
+    {
+     "name": "test_a_scene_entry_brings_its_own_eye_params_and_keeps_the_firsts_ids",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the first scene's eye ids are exactly eye.fov/eye.distance, eye.<n>.* appear and go with scene.<n> and are listed on its node only, and adding a scene makes the next one with the first's geometry wires",
+     "outcomes": [
+      {
+       "id": "library.1",
+       "outcome": "A loadable patch saved and loaded again lands the same look: every patch param's base, the graph section (nodes and wires), routes, desk rows, macros, modifiers, LFO/envelope bank membership, bus cuts, the spin's pose, layout, groups, media bins, node mode, dive and fractal settings; the dirty dot is clean right after the load and right after the save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_scenes_numbered.py::test_declare_scenes_comes_and_goes_and_keeps_the_first",
+       "file": "tests/test_scenes_numbered.py",
+       "lines": [
+        132,
+        156
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_scenes_numbered.py::test_a_scenes_eye_params_are_listed_on_its_node",
+      "tests/test_scenes_numbered.py::test_the_picker_adds_the_next_scene_seeing_what_the_first_sees"
+     ]
+    },
+    {
+     "name": "test_a_bad_scene_instance_refuses_the_load_and_an_undeclared_wire_is_said",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a scene instance of 0, -1, True or '2' makes read_graph raise so the load is refused, and a wire to an undeclared scene reads with a note saying to add the entry",
+     "outcomes": [
+      {
+       "id": "library.3",
+       "outcome": "A load that cannot land (a value that will not take, a graph that raises) is refused whole: the graph, its instances' values, modifiers, banks, groups, group floor and node mode are put back as they were and the error is said; the app keeps running.",
+       "severity": 3
+      },
+      {
+       "id": "library.4",
+       "outcome": "A load says, rather than fails on, what a patch may not carry: unknown ids, a shared meta param, a route onto a non-modulatable param or a meta param, a route from a modifier lane no modifier publishes, a bad modifier entry, an unreadable pose or layout entry, a group member the graph lacks; each is dropped with a note and the rest lands. The file is not rewritten by the load.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_scenes_numbered.py::test_a_scenes_instance_is_a_whole_number_from_1",
+       "file": "tests/test_scenes_numbered.py",
+       "lines": [
+        84,
+        87
+       ]
+      },
+      {
+       "id": "tests/test_scenes_numbered.py::test_a_wire_to_an_undeclared_scene_is_refused_in_words",
+       "file": "tests/test_scenes_numbered.py",
+       "lines": [
+        78,
+        81
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_scenes_draw_one_world_from_two_eyes",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "two scenes into two outputs draw different pictures posed once, each equal to that scene alone, each with its own pass and texture (dropped with the scene), and a keyed scene's cover masks only its own pass",
+     "outcomes": [
+      {
+       "id": "library.1",
+       "outcome": "A loadable patch saved and loaded again lands the same look: every patch param's base, the graph section (nodes and wires), routes, desk rows, macros, modifiers, LFO/envelope bank membership, bus cuts, the spin's pose, layout, groups, media bins, node mode, dive and fractal settings; the dirty dot is clean right after the load and right after the save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_scenes_numbered.py::test_two_outputs_show_one_tesseract_from_two_angles_posed_once",
+       "file": "tests/test_scenes_numbered.py",
+       "lines": [
+        169,
+        187
+       ]
+      },
+      {
+       "id": "tests/test_scenes_numbered.py::test_each_scene_has_its_own_target",
+       "file": "tests/test_scenes_numbered.py",
+       "lines": [
+        195,
+        205
+       ]
+      },
+      {
+       "id": "tests/test_scenes_numbered.py::test_a_keyed_scenes_cover_masks_its_own_pass",
+       "file": "tests/test_scenes_numbered.py",
+       "lines": [
+        236,
+        254
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

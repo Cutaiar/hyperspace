@@ -1,0 +1,105 @@
+{
+ "batch": "helpers-8",
+ "modules": [
+  {
+   "module": "test_pads_joycon_real",
+   "names": [
+    "*module*"
+   ],
+   "importers": [
+    "test_joycon_v0.py",
+    "test_totem.py"
+   ]
+  },
+  {
+   "module": "test_pads_nintendo",
+   "names": [
+    "*module*",
+    "joycon_pad"
+   ],
+   "importers": [
+    "test_joycon_v0.py",
+    "test_totem.py"
+   ]
+  },
+  {
+   "module": "test_paired_axes",
+   "names": [
+    "ScriptedPad",
+    "clear_pad_rows",
+    "press",
+    "rig"
+   ],
+   "importers": [
+    "test_pair_consent.py"
+   ]
+  },
+  {
+   "module": "test_patches",
+   "names": [
+    "example",
+    "parts"
+   ],
+   "importers": [
+    "test_person_words_saved.py",
+    "test_scenes_numbered.py"
+   ]
+  },
+  {
+   "module": "test_totem",
+   "names": [
+    "DT",
+    "FakePad",
+    "ShimRouter",
+    "phase",
+    "real_reports",
+    "rig"
+   ],
+   "importers": [
+    "test_joycon_v0.py",
+    "test_players.py",
+    "test_poi.py"
+   ]
+  },
+  {
+   "module": "test_poi",
+   "names": [
+    "FakePad",
+    "circle",
+    "on",
+    "rig"
+   ],
+   "importers": [
+    "test_joycon_v0.py",
+    "test_poi_guide.py"
+   ]
+  },
+  {
+   "module": "test_save_live",
+   "names": [
+    "_graph"
+   ],
+   "importers": [
+    "test_graph_head.py"
+   ]
+  },
+  {
+   "module": "test_thumbnails",
+   "names": [
+    "S",
+    "SIZE",
+    "_px",
+    "_renderer",
+    "_views",
+    "_wire"
+   ],
+   "importers": [
+    "test_effect_previews.py",
+    "test_gpu_cost.py",
+    "test_shape_wire.py",
+    "test_thumb_card.py",
+    "test_unwired_thumbs.py"
+   ]
+  }
+ ]
+}

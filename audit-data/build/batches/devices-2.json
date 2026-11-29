@@ -1,0 +1,1890 @@
+{
+ "batch": "devices-2",
+ "area": "devices",
+ "files": [
+  {
+   "path": "tests/devices/test_midi_ports.py",
+   "topic": "looking for MIDI ports never crashes the app (devices.13)",
+   "tests": [
+    {
+     "name": "test_a_coremidi_refusal_is_words_with_no_names_and_rtmidi_untouched",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a refused client and a missing framework return words and no names with RtMidi never reached, midi.Ports opens nothing and says why, the bridge's out port opens nothing and makes no virtual port",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_a_refused_client_is_a_sentence_and_rtmidi_is_never_reached",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        51,
+        54
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_no_client_framework_is_no_midi_and_no_crash",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        134,
+        138
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_ports_open_nothing_while_coremidi_refuses_and_say_why",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        187,
+        190
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_the_bridges_out_port_opens_nothing_and_makes_no_virtual_port",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        193,
+        194
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_refusal_is_asked_again_slowly_and_clears_when_coremidi_comes_back",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a refusal is retried only on the slow schedule however often it is called, a recovery sticks and the Ports error clears",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_a_refused_client_is_asked_for_again_slowly_however_often_it_is_called",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        57,
+        70
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_a_refusal_doesnt_outlive_itself",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        167,
+        176
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_sandboxed_refusal_leaves_the_process_alive",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "on a Mac a sandbox makes CoreMIDI refuse and the process survives with words",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_a_real_refusal_is_a_sentence_and_the_process_lives",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        213,
+        225
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_broken_backend_list_stops_only_who_needs_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a raising backend list is a sentence while the other list comes back, an out-only bridge opens on a broken input list and a desk needing both opens neither, and None names are left out",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_a_broken_backend_is_a_sentence_too",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        141,
+        148
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_a_broken_side_stops_only_who_needs_it",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        151,
+        164
+       ]
+      },
+      {
+       "id": "tests/test_midiports.py::test_a_port_going_away_lists_as_none_and_is_left_out",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        179,
+        184
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_plain_look_is_shared_for_look_s",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "one look is shared for LOOK_S, a fresh look forces one and CoreMIDI is asked once",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_yes_is_asked_for_once_and_a_look_is_shared_for_look_s",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        73,
+        95
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_midiports_lists_ports",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a source scan finds no module that lists or opens MIDI ports bypassing midiports",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midiports.py::test_only_midiports_lists_ports_and_only_two_modules_open_one",
+       "file": "tests/test_midiports.py",
+       "lines": [
+        197,
+        210
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_port_is_found_by_exact_name_before_substring",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "find_port prefers an exact name so Launch Control XL never opens Launch Control XL 2, and each bridge side opens by its own name",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_an_exact_name_opens_that_port_not_one_it_is_part_of",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        663,
+        669
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_ports_open_each_side_by_its_own_name",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        348,
+        359
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dead_port_drops_both_sides_and_is_looked_for_again_at_one_pace",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a raising send drops both ports with an error and waits before looking; a port absent for a minute is looked for at the steady pace and found when plugged late",
+     "outcomes": [
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_a_dead_port_drops_both_and_retries_later",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        362,
+        376
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_a_port_that_stays_missing_is_looked_for_at_one_pace",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        379,
+        407
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_midi_off_on_this_mac_means_no_port_look",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a Mac saying MIDI off does no port look while a list with no MIDI entry does not count as that",
+     "outcomes": [
+      {
+       "id": "devices.38",
+       "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_midi_off_on_this_mac_means_no_look_even_with_a_list",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        183,
+        191
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_desk_dispatch.py",
+   "topic": "which rows a desk message goes to: invariant, the layer that is up, a second desk, the desk log (devices.14)",
+   "tests": [
+    {
+     "name": "test_invariant_controls_mean_one_thing_on_both_layers",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "MASTER, the metronome, select and the scene render toggles act the same on both layers with no layered row firing, and the toggles' LEDs show the live state after panel moves and loads",
+     "outcomes": [
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      },
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_invariant_controls_mean_one_thing_on_both_layers",
+       "file": "tests/test_desk.py",
+       "lines": [
+        263,
+        287
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_desk_trust.py::test_the_render_toggles_are_invariant_and_their_leds_show_the_live_state"
+     ]
+    },
+    {
+     "name": "test_an_unmapped_control_is_dark_and_does_nothing_on_either_layer",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "unmapped knobs and pads are dark and inert on both layers with no fall-through",
+     "outcomes": [
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_an_unmapped_control_is_dark_and_does_nothing",
+       "file": "tests/test_desk.py",
+       "lines": [
+        231,
+        260
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_shift_latches_the_layer_per_desk",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "SHIFT latches the layer and lights its LED, its release does nothing, the next press unlatches, and the second desk stays on its own layer",
+     "outcomes": [
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      },
+      {
+       "id": "devices.8",
+       "outcome": "One desk owns the unqualified MIDI rows and SHIFT: the first MIDI entry whose profile is bindings.json's (apc40 by default), else the first listed; every other desk's rows are its own `cc@<role>:...`. Every other scheme's bare rows belong to the first enabled, unqualified device publishing it. The table is told both before any desk opens and on every list change.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_shift_latches_the_layer_and_lights_its_led",
+       "file": "tests/test_desk.py",
+       "lines": [
+        42,
+        57
+       ]
+      },
+      {
+       "id": "tests/test_device_inputs.py::test_the_latch_is_per_role",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        284,
+        320
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_note_off_goes_to_the_rows_its_note_on_went_to",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a momentary held across a SHIFT press releases the row it pressed",
+     "outcomes": [
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_shift_release_never_reevaluates_a_held_button",
+       "file": "tests/test_desk.py",
+       "lines": [
+        80,
+        100
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_patch_load_drops_to_the_patch_layer",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "loading a patch while global puts the patch layer up, the new rows act and old ones are dark",
+     "outcomes": [
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_a_loadable_load_drops_to_the_loadable_layer",
+       "file": "tests/test_desk.py",
+       "lines": [
+        60,
+        77
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_shift_layer_controls_drive_the_selected_band",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the device knob is dead on the patch layer and drives the selected band under SHIFT, re-basing on a band switch; a fader on channel n writes band n's post gain and channel 8 the master trim",
+     "outcomes": [
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      },
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_device_knob_drives_selected_band_under_shift",
+       "file": "tests/test_midi.py",
+       "lines": [
+        109,
+        131
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_faders_on_channels_pick_their_band",
+       "file": "tests/test_midi.py",
+       "lines": [
+        186,
+        195
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_desk_ops.py",
+   "topic": "each desk op writes the base as it says, and every op is a scene-setter (devices.15)",
+   "tests": [
+    {
+     "name": "test_abs_rows_set_the_norm",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "an abs row without pickup writes the fader's norm at once, a global-layer abs row sets each meta param's norm unmodulated, and an abs knob on the pattern enum lands every pattern in order with its ring following",
+     "outcomes": [
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_fader_without_pickup_jumps",
+       "file": "tests/test_midi.py",
+       "lines": [
+        167,
+        175
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_a_meta_desk_row_still_moves_its_param",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        394,
+        407
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_a_knob_on_the_pattern_steps_through_every_pattern",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1095,
+        1127
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_factory_shift_faders_ride_the_band_and_master",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with SHIFT up the factory faders catch their value then move band.0.post, master.dyn and master.trim",
+     "outcomes": [
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      },
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      },
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_rule.py::test_the_factorys_shift_faders_still_ride_the_band_and_the_master",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        410,
+        421
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_abs14_joins_the_msb_and_its_lsb",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an abs14 row joins MSB and LSB (an LSB alone and an MSB alone the same), an MSB with its LSB in one poll writes once, the LSB reaches no other row, and abs14 rests between detents while abs does not",
+     "outcomes": [
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi14.py::test_an_msb_and_its_lsb_land_as_one_14_bit_value",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        64,
+        71
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_the_msb_waits_for_its_lsb_so_no_value_in_between_is_written",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        74,
+        83
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_the_lsb_of_a_14_bit_row_reaches_no_other_row",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        86,
+        93
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_a_14_bit_row_rests_between_detents_and_a_7_bit_row_does_not",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        96,
+        115
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_relative_step_and_pitch_bend_ops",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the cue encoder steps by two's complement both ways, step buttons move by steps clamping at the first band, and a pitch bend row writes the 14-bit norm",
+     "outcomes": [
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_relative_encoder_steps_shape",
+       "file": "tests/test_midi.py",
+       "lines": [
+        178,
+        183
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_step_buttons",
+       "file": "tests/test_midi.py",
+       "lines": [
+        238,
+        246
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_pitch_bend",
+       "file": "tests/test_midi.py",
+       "lines": [
+        501,
+        505
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_note_toggles_and_triggers_act_on_the_press",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a note toggle flips on the press with its LED following, and a trigger fires on the press with its LED echoing while held",
+     "outcomes": [
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_toggle_button_flips_and_lights",
+       "file": "tests/test_midi.py",
+       "lines": [
+        215,
+        224
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_trigger_echoes_while_held",
+       "file": "tests/test_midi.py",
+       "lines": [
+        227,
+        235
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_momentary_desk_row_holds_the_chase_while_down",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a momentary row on the chase param follows the button down and up, and the note-off still ends it after the row is removed, retargeted, disabled or forgotten",
+     "outcomes": [
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      },
+      {
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_desk_row_on_it_is_held_not_latched",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        758,
+        768
+       ]
+      },
+      {
+       "id": "tests/test_base_chase.py::test_a_desk_row_changed_under_its_button_still_releases",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        901,
+        919
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_desk_pickup_and_fine.py",
+   "topic": "soft pickup, the APC40 knob catch, layer switches, loads and reconnects; FINE (devices.16)",
+   "tests": [
+    {
+     "name": "test_an_abs_fader_does_nothing_until_it_reaches_its_params_value",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a knob exactly on its value is caught and follows; MASTER stays at full until swept to the value on both layers and picks up again after a panel move; a fader moved on one layer does not jump the other layer's param across the latch",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      },
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_pickup_catches_when_knob_reaches_value",
+       "file": "tests/test_midi.py",
+       "lines": [
+        134,
+        141
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_the_crossfader_dims_with_soft_pickup",
+       "file": "tests/test_midi.py",
+       "lines": [
+        560,
+        594
+       ]
+      },
+      {
+       "id": "tests/test_desk_faders.py::test_a_fader_picks_up_its_own_param_across_the_latch",
+       "file": "tests/test_desk_faders.py",
+       "lines": [
+        140,
+        162
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fader_moved_while_its_row_is_off_picks_up_again",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a fader moved while its row is disabled must pick up again instead of jumping on re-enable",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_a_fader_moved_while_its_row_is_disabled_has_to_pick_up_again",
+       "file": "tests/test_midi.py",
+       "lines": [
+        144,
+        164
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_layer_switch_jumps_knobs_to_the_layer_and_leaves_faders_to_pick_up",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "switching layers re-bases the knob rings to the new layer's values while the invariant fader stays caught or waits; the APC40 latching leaves the second desk's caught row caught and its desk not redrawn",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_a_layer_switch_rebases_the_knobs_and_leaves_the_faders_to_pick_up",
+       "file": "tests/test_desk.py",
+       "lines": [
+        105,
+        142
+       ]
+      },
+      {
+       "id": "tests/test_device_inputs.py::test_shift_on_the_apc40_leaves_the_second_desks_caught_rows_caught",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        523,
+        548
+       ]
+      }
+     ],
+     "rewrite": "assert the second desk's row stays caught and its desk is not redrawn when the APC40 latches; drop the private _seen check"
+    },
+    {
+     "name": "test_a_load_clears_a_faders_catch_only_when_its_param_moved",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "a base moved under a caught fader then a load clears the catch so a far move does nothing until swept; a load re-arms a patch-bound fader while the crossfader and MASTER keep their hold; undoing a desk row keeps the layer and the catch",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_a_loadable_load_clears_the_faders_catch",
+       "file": "tests/test_desk.py",
+       "lines": [
+        145,
+        161
+       ]
+      },
+      {
+       "id": "tests/test_desk_trust.py::test_a_load_lets_go_of_every_fader_the_loadable_binds",
+       "file": "tests/test_desk_trust.py",
+       "lines": [
+        204,
+        229
+       ]
+      },
+      {
+       "id": "tests/test_desk.py::test_undoing_a_desk_row_redraws_and_keeps_the_layer_and_the_faders_catch",
+       "file": "tests/test_desk.py",
+       "lines": [
+        470,
+        530
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_desk.py::test_the_crossfader_keeps_its_hold_across_a_loadable_load"
+     ],
+     "rewrite": "keep the held crossfader and MASTER surviving a load and the moved-param re-arming without the private _note_written call"
+    },
+    {
+     "name": "test_a_meta_fader_keeps_its_catch_across_a_deck_move",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the shared MASTER fader stays caught across a deck move while a patch fader's catch is dropped",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      },
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_a_meta_fader_keeps_its_catch_across_a_move",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        280,
+        301
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reconnect_forgets_where_every_fader_was",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "re-entering the desk makes a move made while unplugged no crossing on a layered fader or MASTER",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk_faders.py::test_a_power_up_forgets_where_a_fader_was_on_every_layer",
+       "file": "tests/test_desk_faders.py",
+       "lines": [
+        178,
+        205
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_coarse_message_in_the_releases_batch_is_read_as_pickup",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a coarse message arriving in the release's batch is pickup, then the ring re-bases",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_a_coarse_message_in_the_releases_batch_does_not_jump",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1302,
+        1317
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fader_keeps_its_catch_through_a_glide",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a caught fader stays caught through its glide and an uncaught one starts none",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      },
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_a_fader_keeps_its_catch_through_a_glide_and_an_uncaught_one_writes_nothing",
+       "file": "tests/test_midi.py",
+       "lines": [
+        879,
+        909
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fine_moves_a_knob_a_tenth_as_far",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "ten detents with FINE held move a tenth as far and between detents, reach both ends and wrap a circular param, and a fine detent during a glide moves on from its target",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_a_knob_held_fine_moves_a_tenth_as_far_and_between_detents",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1188,
+        1207
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_fine_reaches_both_ends_and_wraps_a_circular_param",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1320,
+        1339
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_a_fine_detent_during_a_glide_starts_from_where_the_glide_was_going",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1286,
+        1299
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fine_leaves_discrete_targets_and_faders_coarse",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "FINE does not touch enum targets or pot faders",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_fine_leaves_discrete_targets_and_faders_coarse",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1262,
+        1271
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fines_led_is_lit_while_held",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "FINE's LED is lit while held and survives a layer switch and a redraw",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_fines_led_is_lit_while_held",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1246,
+        1259
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_letting_go_of_fine_continues_the_next_coarse_turn_with_no_jump",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the release re-sends the ring so the next coarse detent continues; a desk that does not re-base lets go of the catch so the next turn picks up; a load under a held FINE still lets go on release",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_letting_go_of_fine_re_bases_the_knob_onto_the_param",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1210,
+        1228
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_without_re_basing_rings_a_fine_knob_picks_up_after_release",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1231,
+        1243
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_a_load_while_fine_is_held_keeps_the_release_on_a_desk_that_does_not_re_base",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1366,
+        1384
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fine_gives_way_to_an_enabled_row_on_send_b",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an enabled row on SEND B takes it and an off one does not, a row landing while held still lets go of FINE, and a reconnect lets go of FINE",
+     "outcomes": [
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      },
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_an_off_row_on_send_b_gives_way_to_fine",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1342,
+        1354
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_a_row_landing_on_send_b_while_held_still_lets_go_of_fine",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1357,
+        1363
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_a_row_on_send_b_takes_it_and_a_reconnect_lets_go_of_fine",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1274,
+        1283
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_desk_glide.py",
+   "topic": "knob glide with desk.slew above 0, and no glide at 0 (devices.17)",
+   "tests": [
+    {
+     "name": "test_a_glide_arrives_desk_slew_after_the_last_message_where_set_norm_would",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "one message glides the base in equal steps and lands desk.slew later exactly where set_norm puts it; a new message re-aims from where it is with no jump; real knob messages land alike at slew on and off for tapered, log and wrapped params",
+     "outcomes": [
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_a_smoothed_knob_arrives_in_a_straight_line_and_rests_on_the_detent",
+       "file": "tests/test_midi.py",
+       "lines": [
+        744,
+        769
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_a_new_message_re_aims_the_glide_from_where_it_is",
+       "file": "tests/test_midi.py",
+       "lines": [
+        791,
+        820
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_the_ring_a_glide_shows_is_the_ring_after_the_write",
+       "file": "tests/test_midi.py",
+       "lines": [
+        861,
+        876
+       ]
+      }
+     ],
+     "rewrite": "drop the reads of the private slew target and t_end and the private MidiIO._landing; compare real knob messages at slew on and off"
+    },
+    {
+     "name": "test_only_abs_rows_on_continuous_params_glide",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "rel, rel64, set, enum, toggle and integer rows write in the poll that reads them under smoothing",
+     "outcomes": [
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      },
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_buttons_relative_knobs_and_discrete_targets_are_not_smoothed",
+       "file": "tests/test_midi.py",
+       "lines": [
+        931,
+        963
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_at_slew_0_every_write_is_immediate",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "at slew 0 a CC lands on its detent in the poll that reads it and 9.0 is clamped to SLEW_MAX_S",
+     "outcomes": [
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_smoothing_is_off_by_default_and_every_write_is_immediate",
+       "file": "tests/test_midi.py",
+       "lines": [
+        723,
+        741
+       ]
+      }
+     ],
+     "rewrite": "assert only that at slew 0 a CC lands on its detent in the poll that reads it, and that 9.0 is clamped to SLEW_MAX_S; drop the text() strings, lo/hi/persist and _slews checks"
+    },
+    {
+     "name": "test_anyone_elses_write_ends_the_glide_and_a_moving_param_is_written_at_once",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a panel or undo write ends the glide and stands, and a param moving on its own is written at once while a still one glides",
+     "outcomes": [
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_someone_elses_write_stops_a_glide",
+       "file": "tests/test_midi.py",
+       "lines": [
+        912,
+        928
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_a_param_that_moves_on_its_own_is_written_at_once",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1029,
+        1056
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_glide_under_a_performer_moves_the_return_value",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a glide under a performer moves the base, the effective value stays the performer's and the knob's value shows when it leaves",
+     "outcomes": [
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      },
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_a_glide_on_a_hand_owned_param_moves_the_return_value",
+       "file": "tests/test_midi.py",
+       "lines": [
+        996,
+        1026
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_ends_every_glide_but_a_shared_meta_params",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a load mid-glide ends a patch param's glide at the load's value and in the same poll from a pad, while the crossfader's and a per-deck meta param's glides arrive",
+     "outcomes": [
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      },
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_a_load_from_a_pad_ends_a_glide_before_it_steps",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1059,
+        1074
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_desk.py::test_a_loadable_load_stops_a_glide_on_a_patch_param_and_not_on_the_dim",
+      "tests/test_layer_boundary.py::test_finding_2_a_load_lets_a_glide_on_the_class_arrive"
+     ]
+    },
+    {
+     "name": "test_slew_0_the_port_going_or_close_lands_every_glide",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "turning slew to 0, losing the port and closing the adapter each land every glide on its detent and leave another's write alone",
+     "outcomes": [
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      },
+      {
+       "id": "devices.5",
+       "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_turning_smoothing_off_or_losing_the_port_lands_every_glide",
+       "file": "tests/test_midi.py",
+       "lines": [
+        966,
+        993
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_closing_the_adapter_lands_every_glide",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1077,
+        1087
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_layer_switch_leaves_a_glide_to_finish",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "switching layers mid-glide lets the param arrive and a redraw shows the glide's target",
+     "outcomes": [
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      },
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_a_layer_switch_leaves_a_glide_to_finish",
+       "file": "tests/test_desk.py",
+       "lines": [
+        561,
+        599
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_desk_feedback.py",
+   "topic": "rings, LEDs and bank pads show the engine; redraws darken what no row draws (devices.18)",
+   "tests": [
+    {
+     "name": "test_a_ring_shows_the_base_and_never_chases_a_performer",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the ring shows the base so a performer's offset sends nothing while a knob turns the base, and during a glide it is the knob's own target",
+     "outcomes": [
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      },
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      },
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_ring_shows_the_base_and_never_chases_a_performer",
+       "file": "tests/test_midi.py",
+       "lines": [
+        287,
+        325
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_the_ring_shows_where_the_knob_is_going",
+       "file": "tests/test_midi.py",
+       "lines": [
+        823,
+        858
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_feedback_is_change_gated",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a ring is sent on connect, nothing while unchanged, and follows an outside move",
+     "outcomes": [
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_ring_feedback_is_change_gated",
+       "file": "tests/test_midi.py",
+       "lines": [
+        273,
+        284
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_select_and_scene_leds_and_the_band_rings_show_the_selection",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "select and scene buttons set the band and scene, their LEDs show the selection, and the strip's rings redraw to the selected band",
+     "outcomes": [
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      },
+      {
+       "id": "devices.15",
+       "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_select_buttons_and_led_state",
+       "file": "tests/test_midi.py",
+       "lines": [
+        200,
+        212
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_selected_band_rings_follow_the_selection",
+       "file": "tests/test_midi.py",
+       "lines": [
+        336,
+        349
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_metronome_fires_the_trigger_and_blinks_on_the_beat",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "METRONOME fires the global trigger and its LED blinks on the beat",
+     "outcomes": [
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_metronome_fires_the_trigger_and_blinks_on_the_beat",
+       "file": "tests/test_midi.py",
+       "lines": [
+        249,
+        268
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_relights_the_whole_desk_and_a_control_with_no_row_goes_dark",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "every load re-sends each drawn light, darkens every undrawn one and sets every ring; a control whose row is removed by a load or the page goes dark",
+     "outcomes": [
+      {
+       "id": "devices.18",
+       "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk.py::test_a_control_that_loses_its_row_goes_dark",
+       "file": "tests/test_desk.py",
+       "lines": [
+        187,
+        226
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_desk_trust.py::test_every_load_relights_the_whole_desk"
+     ],
+     "rewrite": "drop the deleted _shown hot-reload part"
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_desk_holds_and_save.py",
+   "topic": "holds, bank pads and the two-handed save never lose a patch (devices.19)",
+   "tests": [
+    {
+     "name": "test_a_hold_fires_after_hold_s_and_a_tap_fires_nothing",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "taps and back-to-back taps fire no hold or load, one bar press fires once per hand across the bar, a new press is a new hold, on either layer; times come from midi.HOLD_S",
+     "outcomes": [
+      {
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_a_tap_fires_nothing",
+       "file": "tests/test_midi.py",
+       "lines": [
+        641,
+        663
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_the_bar_is_one_control",
+       "file": "tests/test_midi.py",
+       "lines": [
+        666,
+        694
+       ]
+      }
+     ],
+     "rewrite": "derive times from midi.HOLD_S and do not pin 0.6 / 1.5"
+    },
+    {
+     "name": "test_a_bank_pad_held_on_an_empty_slot_saves_and_a_filled_one_only_loads",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "holding an empty pad past HOLD_S saves into it, a filled pad held only loads and writes nothing, and two empty pads held together each save into their own slot",
+     "outcomes": [
+      {
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_two_empty_pads_held_together_each_save_into_their_own_slot",
+       "file": "tests/test_midi.py",
+       "lines": [
+        1133,
+        1145
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_desk_trust.py::test_the_hold_on_an_empty_pad_still_saves_and_a_filled_one_only_loads"
+     ]
+    },
+    {
+     "name": "test_a_reconnect_or_the_cable_going_lets_go_of_save_and_every_press",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a power-up lets go of SAVE so the next tap loads and of a held chase, the cable pulled mid-hold lets go once and a later hold works, and a lost desk leaves what another desk holds",
+     "outcomes": [
+      {
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
+      },
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_reconnect_lets_it_go",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        958,
+        962
+       ]
+      },
+      {
+       "id": "tests/test_base_chase.py::test_a_cable_pulled_mid_hold_lets_it_go",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        942,
+        955
+       ]
+      },
+      {
+       "id": "tests/test_base_chase.py::test_a_desk_lost_leaves_what_another_desk_holds",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        885,
+        898
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_desk_trust.py::test_a_reconnect_lets_go_of_a_save_whose_release_was_lost"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_desk_learn.py",
+   "topic": "a desk Learn: candidates, the APC40 at once, a generic desk listening (devices.20)",
+   "tests": [
+    {
+     "name": "test_an_armed_learn_takes_the_next_cc_as_a_patch_layer_row",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the next CC lands a patch-layer row without moving the param or writing a file, a learned key leaves its old param, and an unbound key does nothing",
+     "outcomes": [
+      {
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_learn_binds_next_message_into_the_loadable_layer",
+       "file": "tests/test_midi.py",
+       "lines": [
+        354,
+        372
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_learn_takes_over_a_key_from_its_old_param",
+       "file": "tests/test_midi.py",
+       "lines": [
+        388,
+        398
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_note_learns_a_toggle_and_its_release_does_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a note release is no candidate and a press lands a toggle row that flips the param",
+     "outcomes": [
+      {
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_learn_a_button_on_a_toggle",
+       "file": "tests/test_midi.py",
+       "lines": [
+        375,
+        385
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_invariant_controls_shift_and_tap_do_their_job_under_a_learn",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "under a desk learn an invariant control, SHIFT and TAP do their job and a free knob then lands it undispatched; under a hand learn knobs and pads do their own job",
+     "outcomes": [
+      {
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_an_invariant_control_works_through_a_desk_learn",
+       "file": "tests/test_midi.py",
+       "lines": [
+        453,
+        484
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_a_knob_bump_during_a_hand_learn_does_its_own_job",
+       "file": "tests/test_midi.py",
+       "lines": [
+        425,
+        450
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_track_fader_is_learnable_on_the_patch_layer_with_pickup",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a learn on S1 lands a patch-layer abs pickup row with no ring, offered only on that layer",
+     "outcomes": [
+      {
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.16",
+       "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_desk_faders.py::test_a_track_fader_is_learnable_on_the_loadable_layer",
+       "file": "tests/test_desk_faders.py",
+       "lines": [
+        208,
+        221
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_learned_op_is_the_one_the_control_spoke",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized: the cue encoder learns rel, a generic desk listening hears an MSB+LSB pair as abs14 (sending nothing), a repeated jog as rel64 that then steps, a plain knob as abs, and a note at once",
+     "outcomes": [
+      {
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi.py::test_relative_cc_learn_keeps_encoder_mode",
+       "file": "tests/test_midi.py",
+       "lines": [
+        401,
+        404
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_heard_as",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        24,
+        38
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_a_fader_pair_learns_as_abs14_after_the_window",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        146,
+        156
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_a_jog_learns_as_rel64_and_steps",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        159,
+        169
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_a_plain_knob_still_learns_abs",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        172,
+        178
+       ]
+      },
+      {
+       "id": "tests/test_midi14.py::test_a_note_on_a_generic_desk_still_learns_at_once",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        190,
+        194
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_learn_disarmed_while_listening_writes_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "disarming during the listening window writes no row",
+     "outcomes": [
+      {
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_midi14.py::test_a_learn_disarmed_while_listening_writes_nothing",
+       "file": "tests/test_midi14.py",
+       "lines": [
+        181,
+        187
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,107 @@
+{
+ "batch": "helpers-5",
+ "modules": [
+  {
+   "module": "test_modulator_wiring",
+   "names": [
+    "frame",
+    "make_app",
+    "one_shot",
+    "rig"
+   ],
+   "importers": [
+    "test_env_seq_regressions.py",
+    "test_fx.py",
+    "test_graph_edit.py",
+    "test_graph_feedback.py",
+    "test_graph_free.py",
+    "test_graph_migrate.py",
+    "test_graph_seq.py",
+    "test_graph_switch.py",
+    "test_graph_wired.py",
+    "test_schema_ladder.py"
+   ]
+  },
+  {
+   "module": "test_fx",
+   "names": [
+    "PageRig"
+   ],
+   "importers": [
+    "test_graph_edit.py",
+    "test_ui_patterns.py"
+   ]
+  },
+  {
+   "module": "test_graph_delay",
+   "names": [
+    "_frame"
+   ],
+   "importers": [
+    "test_graph_starters.py"
+   ]
+  },
+  {
+   "module": "test_graph_edit",
+   "names": [
+    "free_rig",
+    "wired_wires"
+   ],
+   "importers": [
+    "test_graph_starters.py",
+    "test_outputs_bus.py",
+    "test_ui_output.py"
+   ]
+  },
+  {
+   "module": "test_graph_frame",
+   "names": [
+    "views",
+    "wired"
+   ],
+   "importers": [
+    "test_effect_slots.py"
+   ]
+  },
+  {
+   "module": "test_graph_groups",
+   "names": [
+    "BREATH",
+    "rig",
+    "spawned",
+    "state",
+    "watch",
+    "wires"
+   ],
+   "importers": [
+    "test_meta_rule.py",
+    "test_wire_take_over.py"
+   ]
+  },
+  {
+   "module": "test_graph_wired",
+   "names": [
+    "wired"
+   ],
+   "importers": [
+    "test_graph_cut.py",
+    "test_graph_handmask.py",
+    "test_graph_masks.py",
+    "test_graph_resize.py",
+    "test_graph_segment.py"
+   ]
+  },
+  {
+   "module": "test_graph_resize",
+   "names": [
+    "FACTORY_FRAME"
+   ],
+   "importers": [
+    "test_graph_cut.py",
+    "test_graph_handmask.py",
+    "test_graph_masks.py",
+    "test_graph_segment.py"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,128 @@
+{
+ "batch": "helpers-4",
+ "modules": [
+  {
+   "module": "test_device_inputs",
+   "names": [
+    "APC",
+    "build",
+    "entries",
+    "frame"
+   ],
+   "importers": [
+    "test_device_wants.py"
+   ]
+  },
+  {
+   "module": "test_devicelist",
+   "names": [
+    "LISTED",
+    "XBOX",
+    "on_disk",
+    "roles",
+    "toml"
+   ],
+   "importers": [
+    "test_displays.py"
+   ]
+  },
+  {
+   "module": "test_graph_faces",
+   "names": [
+    "Still",
+    "_draw",
+    "_empty",
+    "_faces",
+    "_fbo",
+    "_media",
+    "_px",
+    "_renderer",
+    "_rgba",
+    "section"
+   ],
+   "importers": [
+    "test_blocks_patch.py",
+    "test_cover_into_a_cut.py",
+    "test_delay_stack.py",
+    "test_dream_effect.py",
+    "test_field_wire.py",
+    "test_graph_cut.py",
+    "test_graph_delay.py",
+    "test_graph_fixes_h2.py",
+    "test_graph_masks.py",
+    "test_graph_resize.py",
+    "test_graph_segment.py",
+    "test_graph_starters.py",
+    "test_graph_switch.py",
+    "test_hue_turn.py",
+    "test_knob_fields.py",
+    "test_lookback_parts_exact.py",
+    "test_mandel.py",
+    "test_mask_thumbnails.py",
+    "test_matte_peak.py",
+    "test_thumbnails.py",
+    "test_time_displace_488.py",
+    "test_wave_patch.py"
+   ]
+  },
+  {
+   "module": "test_dream_effect",
+   "names": [
+    "Fake"
+   ],
+   "importers": [
+    "test_fx.py"
+   ]
+  },
+  {
+   "module": "test_field_wire",
+   "names": [
+    "_views"
+   ],
+   "importers": [
+    "test_blocks_patch.py",
+    "test_hue_turn.py",
+    "test_wave_patch.py"
+   ]
+  },
+  {
+   "module": "test_graph_areas",
+   "names": [
+    "drawn_ids"
+   ],
+   "importers": [
+    "test_graphview.py"
+   ]
+  },
+  {
+   "module": "test_graph_legible",
+   "names": [
+    "party"
+   ],
+   "importers": [
+    "test_graphview.py"
+   ]
+  },
+  {
+   "module": "test_graphview",
+   "names": [
+    "FakeDevice",
+    "_in_editor",
+    "stacked",
+    "views",
+    "wired_wiring"
+   ],
+   "importers": [
+    "test_fx.py",
+    "test_graph_areas.py",
+    "test_graph_edit.py",
+    "test_graph_free.py",
+    "test_graph_groups.py",
+    "test_graph_legible.py",
+    "test_hue_turn.py",
+    "test_knob_fields.py",
+    "test_media_faces_aux.py"
+   ]
+  }
+ ]
+}

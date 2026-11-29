@@ -1,0 +1,162 @@
+{
+ "batch": "helpers-2",
+ "modules": [
+  {
+   "module": "test_params",
+   "names": [
+    "make"
+   ],
+   "importers": [
+    "test_ghost.py",
+    "test_modulation.py",
+    "test_patterns.py",
+    "test_step_continuity.py"
+   ]
+  },
+  {
+   "module": "test_ghost",
+   "names": [
+    "H",
+    "W",
+    "both",
+    "hand_mask",
+    "tracker"
+   ],
+   "importers": [
+    "test_graph_handmask.py",
+    "test_hands_node.py",
+    "test_outputs.py",
+    "test_render.py"
+   ]
+  },
+  {
+   "module": "test_outputs",
+   "names": [
+    "H",
+    "W",
+    "_presented",
+    "_stack_begin",
+    "_stack_names",
+    "_stack_run",
+    "fbo",
+    "history",
+    "keep_run",
+    "px",
+    "rig",
+    "run",
+    "same_bytes",
+    "scene_view",
+    "views",
+    "wired",
+    "with_echoes",
+    "wviews"
+   ],
+   "importers": [
+    "test_cloud_migration.py",
+    "test_cloud_node.py",
+    "test_golden_frames.py",
+    "test_graph.py",
+    "test_graph_effects.py",
+    "test_graph_free.py",
+    "test_graph_json.py",
+    "test_graph_placement.py",
+    "test_graph_wires.py",
+    "test_hands_node.py",
+    "test_media_faces_aux.py",
+    "test_media_publish.py",
+    "test_one_camera.py",
+    "test_one_mirror.py",
+    "test_render.py"
+   ]
+  },
+  {
+   "module": "test_graph_json",
+   "names": [
+    "Stub",
+    "_bare",
+    "_old"
+   ],
+   "importers": [
+    "test_graph_edit.py",
+    "test_graph_placement.py",
+    "test_graph_wires.py",
+    "test_node_mode_graph.py"
+   ]
+  },
+  {
+   "module": "test_undo",
+   "names": [
+    "DT",
+    "SETTLE",
+    "boot",
+    "cc",
+    "frames",
+    "labels",
+    "settle"
+   ],
+   "importers": [
+    "test_base_chase.py",
+    "test_deck.py",
+    "test_deck_crossfade.py",
+    "test_deck_fade.py",
+    "test_deck_words.py",
+    "test_desk.py",
+    "test_dial.py",
+    "test_fx.py",
+    "test_graph_edit.py",
+    "test_graph_wires.py",
+    "test_graphview.py",
+    "test_grip.py",
+    "test_hands_orbit.py",
+    "test_learn.py",
+    "test_media_loadable.py",
+    "test_meta_controller.py",
+    "test_meta_line.py",
+    "test_midi.py",
+    "test_node_desk.py",
+    "test_node_mode_pad.py",
+    "test_on_off_air.py",
+    "test_one_mirror.py",
+    "test_outputs_bus.py",
+    "test_pair_consent.py",
+    "test_players.py",
+    "test_ui_media.py",
+    "test_ui_output.py",
+    "test_undo_stacks.py",
+    "test_video_sound_path.py"
+   ]
+  },
+  {
+   "module": "test_graph_wires",
+   "names": [
+    "_edit_rig",
+    "_fixture"
+   ],
+   "importers": [
+    "test_black_is_clear.py",
+    "test_knob_fields.py",
+    "test_one_mirror.py",
+    "test_patches.py"
+   ]
+  },
+  {
+   "module": "test_media_loadable",
+   "names": [
+    "save_text"
+   ],
+   "importers": [
+    "test_black_is_clear.py"
+   ]
+  },
+  {
+   "module": "test_media_live",
+   "names": [
+    "_gl_context"
+   ],
+   "importers": [
+    "test_media_publish.py",
+    "test_media_render.py"
+   ]
+  }
+ ]
+}

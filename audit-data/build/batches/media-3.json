@@ -1,0 +1,1359 @@
+{
+ "batch": "media-3",
+ "area": "media",
+ "files": [
+  {
+   "path": "tests/media/test_sound_follows_the_transport.py",
+   "topic": "Each voice read by a head slaved to its transport: in order at rate 1, slewed, cut, held",
+   "tests": [
+    {
+     "name": "test_rate_1_reads_every_sample_once_in_order_on_the_transport",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over callbacks in and out of phase with the steps: a ramp track comes out stepping by one sample with the head on the transport",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_rate_1_is_every_sample_once_in_order_and_on_the_transport",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        99,
+        107
+       ]
+      },
+      {
+       "id": "tests/test_media_varispeed.py::test_rate_1_with_the_clocks_out_of_phase_repeats_and_skips_nothing",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        110,
+        122
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_any_rate_reads_that_many_samples_a_sample",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "forward and reverse rates read rate samples per output sample",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_any_rate_reads_that_many_samples_a_sample",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        144,
+        154
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_clip_at_rate_2_is_an_octave_up_and_reversed_is_the_same_tone",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a real clip through adapter, channel and callback measures double pitch at rate 2 and the same pitch at -1",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.21",
+       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_real_clip_at_rate_2_is_an_octave_up_and_backwards_is_the_same_tone",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        761,
+        796
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_callback_starts_at_the_playhead_and_never_moves_the_transport",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the first read is at the playhead and pulling blocks never moves the transport",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_mixer.py::test_the_callback_starts_at_the_transports_position_and_moves_nothing_of_it",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        200,
+        212
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_rate_0_fades_over_one_block_then_reads_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "at rate 0 no voice plays, the level fades over one block to exact zeros with no track reads, and the track stays enabled",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_rate_0_is_silence_after_one_block_fading_and_reads_nothing",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        201,
+        216
+       ]
+      },
+      {
+       "id": "tests/test_media_mixer.py::test_a_hold_is_silence_not_one_block_repeated",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        215,
+        224
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_jogs_dying_coast_fades_to_silence",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a jog coasting under HOLD_SPEED fades with the speed and ends a hold with no voice",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.8",
+       "outcome": "The transport plays a timed source at `rate` (\u22124\u2026+4, 0 holds), loops by `loop` / `pingpong` / `once` (once parks at either end), treats `pos` as a latch (the frame it moves the playhead jumps to pos \u00d7 duration, at rest the clip plays on), and adds `jog` as a sprung push that coasts back so the rate itself never lags; a clip of unknown length reads 0 and picks up its position once the duration is probed.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_jogs_dying_coast_fades_out_with_the_speed",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        233,
+        245
+       ]
+      },
+      {
+       "id": "tests/test_media_mixer.py::test_a_jogs_dying_coast_is_silence",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        374,
+        391
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_once_clip_parked_at_its_end_is_silent",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a once clip clamped at its end gives zeros and no playing voice though its rate is 1",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.9",
+       "outcome": "Each step the transport also says how the playhead really moves for the sound that follows it: `velocity` signed in clip-seconds per second (0 when parked at a `once` end, a drag of `pos` at the drag's speed, a jump at the rate) and `wrap` the loop length (0 unless looping).",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_once_clip_parked_at_its_end_fades_and_stays_silent",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        455,
+        464
+       ]
+      },
+      {
+       "id": "tests/test_media_mixer.py::test_a_once_clip_parked_at_its_end_is_silence",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        403,
+        419
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_reverse_and_pingpongs_way_back_are_heard",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "reverse and pingpong return leg give voices with speed -1",
+     "outcomes": [
+      {
+       "id": "media.9",
+       "outcome": "Each step the transport also says how the playhead really moves for the sound that follows it: `velocity` signed in clip-seconds per second (0 when parked at a `once` end, a drag of `pos` at the drag's speed, a jump at the rate) and `wrap` the loop length (0 unless looping).",
+       "severity": 2
+      },
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_mixer.py::test_reverse_and_pingpongs_way_back_are_heard",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        422,
+        437
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_drag_of_pos_reads_at_the_speed_of_the_drag",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a pos drag reads at the drag speed and goes silent at rest",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.9",
+       "outcome": "Each step the transport also says how the playhead really moves for the sound that follows it: `velocity` signed in clip-seconds per second (0 when parked at a `once` end, a drag of `pos` at the drag's speed, a jump at the rate) and `wrap` the loop length (0 unless looping).",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_drag_of_pos_reads_at_the_speed_of_the_drag",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        279,
+        298
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_small_error_slews_shut_without_a_click",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a 100 ms error is closed by a pitch bend with no jump",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_small_error_slews_without_a_click_and_closes",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        303,
+        318
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_slower_audio_clock_is_held_in_sync_by_an_inaudible_bend",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a 0.1 percent clock difference is slewed with no cut and bounded error",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_slower_audio_clock_is_held_in_sync_by_a_bend_too_small_to_hear",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        125,
+        139
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_inside_the_dead_band_the_head_is_left_alone",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an error inside the dead band leaves the head at speed 1",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_inside_the_dead_band_the_head_is_left_alone",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        371,
+        379
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_clock_jitter_is_no_error_at_any_rate",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "jittered frame times at rates up to 15.9 never bend the speed or fade",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_the_clocks_jitter_is_no_error_at_any_rate",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        321,
+        340
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_slew_against_a_slow_transport_never_stops_the_tape",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a large error at rate 0.1 never drives the head speed to a stop",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_slew_against_a_slow_transport_never_stops_the_tape",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        356,
+        368
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_after_a_slew_rate_1_reads_whole_samples_again",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "once a slew settles rate 1 reads whole samples in order",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_after_a_slew_rate_1_comes_back_to_whole_samples",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        343,
+        353
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_error_is_measured_the_short_way_round_the_loop",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a transport wrapped ahead of the head gives no cut and no trim",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_the_error_is_measured_the_short_way_round_the_loop",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        430,
+        443
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_far_scrub_is_one_block_crossfade_then_on_the_transport",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a 10 s jump is cut with an exact one-block crossfade and then plays on the transport",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_far_scrub_is_a_crossfade_within_one_block_then_on_the_transport",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        250,
+        266
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_scrub_at_rate_0_lands_silent",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a jump at rate 0 is silent and the head moves to the new place",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_scrub_at_rate_0_lands_silent",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        269,
+        276
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_play_after_a_hold_starts_on_the_transport_fading_in",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "resuming from rate 0 starts at the transport position and fades in",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_play_after_a_hold_starts_on_the_transport_and_fades_in",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        219,
+        230
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_reverse_through_zero_is_a_turn_not_a_click",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a rate flipping to -1 turns with no step over 1.5 samples and back",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_reverse_through_zero_speed_is_a_turn_not_a_click",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        167,
+        176
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_rate_change_glides_inside_one_block",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a rate change ramps the read step across one block",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      },
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_rate_change_glides_inside_one_block",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        157,
+        164
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_stuck_frame_thread_is_ridden_through_then_faded",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with no frame steps the head rides on, then fades to silence, and resumes on the transport",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_stuck_frame_thread_is_ridden_through_then_faded_not_free_run",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        382,
+        398
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_transports_on_one_track_read_apart_and_a_new_voice_fades_in",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two transports on one track get their own heads 4 s apart, each fading in",
+     "outcomes": [
+      {
+       "id": "media.25",
+       "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (\u00d7 speed) is cut with a one-block crossfade, rate \u2260 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_new_voice_fades_in_and_two_transports_on_one_track_read_apart",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        652,
+        666
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_sound_without_clicks.py",
+   "topic": "Levels glide: fades at voices, windows, loop seams and track ends",
+   "tests": [
+    {
+     "name": "test_a_gain_move_glides_across_a_block",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a gain change ramps inside a block with no step in level",
+     "outcomes": [
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_gain_move_glides_across_a_block",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        592,
+        602
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_voice_turned_off_fades_in_one_block_and_is_let_go",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a voice gone from the feed fades over one block then is released",
+     "outcomes": [
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_voice_turned_off_fades_in_one_block_and_is_let_go",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        605,
+        617
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_block_outside_the_held_window_fades_out_and_back_in",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "outside the held window the mix is zeros and fades back in when the window arrives",
+     "outcomes": [
+      {
+       "id": "media.21",
+       "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
+       "severity": 2
+      },
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_long_tracks_wrap_fades_out_and_back_when_the_window_arrives",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        484,
+        509
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_voice_with_nothing_to_hear_yet_reads_nothing_and_keeps_up",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a track starting far ahead is never read and the head stays on the transport",
+     "outcomes": [
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_voice_with_nothing_to_hear_yet_reads_nothing_and_keeps_up",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        645,
+        649
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_loop_wrap_reads_straight_through_the_seam",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over forward, reverse and a real Soundtrack held whole: the wrap goes last sample to first (or back) once, with no gap and at full level",
+     "outcomes": [
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_loop_wrap_reads_straight_through_the_seam_in_order",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        403,
+        414
+       ]
+      },
+      {
+       "id": "tests/test_media_varispeed.py::test_reverse_reads_back_through_the_seam",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        417,
+        427
+       ]
+      },
+      {
+       "id": "tests/test_media_varispeed.py::test_a_short_clip_needs_no_prefetch_a_whole_track_wraps_on_what_it_holds",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        467,
+        481
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_track_a_few_ms_short_of_the_loop_is_bridged_at_full_level",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a track 5 ms short is bridged with no dip and stays on time",
+     "outcomes": [
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_few_ms_short_of_the_loop_is_bridged_at_full_level",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        549,
+        568
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_track_far_shorter_than_its_loop_fades_out_and_back",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a track 0.2 s short fades out, stays zero and comes back with no step",
+     "outcomes": [
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_track_far_shorter_than_its_loop_fades_out_and_back",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        535,
+        539
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_track_past_the_picture_is_cut_at_the_pictures_end",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a track longer than the picture is cut at the picture end",
+     "outcomes": [
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_track_past_the_picture_is_cut_at_the_pictures_end",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        571,
+        575
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_once_clip_running_out_of_track_fades_while_it_has_samples",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a once clip reaching the end of its track fades with no hard step",
+     "outcomes": [
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_once_clip_running_out_of_track_fades_while_it_has_samples",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        521,
+        526
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pingpong_bounce_at_the_track_end_has_no_step",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a pingpong bounce at the track end has no click",
+     "outcomes": [
+      {
+       "id": "media.26",
+       "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_varispeed.py::test_a_pingpong_bounce_at_the_track_end_has_no_step",
+       "file": "tests/test_media_varispeed.py",
+       "lines": [
+        529,
+        532
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_media_folder.py",
+   "topic": "The shared and local media folders: scan, cloud placeholders, twins, adding and thumbnails",
+   "tests": [
+    {
+     "name": "test_the_scan_lists_shared_and_local_files_with_their_status",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "shared and local files are listed with group, kind, ready status and a path, a conflict copy named \"a (1)\" included",
+     "outcomes": [
+      {
+       "id": "media.28",
+       "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: \u2026` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_scan_lists_shared_and_local",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        44,
+        54
+       ]
+      },
+      {
+       "id": "tests/test_media_folder.py::test_conflict_copies_are_listed",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        119,
+        123
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_junk_never_stops_the_scan_and_is_never_ready",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a text file, an empty video and a directory named .png do not stop the scan and are not listed ready",
+     "outcomes": [
+      {
+       "id": "media.28",
+       "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: \u2026` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_junk_does_not_stop_the_scan",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        77,
+        88
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_scan_follows_files_dropped_removed_and_replaced",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized: a dropped file appears and moves changed, a removed one reads missing with no path, a rewritten one shows a new mtime",
+     "outcomes": [
+      {
+       "id": "media.28",
+       "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: \u2026` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+       "severity": 3
+      },
+      {
+       "id": "media.6",
+       "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_dropped_file_appears_within_a_scan",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        57,
+        63
+       ]
+      },
+      {
+       "id": "tests/test_media_folder.py::test_removed_file_is_missing",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        66,
+        74
+       ]
+      },
+      {
+       "id": "tests/test_media_folder.py::test_replaced_file_gets_a_new_mtime",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        239,
+        248
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_file_still_downloading_has_no_path_until_a_scan_sees_it_ready",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a dataless file has no path until a scan sees it ready, which moves changed",
+     "outcomes": [
+      {
+       "id": "media.2",
+       "outcome": "A file the folder says is still downloading (`fetching`) or gone (`missing`) is never opened: the channel is black with that status, so nothing ever blocks on a cloud file mid-download.",
+       "severity": 3
+      },
+      {
+       "id": "media.28",
+       "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: \u2026` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_a_file_still_downloading_is_not_opened_until_it_is_ready",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        285,
+        312
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dataless_file_is_woken_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "repeated scans of a dataless file start one read, not one per scan",
+     "outcomes": [
+      {
+       "id": "media.28",
+       "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: \u2026` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_dataless_file_wakes_once",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        205,
+        224
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_slow_first_read_is_fetching",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a first read slower than 0.5 s makes the file fetching, then ready after a fast scan",
+     "outcomes": [
+      {
+       "id": "media.28",
+       "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: \u2026` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_slow_read_is_fetching",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        91,
+        99
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_blocked_read_never_stalls_the_scan",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a stuck read leaves that file fetching and the scan fast, the other file ready, and no second probe",
+     "outcomes": [
+      {
+       "id": "media.28",
+       "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: \u2026` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_blocked_read_does_not_stall_the_scan",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        181,
+        202
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_answers_come_from_the_last_scan_without_touching_disk",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "path, status and thumb for an id not yet scanned answer without disk access",
+     "outcomes": [
+      {
+       "id": "media.28",
+       "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: \u2026` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_unseen_id_makes_no_disk_access",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        251,
+        262
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_with_no_library_there_is_no_shared_folder",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with no library local scans work, there is no shared folder, and copy_to_shared refuses",
+     "outcomes": [
+      {
+       "id": "media.28",
+       "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: \u2026` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+       "severity": 3
+      },
+      {
+       "id": "media.30",
+       "outcome": "A `file:` id a patch names is put on the books (listed under `added`, checked by every scan); copying a file into the shared folder runs on the pool, lands under a `.part` name then is renamed, and a name clash gets a ` (n)` suffix; thumbnails are made on the pool, written atomically, named by the file's mtime and size so a changed file gets a new one, and a file that cannot be read gets none without retrying forever.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_no_library_means_no_shared",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        161,
+        168
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_id_this_mac_lacks_reads_through_its_shared_twin",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a local id and another Mac file id: it reads ready through the shared file of the same basename",
+     "outcomes": [
+      {
+       "id": "media.29",
+       "outcome": "A `local:` or `file:` id this Mac has not got reads through the shared folder's file of the same basename when exactly one shared file has it (two with that name resolve to neither), the same answer for path, status and entry; an id the scan has seen (ready, fetching or broken) is answered as itself; a bin assignment stores the shared twin's id when there is one.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_local_id_reads_through_its_shared_twin",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        350,
+        359
+       ]
+      },
+      {
+       "id": "tests/test_media_folder.py::test_file_id_reads_through_its_shared_twin",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        362,
+        368
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_there_is_no_twin_for_an_ambiguous_name_a_shared_id_or_no_shared_folder",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized: two shared files of one name, a missing shared id, and no shared folder each resolve to no path, missing, and prefer_shared returns the id unchanged",
+     "outcomes": [
+      {
+       "id": "media.29",
+       "outcome": "A `local:` or `file:` id this Mac has not got reads through the shared folder's file of the same basename when exactly one shared file has it (two with that name resolve to neither), the same answer for path, status and entry; an id the scan has seen (ready, fetching or broken) is answered as itself; a bin assignment stores the shared twin's id when there is one.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_an_ambiguous_name_has_no_twin",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        381,
+        390
+       ]
+      },
+      {
+       "id": "tests/test_media_folder.py::test_a_shared_id_never_falls_back",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        393,
+        399
+       ]
+      },
+      {
+       "id": "tests/test_media_folder.py::test_no_shared_folder_means_no_twin",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        402,
+        408
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_this_macs_own_file_wins_over_the_twin",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a local id with a local file opens that file, not the shared twin",
+     "outcomes": [
+      {
+       "id": "media.29",
+       "outcome": "A `local:` or `file:` id this Mac has not got reads through the shared folder's file of the same basename when exactly one shared file has it (two with that name resolve to neither), the same answer for path, status and entry; an id the scan has seen (ready, fetching or broken) is answered as itself; a bin assignment stores the shared twin's id when there is one.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_own_file_wins_over_the_twin",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        371,
+        378
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_save_stores_the_shared_twin_and_leaves_other_ids_as_picked",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "prefer_shared and assign store a file in both folders as shared, keep a local-only, camera or None entry as picked",
+     "outcomes": [
+      {
+       "id": "media.29",
+       "outcome": "A `local:` or `file:` id this Mac has not got reads through the shared folder's file of the same basename when exactly one shared file has it (two with that name resolve to neither), the same answer for path, status and entry; an id the scan has seen (ready, fetching or broken) is answered as itself; a bin assignment stores the shared twin's id when there is one.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_prefer_shared_is_the_id_a_save_stores",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        411,
+        422
+       ]
+      },
+      {
+       "id": "tests/test_media_channels.py::test_assign_stores_the_shared_twin",
+       "file": "tests/test_media_channels.py",
+       "lines": [
+        449,
+        453
+       ]
+      },
+      {
+       "id": "tests/test_media_channels.py::test_assign_leaves_an_untwinned_id_alone",
+       "file": "tests/test_media_channels.py",
+       "lines": [
+        456,
+        461
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_patch_naming_a_local_file_opens_from_the_shared_folder_and_the_banner_stays_quiet",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a patch local id over the real folder opens the shared file and missing() is empty",
+     "outcomes": [
+      {
+       "id": "media.29",
+       "outcome": "A `local:` or `file:` id this Mac has not got reads through the shared folder's file of the same basename when exactly one shared file has it (two with that name resolve to neither), the same answer for path, status and entry; an id the scan has seen (ready, fetching or broken) is answered as itself; a bin assignment stores the shared twin's id when there is one.",
+       "severity": 2
+      },
+      {
+       "id": "media.7",
+       "outcome": "The MEDIA banner's `missing()` lists each bin id the resolver cannot find on this Mac, once, in bin order; a file still downloading and a `phone:` id are not listed.",
+       "severity": 2
+      },
+      {
+       "id": "media.3",
+       "outcome": "The loadable patch's `media` section round-trips the eight bins: `to_json` writes every bin holding anything with trailing empties trimmed, `from_json` replaces every bin with the section's, a missing section empties them all, and each dropped thing (an unknown channel, a non-list bin, a non-id entry, entries past sixteen) comes back as a note while the rest loads.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_a_patch_naming_local_opens_from_the_shared_folder_and_the_banner_stays_quiet",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        429,
+        451
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_added_file_is_listed_and_goes_missing_when_removed",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a file added by path is listed ready under added and reads missing once removed",
+     "outcomes": [
+      {
+       "id": "media.30",
+       "outcome": "A `file:` id a patch names is put on the books (listed under `added`, checked by every scan); copying a file into the shared folder runs on the pool, lands under a `.part` name then is renamed, and a name clash gets a ` (n)` suffix; thumbnails are made on the pool, written atomically, named by the file's mtime and size so a changed file gets a new one, and a file that cannot be read gets none without retrying forever.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_added_file_is_listed_and_goes_missing",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        227,
+        236
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_copying_to_shared_lands_whole_and_renames_on_a_clash",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "copy_to_shared lands the file with no .part left and a (1) suffix on a clash",
+     "outcomes": [
+      {
+       "id": "media.30",
+       "outcome": "A `file:` id a patch names is put on the books (listed under `added`, checked by every scan); copying a file into the shared folder runs on the pool, lands under a `.part` name then is renamed, and a name clash gets a ` (n)` suffix; thumbnails are made on the pool, written atomically, named by the file's mtime and size so a changed file gets a new one, and a file that cannot be read gets none without retrying forever.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_add_file_and_copy_to_shared",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        144,
+        158
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_thumbnail_is_made_off_thread_and_remade_when_the_file_changes",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a png and a real mp4: a thumbnail is made off thread and a changed mtime gives a new one",
+     "outcomes": [
+      {
+       "id": "media.30",
+       "outcome": "A `file:` id a patch names is put on the books (listed under `added`, checked by every scan); copying a file into the shared folder runs on the pool, lands under a `.part` name then is renamed, and a name clash gets a ` (n)` suffix; thumbnails are made on the pool, written atomically, named by the file's mtime and size so a changed file gets a new one, and a file that cannot be read gets none without retrying forever.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_folder.py::test_thumb_keyed_by_mtime",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        126,
+        141
+       ]
+      },
+      {
+       "id": "tests/test_media_folder.py::test_video_thumb",
+       "file": "tests/test_media_folder.py",
+       "lines": [
+        265,
+        282
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

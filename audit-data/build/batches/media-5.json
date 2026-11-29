@@ -1,0 +1,484 @@
+{
+ "batch": "media-5",
+ "area": "media",
+ "files": [
+  {
+   "path": "tests/media/test_publishing.py",
+   "topic": "Publishing outputs over Syphon and NDI, and turning NDI on and off from the panel",
+   "tests": [
+    {
+     "name": "test_config_reads_each_outputs_publish_keys",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "syphon, ndi and window per output are read into slots, a bad type is a note with the default, and output 1 always has its window",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_config_reads_publish_keys",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        24,
+        67
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_publish_only_output_has_no_window_and_one_with_nothing_to_publish_is_not_drawn",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "window=false makes no window yet the slot is drawn and its switches registered; one with nothing to publish is not drawn and said once",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_publish_only_output_has_no_window",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        73,
+        101
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_publish_only_output_draws_offscreen_at_the_render_cap",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the publish-only view is sized at the render cap on an offscreen target with its publishers, and nothing is presented for it; no GLFW call order",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_draw_render_draws_a_publish_only_output_offscreen_at_the_render_cap",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        116,
+        149
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_published_output_hands_its_picture_to_its_publishers",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "each kind of output hands its picture byte for byte to its publishers, and a raising publisher is said on itself, not the frame",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_each_published_output_hands_its_picture_to_its_publishers",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        181,
+        220
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_windowed_output_publishes_at_the_capped_size",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a window twice the render cap publishes at the capped size, equal byte for byte to a publish-only view",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_a_windowed_output_publishes_at_the_capped_size",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        308,
+        332
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_ndi_out_never_blocks_the_frame",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "30 publishes to a 100 ms sender take under 50 ms, drops are counted, rows go top first, and close is bounded",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_ndi_out_never_blocks",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        243,
+        280
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_failure_is_the_publishers_error_said_once",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a failure in the NDI read-back or the renderer copy becomes that publisher error status, said once",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_a_frame_half_failure_is_the_publishers_error_said_once",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        350,
+        380
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fps_falls_to_zero_after_a_second_of_nothing",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "fps is about 60 while sending, 0 after a second of nothing, and counted afresh on the next send",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_fps_falls_to_zero_when_nothing_was_sent_for_a_second",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        383,
+        408
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_missing_publish_library_is_an_error_status",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a missing library is the publisher error status, publishing to it does nothing, and the SYSTEM line reports it",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_publish_lines_and_a_missing_library_is_an_error_status",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        283,
+        302
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_ndi_out_is_received_right_way_up",
+     "how": "as-is",
+     "tier": "live",
+     "asserts": "a real NDI out is received by the NDI kind with matching colours, right way up and a positive fps",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_ndi_out_loopback",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        414,
+        467
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_syphon_out_is_read_back_by_the_syphon_source",
+     "how": "as-is",
+     "tier": "live",
+     "asserts": "a real Syphon out is read back by the Syphon source with the picture colours and orientation, no readback",
+     "outcomes": [
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_publish.py::test_syphon_out_loopback",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        493,
+        561
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_ndi_ask_opens_then_closes_a_sender_and_its_tap_on_the_next_frame",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over a fake and a real render context: ask_ndi on then the next frame makes a sender and tap that publish with no error, and off removes them",
+     "outcomes": [
+      {
+       "id": "media.42",
+       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ndi_loop.py::test_an_ask_opens_then_closes_a_sender_and_its_tap",
+       "file": "tests/test_ndi_loop.py",
+       "lines": [
+        39,
+        52
+       ]
+      },
+      {
+       "id": "tests/test_media_publish.py::test_ndi_turned_on_and_off_from_the_panel_on_a_real_context",
+       "file": "tests/test_media_publish.py",
+       "lines": [
+        470,
+        488
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_turning_ndi_off_keeps_syphon_and_the_tap",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "turning NDI off closes only the NDI sender and keeps the Syphon publisher and the tap",
+     "outcomes": [
+      {
+       "id": "media.42",
+       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
+       "severity": 2
+      },
+      {
+       "id": "media.41",
+       "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: \u2026` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> \u2014 <fps> fps, readback <ms> ms`.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ndi_loop.py::test_turning_ndi_off_keeps_a_syphon_publisher_and_the_tap",
+       "file": "tests/test_ndi_loop.py",
+       "lines": [
+        55,
+        60
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_ndi_choice_is_this_macs_and_wins_at_launch",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "choices are written to this Mac file and applied over config at the next launch",
+     "outcomes": [
+      {
+       "id": "media.42",
+       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ndi_loop.py::test_the_choice_is_this_macs_file_and_wins_at_launch",
+       "file": "tests/test_ndi_loop.py",
+       "lines": [
+        76,
+        85
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_missing_or_bad_choice_file_is_no_choice",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a missing, corrupt or absent folder gives no choices",
+     "outcomes": [
+      {
+       "id": "media.42",
+       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ndi_loop.py::test_a_missing_or_bad_file_is_no_choice",
+       "file": "tests/test_ndi_loop.py",
+       "lines": [
+        88,
+        92
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_publish_only_output_takes_no_ask",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an output with no window cannot be asked and a saved choice does not apply",
+     "outcomes": [
+      {
+       "id": "media.42",
+       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ndi_loop.py::test_a_publish_only_output_is_configs_alone",
+       "file": "tests/test_ndi_loop.py",
+       "lines": [
+        68,
+        73
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_ndi_name_defaults_to_the_mac_and_keeps_a_configured_one",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the default name is the host without .local plus out n, and asking on for a slot with a configured name keeps it",
+     "outcomes": [
+      {
+       "id": "media.42",
+       "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ndi_loop.py::test_default_name_carries_the_mac",
+       "file": "tests/test_ndi_loop.py",
+       "lines": [
+        34,
+        36
+       ]
+      },
+      {
+       "id": "tests/test_ndi_loop.py::test_on_again_keeps_the_configs_name",
+       "file": "tests/test_ndi_loop.py",
+       "lines": [
+        63,
+        65
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_hot_reload.py",
+   "topic": "A hot reload of the media modules keeps what is running",
+   "tests": [
+    {
+     "name": "test_a_reload_keeps_the_stream_and_reaches_the_new_callback",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a mixer of an older class is re-classed on poll keeping its stream, backfills a new field, and the stream calls the new callback",
+     "outcomes": [
+      {
+       "id": "media.45",
+       "outcome": "A hot reload of the media modules keeps what is running: the mixer object is re-classed to the reloaded `Mixer` keeping its stream and reaching the new callback, and channels or sources made before a field existed (closer, mixer, sound, media sources) get it on first use.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_mixer.py::test_a_reload_of_the_module_keeps_the_stream_and_reaches_the_new_callback",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        718,
+        736
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_state_made_before_a_field_existed_gets_it_on_first_use",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized: a state lacking the mixer gets a Mixer on first poll, and one made before sources existed moves its resolver onto sources on first read",
+     "outcomes": [
+      {
+       "id": "media.45",
+       "outcome": "A hot reload of the media modules keeps what is running: the mixer object is re-classed to the reloaded `Mixer` keeping its stream and reaching the new callback, and channels or sources made before a field existed (closer, mixer, sound, media sources) get it on first use.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_mixer.py::test_a_media_state_from_before_the_mixer_gets_one",
+       "file": "tests/test_media_mixer.py",
+       "lines": [
+        750,
+        754
+       ]
+      },
+      {
+       "id": "tests/test_meta_line.py::test_a_media_state_from_before_the_split_finds_its_sources",
+       "file": "tests/test_meta_line.py",
+       "lines": [
+        112,
+        119
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

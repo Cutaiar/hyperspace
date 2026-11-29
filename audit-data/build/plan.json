@@ -1,0 +1,4278 @@
+{
+ "root": "/home/user/hyperspace/hyperspace-python",
+ "parts": [
+  {
+   "area": "audio",
+   "batches": [
+    "audio-1",
+    "audio-2"
+   ],
+   "tests": 62,
+   "files": 15,
+   "dropped": [
+    {
+     "path": "tests/audio/test_listen_to_the_mix.py",
+     "name": "test_a_mixer_made_before_the_tap_learns_to_listen_after_a_reload",
+     "outcomes": [
+      "audio.16"
+     ],
+     "gone": [
+      "tests/test_audio_mix.py::test_a_mixer_from_before_v3_learns_to_listen_after_a_hot_reload"
+     ]
+    }
+   ],
+   "outcomes_lost": [],
+   "gaps": []
+  },
+  {
+   "area": "contracts",
+   "batches": [
+    "contracts-1",
+    "contracts-2"
+   ],
+   "tests": 91,
+   "files": 13,
+   "dropped": [],
+   "outcomes_lost": [],
+   "gaps": [
+    "contracts.23",
+    "contracts.26"
+   ]
+  },
+  {
+   "area": "devices",
+   "batches": [
+    "devices-1",
+    "devices-2",
+    "devices-3",
+    "devices-4",
+    "devices-5",
+    "devices-6",
+    "devices-7"
+   ],
+   "tests": 363,
+   "files": 54,
+   "dropped": [
+    {
+     "path": "tests/devices/test_desk_dispatch.py",
+     "name": "test_the_desk_log_keeps_the_last_twenty_presses_with_what_and_layer",
+     "outcomes": [
+      "devices.14"
+     ],
+     "gone": [
+      "tests/test_desk_trust.py::test_the_desk_log_keeps_the_last_twenty_presses",
+      "tests/test_desk_trust.py::test_the_system_page_helper_reads_the_log"
+     ]
+    },
+    {
+     "path": "tests/devices/test_desk_holds_and_save.py",
+     "name": "test_save_held_and_a_pad_tapped_saves_and_never_overwrites",
+     "outcomes": [
+      "devices.19",
+      "devices.14"
+     ],
+     "gone": [
+      "tests/test_desk_trust.py::test_save_held_and_an_empty_pad_tapped_saves_into_that_slot",
+      "tests/test_desk_trust.py::test_save_held_and_a_filled_pad_tapped_saves_a_new_loadable_and_keeps_the_old",
+      "tests/test_desk_trust.py::test_a_save_tap_does_not_load_or_start_a_hold",
+      "tests/test_desk_trust.py::test_the_two_handed_save_works_ten_times_in_a_row"
+     ]
+    },
+    {
+     "path": "tests/devices/test_desk_holds_and_save.py",
+     "name": "test_save_is_one_invariant_momentary_lit_while_held",
+     "outcomes": [
+      "devices.19",
+      "devices.21"
+     ],
+     "gone": [
+      "tests/test_desk_trust.py::test_the_save_button_is_track_eights_clip_stop_invariant_and_lit_while_held"
+     ]
+    },
+    {
+     "path": "tests/devices/test_desk_learn.py",
+     "name": "test_a_learn_for_the_second_desk_completes_only_from_it",
+     "outcomes": [
+      "devices.20",
+      "devices.8"
+     ],
+     "gone": [
+      "tests/test_device_inputs.py::test_learn_for_the_second_desk_takes_its_fader_and_not_the_apc40",
+      "tests/test_device_inputs.py::test_a_generic_desk_maps_on_the_desks_learn_with_no_code"
+     ]
+    }
+   ],
+   "outcomes_lost": [],
+   "gaps": []
+  },
+  {
+   "area": "graph",
+   "batches": [
+    "graph-1",
+    "graph-2",
+    "graph-3"
+   ],
+   "tests": 162,
+   "files": 38,
+   "dropped": [
+    {
+     "path": "tests/graph/test_save_and_load.py",
+     "name": "test_a_grouped_patch_builds_the_graph_of_its_ungrouped_twin",
+     "outcomes": [
+      "graph.1"
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_a_grouped_loadable_builds_the_graph_of_its_ungrouped_twin"
+     ]
+    },
+    {
+     "path": "tests/graph/test_windows_and_the_bus.py",
+     "name": "test_bus_cuts_round_trip_and_an_unreadable_entry_is_skipped",
+     "outcomes": [
+      "graph.8"
+     ],
+     "gone": [
+      "tests/test_plan36_bus.py::test_a_show_with_every_cable_standing_writes_no_meta"
+     ]
+    },
+    {
+     "path": "tests/graph/test_instances.py",
+     "name": "test_a_second_hands_node_gets_its_own_look_and_the_rooms_mirror",
+     "outcomes": [
+      "graph.1"
+     ],
+     "gone": [
+      "tests/test_graph_json.py::test_a_second_hands_node_gets_its_own_look_and_the_rooms_mirror"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_edits.py",
+     "name": "test_a_slot_coming_off_closes_up_and_later_slots_keep_their_knobs_and_keys",
+     "outcomes": [
+      "graph.15",
+      "graph.22"
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_a_slot_comes_off_and_the_later_ones_close_up",
+      "tests/test_graph_edit.py::test_a_keyed_later_slot_keeps_its_knobs_when_it_numbers_down"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_deletes.py",
+     "name": "test_deleting_a_window_or_ground_wire_leaves_the_window_its_ground",
+     "outcomes": [
+      "graph.8",
+      "graph.3"
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_deleting_a_window_unwires_it",
+      "tests/test_graph_edit.py::test_a_ground_wire_deletes",
+      "tests/test_graph_edit.py::test_deleting_an_unwired_window_says_nothing_to_delete"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_deletes.py",
+     "name": "test_deleting_the_backdrop_lifts_it_like_an_effect",
+     "outcomes": [
+      "graph.7"
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_deleting_the_backdrop_lifts_it_like_an_effect"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_deletes.py",
+     "name": "test_every_frame_node_and_wire_deletes_with_words",
+     "outcomes": [
+      "graph.7",
+      "graph.3"
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_every_frame_node_and_wire_deletes"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_routes.py",
+     "name": "test_deleting_a_route_cable_removes_it_and_its_depth_sub_in_one_undo_step",
+     "outcomes": [
+      "graph.30",
+      "graph.3"
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_deleting_a_cable_removes_the_route_and_undo_puts_it_back"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_canvas.py",
+     "name": "test_a_ground_wire_is_drawn_left_of_its_window",
+     "outcomes": [
+      "graph.30",
+      "graph.8"
+     ],
+     "gone": [
+      "tests/test_graph_edit.py::test_a_ground_wire_is_drawn"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_canvas.py",
+     "name": "test_a_press_the_frame_the_pointer_arrives_opens_the_node",
+     "outcomes": [
+      "graph.30"
+     ],
+     "gone": [
+      "tests/test_graph_hot.py::test_a_press_the_frame_the_pointer_arrives_works_and_the_open_node_says_it_is_open"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_groups.py",
+     "name": "test_each_group_edit_is_one_undo_step",
+     "outcomes": [
+      "graph.30",
+      "graph.29"
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_a_group_made_then_undone_is_gone_and_the_signature_is_back",
+      "tests/test_graph_groups.py::test_rename_open_and_fold_are_each_one_step",
+      "tests/test_graph_groups.py::test_a_drag_of_the_folded_node_moves_every_member",
+      "tests/test_graph_groups.py::test_ungroup_leaves_every_node_and_cable_where_it_was"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_groups.py",
+     "name": "test_a_group_refuses_what_cannot_be_a_member_in_words",
+     "outcomes": [
+      "graph.30",
+      "graph.3"
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_a_meta_node_is_never_a_member_and_loadable_only_keeps_the_group",
+      "tests/test_graph_groups.py::test_group_from_a_selection_refuses_a_group_and_keeps_the_rest",
+      "tests/test_graph_groups.py::test_a_box_select_across_an_open_group_leaves_its_title_out_of_group",
+      "tests/test_graph_groups.py::test_deleting_a_group_node_is_refused_in_words",
+      "tests/test_graph_groups.py::test_a_drop_on_a_folded_groups_stub_is_refused_in_words"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_groups.py",
+     "name": "test_membership_settles_at_once_on_every_road_that_removes_a_node",
+     "outcomes": [
+      "graph.30"
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_a_member_deleted_leaves_its_group_in_the_same_operation",
+      "tests/test_graph_groups.py::test_every_road_that_removes_a_node_settles_its_group"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_groups.py",
+     "name": "test_a_group_number_is_never_handed_out_twice",
+     "outcomes": [
+      "graph.30"
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_a_groups_number_is_never_handed_out_twice",
+      "tests/test_graph_groups.py::test_undoing_a_load_keeps_the_floor_under_the_groups_numbers",
+      "tests/test_graph_groups.py::test_a_refused_load_leaves_the_loaded_loadables_groups_whole"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_groups.py",
+     "name": "test_groups_keep_their_invariants_under_random_edits",
+     "outcomes": [
+      "graph.30",
+      "graph.1"
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_groups_keep_their_invariants_over_the_corpus"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_groups.py",
+     "name": "test_a_grouped_patch_round_trips_and_drops_what_it_lacks_with_a_note",
+     "outcomes": [
+      "graph.1",
+      "graph.3"
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_a_loadable_with_groups_round_trips_through_document_and_load_doc",
+      "tests/test_graph_groups.py::test_a_member_the_graph_lacks_is_dropped_with_a_note",
+      "tests/test_graph_groups.py::test_signature_changes_when_a_group_is_made_and_a_save_drops_a_deleted_member"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_groups.py",
+     "name": "test_a_folded_group_hides_its_inside_and_draws_crossing_cables_at_the_group",
+     "outcomes": [
+      "graph.30",
+      "graph.7"
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_a_folded_group_hides_its_members_and_inside_cables_and_reends_the_rest",
+      "tests/test_graph_groups.py::test_a_folded_groups_last_picture_outlet_is_on_the_want_list"
+     ]
+    },
+    {
+     "path": "tests/graph/test_editor_spawn.py",
+     "name": "test_a_spawn_lands_as_one_undo_step_writing_no_file",
+     "outcomes": [
+      "graph.30",
+      "graph.3"
+     ],
+     "gone": [
+      "tests/test_graph_groups.py::test_spawn_lands_through_the_doors_as_one_step_and_one_undo_takes_it_all",
+      "tests/test_graph_groups.py::test_a_spawn_with_no_conflict_lands_at_once",
+      "tests/test_graph_groups.py::test_a_spawn_with_a_voice_and_a_subscriber_is_one_step_through_the_banks",
+      "tests/test_graph_groups.py::test_a_second_spawn_takes_the_next_ids_and_its_kept_rows_are_said"
+     ]
+    }
+   ],
+   "outcomes_lost": [],
+   "gaps": []
+  },
+  {
+   "area": "host",
+   "batches": [
+    "host-1",
+    "host-2",
+    "host-3",
+    "host-4"
+   ],
+   "tests": 195,
+   "files": 14,
+   "dropped": [
+    {
+     "path": "tests/host/test_frame_order.py",
+     "name": "test_the_crossfader_ticks_first_so_the_handles_read_the_deck_arriving",
+     "outcomes": [
+      "host.2",
+      "host.1"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_the_crossfader_ticks_first_so_the_handles_read_the_deck_arriving"
+     ]
+    },
+    {
+     "path": "tests/host/test_on_air.py",
+     "name": "test_asking_for_a_fade_while_one_runs_does_nothing",
+     "outcomes": [
+      "host.38"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_a_click_on_the_fade_chip_during_a_run_does_nothing"
+     ]
+    },
+    {
+     "path": "tests/host/test_on_air.py",
+     "name": "test_a_bank_load_is_refused_between_the_ends",
+     "outcomes": [
+      "host.39"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_a_pad_is_refused_from_the_first_frame_of_a_timed_fade"
+     ]
+    },
+    {
+     "path": "tests/host/test_fade_picture.py",
+     "name": "test_panel_off_air_follows_the_panels_pointer_and_a_fade_arriving",
+     "outcomes": [
+      "host.35",
+      "host.41"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_the_head_and_the_title_say_which_deck_the_panel_is_on"
+     ]
+    }
+   ],
+   "outcomes_lost": [
+    "host.39"
+   ],
+   "gaps": [
+    "host.17"
+   ]
+  },
+  {
+   "area": "learn",
+   "batches": [
+    "learn-1"
+   ],
+   "tests": 60,
+   "files": 10,
+   "dropped": [],
+   "outcomes_lost": [],
+   "gaps": []
+  },
+  {
+   "area": "library",
+   "batches": [
+    "library-1",
+    "library-2"
+   ],
+   "tests": 99,
+   "files": 19,
+   "dropped": [
+    {
+     "path": "tests/library/test_save_and_load.py",
+     "name": "test_the_spin_pose_saves_and_loads_as_itself",
+     "outcomes": [
+      "library.1"
+     ],
+     "gone": [
+      "tests/test_one_camera.py::test_a_pose_at_the_edge_of_the_turn_saves_loads_and_saves_as_itself"
+     ]
+    },
+    {
+     "path": "tests/library/test_save_and_load.py",
+     "name": "test_a_bus_cut_is_saved_cleared_by_another_load_and_put_back_by_its_undo",
+     "outcomes": [
+      "library.1",
+      "library.22"
+     ],
+     "gone": [
+      "tests/test_meta_line.py::test_a_cut_is_the_loadables_undone_with_it_and_held_in_its_dot"
+     ]
+    },
+    {
+     "path": "tests/library/test_save_and_load.py",
+     "name": "test_a_save_writes_the_newest_schema_with_effects_only_where_the_graph_names_them",
+     "outcomes": [
+      "library.5",
+      "library.4"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_an_untouched_loadable_saves_as_6_with_every_value",
+      "tests/test_loadable.py::test_a_wired_loadable_saves_as_v6",
+      "tests/test_plan31_32_merge.py::test_a_media_value_is_saved_wherever_it_stands",
+      "tests/test_plan36_seven.py::test_an_effect_not_in_a_seven_section_is_absent_everywhere"
+     ]
+    },
+    {
+     "path": "tests/library/test_save_and_load.py",
+     "name": "test_the_next_save_of_an_old_patch_drops_its_retired_desk_rows",
+     "outcomes": [
+      "library.5",
+      "library.10"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_the_next_save_of_an_old_loadable_writes_the_desk_without_the_pads"
+     ]
+    },
+    {
+     "path": "tests/library/test_save_and_load.py",
+     "name": "test_a_loadable_lists_loads_saves_and_deletes_in_the_library",
+     "outcomes": [
+      "library.1",
+      "library.14"
+     ],
+     "gone": [
+      "tests/test_library.py::test_loadables_are_the_librarys_one_document_kind"
+     ]
+    },
+    {
+     "path": "tests/library/test_save_and_load.py",
+     "name": "test_grouping_a_run_never_changes_the_picture",
+     "outcomes": [
+      "library.1"
+     ],
+     "gone": [
+      "tests/test_golden_frames.py::test_every_loadable_with_its_main_run_grouped_draws_its_goldens"
+     ]
+    },
+    {
+     "path": "tests/library/test_what_a_load_replaces.py",
+     "name": "test_no_corpus_patch_or_install_load_removes_a_shared_param",
+     "outcomes": [
+      "library.2"
+     ],
+     "gone": [
+      "tests/test_one_mirror.py::test_no_normal_load_raises_the_shared_drop_warning"
+     ]
+    },
+    {
+     "path": "tests/library/test_what_a_load_replaces.py",
+     "name": "test_a_load_that_cannot_land_is_refused_whole",
+     "outcomes": [
+      "library.3"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_a_value_that_will_not_land_leaves_the_state_whole",
+      "tests/test_plan31_review.py::test_a_refused_load_keeps_the_extra_voices_and_their_values"
+     ]
+    },
+    {
+     "path": "tests/library/test_what_a_load_replaces.py",
+     "name": "test_a_listener_that_raises_never_fails_a_load",
+     "outcomes": [
+      "library.3"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_a_load_tells_the_listeners_its_name"
+     ]
+    },
+    {
+     "path": "tests/library/test_what_a_load_drops.py",
+     "name": "test_an_unreadable_pose_is_said_and_the_turn_left_spinning",
+     "outcomes": [
+      "library.4"
+     ],
+     "gone": [
+      "tests/test_one_camera.py::test_a_pose_that_is_not_six_numbers_is_said_and_the_turn_left_spinning"
+     ]
+    },
+    {
+     "path": "tests/library/test_what_a_load_drops.py",
+     "name": "test_loading_never_rewrites_a_patch_or_install_file",
+     "outcomes": [
+      "library.4",
+      "library.16",
+      "library.19"
+     ],
+     "gone": [
+      "tests/test_library.py::test_loading_never_rewrites_a_loadable_file",
+      "tests/test_library.py::test_an_eight_slot_show_loads_and_is_not_rewritten"
+     ]
+    },
+    {
+     "path": "tests/library/test_what_a_load_drops.py",
+     "name": "test_a_file_without_the_units_marker_loads_with_its_depths_rescaled_and_said",
+     "outcomes": [
+      "library.4"
+     ],
+     "gone": [
+      "tests/test_retaper.py::test_a_file_written_without_the_marker_says_which_depths_it_rescaled"
+     ]
+    },
+    {
+     "path": "tests/library/test_schemas_and_ladder.py",
+     "name": "test_the_fragment_ladder_reads_every_patch_as_its_newest",
+     "outcomes": [
+      "library.6",
+      "library.7"
+     ],
+     "gone": [
+      "tests/test_patches_one_format.py::test_the_one_ladder_reads_every_fragment_as_its_newest"
+     ]
+    },
+    {
+     "path": "tests/library/test_schemas_and_ladder.py",
+     "name": "test_the_first_save_over_an_old_file_keeps_a_clouds_backup_or_is_refused",
+     "outcomes": [
+      "library.8"
+     ],
+     "gone": [
+      "tests/test_cloud_migration.py::test_the_first_save_over_an_old_file_backs_it_up_once"
+     ]
+    },
+    {
+     "path": "tests/library/test_schemas_and_ladder.py",
+     "name": "test_a_saved_look_back_opens_as_its_public_parts_and_nothing_else",
+     "outcomes": [
+      "library.7"
+     ],
+     "gone": [
+      "tests/test_plan36_seven.py::test_a_seven_is_never_migrated_or_filled_in"
+     ]
+    },
+    {
+     "path": "tests/library/test_schemas_and_ladder.py",
+     "name": "test_an_old_corpus_file_resaves_with_only_its_schema_and_retired_lines_changed",
+     "outcomes": [
+      "library.7",
+      "library.5"
+     ],
+     "gone": [
+      "tests/test_patches_one_format.py::test_a_corpus_loadable_round_trips_byte_for_byte_through_the_one_loader"
+     ]
+    },
+    {
+     "path": "tests/library/test_new_patch.py",
+     "name": "test_a_new_patch_saves_and_loads_back_as_the_scene_chain",
+     "outcomes": [
+      "library.21",
+      "library.1"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_a_new_loadable_saves_and_loads_back_as_the_scene_chain"
+     ]
+    },
+    {
+     "path": "tests/library/test_new_patch.py",
+     "name": "test_a_new_patch_is_one_undo_step",
+     "outcomes": [
+      "library.21",
+      "library.22"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_a_new_loadable_undoes_in_one_step"
+     ]
+    },
+    {
+     "path": "tests/library/test_new_patch.py",
+     "name": "test_a_file_with_no_graph_section_opens_as_the_empty_frame_and_says_so",
+     "outcomes": [
+      "library.21",
+      "library.4"
+     ],
+     "gone": [
+      "tests/test_plan36_seven.py::test_a_section_less_seven_loads_black_and_says_so"
+     ]
+    },
+    {
+     "path": "tests/library/test_library_tools.py",
+     "name": "test_move_library_copies_only_library_files_and_never_over_a_shared_one",
+     "outcomes": [
+      "library.12"
+     ],
+     "gone": [
+      "tests/test_move_library.py::test_a_fresh_copy_takes_the_library_and_leaves_the_machine",
+      "tests/test_move_library.py::test_a_loadable_folder_is_copied_every_folder_down_hidden_ones_not",
+      "tests/test_move_library.py::test_backups_of_the_home_are_never_copied",
+      "tests/test_move_library.py::test_group_patches_are_copied_before_their_folder_is_cleared",
+      "tests/test_move_library.py::test_machine_files_trash_git_and_backups_stay_behind",
+      "tests/test_move_library.py::test_a_conflict_says_where_yours_went"
+     ]
+    },
+    {
+     "path": "tests/library/test_library_tools.py",
+     "name": "test_move_library_sets_the_home_folders_aside_and_a_rerun_copies_nothing",
+     "outcomes": [
+      "library.12"
+     ],
+     "gone": [
+      "tests/test_move_library.py::test_main_moves_the_copied_folders_out_of_the_home"
+     ]
+    },
+    {
+     "path": "tests/library/test_library_tools.py",
+     "name": "test_move_library_dry_run_and_keep_change_nothing",
+     "outcomes": [
+      "library.12"
+     ],
+     "gone": [
+      "tests/test_move_library.py::test_keep_and_dry_run_leave_the_home_as_it_was"
+     ]
+    },
+    {
+     "path": "tests/library/test_library_tools.py",
+     "name": "test_a_library_rewrite_tool_writes_nothing_on_a_dry_run",
+     "outcomes": [
+      "library.8"
+     ],
+     "gone": [
+      "tests/test_set_hands_look.py::test_a_dry_run_writes_nothing_and_says_what_it_would_do"
+     ]
+    },
+    {
+     "path": "tests/library/test_library_tools.py",
+     "name": "test_a_library_rewrite_tool_backs_up_first_and_writes_only_the_intended_edit",
+     "outcomes": [
+      "library.8"
+     ],
+     "gone": [
+      "tests/test_set_hands_look.py::test_apply_backs_up_then_writes_the_look_and_the_wires",
+      "tests/test_set_hands_look.py::test_a_change_that_lands_something_else_is_not_written"
+     ]
+    },
+    {
+     "path": "tests/library/test_library_tools.py",
+     "name": "test_a_library_rewrite_tool_refuses_while_the_app_is_open",
+     "outcomes": [
+      "library.8"
+     ],
+     "gone": [
+      "tests/test_set_hands_look.py::test_apply_refuses_while_the_app_is_open"
+     ]
+    },
+    {
+     "path": "tests/library/test_trash.py",
+     "name": "test_the_trash_is_this_macs_and_restore_returns_to_the_folder",
+     "outcomes": [
+      "library.10",
+      "library.11"
+     ],
+     "gone": [
+      "tests/test_loadable_folders.py::test_the_trash_is_this_macs_and_restore_returns_to_the_folder",
+      "tests/test_loadable_folders.py::test_a_non_loadable_file_kept_deeper_goes_back_to_its_group"
+     ]
+    },
+    {
+     "path": "tests/library/test_trash.py",
+     "name": "test_restore_never_writes_over_a_file",
+     "outcomes": [
+      "library.11"
+     ],
+     "gone": [
+      "tests/test_library.py::test_restore_never_overwrites",
+      "tests/test_loadable_folders.py::test_a_restore_into_a_folder_spelled_otherwise_takes_the_next_name",
+      "tests/test_loadable_folders.py::test_a_restore_into_a_taken_name_takes_the_next_in_its_folder"
+     ]
+    },
+    {
+     "path": "tests/library/test_trash.py",
+     "name": "test_empty_deletes_only_what_the_trash_lists",
+     "outcomes": [
+      "library.11"
+     ],
+     "gone": [
+      "tests/test_library.py::test_empty_trash_removes_only_the_trash",
+      "tests/test_library.py::test_the_trash_lists_only_what_it_kept",
+      "tests/test_loadable_folders.py::test_empty_removes_only_this_macs_trash_and_lists_the_old_one"
+     ]
+    },
+    {
+     "path": "tests/library/test_names_and_folders.py",
+     "name": "test_a_save_by_qualified_name_lands_in_that_folder_as_spelled_on_disk",
+     "outcomes": [
+      "library.14",
+      "library.1"
+     ],
+     "gone": [
+      "tests/test_loadable_folders.py::test_a_folder_named_in_another_case_is_the_folder_on_disk",
+      "tests/test_loadable_folders.py::test_a_save_into_a_folder_not_there_never_writes_over_a_flat_file",
+      "tests/test_loadable_folders.py::test_a_load_and_save_round_trip_in_place"
+     ]
+    },
+    {
+     "path": "tests/library/test_names_and_folders.py",
+     "name": "test_names_that_would_escape_the_library_are_refused",
+     "outcomes": [
+      "library.14"
+     ],
+     "gone": [
+      "tests/test_loadable_folders.py::test_a_name_never_reaches_outside_the_loadables_folder",
+      "tests/test_loadable_folders.py::test_a_folder_with_no_name_is_refused"
+     ]
+    },
+    {
+     "path": "tests/library/test_names_and_folders.py",
+     "name": "test_make_folder_makes_folders_and_refuses_bad_names",
+     "outcomes": [
+      "library.14"
+     ],
+     "gone": [
+      "tests/test_library_folders.py::test_make_folder_at_the_top_and_inside_and_its_refusals",
+      "tests/test_library_folders.py::test_a_control_character_in_a_folder_name_is_refused"
+     ]
+    },
+    {
+     "path": "tests/library/test_names_and_folders.py",
+     "name": "test_a_rename_to_a_taken_or_bad_name_changes_nothing",
+     "outcomes": [
+      "library.15"
+     ],
+     "gone": [
+      "tests/test_library.py::test_rename_refuses_a_taken_name"
+     ]
+    },
+    {
+     "path": "tests/library/test_names_and_folders.py",
+     "name": "test_a_rename_makes_the_loaded_name_and_every_install_follow",
+     "outcomes": [
+      "library.15",
+      "library.10"
+     ],
+     "gone": [
+      "tests/test_library.py::test_rename_updates_every_show_and_keeps_each_old_file",
+      "tests/test_library.py::test_renaming_the_loaded_loadable_keeps_its_unsaved_edit",
+      "tests/test_loadable_folders.py::test_rename_keeps_the_folder_and_repoints_the_show",
+      "tests/test_loadable_folders.py::test_a_rename_repoints_a_slot_that_named_it_by_an_old_spelling"
+     ]
+    },
+    {
+     "path": "tests/library/test_names_and_folders.py",
+     "name": "test_a_move_keeps_the_bytes_and_the_bank_and_installs_follow",
+     "outcomes": [
+      "library.15"
+     ],
+     "gone": [
+      "tests/test_library_folders.py::test_a_move_keeps_the_bytes_and_the_bank_and_the_shows_follow",
+      "tests/test_library_folders.py::test_a_move_into_a_nested_folder_and_its_refusals"
+     ]
+    },
+    {
+     "path": "tests/library/test_names_and_folders.py",
+     "name": "test_a_folder_rename_keeps_every_leaf_and_the_slots_follow",
+     "outcomes": [
+      "library.15"
+     ],
+     "gone": [
+      "tests/test_library_folders.py::test_a_folder_rename_keeps_every_leaf_and_the_slots_follow",
+      "tests/test_library_folders.py::test_a_case_change_renames_and_another_folder_by_that_name_is_refused"
+     ]
+    },
+    {
+     "path": "tests/library/test_names_and_folders.py",
+     "name": "test_remove_folder_takes_an_empty_folder_only",
+     "outcomes": [
+      "library.15"
+     ],
+     "gone": [
+      "tests/test_library_folders.py::test_remove_folder_takes_an_empty_folder_only"
+     ]
+    },
+    {
+     "path": "tests/library/test_names_and_folders.py",
+     "name": "test_a_move_made_by_hand_is_followed_at_the_next_poll",
+     "outcomes": [
+      "library.15",
+      "library.20"
+     ],
+     "gone": [
+      "tests/test_loadable_folders.py::test_the_running_app_follows_a_move_made_by_hand",
+      "tests/test_loadable_folders.py::test_the_running_app_follows_a_folder_renamed_by_hand",
+      "tests/test_loadable_folders.py::test_a_copy_made_by_hand_is_no_move",
+      "tests/test_loadable_folders.py::test_a_patch_edited_and_then_moved_is_followed_and_applied_again"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_a_slot_loads_its_patch_and_an_empty_or_dangling_slot_loads_nothing",
+     "outcomes": [
+      "library.16"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_a_slot_names_a_loadable_file",
+      "tests/test_loadable_folders.py::test_a_missing_patch_whose_folder_is_still_there_is_not_guessed",
+      "tests/test_on_off_air.py::test_an_empty_pad_says_how_to_fill_it_and_a_hold_still_saves_on_air"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_every_bank_pad_loads_its_slot_on_both_layers",
+     "outcomes": [
+      "library.16"
+     ],
+     "gone": [
+      "tests/test_desk.py::test_rows_four_and_five_load_slots_nine_to_twenty_four_on_both_layers",
+      "tests/test_desk.py::test_the_bank_pads_are_invariant"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_step_and_cycle_walk_only_filled_slots",
+     "outcomes": [
+      "library.16"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_a_step_or_cycle_on_the_bank_skips_empty_slots",
+      "tests/test_loadable.py::test_cycle_flips_through_the_filled_slots",
+      "tests/test_loadable_folders.py::test_the_bank_holds_a_folder_loadable_and_cycle_and_walk_reach_it"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_the_lit_slot_follows_the_loaded_patch",
+     "outcomes": [
+      "library.16"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_active_follows_the_loaded_loadable_from_one_place",
+      "tests/test_loadable.py::test_a_strip_save_as_moves_the_banks_light",
+      "tests/test_loadable.py::test_the_new_slot_loads_from_the_loadable_row",
+      "tests/test_loadable_folders.py::test_a_pad_naming_its_loadable_by_another_spelling_lights"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_put_and_clear_slot_write_the_install_and_no_patch_file",
+     "outcomes": [
+      "library.16"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_put_and_clear_slot_write_the_show_and_delete_no_file"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_a_slot_name_is_never_guessed_between_files",
+     "outcomes": [
+      "library.16",
+      "library.15"
+     ],
+     "gone": [
+      "tests/test_loadable_folders.py::test_two_files_of_one_spelling_are_never_picked_by_sort_order",
+      "tests/test_loadable_folders.py::test_two_loadables_of_one_name_are_not_guessed_between",
+      "tests/test_loadable_folders.py::test_a_slot_whose_folder_went_while_the_app_was_shut_finds_its_patch"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_save_new_past_the_f_keys_and_on_a_full_bank_still_saves",
+     "outcomes": [
+      "library.17",
+      "library.18"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_save_new_lands_past_the_f_keys_and_a_full_bank_says_so",
+      "tests/test_library.py::test_save_as_lands_on_slot_nine_once_the_f_keys_are_full",
+      "tests/test_loadable.py::test_save_new_on_a_full_bank_saves_to_the_list_and_says_so"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_the_two_handed_save_lands_beside_the_loaded_patch",
+     "outcomes": [
+      "library.17"
+     ],
+     "gone": [
+      "tests/test_loadable_folders.py::test_the_two_handed_save_lands_beside_the_loaded_loadable",
+      "tests/test_desk_trust.py::test_save_into_and_save_empty_on_the_project"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_holding_an_empty_pad_saves_exactly_one_new_patch",
+     "outcomes": [
+      "library.17"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_the_edges_hold_to_save_still_saves"
+     ]
+    },
+    {
+     "path": "tests/library/test_bank.py",
+     "name": "test_a_slot_save_writes_the_live_state_over_its_patch",
+     "outcomes": [
+      "library.18",
+      "library.17"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_shift_f_saves_the_live_state_as_the_slots_loadable",
+      "tests/test_layer_boundary.py::test_shift_f_keys_save_by_the_real_road"
+     ]
+    },
+    {
+     "path": "tests/library/test_installs.py",
+     "name": "test_opening_an_install_lands_its_bank_and_startup_patch",
+     "outcomes": [
+      "library.19"
+     ],
+     "gone": [
+      "tests/test_library.py::test_the_librarys_shows_are_listed_and_load_by_name",
+      "tests/test_loadable.py::test_the_startup_loadable_loads_on_launch",
+      "tests/test_loadable_folders.py::test_an_old_show_with_a_bare_name_still_loads_its_top_level_loadable"
+     ]
+    },
+    {
+     "path": "tests/library/test_installs.py",
+     "name": "test_a_launch_opens_the_install_opened_last",
+     "outcomes": [
+      "library.19"
+     ],
+     "gone": [
+      "tests/test_library.py::test_the_users_copy_of_the_last_show_opens_on_attach"
+     ]
+    },
+    {
+     "path": "tests/library/test_installs.py",
+     "name": "test_home_loads_the_startup_patch_as_a_clean_load",
+     "outcomes": [
+      "library.19"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_home_loads_what_the_show_starts_on",
+      "tests/test_loadable.py::test_home_with_no_starts_on_says_so_and_loads_nothing",
+      "tests/test_desk.py::test_overdub_is_home_on_both_layers_and_is_lit"
+     ]
+    },
+    {
+     "path": "tests/library/test_installs.py",
+     "name": "test_home_is_one_undo_step",
+     "outcomes": [
+      "library.19",
+      "library.22"
+     ],
+     "gone": [
+      "tests/test_loadable.py::test_home_is_one_undo_step"
+     ]
+    },
+    {
+     "path": "tests/library/test_patch_check.py",
+     "name": "test_a_saved_patch_reads_back_the_same_and_trashes_only_on_change",
+     "outcomes": [
+      "library.23",
+      "library.10"
+     ],
+     "gone": [
+      "tests/test_patches.py::test_save_patch_then_read_patch_is_the_same_dict"
+     ]
+    },
+    {
+     "path": "tests/library/test_lift_and_spawn.py",
+     "name": "test_select_and_lift_refuse_what_a_patch_may_not_hold_and_keep_the_rest",
+     "outcomes": [
+      "library.24",
+      "library.23"
+     ],
+     "gone": [
+      "tests/test_patches.py::test_select_is_the_lifts_rule_and_refuses_a_group",
+      "tests/test_patches.py::test_a_lift_that_names_the_meta_refuses_it_and_keeps_the_rest",
+      "tests/test_patches_frame_kinds.py::test_a_hands_layer_is_taken_with_its_hands"
+     ]
+    },
+    {
+     "path": "tests/library/test_lift_and_spawn.py",
+     "name": "test_a_spawn_of_a_kind_the_host_holds_one_of_is_refused_whole",
+     "outcomes": [
+      "library.24",
+      "library.21"
+     ],
+     "gone": [
+      "tests/test_patches_frame_kinds.py::test_a_host_with_a_dream_takes_another_and_its_single_instance_nodes_are_said",
+      "tests/test_patches_frame_kinds.py::test_a_spawn_of_a_shape_into_a_loadable_with_one_refuses_nothing_landed",
+      "tests/test_patches_frame_kinds.py::test_a_new_loadable_holds_a_scene_so_a_whole_frame_is_refused_there",
+      "tests/test_patches_frame_kinds.py::test_the_edit_refuses_a_landing_with_a_taken_node_as_well"
+     ]
+    },
+    {
+     "path": "tests/library/test_lift_and_spawn.py",
+     "name": "test_lift_then_spawn_of_the_example_reads_the_same",
+     "outcomes": [
+      "library.24"
+     ],
+     "gone": [
+      "tests/test_patches.py::test_the_example_round_trips"
+     ]
+    },
+    {
+     "path": "tests/library/test_lift_and_spawn.py",
+     "name": "test_every_corpus_patch_lifts_and_spawns_back_as_itself",
+     "outcomes": [
+      "library.24"
+     ],
+     "gone": [
+      "tests/test_patches.py::test_a_patch_cut_from_every_corpus_loadables_main_run_round_trips",
+      "tests/test_patches_frame_kinds.py::test_a_whole_loadable_spawned_into_an_empty_frame_is_that_loadable"
+     ]
+    },
+    {
+     "path": "tests/library/test_lift_and_spawn.py",
+     "name": "test_a_spawn_through_the_doors_is_one_undo_step",
+     "outcomes": [
+      "library.24",
+      "library.22"
+     ],
+     "gone": [
+      "tests/test_patches_frame_kinds.py::test_dream_fx_composite_saved_spawned_and_undone_through_the_doors"
+     ]
+    },
+    {
+     "path": "tests/library/test_playlist.py",
+     "name": "test_on_the_real_decks_an_advance_loads_off_air_and_the_fader_takes_it_on_air",
+     "outcomes": [
+      "library.26",
+      "library.30"
+     ],
+     "gone": [
+      "tests/test_playlist.py::test_on_the_real_decks_an_advance_loads_off_air_and_the_fader_takes_it_on_air",
+      "tests/test_playlist.py::test_a_dirty_deck_off_air_is_written_over",
+      "tests/test_playlist.py::test_it_ticks_after_the_fader_so_it_sees_the_frames_deck_on_air"
+     ]
+    },
+    {
+     "path": "tests/library/test_playlist.py",
+     "name": "test_a_long_run_keeps_every_undo_stack_bounded",
+     "outcomes": [
+      "library.26",
+      "library.22"
+     ],
+     "gone": [
+      "tests/test_playlist.py::test_a_long_run_keeps_the_undo_stacks_bounded"
+     ]
+    },
+    {
+     "path": "tests/library/test_playlist.py",
+     "name": "test_a_playlist_round_trips_holding_only_names_and_timing",
+     "outcomes": [
+      "library.26",
+      "library.5"
+     ],
+     "gone": [
+      "tests/test_playlist.py::test_the_file_round_trips"
+     ]
+    },
+    {
+     "path": "tests/library/test_playlist.py",
+     "name": "test_playlist_loads_are_never_undone_until_a_person_changes_something",
+     "outcomes": [
+      "library.26",
+      "library.22"
+     ],
+     "gone": [
+      "tests/test_playlist.py::test_the_latch_on_an_install_load_and_fade_refuse_undo_until_a_change",
+      "tests/test_playlist.py::test_a_change_opens_the_stack_and_undo_can_then_reach_a_load_the_playlist_made",
+      "tests/test_playlist.py::test_cmd_z_over_the_section_takes_back_nothing_and_says_so"
+     ]
+    },
+    {
+     "path": "tests/library/test_decks.py",
+     "name": "test_a_decks_load_and_save_land_on_that_deck_only",
+     "outcomes": [
+      "library.30",
+      "library.17"
+     ],
+     "gone": [
+      "tests/test_meta_controller.py::test_a_deck_s_own_verbs_land_on_that_deck_wherever_the_panel_is",
+      "tests/test_meta_controller.py::test_a_save_on_deck_2_captures_deck_2",
+      "tests/test_on_off_air.py::test_the_panels_own_load_on_air_is_the_intentional_one",
+      "tests/test_on_off_air.py::test_the_panels_save_still_saves"
+     ]
+    },
+    {
+     "path": "tests/library/test_decks.py",
+     "name": "test_a_load_off_air_brings_its_own_pose",
+     "outcomes": [
+      "library.30",
+      "library.1"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_a_load_off_air_keeps_the_eye_and_turn_on_air_and_brings_its_own"
+     ]
+    },
+    {
+     "path": "tests/library/test_decks.py",
+     "name": "test_a_pad_load_lands_on_the_deck_off_air",
+     "outcomes": [
+      "library.30",
+      "library.16"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_a_library_verb_from_either_deck_loads_off_air_and_the_room_is_as_it_was",
+      "tests/test_on_off_air.py::test_f_keys_and_home_load_off_air",
+      "tests/test_on_off_air.py::test_next_and_prev_step_from_what_the_deck_off_air_holds",
+      "tests/test_on_off_air.py::test_the_apc_on_air_loads_off_air_by_a_real_press_and_lights_that",
+      "tests/test_on_off_air.py::test_the_landing_follows_the_crossfader",
+      "tests/test_on_off_air.py::test_the_pads_light_says_the_deck_off_air_from_both_decks_and_follows_the_fader"
+     ]
+    },
+    {
+     "path": "tests/library/test_decks.py",
+     "name": "test_a_pad_load_is_refused_between_the_ends_or_with_no_deck_off_air",
+     "outcomes": [
+      "library.30"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_between_the_ends_both_decks_are_on_air_and_a_press_is_refused",
+      "tests/test_on_off_air.py::test_a_load_with_nowhere_to_land_is_refused_never_this_deck"
+     ]
+    },
+    {
+     "path": "tests/library/test_multi_scene_looks.py",
+     "name": "test_graph_shows_every_scenes_pins",
+     "outcomes": [
+      "library.1"
+     ],
+     "gone": [
+      "tests/test_scenes_numbered.py::test_graph_draws_every_scenes_pins_and_their_cables"
+     ]
+    }
+   ],
+   "outcomes_lost": [
+    "library.16",
+    "library.8"
+   ],
+   "gaps": []
+  },
+  {
+   "area": "media",
+   "batches": [
+    "media-1",
+    "media-2",
+    "media-3",
+    "media-4",
+    "media-5"
+   ],
+   "tests": 231,
+   "files": 23,
+   "dropped": [],
+   "outcomes_lost": [],
+   "gaps": [
+    "media.43"
+   ]
+  },
+  {
+   "area": "modulators",
+   "batches": [
+    "modulators-1",
+    "modulators-2"
+   ],
+   "tests": 76,
+   "files": 11,
+   "dropped": [
+    {
+     "path": "tests/modulators/test_bank_membership.py",
+     "name": "test_removing_the_top_voice_does_not_free_its_id",
+     "outcomes": [
+      "modulators.6",
+      "modulators.8"
+     ],
+     "gone": [
+      "tests/test_plan31_review.py::test_removing_the_top_voice_then_adding_does_not_reuse_its_id"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_bank_membership.py",
+     "name": "test_a_bank_refuses_a_seventeenth_voice_or_an_id_past_64",
+     "outcomes": [
+      "modulators.7"
+     ],
+     "gone": [
+      "tests/test_plan31_review.py::test_the_refusal_names_the_count_or_the_ids"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_bank_membership.py",
+     "name": "test_the_lane_envelopes_can_never_be_removed",
+     "outcomes": [
+      "modulators.7",
+      "modulators.8"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_the_lane_envelopes_cannot_be_removed"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_bank_stepping.py",
+     "name": "test_a_voice_owning_the_other_banks_knob_lands_the_same_frame",
+     "outcomes": [
+      "modulators.10"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_an_envelope_owning_an_lfos_depth_lands_the_same_frame",
+      "tests/test_plan31_wiring.py::test_an_lfo_owning_an_envelopes_amount_lands_the_same_frame"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_bank_stepping.py",
+     "name": "test_a_seq_lane_routed_onto_an_envelopes_fire_starts_it_this_frame",
+     "outcomes": [
+      "modulators.10",
+      "modulators.21"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_a_route_onto_an_envelopes_fire_starts_it_this_frame"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_envelope_notes.py",
+     "name": "test_a_note_keeps_the_mode_it_was_fired_with",
+     "outcomes": [
+      "modulators.14"
+     ],
+     "gone": [
+      "tests/test_plan31_review.py::test_a_gate_notes_auto_release_lands_after_a_switch_to_one_shot",
+      "tests/test_plan31_review.py::test_a_one_shot_switched_to_gate_mid_decay_still_closes_at_decays_end",
+      "tests/test_plan31_review.py::test_the_mode_knob_affects_the_next_fire"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_envelope_notes.py",
+     "name": "test_stopping_the_sequencer_releases_only_the_notes_the_pattern_opened",
+     "outcomes": [
+      "modulators.14",
+      "modulators.20"
+     ],
+     "gone": [
+      "tests/test_plan31_review.py::test_stop_leaves_a_held_gate_sounding_and_its_release_still_works",
+      "tests/test_plan31_review.py::test_stop_leaves_a_fired_note_alone",
+      "tests/test_plan31_review.py::test_stop_still_releases_a_note_the_pattern_opened"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_sequencer_grid.py",
+     "name": "test_a_step_fires_its_envelope_at_the_steps_own_time_through_the_router",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_a_step_fires_its_envelope_at_the_steps_exact_time_and_it_comes_back"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_sequencer_grid.py",
+     "name": "test_a_step_gates_its_note_for_seq_gate_of_a_step_at_the_current_bpm",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_a_step_releases_a_gate_mode_envelope_after_half_a_step",
+      "tests/test_plan31_wiring.py::test_the_gate_follows_the_bpm_and_the_gate_param"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_sequencer_transport.py",
+     "name": "test_seq_restart_while_stopped_fires_the_downbeat_at_the_run_frame",
+     "outcomes": [
+      "modulators.19"
+     ],
+     "gone": [
+      "tests/test_plan31_review.py::test_restart_while_stopped_then_run_fires_the_downbeat_at_the_run_frame"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_sequencer_transport.py",
+     "name": "test_a_seq_lane_fires_a_trigger_param_once_per_step",
+     "outcomes": [
+      "modulators.21"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_seq_lane_fires_a_trigger_param_on_each_step",
+      "tests/test_plan31_wiring.py::test_seq_lane_2_is_seq_1"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_knobs_as_params.py",
+     "name": "test_a_lane_on_an_envelope_the_bank_lacks_fires_nothing",
+     "outcomes": [
+      "modulators.22"
+     ],
+     "gone": [
+      "tests/test_plan31_review.py::test_a_lane_on_a_missing_id_fires_nothing"
+     ]
+    },
+    {
+     "path": "tests/modulators/test_knobs_as_params.py",
+     "name": "test_a_patch_carries_the_pattern_and_the_envelopes_but_not_the_transport",
+     "outcomes": [
+      "modulators.22",
+      "modulators.8"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_a_loadable_carries_the_pattern_and_the_envelopes"
+     ]
+    }
+   ],
+   "outcomes_lost": [],
+   "gaps": []
+  },
+  {
+   "area": "panel",
+   "batches": [
+    "panel-1",
+    "panel-2",
+    "panel-3",
+    "panel-4"
+   ],
+   "tests": 218,
+   "files": 39,
+   "dropped": [
+    {
+     "path": "tests/panel/test_replace_keep_modal.py",
+     "name": "test_the_spawn_conflict_sheet_is_drawn_first_and_asks_per_row",
+     "outcomes": [
+      "panel.5",
+      "panel.14"
+     ],
+     "gone": [
+      "tests/test_ui_routing.py::test_the_conflict_sheet_asks_per_row_preselected_to_the_patch",
+      "tests/test_ui_routing.py::test_the_sheet_is_drawn_ahead_of_a_replace_question_up_with_it"
+     ]
+    },
+    {
+     "path": "tests/panel/test_picture_graph_edits.py",
+     "name": "test_cutting_a_bus_cable_is_one_undo_step_saved_and_rejoinable",
+     "outcomes": [
+      "panel.9",
+      "panel.10"
+     ],
+     "gone": [
+      "tests/test_plan36_bus.py::test_an_undo_puts_a_cut_bus_cable_back",
+      "tests/test_plan36_bus.py::test_cutting_a_bus_cable_persists_in_the_loadable_and_empties_the_port"
+     ]
+    },
+    {
+     "path": "tests/panel/test_picture_graph_edits.py",
+     "name": "test_entries_added_on_graph_round_trip_through_a_save",
+     "outcomes": [
+      "panel.9"
+     ],
+     "gone": [
+      "tests/test_plan39_graph.py::test_each_entry_round_trips_through_a_seven_save_with_its_values"
+     ]
+    },
+    {
+     "path": "tests/panel/test_wires_and_deletes.py",
+     "name": "test_a_wire_into_a_port_replaces_only_that_ports_wire",
+     "outcomes": [
+      "panel.9",
+      "panel.10"
+     ],
+     "gone": [
+      "tests/test_plan36_bus.py::test_a_drag_from_the_bus_takes_the_port_and_only_into_the_same_port"
+     ]
+    },
+    {
+     "path": "tests/panel/test_wires_and_deletes.py",
+     "name": "test_deleting_a_window_cuts_its_bus_cables_and_shows_its_ground",
+     "outcomes": [
+      "panel.10"
+     ],
+     "gone": [
+      "tests/test_plan36_bus.py::test_deleting_a_window_cuts_only_the_bus_cables_drawn",
+      "tests/test_plan36_bus.py::test_deleting_a_window_takes_its_bus_cables_too"
+     ]
+    },
+    {
+     "path": "tests/panel/test_wires_and_deletes.py",
+     "name": "test_a_cloud_is_added_named_wired_unwired_and_deleted",
+     "outcomes": [
+      "panel.10",
+      "panel.13"
+     ],
+     "gone": [
+      "tests/test_plan36_edges.py::test_a_cloud_is_added_named_wired_unwired_and_deleted_on_graph"
+     ]
+    },
+    {
+     "path": "tests/panel/test_add_and_drop_nodes.py",
+     "name": "test_the_picker_numbers_each_new_node_past_the_highest",
+     "outcomes": [
+      "panel.13"
+     ],
+     "gone": [
+      "tests/test_plan39_graph.py::test_a_new_one_is_past_the_highest_instance_declared",
+      "tests/test_plan39_graph.py::test_each_adds_unwired_one_undo_step_and_a_second_is_the_next",
+      "tests/test_plan39_graph.py::test_a_second_cut_out_is_refused_nothing"
+     ]
+    },
+    {
+     "path": "tests/panel/test_add_and_drop_nodes.py",
+     "name": "test_a_starter_lands_its_group_wired_and_visible",
+     "outcomes": [
+      "panel.13"
+     ],
+     "gone": [
+      "tests/test_plan39_graph.py::test_the_cut_out_on_a_blank_loadable_lays_the_scene_too",
+      "tests/test_plan39_graph.py::test_the_cut_out_on_the_scene_chain"
+     ]
+    },
+    {
+     "path": "tests/panel/test_layout_and_keys.py",
+     "name": "test_a_cable_that_runs_back_is_drawn_as_a_sling",
+     "outcomes": [
+      "panel.17"
+     ],
+     "gone": [
+      "tests/test_plan39_graph.py::test_a_promoted_mask_into_a_switch_left_of_it_runs_back_by_design"
+     ]
+    },
+    {
+     "path": "tests/panel/test_on_screen_desk.py",
+     "name": "test_a_controls_label_says_what_it_does",
+     "outcomes": [
+      "panel.31"
+     ],
+     "gone": [
+      "tests/test_ui_desk.py::test_a_controls_text",
+      "tests/test_ui_desk.py::test_a_filled_pad_is_amber_and_an_empty_one_has_no_label"
+     ]
+    },
+    {
+     "path": "tests/panel/test_on_screen_desk.py",
+     "name": "test_the_big_desk_labels_lit_controls_and_the_small_draws_glyphs",
+     "outcomes": [
+      "panel.30",
+      "panel.31"
+     ],
+     "gone": [
+      "tests/test_ui_desk.py::test_the_big_desk_labels_every_lit_control_and_never_scrolls",
+      "tests/test_ui_desk.py::test_the_small_desk_draws_glyphs_only"
+     ]
+    }
+   ],
+   "outcomes_lost": [],
+   "gaps": []
+  },
+  {
+   "area": "registry",
+   "batches": [
+    "registry-1",
+    "registry-2"
+   ],
+   "tests": 63,
+   "files": 11,
+   "dropped": [
+    {
+     "path": "tests/registry/test_kinds_and_steps.py",
+     "name": "test_a_has_enum_steps_and_cycles_only_onto_filled_choices",
+     "outcomes": [
+      "registry.11"
+     ],
+     "gone": [
+      "tests/test_params.py::test_the_bank_adds_no_params"
+     ]
+    },
+    {
+     "path": "tests/registry/test_flags_and_layers.py",
+     "name": "test_the_per_deck_groups_are_meta",
+     "outcomes": [
+      "registry.13",
+      "registry.14"
+     ],
+     "gone": [
+      "tests/test_layer_boundary.py::test_the_sweep_names_what_was_in_neither",
+      "tests/test_layer_boundary.py::test_none_is_saved_and_no_stack_watches_one"
+     ]
+    },
+    {
+     "path": "tests/registry/test_node_params.py",
+     "name": "test_every_modulatable_node_param_is_a_port_of_its_node",
+     "outcomes": [
+      "registry.21"
+     ],
+     "gone": [
+      "tests/test_plan39_graph.py::test_each_node_s_params_are_its_ports"
+     ]
+    },
+    {
+     "path": "tests/registry/test_surface.py",
+     "name": "test_a_layout_change_is_one_undo_step_and_a_patch_without_it_loads_grid",
+     "outcomes": [
+      "registry.23",
+      "registry.25"
+     ],
+     "gone": [
+      "tests/test_params.py::test_inst_layout_is_declared"
+     ]
+    },
+    {
+     "path": "tests/registry/test_surface.py",
+     "name": "test_the_bank_params_and_the_list_triggers_walk_what_they_should",
+     "outcomes": [
+      "registry.23",
+      "registry.11"
+     ],
+     "gone": [
+      "tests/test_params.py::test_loadable_bank_params",
+      "tests/test_params.py::test_the_list_triggers_walk_the_drop_downs_list_not_the_bank",
+      "tests/test_params.py::test_the_list_walk_from_nothing_loaded_and_a_bad_file"
+     ]
+    }
+   ],
+   "outcomes_lost": [
+    "registry.11"
+   ],
+   "gaps": []
+  },
+  {
+   "area": "render",
+   "batches": [
+    "render-1",
+    "render-2",
+    "render-3",
+    "render-4",
+    "render-5",
+    "render-6",
+    "render-7",
+    "render-8",
+    "render-9"
+   ],
+   "tests": 489,
+   "files": 27,
+   "dropped": [
+    {
+     "path": "tests/render/test_shapes.py",
+     "name": "test_a_shortlisted_polytope_has_the_counts_plan_22_measured",
+     "outcomes": [
+      "render.5"
+     ],
+     "gone": [
+      "tests/test_catalog.py::test_a_shortlisted_polytope_has_the_counts_plan_22_measured"
+     ]
+    },
+    {
+     "path": "tests/render/test_masks.py",
+     "name": "test_a_channel_nothing_keys_is_the_pass_from_before_byte_for_byte",
+     "outcomes": [
+      "render.1"
+     ],
+     "gone": [
+      "tests/test_black_is_clear.py::test_a_channel_nothing_keys_is_the_pass_from_before_byte_for_byte"
+     ]
+    }
+   ],
+   "outcomes_lost": [],
+   "gaps": [
+    "render.21"
+   ]
+  },
+  {
+   "area": "routing",
+   "batches": [
+    "routing-1",
+    "routing-2",
+    "routing-3"
+   ],
+   "tests": 163,
+   "files": 23,
+   "dropped": [
+    {
+     "path": "tests/routing/test_push_position_turn.py",
+     "name": "test_idle_envelope_and_sequencer_lanes_move_nothing",
+     "outcomes": [
+      "routing.1",
+      "routing.4"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_unrouted_envelopes_rest_and_the_sequencer_is_stopped",
+      "tests/test_plan31_wiring.py::test_nan_never_reaches_a_param_from_an_idle_bank"
+     ]
+    },
+    {
+     "path": "tests/routing/test_push_position_turn.py",
+     "name": "test_base_writes_under_a_push_move_the_base_and_never_fold_in_the_offset",
+     "outcomes": [
+      "routing.1"
+     ],
+     "gone": [
+      "tests/test_routing.py::test_audit_1_a_relative_writer_on_the_base_holds_under_modulation"
+     ]
+    },
+    {
+     "path": "tests/routing/test_macros.py",
+     "name": "test_a_scale_on_a_macro_becomes_a_depth_subscriber_with_the_same_depth",
+     "outcomes": [
+      "routing.5"
+     ],
+     "gone": [
+      "tests/test_macros.py::test_scale_on_a_macro_migrates_to_a_depth_subscriber"
+     ]
+    },
+    {
+     "path": "tests/routing/test_modifiers.py",
+     "name": "test_a_load_replaces_every_modifier_and_a_patch_without_them_clears_them",
+     "outcomes": [
+      "routing.13"
+     ],
+     "gone": [
+      "tests/test_modifiers.py::test_an_older_loadable_without_the_key_loads_as_before"
+     ]
+    },
+    {
+     "path": "tests/routing/test_one_performer.py",
+     "name": "test_a_knob_moves_the_base_a_hand_position_row_returns_to",
+     "outcomes": [
+      "routing.14",
+      "routing.2"
+     ],
+     "gone": [
+      "tests/test_routing.py::test_audit_3_a_knob_moves_the_return_value_under_a_hand"
+     ]
+    },
+    {
+     "path": "tests/routing/test_meta_boundary.py",
+     "name": "test_meta_refusal_fires_exactly_on_the_meta_params",
+     "outcomes": [
+      "routing.16"
+     ],
+     "gone": [
+      "tests/test_layer_boundary.py::test_the_refusal_is_the_layer_over_every_param"
+     ]
+    },
+    {
+     "path": "tests/routing/test_midi_desk.py",
+     "name": "test_a_desk_fallen_back_to_generic_mode_is_put_back",
+     "outcomes": [
+      "routing.24"
+     ],
+     "gone": [
+      "tests/test_desk_findings.py::test_a_desk_fallen_back_to_generic_mode_is_put_back",
+      "tests/test_desk_findings.py::test_a_device_knob_on_a_track_channel_tells_too",
+      "tests/test_desk_findings.py::test_the_re_entry_is_rate_limited"
+     ]
+    },
+    {
+     "path": "tests/routing/test_midi_desk.py",
+     "name": "test_a_toggle_row_on_an_enum_steps_it_and_its_light_echoes_the_press",
+     "outcomes": [
+      "routing.22",
+      "routing.27"
+     ],
+     "gone": [
+      "tests/test_desk_findings.py::test_the_solo_row_steps_the_transfer_and_its_led_echoes_the_press"
+     ]
+    }
+   ],
+   "outcomes_lost": [],
+   "gaps": []
+  },
+  {
+   "area": "undo",
+   "batches": [
+    "undo-1",
+    "undo-2"
+   ],
+   "tests": 84,
+   "files": 14,
+   "dropped": [
+    {
+     "path": "tests/undo/test_gestures.py",
+     "name": "test_the_stack_keeps_the_newest_hundred_steps",
+     "outcomes": [
+      "undo.10"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_the_stack_is_bounded"
+     ]
+    },
+    {
+     "path": "tests/undo/test_what_is_watched.py",
+     "name": "test_a_performers_round_off_lights_no_dirty_dot",
+     "outcomes": [
+      "undo.3",
+      "undo.25"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_a_performers_round_off_lights_no_dot"
+     ]
+    },
+    {
+     "path": "tests/undo/test_what_is_watched.py",
+     "name": "test_an_idle_app_makes_no_step",
+     "outcomes": [
+      "undo.3"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_an_idle_app_makes_no_step"
+     ]
+    },
+    {
+     "path": "tests/undo/test_what_is_watched.py",
+     "name": "test_the_output_switches_are_left_alone_by_undo_loads_and_shows",
+     "outcomes": [
+      "undo.11"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_the_output_switches_are_left_alone_by_undo_loadables_and_shows"
+     ]
+    },
+    {
+     "path": "tests/undo/test_what_is_watched.py",
+     "name": "test_a_fractal_setting_is_undone_and_a_load_puts_it_back",
+     "outcomes": [
+      "undo.11",
+      "undo.6"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_a_fractal_setting_is_undone_and_a_load_puts_it_back"
+     ]
+    },
+    {
+     "path": "tests/undo/test_restore.py",
+     "name": "test_undo_writes_no_file_and_the_dirty_dot_is_honest",
+     "outcomes": [
+      "undo.4",
+      "undo.6"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_undo_writes_no_file_and_the_dirty_dot_is_honest"
+     ]
+    },
+    {
+     "path": "tests/undo/test_restore.py",
+     "name": "test_a_sequencer_step_toggle_and_an_envelope_add_are_undone_and_transport_is_not",
+     "outcomes": [
+      "undo.13",
+      "undo.11",
+      "undo.1"
+     ],
+     "gone": [
+      "tests/test_plan31_wiring.py::test_undo_of_a_step_toggle"
+     ]
+    },
+    {
+     "path": "tests/undo/test_actions_and_loads.py",
+     "name": "test_a_load_is_one_step_by_every_road",
+     "outcomes": [
+      "undo.6"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_a_loadable_load_is_one_step_by_every_road"
+     ]
+    },
+    {
+     "path": "tests/undo/test_actions_and_loads.py",
+     "name": "test_undoing_a_load_puts_back_the_values_routes_desk_macros_and_name",
+     "outcomes": [
+      "undo.6",
+      "undo.4"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_undo_of_a_load_puts_back_the_values_the_routes_the_desk_the_macros_and_the_name"
+     ]
+    },
+    {
+     "path": "tests/undo/test_actions_and_loads.py",
+     "name": "test_a_show_load_and_its_startup_patch_are_one_step_each",
+     "outcomes": [
+      "undo.6",
+      "undo.7"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_a_show_load_and_its_startup_loadable_are_one_step_each"
+     ]
+    },
+    {
+     "path": "tests/undo/test_actions_and_loads.py",
+     "name": "test_a_load_right_after_another_action_is_its_own_step",
+     "outcomes": [
+      "undo.7"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_a_load_right_after_another_action_is_its_own_step"
+     ]
+    },
+    {
+     "path": "tests/undo/test_redo.py",
+     "name": "test_an_action_that_changes_nothing_costs_no_step_and_keeps_the_redo",
+     "outcomes": [
+      "undo.8"
+     ],
+     "gone": [
+      "tests/test_undo.py::test_an_action_that_changes_nothing_leaves_no_step",
+      "tests/test_undo.py::test_an_action_that_changes_nothing_keeps_the_redo"
+     ]
+    },
+    {
+     "path": "tests/undo/test_stacks.py",
+     "name": "test_an_edit_off_air_comes_back_on_its_deck_and_on_air_never_moves",
+     "outcomes": [
+      "undo.17",
+      "undo.18"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_edits_off_air_come_back_one_step_at_a_time_and_on_air_never_moves"
+     ]
+    },
+    {
+     "path": "tests/undo/test_stacks.py",
+     "name": "test_a_bus_cut_off_air_is_undone_on_its_deck",
+     "outcomes": [
+      "undo.6",
+      "undo.17"
+     ],
+     "gone": [
+      "tests/test_on_off_air.py::test_a_bus_cut_off_air_is_on_that_deck_and_its_undo_puts_it_back"
+     ]
+    },
+    {
+     "path": "tests/undo/test_latch.py",
+     "name": "test_a_show_load_opens_the_deck_where_you_are_and_leaves_meta_shut",
+     "outcomes": [
+      "undo.19",
+      "undo.6"
+     ],
+     "gone": [
+      "tests/test_undo_latch.py::test_a_show_load_is_a_push_where_you_are_and_no_door_past_the_rule"
+     ]
+    },
+    {
+     "path": "tests/undo/test_on_air.py",
+     "name": "test_a_load_landing_on_the_other_deck_latches_the_room",
+     "outcomes": [
+      "undo.20"
+     ],
+     "gone": [
+      "tests/test_undo_latch.py::test_a_mis_pressed_pad_then_cmd_z_takes_nothing_from_the_room",
+      "tests/test_undo_latch.py::test_copy_on_air_then_cmd_z_takes_nothing_from_the_room"
+     ]
+    },
+    {
+     "path": "tests/undo/test_on_air.py",
+     "name": "test_a_pad_load_then_the_panel_arriving_is_still_latched",
+     "outcomes": [
+      "undo.19",
+      "undo.20"
+     ],
+     "gone": [
+      "tests/test_undo_latch.py::test_a_pad_then_the_panel_on_that_deck_is_still_latched"
+     ]
+    },
+    {
+     "path": "tests/undo/test_on_air.py",
+     "name": "test_a_real_load_open_at_the_press_shuts_the_room",
+     "outcomes": [
+      "undo.20"
+     ],
+     "gone": [
+      "tests/test_undo_latch.py::test_a_real_load_with_cmd_z_inside_the_settle_takes_nothing_from_the_room"
+     ]
+    },
+    {
+     "path": "tests/undo/test_on_air.py",
+     "name": "test_a_pad_of_the_look_already_there_shuts_nothing",
+     "outcomes": [
+      "undo.20"
+     ],
+     "gone": [
+      "tests/test_undo_latch.py::test_a_pad_of_the_look_already_there_shuts_nothing"
+     ]
+    },
+    {
+     "path": "tests/undo/test_on_air.py",
+     "name": "test_a_pad_leaves_a_meta_stack_in_focus_alone",
+     "outcomes": [
+      "undo.20"
+     ],
+     "gone": [
+      "tests/test_undo_latch.py::test_a_pad_leaves_a_meta_stack_in_focus_alone"
+     ]
+    },
+    {
+     "path": "tests/undo/test_on_air.py",
+     "name": "test_the_status_promises_cmd_z_only_where_the_press_takes_the_load_back",
+     "outcomes": [
+      "undo.21",
+      "undo.19"
+     ],
+     "gone": [
+      "tests/test_undo_latch.py::test_a_pad_with_the_panel_on_that_deck_is_a_push_where_you_are",
+      "tests/test_undo_latch.py::test_the_words_promise_cmd_z_only_where_a_load_is_a_push",
+      "tests/test_undo_latch.py::test_a_pad_with_focus_on_meta_names_no_cmd_z"
+     ]
+    }
+   ],
+   "outcomes_lost": [
+    "undo.10"
+   ],
+   "gaps": []
+  },
+  {
+   "area": "world",
+   "batches": [
+    "world-1"
+   ],
+   "tests": 59,
+   "files": 11,
+   "dropped": [],
+   "outcomes_lost": [],
+   "gaps": []
+  }
+ ],
+ "helpers": [
+  [
+   {
+    "module": "test_analyzer",
+    "names": [
+     "fixture_wavs",
+     "frames"
+    ],
+    "importers": [
+     "test_routing.py"
+    ]
+   },
+   {
+    "module": "test_media_channels",
+    "names": [
+     "FakeOpener",
+     "FakeSource",
+     "Here"
+    ],
+    "importers": [
+     "test_app_boundary.py",
+     "test_media_loadable.py",
+     "test_media_mixer.py"
+    ]
+   },
+   {
+    "module": "test_app_boundary",
+    "names": [
+     "ORDER",
+     "Stub",
+     "_Ctx",
+     "_PlaceGlfw",
+     "_Pres",
+     "_Renderer",
+     "_SwapGlfw",
+     "_TwinGlfw",
+     "_boom",
+     "_host",
+     "_rig_root",
+     "_rig_slots",
+     "fake"
+    ],
+    "importers": [
+     "test_app_bands.py",
+     "test_deck.py",
+     "test_deck_fade.py",
+     "test_displays.py",
+     "test_media_publish.py",
+     "test_meta_controller.py",
+     "test_on_off_air.py",
+     "test_undo_stacks.py",
+     "test_watchdog.py"
+    ]
+   },
+   {
+    "module": "test_audio",
+    "names": [
+     "FakeStream",
+     "fake_sd"
+    ],
+    "importers": [
+     "test_audio_mix.py",
+     "test_video_sound_path.py"
+    ]
+   },
+   {
+    "module": "test_media_audio",
+    "names": [
+     "_peak_hz",
+     "_until",
+     "_write_clip"
+    ],
+    "importers": [
+     "test_media_mixer.py",
+     "test_media_varispeed.py"
+    ]
+   },
+   {
+    "module": "test_media_mixer",
+    "names": [
+     "DT",
+     "Factory",
+     "Here",
+     "VideoOpener",
+     "opened",
+     "rig",
+     "track"
+    ],
+    "importers": [
+     "test_audio_mix.py",
+     "test_deck_crossfade.py",
+     "test_media_varispeed.py",
+     "test_video_sound_path.py"
+    ]
+   },
+   {
+    "module": "test_audio_mix",
+    "names": [
+     "HZ",
+     "Sine"
+    ],
+    "importers": [
+     "test_video_sound_path.py"
+    ]
+   },
+   {
+    "module": "test_loadable",
+    "names": [
+     "OLD_UNWIRED",
+     "boot",
+     "boot_registry",
+     "put"
+    ],
+    "importers": [
+     "test_black_is_clear.py",
+     "test_camera.py",
+     "test_desk_templates.py",
+     "test_graph_cut.py",
+     "test_graph_edit.py",
+     "test_graph_json.py",
+     "test_graph_masks.py",
+     "test_graph_placement.py",
+     "test_graph_segment.py",
+     "test_graph_wires.py",
+     "test_knob_fields.py",
+     "test_learn.py",
+     "test_macros.py",
+     "test_media_loadable.py",
+     "test_meta_line.py",
+     "test_meta_rule.py",
+     "test_modifiers.py",
+     "test_one_camera.py",
+     "test_one_mirror.py",
+     "test_palette.py",
+     "test_schema_ladder.py",
+     "test_stroke_space.py",
+     "test_ui_output.py",
+     "test_ui_routing.py",
+     "test_world.py"
+    ]
+   }
+  ],
+  [
+   {
+    "module": "test_params",
+    "names": [
+     "make"
+    ],
+    "importers": [
+     "test_ghost.py",
+     "test_modulation.py",
+     "test_patterns.py",
+     "test_step_continuity.py"
+    ]
+   },
+   {
+    "module": "test_ghost",
+    "names": [
+     "H",
+     "W",
+     "both",
+     "hand_mask",
+     "tracker"
+    ],
+    "importers": [
+     "test_graph_handmask.py",
+     "test_hands_node.py",
+     "test_outputs.py",
+     "test_render.py"
+    ]
+   },
+   {
+    "module": "test_outputs",
+    "names": [
+     "H",
+     "W",
+     "_presented",
+     "_stack_begin",
+     "_stack_names",
+     "_stack_run",
+     "fbo",
+     "history",
+     "keep_run",
+     "px",
+     "rig",
+     "run",
+     "same_bytes",
+     "scene_view",
+     "views",
+     "wired",
+     "with_echoes",
+     "wviews"
+    ],
+    "importers": [
+     "test_cloud_migration.py",
+     "test_cloud_node.py",
+     "test_golden_frames.py",
+     "test_graph.py",
+     "test_graph_effects.py",
+     "test_graph_free.py",
+     "test_graph_json.py",
+     "test_graph_placement.py",
+     "test_graph_wires.py",
+     "test_hands_node.py",
+     "test_media_faces_aux.py",
+     "test_media_publish.py",
+     "test_one_camera.py",
+     "test_one_mirror.py",
+     "test_render.py"
+    ]
+   },
+   {
+    "module": "test_graph_json",
+    "names": [
+     "Stub",
+     "_bare",
+     "_old"
+    ],
+    "importers": [
+     "test_graph_edit.py",
+     "test_graph_placement.py",
+     "test_graph_wires.py",
+     "test_node_mode_graph.py"
+    ]
+   },
+   {
+    "module": "test_undo",
+    "names": [
+     "DT",
+     "SETTLE",
+     "boot",
+     "cc",
+     "frames",
+     "labels",
+     "settle"
+    ],
+    "importers": [
+     "test_base_chase.py",
+     "test_deck.py",
+     "test_deck_crossfade.py",
+     "test_deck_fade.py",
+     "test_deck_words.py",
+     "test_desk.py",
+     "test_dial.py",
+     "test_fx.py",
+     "test_graph_edit.py",
+     "test_graph_wires.py",
+     "test_graphview.py",
+     "test_grip.py",
+     "test_hands_orbit.py",
+     "test_learn.py",
+     "test_media_loadable.py",
+     "test_meta_controller.py",
+     "test_meta_line.py",
+     "test_midi.py",
+     "test_node_desk.py",
+     "test_node_mode_pad.py",
+     "test_on_off_air.py",
+     "test_one_mirror.py",
+     "test_outputs_bus.py",
+     "test_pair_consent.py",
+     "test_players.py",
+     "test_ui_media.py",
+     "test_ui_output.py",
+     "test_undo_stacks.py",
+     "test_video_sound_path.py"
+    ]
+   },
+   {
+    "module": "test_graph_wires",
+    "names": [
+     "_edit_rig",
+     "_fixture"
+    ],
+    "importers": [
+     "test_black_is_clear.py",
+     "test_knob_fields.py",
+     "test_one_mirror.py",
+     "test_patches.py"
+    ]
+   },
+   {
+    "module": "test_media_loadable",
+    "names": [
+     "save_text"
+    ],
+    "importers": [
+     "test_black_is_clear.py"
+    ]
+   },
+   {
+    "module": "test_media_live",
+    "names": [
+     "_gl_context"
+    ],
+    "importers": [
+     "test_media_publish.py",
+     "test_media_render.py"
+    ]
+   }
+  ],
+  [
+   {
+    "module": "test_media_render",
+    "names": [
+     "Still",
+     "Switches",
+     "View",
+     "_draw",
+     "_fbo",
+     "_media",
+     "_renderer",
+     "_rgba",
+     "_shape"
+    ],
+    "importers": [
+     "test_backdrops_numbered.py",
+     "test_black_is_clear.py"
+    ]
+   },
+   {
+    "module": "test_ui_shell",
+    "names": [
+     "CONTROL_SIZE",
+     "FakeLeap",
+     "NARROW_CONTROL",
+     "_click",
+     "_control",
+     "_drawn",
+     "_learn_over",
+     "_mouse",
+     "_output_page",
+     "build_rig",
+     "frame",
+     "graph_menus",
+     "head_menu",
+     "page_frame",
+     "rig"
+    ],
+    "importers": [
+     "test_analyzer_words.py",
+     "test_black_is_clear.py",
+     "test_control_widgets.py",
+     "test_deck_words.py",
+     "test_desk_coverage.py",
+     "test_device_wants.py",
+     "test_dial.py",
+     "test_displays.py",
+     "test_effect_picker.py",
+     "test_fx.py",
+     "test_gpu_cost.py",
+     "test_graph_areas.py",
+     "test_graph_edit.py",
+     "test_graph_far.py",
+     "test_graph_fit.py",
+     "test_graph_groups.py",
+     "test_graph_head.py",
+     "test_graph_hover.py",
+     "test_graph_legible.py",
+     "test_graph_patch_only.py",
+     "test_graph_starters.py",
+     "test_graphview.py",
+     "test_graphview_devices.py",
+     "test_hands_dance.py",
+     "test_hands_grab.py",
+     "test_hands_orbit.py",
+     "test_hands_room.py",
+     "test_hotplug.py",
+     "test_layer_boundary.py",
+     "test_mask_thumbnails.py",
+     "test_media_panel.py",
+     "test_meta_rule.py",
+     "test_modifiers.py",
+     "test_node_mode_graph.py",
+     "test_node_mode_pad.py",
+     "test_on_off_air.py",
+     "test_pair_consent.py",
+     "test_patches_frame_kinds.py",
+     "test_person_words.py",
+     "test_person_words_saved.py",
+     "test_playlist.py",
+     "test_save_live.py",
+     "test_shape_wire.py",
+     "test_thumb_card.py",
+     "test_thumbnails.py",
+     "test_ui_bands.py",
+     "test_ui_browse.py",
+     "test_ui_camera.py",
+     "test_ui_desk.py",
+     "test_ui_driver.py",
+     "test_ui_feel.py",
+     "test_ui_fine.py",
+     "test_ui_kept.py",
+     "test_ui_kinect.py",
+     "test_ui_loadable.py",
+     "test_ui_media.py",
+     "test_ui_output.py",
+     "test_ui_pad.py",
+     "test_ui_pane.py",
+     "test_ui_players.py",
+     "test_ui_routing.py",
+     "test_ui_seq.py",
+     "test_undo_hand.py",
+     "test_undo_stacks.py",
+     "test_unwired_thumbs.py",
+     "test_video_sound_path.py",
+     "test_wire_take_over.py"
+    ]
+   },
+   {
+    "module": "test_ui_pane",
+    "names": [
+     "_click_view",
+     "_focus_rig",
+     "_only",
+     "_spills",
+     "_st",
+     "_tall_driver"
+    ],
+    "importers": [
+     "test_black_is_clear.py",
+     "test_playlist.py",
+     "test_save_live.py",
+     "test_undo_stacks.py",
+     "test_video_sound_path.py"
+    ]
+   },
+   {
+    "module": "test_black_is_clear",
+    "names": [
+     "Still",
+     "_built",
+     "_media",
+     "_passes",
+     "_renderer",
+     "_section"
+    ],
+    "importers": [
+     "test_backdrops_numbered.py",
+     "test_curve_and_ramp.py"
+    ]
+   },
+   {
+    "module": "test_camera",
+    "names": [
+     "_draw",
+     "_rows",
+     "_view"
+    ],
+    "importers": [
+     "test_stroke_space.py"
+    ]
+   },
+   {
+    "module": "test_cloud_node",
+    "names": [
+     "registry"
+    ],
+    "importers": [
+     "test_cloud_migration.py"
+    ]
+   },
+   {
+    "module": "test_deck",
+    "names": [
+     "_feed"
+    ],
+    "importers": [
+     "test_deck_crossfade.py"
+    ]
+   },
+   {
+    "module": "test_midi",
+    "names": [
+     "FakeIn",
+     "FakeOut",
+     "K_MIX",
+     "TICK",
+     "cc",
+     "leds",
+     "note",
+     "push",
+     "rig",
+     "shift",
+     "slew_rig"
+    ],
+    "importers": [
+     "test_deck_crossfade.py",
+     "test_desk.py",
+     "test_desk_faders.py",
+     "test_desk_findings.py",
+     "test_desk_trust.py",
+     "test_device_inputs.py",
+     "test_idle_lights.py",
+     "test_learn.py",
+     "test_meta_controller.py",
+     "test_meta_rule.py",
+     "test_midi14.py",
+     "test_node_desk.py",
+     "test_node_mode_graph.py",
+     "test_on_off_air.py",
+     "test_seq_page.py"
+    ]
+   }
+  ],
+  [
+   {
+    "module": "test_device_inputs",
+    "names": [
+     "APC",
+     "build",
+     "entries",
+     "frame"
+    ],
+    "importers": [
+     "test_device_wants.py"
+    ]
+   },
+   {
+    "module": "test_devicelist",
+    "names": [
+     "LISTED",
+     "XBOX",
+     "on_disk",
+     "roles",
+     "toml"
+    ],
+    "importers": [
+     "test_displays.py"
+    ]
+   },
+   {
+    "module": "test_graph_faces",
+    "names": [
+     "Still",
+     "_draw",
+     "_empty",
+     "_faces",
+     "_fbo",
+     "_media",
+     "_px",
+     "_renderer",
+     "_rgba",
+     "section"
+    ],
+    "importers": [
+     "test_blocks_patch.py",
+     "test_cover_into_a_cut.py",
+     "test_delay_stack.py",
+     "test_dream_effect.py",
+     "test_field_wire.py",
+     "test_graph_cut.py",
+     "test_graph_delay.py",
+     "test_graph_fixes_h2.py",
+     "test_graph_masks.py",
+     "test_graph_resize.py",
+     "test_graph_segment.py",
+     "test_graph_starters.py",
+     "test_graph_switch.py",
+     "test_hue_turn.py",
+     "test_knob_fields.py",
+     "test_lookback_parts_exact.py",
+     "test_mandel.py",
+     "test_mask_thumbnails.py",
+     "test_matte_peak.py",
+     "test_thumbnails.py",
+     "test_time_displace_488.py",
+     "test_wave_patch.py"
+    ]
+   },
+   {
+    "module": "test_dream_effect",
+    "names": [
+     "Fake"
+    ],
+    "importers": [
+     "test_fx.py"
+    ]
+   },
+   {
+    "module": "test_field_wire",
+    "names": [
+     "_views"
+    ],
+    "importers": [
+     "test_blocks_patch.py",
+     "test_hue_turn.py",
+     "test_wave_patch.py"
+    ]
+   },
+   {
+    "module": "test_graph_areas",
+    "names": [
+     "drawn_ids"
+    ],
+    "importers": [
+     "test_graphview.py"
+    ]
+   },
+   {
+    "module": "test_graph_legible",
+    "names": [
+     "party"
+    ],
+    "importers": [
+     "test_graphview.py"
+    ]
+   },
+   {
+    "module": "test_graphview",
+    "names": [
+     "FakeDevice",
+     "_in_editor",
+     "stacked",
+     "views",
+     "wired_wiring"
+    ],
+    "importers": [
+     "test_fx.py",
+     "test_graph_areas.py",
+     "test_graph_edit.py",
+     "test_graph_free.py",
+     "test_graph_groups.py",
+     "test_graph_legible.py",
+     "test_hue_turn.py",
+     "test_knob_fields.py",
+     "test_media_faces_aux.py"
+    ]
+   }
+  ],
+  [
+   {
+    "module": "test_modulator_wiring",
+    "names": [
+     "frame",
+     "make_app",
+     "one_shot",
+     "rig"
+    ],
+    "importers": [
+     "test_env_seq_regressions.py",
+     "test_fx.py",
+     "test_graph_edit.py",
+     "test_graph_feedback.py",
+     "test_graph_free.py",
+     "test_graph_migrate.py",
+     "test_graph_seq.py",
+     "test_graph_switch.py",
+     "test_graph_wired.py",
+     "test_schema_ladder.py"
+    ]
+   },
+   {
+    "module": "test_fx",
+    "names": [
+     "PageRig"
+    ],
+    "importers": [
+     "test_graph_edit.py",
+     "test_ui_patterns.py"
+    ]
+   },
+   {
+    "module": "test_graph_delay",
+    "names": [
+     "_frame"
+    ],
+    "importers": [
+     "test_graph_starters.py"
+    ]
+   },
+   {
+    "module": "test_graph_edit",
+    "names": [
+     "free_rig",
+     "wired_wires"
+    ],
+    "importers": [
+     "test_graph_starters.py",
+     "test_outputs_bus.py",
+     "test_ui_output.py"
+    ]
+   },
+   {
+    "module": "test_graph_frame",
+    "names": [
+     "views",
+     "wired"
+    ],
+    "importers": [
+     "test_effect_slots.py"
+    ]
+   },
+   {
+    "module": "test_graph_groups",
+    "names": [
+     "BREATH",
+     "rig",
+     "spawned",
+     "state",
+     "watch",
+     "wires"
+    ],
+    "importers": [
+     "test_meta_rule.py",
+     "test_wire_take_over.py"
+    ]
+   },
+   {
+    "module": "test_graph_wired",
+    "names": [
+     "wired"
+    ],
+    "importers": [
+     "test_graph_cut.py",
+     "test_graph_handmask.py",
+     "test_graph_masks.py",
+     "test_graph_resize.py",
+     "test_graph_segment.py"
+    ]
+   },
+   {
+    "module": "test_graph_resize",
+    "names": [
+     "FACTORY_FRAME"
+    ],
+    "importers": [
+     "test_graph_cut.py",
+     "test_graph_handmask.py",
+     "test_graph_masks.py",
+     "test_graph_segment.py"
+    ]
+   }
+  ],
+  [
+   {
+    "module": "test_graph_masks",
+    "names": [
+     "_draw",
+     "_mask",
+     "_mask_px",
+     "_ramp",
+     "_renderer",
+     "_views"
+    ],
+    "importers": [
+     "test_backdrops_numbered.py",
+     "test_matte_peak.py",
+     "test_scenes_numbered.py"
+    ]
+   },
+   {
+    "module": "test_graph_segment",
+    "names": [
+     "COLOUR",
+     "FIXTURE",
+     "FakeWorker",
+     "SEGMENT",
+     "SIZE",
+     "_draw",
+     "_renderer",
+     "_s",
+     "_sources",
+     "_top"
+    ],
+    "importers": [
+     "test_mask_thumbnails.py"
+    ]
+   },
+   {
+    "module": "test_graph_switch",
+    "names": [
+     "BLUE",
+     "Still",
+     "_centre",
+     "_empty",
+     "_media",
+     "_rgba",
+     "section"
+    ],
+    "importers": [
+     "test_graph_fixes_h2.py",
+     "test_thumbnails.py"
+    ]
+   },
+   {
+    "module": "test_hands",
+    "names": [
+     "Clock",
+     "FakeOut",
+     "FakeSource",
+     "_frame",
+     "hand",
+     "make_app",
+     "rig",
+     "run",
+     "v3"
+    ],
+    "importers": [
+     "test_hand_names.py",
+     "test_hands_orbit.py",
+     "test_hands_room.py",
+     "test_sinks.py"
+    ]
+   },
+   {
+    "module": "test_hands_leap",
+    "names": [
+     "Clock",
+     "FakeLeap",
+     "source"
+    ],
+    "importers": [
+     "test_hands_tape.py"
+    ]
+   },
+   {
+    "module": "test_hands_node",
+    "names": [
+     "BEHIND",
+     "_draw",
+     "_rig"
+    ],
+    "importers": [
+     "test_one_camera.py",
+     "test_one_mirror.py"
+    ]
+   },
+   {
+    "module": "test_hands_room",
+    "names": [
+     "FPS",
+     "lane",
+     "play",
+     "pose"
+    ],
+    "importers": [
+     "test_hands_orbit.py"
+    ]
+   },
+   {
+    "module": "test_hands_orbit",
+    "names": [
+     "GRAB",
+     "Run",
+     "YAW",
+     "app",
+     "closing",
+     "fist"
+    ],
+    "importers": [
+     "test_meta_rule.py"
+    ]
+   }
+  ],
+  [
+   {
+    "module": "test_mandel",
+    "names": [
+     "_drawn",
+     "_wired"
+    ],
+    "importers": [
+     "test_fx_colour.py"
+    ]
+   },
+   {
+    "module": "test_meta_controller",
+    "names": [
+     "DESK",
+     "_pointed"
+    ],
+    "importers": [
+     "test_node_desk.py",
+     "test_node_mode_pad.py",
+     "test_players.py"
+    ]
+   },
+   {
+    "module": "test_pad_learn",
+    "names": [
+     "ScriptedPad",
+     "rig"
+    ],
+    "importers": [
+     "test_dial.py",
+     "test_meta_rule.py"
+    ]
+   },
+   {
+    "module": "test_routing",
+    "names": [
+     "rig"
+    ],
+    "importers": [
+     "test_macros.py",
+     "test_meta_rule.py"
+    ]
+   },
+   {
+    "module": "test_meta_rule",
+    "names": [
+     "_with"
+    ],
+    "importers": [
+     "test_layer_boundary.py"
+    ]
+   },
+   {
+    "module": "test_node_desk",
+    "names": [
+     "K1",
+     "K2",
+     "pick_node",
+     "rig"
+    ],
+    "importers": [
+     "test_node_mode_graph.py"
+    ]
+   },
+   {
+    "module": "test_pads_sony",
+    "names": [
+     "CALIBRATION",
+     "FIRMWARE",
+     "bt_report",
+     "usb_report"
+    ],
+    "importers": [
+     "test_pads_hid.py",
+     "test_totem.py"
+    ]
+   },
+   {
+    "module": "test_pads_hid",
+    "names": [
+     "EDGE",
+     "FakeDev",
+     "stepped"
+    ],
+    "importers": [
+     "test_totem.py"
+    ]
+   }
+  ],
+  [
+   {
+    "module": "test_pads_joycon_real",
+    "names": [
+     "*module*"
+    ],
+    "importers": [
+     "test_joycon_v0.py",
+     "test_totem.py"
+    ]
+   },
+   {
+    "module": "test_pads_nintendo",
+    "names": [
+     "*module*",
+     "joycon_pad"
+    ],
+    "importers": [
+     "test_joycon_v0.py",
+     "test_totem.py"
+    ]
+   },
+   {
+    "module": "test_paired_axes",
+    "names": [
+     "ScriptedPad",
+     "clear_pad_rows",
+     "press",
+     "rig"
+    ],
+    "importers": [
+     "test_pair_consent.py"
+    ]
+   },
+   {
+    "module": "test_patches",
+    "names": [
+     "example",
+     "parts"
+    ],
+    "importers": [
+     "test_person_words_saved.py",
+     "test_scenes_numbered.py"
+    ]
+   },
+   {
+    "module": "test_totem",
+    "names": [
+     "DT",
+     "FakePad",
+     "ShimRouter",
+     "phase",
+     "real_reports",
+     "rig"
+    ],
+    "importers": [
+     "test_joycon_v0.py",
+     "test_players.py",
+     "test_poi.py"
+    ]
+   },
+   {
+    "module": "test_poi",
+    "names": [
+     "FakePad",
+     "circle",
+     "on",
+     "rig"
+    ],
+    "importers": [
+     "test_joycon_v0.py",
+     "test_poi_guide.py"
+    ]
+   },
+   {
+    "module": "test_save_live",
+    "names": [
+     "_graph"
+    ],
+    "importers": [
+     "test_graph_head.py"
+    ]
+   },
+   {
+    "module": "test_thumbnails",
+    "names": [
+     "S",
+     "SIZE",
+     "_px",
+     "_renderer",
+     "_views",
+     "_wire"
+    ],
+    "importers": [
+     "test_effect_previews.py",
+     "test_gpu_cost.py",
+     "test_shape_wire.py",
+     "test_thumb_card.py",
+     "test_unwired_thumbs.py"
+    ]
+   }
+  ],
+  [
+   {
+    "module": "test_ui_desk",
+    "names": [
+     "_control"
+    ],
+    "importers": [
+     "test_desk_coverage.py"
+    ]
+   },
+   {
+    "module": "test_undo_stacks",
+    "names": [
+     "*module*",
+     "bases",
+     "go",
+     "here_is_meta"
+    ],
+    "importers": [
+     "test_undo_hand.py",
+     "test_undo_latch.py"
+    ]
+   },
+   {
+    "module": "test_unwired_thumbs",
+    "names": [
+     "S",
+     "SIZE",
+     "UNWIRED",
+     "_renderer",
+     "_views"
+    ],
+    "importers": [
+     "test_thumb_rate.py"
+    ]
+   }
+  ]
+ ],
+ "unaudited": [
+  "tests/test_audio_mix.py::test_the_mixer_without_a_listener_is_unchanged",
+  "tests/test_audio_mix.py::test_a_mixer_without_a_tap_attribute_learns_to_listen_after_a_hot_reload",
+  "tests/test_black_is_clear.py::test_a_channel_nothing_keys_is_the_plain_pass_byte_for_byte",
+  "tests/test_catalog.py::test_a_shortlisted_polytope_has_the_measured_counts",
+  "tests/test_curve_and_ramp.py::test_the_smooth_ramp_is_the_default",
+  "tests/test_desk.py::test_the_default_map_is_sorted_by_the_layer_tables",
+  "tests/test_desk_faders.py::test_a_loadable_row_on_an_owners_invariant_fader_drops_with_the_invariant_note",
+  "tests/test_edges_are_wires.py::test_the_edge_tables_are_gone",
+  "tests/test_edges_are_wires.py::test_the_migration_wires_the_faces_pattern",
+  "tests/test_edges_are_wires.py::test_the_migration_wires_the_cover_where_both_are_reached",
+  "tests/test_edges_are_wires.py::test_the_migration_wires_each_layer_and_guide_its_hands",
+  "tests/test_edges_are_wires.py::test_the_migration_wires_the_depth_for_laid_depth",
+  "tests/test_edges_are_wires.py::test_through_on_a_depth_laid_frame_wires_its_composites_depth",
+  "tests/test_edges_are_wires.py::test_an_old_sections_loop_through_its_frame_is_left_out_by_the_migration",
+  "tests/test_effect_previews.py::test_every_file_fits_in_the_memory_budget",
+  "tests/test_env_seq_regressions.py::test_a_gate_note_switched_to_one_shot_still_releases",
+  "tests/test_env_seq_regressions.py::test_a_gate_notes_auto_release_lands_after_a_switch_to_one_shot",
+  "tests/test_env_seq_regressions.py::test_a_one_shot_switched_to_gate_mid_decay_still_closes_at_decays_end",
+  "tests/test_env_seq_regressions.py::test_the_mode_knob_affects_the_next_fire",
+  "tests/test_env_seq_regressions.py::test_stop_leaves_a_held_gate_sounding_and_its_release_still_works",
+  "tests/test_env_seq_regressions.py::test_stop_leaves_a_fired_note_alone",
+  "tests/test_env_seq_regressions.py::test_stop_still_releases_a_note_the_pattern_opened",
+  "tests/test_env_seq_regressions.py::test_a_lane_takes_an_envelope_id_above_16",
+  "tests/test_env_seq_regressions.py::test_a_lane_on_a_missing_id_fires_nothing",
+  "tests/test_env_seq_regressions.py::test_a_refused_load_keeps_the_extra_voices_and_their_values",
+  "tests/test_env_seq_regressions.py::test_restart_while_stopped_then_run_fires_the_downbeat_at_the_run_frame",
+  "tests/test_env_seq_regressions.py::test_run_on_with_no_restart_still_waits_for_the_next_boundary",
+  "tests/test_env_seq_regressions.py::test_a_short_pattern_keeps_every_step_of_one_slow_frame",
+  "tests/test_env_seq_regressions.py::test_a_two_second_stall_at_length_1_still_fires_one_step",
+  "tests/test_env_seq_regressions.py::test_desk_rows_and_layout_keys_on_envelope_and_seq_ids_survive_a_build_without_them",
+  "tests/test_env_seq_regressions.py::test_the_refusal_names_the_count_or_the_ids",
+  "tests/test_env_seq_regressions.py::test_the_tooltips_and_the_graph_picker_say_the_banks_reason",
+  "tests/test_env_seq_regressions.py::test_removing_the_top_voice_then_adding_does_not_reuse_its_id",
+  "tests/test_graph_areas.py::test_the_bands_are_the_layouts",
+  "tests/test_graph_groups.py::test_the_key_absent_is_no_groups",
+  "tests/test_graph_json.py::test_an_empty_wired_frame_is_said_however_it_is_written",
+  "tests/test_graph_migrate.py::test_a_free_graph_run_becomes_wires_to_all_outputs",
+  "tests/test_graph_wired.py::test_loops_in_a_wired_frame_keep_the_loop_words",
+  "tests/test_layer_boundary.py::test_a_macros_subscriber_on_the_class_is_a_meta_sub",
+  "tests/test_layer_boundary.py::test_a_patch_with_a_row_on_the_class_is_refused_whole",
+  "tests/test_library.py::test_an_old_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it",
+  "tests/test_library_files.py::test_a_folder_is_made_moved_into_renamed_and_removed_and_the_show_follows",
+  "tests/test_library_files.py::test_a_rename_carries_every_slot_and_the_startup_and_keeps_the_old_file",
+  "tests/test_library_files.py::test_name_at_names_a_patch_file_and_nothing_else",
+  "tests/test_library_files.py::test_a_deleted_patch_is_in_the_trash_and_comes_back_and_emptying_keeps_nothing",
+  "tests/test_library_files.py::test_a_patch_moved_into_a_folder_by_hand_is_followed_by_the_show",
+  "tests/test_library_files.py::test_the_bank_is_pointed_stepped_walked_and_brought_home",
+  "tests/test_library_files.py::test_a_save_into_an_empty_slot_makes_a_patch_and_points_the_slot_at_it",
+  "tests/test_loadable.py::test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds",
+  "tests/test_loadable.py::test_a_wired_loadable_saves_as_the_one_schema_it_reads",
+  "tests/test_lookback_dream_nodes.py::test_a_live_frame_refuses_a_look_back_in_words",
+  "tests/test_lookback_dream_nodes.py::test_an_old_dream_loadable_migrates_to_the_drawn_chain",
+  "tests/test_lookback_dream_nodes.py::test_a_driven_dream_on_at_rest_off_draws_the_chain_and_says_so",
+  "tests/test_lookback_dream_nodes.py::test_a_driven_dream_on_with_no_mix_draws_the_trail_alone",
+  "tests/test_lookback_dream_nodes.py::test_a_driven_dream_mix_at_zero_draws_the_dream",
+  "tests/test_lookback_dream_nodes.py::test_the_old_echo_and_dream_readers_fold_into_the_two_nodes",
+  "tests/test_lookback_dream_nodes.py::test_the_seven_words_refuse_the_old_ports",
+  "tests/test_mandel.py::test_a_new_values_dict_never_takes_a_freed_ones_measure",
+  "tests/test_migrate_library.py::test_the_tool_lifts_an_old_library_that_the_app_then_opens",
+  "tests/test_migrate_library.py::test_a_current_file_is_left_byte_for_byte",
+  "tests/test_migrate_library.py::test_a_file_the_ladder_does_not_know_is_an_error_and_not_written",
+  "tests/test_migrate_library.py::test_a_library_of_shows_alone_is_lifted",
+  "tests/test_migrate_library.py::test_apply_lifts_a_current_file_that_still_names_a_retired_word",
+  "tests/test_migration_boundary.py::test_nothing_in_the_app_imports_the_tools",
+  "tests/test_migration_boundary.py::test_the_migration_modules_are_out_of_the_app",
+  "tests/test_migration_boundary.py::test_the_shared_leaves_import_only_the_graph",
+  "tests/test_migration_boundary.py::test_the_factory_frame_is_what_a_patch_with_no_section_migrates_to",
+  "tests/test_migration_boundary.py::test_the_dream_primitive_lands_at_the_old_dreams_defaults",
+  "tests/test_modulator_wiring.py::test_the_kinds_and_schemes_are_registered",
+  "tests/test_modulator_wiring.py::test_unrouted_envelopes_rest_and_the_sequencer_is_stopped",
+  "tests/test_modulator_wiring.py::test_a_step_fires_its_envelope_at_the_steps_exact_time_and_it_comes_back",
+  "tests/test_modulator_wiring.py::test_seq_lane_fires_a_trigger_param_on_each_step",
+  "tests/test_modulator_wiring.py::test_seq_lane_2_is_seq_1",
+  "tests/test_modulator_wiring.py::test_the_global_trigger_fires_step_0_the_same_frame",
+  "tests/test_modulator_wiring.py::test_an_envelope_owning_an_lfos_depth_lands_the_same_frame",
+  "tests/test_modulator_wiring.py::test_an_lfo_owning_an_envelopes_amount_lands_the_same_frame",
+  "tests/test_modulator_wiring.py::test_a_route_onto_an_envelopes_fire_starts_it_this_frame",
+  "tests/test_modulator_wiring.py::test_an_extra_envelope_routes_and_goes_dormant_when_removed",
+  "tests/test_modulator_wiring.py::test_the_lane_envelopes_cannot_be_removed",
+  "tests/test_modulator_wiring.py::test_a_lane_on_a_missing_envelope_fires_nothing",
+  "tests/test_modulator_wiring.py::test_stopping_releases_gate_mode_envelopes",
+  "tests/test_modulator_wiring.py::test_a_step_releases_a_gate_mode_envelope_after_half_a_step",
+  "tests/test_modulator_wiring.py::test_the_gate_follows_the_bpm_and_the_gate_param",
+  "tests/test_modulator_wiring.py::test_a_one_shot_ignores_the_gate",
+  "tests/test_modulator_wiring.py::test_undo_of_a_step_toggle",
+  "tests/test_modulator_wiring.py::test_a_loadable_carries_the_pattern_and_the_envelopes",
+  "tests/test_modulator_wiring.py::test_an_old_loadable_loads_four_lfos_five_envelopes_and_an_empty_pattern",
+  "tests/test_modulator_wiring.py::test_nan_never_reaches_a_param_from_an_idle_bank",
+  "tests/test_modulator_wiring.py::test_an_untouched_loadable_saves_as_6_with_every_value",
+  "tests/test_modulator_wiring.py::test_anything_of_the_envelopes_or_sequencer_saves_in_the_current_schema",
+  "tests/test_modulator_wiring.py::test_a_3_round_trips_and_a_2_after_it_puts_the_defaults_back",
+  "tests/test_modulator_wiring.py::test_a_2_and_a_3_lift_to_the_same_state",
+  "tests/test_old_files_refused.py::test_an_old_loadable_is_refused_whole_and_left_untouched",
+  "tests/test_old_files_refused.py::test_load_doc_refuses_an_old_document_in_the_same_words",
+  "tests/test_old_files_refused.py::test_a_newer_or_unknown_loadable_is_refused_in_its_words",
+  "tests/test_old_files_refused.py::test_an_old_patch_is_refused_at_the_spawn_door_and_left_untouched",
+  "tests/test_old_files_refused.py::test_an_old_module_preset_is_refused_at_its_groups_strip_and_left_untouched",
+  "tests/test_old_files_refused.py::test_an_old_show_is_refused_whole_and_left_untouched",
+  "tests/test_old_files_refused.py::test_a_save_never_writes_over_an_old_show",
+  "tests/test_on_off_air.py::test_no_factory_row_or_shipped_file_carries_a_load_or_save_row",
+  "tests/test_one_camera.py::test_an_old_show_hands_its_eye_to_the_old_loadables_it_lifts",
+  "tests/test_outputs_bus.py::test_a_show_with_every_cable_standing_writes_no_meta",
+  "tests/test_outputs_bus.py::test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing",
+  "tests/test_outputs_bus.py::test_an_undo_puts_a_cut_bus_cable_back",
+  "tests/test_pads_hid.py::test_the_old_gamepad_table_checks_its_keys",
+  "tests/test_patches_one_format.py::test_the_tools_ladder_lifts_every_fragment_to_the_current_patch",
+  "tests/test_patches_one_format.py::test_the_app_reads_the_current_patch_and_refuses_an_older_one_in_words",
+  "tests/test_patches_one_format.py::test_an_old_module_preset_in_its_folder_is_refused_whole_and_left_untouched",
+  "tests/test_patches_one_format.py::test_an_old_patch_is_refused_at_the_library_door_and_the_current_one_spawns",
+  "tests/test_routing.py::test_a_relative_writer_on_the_base_holds_under_modulation",
+  "tests/test_routing.py::test_two_position_rows_on_one_target_is_impossible",
+  "tests/test_routing.py::test_a_knob_moves_the_return_value_under_a_hand",
+  "tests/test_routing.py::test_a_hand_cannot_own_a_target_twice",
+  "tests/test_schema_ladder.py::test_the_app_reads_one_schema_and_the_tool_every_older_one",
+  "tests/test_schema_ladder.py::test_a_pattern_and_a_bin_save_as_6_and_round_trip",
+  "tests/test_schema_ladder.py::test_a_newer_builds_save_is_refused_whole",
+  "tests/test_schema_ladder.py::test_what_each_branch_wrote_loads_and_saves_as_6",
+  "tests/test_schema_ladder.py::test_a_media_value_is_saved_wherever_it_stands",
+  "tests/test_schema_seven.py::test_a_section_less_seven_loads_black_and_says_so",
+  "tests/test_schema_seven.py::test_the_renderer_and_the_canvas_draw_nothing_unasked",
+  "tests/test_schema_seven.py::test_the_apps_renderer_starts_on_the_empty_frame",
+  "tests/test_schema_seven.py::test_a_refused_wire_in_a_seven_is_dropped_with_a_note_not_defaulted",
+  "tests/test_schema_seven.py::test_a_current_file_is_never_migrated_or_filled_in",
+  "tests/test_schema_seven.py::test_an_effect_not_in_a_seven_section_is_absent_everywhere",
+  "tests/test_schema_seven.py::test_the_migration_drops_the_values_of_effects_not_in_the_section",
+  "tests/test_schema_seven.py::test_an_old_section_less_loadable_migrates_to_todays_frame",
+  "tests/test_schema_seven.py::test_a_seven_frame_reads_no_placement",
+  "tests/test_schema_seven.py::test_the_hands_entries_and_laid_are_always_written",
+  "tests/test_time_displace_488.py::test_read_with_a_line_on_at_matches_the_reference_time_displace",
+  "tests/test_time_displace_488.py::test_where_the_reference_blended_toward_now_read_reads_its_newest",
+  "tests/test_ui_pane.py::test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge",
+  "tests/test_ui_pane.py::test_each_last_section_draws_in_the_pane_and_nothing_passes_its_edge"
+ ],
+ "carry": [
+  [
+   {
+    "file": "tests/test_audio_mix.py",
+    "tests": [
+     {
+      "name": "test_the_mixer_without_a_listener_is_unchanged",
+      "lines": [
+       192,
+       198
+      ]
+     },
+     {
+      "name": "test_a_mixer_without_a_tap_attribute_learns_to_listen_after_a_hot_reload",
+      "lines": [
+       223,
+       232
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_black_is_clear.py",
+    "tests": [
+     {
+      "name": "test_a_channel_nothing_keys_is_the_plain_pass_byte_for_byte",
+      "lines": [
+       545,
+       575
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_catalog.py",
+    "tests": [
+     {
+      "name": "test_a_shortlisted_polytope_has_the_measured_counts",
+      "lines": [
+       105,
+       115
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_curve_and_ramp.py",
+    "tests": [
+     {
+      "name": "test_the_smooth_ramp_is_the_default",
+      "lines": [
+       99,
+       111
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_desk.py",
+    "tests": [
+     {
+      "name": "test_the_default_map_is_sorted_by_the_layer_tables",
+      "lines": [
+       373,
+       421
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_desk_faders.py",
+    "tests": [
+     {
+      "name": "test_a_loadable_row_on_an_owners_invariant_fader_drops_with_the_invariant_note",
+      "lines": [
+       269,
+       279
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_edges_are_wires.py",
+    "tests": [
+     {
+      "name": "test_the_edge_tables_are_gone",
+      "lines": [
+       70,
+       74
+      ]
+     },
+     {
+      "name": "test_the_migration_wires_the_faces_pattern",
+      "lines": [
+       80,
+       89
+      ]
+     },
+     {
+      "name": "test_the_migration_wires_the_cover_where_both_are_reached",
+      "lines": [
+       95,
+       99
+      ]
+     },
+     {
+      "name": "test_the_migration_wires_each_layer_and_guide_its_hands",
+      "lines": [
+       105,
+       114
+      ]
+     },
+     {
+      "name": "test_the_migration_wires_the_depth_for_laid_depth",
+      "lines": [
+       125,
+       134
+      ]
+     },
+     {
+      "name": "test_through_on_a_depth_laid_frame_wires_its_composites_depth",
+      "lines": [
+       137,
+       145
+      ]
+     },
+     {
+      "name": "test_an_old_sections_loop_through_its_frame_is_left_out_by_the_migration",
+      "lines": [
+       150,
+       155
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_effect_previews.py",
+    "tests": [
+     {
+      "name": "test_every_file_fits_in_the_memory_budget",
+      "lines": [
+       196,
+       206
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "file": "tests/test_env_seq_regressions.py",
+    "tests": [
+     {
+      "name": "test_a_gate_note_switched_to_one_shot_still_releases",
+      "lines": [
+       19,
+       29
+      ]
+     },
+     {
+      "name": "test_a_gate_notes_auto_release_lands_after_a_switch_to_one_shot",
+      "lines": [
+       32,
+       39
+      ]
+     },
+     {
+      "name": "test_a_one_shot_switched_to_gate_mid_decay_still_closes_at_decays_end",
+      "lines": [
+       42,
+       51
+      ]
+     },
+     {
+      "name": "test_the_mode_knob_affects_the_next_fire",
+      "lines": [
+       54,
+       61
+      ]
+     },
+     {
+      "name": "test_stop_leaves_a_held_gate_sounding_and_its_release_still_works",
+      "lines": [
+       66,
+       83
+      ]
+     },
+     {
+      "name": "test_stop_leaves_a_fired_note_alone",
+      "lines": [
+       86,
+       96
+      ]
+     },
+     {
+      "name": "test_stop_still_releases_a_note_the_pattern_opened",
+      "lines": [
+       99,
+       114
+      ]
+     },
+     {
+      "name": "test_a_lane_takes_an_envelope_id_above_16",
+      "lines": [
+       119,
+       139
+      ]
+     },
+     {
+      "name": "test_a_lane_on_a_missing_id_fires_nothing",
+      "lines": [
+       142,
+       150
+      ]
+     },
+     {
+      "name": "test_a_refused_load_keeps_the_extra_voices_and_their_values",
+      "lines": [
+       155,
+       172
+      ]
+     },
+     {
+      "name": "test_restart_while_stopped_then_run_fires_the_downbeat_at_the_run_frame",
+      "lines": [
+       193,
+       204
+      ]
+     },
+     {
+      "name": "test_run_on_with_no_restart_still_waits_for_the_next_boundary",
+      "lines": [
+       207,
+       212
+      ]
+     },
+     {
+      "name": "test_a_short_pattern_keeps_every_step_of_one_slow_frame",
+      "lines": [
+       215,
+       221
+      ]
+     },
+     {
+      "name": "test_a_two_second_stall_at_length_1_still_fires_one_step",
+      "lines": [
+       224,
+       228
+      ]
+     },
+     {
+      "name": "test_desk_rows_and_layout_keys_on_envelope_and_seq_ids_survive_a_build_without_them",
+      "lines": [
+       233,
+       247
+      ]
+     },
+     {
+      "name": "test_the_refusal_names_the_count_or_the_ids",
+      "lines": [
+       252,
+       263
+      ]
+     },
+     {
+      "name": "test_the_tooltips_and_the_graph_picker_say_the_banks_reason",
+      "lines": [
+       266,
+       282
+      ]
+     },
+     {
+      "name": "test_removing_the_top_voice_then_adding_does_not_reuse_its_id",
+      "lines": [
+       287,
+       317
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_graph_areas.py",
+    "tests": [
+     {
+      "name": "test_the_bands_are_the_layouts",
+      "lines": [
+       93,
+       100
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_graph_groups.py",
+    "tests": [
+     {
+      "name": "test_the_key_absent_is_no_groups",
+      "lines": [
+       74,
+       79
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_graph_json.py",
+    "tests": [
+     {
+      "name": "test_an_empty_wired_frame_is_said_however_it_is_written",
+      "lines": [
+       384,
+       396
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_graph_migrate.py",
+    "tests": [
+     {
+      "name": "test_a_free_graph_run_becomes_wires_to_all_outputs",
+      "lines": [
+       215,
+       222
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_graph_wired.py",
+    "tests": [
+     {
+      "name": "test_loops_in_a_wired_frame_keep_the_loop_words",
+      "lines": [
+       215,
+       260
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_layer_boundary.py",
+    "tests": [
+     {
+      "name": "test_a_macros_subscriber_on_the_class_is_a_meta_sub",
+      "lines": [
+       226,
+       233
+      ]
+     },
+     {
+      "name": "test_a_patch_with_a_row_on_the_class_is_refused_whole",
+      "lines": [
+       236,
+       240
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_library.py",
+    "tests": [
+     {
+      "name": "test_an_old_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it",
+      "lines": [
+       653,
+       686
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "file": "tests/test_library_files.py",
+    "tests": [
+     {
+      "name": "test_a_folder_is_made_moved_into_renamed_and_removed_and_the_show_follows",
+      "lines": [
+       36,
+       68
+      ]
+     },
+     {
+      "name": "test_a_rename_carries_every_slot_and_the_startup_and_keeps_the_old_file",
+      "lines": [
+       71,
+       82
+      ]
+     },
+     {
+      "name": "test_name_at_names_a_patch_file_and_nothing_else",
+      "lines": [
+       85,
+       90
+      ]
+     },
+     {
+      "name": "test_a_deleted_patch_is_in_the_trash_and_comes_back_and_emptying_keeps_nothing",
+      "lines": [
+       95,
+       115
+      ]
+     },
+     {
+      "name": "test_a_patch_moved_into_a_folder_by_hand_is_followed_by_the_show",
+      "lines": [
+       120,
+       128
+      ]
+     },
+     {
+      "name": "test_the_bank_is_pointed_stepped_walked_and_brought_home",
+      "lines": [
+       133,
+       150
+      ]
+     },
+     {
+      "name": "test_a_save_into_an_empty_slot_makes_a_patch_and_points_the_slot_at_it",
+      "lines": [
+       153,
+       161
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_loadable.py",
+    "tests": [
+     {
+      "name": "test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds",
+      "lines": [
+       150,
+       194
+      ]
+     },
+     {
+      "name": "test_a_wired_loadable_saves_as_the_one_schema_it_reads",
+      "lines": [
+       492,
+       511
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_lookback_dream_nodes.py",
+    "tests": [
+     {
+      "name": "test_a_live_frame_refuses_a_look_back_in_words",
+      "lines": [
+       31,
+       46
+      ]
+     },
+     {
+      "name": "test_an_old_dream_loadable_migrates_to_the_drawn_chain",
+      "lines": [
+       55,
+       101
+      ]
+     },
+     {
+      "name": "test_a_driven_dream_on_at_rest_off_draws_the_chain_and_says_so",
+      "lines": [
+       108,
+       130
+      ]
+     },
+     {
+      "name": "test_a_driven_dream_on_with_no_mix_draws_the_trail_alone",
+      "lines": [
+       133,
+       140
+      ]
+     },
+     {
+      "name": "test_a_driven_dream_mix_at_zero_draws_the_dream",
+      "lines": [
+       143,
+       152
+      ]
+     },
+     {
+      "name": "test_the_old_echo_and_dream_readers_fold_into_the_two_nodes",
+      "lines": [
+       155,
+       178
+      ]
+     },
+     {
+      "name": "test_the_seven_words_refuse_the_old_ports",
+      "lines": [
+       181,
+       194
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_mandel.py",
+    "tests": [
+     {
+      "name": "test_a_new_values_dict_never_takes_a_freed_ones_measure",
+      "lines": [
+       1126,
+       1138
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_migrate_library.py",
+    "tests": [
+     {
+      "name": "test_the_tool_lifts_an_old_library_that_the_app_then_opens",
+      "lines": [
+       81,
+       116
+      ]
+     },
+     {
+      "name": "test_a_current_file_is_left_byte_for_byte",
+      "lines": [
+       119,
+       132
+      ]
+     },
+     {
+      "name": "test_a_file_the_ladder_does_not_know_is_an_error_and_not_written",
+      "lines": [
+       135,
+       140
+      ]
+     },
+     {
+      "name": "test_a_library_of_shows_alone_is_lifted",
+      "lines": [
+       143,
+       163
+      ]
+     },
+     {
+      "name": "test_apply_lifts_a_current_file_that_still_names_a_retired_word",
+      "lines": [
+       166,
+       194
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_migration_boundary.py",
+    "tests": [
+     {
+      "name": "test_nothing_in_the_app_imports_the_tools",
+      "lines": [
+       25,
+       29
+      ]
+     },
+     {
+      "name": "test_the_migration_modules_are_out_of_the_app",
+      "lines": [
+       32,
+       34
+      ]
+     },
+     {
+      "name": "test_the_shared_leaves_import_only_the_graph",
+      "lines": [
+       37,
+       42
+      ]
+     },
+     {
+      "name": "test_the_factory_frame_is_what_a_patch_with_no_section_migrates_to",
+      "lines": [
+       45,
+       49
+      ]
+     },
+     {
+      "name": "test_the_dream_primitive_lands_at_the_old_dreams_defaults",
+      "lines": [
+       52,
+       56
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "file": "tests/test_modulator_wiring.py",
+    "tests": [
+     {
+      "name": "test_the_kinds_and_schemes_are_registered",
+      "lines": [
+       67,
+       79
+      ]
+     },
+     {
+      "name": "test_unrouted_envelopes_rest_and_the_sequencer_is_stopped",
+      "lines": [
+       82,
+       90
+      ]
+     },
+     {
+      "name": "test_a_step_fires_its_envelope_at_the_steps_exact_time_and_it_comes_back",
+      "lines": [
+       95,
+       115
+      ]
+     },
+     {
+      "name": "test_seq_lane_fires_a_trigger_param_on_each_step",
+      "lines": [
+       118,
+       130
+      ]
+     },
+     {
+      "name": "test_seq_lane_2_is_seq_1",
+      "lines": [
+       133,
+       143
+      ]
+     },
+     {
+      "name": "test_the_global_trigger_fires_step_0_the_same_frame",
+      "lines": [
+       146,
+       171
+      ]
+     },
+     {
+      "name": "test_an_envelope_owning_an_lfos_depth_lands_the_same_frame",
+      "lines": [
+       186,
+       196
+      ]
+     },
+     {
+      "name": "test_an_lfo_owning_an_envelopes_amount_lands_the_same_frame",
+      "lines": [
+       199,
+       210
+      ]
+     },
+     {
+      "name": "test_a_route_onto_an_envelopes_fire_starts_it_this_frame",
+      "lines": [
+       213,
+       227
+      ]
+     },
+     {
+      "name": "test_an_extra_envelope_routes_and_goes_dormant_when_removed",
+      "lines": [
+       232,
+       247
+      ]
+     },
+     {
+      "name": "test_the_lane_envelopes_cannot_be_removed",
+      "lines": [
+       250,
+       259
+      ]
+     },
+     {
+      "name": "test_a_lane_on_a_missing_envelope_fires_nothing",
+      "lines": [
+       262,
+       269
+      ]
+     },
+     {
+      "name": "test_stopping_releases_gate_mode_envelopes",
+      "lines": [
+       274,
+       295
+      ]
+     },
+     {
+      "name": "test_a_step_releases_a_gate_mode_envelope_after_half_a_step",
+      "lines": [
+       313,
+       327
+      ]
+     },
+     {
+      "name": "test_the_gate_follows_the_bpm_and_the_gate_param",
+      "lines": [
+       330,
+       342
+      ]
+     },
+     {
+      "name": "test_a_one_shot_ignores_the_gate",
+      "lines": [
+       345,
+       356
+      ]
+     },
+     {
+      "name": "test_undo_of_a_step_toggle",
+      "lines": [
+       361,
+       391
+      ]
+     },
+     {
+      "name": "test_a_loadable_carries_the_pattern_and_the_envelopes",
+      "lines": [
+       412,
+       444
+      ]
+     },
+     {
+      "name": "test_an_old_loadable_loads_four_lfos_five_envelopes_and_an_empty_pattern",
+      "lines": [
+       447,
+       465
+      ]
+     },
+     {
+      "name": "test_nan_never_reaches_a_param_from_an_idle_bank",
+      "lines": [
+       468,
+       472
+      ]
+     },
+     {
+      "name": "test_an_untouched_loadable_saves_as_6_with_every_value",
+      "lines": [
+       485,
+       518
+      ]
+     },
+     {
+      "name": "test_anything_of_the_envelopes_or_sequencer_saves_in_the_current_schema",
+      "lines": [
+       521,
+       538
+      ]
+     },
+     {
+      "name": "test_a_3_round_trips_and_a_2_after_it_puts_the_defaults_back",
+      "lines": [
+       541,
+       557
+      ]
+     },
+     {
+      "name": "test_a_2_and_a_3_lift_to_the_same_state",
+      "lines": [
+       560,
+       571
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "file": "tests/test_old_files_refused.py",
+    "tests": [
+     {
+      "name": "test_an_old_loadable_is_refused_whole_and_left_untouched",
+      "lines": [
+       34,
+       52
+      ]
+     },
+     {
+      "name": "test_load_doc_refuses_an_old_document_in_the_same_words",
+      "lines": [
+       55,
+       60
+      ]
+     },
+     {
+      "name": "test_a_newer_or_unknown_loadable_is_refused_in_its_words",
+      "lines": [
+       63,
+       75
+      ]
+     },
+     {
+      "name": "test_an_old_patch_is_refused_at_the_spawn_door_and_left_untouched",
+      "lines": [
+       78,
+       87
+      ]
+     },
+     {
+      "name": "test_an_old_module_preset_is_refused_at_its_groups_strip_and_left_untouched",
+      "lines": [
+       90,
+       98
+      ]
+     },
+     {
+      "name": "test_an_old_show_is_refused_whole_and_left_untouched",
+      "lines": [
+       101,
+       113
+      ]
+     },
+     {
+      "name": "test_a_save_never_writes_over_an_old_show",
+      "lines": [
+       116,
+       130
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_on_off_air.py",
+    "tests": [
+     {
+      "name": "test_no_factory_row_or_shipped_file_carries_a_load_or_save_row",
+      "lines": [
+       381,
+       398
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_one_camera.py",
+    "tests": [
+     {
+      "name": "test_an_old_show_hands_its_eye_to_the_old_loadables_it_lifts",
+      "lines": [
+       138,
+       142
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_outputs_bus.py",
+    "tests": [
+     {
+      "name": "test_a_show_with_every_cable_standing_writes_no_meta",
+      "lines": [
+       48,
+       58
+      ]
+     },
+     {
+      "name": "test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing",
+      "lines": [
+       61,
+       77
+      ]
+     },
+     {
+      "name": "test_an_undo_puts_a_cut_bus_cable_back",
+      "lines": [
+       80,
+       93
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_pads_hid.py",
+    "tests": [
+     {
+      "name": "test_the_old_gamepad_table_checks_its_keys",
+      "lines": [
+       542,
+       550
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_patches_one_format.py",
+    "tests": [
+     {
+      "name": "test_the_tools_ladder_lifts_every_fragment_to_the_current_patch",
+      "lines": [
+       49,
+       64
+      ]
+     },
+     {
+      "name": "test_the_app_reads_the_current_patch_and_refuses_an_older_one_in_words",
+      "lines": [
+       67,
+       80
+      ]
+     },
+     {
+      "name": "test_an_old_module_preset_in_its_folder_is_refused_whole_and_left_untouched",
+      "lines": [
+       137,
+       147
+      ]
+     },
+     {
+      "name": "test_an_old_patch_is_refused_at_the_library_door_and_the_current_one_spawns",
+      "lines": [
+       150,
+       166
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_routing.py",
+    "tests": [
+     {
+      "name": "test_a_relative_writer_on_the_base_holds_under_modulation",
+      "lines": [
+       916,
+       935
+      ]
+     },
+     {
+      "name": "test_two_position_rows_on_one_target_is_impossible",
+      "lines": [
+       938,
+       951
+      ]
+     },
+     {
+      "name": "test_a_knob_moves_the_return_value_under_a_hand",
+      "lines": [
+       954,
+       978
+      ]
+     },
+     {
+      "name": "test_a_hand_cannot_own_a_target_twice",
+      "lines": [
+       981,
+       993
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_schema_ladder.py",
+    "tests": [
+     {
+      "name": "test_the_app_reads_one_schema_and_the_tool_every_older_one",
+      "lines": [
+       66,
+       69
+      ]
+     },
+     {
+      "name": "test_a_pattern_and_a_bin_save_as_6_and_round_trip",
+      "lines": [
+       72,
+       102
+      ]
+     },
+     {
+      "name": "test_a_newer_builds_save_is_refused_whole",
+      "lines": [
+       105,
+       117
+      ]
+     },
+     {
+      "name": "test_what_each_branch_wrote_loads_and_saves_as_6",
+      "lines": [
+       120,
+       138
+      ]
+     },
+     {
+      "name": "test_a_media_value_is_saved_wherever_it_stands",
+      "lines": [
+       141,
+       158
+      ]
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "file": "tests/test_schema_seven.py",
+    "tests": [
+     {
+      "name": "test_a_section_less_seven_loads_black_and_says_so",
+      "lines": [
+       74,
+       91
+      ]
+     },
+     {
+      "name": "test_the_renderer_and_the_canvas_draw_nothing_unasked",
+      "lines": [
+       94,
+       107
+      ]
+     },
+     {
+      "name": "test_the_apps_renderer_starts_on_the_empty_frame",
+      "lines": [
+       110,
+       125
+      ]
+     },
+     {
+      "name": "test_a_refused_wire_in_a_seven_is_dropped_with_a_note_not_defaulted",
+      "lines": [
+       128,
+       139
+      ]
+     },
+     {
+      "name": "test_a_current_file_is_never_migrated_or_filled_in",
+      "lines": [
+       142,
+       160
+      ]
+     },
+     {
+      "name": "test_an_effect_not_in_a_seven_section_is_absent_everywhere",
+      "lines": [
+       165,
+       183
+      ]
+     },
+     {
+      "name": "test_the_migration_drops_the_values_of_effects_not_in_the_section",
+      "lines": [
+       186,
+       195
+      ]
+     },
+     {
+      "name": "test_an_old_section_less_loadable_migrates_to_todays_frame",
+      "lines": [
+       200,
+       207
+      ]
+     },
+     {
+      "name": "test_a_seven_frame_reads_no_placement",
+      "lines": [
+       210,
+       221
+      ]
+     },
+     {
+      "name": "test_the_hands_entries_and_laid_are_always_written",
+      "lines": [
+       224,
+       232
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_time_displace_488.py",
+    "tests": [
+     {
+      "name": "test_read_with_a_line_on_at_matches_the_reference_time_displace",
+      "lines": [
+       96,
+       110
+      ]
+     },
+     {
+      "name": "test_where_the_reference_blended_toward_now_read_reads_its_newest",
+      "lines": [
+       113,
+       126
+      ]
+     }
+    ]
+   },
+   {
+    "file": "tests/test_ui_pane.py",
+    "tests": [
+     {
+      "name": "test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge",
+      "lines": [
+       523,
+       544
+      ]
+     },
+     {
+      "name": "test_each_last_section_draws_in_the_pane_and_nothing_passes_its_edge",
+      "lines": [
+       733,
+       752
+      ]
+     }
+    ]
+   }
+  ]
+ ]
+}

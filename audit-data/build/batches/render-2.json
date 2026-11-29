@@ -1,0 +1,1515 @@
+{
+ "batch": "render-2",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_fractal_dive.py",
+   "topic": "diving a fractal: re-roots, the endless dive and the wheel, with no jump",
+   "tests": [
+    {
+     "name": "test_a_crossing_out_goes_by_the_centred_pose",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "monkeypatches wants_inside with a lambda and checks which pose it is called with, pinning an internal call order",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      },
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_crossing_out_goes_by_the_centred_pose",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        943,
+        960
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dive_reroots_without_moving_a_point_and_the_zoom_stays_under_z_in",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "for every fractal, 60 levels of dive and 600 zoom steps: no re-root moves a world point, the zoom stays under Z_IN and the cell stays near the middle",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal.py::test_a_reroot_moves_nothing_in_the_world",
+       "file": "tests/test_fractal.py",
+       "lines": [
+        61,
+        76
+       ]
+      },
+      {
+       "id": "tests/test_fractal.py::test_the_zoom_never_runs_out",
+       "file": "tests/test_fractal.py",
+       "lines": [
+        79,
+        93
+       ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_a_dive_stays_centred_and_never_jumps",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        131,
+        137
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fractal_switched_for_another_mid_dive_starts_at_its_top",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "changing fractal mid-dive resets the dive to the new shape with an empty path",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_fractal_switched_for_another_mid_dive_starts_at_its_top",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        461,
+        475
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_grabbed_view_dives_and_reroots_without_a_jump",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a moved and turned fractal dived through crossings and re-roots, drawn points compared before and after each frame",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_grabbed_view_dives_and_reroots_without_a_jump",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        295,
+        317
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_long_dive_of_hundreds_of_levels_stays_finite_and_never_jumps",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "300 levels in cell mode (no point-settle cases): both draw paths' numbers stay finite and bounded and no frame jumps",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      },
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_long_dive_of_hundreds_of_levels",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        147,
+        155
+       ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_the_cpu_and_the_gpu_paths_draw_deep_in_a_dive",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        254,
+        264
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_negative_rate_climbs_back_out_to_the_whole_shape",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "dives in then climbs out: empty path, not inside, zoom at Z_HOME, pan 0 and held there",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_negative_rate_climbs_back_out_to_the_whole_shape",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        175,
+        192
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reroot_then_a_source_letting_go_keeps_the_picture",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after a re-root and a source letting go zoom and pan are unchanged",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_reroot_then_a_source_letting_go_keeps_the_picture",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        540,
+        558
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reroot_under_modulation_lands_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a modulated zoom or pan adopts the re-root once so the picture is not applied twice",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_reroot_under_modulation_lands_once",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        480,
+        501
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_shape_that_is_no_fractal_is_left_alone",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a Tesseract keeps its zoom under frac_dive, is not re-rooted, and switching to it leaves the space and makes the shape an object again",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_another_shape_ignores_the_rate",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        359,
+        363
+       ]
+      },
+      {
+       "id": "tests/test_fractal.py::test_another_shape_is_left_alone",
+       "file": "tests/test_fractal.py",
+       "lines": [
+        120,
+        125
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_another_shape_leaves_the_space",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        275,
+        281
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_spinning_dive_turns_about_the_middle",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "30-level dive with the shape spinning, still asserting no jump and centred cell",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_spinning_dive_turns_about_the_middle",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        158,
+        164
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "zooming out across the crossing scales the pan about the middle and eases home",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_wheel_notch_that_takes_the_view_back_outside_holds_the_middle",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        858,
+        885
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a wheel notch at the middle inside a dive keeps the path, the framing and the point under the middle",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        754,
+        776
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_wheel_zoom_outside_a_fractal_is_about_the_cursor_as_before",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a non-fractal shape's wheel zoom scales pan about the cursor, unchanged by the fractal code",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_wheel_zoom_outside_a_fractal_is_about_the_cursor_as_before",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        779,
+        788
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_zoom_in_that_only_slows_a_climb_is_about_the_middle",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a zoom that only slows a climb moves no point under the middle and keeps the path",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_zoom_in_that_only_slows_a_climb_is_about_the_middle",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        913,
+        938
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_all_the_way_out_is_the_whole_shape_centred",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "all the way out returns to the whole shape centred with an empty path",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal.py::test_all_the_way_out_is_the_whole_shape_centred",
+       "file": "tests/test_fractal.py",
+       "lines": [
+        96,
+        108
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_object_is_never_rerooted",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "whenever a path exists the dive is inside and the world's shape is the space, and it returns to an object at the top",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      },
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_an_object_is_never_rerooted",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        111,
+        124
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_nothing_jumps_going_in_down_and_out",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "zooms in 45 and out 45 frames in every fractal and offset, drawn points unmoved across crossings and re-roots",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_nothing_jumps_going_in_down_and_out",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        80,
+        108
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_reset_and_to_the_top_leave_the_dive",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "camera.reset and frac_top clear the path and return zoom 1 and pan 0, yaw kept",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal.py::test_reset_view_comes_back_out",
+       "file": "tests/test_fractal.py",
+       "lines": [
+        111,
+        117
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_to_the_top_leaves_every_cell",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        628,
+        639
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_dive_rate_is_a_param_a_route_drives",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "view.frac_dive is persisted and modulatable, a route dives at +1 level/s and camera.zoom base follows re-roots",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_the_dive_rate_is_a_param_a_route_drives",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        320,
+        335
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_dive_runs_at_its_rate_and_holds_at_zero",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "1.5 levels a second for 10 s gives about 15 levels, and at rate 0 zoom, pan and path hold for 20 frames",
+     "outcomes": [
+      {
+       "id": "render.10",
+       "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_the_dive_runs_at_its_rate",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        167,
+        172
+       ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_a_rate_of_zero_holds_still",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        195,
+        204
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_fractal_cells.py",
+   "topic": "where the GPU and the cull put a fractal's cells",
+   "tests": [
+    {
+     "name": "test_an_additive_frame_draws_every_cell_and_copy",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "the additive GPU frame lights over 85% of the sorted CPU frame's pixels, and five copies light about five times one copy's pixels (not just any byte)",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      },
+      {
+       "id": "render.17",
+       "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_an_additive_frame_draws_the_cells",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        160,
+        174
+       ]
+      },
+      {
+       "id": "tests/test_fractal_gpu.py::test_an_additive_frame_draws_every_copy",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        177,
+        180
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_draw_scene_hands_the_offset_to_the_fractal",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a fractal offset 6 units aside lights under half the pixels in a real draw_scene",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_draw_scene_hands_the_offset_to_the_fractal",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        283,
+        295
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_additive_frame_hands_the_copies_cull_a_box_around_the_cells",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the additive frame's P bounds contain every point of the sorted frame so copies are not culled away",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_additive_frame_hands_the_copies_cull_a_box_around_the_cells",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        183,
+        190
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_cull_reads_where_the_fractal_is_drawn",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an offset 40 units off screen leaves only the bare top split, and every kept cell of a turned fractal lands within reach of the screen through the model matrix",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_a_fractal_moved_off_screen_is_culled",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        233,
+        242
+       ]
+      },
+      {
+       "id": "tests/test_fractal_gpu.py::test_a_turned_fractal_is_culled_where_it_is_drawn",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        245,
+        264
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_gpu_places_a_cell_and_its_cue_with_the_worlds_offset",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "with a world offset the depth cue is the distance from the eye after the model matrix and the GPU places the cell where Walk.place does",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_cue_reads_the_offset",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        267,
+        280
+       ]
+      },
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_gpu_places_a_cell_where_the_cpu_does_with_an_offset",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        148,
+        157
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_gpu_places_every_corner_where_the_cpu_does",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "probes FRAC_PLACE on the GPU against Walk.place for every fractal within float32 tolerance",
+     "outcomes": [
+      {
+       "id": "render.11",
+       "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_gpu_places_every_corner_where_the_cpu_does",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        120,
+        145
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_fractal_saved_dive.py",
+   "topic": "a dive saved, loaded, undone and crossed in and out; the fractal controls as the look's own",
+   "tests": [
+    {
+     "name": "test_a_camera_an_undo_restores_is_taken_as_it_is",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after an undo-style restore of zoom and pan the next dive step keeps them as written",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_camera_an_undo_restores_is_taken_as_it_is",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        423,
+        440
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_crossing_keeps_the_body_moving_as_it_was",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the drawn velocity field of a coasting body is the same after crossing in and out",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_crossing_keeps_the_body_moving_as_it_was",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        208,
+        227
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_deck_switch_and_back_moves_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the other deck on air and back leaves drawn points unmoved",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_deck_switch_and_back_moves_nothing",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        420,
+        434
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dive_round_trips_through_a_loadable_patch",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized: a dive saved inside reloads path, depth, turn, shift, zoom and pan; an off-air path is saved; a patch at the top writes no dive key; a file from before loads at the top",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_dive_round_trips_through_a_loadable_patch",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        305,
+        322
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_a_dive_made_off_air_is_saved",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        504,
+        520
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_a_loadable_patch_not_inside_writes_no_dive",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        339,
+        343
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_a_loadable_patch_from_before_starts_at_the_top",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        325,
+        336
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dive_saved_under_a_route_holding_another_fractal_comes_back",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a dive saved under a route holding Menger reloads with its path",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_dive_saved_under_a_route_holding_another_fractal_comes_back",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        561,
+        584
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dive_saves_and_loads_with_or_without_its_framing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "to_json/from_json round-trips a dive with no frame key when unframed, and a dive saved mid-pan, reset and loaded keeps its framing",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_dive_with_no_framing_saves_as_before",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        605,
+        615
+       ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_a_saved_dive_keeps_its_framing",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        562,
+        602
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fist_closed_across_the_crossing_keeps_its_hold",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the joint's target equals the shape's written pose after crossing so nothing snaps",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_fist_closed_across_the_crossing_keeps_its_hold",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        230,
+        247
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_flight_inside_is_turned_about_where_the_room_put_the_shape",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a turn of the flight rotates drawn points rigidly about the middle including the room shift",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_flight_inside_is_turned_about_where_the_room_put_the_shape",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        181,
+        192
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_flight_moves_its_framing_rigidly",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fold_flight carries the framing by the flight's rotation and move, w untouched",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_flight_moves_its_framing_rigidly",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        499,
+        511
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_flight_that_only_turns_leaves_no_framing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "folding a pure turn leaves frame zero and later cells still centre",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_flight_that_only_turns_leaves_no_framing",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        477,
+        496
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fractal_setting_that_cannot_land_is_said",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a non-numeric or out-of-range detail is said in the load's notes",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_fractal_setting_that_cannot_land_is_said",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        685,
+        693
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_under_a_route_holding_the_shape_says_why_its_dive_waits",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a load under a route holding another shape notes why the dive waits",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_load_under_a_route_holding_the_shape_says_why_its_dive_waits",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        523,
+        537
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_malformed_dive_is_refused_whole_and_said",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over five bad frames and thirteen malformed dives: from_json errors, the dive stays empty, the rest of the patch lands, the view is at the top and the load says why",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_framing_that_cannot_land_refuses_the_dive_whole",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        618,
+        625
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_a_dive_that_cannot_land_is_refused_whole_and_said",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        346,
+        372
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pan_made_during_a_dive_stays_made",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a pan during a dive is kept as the dive framing and the cell middle lands by it",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_a_pan_made_during_a_dive_stays_made",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        396,
+        420
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reset_inside_brings_the_space_home_and_moves_nothing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a view reset inside leaves the shape an object with identity offset, and a world reset inside leaves the drawn points where they were",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_reset_view_inside_brings_the_space_home",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        264,
+        272
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_reset_world_inside_moves_nothing",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        408,
+        417
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_shape_export_carries_the_fractal_settings",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "parts() values include frac_detail, frac_far and frac_near",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_a_shape_export_carries_the_fractal_settings",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        696,
+        706
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_endless_dive_clipped_to_the_longest_path_saves_and_loads",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "after an endless dive clips its path to MAX_PATH, Dive.to_json then from_json round-trips it with no error",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_an_endless_dive_keeps_its_path_to_the_longest_a_file_takes",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        238,
+        251
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_off_air_climb_out_drops_the_framing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "off air, a climb out clears the framing so a second dive is centred",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_an_off_air_climb_out_drops_the_framing",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        520,
+        544
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_off_air_dive_centres_where_its_room_placement_draws_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a loaded dive with a room shift dives off air exactly as on air",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_an_off_air_dive_centres_where_its_room_placement_draws_it",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        791,
+        808
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unrelated_undo_leaves_the_framing",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "undoing a detail edit keeps the pan framing",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_an_unrelated_undo_leaves_the_framing",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        706,
+        719
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_detail_reach_and_near_move_the_walk",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "frac_detail up gives more split cells and down fewer; frac_far and frac_near move the walk's far and near, floored at 0.2",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_detail_splits_cells_smaller",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        598,
+        601
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_reach_draws_deeper_and_near_lets_cells_come_closer",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        604,
+        617
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_inside_a_4d_fractal_the_flight_travels_through_its_space",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a move inside a 4D fractal shifts pan x and dive.z by the hand's move",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_inside_a_4d_fractal_the_flight_travels_through_its_space",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        166,
+        178
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_inside_the_grip_keeps_no_box_and_no_shaped_inertia",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "inside the grip neither boxes the body nor shapes its inertia, and does outside",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_inside_the_grip_keeps_no_box_and_no_shaped_inertia",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        250,
+        261
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_moving_a_fractal_setting_dirties_the_look",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "changing frac_far changes the patch signature",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_moving_a_fractal_setting_dirties_the_look",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        675,
+        682
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_fractal_controls_are_the_looks_own_under_the_fractal_key",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "Detail, Reach, Near and Dive save under the fractal key and reload (Additive not), a patch without dive loads it at 0, and a non-fractal look writes no fractal key and loads defaults",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_the_fractal_controls_are_the_looks_own",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        642,
+        658
+       ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_the_dive_rate_saves_in_a_loadable_patch",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        338,
+        356
+       ]
+      },
+      {
+       "id": "tests/test_fractal_grab.py::test_only_a_fractal_look_writes_the_fractal_key_and_a_look_without_it_draws_its_own",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        661,
+        672
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_shape_goes_inside_once_it_no_longer_fits_the_box",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "crossing inside happens at the box limit and out only under FIT_OUT, with hysteresis",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_the_shape_goes_inside_once_it_no_longer_fits_the_box",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        127,
+        144
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_edits_during_a_dive_are_two_steps",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "with a dive running two slider edits are two undo steps and undoing one leaves the dive going",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_two_edits_during_a_dive_are_two_steps",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        648,
+        673
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_loads_within_the_settle_time_undo_one_at_a_time",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two loads inside the settle time undo one at a time to zoom 2 then 1",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_two_loads_within_the_settle_time_undo_one_at_a_time",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        890,
+        910
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_undoing_a_load_puts_the_camera_back_as_it_was",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "undoing a load of a diving patch restores shape, zoom and pan",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_undoing_a_load_puts_the_camera_back_as_it_was",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        731,
+        751
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_undoing_a_pan_takes_its_framing_back",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "with and without a steady route on pan, undoing a pan leaves no framing and redo restores it",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_undoing_a_pan_takes_its_framing_back",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        686,
+        703
+       ]
+      },
+      {
+       "id": "tests/test_fractal_dive.py::test_undoing_a_pan_with_a_route_on_it_leaves_no_framing",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        833,
+        855
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_undoing_a_pause_resumes_from_the_paused_view",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "undoing a pause restores the rate and the camera in the paused cell",
+     "outcomes": [
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_dive.py::test_undoing_a_pause_resumes_from_the_paused_view",
+       "file": "tests/test_fractal_dive.py",
+       "lines": [
+        813,
+        830
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

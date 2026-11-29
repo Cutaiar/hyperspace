@@ -1,0 +1,1748 @@
+{
+ "batch": "devices-1",
+ "area": "devices",
+ "files": [
+  {
+   "path": "tests/devices/test_one_device_fails_alone.py",
+   "topic": "a device's exception, a failed open, the retry schedule and a lost device (devices.1, 2)",
+   "tests": [
+    {
+     "name": "test_a_raise_in_one_devices_poll_or_feed_is_its_error_line_and_the_rest_run",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a raising poll or feed becomes that device's error and the frame's first error, every other device still runs, the raising device delivers no rows and a clean poll clears it",
+     "outcomes": [
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_one_devices_exception_never_stops_the_frame",
+       "file": "tests/test_devices.py",
+       "lines": [
+        335,
+        352
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_broken_said_hook_is_a_note_never_the_frames_end",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a raising connect/lost hook is recorded as a note and the poll goes on",
+     "outcomes": [
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
+      },
+      {
+       "id": "devices.9",
+       "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_wants.py::test_a_broken_hook_is_a_note_never_the_frames_end",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        357,
+        367
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bad_entry_or_refused_open_of_any_kind_is_its_error_line",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a missing hand tape, ten bad OSC entries and a hid open that raises: each leaves an error status line on that device (and one note), never an exception",
+     "outcomes": [
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
+      },
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.32",
+       "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+       "severity": 2
+      },
+      {
+       "id": "devices.33",
+       "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_tape.py::test_a_bad_tape_path_is_a_note_the_pages_show",
+       "file": "tests/test_hands_tape.py",
+       "lines": [
+        116,
+        142
+       ]
+      },
+      {
+       "id": "tests/test_osc.py::test_a_bad_entry_is_an_error_line_never_a_crash",
+       "file": "tests/test_osc.py",
+       "lines": [
+        261,
+        280
+       ]
+      },
+      {
+       "id": "tests/test_pads_hid.py::test_a_refused_open_says_why_on_the_system_line",
+       "file": "tests/test_pads_hid.py",
+       "lines": [
+        553,
+        572
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_failed_open_is_said_once_and_retried_on_the_ports_schedule",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a raising open is said once and retried every 2 s five times then every 10 s, the schedule equal to midi.Ports', and the device is polled the frame it opens",
+     "outcomes": [
+      {
+       "id": "devices.2",
+       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_the_registry_retries_a_failed_open_and_a_lost_device_reconnects_itself",
+       "file": "tests/test_devices.py",
+       "lines": [
+        365,
+        402
+       ]
+      },
+      {
+       "id": "tests/test_devices.py::test_the_retry_schedule_is_the_ports_schedule",
+       "file": "tests/test_devices.py",
+       "lines": [
+        64,
+        72
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_desk_missing_at_launch_is_lost_its_rows_wait_and_it_comes_up_with_its_lights",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with no ports the desk reads lost with its rows waiting; plugged in it connects by itself with its intro and lights, no relaunch",
+     "outcomes": [
+      {
+       "id": "devices.2",
+       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_inputs.py::test_a_missing_desk_is_lost_its_rows_wait_and_it_comes_up_with_its_feedback",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        323,
+        353
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_raise_in_open_learn_act_or_send_is_that_devices_error_line",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "parametrized over open, learn, act and send: a raise there becomes that device's `error: ...` line and the frame's first error while every other device runs that frame",
+     "outcomes": [
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_entries_and_list_changes.py",
+   "topic": "each entry one device, and the list changing while the app runs (devices.3, 4)",
+   "tests": [
+    {
+     "name": "test_each_entry_becomes_exactly_one_device_by_its_kind",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "an off entry is an off device still listing its schemes, an unknown kind an UnknownDevice said once and not opened, and each kind in the table makes one device of that kind",
+     "outcomes": [
+      {
+       "id": "devices.3",
+       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_the_kinds_table_maps_each_kind_and_make_sorts_an_entry",
+       "file": "tests/test_devices.py",
+       "lines": [
+        75,
+        106
+       ]
+      }
+     ],
+     "rewrite": "keep the off, unknown-kind and each-kind-makes-one-device asserts; drop the exact KINDS set, scheme tuples, 27-sources count and Port equality"
+    },
+    {
+     "name": "test_a_role_listed_twice_or_a_second_feeder_of_a_scheme_is_refused_naming_both",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a duplicate role and a second enabled device feeding an already-fed scheme (hands, OSC) are RefusedDevices naming the first, an off one claims nothing, and the refused one opens when the first leaves",
+     "outcomes": [
+      {
+       "id": "devices.3",
+       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
+       "severity": 2
+      },
+      {
+       "id": "devices.4",
+       "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_a_role_listed_twice_is_refused_and_a_joystick_pins_a_pad",
+       "file": "tests/test_devices.py",
+       "lines": [
+        263,
+        281
+       ]
+      },
+      {
+       "id": "tests/test_devices.py::test_a_second_enabled_device_claiming_a_scheme_is_refused_with_a_note",
+       "file": "tests/test_devices.py",
+       "lines": [
+        109,
+        160
+       ]
+      },
+      {
+       "id": "tests/test_osc.py::test_an_osc_role_on_a_fed_scheme_is_refused_and_an_off_one_still_lists_its_scheme",
+       "file": "tests/test_osc.py",
+       "lines": [
+        283,
+        301
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_desks_open_each_with_its_profile_and_its_own_rows",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an APC40 and a generic desk both open with their roles and qualifiers, the generic one gets no output and its CC does nothing",
+     "outcomes": [
+      {
+       "id": "devices.3",
+       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
+       "severity": 2
+      },
+      {
+       "id": "devices.8",
+       "outcome": "One desk owns the unqualified MIDI rows and SHIFT: the first MIDI entry whose profile is bindings.json's (apc40 by default), else the first listed; every other desk's rows are its own `cc@<role>:...`. Every other scheme's bare rows belong to the first enabled, unqualified device publishing it. The table is told both before any desk opens and on every list change.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_inputs.py::test_two_desks_open_each_with_its_profile_and_its_own_rows",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        255,
+        281
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a second pad publishes axis@p2 / pair@p2 schemes, ports, wants and primaries, the factory pad rows fire only for the first, and it becomes primary when the first leaves",
+     "outcomes": [
+      {
+       "id": "devices.3",
+       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
+       "severity": 2
+      },
+      {
+       "id": "devices.7",
+       "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
+       "severity": 2
+      },
+      {
+       "id": "devices.8",
+       "outcome": "One desk owns the unqualified MIDI rows and SHIFT: the first MIDI entry whose profile is bindings.json's (apc40 by default), else the first listed; every other desk's rows are its own `cc@<role>:...`. Every other scheme's bare rows belong to the first enabled, unqualified device publishing it. The table is told both before any desk opens and on every list change.",
+       "severity": 2
+      },
+      {
+       "id": "devices.24",
+       "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
+       "severity": 2
+      },
+      {
+       "id": "devices.27",
+       "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_two_pads_open_each_under_its_role",
+       "file": "tests/test_devices.py",
+       "lines": [
+        163,
+        222
+       ]
+      },
+      {
+       "id": "tests/test_paired_axes.py::test_a_second_pads_ports_are_its_own",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        508,
+        512
+       ]
+      },
+      {
+       "id": "tests/test_device_inputs.py::test_a_pre_run_bindings_json_means_the_first_pad_with_two_pads_listed",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        476,
+        518
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_meta_hit_row_waits_dormant_while_its_device_is_not_listed",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a phone hit row survives load and rewrite with no phone listed and is accepted once the registry lists it",
+     "outcomes": [
+      {
+       "id": "devices.3",
+       "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
+       "severity": 2
+      },
+      {
+       "id": "devices.7",
+       "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_osc.py::test_a_meta_hit_row_waits_while_its_device_is_not_listed",
+       "file": "tests/test_osc.py",
+       "lines": [
+        368,
+        397
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_list_is_watched_and_a_moved_list_closes_opens_and_reopens_only_what_changed",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "every WATCH_FRAMES the watch applies adds, removes and changes, ignores the same content, and keeps the old list on a bad entry or a parse error",
+     "outcomes": [
+      {
+       "id": "devices.4",
+       "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_the_config_list_is_watched_every_30_frames_and_a_bad_edit_keeps_the_old_list",
+       "file": "tests/test_devices.py",
+       "lines": [
+        464,
+        507
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_malformed_entry_stops_a_launch_or_raises_out_of_a_watch",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over malformed entries in the file: building the registry at launch and a later watch both carry on and never raise",
+     "outcomes": [
+      {
+       "id": "devices.4",
+       "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
+       "severity": 3
+      },
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devicelist.py::test_no_entry_in_the_list_stops_a_launch",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        526,
+        532
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_no_entry_in_the_list_raises_out_of_a_watch",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        515,
+        523
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_close.py",
+   "topic": "quit and restart close every device, last listed first, best-effort (devices.5)",
+   "tests": [
+    {
+     "name": "test_close_runs_last_listed_first_and_a_raising_close_is_a_note",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the close order is last to first and a raising close is a note while the rest still close",
+     "outcomes": [
+      {
+       "id": "devices.5",
+       "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_the_close_list_is_every_device_last_listed_first_and_survives_a_broken_one",
+       "file": "tests/test_devices.py",
+       "lines": [
+        405,
+        416
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pad_closed_lets_go_of_what_its_buttons_held_and_stops_its_reader",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "closing a PadDevice with BACK held releases the chase even when the router's let-go raises, drops the io, and Pad.close stops and joins the USB reader and is safe twice",
+     "outcomes": [
+      {
+       "id": "devices.5",
+       "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
+       "severity": 3
+      },
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_closing_the_pad_device_lets_go_of_back",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        812,
+        825
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_a_pad_device_closed_lets_go_even_if_the_router_throws",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        828,
+        837
+       ]
+      },
+      {
+       "id": "tests/test_devices.py::test_pad_close_stops_the_usb_reader_and_forgets_the_pad",
+       "file": "tests/test_devices.py",
+       "lines": [
+        709,
+        729
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_desk_closed_lets_go_of_its_presses_and_returns_to_generic_mode",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "closing the desk with a button down releases the chase and the generic-mode sysex is the last message sent",
+     "outcomes": [
+      {
+       "id": "devices.5",
+       "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
+       "severity": 3
+      },
+      {
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
+      },
+      {
+       "id": "devices.21",
+       "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_base_chase.py::test_a_desk_closed_lets_go",
+       "file": "tests/test_base_chase.py",
+       "lines": [
+        863,
+        870
+       ]
+      },
+      {
+       "id": "tests/test_midi.py::test_close_returns_to_generic_mode",
+       "file": "tests/test_midi.py",
+       "lines": [
+        513,
+        518
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_momentary_held_when_the_desk_moves_is_let_go_on_the_deck_it_held",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a momentary held on deck 1 is let go there when the desk moves to deck 2",
+     "outcomes": [
+      {
+       "id": "devices.5",
+       "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
+       "severity": 3
+      },
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      },
+      {
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_a_momentary_held_when_the_desk_moves_is_let_go_on_the_deck_it_held",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        268,
+        277
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_leap_closes_and_swallows_a_failing_disconnect",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "close disconnects and a raising disconnect does not propagate",
+     "outcomes": [
+      {
+       "id": "devices.5",
+       "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_leap.py::test_close_disconnects_and_swallows_a_failure",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        292,
+        299
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_closing_a_joycon_reader_cuts_its_connect_sequence_short",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "closing a reader stuck in an unanswered setup ends its thread within 0.6 s",
+     "outcomes": [
+      {
+       "id": "devices.5",
+       "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
+       "severity": 3
+      },
+      {
+       "id": "devices.23",
+       "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pads_nintendo.py::test_closing_the_reader_cuts_a_connect_sequence_short",
+       "file": "tests/test_pads_nintendo.py",
+       "lines": [
+        196,
+        215
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_frame_slots_and_decks.py",
+   "topic": "the three frame slots in list order, and each device acting on the deck its pointer is on (devices.6)",
+   "tests": [
+    {
+     "name": "test_devices_run_poll_learn_act_then_feed_then_send_in_list_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the log order is poll, learn, act, then feed, then send, in list order, with closed devices skipped",
+     "outcomes": [
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_devices_run_in_list_order_poll_learn_act_then_feed_then_send",
+       "file": "tests/test_devices.py",
+       "lines": [
+        311,
+        332
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_press_that_completed_a_learn_delivers_no_rows_that_frame",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a pad press that completed a learn delivers no rows that frame",
+     "outcomes": [
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      },
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_the_pad_shim_polls_learns_and_delivers_rows_as_the_frame_did",
+       "file": "tests/test_devices.py",
+       "lines": [
+        561,
+        591
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_shim_runs_its_halves_in_their_slots",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the bridge reconnects in poll, publishes in feed and transmits in send; the hands poll in the feed slot with the offered learn; after a frame the router holds the hand and hands lanes and labels; statuses map lost / error / connected",
+     "outcomes": [
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      },
+      {
+       "id": "devices.9",
+       "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      },
+      {
+       "id": "devices.12",
+       "outcome": "Bridge in: pitch bend on channel channel+i and the CC pair cc+i / cc+i+32 both land in ext lane i as v/16383, a pair in either order or an MSB alone the same; the ext vector is no source until the first message arrives and is let go when the port vanishes; its labels are `ext i` with rests 0.",
+       "severity": 2
+      },
+      {
+       "id": "devices.29",
+       "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_the_bridge_is_one_device_with_a_source_half_and_a_sink_half",
+       "file": "tests/test_devices.py",
+       "lines": [
+        650,
+        678
+       ]
+      },
+      {
+       "id": "tests/test_devices.py::test_the_hands_shim_makes_the_instruments_one_call_from_the_feed_slot",
+       "file": "tests/test_devices.py",
+       "lines": [
+        594,
+        615
+       ]
+      },
+      {
+       "id": "tests/test_device_inputs.py::test_the_hands_run_on_the_registry_through_hands_device",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        395,
+        410
+       ]
+      }
+     ],
+     "rewrite": "the hands-on-registry part asserts the hand and hands feeds and labels after a frame and drops the check of the device's module name"
+    },
+    {
+     "name": "test_a_device_gets_its_pointer_whenever_it_opens_and_its_own_io_takes_one_without_recursing",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a device opened after the registry was pointed receives the pointer and reads deck state through it, and a device that is its own io takes a pointer without recursing",
+     "outcomes": [
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_a_controller_that_opens_later_gets_its_pointer",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        420,
+        430
+       ]
+      },
+      {
+       "id": "tests/test_devices.py::test_a_device_that_is_its_own_io_takes_a_pointer",
+       "file": "tests/test_devices.py",
+       "lines": [
+        817,
+        831
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_device_on_deck_2_moves_deck_2_and_leaves_deck_1",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over the desk writing a param, the pad firing a row, a bank pad loading a patch and an armed desk learn: each lands on deck 2's router/table only, deck 1 and the panel's view untouched",
+     "outcomes": [
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      },
+      {
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
+      },
+      {
+       "id": "devices.20",
+       "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_the_desk_on_deck_2_moves_deck_2_and_keeps_its_rows_there",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        171,
+        191
+       ]
+      },
+      {
+       "id": "tests/test_meta_controller.py::test_the_pad_on_deck_2_fires_deck_2s_rows_on_deck_2",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        368,
+        384
+       ]
+      },
+      {
+       "id": "tests/test_meta_controller.py::test_a_learn_armed_on_the_panels_deck_lands_in_its_table",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        221,
+        230
+       ]
+      }
+     ],
+     "gone": [
+      "tests/test_meta_controller.py::test_a_bank_pad_on_deck_2_loads_on_deck_2_and_its_light_is_deck_2s"
+     ]
+    },
+    {
+     "name": "test_a_desk_moved_mid_gesture_leaves_nothing_on_either_deck",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "after the desk moves, the held note and the glide on deck 1 are gone and the note-off fires nothing on deck 2's momentary row",
+     "outcomes": [
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      },
+      {
+       "id": "devices.14",
+       "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+       "severity": 2
+      },
+      {
+       "id": "devices.17",
+       "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+       "severity": 2
+      },
+      {
+       "id": "devices.19",
+       "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_controller.py::test_a_desk_moved_mid_gesture_leaves_nothing_of_the_deck_it_left",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        194,
+        207
+       ]
+      },
+      {
+       "id": "tests/test_meta_controller.py::test_a_release_after_a_desk_moved_goes_nowhere_on_the_new_deck",
+       "file": "tests/test_meta_controller.py",
+       "lines": [
+        252,
+        265
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_pads_on_two_decks_each_read_their_own_decks_dial_modes",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two pads on two decks read their own deck's dial modes",
+     "outcomes": [
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      },
+      {
+       "id": "devices.25",
+       "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dial.py::test_two_pads_on_two_decks_each_read_their_own",
+       "file": "tests/test_dial.py",
+       "lines": [
+        367,
+        374
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_crossfader_and_master_move_the_meta_param_whatever_deck_the_desk_is_on",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the desk's crossfader and MASTER move the meta param whichever deck the desk's player is on",
+     "outcomes": [
+      {
+       "id": "devices.6",
+       "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_on_off_air.py::test_the_two_verbs_on_the_rows_of_the_desk",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        90,
+        112
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_schemes_and_ownership.py",
+   "topic": "the schemes, wants and rows the registry hands out, and which desk owns the bare rows (devices.7, 8)",
+   "tests": [
+    {
+     "name": "test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "continuous_schemes is the built-ins then each device's feeds in list order with off devices included; router schemes, learn wants and row schemes follow the list including a newly added device; a bridge on or off arms no learn",
+     "outcomes": [
+      {
+       "id": "devices.7",
+       "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_inputs.py::test_schemes_wants_and_row_schemes_come_from_the_registry",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        415,
+        448
+       ]
+      },
+      {
+       "id": "tests/test_devices.py::test_continuous_schemes_are_the_builtins_then_each_devices_feeds_in_list_order",
+       "file": "tests/test_devices.py",
+       "lines": [
+        430,
+        445
+       ]
+      },
+      {
+       "id": "tests/test_devices.py::test_a_bridge_on_or_off_arms_no_learn",
+       "file": "tests/test_devices.py",
+       "lines": [
+        448,
+        454
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_desk_whose_profile_wrote_the_table_owns_the_bare_rows_and_shift",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "with a generic box listed or adopted above the APC40, the APC40 still owns the bare rows and SHIFT and stays first midi role; a lone generic desk owns them",
+     "outcomes": [
+      {
+       "id": "devices.8",
+       "outcome": "One desk owns the unqualified MIDI rows and SHIFT: the first MIDI entry whose profile is bindings.json's (apc40 by default), else the first listed; every other desk's rows are its own `cc@<role>:...`. Every other scheme's bare rows belong to the first enabled, unqualified device publishing it. The table is told both before any desk opens and on every list change.",
+       "severity": 2
+      },
+      {
+       "id": "devices.36",
+       "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_inputs.py::test_the_desk_whose_profile_wrote_the_table_owns_the_unqualified_rows",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        551,
+        568
+       ]
+      },
+      {
+       "id": "tests/test_devicelist.py::test_a_generic_desk_beside_the_apc40_never_takes_its_rows",
+       "file": "tests/test_devicelist.py",
+       "lines": [
+        287,
+        293
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_factory_bindings_and_every_library_patch_load_quietly_with_two_desks_and_a_pad",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the factory bindings file loads with two desks and a pad with no note or rewrite, and every library patch loads with no desk note or dirt",
+     "outcomes": [
+      {
+       "id": "devices.8",
+       "outcome": "One desk owns the unqualified MIDI rows and SHIFT: the first MIDI entry whose profile is bindings.json's (apc40 by default), else the first listed; every other desk's rows are its own `cc@<role>:...`. Every other scheme's bare rows belong to the first enabled, unqualified device publishing it. The table is told both before any desk opens and on every list change.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_inputs.py::test_a_pre_run_bindings_json_and_every_loadable_load_quietly_with_two_desks",
+       "file": "tests/test_device_inputs.py",
+       "lines": [
+        453,
+        473
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_coming_and_going.py",
+   "topic": "devices connecting, lost or off are said once and listened for; the SYSTEM lines and the patch's wanted devices (devices.9)",
+   "tests": [
+    {
+     "name": "test_a_connect_or_loss_is_said_once_with_its_controls_and_the_listeners_told_once_a_frame",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the launch says nothing, 100 steady frames fire nothing, the APC40 plugged in over a fake bus is said once with 26 controls, two devices changing in one frame are both said and the listeners told once",
+     "outcomes": [
+      {
+       "id": "devices.9",
+       "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.2",
+       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_wants.py::test_the_hook_fires_once_per_change_with_the_count_and_never_when_steady",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        261,
+        290
+       ]
+      },
+      {
+       "id": "tests/test_device_wants.py::test_a_midi_device_coming_back_fires_the_listeners_once_and_the_hook_once",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        370,
+        395
+       ]
+      },
+      {
+       "id": "tests/test_device_wants.py::test_two_devices_changing_in_one_frame_tell_the_listeners_once",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        293,
+        303
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_error_never_flaps_but_a_failed_open_that_succeeds_is_said",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an alternating raising poll says nothing, a failed open that later succeeds is said once as connected",
+     "outcomes": [
+      {
+       "id": "devices.9",
+       "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.2",
+       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_wants.py::test_an_error_is_no_coming_or_going_but_a_failed_open_that_succeeds_is",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        306,
+        354
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_device_added_to_the_list_is_said_through_apply",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a list applied with a new off device says it, and a removal says nothing",
+     "outcomes": [
+      {
+       "id": "devices.4",
+       "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
+       "severity": 3
+      },
+      {
+       "id": "devices.9",
+       "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_wants.py::test_a_device_added_to_config_says_it_through_apply",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        413,
+        421
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_device_status_maps_to_connected_lost_off_or_error",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a listed hands device's want reads off, lost or connected; the MIDI shim reads connected, lost and error off its ports and its poll does the rows",
+     "outcomes": [
+      {
+       "id": "devices.9",
+       "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+       "severity": 2
+      },
+      {
+       "id": "devices.2",
+       "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_wants.py::test_a_listed_hands_device_is_off_or_lost_or_connected",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        95,
+        103
+       ]
+      },
+      {
+       "id": "tests/test_devices.py::test_the_midi_shim_polls_and_reads_its_status_off_the_ports",
+       "file": "tests/test_devices.py",
+       "lines": [
+        681,
+        706
+       ]
+      }
+     ],
+     "rewrite": "assert only the status mapping and that poll does the rows; drop the apc40.LAYOUT port count and the exact line text"
+    },
+    {
+     "name": "test_the_system_page_has_one_line_per_device_and_a_raising_status_is_a_line",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "one SYSTEM line per device and a raising status becomes a line",
+     "outcomes": [
+      {
+       "id": "devices.9",
+       "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_lines_and_the_system_pages_text",
+       "file": "tests/test_devices.py",
+       "lines": [
+        512,
+        530
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_patchs_wanted_devices_are_its_own_rows_in_words",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "only the loadable's rows count (no meta, disabled or built-in scheme), one knob on two params is one control, wants_for keeps only rows landing on the asked ids, and hand rows with no hands entry want a missing leap with the rows in words",
+     "outcomes": [
+      {
+       "id": "devices.9",
+       "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_device_wants.py::test_only_the_loadables_rows_count_and_never_a_builtin_scheme",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        126,
+        148
+       ]
+      },
+      {
+       "id": "tests/test_device_wants.py::test_wants_for_keeps_the_rows_that_land_on_the_ids_and_want_words_say_them",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        151,
+        168
+       ]
+      },
+      {
+       "id": "tests/test_device_wants.py::test_hand_rows_on_a_meta_without_hands_want_leap_not_in_this_meta",
+       "file": "tests/test_device_wants.py",
+       "lines": [
+        86,
+        92
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_status_change_re_points_the_live_pad_picture",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a controller connected after launch re-runs the listeners so the live pad pick follows the Joy-Con",
+     "outcomes": [
+      {
+       "id": "devices.9",
+       "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_devices.py::test_the_pad_picture_follows_a_controller_connected_after_launch",
+       "file": "tests/test_devices.py",
+       "lines": [
+        794,
+        814
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_sinks.py",
+   "topic": "sink rows seeded once, and the bridge and midi-out sinks sending effective values out (devices.10, 11)",
+   "tests": [
+    {
+     "name": "test_rows_deleted_on_routing_never_come_back",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after deleting sink rows a reload, apply and relaunch seed nothing, and an old file with rows gains the sinks_seeded mark",
+     "outcomes": [
+      {
+       "id": "devices.10",
+       "outcome": "An enabled entry's old `send` list becomes the meta controller's sink rows on its role once, marked in bindings.json (`sinks_seeded`); a role already marked, or already holding sink rows, is never seeded again, so sink rows deleted on ROUTING never come back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sinks.py::test_rows_deleted_on_routing_never_come_back_the_translation_is_marked",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        192,
+        221
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_routed_param_goes_out_as_its_effective_value_after_apply_only_on_change",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "through the registry slots the bridge sends the effective (not base) norm following a modulation offset, only when it changed; a midi-out sink sends a cc14 pair of its row's effective value and reads connected",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sinks.py::test_a_param_routed_to_the_bridge_sends_its_effective_value_after_apply",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        224,
+        252
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_param_lanes_carry_the_effective_norm",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        175,
+        189
+       ]
+      },
+      {
+       "id": "tests/test_sinks.py::test_a_midi_out_sink_sends_its_rows_and_carries_nothing_it_was_not_given",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        283,
+        299
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_lanes_go_out_quantised_to_14_bits_on_each_lanes_channel",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "lanes at ceiling and 1.0 send the quantised value on their channel, quantise clamps to 0 and 14-bit full scale, and cc14 sends the MSB and LSB on the pair",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      },
+      {
+       "id": "devices.12",
+       "outcome": "Bridge in: pitch bend on channel channel+i and the CC pair cc+i / cc+i+32 both land in ext lane i as v/16383, a pair in either order or an MSB alone the same; the ext vector is no source until the first message arrives and is let go when the port vanishes; its labels are `ext i` with rests 0.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_lane_value_mapping_is_routing_dot_py_s",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        116,
+        126
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_quantize_clamps_and_rounds",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        103,
+        106
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_cc14_encoding_out",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        192,
+        199
+       ]
+      }
+     ],
+     "rewrite": "drop the banker's-rounding midpoint assertion; keep the clamp and full scale"
+    },
+    {
+     "name": "test_only_changed_lanes_are_sent_and_no_analyzer_sends_zeros_once",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "50 unchanged frames send nothing and one changed lane sends one message; with no analyzer every lane goes to zero once and not again; a band added at runtime gets its lane",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_idle_lanes_go_silent_and_a_change_goes_out",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        129,
+        142
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_no_analyzer_sends_zeros_once",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        213,
+        224
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_bands_added_at_runtime_get_lanes",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        227,
+        237
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_rate_limit_holds_the_latest_value_for_the_windows_end",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a 1 kHz sweep at rate 100 sends about 20 messages and a blocked change goes out when the window ends",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_rate_limit_holds_the_latest_value",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        145,
+        163
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reconnect_resends_every_lane",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "losing and regaining the out port sends every lane again",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_reconnect_resends_every_lane",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        330,
+        345
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_slots_past_the_encodings_room_are_dropped",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "narrowing the room in both encodings sends only the lanes that fit",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_slots_past_the_room_are_dropped",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        202,
+        210
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bad_sink_entry_is_an_error_line",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an unknown encoding, a cc base with no room, and a midi-out entry with no port each become an error status line",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      },
+      {
+       "id": "devices.1",
+       "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_bad_config_is_refused",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        240,
+        245
+       ]
+      },
+      {
+       "id": "tests/test_sinks.py::test_a_midi_out_entry_with_no_port_is_an_error_line",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        302,
+        306
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_hands_daw_sink_sends_exactly_this_frames_messages_and_handsio_opens_no_port",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the hands-daw sink port receives exactly the messages HandsIO.poll made, in order, directly and through the registry, with HandsIO holding no port",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      },
+      {
+       "id": "devices.31",
+       "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_the_hands_daw_sink_sends_what_the_instrument_made_and_no_port_is_opened",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1402,
+        1412
+       ]
+      },
+      {
+       "id": "tests/test_sinks.py::test_the_hands_daw_sink_on_the_registry_sends_what_handsio_sent",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        332,
+        364
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_lost_or_missing_daw_port_is_looked_for_again_and_the_daw_brought_up_to_date",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a missing DAW port is looked for fast then slowly and resets once open; a lost one is retried, brings notes and axes up to date on return and says a refusal once; a failed virtual port is made again",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands.py::test_a_daw_port_that_stays_missing_is_looked_for_less_often",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1355,
+        1384
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_a_lost_daw_port_is_looked_for_again_and_the_daw_resynced",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1306,
+        1352
+       ]
+      },
+      {
+       "id": "tests/test_hands.py::test_a_virtual_port_is_made_again_when_it_fails",
+       "file": "tests/test_hands.py",
+       "lines": [
+        1387,
+        1399
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_out_port_joins_an_existing_port_else_makes_a_virtual_one",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the out port joins an existing port by name else makes a virtual one, a retry joins existing only, and a refusing backend comes back as an error line",
+     "outcomes": [
+      {
+       "id": "devices.11",
+       "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+       "severity": 2
+      },
+      {
+       "id": "devices.13",
+       "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_hands_leap.py::test_open_out_prefers_an_existing_port_else_makes_a_virtual_one",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        318,
+        334
+       ]
+      },
+      {
+       "id": "tests/test_hands_leap.py::test_open_out_reports_a_refusing_backend",
+       "file": "tests/test_hands_leap.py",
+       "lines": [
+        337,
+        344
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/devices/test_bridge_in.py",
+   "topic": "the DAW bridge's ext lanes coming in (devices.12)",
+   "tests": [
+    {
+     "name": "test_pitch_bend_and_a_cc_pair_land_on_the_same_ext_lane",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "pitch bend and both CC halves for lane 4 land on one lane; an LSB then MSB and a lone MSB give the same value; a wrong channel and a stray CC are ignored",
+     "outcomes": [
+      {
+       "id": "devices.12",
+       "outcome": "Bridge in: pitch bend on channel channel+i and the CC pair cc+i / cc+i+32 both land in ext lane i as v/16383, a pair in either order or an MSB alone the same; the ext vector is no source until the first message arrives and is let go when the port vanishes; its labels are `ext i` with rests 0.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_both_forms_land_on_the_same_lane",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        263,
+        269
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_pairs_land_in_either_order_and_msb_alone",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        250,
+        260
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_14_bit_value_round_trips_in_both_encodings",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "every edge value encodes and decodes back to the same 14-bit value in both encodings",
+     "outcomes": [
+      {
+       "id": "devices.12",
+       "outcome": "Bridge in: pitch bend on channel channel+i and the CC pair cc+i / cc+i+32 both land in ext lane i as v/16383, a pair in either order or an MSB alone the same; the ext vector is no source until the first message arrives and is let go when the port vanishes; its labels are `ext i` with rests 0.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_fourteen_bit_round_trip",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        80,
+        87
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_ext_vector_is_no_source_until_the_first_message_and_let_go_when_the_port_goes",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an ext route through the Router has no source before the first message, holds between messages, moves the param offset, and the feed becomes None when the input drops",
+     "outcomes": [
+      {
+       "id": "devices.12",
+       "outcome": "Bridge in: pitch bend on channel channel+i and the CC pair cc+i / cc+i+32 both land in ext lane i as v/16383, a pair in either order or an MSB alone the same; the ext vector is no source until the first message arrives and is let go when the port vanishes; its labels are `ext i` with rests 0.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_bridge.py::test_ext_route_modulates_a_param_end_to_end",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        272,
+        296
+       ]
+      },
+      {
+       "id": "tests/test_bridge.py::test_lost_input_lets_the_rows_go",
+       "file": "tests/test_bridge.py",
+       "lines": [
+        299,
+        308
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_bridge_publishes_ext_labels_with_rests_0",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the bridge publishes `ext i` labels, rests 0 and its sink ports",
+     "outcomes": [
+      {
+       "id": "devices.12",
+       "outcome": "Bridge in: pitch bend on channel channel+i and the CC pair cc+i / cc+i+32 both land in ext lane i as v/16383, a pair in either order or an MSB alone the same; the ext vector is no source until the first message arrives and is let go when the port vanishes; its labels are `ext i` with rests 0.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_sinks.py::test_the_bridge_publishes_its_ext_labels_and_rests",
+       "file": "tests/test_sinks.py",
+       "lines": [
+        255,
+        267
+       ]
+      }
+     ],
+     "rewrite": "keep the ext labels, rests and sink ports checks; drop the hasattr(ui_routing,'N_EXT') retired-name absence check"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,207 @@
+{
+ "batch": "helpers-3",
+ "modules": [
+  {
+   "module": "test_media_render",
+   "names": [
+    "Still",
+    "Switches",
+    "View",
+    "_draw",
+    "_fbo",
+    "_media",
+    "_renderer",
+    "_rgba",
+    "_shape"
+   ],
+   "importers": [
+    "test_backdrops_numbered.py",
+    "test_black_is_clear.py"
+   ]
+  },
+  {
+   "module": "test_ui_shell",
+   "names": [
+    "CONTROL_SIZE",
+    "FakeLeap",
+    "NARROW_CONTROL",
+    "_click",
+    "_control",
+    "_drawn",
+    "_learn_over",
+    "_mouse",
+    "_output_page",
+    "build_rig",
+    "frame",
+    "graph_menus",
+    "head_menu",
+    "page_frame",
+    "rig"
+   ],
+   "importers": [
+    "test_analyzer_words.py",
+    "test_black_is_clear.py",
+    "test_control_widgets.py",
+    "test_deck_words.py",
+    "test_desk_coverage.py",
+    "test_device_wants.py",
+    "test_dial.py",
+    "test_displays.py",
+    "test_effect_picker.py",
+    "test_fx.py",
+    "test_gpu_cost.py",
+    "test_graph_areas.py",
+    "test_graph_edit.py",
+    "test_graph_far.py",
+    "test_graph_fit.py",
+    "test_graph_groups.py",
+    "test_graph_head.py",
+    "test_graph_hover.py",
+    "test_graph_legible.py",
+    "test_graph_patch_only.py",
+    "test_graph_starters.py",
+    "test_graphview.py",
+    "test_graphview_devices.py",
+    "test_hands_dance.py",
+    "test_hands_grab.py",
+    "test_hands_orbit.py",
+    "test_hands_room.py",
+    "test_hotplug.py",
+    "test_layer_boundary.py",
+    "test_mask_thumbnails.py",
+    "test_media_panel.py",
+    "test_meta_rule.py",
+    "test_modifiers.py",
+    "test_node_mode_graph.py",
+    "test_node_mode_pad.py",
+    "test_on_off_air.py",
+    "test_pair_consent.py",
+    "test_patches_frame_kinds.py",
+    "test_person_words.py",
+    "test_person_words_saved.py",
+    "test_playlist.py",
+    "test_save_live.py",
+    "test_shape_wire.py",
+    "test_thumb_card.py",
+    "test_thumbnails.py",
+    "test_ui_bands.py",
+    "test_ui_browse.py",
+    "test_ui_camera.py",
+    "test_ui_desk.py",
+    "test_ui_driver.py",
+    "test_ui_feel.py",
+    "test_ui_fine.py",
+    "test_ui_kept.py",
+    "test_ui_kinect.py",
+    "test_ui_loadable.py",
+    "test_ui_media.py",
+    "test_ui_output.py",
+    "test_ui_pad.py",
+    "test_ui_pane.py",
+    "test_ui_players.py",
+    "test_ui_routing.py",
+    "test_ui_seq.py",
+    "test_undo_hand.py",
+    "test_undo_stacks.py",
+    "test_unwired_thumbs.py",
+    "test_video_sound_path.py",
+    "test_wire_take_over.py"
+   ]
+  },
+  {
+   "module": "test_ui_pane",
+   "names": [
+    "_click_view",
+    "_focus_rig",
+    "_only",
+    "_spills",
+    "_st",
+    "_tall_driver"
+   ],
+   "importers": [
+    "test_black_is_clear.py",
+    "test_playlist.py",
+    "test_save_live.py",
+    "test_undo_stacks.py",
+    "test_video_sound_path.py"
+   ]
+  },
+  {
+   "module": "test_black_is_clear",
+   "names": [
+    "Still",
+    "_built",
+    "_media",
+    "_passes",
+    "_renderer",
+    "_section"
+   ],
+   "importers": [
+    "test_backdrops_numbered.py",
+    "test_curve_and_ramp.py"
+   ]
+  },
+  {
+   "module": "test_camera",
+   "names": [
+    "_draw",
+    "_rows",
+    "_view"
+   ],
+   "importers": [
+    "test_stroke_space.py"
+   ]
+  },
+  {
+   "module": "test_cloud_node",
+   "names": [
+    "registry"
+   ],
+   "importers": [
+    "test_cloud_migration.py"
+   ]
+  },
+  {
+   "module": "test_deck",
+   "names": [
+    "_feed"
+   ],
+   "importers": [
+    "test_deck_crossfade.py"
+   ]
+  },
+  {
+   "module": "test_midi",
+   "names": [
+    "FakeIn",
+    "FakeOut",
+    "K_MIX",
+    "TICK",
+    "cc",
+    "leds",
+    "note",
+    "push",
+    "rig",
+    "shift",
+    "slew_rig"
+   ],
+   "importers": [
+    "test_deck_crossfade.py",
+    "test_desk.py",
+    "test_desk_faders.py",
+    "test_desk_findings.py",
+    "test_desk_trust.py",
+    "test_device_inputs.py",
+    "test_idle_lights.py",
+    "test_learn.py",
+    "test_meta_controller.py",
+    "test_meta_rule.py",
+    "test_midi14.py",
+    "test_node_desk.py",
+    "test_node_mode_graph.py",
+    "test_on_off_air.py",
+    "test_seq_page.py"
+   ]
+  }
+ ]
+}

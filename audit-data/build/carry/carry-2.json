@@ -1,0 +1,227 @@
+{
+ "batch": "carry-2",
+ "files": [
+  {
+   "file": "tests/test_env_seq_regressions.py",
+   "tests": [
+    {
+     "name": "test_a_gate_note_switched_to_one_shot_still_releases",
+     "lines": [
+      19,
+      29
+     ]
+    },
+    {
+     "name": "test_a_gate_notes_auto_release_lands_after_a_switch_to_one_shot",
+     "lines": [
+      32,
+      39
+     ]
+    },
+    {
+     "name": "test_a_one_shot_switched_to_gate_mid_decay_still_closes_at_decays_end",
+     "lines": [
+      42,
+      51
+     ]
+    },
+    {
+     "name": "test_the_mode_knob_affects_the_next_fire",
+     "lines": [
+      54,
+      61
+     ]
+    },
+    {
+     "name": "test_stop_leaves_a_held_gate_sounding_and_its_release_still_works",
+     "lines": [
+      66,
+      83
+     ]
+    },
+    {
+     "name": "test_stop_leaves_a_fired_note_alone",
+     "lines": [
+      86,
+      96
+     ]
+    },
+    {
+     "name": "test_stop_still_releases_a_note_the_pattern_opened",
+     "lines": [
+      99,
+      114
+     ]
+    },
+    {
+     "name": "test_a_lane_takes_an_envelope_id_above_16",
+     "lines": [
+      119,
+      139
+     ]
+    },
+    {
+     "name": "test_a_lane_on_a_missing_id_fires_nothing",
+     "lines": [
+      142,
+      150
+     ]
+    },
+    {
+     "name": "test_a_refused_load_keeps_the_extra_voices_and_their_values",
+     "lines": [
+      155,
+      172
+     ]
+    },
+    {
+     "name": "test_restart_while_stopped_then_run_fires_the_downbeat_at_the_run_frame",
+     "lines": [
+      193,
+      204
+     ]
+    },
+    {
+     "name": "test_run_on_with_no_restart_still_waits_for_the_next_boundary",
+     "lines": [
+      207,
+      212
+     ]
+    },
+    {
+     "name": "test_a_short_pattern_keeps_every_step_of_one_slow_frame",
+     "lines": [
+      215,
+      221
+     ]
+    },
+    {
+     "name": "test_a_two_second_stall_at_length_1_still_fires_one_step",
+     "lines": [
+      224,
+      228
+     ]
+    },
+    {
+     "name": "test_desk_rows_and_layout_keys_on_envelope_and_seq_ids_survive_a_build_without_them",
+     "lines": [
+      233,
+      247
+     ]
+    },
+    {
+     "name": "test_the_refusal_names_the_count_or_the_ids",
+     "lines": [
+      252,
+      263
+     ]
+    },
+    {
+     "name": "test_the_tooltips_and_the_graph_picker_say_the_banks_reason",
+     "lines": [
+      266,
+      282
+     ]
+    },
+    {
+     "name": "test_removing_the_top_voice_then_adding_does_not_reuse_its_id",
+     "lines": [
+      287,
+      317
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_graph_areas.py",
+   "tests": [
+    {
+     "name": "test_the_bands_are_the_layouts",
+     "lines": [
+      93,
+      100
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_graph_groups.py",
+   "tests": [
+    {
+     "name": "test_the_key_absent_is_no_groups",
+     "lines": [
+      74,
+      79
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_graph_json.py",
+   "tests": [
+    {
+     "name": "test_an_empty_wired_frame_is_said_however_it_is_written",
+     "lines": [
+      384,
+      396
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_graph_migrate.py",
+   "tests": [
+    {
+     "name": "test_a_free_graph_run_becomes_wires_to_all_outputs",
+     "lines": [
+      215,
+      222
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_graph_wired.py",
+   "tests": [
+    {
+     "name": "test_loops_in_a_wired_frame_keep_the_loop_words",
+     "lines": [
+      215,
+      260
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_layer_boundary.py",
+   "tests": [
+    {
+     "name": "test_a_macros_subscriber_on_the_class_is_a_meta_sub",
+     "lines": [
+      226,
+      233
+     ]
+    },
+    {
+     "name": "test_a_patch_with_a_row_on_the_class_is_refused_whole",
+     "lines": [
+      236,
+      240
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_library.py",
+   "tests": [
+    {
+     "name": "test_an_old_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it",
+     "lines": [
+      653,
+      686
+     ]
+    }
+   ]
+  }
+ ]
+}

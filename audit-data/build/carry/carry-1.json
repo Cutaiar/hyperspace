@@ -1,0 +1,150 @@
+{
+ "batch": "carry-1",
+ "files": [
+  {
+   "file": "tests/test_audio_mix.py",
+   "tests": [
+    {
+     "name": "test_the_mixer_without_a_listener_is_unchanged",
+     "lines": [
+      192,
+      198
+     ]
+    },
+    {
+     "name": "test_a_mixer_without_a_tap_attribute_learns_to_listen_after_a_hot_reload",
+     "lines": [
+      223,
+      232
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_black_is_clear.py",
+   "tests": [
+    {
+     "name": "test_a_channel_nothing_keys_is_the_plain_pass_byte_for_byte",
+     "lines": [
+      545,
+      575
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_catalog.py",
+   "tests": [
+    {
+     "name": "test_a_shortlisted_polytope_has_the_measured_counts",
+     "lines": [
+      105,
+      115
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_curve_and_ramp.py",
+   "tests": [
+    {
+     "name": "test_the_smooth_ramp_is_the_default",
+     "lines": [
+      99,
+      111
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_desk.py",
+   "tests": [
+    {
+     "name": "test_the_default_map_is_sorted_by_the_layer_tables",
+     "lines": [
+      373,
+      421
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_desk_faders.py",
+   "tests": [
+    {
+     "name": "test_a_loadable_row_on_an_owners_invariant_fader_drops_with_the_invariant_note",
+     "lines": [
+      269,
+      279
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_edges_are_wires.py",
+   "tests": [
+    {
+     "name": "test_the_edge_tables_are_gone",
+     "lines": [
+      70,
+      74
+     ]
+    },
+    {
+     "name": "test_the_migration_wires_the_faces_pattern",
+     "lines": [
+      80,
+      89
+     ]
+    },
+    {
+     "name": "test_the_migration_wires_the_cover_where_both_are_reached",
+     "lines": [
+      95,
+      99
+     ]
+    },
+    {
+     "name": "test_the_migration_wires_each_layer_and_guide_its_hands",
+     "lines": [
+      105,
+      114
+     ]
+    },
+    {
+     "name": "test_the_migration_wires_the_depth_for_laid_depth",
+     "lines": [
+      125,
+      134
+     ]
+    },
+    {
+     "name": "test_through_on_a_depth_laid_frame_wires_its_composites_depth",
+     "lines": [
+      137,
+      145
+     ]
+    },
+    {
+     "name": "test_an_old_sections_loop_through_its_frame_is_left_out_by_the_migration",
+     "lines": [
+      150,
+      155
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_effect_previews.py",
+   "tests": [
+    {
+     "name": "test_every_file_fits_in_the_memory_budget",
+     "lines": [
+      196,
+      206
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1368 @@
+{
+ "batch": "media-4",
+ "area": "media",
+ "files": [
+  {
+   "path": "tests/media/test_live_feeds.py",
+   "topic": "Live feeds (NDI, Syphon, cameras): shared holders, holding and losing, discovery, each kind",
+   "tests": [
+    {
+     "name": "test_a_live_feed_is_shared_and_let_go_five_seconds_after_the_last_holder",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a source flicked off and on within RELEASE_S keeps one connection, is let go and joined after 5 s, and reopens fresh",
+     "outcomes": [
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_feed_closed_when_unheld",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        189,
+        218
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_feeds_reach_a_channel_through_the_resolver",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "registry feeds open through the resolver and show their frame, missing() lists an absent id, and close releases the holder",
+     "outcomes": [
+      {
+       "id": "media.6",
+       "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+       "severity": 2
+      },
+      {
+       "id": "media.7",
+       "outcome": "The MEDIA banner's `missing()` lists each bin id the resolver cannot find on this Mac, once, in bin order; a file still downloading and a `phone:` id are not listed.",
+       "severity": 2
+      },
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_media_feeds_and_the_resolver",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        408,
+        439
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_feed_that_stops_holds_one_second_then_is_lost",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "on a fake clock the feed holds its last frame to HOLD_S, then reads None and says lost",
+     "outcomes": [
+      {
+       "id": "media.32",
+       "outcome": "A live feed that stops holds its last frame 1 s, then reads black and says `lost`, and is `ready` again when frames resume with no reopen; it is `fetching` for its first second with no frame; a reader that raises is said as `error: \u2026` and opened again 2 s later; frames are capped at 1280\u00d7720.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_live_holds_then_black",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        74,
+        93
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_feed_that_resumes_is_ready_with_no_reopen",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after lost the reader frames again, status is ready, with opens == 1",
+     "outcomes": [
+      {
+       "id": "media.32",
+       "outcome": "A live feed that stops holds its last frame 1 s, then reads black and says `lost`, and is `ready` again when frames resume with no reopen; it is `fetching` for its first second with no frame; a reader that raises is said as `error: \u2026` and opened again 2 s later; frames are capped at 1280\u00d7720.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_sender_returns",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        96,
+        113
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reader_that_raises_is_reopened",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a reader whose read raises is closed and opened again, and frames resume ready",
+     "outcomes": [
+      {
+       "id": "media.32",
+       "outcome": "A live feed that stops holds its last frame 1 s, then reads black and says `lost`, and is `ready` again when frames resume with no reopen; it is `fetching` for its first second with no frame; a reader that raises is said as `error: \u2026` and opened again 2 s later; frames are capped at 1280\u00d7720.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_reader_that_raises_is_an_error_and_is_opened_again",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        116,
+        133
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_discovery_runs_off_the_frame_thread_every_two_seconds",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "poll returns in under 10 ms with a 0.5 s discover running on a pool thread, rescanned only after SCAN_S",
+     "outcomes": [
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_discovery_off_the_frame_thread",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        157,
+        172
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_held_feed_that_vanishes_is_kept_and_found_again",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a held feed missing from a scan stays the same object and returns when found",
+     "outcomes": [
+      {
+       "id": "media.6",
+       "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+       "severity": 2
+      },
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_held_feed_that_vanishes_is_kept_and_found_again",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        221,
+        237
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_channel_follows_its_device_remade_by_a_config_edit",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "after a config edit remakes the device the channel switches to the new source at the recheck and the old one goes through the closer",
+     "outcomes": [
+      {
+       "id": "media.6",
+       "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_channel_follows_its_device_remade_by_a_config_edit",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        442,
+        478
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_missing_library_is_an_error_status_and_lists_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with cyndilib, syphon and AVFoundation unimportable each kind says not installed and lists nothing",
+     "outcomes": [
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_missing_library_is_an_error_status",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        240,
+        251
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_open_live_kind_takes_the_pointer",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "handing an open live kind the pointer at app start does not recurse",
+     "outcomes": [
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_an_open_kind_takes_a_pointer",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        175,
+        186
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_live_kinds_are_registry_kinds_that_feed_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "ndi, syphon and camera are [[devices]] kinds with their schemes that feed no values",
+     "outcomes": [
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_the_live_kinds_are_registry_kinds_that_feed_nothing",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        387,
+        397
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_ndi_senders_become_stream_ids_and_two_hosts_keep_full_names",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "HOST (stream) maps to ndi:stream, and to the full name when two hosts send one stream",
+     "outcomes": [
+      {
+       "id": "media.34",
+       "outcome": "NDI senders become `ndi:<stream>` (the full `HOST (stream)` name for each of two hosts sending one stream name); a receiver polls the frame sync, never a blocking receive, keeps a frame only when its timestamp moves and makes RGBX opaque; `extra_ips` is written to the app's own NDI config before cyndilib loads and the status says it is unverified.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_ndi_ids_are_the_stream_names",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        333,
+        338
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_ndi_extra_ips_are_written_to_the_apps_config_before_cyndilib",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "extra_ips land in the app NDI config before the Finder is made and status says unverified; none leaves the user config alone",
+     "outcomes": [
+      {
+       "id": "media.34",
+       "outcome": "NDI senders become `ndi:<stream>` (the full `HOST (stream)` name for each of two hosts sending one stream name); a receiver polls the frame sync, never a blocking receive, keeps a frame only when its timestamp moves and makes RGBX opaque; `extra_ips` is written to the app's own NDI config before cyndilib loads and the status says it is unverified.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_extra_ips_go_in_the_apps_ndi_config_before_cyndilib",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        341,
+        382
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_ndi_sender_is_received_as_rgba",
+     "how": "as-is",
+     "tier": "live",
+     "asserts": "a real cyndilib sender is found as ndi:RIG, received as red RGBA with no swizzle, and close is bounded",
+     "outcomes": [
+      {
+       "id": "media.34",
+       "outcome": "NDI senders become `ndi:<stream>` (the full `HOST (stream)` name for each of two hosts sending one stream name); a receiver polls the frame sync, never a blocking receive, keeps a frame only when its timestamp moves and makes RGBX opaque; `extra_ips` is written to the app's own NDI config before cyndilib loads and the status says it is unverified.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_ndi_loopback",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        483,
+        525
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_syphon_server_is_read_without_upload",
+     "how": "as-is",
+     "tier": "live",
+     "asserts": "a real Syphon server is found, its rectangle texture blitted to 2D right way up with the right colours, never uploaded",
+     "outcomes": [
+      {
+       "id": "media.35",
+       "outcome": "A Syphon server becomes `syphon:<app>/<server>`, scanned on its own thread; its frames are rectangle textures read zero-copy, and its client is made, read and let go only on the frame thread, a restarted server (new uuid) getting a new client and a failed one retried after 2 s.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_syphon_loopback",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        555,
+        626
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_cameras_are_listed_by_name",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "two fake devices become camera:<name> sources",
+     "outcomes": [
+      {
+       "id": "media.36",
+       "outcome": "A camera opens in the first mode it takes (720p, 1080p, 480p at 30 fps, then the device default), the one that worked tried first next time; a refused camera permission is said as `error: camera permission (System Settings \u25b8 Privacy & Security \u25b8 Camera)` on the kind and the source; a camera with no frame ready reads nothing rather than ending.",
+       "severity": 2
+      },
+      {
+       "id": "media.33",
+       "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected \u2014 n feeds`, `lost` or `error: \u2026` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_cameras_are_listed_by_name",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        269,
+        282
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_camera_opens_in_the_first_mode_it_takes_and_tries_it_first_next_time",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a 1080p-only camera opens on the second try and that mode is tried first next time; a camera refusing every mode raises listing the tries with the default last",
+     "outcomes": [
+      {
+       "id": "media.36",
+       "outcome": "A camera opens in the first mode it takes (720p, 1080p, 480p at 30 fps, then the device default), the one that worked tried first next time; a refused camera permission is said as `error: camera permission (System Settings \u25b8 Privacy & Security \u25b8 Camera)` on the kind and the source; a camera with no frame ready reads nothing rather than ending.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_camera_without_720p_opens_in_a_mode_it_has",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        305,
+        316
+       ]
+      },
+      {
+       "id": "tests/test_media_live.py::test_a_camera_with_no_mode_says_what_was_tried",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        319,
+        328
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_refused_camera_says_where_to_allow_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a denied camera authorization gives the error status with the permission text",
+     "outcomes": [
+      {
+       "id": "media.36",
+       "outcome": "A camera opens in the first mode it takes (720p, 1080p, 480p at 30 fps, then the device default), the one that worked tried first next time; a refused camera permission is said as `error: camera permission (System Settings \u25b8 Privacy & Security \u25b8 Camera)` on the kind and the source; a camera with no frame ready reads nothing rather than ending.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_live.py::test_a_refused_camera_says_where_to_allow_it",
+       "file": "tests/test_media_live.py",
+       "lines": [
+        254,
+        266
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_graph_canvas.py",
+   "topic": "panel:graph, the GRAPH canvas as a GPU frame source",
+   "tests": [
+    {
+     "name": "test_the_resolver_answers_panel_graph_with_one_shared_object",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the resolver gives the same panel object each call, a channel opens it, keeps it across rechecks and releases the holder",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      },
+      {
+       "id": "media.6",
+       "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_resolver_answers_panel_graph_with_the_one_object",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        286,
+        306
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_two_threads_opening_and_closing_keep_the_holder_count_right",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a two-thread open/close race leaves the panel source holder count consistent; no subclass, method identity or lock type checks",
+     "outcomes": [
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_source_is_a_shared_source_as_a_live_feed_is",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        233,
+        267
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_holders_are_counted_and_a_fault_is_said_until_the_next_frame",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "holders are counted, an error status holds until the next frame, and no tap gives None",
+     "outcomes": [
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      },
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_holders_are_counted_and_a_fault_is_said_until_the_next_frame",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        214,
+        230
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_read_hands_over_the_texture_the_tap_wrote_last_with_a_lease",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "each gl_poll asks the tap and returns the last-written texture with a lease, the same frame when nothing new, and a dropped frame frees its lease",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_source_hands_over_the_texture_the_tap_wrote_last",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        86,
+        111
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_frozen_channel_keeps_its_texture_through_the_lease",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a channel at rate 0 keeps texture 7 while the tap writes others and releases it on resuming",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      },
+      {
+       "id": "media.10",
+       "outcome": "A live feed (or the GRAPH canvas) on a channel at rate 0 holds exactly the frame it showed and the channel says `frozen`; a rate other than 0 lets it go live again.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_a_channel_at_rate_0_holds_the_texture_through_the_frames_lease",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        114,
+        138
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_status_runs_fetching_ready_held_off_page_and_back",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fetching, ready, held to HOLD_S off page, then off page and never lost, ready on the first grab back",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_status_runs_fetching_ready_the_hold_off_page_and_back",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        141,
+        163
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_off_page_from_the_start_and_lost_only_when_the_page_draws_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a channel opened off page says off page at once and lost only when the page draws and nothing arrives",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_off_page_from_the_start_and_lost_only_when_the_page_draws_nothing",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        166,
+        186
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_source_picked_again_after_its_last_holder_left_is_fetching",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a panel or live source reopened after its last holder left reads fetching for its first second, not lost",
+     "outcomes": [
+      {
+       "id": "media.31",
+       "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+       "severity": 2
+      },
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_a_source_picked_again_after_its_last_holder_left_is_fetching",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        189,
+        211
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_canvas_size_is_recorded_while_the_panel_draws",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the page records canvas_px while GRAPH draws and clears it when the panel is hidden",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_canvas_px_is_recorded_while_the_panel_draws",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        346,
+        364
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_pane_decorations_are_noted_for_the_replay_to_cut_out",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with a node selected the page notes the vertex range of the pane decorations and nothing else lies inside it",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_pane_decorations_are_noted_for_the_replay_to_cut_out",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        367,
+        425
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_media_page_lists_panel_graph_first_among_live_feeds",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "panel:graph is listed first among live feeds, searchable, and says off page with a hint when the panel is hidden",
+     "outcomes": [
+      {
+       "id": "media.37",
+       "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_panel.py::test_the_media_page_lists_panel_graph_among_the_live_feeds",
+       "file": "tests/test_media_panel.py",
+       "lines": [
+        323,
+        343
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_textures_and_fit.py",
+   "topic": "Turning channel frames into textures only when read, and fitting them into the frame",
+   "tests": [
+    {
+     "name": "test_a_channel_nothing_reads_is_never_uploaded",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a channel nothing reads is never read or uploaded and the backdrop channel is read once a frame",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_unconsumed_channel_not_uploaded",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        391,
+        400
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_pixels_upload_only_when_the_frame_moves",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a frame uploads once, again only when (frame, t) moves, and a new size makes a new texture",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_upload_only_when_frame_moves",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        286,
+        300
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_gpu_frame_is_wrapped_never_uploaded",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a GPU frame is wrapped, repeated reads reuse the wrapper, and release leaves the source texture intact",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_texture_frame_is_wrapped_never_uploaded",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        303,
+        316
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_one_wrapper_per_distinct_texture_bounded",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "30 alternating grabs make 3 wrappers shared across channels and the cache is bounded at WRAPPERS",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_one_wrapper_per_distinct_texture_however_the_frames_alternate",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        319,
+        351
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_texture_remade_under_a_reused_name_gets_its_own_wrapper",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a bumped generation under a reused GL name gets a new wrapper with sampler params on the new object",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_texture_made_anew_under_a_reused_name_gets_its_own_wrapper",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        354,
+        388
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_gpu_frame_through_the_fit_pass_is_asked_once_and_right_way_up",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a gl_poll source is asked once a frame, never through latest, uploads nothing, and GL row order draws right way up",
+     "outcomes": [
+      {
+       "id": "media.11",
+       "outcome": "Each source is read once a frame however many decks and readers ask (`begin_frame` / `read`): both renderers get the same `MediaFrame`, and a `gl_poll` source is asked only once; before any `begin_frame` each read is fresh.",
+       "severity": 2
+      },
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_texture_frame_through_the_fit_pass",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        479,
+        505
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_frozen_rectangle_frame_is_never_blitted_again",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "a rectangle-frame channel frozen at rate 0 through MediaState is blitted no more while the held frame is read; no hand-built _Slot key",
+     "outcomes": [
+      {
+       "id": "media.10",
+       "outcome": "A live feed (or the GRAPH canvas) on a channel at rate 0 holds exactly the frame it showed and the channel says `frozen`; a rate other than 0 lets it go live again.",
+       "severity": 2
+      },
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_frozen_rectangle_frame_is_never_copied_again",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        764,
+        781
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_real_syphon_frame_samples_through_the_fit_pass",
+     "how": "as-is",
+     "tier": "live",
+     "asserts": "Syphon rectangle textures are blitted on the GPU and sampled by the fit pass with correct colours and no GL error",
+     "outcomes": [
+      {
+       "id": "media.35",
+       "outcome": "A Syphon server becomes `syphon:<app>/<server>`, scanned on its own thread; its frames are rectangle textures read zero-copy, and its client is made, read and let go only on the frame thread, a restarted server (new uuid) getting a new client and a failed one retried after 2 s.",
+       "severity": 2
+      },
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_syphon_frame_samples_through_the_fit_pass",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        508,
+        610
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_fit_scale_for_each_fit",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fit_scale gives cover cropping, contain letterboxing, stretch 1, and cover for an unknown fit",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_fit_scales",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        210,
+        219
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_fit_draws_right_way_up",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "contain leaves bars, cover crops, stretch fills, and the still is right way up in each",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_fit_modes",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        461,
+        476
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_still_under_the_scene_shows_through_at_its_alpha",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a red still under the scene shows through, at alpha 0.5 half red, and unwired leaves black",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      },
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_backdrop_under_scene",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        403,
+        419
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_backdrop_shows_through_an_effect_after_the_scene",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "the red backdrop shows in at least half the picture after a second acid after the scene",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_the_backdrop_shows_through_an_effect_after_the_scene",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        665,
+        684
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_composite_lays_the_scene_and_its_effect_over_the_media",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a see-through scene over a red still stays red, faces cover it only where drawn, also through a full-mix effect",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_composite_lays_the_scene_and_its_effect_over_the_media",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        687,
+        719
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_half_transparent_scene_over_white_is_premultiplied_over",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "translucent faces over a white still equal the premultiplied over, and cut_through changes nothing on an opaque window",
+     "outcomes": [
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_a_half_transparent_scene_over_white_is_honest_on_an_opaque_window",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        722,
+        761
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_channel_wired_to_an_output_fills_it",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "media.c wired to output.1.image fills output 1 while output 2 keeps the shape",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      },
+      {
+       "id": "media.39",
+       "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_media_wire_to_output",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        447,
+        458
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_media_page_previews_cost_two_small_uploads_a_frame",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "eight playing clips cost at most PREVIEWS_PER_FRAME previews a frame at PREVIEW_W, round robin, while a read channel keeps its full upload",
+     "outcomes": [
+      {
+       "id": "media.40",
+       "outcome": "The MEDIA page's previews cost little: a channel nothing reads gets a small texture at most 320 px wide from every k-th row and column, written only when the frame moved, a GPU frame going through `texture` with no copy; library thumbnails are uploaded at most four a frame and at most 256 kept, the least recently drawn released first.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_the_media_page_previews_cost_two_small_uploads_a_frame",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        799,
+        835
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_tables_other_parts_mirror_stay_equal",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "graph.MEDIA_CHANNELS and media_tex.FITS equal the channels tables and the texture-target constants match",
+     "outcomes": [
+      {
+       "id": "media.44",
+       "outcome": "The tables other parts mirror stay equal: `graph.MEDIA_CHANNELS` equals `channels.CHANNELS`, `media_tex.FITS` equals `channels.FITS`, `masks.cover_scale` equals `fit_scale(COVER)`, and `media_tex` imports only moderngl, numpy and glsl (the render stack's wall).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_the_graph_knows_the_channels_media_does",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        107,
+        117
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_channels_in_the_graph.py",
+   "topic": "A channel wired into the graph: wire ends, the faces pattern and effect aux inputs",
+   "tests": [
+    {
+     "name": "test_the_channels_are_wire_sources_and_nothing_wires_into_one",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "media.a to media.h wire into any picture port, there is no ninth, nothing wires into a channel, and the built graph holds the MediaNode",
+     "outcomes": [
+      {
+       "id": "media.44",
+       "outcome": "The tables other parts mirror stay equal: `graph.MEDIA_CHANNELS` equals `channels.CHANNELS`, `media_tex.FITS` equals `channels.FITS`, `masks.cover_scale` equals `fit_scale(COVER)`, and `media_tex` imports only moderngl, numpy and glsl (the render stack's wall).",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_render.py::test_the_channels_are_wire_ends",
+       "file": "tests/test_media_render.py",
+       "lines": [
+        186,
+        207
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_channel_wired_to_the_faces_pattern_is_drawn_on_the_faces",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a red still on pattern.media reddens the faces centre; unwired or an empty channel draws the plain faces",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_faces_show_channel",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        143,
+        162
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_channel_on_an_aux_is_drawn_at_the_mix",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "media.a on blend.aux at mix 1 draws the still and at mix 0.5 half of it",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_aux_wired_from_channel",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        223,
+        241
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_blend_mode_with_an_aux_gives_its_colour",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "over, multiply, screen, difference and luma key with a red aux give the expected colours",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_blend_modes_with_an_aux",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        267,
+        285
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_displace_moves_pixels_by_the_aux",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a gradient aux displaces a checker, a flat grey aux moves nothing, and the red/green mode moves it",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_displace_moves_pixels",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        244,
+        264
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unwired_aux_leaves_the_picture_unchanged",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "blend in every mode and displace with nothing on aux return the input unchanged",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_unwired_aux_reads_black",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        209,
+        220
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_other_effect_draws_the_same_with_an_aux_bound",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "every effect without an aux draws identically with an aux texture bound as without; no FS_HEAD string checks",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_old_effects_still_compile",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        288,
+        304
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_aux_wire_leaves_the_effect_in_its_run",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with media.a on blend.aux each blend node reads the channel on aux and the run order is unchanged",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_an_aux_wire_leaves_the_effect_in_its_run",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        76,
+        99
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_mask_or_geometry_on_an_aux_is_refused_as_a_note",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a mask or geometry wired to blend.aux is a note leaving the default graph while picture sources are accepted",
+     "outcomes": [
+      {
+       "id": "media.38",
+       "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_media_faces_aux.py::test_aux_refusal_is_a_note",
+       "file": "tests/test_media_faces_aux.py",
+       "lines": [
+        63,
+        73
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

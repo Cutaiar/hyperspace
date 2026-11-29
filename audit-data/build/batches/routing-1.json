@@ -1,0 +1,1793 @@
+{
+ "batch": "routing-1",
+ "area": "routing",
+ "files": [
+  {
+   "path": "tests/routing/test_push_position_turn.py",
+   "topic": "the three performer ops a route does in the modulation pass: push, position, turn",
+   "tests": [
+    {
+     "name": "test_a_push_adds_depth_times_deflection_from_the_rest_the_source_publishes",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a push lands depth x (u - rest) on the base using the row's rest or the rest the source publishes (rest_of reads 0 for an unpublished or bad lane), a dial at rest moves nothing, and the base comes back when the feed goes",
+     "outcomes": [
+      {
+       "id": "routing.1",
+       "outcome": "A push row adds depth x (u - rest) to its target's base every frame its source is live, centred on the row's own rest or else the rest the source publishes this frame (hand axis rest, LFO 0.5, analyzer and modifiers 0), so an idle source moves nothing; the analyzer's lanes are read as lane / CEIL.",
+       "severity": 2
+      },
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_push_is_centred_where_the_source_rests",
+       "file": "tests/test_routing.py",
+       "lines": [
+        544,
+        595
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_rests_are_read_through_rest_of",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1560,
+        1568
+       ]
+      },
+      {
+       "id": "tests/test_dial.py::test_a_dial_route_pushes_its_param_from_the_base",
+       "file": "tests/test_dial.py",
+       "lines": [
+        110,
+        127
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_analyzer_lane_is_read_as_lane_over_ceil",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a lane push reads lane / CEIL, its scale param multiplies the depth, a missing scale is dormant and no audio lets go",
+     "outcomes": [
+      {
+       "id": "routing.1",
+       "outcome": "A push row adds depth x (u - rest) to its target's base every frame its source is live, centred on the row's own rest or else the rest the source publishes this frame (hand axis rest, LFO 0.5, analyzer and modifiers 0), so an idle source moves nothing; the analyzer's lanes are read as lane / CEIL.",
+       "severity": 2
+      },
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      },
+      {
+       "id": "routing.5",
+       "outcome": "A row's depth is its value x its scale param's effective value x, for each macro depth subscriber naming the route, from + m x (to - from) at the macro's effective value; a scale or macro the registry lacks makes the row dormant. A scale is kept only on a shared meta param (master.gain); at a load scale: macro.N becomes a depth subscriber of that macro and a scale on any other param is dropped with a note.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_modulate_normalizes_lanes_and_lets_go",
+       "file": "tests/test_routing.py",
+       "lines": [
+        512,
+        541
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_position_row_spans_the_whole_throw_and_clamps_at_the_ends",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over four params: position reaches 0, 0.37 and 1 of the throw, depth 0.5 gives half the throw, depth 3 clamps at the stop, and a NaN reading returns the base that frame",
+     "outcomes": [
+      {
+       "id": "routing.2",
+       "outcome": "A position row makes the source the param's fader across its whole throw (clamp(depth x u) along the param's taper, no detents); when the source stops being live the base returns that same frame. A text param is never positioned.",
+       "severity": 2
+      },
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_position_op_is_the_position_across_the_whole_throw",
+       "file": "tests/test_routing.py",
+       "lines": [
+        598,
+        619
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_position_depth_is_a_fraction_of_the_throw_and_clamps",
+       "file": "tests/test_routing.py",
+       "lines": [
+        622,
+        635
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_turn_adds_the_shortest_change_wrapped_on_a_wrapping_param_and_clamped_elsewhere",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "a turn row fed from a whole-circle lane adds the shortest change across the seam, wraps on a wrapping param, clamps on a plain one, and its first acting frame only reads",
+     "outcomes": [
+      {
+       "id": "routing.3",
+       "outcome": "A turn row, gated by its when and fed from a whole-circle lane, adds the reading's shortest change since the last frame to the target's base (wrapped on a wrapping param, clamped on any other continuous one); its first acting frame only reads and any frame it does not act forgets, so a clutch closing again or a hand coming back never jumps; it is one undo step per closure, and a closure an undo or load ends cuts the row until it has been idle TURN_GRACE_S. Without a when, on a linear source, or on a non-continuous or integer target it is dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_a_turn_acts_on_its_players_deck_and_its_first_frame_there_only_reads",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a turn row acts on one deck, goes dormant when its holder moves, and its first frame on the other deck reads without jumping",
+     "outcomes": [
+      {
+       "id": "routing.3",
+       "outcome": "A turn row, gated by its when and fed from a whole-circle lane, adds the reading's shortest change since the last frame to the target's base (wrapped on a wrapping param, clamped on any other continuous one); its first acting frame only reads and any frame it does not act forgets, so a clutch closing again or a hand coming back never jumps; it is one undo step per closure, and a closure an undo or load ends cuts the row until it has been idle TURN_GRACE_S. Without a when, on a linear source, or on a non-continuous or integer target it is dormant.",
+       "severity": 2
+      },
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_a_turn_acts_on_the_deck_its_player_is_on_and_does_not_jump_on_the_other",
+       "file": "tests/test_players.py",
+       "lines": [
+        716,
+        732
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_turn_left_behind_closes_its_undo_step_on_its_own_deck",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a turn left behind by a move closes its held state and its undo step on its own deck after the grace time",
+     "outcomes": [
+      {
+       "id": "routing.3",
+       "outcome": "A turn row, gated by its when and fed from a whole-circle lane, adds the reading's shortest change since the last frame to the target's base (wrapped on a wrapping param, clamped on any other continuous one); its first acting frame only reads and any frame it does not act forgets, so a clutch closing again or a hand coming back never jumps; it is one undo step per closure, and a closure an undo or load ends cuts the row until it has been idle TURN_GRACE_S. Without a when, on a linear source, or on a non-continuous or integer target it is dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_players.py::test_the_turn_left_behind_closes_its_undo_step_on_its_own_deck",
+       "file": "tests/test_players.py",
+       "lines": [
+        735,
+        745
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_when_a_row_acts.py",
+   "topic": "dormancy: a row acts only while its source is live, its gate is open and its target may be driven",
+   "tests": [
+    {
+     "name": "test_dormant_rows_move_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "disabled rows, out-of-range lanes, non-modulatable or missing targets and unfed ext rows leave their targets at the base",
+     "outcomes": [
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      },
+      {
+       "id": "routing.6",
+       "outcome": "A route onto a param no lane may drive (a meta controller param, non-modulatable) does nothing in the pass and keeps no follower, on any deck, even when a hot reload left one standing in the table.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_dormant_rows_are_no_ops",
+       "file": "tests/test_routing.py",
+       "lines": [
+        638,
+        670
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_route_on_an_unpublished_scheme_stays_in_the_table_and_moves_nothing",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a route on a scheme nothing publishes stays in the table, resolves to no lane and moves nothing",
+     "outcomes": [
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      },
+      {
+       "id": "routing.20",
+       "outcome": "A Binding saved and read back is the same row: to_json writes only what differs from the defaults, a motion as its mode and that mode's knobs, never the runtime fields, and never pickup on a continuous row; from_json ignores unknown keys and turns a motion dict into a Motion.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_paired_axes.py::test_an_older_build_reads_a_pair_route_as_dormant_and_keeps_it",
+       "file": "tests/test_paired_axes.py",
+       "lines": [
+        335,
+        349
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_gate_holds_a_row_shut_until_a_fed_source_opens_it",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a closed gate leaves the row unmodulated, opening lands the depth on the unmoved base and closing returns it; a lane gate never opens, while a fed hand gate and a threshold modifier lane do",
+     "outcomes": [
+      {
+       "id": "routing.4",
+       "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+       "severity": 2
+      },
+      {
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_a_gate_holds_a_push_row_and_lets_the_base_back",
+       "file": "tests/test_routing.py",
+       "lines": [
+        751,
+        773
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_only_fed_sources_can_gate_a_row",
+       "file": "tests/test_routing.py",
+       "lines": [
+        776,
+        786
+       ]
+      },
+      {
+       "id": "tests/test_modifiers.py::test_a_threshold_lane_is_a_trigger_and_a_gate",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        222,
+        231
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_route_onto_a_meta_or_unmodulatable_param_does_nothing_and_keeps_no_follower",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a route onto master.gain or band.3.thr leaves the param and the analyzer threshold unmoved on both decks, and re-enabling a live row starts its glide from the base, so no follower was kept; nothing reads router._movers",
+     "outcomes": [
+      {
+       "id": "routing.6",
+       "outcome": "A route onto a param no lane may drive (a meta controller param, non-modulatable) does nothing in the pass and keeps no follower, on any deck, even when a hot reload left one standing in the table.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_rule.py::test_a_dormant_row_does_no_work_and_a_live_one_keeps_its_feel",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        477,
+        491
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_a_lane_reads_the_analyzer_and_never_drives_it",
+       "file": "tests/test_routing.py",
+       "lines": [
+        701,
+        713
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_macros.py",
+   "topic": "macros: depth subscribers scale routes, base subscribers follow the macro's base",
+   "tests": [
+    {
+     "name": "test_a_performer_on_a_macro_moves_only_its_depth_subscribers_the_same_frame",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a hand positioning a macro deepens its depth subscriber's push that same frame, lets go with it, and leaves the base subscribers to the knob",
+     "outcomes": [
+      {
+       "id": "routing.5",
+       "outcome": "A row's depth is its value x its scale param's effective value x, for each macro depth subscriber naming the route, from + m x (to - from) at the macro's effective value; a scale or macro the registry lacks makes the row dormant. A scale is kept only on a shared meta param (master.gain); at a load scale: macro.N becomes a depth subscriber of that macro and a scale on any other param is dropped with a note.",
+       "severity": 2
+      },
+      {
+       "id": "routing.7",
+       "outcome": "The modulation pass runs the table as a graph in dependency order, so everything a performer moves lands the same frame: an LFO owning another LFO's depth, a macro behind a depth subscriber scaling a push, a modulated scale, a modifier reading a lane or its own params, and an envelope's fire and gate all land before their reader. Only params a later node reads are landed inside the pass (under the frame's mark, never twice); every other param lands in reg.apply in registry order.",
+       "severity": 2
+      },
+      {
+       "id": "routing.26",
+       "outcome": "A macro's base subscribers follow the macro's base (a knob, the panel, a restore; never a performer's offset): each time it moves, every base subscriber's base is set to from + m x (to - from) along its fader without detent snapping; two macros on one param, the later id wins; triggers, text params and a shared meta param this deck does not lead are skipped; set_macros re-lands every macro, and sync_macros (an undo) lands nothing on the next follow.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_macros.py::test_a_performer_on_a_macro_moves_only_its_depth_subscribers",
+       "file": "tests/test_macros.py",
+       "lines": [
+        79,
+        111
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_a_macro_owned_by_a_hand_scales_a_lanes_push_the_same_frame",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1571,
+        1614
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_scale_on_a_patch_param_is_refused_with_a_note",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a scale on a patch param is dropped with a note in the table and on load, while macro and master.gain scales stay",
+     "outcomes": [
+      {
+       "id": "routing.5",
+       "outcome": "A row's depth is its value x its scale param's effective value x, for each macro depth subscriber naming the route, from + m x (to - from) at the macro's effective value; a scale or macro the registry lacks makes the row dormant. A scale is kept only on a shared meta param (master.gain); at a load scale: macro.N becomes a depth subscriber of that macro and a scale on any other param is dropped with a note.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_macros.py::test_a_scale_on_a_patch_param_is_refused_with_a_note",
+       "file": "tests/test_macros.py",
+       "lines": [
+        114,
+        147
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_depth_range_crossing_zero_flips_the_route",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a depth subscriber ranging -1 to 1 reverses the push as the macro crosses the middle",
+     "outcomes": [
+      {
+       "id": "routing.5",
+       "outcome": "A row's depth is its value x its scale param's effective value x, for each macro depth subscriber naming the route, from + m x (to - from) at the macro's effective value; a scale or macro the registry lacks makes the row dormant. A scale is kept only on a shared meta param (master.gain); at a load scale: macro.N becomes a depth subscriber of that macro and a scale on any other param is dropped with a note.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_macros.py::test_a_depth_range_crossing_zero_flips_the_route",
+       "file": "tests/test_macros.py",
+       "lines": [
+        187,
+        204
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_depth_subscriber_follows_its_route_when_the_row_moves",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "retargeting a route carries its depth subscriber and removing the row drops it",
+     "outcomes": [
+      {
+       "id": "routing.5",
+       "outcome": "A row's depth is its value x its scale param's effective value x, for each macro depth subscriber naming the route, from + m x (to - from) at the macro's effective value; a scale or macro the registry lacks makes the row dormant. A scale is kept only on a shared meta param (master.gain); at a load scale: macro.N becomes a depth subscriber of that macro and a scale on any other param is dropped with a note.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_macros.py::test_a_depth_subscriber_follows_its_route_when_the_row_moves",
+       "file": "tests/test_macros.py",
+       "lines": [
+        207,
+        218
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_base_subscribers_follow_the_macro_base_along_their_fader",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a new base subscriber starts where its param sits, opposite polarities move opposite ways along their faders without detent snapping, and a hand-moved base stays until the macro moves",
+     "outcomes": [
+      {
+       "id": "routing.26",
+       "outcome": "A macro's base subscribers follow the macro's base (a knob, the panel, a restore; never a performer's offset): each time it moves, every base subscriber's base is set to from + m x (to - from) along its fader without detent snapping; two macros on one param, the later id wins; triggers, text params and a shared meta param this deck does not lead are skipped; set_macros re-lands every macro, and sync_macros (an undo) lands nothing on the next follow.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_macros.py::test_a_new_base_subscriber_runs_from_where_the_param_sits_to_the_end_of_its_fader",
+       "file": "tests/test_macros.py",
+       "lines": [
+        30,
+        51
+       ]
+      },
+      {
+       "id": "tests/test_macros.py::test_base_subscribers_of_opposite_polarity_move_opposite_ways",
+       "file": "tests/test_macros.py",
+       "lines": [
+        54,
+        76
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_modulation_graph.py",
+   "topic": "the modulation pass as a dependency-ordered graph: order, loops, delays and when the plan is rebuilt",
+   "tests": [
+    {
+     "name": "test_the_pass_runs_every_dependency_before_what_reads_it",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "order puts dependencies first, keeps table order for ties and ignores disabled cables; an LFO owning another's depth runs before it and a scale before its push, and the plan is reused while nothing changes; no exact node kinds or edge tuples",
+     "outcomes": [
+      {
+       "id": "routing.7",
+       "outcome": "The modulation pass runs the table as a graph in dependency order, so everything a performer moves lands the same frame: an LFO owning another LFO's depth, a macro behind a depth subscriber scaling a push, a modulated scale, a modifier reading a lane or its own params, and an envelope's fire and gate all land before their reader. Only params a later node reads are landed inside the pass (under the frame's mark, never twice); every other param lands in reg.apply in registry order.",
+       "severity": 2
+      },
+      {
+       "id": "routing.10",
+       "outcome": "The cached modulation plan is rebuilt whenever the table's rows, macros or modifiers, a bank's voice ids, node mode's holds or the registry's params change, and only then; a route node mode holds off closes no loop, and the cut it would leave once node mode lets go is reported separately.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modgraph.py::test_order_puts_dependencies_first_and_keeps_insertion_order_for_ties",
+       "file": "tests/test_modgraph.py",
+       "lines": [
+        24,
+        51
+       ]
+      },
+      {
+       "id": "tests/test_modgraph.py::test_a_route_a_macro_sub_and_a_scale_are_the_edges_the_design_names",
+       "file": "tests/test_modgraph.py",
+       "lines": [
+        118,
+        164
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_param_the_pass_lands_is_applied_once_a_frame",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a param read inside the pass lands there and is not applied again by reg.apply, while an unread one lands in reg.apply",
+     "outcomes": [
+      {
+       "id": "routing.7",
+       "outcome": "The modulation pass runs the table as a graph in dependency order, so everything a performer moves lands the same frame: an LFO owning another LFO's depth, a macro behind a depth subscriber scaling a push, a modulated scale, a modifier reading a lane or its own params, and an envelope's fire and gate all land before their reader. Only params a later node reads are landed inside the pass (under the frame's mark, never twice); every other param lands in reg.apply in registry order.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modgraph.py::test_a_param_the_pass_lands_is_applied_once_a_frame",
+       "file": "tests/test_modgraph.py",
+       "lines": [
+        180,
+        220
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_modifier_reads_its_inputs_the_same_frame_whatever_its_id",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a route on a modifier's param lands before the modifier steps, and a modifier reads another's output that same frame whether its id is lower or higher",
+     "outcomes": [
+      {
+       "id": "routing.7",
+       "outcome": "The modulation pass runs the table as a graph in dependency order, so everything a performer moves lands the same frame: an LFO owning another LFO's depth, a macro behind a depth subscriber scaling a push, a modulated scale, a modifier reading a lane or its own params, and an envelope's fire and gate all land before their reader. Only params a later node reads are landed inside the pass (under the frame's mark, never twice); every other param lands in reg.apply in registry order.",
+       "severity": 2
+      },
+      {
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modgraph.py::test_a_modifier_node_runs_in_order_and_its_params_land_first",
+       "file": "tests/test_modgraph.py",
+       "lines": [
+        239,
+        269
+       ]
+      },
+      {
+       "id": "tests/test_modifiers.py::test_a_modifier_reads_another_the_same_frame_whatever_its_id",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        234,
+        248
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_loops_are_found_as_node_sets_and_none_runs_through_a_delay",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "cycles() finds every loop as a set of nodes, compared without listing order, and exempts loops through a delay or a disabled cable",
+     "outcomes": [
+      {
+       "id": "routing.8",
+       "outcome": "A loop that passes through no delay modifier is refused without hanging the frame: its last cable in table order is kept off (the row left in the table and the file) and a note says which cable is off until the loop has a delay; a loop of modifiers alone keeps its last modifier's input off and that modifier dormant. Any table, however many loops, ends in a finite order.",
+       "severity": 3
+      },
+      {
+       "id": "routing.9",
+       "outcome": "A delay modifier that closes a loop runs first and emits its input's lane as it stood last frame, so the loop is exactly one frame late (its rest on the very first frame); a delay on no loop runs after its input and holds it for the next frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modgraph.py::test_cycles_finds_every_loop_and_none_through_a_delay",
+       "file": "tests/test_modgraph.py",
+       "lines": [
+        54,
+        115
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_loop_with_no_delay_keeps_its_last_cable_off_with_a_note",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over a route loop, a modifier loop, a scale loop and a macro depth-subscriber loop: the frame does not hang, the cable last in table order is kept off with a note naming it, the row stays enabled in the table, and it runs again once the loop is broken",
+     "outcomes": [
+      {
+       "id": "routing.8",
+       "outcome": "A loop that passes through no delay modifier is refused without hanging the frame: its last cable in table order is kept off (the row left in the table and the file) and a note says which cable is off until the loop has a delay; a loop of modifiers alone keeps its last modifier's input off and that modifier dormant. Any table, however many loops, ends in a finite order.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_a_cycle_without_a_delay_disables_its_last_cable_with_a_note",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1935,
+        1969
+       ]
+      },
+      {
+       "id": "tests/test_modgraph.py::test_a_loop_of_modifiers_alone_keeps_its_last_input_off_with_a_note",
+       "file": "tests/test_modgraph.py",
+       "lines": [
+        290,
+        311
+       ]
+      },
+      {
+       "id": "tests/test_modgraph.py::test_a_loop_through_a_scale_or_a_macro_depth_sub_is_cut",
+       "file": "tests/test_modgraph.py",
+       "lines": [
+        314,
+        331
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_loop_through_a_delay_runs_exactly_one_frame_late",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a feedback loop through a delay raises no note, emits its rest on the first frame and runs exactly one frame late after that",
+     "outcomes": [
+      {
+       "id": "routing.9",
+       "outcome": "A delay modifier that closes a loop runs first and emits its input's lane as it stood last frame, so the loop is exactly one frame late (its rest on the very first frame); a delay on no loop runs after its input and holds it for the next frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modgraph.py::test_a_loop_through_a_delay_runs_exactly_one_frame_late",
+       "file": "tests/test_modgraph.py",
+       "lines": [
+        272,
+        287
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_with_nothing_held_what_stays_cut_is_what_is_cut",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "with no node-mode holds, modgraph_stays_cut equals modgraph_cut and is non-empty for an LFO looped onto its own rate",
+     "outcomes": [
+      {
+       "id": "routing.10",
+       "outcome": "The cached modulation plan is rebuilt whenever the table's rows, macros or modifiers, a bank's voice ids, node mode's holds or the registry's params change, and only then; a route node mode holds off closes no loop, and the cut it would leave once node mode lets go is reported separately.",
+       "severity": 2
+      },
+      {
+       "id": "routing.8",
+       "outcome": "A loop that passes through no delay modifier is refused without hanging the frame: its last cable in table order is kept off (the row left in the table and the file) and a note says which cable is off until the loop has a delay; a loop of modifiers alone keeps its last modifier's input off and that modifier dormant. Any table, however many loops, ends in a finite order.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_node_mode_graph.py::test_with_nothing_held_what_stays_cut_is_what_is_cut",
+       "file": "tests/test_node_mode_graph.py",
+       "lines": [
+        484,
+        487
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_editing_a_row_changes_the_next_pass",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "editing a row's value or op, or adding or removing a row, changes the next pass's result",
+     "outcomes": [
+      {
+       "id": "routing.10",
+       "outcome": "The cached modulation plan is rebuilt whenever the table's rows, macros or modifiers, a bank's voice ids, node mode's holds or the registry's params change, and only then; a route node mode holds off closes no loop, and the cut it would leave once node mode lets go is reported separately.",
+       "severity": 2
+      },
+      {
+       "id": "routing.2",
+       "outcome": "A position row makes the source the param's fader across its whole throw (clamp(depth x u) along the param's taper, no detents); when the source stops being live the base returns that same frame. A text param is never positioned.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_routes_are_editable_at_runtime",
+       "file": "tests/test_routing.py",
+       "lines": [
+        673,
+        698
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_mod_vector_is_rebuilt_when_modifiers_change_and_never_per_frame",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the mod lane vector stays the same object across frames, carries chained modifier values and is rebuilt when the modifiers change",
+     "outcomes": [
+      {
+       "id": "routing.10",
+       "outcome": "The cached modulation plan is rebuilt whenever the table's rows, macros or modifiers, a bank's voice ids, node mode's holds or the registry's params change, and only then; a route node mode holds off closes no loop, and the cut it would leave once node mode lets go is reported separately.",
+       "severity": 2
+      },
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing_sources.py::test_a_routers_mod_vector_is_built_when_its_modifiers_change_and_never_per_frame",
+       "file": "tests/test_routing_sources.py",
+       "lines": [
+        80,
+        98
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_plan_is_rebuilt_on_each_change_it_depends_on_and_only_then",
+     "how": "new",
+     "tier": "fast",
+     "asserts": "parametrized over rows, macros, modifiers, a bank's voice ids, node-mode holds and the registry's params: each change makes the next pass use a new plan, and an idle frame keeps the old one",
+     "outcomes": [
+      {
+       "id": "routing.10",
+       "outcome": "The cached modulation plan is rebuilt whenever the table's rows, macros or modifiers, a bank's voice ids, node mode's holds or the registry's params change, and only then; a route node mode holds off closes no loop, and the cut it would leave once node mode lets go is reported separately.",
+       "severity": 2
+      }
+     ],
+     "sources": []
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_modifiers.py",
+   "topic": "the modifiers: what each kind computes, the mod:<n> lane it publishes, and how they live in the patch",
+   "tests": [
+    {
+     "name": "test_curve_bends_by_four_to_the_shape_and_inverts",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "curve is linear at shape 0, bends by 4^shape both ways and invert flips it",
+     "outcomes": [
+      {
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_curve_is_linear_at_zero_bends_both_ways_and_inverts",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        70,
+        78
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_scale_multiplies_offsets_and_clamps_unless_told_not_to",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "scale multiplies, offsets and clamps to 0..1 unless clamp is off",
+     "outcomes": [
+      {
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_scale_multiplies_offsets_and_clamps_unless_told_not_to",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        81,
+        85
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_smooth_follows_with_attack_and_release_or_springs",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "smooth rises at the attack constant and falls at the release one, a zero attack arrives at once, and with spring on it overshoots and settles on the reading",
+     "outcomes": [
+      {
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_smooth_follows_with_its_attack_and_release",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        88,
+        101
+       ]
+      },
+      {
+       "id": "tests/test_modifiers.py::test_smooth_with_spring_on_overshoots_and_settles",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        104,
+        108
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_combine_adds_multiplies_takes_min_max_and_crossfades",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "combine adds, multiplies, takes min and max and crossfades by balance",
+     "outcomes": [
+      {
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_combine_mul_and_cross",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        111,
+        121
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_threshold_fires_once_on_the_rising_edge_and_holds",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "threshold fires on the rising edge, holds, and fires again only after falling under off",
+     "outcomes": [
+      {
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_threshold_fires_once_on_the_rising_edge_and_holds",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        124,
+        133
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_delay_outputs_last_frames_input",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a delay outputs the previous frame's input",
+     "outcomes": [
+      {
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      },
+      {
+       "id": "routing.9",
+       "outcome": "A delay modifier that closes a loop runs first and emits its input's lane as it stood last frame, so the loop is exactly one frame late (its rest on the very first frame); a delay on no loop runs after its input and holds it for the next frame.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_delay_is_one_frame_late",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        136,
+        137
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_smoothed_energy_times_a_band_drives_a_route_and_lets_go",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a smooth into a combine-mul with a band, built inline, gives the expected arithmetic on the route; the lane goes NaN when the hand leaves and removing a modifier leaves its route dormant; no ui_routing helpers or fixture file",
+     "outcomes": [
+      {
+       "id": "routing.11",
+       "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+       "severity": 2
+      },
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_the_routing_page_builds_the_smoothed_energy_times_band_patch",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        381,
+        437
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_modifier_publishes_its_lane_and_routes_on_it_let_go_when_an_input_drops",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a modifier publishes mod:<n>, a route follows it, a missing or never-fed input makes the lane NaN so the route lets go without a note, and the scheme goes with the modifier",
+     "outcomes": [
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_a_modifier_publishes_a_lane_a_route_can_source",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        198,
+        219
+       ]
+      },
+      {
+       "id": "tests/test_modifiers.py::test_a_modifier_whose_input_the_meta_lacks_is_dormant",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        317,
+        329
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_non_finite_output_reads_nan_and_the_next_reading_starts_afresh",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "after a non-finite output the lane reads NaN and the next finite reading comes out as it is, proven only through the lane readings and not router._mod_states",
+     "outcomes": [
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_a_non_finite_output_drops_the_memory_and_the_next_reading_starts_afresh",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        487,
+        501
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_learn_takes_a_mod_lane_as_a_continuous_source",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a learn for a continuous param takes a mod lane and a desk learn does not",
+     "outcomes": [
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_learn_takes_a_mod_lane_as_a_continuous_source",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        362,
+        370
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_modifier_entry_round_trips_and_refuses_a_bad_enum",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a modifier entry loads, saves and reloads to the same JSON, and a bad enum is refused",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_the_entry_round_trips_and_names_its_enums_and_toggles",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        140,
+        150
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_modifier_params_are_patch_params_declared_and_removed_with_them",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "mod.<n>.<p> params are declared and removed with their modifiers, are patch params, and the next id is one past the highest",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      },
+      {
+       "id": "routing.12",
+       "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_the_mod_group_is_patch_and_its_params_come_and_go",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        179,
+        195
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_modifiers_live_in_the_patch_and_never_in_bindings_json",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "modifiers load from, save to and dirty the loaded patch, are replaced on the next load, and never appear in bindings.json",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      },
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_modifiers_live_in_the_loadable_and_never_in_bindings_json",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        272,
+        304
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_route_on_a_modifier_param_moves_it_while_the_doc_keeps_the_base",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a route drives a modifier's param and modifiers_doc still writes the param's base, not the ride",
+     "outcomes": [
+      {
+       "id": "routing.7",
+       "outcome": "The modulation pass runs the table as a graph in dependency order, so everything a performer moves lands the same frame: an LFO owning another LFO's depth, a macro behind a depth subscriber scaling a push, a modulated scale, a modifier reading a lane or its own params, and an envelope's fire and gate all land before their reader. Only params a later node reads are landed inside the pass (under the frame's mark, never twice); every other param lands in reg.apply in registry order.",
+       "severity": 2
+      },
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_a_modifiers_param_is_modulatable_by_a_route",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        251,
+        261
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bad_entry_or_a_route_onto_a_missing_modifier_is_dropped_with_a_note",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "an unreadable entry, a non-object and a route on a modifier id the patch lacks are each dropped with a note naming them, the good modifiers load and the file is left alone",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_a_bad_modifier_entry_is_a_note_and_the_rest_load",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        332,
+        342
+       ]
+      },
+      {
+       "id": "tests/test_modifiers.py::test_a_route_onto_a_missing_modifier_is_dropped_with_a_note",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        307,
+        314
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_adding_editing_or_repicking_a_modifier_is_one_undo_step",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "adding, editing and picking a new input are one undo step each; undo restores the knob, the removal and the old input with its params, and redo puts them back",
+     "outcomes": [
+      {
+       "id": "routing.13",
+       "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modifiers.py::test_adding_and_editing_a_modifier_are_undo_steps",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        347,
+        359
+       ]
+      },
+      {
+       "id": "tests/test_modifiers.py::test_picking_an_input_replaces_the_modifier_whole_as_one_undo_step",
+       "file": "tests/test_modifiers.py",
+       "lines": [
+        504,
+        522
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_one_performer.py",
+   "topic": "the referee: one performer per param, at the door and on every load",
+   "tests": [
+    {
+     "name": "test_a_target_has_one_performer",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "add and bind raise Owned naming owner and asker on a taken target, and a free target takes the row",
+     "outcomes": [
+      {
+       "id": "routing.14",
+       "outcome": "A param has at most one performer: add, bind and enable raise Owned when another enabled performer holds the target (a row that fails to wake stays off); replace_owner is the one door onto a taken target and removes whoever performs it at commit time, retargeting and waking an existing row; disabled rows own nothing, and gates do not exempt a row.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_a_target_has_one_performer",
+       "file": "tests/test_routing.py",
+       "lines": [
+        797,
+        818
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_disabled_rows_own_nothing_and_waking_onto_a_taken_target_stays_off",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a disabled row owns nothing, and enabling it onto an owned target raises Owned and leaves it off",
+     "outcomes": [
+      {
+       "id": "routing.14",
+       "outcome": "A param has at most one performer: add, bind and enable raise Owned when another enabled performer holds the target (a row that fails to wake stays off); replace_owner is the one door onto a taken target and removes whoever performs it at commit time, retargeting and waking an existing row; disabled rows own nothing, and gates do not exempt a row.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_disabling_releases_and_enabling_asks_again",
+       "file": "tests/test_routing.py",
+       "lines": [
+        821,
+        836
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_replace_owner_is_the_one_door_onto_a_taken_target",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "replace_owner removes whoever owns the target at commit time and retargets and wakes rows in place",
+     "outcomes": [
+      {
+       "id": "routing.14",
+       "outcome": "A param has at most one performer: add, bind and enable raise Owned when another enabled performer holds the target (a row that fails to wake stays off); replace_owner is the one door onto a taken target and removes whoever performs it at commit time, retargeting and waking an existing row; disabled rows own nothing, and gates do not exempt a row.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_replace_owner_is_the_one_door_onto_a_taken_target",
+       "file": "tests/test_routing.py",
+       "lines": [
+        858,
+        891
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_load_keeps_the_first_performer_and_lists_the_rest_as_dropped",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a load with two performers on one target keeps the first in table order, lists the second in dropped with a reason, and an edit clears the list",
+     "outcomes": [
+      {
+       "id": "routing.15",
+       "outcome": "Every load runs the referee: first performer per target wins in table order, the rest go to dropped with a reason; a loadable patch's row on a meta param is dropped first and owns nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_a_loadable_load_lists_what_it_dropped",
+       "file": "tests/test_routing.py",
+       "lines": [
+        894,
+        910
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_file_load_keeps_pole_rows_and_a_pair_route_both_acting",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "after a load and a patch route on a mapped pole, running the router shows both the pole rows and the pair route acting; no always-true pair_ask check",
+     "outcomes": [
+      {
+       "id": "routing.15",
+       "outcome": "Every load runs the referee: first performer per target wins in table order, the rest go to dropped with a reason; a loadable patch's row on a meta param is dropped first and owns nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pair_consent.py::test_a_file_load_does_not_ask_and_both_act",
+       "file": "tests/test_pair_consent.py",
+       "lines": [
+        325,
+        335
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_meta_boundary.py",
+   "topic": "the wall between a loadable patch and the meta controller's params",
+   "tests": [
+    {
+     "name": "test_no_patch_row_reaches_a_meta_param_by_any_door",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over meta params (master.gain, preset.* list and save verbs, edit.undo, app.restart, seq.page, the per-deck groups) and every op: add, bind, move_route, replace_owner, set_desk and base_refusal refuse a patch row in words, hold rows too, and leave the row where it was",
+     "outcomes": [
+      {
+       "id": "routing.16",
+       "outcome": "No row of a loadable patch may drive or set a meta controller param (shared meta, or per-deck preset.*, deck.chase, totem.*, poi.*): add, bind, replace_owner and set_desk refuse it in words and loads drop it with a note; a macro base subscriber on a meta, alias or non-persisted param and a depth subscriber on a route onto a meta param are dropped with a note; the meta controller's own rows (keys, pad buttons, invariant and global MIDI rows, sinks) are never refused by this rule.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_layer_boundary.py::test_no_patch_row_reaches_one_by_any_door",
+       "file": "tests/test_layer_boundary.py",
+       "lines": [
+        177,
+        190
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_the_five_with_a_foreign_prefix_are_refused_at_the_doors",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        82,
+        89
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_a_loadables_rows_are_refused_at_the_one_door",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        105,
+        116
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_a_loadables_row_moved_or_woken_onto_a_meta_param_is_refused",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        142,
+        153
+       ]
+      },
+      {
+       "id": "tests/test_on_off_air.py::test_a_loadable_cannot_carry_a_row_on_a_library_verb_by_any_door",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        341,
+        356
+       ]
+      },
+      {
+       "id": "tests/test_on_off_air.py::test_a_loadable_cannot_carry_a_row_on_a_save_verb_by_any_door",
+       "file": "tests/test_on_off_air.py",
+       "lines": [
+        365,
+        378
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_meta_controllers_rows_on_meta_params_are_accepted",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "meta controller rows on per-deck meta params are accepted by add, every factory row on a meta param passes as a meta row, and the factory patch layer holds none",
+     "outcomes": [
+      {
+       "id": "routing.16",
+       "outcome": "No row of a loadable patch may drive or set a meta controller param (shared meta, or per-deck preset.*, deck.chase, totem.*, poi.*): add, bind, replace_owner and set_desk refuse it in words and loads drop it with a note; a macro base subscriber on a meta, alias or non-persisted param and a depth subscriber on a route onto a meta param are dropped with a note; the meta controller's own rows (keys, pad buttons, invariant and global MIDI rows, sinks) are never refused by this rule.",
+       "severity": 2
+      },
+      {
+       "id": "routing.38",
+       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_layer_boundary.py::test_the_meta_rows_road_stays_open",
+       "file": "tests/test_layer_boundary.py",
+       "lines": [
+        195,
+        209
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_every_factory_row_on_a_meta_param_is_the_meta_controllers",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        119,
+        127
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_macro_subscribers_on_a_meta_param_are_dropped_with_a_note",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a load and set_macros drop base subscribers on meta, alias and session params and depth subscribers on meta routes with notes, write none of them, and keep the patch subscriber",
+     "outcomes": [
+      {
+       "id": "routing.16",
+       "outcome": "No row of a loadable patch may drive or set a meta controller param (shared meta, or per-deck preset.*, deck.chase, totem.*, poi.*): add, bind, replace_owner and set_desk refuse it in words and loads drop it with a note; a macro base subscriber on a meta, alias or non-persisted param and a depth subscriber on a route onto a meta param are dropped with a note; the meta controller's own rows (keys, pad buttons, invariant and global MIDI rows, sinks) are never refused by this rule.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_macros.py::test_a_base_subscriber_on_a_meta_param_is_dropped_with_a_note",
+       "file": "tests/test_macros.py",
+       "lines": [
+        150,
+        184
+       ]
+      },
+      {
+       "id": "tests/test_meta_rule.py::test_macro_base_and_depth_subscribers_on_a_meta_param_are_dropped",
+       "file": "tests/test_meta_rule.py",
+       "lines": [
+        596,
+        606
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/routing/test_bindings_file.py",
+   "topic": "bindings.json: the meta controller's rows only, backed up before any rewrite, and older files brought forward",
+   "tests": [
+    {
+     "name": "test_two_decks_share_the_meta_rows_by_reference",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a meta row learned on one deck's table is on the other's at once, with latch and slew shared and the file written once",
+     "outcomes": [
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_line.py::test_two_decks_tables_hold_the_meta_rows_by_reference",
+       "file": "tests/test_meta_line.py",
+       "lines": [
+        47,
+        76
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a write puts meta rows one per line at the newest schema and never a performer row, route, macro, modifier or patch-layer row; a reload gives the same meta rows, a restart lands nothing from it, and an unparsable file loads the factory table with an error; no hasattr or META_TABLE_ATTRS checks",
+     "outcomes": [
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      },
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_meta_line.py::test_the_meta_table_reads_and_writes_the_file",
+       "file": "tests/test_meta_line.py",
+       "lines": [
+        79,
+        93
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_table_file_round_trip_and_path",
+       "file": "tests/test_routing.py",
+       "lines": [
+        210,
+        231
+       ]
+      },
+      {
+       "id": "tests/test_routing.py::test_the_live_table_writes_only_the_meta_controls",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1620,
+        1645
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_learn_on_one_view_lands_in_bindings_json",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a learn through the MIDI view lands in the shared table and in bindings.json, and a meta row cannot be unbound from the panel; no factory row counts",
+     "outcomes": [
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      },
+      {
+       "id": "routing.16",
+       "outcome": "No row of a loadable patch may drive or set a meta controller param (shared meta, or per-deck preset.*, deck.chase, totem.*, poi.*): add, bind, replace_owner and set_desk refuse it in words and loads drop it with a note; a macro base subscriber on a meta, alias or non-persisted param and a depth subscriber on a route onto a meta param are dropped with a note; the meta controller's own rows (keys, pad buttons, invariant and global MIDI rows, sinks) are never refused by this rule.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_midi_view_shares_the_table",
+       "file": "tests/test_routing.py",
+       "lines": [
+        716,
+        740
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_no_backup_no_rewrite",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "from a bindings/3 file: the first rewrite keeps .bak-v3, a second gets a dated name, a hand-made copy is never overwritten, and a backup that fails leaves the file as it was",
+     "outcomes": [
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_a_backup_is_kept_before_every_rewrite_and_never_over_a_hand_made_one",
+       "file": "tests/test_routing.py",
+       "lines": [
+        998,
+        1038
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_unknown_schema_is_reported_and_the_file_left_alone",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a file at an unknown schema loads the factory table with an error and is left untouched; no schema-1 migration lines",
+     "outcomes": [
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_an_unknown_schema_is_reported_not_migrated",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1041,
+        1057
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_saved_table_carries_the_units_marker_and_an_old_one_is_backed_up_and_written_once",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a saved table and the factory file carry the units marker, and loading an older file backs it up and rewrites it once; no retaper arithmetic",
+     "outcomes": [
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      },
+      {
+       "id": "routing.38",
+       "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_retaper.py::test_the_meta_table_is_read_as_it_was_marked_on_write_and_rewritten_once",
+       "file": "tests/test_retaper.py",
+       "lines": [
+        363,
+        388
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_bindings_3_file_moves_to_todays_words_once_with_a_backup",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "a bindings/3 file, stamped or not, is backed up as .bak-v3, rewritten once at the newest schema with the new pad words and notes, and a second load writes and copies nothing",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      },
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_format_lane.py::test_the_owners_bindings_move_at_the_first_launch_with_a_backup",
+       "file": "tests/test_format_lane.py",
+       "lines": [
+        298,
+        315
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_the_new_row_reaches_an_existing_bindings_json_once",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        584,
+        611
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_old_factory_pad_rows_move_to_todays_layout",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "parametrized over the older pad layouts (including 10-14): exact factory rows are remapped to the newest layout with their notes, the owner's row stays, and a second load changes nothing",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_an_older_files_pad_rows_move_to_the_new_layout_and_the_owners_stay",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        287,
+        316
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_the_10_14_layout_goes_straight_to_the_newest",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        347,
+        371
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_owners_changed_deleted_or_relearned_row_stays_as_it_is",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "rows the owner deleted are not given back, changed rows survive repeated loads (a stamped file keeps a hand-made row), and a row learned onto a freed button is written and neither moved nor noted on reload",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      },
+      {
+       "id": "routing.17",
+       "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_pad_learn.py::test_a_deleted_chase_row_stays_deleted",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        614,
+        625
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_a_d_pad_row_the_owner_changed_stays",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        660,
+        689
+       ]
+      },
+      {
+       "id": "tests/test_pad_learn.py::test_learn_can_put_them_back_and_a_reload_leaves_them",
+       "file": "tests/test_pad_learn.py",
+       "lines": [
+        692,
+        704
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_missing_factory_rows_are_added_only_where_free",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an older file gains the missing factory rows once with a .bak copy and a quiet second load, keeping the owner's rows",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      },
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_an_older_file_gets_home_where_it_is_free",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1208,
+        1260
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_an_old_crossfader_row_moves_to_the_decks_with_a_backup",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "parametrized over overlay.bg and output.dim: the old crossfader row moves to output.xfade once with a backup, and an owner-changed row is untouched",
+     "outcomes": [
+      {
+       "id": "routing.19",
+       "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+       "severity": 2
+      },
+      {
+       "id": "routing.18",
+       "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_routing.py::test_an_old_crossfader_row_moves_to_the_decks_with_a_backup",
+       "file": "tests/test_routing.py",
+       "lines": [
+        1319,
+        1373
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1637 @@
+{
+ "batch": "render-1",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_golden_frames.py",
+   "topic": "the saved looks draw their golden frames, and nothing that is off moves a byte",
+   "tests": [
+    {
+     "name": "test_every_fixture_patch_draws_its_golden_frame_byte_for_byte",
+     "how": "new",
+     "tier": "slow",
+     "asserts": "every fixture loadable patch, in every output state with hands present, rendered through render_offscreen at its pinned pattern time, equals its recorded golden frame byte for byte, and a frame drawn twice is the same picture",
+     "outcomes": [
+      {
+       "id": "render.1",
+       "outcome": "Every fixture loadable patch, in every output state with hands present, draws its recorded golden frame byte for byte on the gate Mac's renderer; render_offscreen pins pattern time so a frame drawn twice is the same picture.",
+       "severity": 3
+      }
+     ],
+     "sources": []
+    },
+    {
+     "name": "test_the_post_pass_off_draws_the_plain_scene_byte_for_byte",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "draw() through the post pass and render_offscreen both equal a plain draw_scene read byte for byte, plain and MSAA, opaque and overlay",
+     "outcomes": [
+      {
+       "id": "render.1",
+       "outcome": "Every fixture loadable patch, in every output state with hands present, draws its recorded golden frame byte for byte on the gate Mac's renderer; render_offscreen pins pattern time so a frame drawn twice is the same picture.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_post_pass_off_is_pixel_identical",
+       "file": "tests/test_render.py",
+       "lines": [
+        435,
+        462
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_render_offscreen_unchanged_by_the_post_pass",
+       "file": "tests/test_render.py",
+       "lines": [
+        481,
+        495
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_a_failure_costs_only_its_part.py",
+   "topic": "a raising pass costs only its own part and the window is bound again on every exit",
+   "tests": [
+    {
+     "name": "test_a_dim_program_the_driver_refuses_leaves_the_frame_and_says_why",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a dim shader that fails to compile draws the undimmed frame, says dim: and a fixed edit dims again",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_a_dim_program_the_driver_refuses_leaves_the_frame_and_says_why",
+       "file": "tests/test_render.py",
+       "lines": [
+        804,
+        830
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a raising seed or chain gives the no-effect frame with face_error set, then mends and clears it; a scene raise rebinds the window",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.3",
+       "outcome": "The render target is bound again on every exit of draw_outputs, a raise included, with its rect and blending, so the next frame draws into the screen's target and not a leftover offscreen framebuffer.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound",
+       "file": "tests/test_render.py",
+       "lines": [
+        1488,
+        1547
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_failed_hands_build_leaves_the_no_hands_frame_and_retries",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a raising label build or depth buffer gives the no-hands (or no-tether) frame, releases what it made, sets Ghost.error, writes no param and recovers on a later frame",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_a_failed_label_build_writes_no_param",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        612,
+        648
+       ]
+      },
+      {
+       "id": "tests/test_ghost.py::test_a_failed_target_build_is_all_or_nothing",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        651,
+        685
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_frame_whose_picks_cannot_be_read_marks_nothing_made",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "makes pulled raise and asserts gpu_made returns empty sets instead of raising",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_gpu_cost.py::test_a_frame_whose_picks_cannot_be_read_marks_nothing_made",
+       "file": "tests/test_gpu_cost.py",
+       "lines": [
+        194,
+        199
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over a bad skeleton, a raising Geometry.draw, Ghost.composite and Ghost._lay into the chain: Ghost.error is set and every output equals the no-hands frame through its effects, dim kept",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.38",
+       "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim \u00d7 the output's own \u2014 blending only, not run at 1, scaling alpha too only on a see-through ground.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        756,
+        773
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_a_raising_hands_pass_still_dims",
+       "file": "tests/test_render.py",
+       "lines": [
+        844,
+        878
+       ]
+      },
+      {
+       "id": "tests/test_outputs.py::test_a_raising_hands_composite_into_the_chain_still_runs_it",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        1026,
+        1048
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_raising_view_falls_back_to_its_ground_and_the_rest_are_drawn",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a view whose effect pass or target raises records View.error, falls back to ground plus hands, the other views are drawn, and the first target is bound with its rect and dim",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.3",
+       "outcome": "The render target is bound again on every exit of draw_outputs, a raise included, with its rect and blending, so the next frame draws into the screen's target and not a leftover offscreen framebuffer.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_outputs.py::test_a_raising_pipeline_leaves_its_views_on_the_ground_and_the_rest_drawn",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        729,
+        753
+       ]
+      },
+      {
+       "id": "tests/test_outputs.py::test_the_first_target_is_bound_after_a_view_raises",
+       "file": "tests/test_outputs.py",
+       "lines": [
+        714,
+        726
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_shader_the_driver_refuses_leaves_the_frame_and_says_why",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "breaks COMPOSITE_FS, asserts the frame is the no-hands frame with ghost.error set, then on_reload restores the hands",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      },
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_ghost.py::test_a_shader_the_driver_refuses_leaves_the_frame_and_says_why",
+       "file": "tests/test_ghost.py",
+       "lines": [
+        530,
+        539
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_backend_error_is_reported_not_raised",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a raising window backend sets Output.error and apply does not raise",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_overlay.py::test_backend_error_is_reported_not_raised",
+       "file": "tests/test_overlay.py",
+       "lines": [
+        313,
+        320
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_gpu_timer_failing_or_asked_never_changes_the_frame",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "with no timer queries, queries failing mid-run, or gpu_watch asked, timing turns off with a note where it must and the frames are byte for byte the untimed ones",
+     "outcomes": [
+      {
+       "id": "render.2",
+       "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_golden_frames.py::test_no_timer_queries_means_a_note_and_the_same_pixels",
+       "file": "tests/test_golden_frames.py",
+       "lines": [
+        217,
+        233
+       ]
+      },
+      {
+       "id": "tests/test_golden_frames.py::test_a_query_that_fails_mid_run_turns_timing_off_not_the_frame",
+       "file": "tests/test_golden_frames.py",
+       "lines": [
+        236,
+        254
+       ]
+      },
+      {
+       "id": "tests/test_gpu_cost.py::test_the_outputs_are_the_same_bytes_asked_or_not",
+       "file": "tests/test_gpu_cost.py",
+       "lines": [
+        179,
+        191
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_exit_of_draw_outputs_leaves_the_window_bound",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over a raise in draw_posed, frames on and off the delay's cadence and three viewport sizes: every frame ends with the caller's framebuffer bound and the next frame reaches it",
+     "outcomes": [
+      {
+       "id": "render.3",
+       "outcome": "The render target is bound again on every exit of draw_outputs, a raise included, with its rect and blending, so the next frame draws into the screen's target and not a leftover offscreen framebuffer.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_one_raising_frame_does_not_strand_the_next",
+       "file": "tests/test_render.py",
+       "lines": [
+        597,
+        623
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_a_history_frame_off_its_cadence_leaves_the_window_bound",
+       "file": "tests/test_render.py",
+       "lines": [
+        566,
+        594
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_scene_target_follows_the_viewport",
+       "file": "tests/test_render.py",
+       "lines": [
+        465,
+        478
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_shader_edits.py",
+   "topic": "a shader edit that fails keeps the last good program drawing and says why",
+   "tests": [
+    {
+     "name": "test_a_broken_effect_edit_keeps_the_last_good_program_and_says_its_line",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "a header-breaking edit keeps the last good spec with its error text, a compile failure reports its line while the good file stays ready and the bad node copies its input through",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      },
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      },
+      {
+       "id": "render.23",
+       "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_a_broken_edit_keeps_the_last_good_spec",
+       "file": "tests/test_fx.py",
+       "lines": [
+        202,
+        208
+       ]
+      },
+      {
+       "id": "tests/test_fx.py::test_a_compile_error_is_reported_and_skipped",
+       "file": "tests/test_fx.py",
+       "lines": [
+        349,
+        367
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_compile_error_names_its_file_and_line_on_either_compiler",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "gl_error words an Apple or Mesa compile error as the file's own line, which is how the failure is said",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_a_compile_error_names_its_file_and_line_on_either_compiler",
+       "file": "tests/test_fx.py",
+       "lines": [
+        336,
+        346
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_face_program_that_did_not_build_runs_no_face_pass",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a face program that failed to compile runs no face pass and the frame equals faces off",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_a_face_program_that_did_not_build_runs_no_face_pass",
+       "file": "tests/test_render.py",
+       "lines": [
+        1735,
+        1747
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pattern_file_that_reads_the_faces_inputs_builds_the_seed_too",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an edited patterns.glsl that reads v_fid and v_alpha still builds the face and seed programs and draws",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_a_pattern_file_that_reads_the_faces_inputs_builds_the_seed_too",
+       "file": "tests/test_render.py",
+       "lines": [
+        1750,
+        1764
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_reload_rebuilds_the_face_seed_and_wire_programs_and_draws",
+     "how": "rewrite",
+     "tier": "slow",
+     "asserts": "on_reload swaps the face, seed and wire programs keeping the buffers and fx, the next frame draws lit pixels, and a bad seed edit keeps both last-good programs (no attribute-deleting pre-reload renderer)",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_on_reload_rebuilds_the_seed_with_the_face_program",
+       "file": "tests/test_render.py",
+       "lines": [
+        1689,
+        1732
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_on_reload_rebuilds_the_wire_programs_and_still_draws",
+       "file": "tests/test_render.py",
+       "lines": [
+        498,
+        517
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_build_wire_programs_releases_what_it_made_when_a_step_raises",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a VAO failure releases both compiled programs and leaves the live set in place",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_build_wire_programs_releases_what_it_made_when_a_step_raises",
+       "file": "tests/test_render.py",
+       "lines": [
+        520,
+        549
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_factory_effect_compiles",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "every shipped effect file compiles on a real context with no error",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      },
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_every_factory_effect_compiles",
+       "file": "tests/test_fx.py",
+       "lines": [
+        268,
+        269
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_face_shaders_pass_the_strict_compilers",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "patterns.glsl and _common.glsl pass glslangValidator at #version 330 and no local shares a function's name",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_patterns.py::test_no_variable_shadows_a_function_of_the_shaders",
+       "file": "tests/test_patterns.py",
+       "lines": [
+        130,
+        139
+       ]
+      },
+      {
+       "id": "tests/test_patterns.py::test_the_face_shaders_pass_the_reference_compiler",
+       "file": "tests/test_patterns.py",
+       "lines": [
+        142,
+        149
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_file_hot_reloads",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "an edited palette default is picked up on poll and the file still compiles",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      },
+      {
+       "id": "render.22",
+       "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx_palette.py::test_the_file_hot_reloads",
+       "file": "tests/test_fx_palette.py",
+       "lines": [
+        114,
+        125
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_shared_helpers_are_written_once",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "TAU, hsv, pal and hue rotation are defined only in _common.glsl, it compiles alone, and glsl.FALLBACK equals the shipped file",
+     "outcomes": [
+      {
+       "id": "render.4",
+       "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+       "severity": 3
+      },
+      {
+       "id": "render.44",
+       "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
+       "severity": 1
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fx.py::test_the_shared_helpers_are_written_once",
+       "file": "tests/test_fx.py",
+       "lines": [
+        272,
+        292
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_shapes.py",
+   "topic": "the shape catalogue: append-only indices, honest 3D or 4D, and what shapeframe hands the scene pass",
+   "tests": [
+    {
+     "name": "test_a_catalog_shape_is_well_formed",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "3D shapes stay at w=0, vertices reach radius 1, edges distinct, faces valid, UVs in range",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      },
+      {
+       "id": "render.6",
+       "outcome": "A shape is honestly 4D or 3D: a 3D shape sits at w = 0 and its W angles are dropped only where it is drawn (view_angles through shape_world), so W-plane routes and the integrator keep writing their params and turn nothing; a 4D shape takes the view's angles as they are, and every 4D shape keeps VOLUME_FLOOR through each W plane.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_a_catalog_shape_is_well_formed",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        141,
+        153
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_kepler_star_is_spikes_on_its_buried_core",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the Kepler stars have the right number of points and valleys at their two radii",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_a_kepler_star_is_spikes_on_its_buried_core",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        187,
+        195
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_pentagram_face_is_filled_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the triangles of each pentagram face sum to the star's area and the crossings are face points only",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_a_pentagram_face_is_filled_once",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        246,
+        266
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_platonic_solid_is_regular",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "one edge length, one face size and corners on the sphere for each Platonic solid",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_a_platonic_solid_is_regular",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        156,
+        166
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_solid_has_its_textbook_counts",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "every catalog solid has its V, E, F counts",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_a_solid_has_its_textbook_counts",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        134,
+        138
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_star_is_closed_like_a_sphere",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "each star's every edge is on two faces and V-E+F=2",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_a_star_is_closed_like_a_sphere",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        169,
+        184
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_dual_compounds_cross_at_their_edges_midpoints",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "each edge midpoint of a dual compound is shared by exactly one edge of the other solid",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_dual_compounds_cross_at_their_edges_midpoints",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        279,
+        286
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_fractals_cells_keep_their_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "hashes each fractal's centres, which saved dive paths index, so their order cannot move",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      },
+      {
+       "id": "render.12",
+       "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_grab.py::test_each_fractals_cells_keep_their_order",
+       "file": "tests/test_fractal_grab.py",
+       "lines": [
+        375,
+        382
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_each_shape_keeps_its_face_count",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized over nine shapes plus the 120-cell, 600-cell and Clifford torus: each keeps its face count",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_geometry.py::test_face_counts",
+       "file": "tests/test_geometry.py",
+       "lines": [
+        26,
+        29
+       ]
+      },
+      {
+       "id": "tests/test_geometry.py::test_face_counts_heavy",
+       "file": "tests/test_geometry.py",
+       "lines": [
+        32,
+        37
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_shape_is_built_as_it_was_recorded",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "every shape's vertices and edges equal the golden trace to 1e-12 and its V, E, faces, triangulation and UVs hash to the recorded digest",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_core.py::test_construction_exact",
+       "file": "tests/test_core.py",
+       "lines": [
+        34,
+        42
+       ]
+      },
+      {
+       "id": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        49,
+        54
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_projection_matches",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "project of each shape at each traced view equals the recorded pixels and depth",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      },
+      {
+       "id": "render.7",
+       "outcome": "One camera: the shape goes to 3D on the CPU (rot.*, the 4D divide, the yaw/pitch turntable) and to the clip through the eye (eye.* or a scene's EyeState) after camera.zoom / camera.pan in world units and the world's offset; at the default eye, zoom 1, pan 0 every vertex lands within 1e-4 px of the project_h oracle, and an identity offset is the matrix of before, byte for byte.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_core.py::test_projection_matches",
+       "file": "tests/test_core.py",
+       "lines": [
+        45,
+        55
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_shape_renders",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "renders every shape offscreen, no GL error, non-black, with vertex-dot pixels except for curves",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      },
+      {
+       "id": "render.14",
+       "outcome": "The scene pass draws the solid geometry first, then the see-through shape painter-sorted and depth-tested against it, its visible surface (alpha over DEPTH_ALPHA) written to depth after its colour; lines and points are quads with a real depth whose width follows depth and brightness, in world or screen space by view.screen_strokes, each at view.lines_alpha / points_alpha.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_shape_renders",
+       "file": "tests/test_render.py",
+       "lines": [
+        63,
+        73
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_shapes_are_appended_and_keep_their_indices",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "SHAPES[i].name and geom V/E match a frozen list in the test for every recorded index (Klein bottle 25, Tetrahedron 26), scenes come after the shapes they name, and appending a shape passes",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_the_catalog_is_appended_after_the_klein_bottle",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        98,
+        102
+       ]
+      },
+      {
+       "id": "tests/test_golden.py::test_the_engineering_table_matches_the_code",
+       "file": "tests/test_golden.py",
+       "lines": [
+        38,
+        50
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_flow_mark_is_five_stadia_as_the_svg_draws_them",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the flow mark's five bars match the SVG fixture's widths, pitch and heights",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_the_flow_mark_is_five_stadia_as_the_svg_draws_them",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        426,
+        442
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_hopf_fibration_lies_on_the_3_sphere_in_linked_great_circles",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "Hopf points lie on the unit 3-sphere and each 36-point fibre spans a plane through the origin",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_the_hopf_fibration_lies_on_the_3_sphere_in_linked_great_circles",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        289,
+        297
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_menu_holds_every_shape_once_by_kind",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "every shape index appears exactly once in the menu, in its dimension section and family",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_the_menu_holds_every_shape_once_by_kind",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        118,
+        127
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_snub_icosidodecadodecahedron_is_uniform",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "corners on the sphere, one edge length, same six faces at every corner, each edge on two faces",
+     "outcomes": [
+      {
+       "id": "render.5",
+       "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+       "severity": 3
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_the_snub_icosidodecadodecahedron_is_uniform",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        209,
+        232
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_scene_turns_each_layer_at_its_own_angles",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "shape_view of a scene equals project_h of each layer at its view_angles times its spin, with the 3D depth cue for 3D layers",
+     "outcomes": [
+      {
+       "id": "render.6",
+       "outcome": "A shape is honestly 4D or 3D: a 3D shape sits at w = 0 and its W angles are dropped only where it is drawn (view_angles through shape_world), so W-plane routes and the integrator keep writing their params and turn nothing; a 4D shape takes the view's angles as they are, and every 4D shape keeps VOLUME_FLOOR through each W plane.",
+       "severity": 2
+      },
+      {
+       "id": "render.13",
+       "outcome": "shapeframe gives every non-fractal shape exactly what the scene pass computed before (cached geometry turned by shape_world; a scene's layers at their spins), so draw_scene asks no shape what it is and view.frac_additive leaves a fixed shape alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_a_scene_turns_each_layer_at_its_own_angles",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        325,
+        338
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_shape_is_4d_or_3d_and_a_3d_one_sits_at_w_0",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "the first 18 shapes are 4D, every dims is valid with its menu section, dims=5 is refused, and every 3D shape has w == 0",
+     "outcomes": [
+      {
+       "id": "render.6",
+       "outcome": "A shape is honestly 4D or 3D: a 3D shape sits at w = 0 and its W angles are dropped only where it is drawn (view_angles through shape_world), so W-plane routes and the integrator keep writing their params and turn nothing; a 4D shape takes the view's angles as they are, and every 4D shape keeps VOLUME_FLOOR through each W plane.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_shapes4d.py::test_a_shape_is_4d_or_3d",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        59,
+        67
+       ]
+      },
+      {
+       "id": "tests/test_shapes4d.py::test_a_3d_shape_sits_at_w_0",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        70,
+        73
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_every_4d_shape_clears_the_volume_floor",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "every 4D shape's volume ratio stays at or above VOLUME_FLOOR through XW, YW, ZW from rest and a generic pose",
+     "outcomes": [
+      {
+       "id": "render.6",
+       "outcome": "A shape is honestly 4D or 3D: a 3D shape sits at w = 0 and its W angles are dropped only where it is drawn (view_angles through shape_world), so W-plane routes and the integrator keep writing their params and turn nothing; a 4D shape takes the view's angles as they are, and every 4D shape keeps VOLUME_FLOOR through each W plane.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_shapes4d.py::test_every_4d_shape_clears_the_volume_floor",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        222,
+        228
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_renderer_draws_a_3d_shape_without_its_w_turns",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "Heart frames are byte-identical across XW, YW, ZW turns, unlike XZ and unlike the tesseract",
+     "outcomes": [
+      {
+       "id": "render.6",
+       "outcome": "A shape is honestly 4D or 3D: a 3D shape sits at w = 0 and its W angles are dropped only where it is drawn (view_angles through shape_world), so W-plane routes and the integrator keep writing their params and turn nothing; a 4D shape takes the view's angles as they are, and every 4D shape keeps VOLUME_FLOOR through each W plane.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_shapes4d.py::test_the_renderer_draws_a_3d_shape_without_its_w_turns",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        101,
+        117
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_view_angles_drop_the_w_turns_only_for_a_3d_shape",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "view_angles returns a 4D shape's angles as they are and zeroes a 3D shape's W angles without writing the view's, so W turns leave its vertices alone",
+     "outcomes": [
+      {
+       "id": "render.6",
+       "outcome": "A shape is honestly 4D or 3D: a 3D shape sits at w = 0 and its W angles are dropped only where it is drawn (view_angles through shape_world), so W-plane routes and the integrator keep writing their params and turn nothing; a 4D shape takes the view's angles as they are, and every 4D shape keeps VOLUME_FLOOR through each W plane.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_shapes4d.py::test_a_4d_shape_takes_the_views_angles_as_they_are",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        81,
+        84
+       ]
+      },
+      {
+       "id": "tests/test_shapes4d.py::test_the_w_planes_leave_a_3d_shape_alone",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        87,
+        98
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_shape_that_is_not_a_scene_is_drawn_as_before",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "shape_view on a single shape is bit-identical to project_h at view_angles with the 3D depth cue swapped in",
+     "outcomes": [
+      {
+       "id": "render.8",
+       "outcome": "A 3D shape's depth cue (line fade, width, draw order) reads its depth toward the camera and a 4D shape's reads w, never spread over less than DEPTH_FLOOR, so a plane figure facing the eye draws at full weight.",
+       "severity": 2
+      },
+      {
+       "id": "render.13",
+       "outcome": "shapeframe gives every non-fractal shape exactly what the scene pass computed before (cached geometry turned by shape_world; a scene's layers at their spins), so draw_scene asks no shape what it is and view.frac_additive leaves a fixed shape alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_a_shape_that_is_not_a_scene_is_drawn_as_before",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        354,
+        365
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_scene_is_its_layers_in_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a scene's vertices are its layers' shapes scaled in order, with faces only from the layers that draw them",
+     "outcomes": [
+      {
+       "id": "render.13",
+       "outcome": "shapeframe gives every non-fractal shape exactly what the scene pass computed before (cached geometry turned by shape_world; a scene's layers at their spins), so draw_scene asks no shape what it is and view.frac_additive leaves a fixed shape alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_catalog.py::test_a_scene_is_its_layers_in_order",
+       "file": "tests/test_catalog.py",
+       "lines": [
+        302,
+        314
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_line_order_switch_leaves_a_fixed_shape_alone",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "draws a fixed shape with frac_additive off and on and asserts identical bytes",
+     "outcomes": [
+      {
+       "id": "render.13",
+       "outcome": "shapeframe gives every non-fractal shape exactly what the scene pass computed before (cached geometry turned by shape_world; a scene's layers at their spins), so draw_scene asks no shape what it is and view.frac_additive leaves a fixed shape alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_line_order_switch_leaves_a_fixed_shape_alone",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        85,
+        93
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_provider_gives_a_fixed_shape_what_draw_scene_made",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "for every non-fractal shape the provider's frame equals the shape_world calls byte for byte",
+     "outcomes": [
+      {
+       "id": "render.13",
+       "outcome": "shapeframe gives every non-fractal shape exactly what the scene pass computed before (cached geometry turned by shape_world; a scene's layers at their spins), so draw_scene asks no shape what it is and view.frac_additive leaves a fixed shape alone.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_fractal_gpu.py::test_the_provider_gives_a_fixed_shape_what_draw_scene_made",
+       "file": "tests/test_fractal_gpu.py",
+       "lines": [
+        61,
+        82
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/render/test_camera_and_pose.py",
+   "topic": "the one camera, the depth cue, the 3D switch and the saved pose",
+   "tests": [
+    {
+     "name": "test_each_point_is_drawn_where_the_projection_puts_it",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "the lit pixels sit under each project_h vertex of the golden tesseract and the five-cell, also panned and zoomed against eye_project",
+     "outcomes": [
+      {
+       "id": "render.7",
+       "outcome": "One camera: the shape goes to 3D on the CPU (rot.*, the 4D divide, the yaw/pitch turntable) and to the clip through the eye (eye.* or a scene's EyeState) after camera.zoom / camera.pan in world units and the world's offset; at the default eye, zoom 1, pan 0 every vertex lands within 1e-4 px of the project_h oracle, and an identity offset is the matrix of before, byte for byte.",
+       "severity": 2
+      },
+      {
+       "id": "render.14",
+       "outcome": "The scene pass draws the solid geometry first, then the see-through shape painter-sorted and depth-tested against it, its visible surface (alpha over DEPTH_ALPHA) written to depth after its colour; lines and points are quads with a real depth whose width follows depth and brightness, in world or screen space by view.screen_strokes, each at view.lines_alpha / points_alpha.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_pixels_land_on_projection",
+       "file": "tests/test_render.py",
+       "lines": [
+        131,
+        144
+       ]
+      },
+      {
+       "id": "tests/test_camera.py::test_each_point_is_drawn_where_project_h_puts_it",
+       "file": "tests/test_camera.py",
+       "lines": [
+        183,
+        201
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_project_is_project_h_without_the_divisor",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "project and project_h are bit-equal on every shape and the clip w is positive",
+     "outcomes": [
+      {
+       "id": "render.7",
+       "outcome": "One camera: the shape goes to 3D on the CPU (rot.*, the 4D divide, the yaw/pitch turntable) and to the clip through the eye (eye.* or a scene's EyeState) after camera.zoom / camera.pan in world units and the world's offset; at the default eye, zoom 1, pan 0 every vertex lands within 1e-4 px of the project_h oracle, and an identity offset is the matrix of before, byte for byte.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_core.py::test_project_is_project_h_without_the_divisor",
+       "file": "tests/test_core.py",
+       "lines": [
+        58,
+        67
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "every vertex of every shape at three golden views and five sizes lands within 1e-6 px (f64) and 0.005 px (f32) of project_h",
+     "outcomes": [
+      {
+       "id": "render.7",
+       "outcome": "One camera: the shape goes to 3D on the CPU (rot.*, the 4D divide, the yaw/pitch turntable) and to the clip through the eye (eye.* or a scene's EyeState) after camera.zoom / camera.pan in world units and the world's offset; at the default eye, zoom 1, pan 0 every vertex lands within 1e-4 px of the project_h oracle, and an identity offset is the matrix of before, byte for byte.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_camera.py::test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h",
+       "file": "tests/test_camera.py",
+       "lines": [
+        65,
+        72
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_zoom_scales_about_the_world_origin_and_pan_moves_in_world_units",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "eye_project puts the origin at the pan and a vertex zoom times out, and a drawn pan of 150/120 world units moves the lit centroid 150 px at 600x400",
+     "outcomes": [
+      {
+       "id": "render.7",
+       "outcome": "One camera: the shape goes to 3D on the CPU (rot.*, the 4D divide, the yaw/pitch turntable) and to the clip through the eye (eye.* or a scene's EyeState) after camera.zoom / camera.pan in world units and the world's offset; at the default eye, zoom 1, pan 0 every vertex lands within 1e-4 px of the project_h oracle, and an identity offset is the matrix of before, byte for byte.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_camera.py::test_zoom_scales_the_shape_about_the_world_origin_and_pan_moves_it",
+       "file": "tests/test_camera.py",
+       "lines": [
+        105,
+        122
+       ]
+      },
+      {
+       "id": "tests/test_render.py::test_zoom_and_pan",
+       "file": "tests/test_render.py",
+       "lines": [
+        284,
+        297
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_3d_shape_cues_depth_toward_the_camera_however_the_camera_turns",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "a yawed camera draws what the shape turned half round does, and view_depth at rest is z",
+     "outcomes": [
+      {
+       "id": "render.8",
+       "outcome": "A 3D shape's depth cue (line fade, width, draw order) reads its depth toward the camera and a 4D shape's reads w, never spread over less than DEPTH_FLOOR, so a plane figure facing the eye draws at full weight.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_shapes4d.py::test_a_3d_shape_cues_depth_toward_the_camera_however_the_camera_turns",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        120,
+        136
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_shape_flat_toward_the_eye_draws_at_full_weight",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "Flow mark at rest and Orbit face-on render with max brightness >= 200",
+     "outcomes": [
+      {
+       "id": "render.8",
+       "outcome": "A 3D shape's depth cue (line fade, width, draw order) reads its depth toward the camera and a 4D shape's reads w, never spread over less than DEPTH_FLOOR, so a plane figure facing the eye draws at full weight.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_a_shape_flat_toward_the_eye_draws_at_full_weight",
+       "file": "tests/test_render.py",
+       "lines": [
+        96,
+        104
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_depth_floor_leaves_a_deep_shape_as_it_was",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "tesseract frame is byte-identical with DEPTH_FLOOR set to 0",
+     "outcomes": [
+      {
+       "id": "render.8",
+       "outcome": "A 3D shape's depth cue (line fade, width, draw order) reads its depth toward the camera and a 4D shape's reads w, never spread over less than DEPTH_FLOOR, so a plane figure facing the eye draws at full weight.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_render.py::test_the_depth_floor_leaves_a_deep_shape_as_it_was",
+       "file": "tests/test_render.py",
+       "lines": [
+        121,
+        128
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_loaded_pose_turns_on_as_the_saved_shape_did",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "for each plane, a pose past pi/2 saved through loadable.pose_angle and set back turns one integrate frame to the same picture as the unloaded shape",
+     "outcomes": [
+      {
+       "id": "render.9",
+       "outcome": "The view's 3D switch never jumps: on the frame view.three_d changes, ViewState.integrate folds the 4D pose into body and sets held, and while held the W planes stop; integrate is the one direct writer of ang (ang += rate \u00b7 dt) and the renderer reads held and body and writes neither.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_camera.py::test_a_loaded_pose_turns_on_as_the_saved_shape_did",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        425,
+        442
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_saved_pose_reads_back_to_the_same_shape",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "random SO(4) bodies go through pose_angles and back to the same matrix, and pose then set_pose draws the same shape for 3D and 4D shapes with the switch either way",
+     "outcomes": [
+      {
+       "id": "render.9",
+       "outcome": "The view's 3D switch never jumps: on the frame view.three_d changes, ViewState.integrate folds the 4D pose into body and sets held, and while held the W planes stop; integrate is the one direct writer of ang (ang += rate \u00b7 dt) and the renderer reads held and body and writes neither.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_one_camera.py::test_pose_angles_reads_back_any_turn",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        87,
+        102
+       ]
+      },
+      {
+       "id": "tests/test_one_camera.py::test_a_saved_pose_draws_the_same_shape_whichever_way_the_switch_stands",
+       "file": "tests/test_one_camera.py",
+       "lines": [
+        105,
+        132
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_rate_multiplies_the_integrator",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "integrate scales ang by the rate and a negative rate turns the plane back",
+     "outcomes": [
+      {
+       "id": "render.9",
+       "outcome": "The view's 3D switch never jumps: on the frame view.three_d changes, ViewState.integrate folds the 4D pose into body and sets held, and while held the W planes stop; integrate is the one direct writer of ang (ang += rate \u00b7 dt) and the renderer reads held and body and writes neither.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_modulation.py::test_rate_multiplies_the_integrator",
+       "file": "tests/test_modulation.py",
+       "lines": [
+        52,
+        66
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_3d_switch_holds_the_pose_and_turns_it_rigidly",
+     "how": "merge",
+     "tier": "fast",
+     "asserts": "integrate holds the pose on and off the 3D switch, the W planes stop while held, and the held body's radii and w stay constant across 3D turns",
+     "outcomes": [
+      {
+       "id": "render.9",
+       "outcome": "The view's 3D switch never jumps: on the frame view.three_d changes, ViewState.integrate folds the 4D pose into body and sets held, and while held the W planes stop; integrate is the one direct writer of ang (ang += rate \u00b7 dt) and the renderer reads held and body and writes neither.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_shapes4d.py::test_the_3d_switch_never_jumps_on_or_off",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        148,
+        169
+       ]
+      },
+      {
+       "id": "tests/test_shapes4d.py::test_while_it_holds_a_4d_shape_turns_rigidly_in_3d",
+       "file": "tests/test_shapes4d.py",
+       "lines": [
+        172,
+        188
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

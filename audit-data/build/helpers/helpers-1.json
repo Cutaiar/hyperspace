@@ -1,0 +1,144 @@
+{
+ "batch": "helpers-1",
+ "modules": [
+  {
+   "module": "test_analyzer",
+   "names": [
+    "fixture_wavs",
+    "frames"
+   ],
+   "importers": [
+    "test_routing.py"
+   ]
+  },
+  {
+   "module": "test_media_channels",
+   "names": [
+    "FakeOpener",
+    "FakeSource",
+    "Here"
+   ],
+   "importers": [
+    "test_app_boundary.py",
+    "test_media_loadable.py",
+    "test_media_mixer.py"
+   ]
+  },
+  {
+   "module": "test_app_boundary",
+   "names": [
+    "ORDER",
+    "Stub",
+    "_Ctx",
+    "_PlaceGlfw",
+    "_Pres",
+    "_Renderer",
+    "_SwapGlfw",
+    "_TwinGlfw",
+    "_boom",
+    "_host",
+    "_rig_root",
+    "_rig_slots",
+    "fake"
+   ],
+   "importers": [
+    "test_app_bands.py",
+    "test_deck.py",
+    "test_deck_fade.py",
+    "test_displays.py",
+    "test_media_publish.py",
+    "test_meta_controller.py",
+    "test_on_off_air.py",
+    "test_undo_stacks.py",
+    "test_watchdog.py"
+   ]
+  },
+  {
+   "module": "test_audio",
+   "names": [
+    "FakeStream",
+    "fake_sd"
+   ],
+   "importers": [
+    "test_audio_mix.py",
+    "test_video_sound_path.py"
+   ]
+  },
+  {
+   "module": "test_media_audio",
+   "names": [
+    "_peak_hz",
+    "_until",
+    "_write_clip"
+   ],
+   "importers": [
+    "test_media_mixer.py",
+    "test_media_varispeed.py"
+   ]
+  },
+  {
+   "module": "test_media_mixer",
+   "names": [
+    "DT",
+    "Factory",
+    "Here",
+    "VideoOpener",
+    "opened",
+    "rig",
+    "track"
+   ],
+   "importers": [
+    "test_audio_mix.py",
+    "test_deck_crossfade.py",
+    "test_media_varispeed.py",
+    "test_video_sound_path.py"
+   ]
+  },
+  {
+   "module": "test_audio_mix",
+   "names": [
+    "HZ",
+    "Sine"
+   ],
+   "importers": [
+    "test_video_sound_path.py"
+   ]
+  },
+  {
+   "module": "test_loadable",
+   "names": [
+    "OLD_UNWIRED",
+    "boot",
+    "boot_registry",
+    "put"
+   ],
+   "importers": [
+    "test_black_is_clear.py",
+    "test_camera.py",
+    "test_desk_templates.py",
+    "test_graph_cut.py",
+    "test_graph_edit.py",
+    "test_graph_json.py",
+    "test_graph_masks.py",
+    "test_graph_placement.py",
+    "test_graph_segment.py",
+    "test_graph_wires.py",
+    "test_knob_fields.py",
+    "test_learn.py",
+    "test_macros.py",
+    "test_media_loadable.py",
+    "test_meta_line.py",
+    "test_meta_rule.py",
+    "test_modifiers.py",
+    "test_one_camera.py",
+    "test_one_mirror.py",
+    "test_palette.py",
+    "test_schema_ladder.py",
+    "test_stroke_space.py",
+    "test_ui_output.py",
+    "test_ui_routing.py",
+    "test_world.py"
+   ]
+  }
+ ]
+}

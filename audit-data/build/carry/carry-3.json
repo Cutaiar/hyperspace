@@ -1,0 +1,224 @@
+{
+ "batch": "carry-3",
+ "files": [
+  {
+   "file": "tests/test_library_files.py",
+   "tests": [
+    {
+     "name": "test_a_folder_is_made_moved_into_renamed_and_removed_and_the_show_follows",
+     "lines": [
+      36,
+      68
+     ]
+    },
+    {
+     "name": "test_a_rename_carries_every_slot_and_the_startup_and_keeps_the_old_file",
+     "lines": [
+      71,
+      82
+     ]
+    },
+    {
+     "name": "test_name_at_names_a_patch_file_and_nothing_else",
+     "lines": [
+      85,
+      90
+     ]
+    },
+    {
+     "name": "test_a_deleted_patch_is_in_the_trash_and_comes_back_and_emptying_keeps_nothing",
+     "lines": [
+      95,
+      115
+     ]
+    },
+    {
+     "name": "test_a_patch_moved_into_a_folder_by_hand_is_followed_by_the_show",
+     "lines": [
+      120,
+      128
+     ]
+    },
+    {
+     "name": "test_the_bank_is_pointed_stepped_walked_and_brought_home",
+     "lines": [
+      133,
+      150
+     ]
+    },
+    {
+     "name": "test_a_save_into_an_empty_slot_makes_a_patch_and_points_the_slot_at_it",
+     "lines": [
+      153,
+      161
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_loadable.py",
+   "tests": [
+    {
+     "name": "test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds",
+     "lines": [
+      150,
+      194
+     ]
+    },
+    {
+     "name": "test_a_wired_loadable_saves_as_the_one_schema_it_reads",
+     "lines": [
+      492,
+      511
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_lookback_dream_nodes.py",
+   "tests": [
+    {
+     "name": "test_a_live_frame_refuses_a_look_back_in_words",
+     "lines": [
+      31,
+      46
+     ]
+    },
+    {
+     "name": "test_an_old_dream_loadable_migrates_to_the_drawn_chain",
+     "lines": [
+      55,
+      101
+     ]
+    },
+    {
+     "name": "test_a_driven_dream_on_at_rest_off_draws_the_chain_and_says_so",
+     "lines": [
+      108,
+      130
+     ]
+    },
+    {
+     "name": "test_a_driven_dream_on_with_no_mix_draws_the_trail_alone",
+     "lines": [
+      133,
+      140
+     ]
+    },
+    {
+     "name": "test_a_driven_dream_mix_at_zero_draws_the_dream",
+     "lines": [
+      143,
+      152
+     ]
+    },
+    {
+     "name": "test_the_old_echo_and_dream_readers_fold_into_the_two_nodes",
+     "lines": [
+      155,
+      178
+     ]
+    },
+    {
+     "name": "test_the_seven_words_refuse_the_old_ports",
+     "lines": [
+      181,
+      194
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_mandel.py",
+   "tests": [
+    {
+     "name": "test_a_new_values_dict_never_takes_a_freed_ones_measure",
+     "lines": [
+      1126,
+      1138
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_migrate_library.py",
+   "tests": [
+    {
+     "name": "test_the_tool_lifts_an_old_library_that_the_app_then_opens",
+     "lines": [
+      81,
+      116
+     ]
+    },
+    {
+     "name": "test_a_current_file_is_left_byte_for_byte",
+     "lines": [
+      119,
+      132
+     ]
+    },
+    {
+     "name": "test_a_file_the_ladder_does_not_know_is_an_error_and_not_written",
+     "lines": [
+      135,
+      140
+     ]
+    },
+    {
+     "name": "test_a_library_of_shows_alone_is_lifted",
+     "lines": [
+      143,
+      163
+     ]
+    },
+    {
+     "name": "test_apply_lifts_a_current_file_that_still_names_a_retired_word",
+     "lines": [
+      166,
+      194
+     ]
+    }
+   ]
+  },
+  {
+   "file": "tests/test_migration_boundary.py",
+   "tests": [
+    {
+     "name": "test_nothing_in_the_app_imports_the_tools",
+     "lines": [
+      25,
+      29
+     ]
+    },
+    {
+     "name": "test_the_migration_modules_are_out_of_the_app",
+     "lines": [
+      32,
+      34
+     ]
+    },
+    {
+     "name": "test_the_shared_leaves_import_only_the_graph",
+     "lines": [
+      37,
+      42
+     ]
+    },
+    {
+     "name": "test_the_factory_frame_is_what_a_patch_with_no_section_migrates_to",
+     "lines": [
+      45,
+      49
+     ]
+    },
+    {
+     "name": "test_the_dream_primitive_lands_at_the_old_dreams_defaults",
+     "lines": [
+      52,
+      56
+     ]
+    }
+   ]
+  }
+ ]
+}

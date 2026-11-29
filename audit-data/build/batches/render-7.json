@@ -1,0 +1,933 @@
+{
+ "batch": "render-7",
+ "area": "render",
+ "files": [
+  {
+   "path": "tests/render/test_old_file_migration.py",
+   "topic": "old look-backs and dreams open as the same look in public parts",
+   "tests": [
+    {
+     "name": "test_a_default_dream_is_resize_dream_fade_composite_over_its_input",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "migrates a default dream and asserts the parts, their wiring and values",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_a_default_dream_is_resize_dream_fade_composite_over_its_input",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        51,
+        78
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dream_off_and_undriven_drew_nothing_left_out_said",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an off, undriven dream is left out with a note and the output wired to the scene",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_a_dream_off_and_undriven_drew_nothing_left_out_said",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        135,
+        140
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_dream_off_but_driven_keeps_its_parts_off",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a driven off dream keeps its parts off and retargets its route",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_a_dream_off_but_driven_keeps_its_parts_off",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        143,
+        148
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_file_with_no_dream_is_untouched_but_loses_old_ids_quietly",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a file with no dream is returned unchanged except stale ids dropped",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_a_file_with_no_dream_is_untouched_but_loses_old_ids_quietly",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        224,
+        231
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fragment_holding_a_dream_is_its_parts",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a patch fragment with a dream becomes its parts with unique port ids and values moved",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_a_fragment_holding_a_dream_is_its_parts",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        248,
+        263
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fragment_retires_its_look_back_and_its_ports",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a saved fragment holding a look-back becomes trail and fade ports with converted values",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_fragment_retires_its_look_back_and_its_ports",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        211,
+        221
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a desk row onto the host's dream is dropped, its Curve copy kept, and check passes",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        374,
+        389
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a fragment's own lfo row on dream.contrast ends driving only the Curve and passes check",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        350,
+        371
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_fragment_with_no_dream_keeps_none_of_the_dreams_values",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a fragment with a look-back and no dream drops dream.* values, keeps the converted fade level and passes check",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_keeps_none_of_the_dreams_values",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        294,
+        310
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_gap_of_none_is_every_frame_and_contrast_brings_a_curve",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "gap 0 gives every-frame delay and contrast 2 adds a Curve with shape 0.5",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_gap_of_none_is_every_frame_and_contrast_brings_a_curve",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        89,
+        95
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a look-back that was in a group brings its parts into that group, no second group",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        275,
+        289
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_look_back_into_a_look_back_takes_the_first_ones_parts",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a look-back wired into a second one feeds the first one's trail into fade.2 and the graph reads clean",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_look_back_into_a_look_back_takes_the_first_ones_parts",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        313,
+        327
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_look_back_lands_in_one_new_group_of_its_parts",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "the new group id is past the file's, its members are the parts, the other group and the input doc are untouched (no name or open checks)",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_look_back_lands_folded_in_one_group_of_its_parts",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        251,
+        272
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_macro_on_darken_is_copied_and_turned_over",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a macro sub on dream.darken is copied onto fx.fade.level with its range turned over",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_macro_on_darken_is_copied_and_turned_over",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        185,
+        192
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_malformed_fragment_migrates_and_is_refused_by_check",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a malformed fragment migrates without raising and patches.check refuses it in words",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_malformed_fragment_migrates_and_is_refused_by_check",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        392,
+        406
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_migrated_dream_draws_as_before",
+     "how": "merge",
+     "tier": "slow",
+     "asserts": "parametrized: a migrated dream with no worker draws its input dim or bright, switched off by its row draws its input, and with a white answer lays it over its source 40 levels brighter",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_effect.py::test_a_migrated_dream_lays_its_answer_over_where_it_is_lit",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        299,
+        301
+       ]
+      },
+      {
+       "id": "tests/test_dream_effect.py::test_a_migrated_dream_switched_off_by_its_row_leaves_its_picture",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        293,
+        296
+       ]
+      },
+      {
+       "id": "tests/test_dream_effect.py::test_a_migrated_dream_with_no_worker_leaves_its_picture_as_it_was",
+       "file": "tests/test_dream_effect.py",
+       "lines": [
+        284,
+        290
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_negative_hue_turns_the_other_way_round_the_wheel",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "checks a -90 hue migrates to a 270 turn",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_a_negative_hue_turns_the_other_way_round_the_wheel",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        112,
+        114
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_patch_with_no_look_back_keeps_all_but_its_retired_knobs",
+     "how": "rewrite",
+     "tier": "fast",
+     "asserts": "a patch naming no look-back comes back equal (==) with no notes, and one with retired dream knobs loses only those and their rows, keeping darken and mix",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_patch_naming_none_is_handed_back",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        205,
+        208
+       ]
+      },
+      {
+       "id": "tests/test_lookback_migration.py::test_a_patch_with_no_look_back_drops_its_retired_knobs_only",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        195,
+        202
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_row_on_hold_keeps_its_reach_on_the_log_range",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a route on k is rescaled so it reaches the same value on the log range",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_a_row_on_hold_keeps_its_reach_on_the_log_range",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        207,
+        212
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_a_second_look_back_has_its_own_parts_and_knobs",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a second look-back migrates to its own numbered parts and knob values",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_a_second_look_back_has_its_own_parts_and_knobs",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        130,
+        142
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_defaults_are_the_old_look_backs",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a look-back with no saved values migrates to the old defaults (8 deep, 30 Hz, level 0.4)",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_defaults_are_the_old_look_backs",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        98,
+        103
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_desk_rows_on_mix_and_darken_each_move_their_own_fade",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "desk rows on mix and darken land on their own Fade levels, the darken push inverted and said",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_desk_rows_on_mix_and_darken_each_move_their_own_fade",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        313,
+        326
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_echo_pins_are_reads_and_a_deeper_one_a_second_delay",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "echo pins become Reads and a pin past the echoes gets a second delay, and the graph reads clean",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_echo_pins_are_reads_and_a_deeper_one_a_second_delay",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        113,
+        127
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_grades_off_neutral_are_parts_in_the_old_order",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "off-neutral grades become hue/palette/curve in the old order with converted values",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_grades_off_neutral_are_parts_in_the_old_order",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        93,
+        109
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_it_runs_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a second pass over a migrated doc returns it unchanged with no notes",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_it_runs_once",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        234,
+        237
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_new_parts_take_the_next_free_instance",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "migrated parts take free instance numbers beside the patch's own fade, delay and cut",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_new_parts_take_the_next_free_instance",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        145,
+        154
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_new_parts_take_the_next_free_instances",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "new parts take free instances beside existing fade/composite nodes without collision",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_new_parts_take_the_next_free_instances",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        163,
+        173
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_old_dream_presets_are_retired_left_on_disk_and_said_once",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "retired dream presets are hidden, left on disk and said once",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_old_dream_presets_are_retired_left_on_disk_and_said_once",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        268,
+        292
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_only_what_is_wired_is_cut",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "a look-back with no occluder or cover wired gets no matte or cut parts",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_only_what_is_wired_is_cut",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        106,
+        110
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_res_sets_the_resize_and_the_linger_merges_into_hold_said",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "res maps to the resize size and mask_decay is said to merge into Hold",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_res_sets_the_resize_and_the_linger_merges_into_hold_said",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        129,
+        132
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_rows_follow_their_knob",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "routes on dream knobs retarget to the new part knobs; a res row is dropped with a note",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_rows_follow_their_knob",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        192,
+        204
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_rows_retarget_with_their_ranges",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "rows on dream knobs retarget to the parts with rescaled ranges, the gap row is left out and said",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_rows_retarget_with_their_ranges",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        167,
+        182
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_ladder_runs_it_last",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "the full forward ladder yields the dream parts and the note",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_the_ladder_runs_it_last",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        242,
+        245
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_master_switch_compensated_as_the_look_backs",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fx.on off with an effect on is compensated so the look stays the same",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_the_master_switch_compensated_as_the_look_backs",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        215,
+        221
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_master_switch_keeps_wire_declared_and_default_mix_effects_as_they_drew",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "an effect declared only by a wire keeps its off state and default-mix scaling under the master switch fix",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_the_master_switch_keeps_wire_declared_and_default_mix_effects_as_they_drew",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        330,
+        347
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_migrated_trail_is_the_old_pass",
+     "how": "as-is",
+     "tier": "slow",
+     "asserts": "draws the migrated parts through the renderer over changing pictures and compares to a numpy oracle of the old trail within 1-2 levels",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_parts_exact.py::test_the_migrated_trail_is_the_old_pass",
+       "file": "tests/test_lookback_parts_exact.py",
+       "lines": [
+        123,
+        162
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_parts_draw_whatever_the_master_switch_said",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "fx.on off and fx.mix are compensated so the parts draw and the patch's other effects stay as they drew",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_the_parts_draw_whatever_the_master_switch_said",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        227,
+        246
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_trail_is_public_parts",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "migrates a look-back doc and checks the public parts, wires, values and notes it becomes",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_lookback_migration.py::test_the_trail_is_public_parts",
+       "file": "tests/test_lookback_migration.py",
+       "lines": [
+        56,
+        86
+       ]
+      }
+     ]
+    },
+    {
+     "name": "test_the_workers_ids_move_to_the_effects",
+     "how": "as-is",
+     "tier": "fast",
+     "asserts": "non-default dream.* values land on the fx.dream.* ids",
+     "outcomes": [
+      {
+       "id": "render.33",
+       "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+       "severity": 2
+      }
+     ],
+     "sources": [
+      {
+       "id": "tests/test_dream_migration.py::test_the_workers_ids_move_to_the_effects",
+       "file": "tests/test_dream_migration.py",
+       "lines": [
+        184,
+        189
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
