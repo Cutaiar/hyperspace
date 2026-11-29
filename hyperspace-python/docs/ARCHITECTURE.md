@@ -81,6 +81,17 @@ may import them: `writes`, `analysis`, `tapers`, `motion`, `undo`, `placement`,
 `tests/test_modgraph.py::test_modgraph_is_a_leaf`; `modifiers` by convention
 and the hot reloader's order test).
 
+**The one-way migration** (`graphmigrate.py`, old loadable patches to
+`/13`) is imported only by the readers that still run it on load —
+`loadable`, `library` and `patches` — and by tools and tests. What the app
+shares with it lives in two near-leaves that import only `graph` and each
+other: `schema` (the loadable patch's kind, `SAVE_SCHEMA`, `BUS_KEY`,
+`GROUPS_KEY`, `schema_version`, `group_number`, `effect_of`,
+`section_effects`) and `wiredframe` (the factory frame `factory_wiring`,
+the scene's pins `DEPTH_PIN` / `COVER_PIN`, the folded look-back's and
+dream's group names and defaults, `merge_entries`, OUTPUT's
+`through_wires`) (`tests/test_migration_boundary.py`).
+
 ---
 
 ## 2. The frame

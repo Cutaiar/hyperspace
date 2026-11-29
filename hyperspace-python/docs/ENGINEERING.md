@@ -1237,7 +1237,7 @@ identity). **Save (row 394, the owner, 2026-10-25: "anytime we update a
 schema, both machines will comply with that"):** every performance loadable patch
 save is `hyperspace.preset/6` (`loadable.WIRED_SCHEMA`; `LoadedPatch.document`)
 in today's words — the wired frame the load or the GRAPH page landed (with
-nothing loaded, the factory frame `graphmigrate.wired_of(Wiring())`),
+nothing loaded, the factory frame `wiredframe.factory_wiring()`),
 today's node and canvas ids, every value the registry holds (the media
 family, the envelopes and the sequencer included), the `media` section,
 no retired id. An untouched `/2`–`/5` file therefore saves as `/6`, and

@@ -190,6 +190,7 @@ from .patterns import MODES, SPEED
 from .previews import CARD_EFFECT, EffectPreviews
 from .tapers import clamp
 from .view import N_MOD, RED, ViewState  # re-exported for callers that had them from here
+from .wiredframe import factory_wiring
 
 # The MEDIA page's previews of channels nothing
 # in the frame reads — each at most this often, at most this many a frame
@@ -4546,9 +4547,8 @@ def render_offscreen(
     Pattern time defaults to 0.0 so offscreen renders are deterministic.
     `media`: the channels the frame reads (`Renderer.media`), None for none;
     `wiring`: the graph's (`Renderer.wiring`; a channel on the faces is the
-    wire `media.<c> → pattern.media`). None means the tool's own wiring: the
-    one-way migration of a loadable patch with no section
-    (`graphmigrate.wired_wiring`), never the renderer's, whose own is the
+    wire `media.<c> → pattern.media`). None means the factory frame
+    (`wiredframe.factory_wiring`), never the renderer's, whose own is the
     empty frame."""
     own = ctx is None
     if own:
@@ -4559,8 +4559,7 @@ def render_offscreen(
     r = Renderer(ctx)
     r.media = media
     if wiring is None:
-        from .graphmigrate import wired_wiring
-        wiring = wired_wiring(Wiring())
+        wiring = factory_wiring()
     r.wiring = wiring
     r.draw(s, w, h, t_now=t_now)
     data = np.frombuffer(fbo.read(components=3), dtype=np.uint8).reshape(h, w, 3)[::-1]

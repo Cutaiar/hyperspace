@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import graphmigrate, loadable, patches, playlist
+from hyperspace import graphmigrate, loadable, patches, playlist, schema
 from hyperspace.library import (
     INSTALL_SCHEMA,
     LAST_INSTALL,
@@ -76,7 +76,7 @@ def _tree(root: Path) -> dict[str, bytes]:
 def test_the_kinds_say_one_thing():
     assert graphmigrate.ELEVEN_SCHEMA == "hyperspace.loadable/11"
     assert loadable.SAVE_SCHEMA == graphmigrate.THIRTEEN_SCHEMA == "hyperspace.loadable/13"
-    assert patches.LOADABLE_KIND == graphmigrate.LOADABLE_KIND == loadable.KIND
+    assert patches.LOADABLE_KIND == schema.LOADABLE_KIND == loadable.KIND
     assert loadable.VERSIONS[-1] == graphmigrate.THIRTEEN
     assert patches.shape_of({"schema": "hyperspace.loadable/13"}) == patches.LOADABLE_SHAPE
     assert patches.shape_of({"schema": "hyperspace.preset/10"}) == patches.LOADABLE_SHAPE

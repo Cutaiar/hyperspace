@@ -495,15 +495,15 @@ def test_an_untouched_loadable_saves_as_6_with_every_value(app, tmp_path):
     assert "lfos" not in doc and "envs" not in doc
     every = app.reg.snapshot(part="patch")
     # (but an effect's only where the section names it)
-    from hyperspace import graphmigrate as M
+    from hyperspace import schema
 
-    held = M.section_effects(doc["graph"])
+    held = schema.section_effects(doc["graph"])
     # (and the grip, at its defaults, is left out)
     assert doc["values"] == {k: v for k, v in every.items() if not k.startswith("mod.")
                              and not k.startswith("grip.")
                              # (a fractal's settings are its `fractal` key's)
                              and k not in loadable.FRACTAL_PIDS
-                             and M.effect_of(k) in (None, *held)}
+                             and schema.effect_of(k) in (None, *held)}
     assert "seq.run" not in doc["values"] and _new_ids(doc)
     path = app.loaded_patch.save_as("plain")
     first = path.read_bytes()

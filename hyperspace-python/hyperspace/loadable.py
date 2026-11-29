@@ -125,7 +125,18 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import apc40, fractal, graphmigrate, graphview, modifiers, nodemode, patches, routing, undo
+from . import (
+    apc40,
+    fractal,
+    graphmigrate,
+    graphview,
+    modifiers,
+    nodemode,
+    patches,
+    routing,
+    schema,
+    undo,
+)
 from .fx import declare as declare_fx
 from .geometry import SHAPES
 from .ghost import GhostState, show_look
@@ -229,13 +240,13 @@ LOOK_SCHEMA = graphmigrate.LOOK_SCHEMA
 # `/11` is `/10` under `hyperspace.loadable`; `/12` is
 # `/11` with an effect's copies as its slots; `/13` is `/12` with the
 # point clouds the patch's own nodes — what every save writes
-SAVE_SCHEMA = graphmigrate.THIRTEEN_SCHEMA
-KIND = graphmigrate.LOADABLE_KIND
+SAVE_SCHEMA = schema.SAVE_SCHEMA
+KIND = schema.LOADABLE_KIND
 VERSIONS = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
 # the loadable patch's bus cuts, `{"cut": [{"from", "to"}, …]}` — the
 # meta controller's cables from All outputs into a window that this loadable patch cuts
 # (`graph.BusCuts`); no key: every cable stands
-BUS_KEY = graphmigrate.BUS_KEY
+BUS_KEY = schema.BUS_KEY
 # what the controllers point at, `nodemode.NodeMode`'s JSON; no
 # key: nothing does
 NODE_MODE_KEY = nodemode.KEY
@@ -603,7 +614,7 @@ LAYOUT_KEY = "layout"
 # "mod.3"], "open": false}]``, written after `layout`, only when there is
 # one (then the file is `/8`). `patch` is provenance (the slug it was
 # spawned from), never re-read; a group's position is its members'
-GROUPS_KEY = graphmigrate.GROUPS_KEY
+GROUPS_KEY = schema.GROUPS_KEY
 GROUP_NAME = "group {n}"
 GROUP_GONE = "group {name}: {node} is not in the patch — left out"
 GROUP_REFUSED = "group {name}: {why}"
@@ -624,7 +635,7 @@ NO_MODULE = ("macro", modifiers.GROUP, SWITCH_GROUP, DELAY_GROUP, RESIZE_GROUP, 
 # drops it (`NO_MODULE`)
 
 
-group_number = graphmigrate.group_number    # `group.3` → 3 (the one rule, GRAPH's too)
+group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's too)
 
 
 def group_entry(g: dict) -> dict:
@@ -1127,7 +1138,7 @@ class LoadedPatch:
                   or is_matte_id(pid) or is_cut_id(pid) or is_handmask_id(pid)
                   or is_segment_id(pid) or is_key_id(pid) or is_cloud_id(pid) or is_backdrop_id(pid)
                   or is_eye_id(pid)
-                  or graphmigrate.effect_of(pid) is not None):
+                  or schema.effect_of(pid) is not None):
                 # (a switch's `select` too — its graph declares it;
                 # and a resize's, matte's and cut's values; and every
                 # effect's — instance 1 exists only where its graph names it)
@@ -1342,7 +1353,7 @@ class LoadedPatch:
                                        "macros": table.macros_doc()})
         for note in migrate_notes:
             name = graphmigrate.left_out_of(note)
-            if name is None or any(graphmigrate.effect_of(t) == name for t in driven):
+            if name is None or any(schema.effect_of(t) == name for t in driven):
                 notes.append(note)
         self.note = str(doc.get("note") or "")
         # 6. each patch group's strip clean against what landed, naming
@@ -1363,8 +1374,8 @@ class LoadedPatch:
             notes.append(f"layout: {bad} entr{'y' if bad == 1 else 'ies'} unreadable, ignored")
         #     and its groups — a member the graph does not
         #     hold left out, said, a group left empty dropped; no key is no
-        #     group (`graphmigrate.groups_of`)
-        raw_groups = graphmigrate.groups_of(doc)
+        #     group (`schema.groups_of`)
+        raw_groups = schema.groups_of(doc)
         self.groups, group_notes = read_groups(raw_groups, self._held_canvas(), self._groupable)
         notes += group_notes
         #     and the floor under the next group's number: every id the file
@@ -1440,9 +1451,9 @@ class LoadedPatch:
         # an effect exists only where the section names it
         # — the values of one it does not (a meta controller's, before any graph
         # landed) are not the loadable patch's
-        held = graphmigrate.section_effects(doc[GRAPH_KEY])
+        held = schema.section_effects(doc[GRAPH_KEY])
         values = {k: v for k, v in values.items()
-                  if graphmigrate.effect_of(k) in (None, *held)}
+                  if schema.effect_of(k) in (None, *held)}
         # the spin's pose, after the bases — every save
         # (the migration's resave takes it back out of a file that had none:
         # `headless.resave`)

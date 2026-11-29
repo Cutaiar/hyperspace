@@ -28,10 +28,10 @@ from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel 
 
 from hyperspace import graph as G
 from hyperspace import (
-    graphmigrate,
     graphview,
     loadable,
     patches,
+    schema,
     ui_graph,
     undo,
 )
@@ -76,16 +76,16 @@ def test_the_schema_is_eight_and_the_key_absent_is_no_groups():
     one migration step is "the key is absent → no groups"."""
     assert loadable.GROUPS_SCHEMA == "hyperspace.preset/8" and 8 in loadable.VERSIONS
     assert loadable.GROUPS_KEY == "groups"
-    assert graphmigrate.groups_of({"schema": loadable.WIRED_SCHEMA}) == []
-    assert graphmigrate.groups_of({"groups": [ENTRY]}) == [ENTRY]
-    assert graphmigrate.groups_of(None) == []
+    assert schema.groups_of({"schema": loadable.WIRED_SCHEMA}) == []
+    assert schema.groups_of({"groups": [ENTRY]}) == [ENTRY]
+    assert schema.groups_of(None) == []
 
 
 def test_one_rule_reads_a_group_number_for_the_load_and_for_group():
-    """`graphmigrate.group_number` (a leaf both import) is the loadable patch's and
+    """`schema.group_number` (a leaf both import) is the loadable patch's and
     GRAPH's: a group landed after `group.0` and a hand-edited `group.x`
     is `group.1`, after `group.7` is `group.8`."""
-    gn = graphmigrate.group_number
+    gn = schema.group_number
     assert loadable.group_number is gn and not hasattr(graphview, "_group_n")
     assert [gn(x) for x in ("group.3", "group.0", "group.x", "mod.3", 3, None)] == [
         3, 0, 0, 0, 0, 0]

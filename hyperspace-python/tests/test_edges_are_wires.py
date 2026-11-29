@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from hyperspace import graph as G
 from hyperspace import graphmigrate as M
+from hyperspace import wiredframe as W
 
 SIZE = (240, 150)
 # (the scene shown straight; the look-back that once stood between is retired)
@@ -137,7 +138,7 @@ def test_through_on_a_depth_laid_frame_wires_its_composites_depth():
     spec = G.read_graph(migrated({"nodes": [{"kind": "hands", "laid": "depth"}],
                                   "wires": [{"from": "frame", "to": "acid.image"},
                                             {"from": "acid", "to": "fx.image"}]}))
-    got = M.through_wires(spec, 1)
+    got = W.through_wires(spec, 1)
     comp = next(e for e in got if e.get("kind") == "composite")
     assert comp["blend"] == "depth"
     name = "composite" if comp.get("instance", 1) == 1 else f"composite.{comp['instance']}"

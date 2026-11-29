@@ -22,6 +22,7 @@ from test_graph_frame import views, wired
 from hyperspace import graph as G
 from hyperspace import graphmigrate as M
 from hyperspace import patches
+from hyperspace import wiredframe as W
 
 # ---------------------------------------------------------------- the migration rule
 
@@ -280,7 +281,7 @@ def test_through_traces_all_outputs_run_through_its_slots():
                      _w("acid", "acid.slot.2.image"), _w("hands.layer", "acid.slot.2.aux"),
                      _w("acid.slot.2", "output.all.image"),
                      _w("hands.layer", "output.all.hands")]}
-    got = M.through_wires(G.read_graph(sec), 2)
+    got = W.through_wires(G.read_graph(sec), 2)
     assert [e for e in got if "kind" in e][1:] == [
         {"kind": "effect", "file": "acid", "slots": 4}]
     wires = [(w["from"], w["to"]) for w in got if "kind" not in w]
