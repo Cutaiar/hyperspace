@@ -792,6 +792,50 @@ def _helper_imports(root: Path) -> dict[str, dict]:
             for m, e in sorted(out.items())}
 
 
+def _helper_batches(helpers: dict[str, dict], size: int) -> list[list[dict]]:
+    """Helper modules cut into batches that can be scaffolded in order.
+
+    A helper module that imports from another helper module comes after it, so each
+    batch's support/ modules can import every name they need from support/ modules
+    already written. Modules that import each other in a cycle share one batch, which
+    may then hold more than `size` modules.
+    """
+    deps = {m: {i[:-3] for i in e["importers"]} for m, e in helpers.items()}
+    uses = {m: sorted(n for n in helpers if m in deps[n]) for m in helpers}
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    groups: list[list[str]] = []      # strongly connected, dependencies first (Tarjan)
+
+    def visit(m: str) -> None:
+        index[m] = low[m] = len(index)
+        stack.append(m)
+        for n in uses[m]:
+            if n not in index:
+                visit(n)
+                low[m] = min(low[m], low[n])
+            elif n in stack:
+                low[m] = min(low[m], index[n])
+        if low[m] == index[m]:
+            group = []
+            while True:
+                n = stack.pop()
+                group.append(n)
+                if n == m:
+                    break
+            groups.append(sorted(group))
+
+    for m in sorted(helpers):
+        if m not in index:
+            visit(m)
+    batches: list[list[dict]] = []
+    for group in groups:
+        if not batches or len(batches[-1]) + len(group) > size and batches[-1]:
+            batches.append([])
+        batches[-1].extend(helpers[m] for m in group)
+    return batches
+
+
 def cmd_buildplan(d: Path, size: int, helper_batch: int) -> None:
     """rebuild/<part>.json -> build/batches/<part>-<n>.json, one a builder, and build/plan.json."""
     root = Path(__file__).resolve().parent.parent
@@ -854,10 +898,11 @@ def cmd_buildplan(d: Path, size: int, helper_batch: int) -> None:
             "dropped": dropped,
             "outcomes_lost": lost,        # every planned test of these was built only from gone tests
             "gaps": doc.get("gaps") or []})
-    helpers = list(_helper_imports(root).values())
-    plan["helpers"] = [helpers[i:i + helper_batch] for i in range(0, len(helpers), helper_batch)]
+    plan["helpers"] = _helper_batches(_helper_imports(root), helper_batch)
     help_dir = d / "build" / "helpers"
     help_dir.mkdir(parents=True, exist_ok=True)
+    for stale in help_dir.glob("helpers-*.json"):
+        stale.unlink()
     for i, mods in enumerate(plan["helpers"], 1):
         (help_dir / f"helpers-{i}.json").write_text(json.dumps(
             {"batch": f"helpers-{i}", "modules": mods}, indent=1))
