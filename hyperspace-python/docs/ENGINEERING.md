@@ -3366,14 +3366,17 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   on every merge. `pytest -m sweep` runs that tier alone. A contract any PR
   can break (the watch list, the walls, the words, a registration) stays in
   the fast tier, however it is spelled.
-- **The suite is audited for what it proves, not how much of it there is.**
-  `.claude/workflows/test-audit.js` cuts tests that add nothing a kept test doesn't
-  already prove: one Sonnet auditor per cluster of about 250 tests proposes, two skeptics
-  (what each assertion checks; why the test exists) must both uphold every cut, and a cut
-  lands only if `tools/suite_audit.py check` shows the cluster's surviving tests still
-  reach every line of `hyperspace/` its old ones did. The facts it starts from (every
-  test's tier, the docs that name it, its coverage footprint) are `tools/suite_audit.py`'s;
-  its findings go in `docs/TEST-AUDIT-<yyyy-mm>.md`.
+- **A test stays when it protects an outcome that matters, and for no other reason.**
+  `.claude/workflows/test-audit.js` judges the suite against the app as it is: per
+  architecture part (§1 of ARCHITECTURE, plus `contracts`, the tests of the repository
+  itself), a spec of the outcomes that matter is written from the code and the docs,
+  never from the tests; a reader keeps, cuts (dead, history, detail, duplicate,
+  insolvent) or marks for rewrite every test against it; two challengers check both
+  sides, a cut restored only by a concrete break that would get past the kept tests;
+  and a designer lays out `tests/<part>/` from the survivors, by topic, one test per
+  outcome where it can. Each stage is its own agent type in `.claude/agents/test-*.md`.
+  `tools/suite_audit.py` files each test under its part and validates every file an
+  agent writes; its findings go in `docs/TEST-AUDIT-<yyyy-mm>.md`.
 - **One tier at a time on a shared Mac** (row 589). Every xdist worker
   that imports torch holds about 1 GB, and `-n auto` is sixteen of them
   on the M3 Max: two or three `--all` runs from parallel sessions took
