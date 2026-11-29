@@ -15,12 +15,12 @@ from a scratch home; no sensor. The pictures with the shape are
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.cloud_node import registry
 from test_outputs import H, W, px, rig, views
 
 from hyperspace import devices
@@ -38,17 +38,6 @@ S = O.Switches
 NEAR_Z = 1.1
 
 
-def registry(home: Path, file: str = "clouds/knot.npz", copy: bool = True,
-             role: str = "scan") -> devices.DeviceRegistry:
-    """A device registry over a scratch home whose config lists one
-    recorded cloud (the fixture copied into the home, as the owner would)."""
-    if copy:
-        (home / "clouds").mkdir(parents=True, exist_ok=True)
-        shutil.copy(FIXTURE, home / "clouds" / "knot.npz")
-    reg = devices.DeviceRegistry([{"role": role, "kind": "cloud", "file": file}],
-                                 devices.Context(home=home), clock=lambda: 0.0)
-    reg.open_all()
-    return reg
 
 
 def with_clouds(wiring: G.Wiring, roles=("scan",)) -> G.Wiring:

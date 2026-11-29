@@ -28,11 +28,31 @@ import ast
 from pathlib import Path
 
 import pytest
-from wiredframe import Thru, wire_switches
+from support.outputs import (  # noqa: F401
+    H,
+    W,
+    _presented,
+    _src,
+    _stack_begin,
+    _stack_names,
+    _stack_run,
+    fbo,
+    history,
+    keep_run,
+    px,
+    rig,
+    run,
+    same_bytes,
+    scene_view,
+    views,
+    wired,
+    with_echoes,
+    wviews,
+)
+from wiredframe import Thru
 
 from hyperspace import outputs as O
 from hyperspace.outputs import Switches, fit
-from tools.migration.graphmigrate import wired_wiring
 
 # ---------------------------------------------------------------- no GL
 
@@ -99,200 +119,6 @@ def test_outputs_imports_nothing_from_app_ui_or_params():
 
 moderngl = pytest.importorskip("moderngl")
 
-W, H = 480, 320                 # test_ghost's size: its hand masks line up
-VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
-ECHOES = 8                      # the echoes' delay keeps this many, every frame
-
-
-def _src(guide: bool = False, tmp=None):
-    """Two synthetic hands (test_ghost's), with the axes for a guide."""
-    from test_ghost import both, tracker
-
-    if not guide:
-        return tracker()
-    from types import SimpleNamespace as NS
-
-    from hyperspace.hands import HandSettings, HandsIO
-
-    io = HandsIO(HandSettings.from_config({}), {}, source=NS(latest=lambda: (0, 0.0, {})),
-                 out=NS(send=print))
-    for st in io.state:
-        st.follow.y = 0.7
-    return NS(skeleton=both(), cfg={"mode": "desktop"}, axes=io.axes, state=io.state,
-              gates=io.gates)
-
-
-def rig(ctx, *, effects=("warp",), hands=True, bg=1.0, echoes=False, dim=1.0, guide=0,
-        alpha=1.0, faces=False):
-    """A renderer with `effects` on, the ghost hands on (synthetic), the
-    master dim and the ground as asked. The run is as a load lands it
-    (`graphmigrate.wiring_of`). `faces`: hueturn on as well, on no wire;
-    faces draw only where a wire puts them (tests/test_graph_faces.py), so
-    it changes no byte."""
-    from hyperspace.fx import FxState
-    from hyperspace.render import Renderer
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-
-    fx = FxState()
-    for n in effects:
-        fx.values[n]["on"] = True
-    r = Renderer(ctx, fx=fx)
-    # (the run in the old words, for `keep_run`; the renderer takes it
-    # wired, as a load lands it)
-    r.old_wiring = wiring_for(state_values(fx), specs_of(fx), wired=False)
-    r.wiring = wired_wiring(r.old_wiring)
-    if faces:
-        fx.values["hueturn"]["on"] = True
-    r.bg_alpha, r.dim = bg, dim
-    if echoes:
-        with_echoes(r, r.old_wiring)
-    g = r.ghost
-    g.state.on, g.state.alpha, g.state.guide = hands, alpha, guide
-    g.source = _src(guide=bool(guide)) if hands else None
-    return r
-
-
-def with_echoes(r, words) -> None:
-    """`r` wired with `words` (the old unwired words, `graphmigrate.wired_of`)
-    and a tracer of their history from public parts — as the tracers starter
-    spawns one: the history's picture into a delay (keeping `ECHOES`, every
-    frame: `scene_view`'s), its stack into a trail laid add, the trail added
-    onto the run's picture by a composite (blend add). The history is the scene, or with
-    `history="scene+hands"` the composite the words lay the hands on. The
-    section is kept whole as the base `wire_switches` wires the windows'
-    states over (a `Wiring` keeps no delay entry, only the wires to it)."""
-    from hyperspace import graph as G
-    from tools.migration.graphmigrate import wired_of
-
-    sec = wired_of(words)
-    wires = [dict(w) for w in sec["wires"]]
-    nodes = list(sec.get("nodes") or [])
-    taken = {n.get("instance", 1) for n in nodes if n.get("kind") == "composite"}
-    k = next(k for k in range(1, 9) if k not in taken)
-    add = "composite" if k == 1 else f"composite.{k}"
-    # the run's head: the scene's picture into the first effect, or All outputs
-    head = next(w for w in wires if w["from"] == "scene"
-                and not w["to"].startswith(("composite", "backdrop")))
-    held = "composite" if words.history == "scene+hands" else "scene"
-    wires.remove(head)
-    wires += [{"from": held, "to": "delay.image"}, {"from": "delay", "to": "trail.stack"},
-              {"from": "scene", "to": f"{add}.under"}, {"from": "trail", "to": f"{add}.over"},
-              {"from": add, "to": head["to"]}]
-    nodes += [{"kind": "delay"}, {"kind": "effect", "file": "trail"},
-              {"kind": "composite", "blend": "add", **({"instance": k} if k > 1 else {})}]
-    sec = {**sec, "nodes": nodes, "wires": wires}
-    r.fx.state.values["trail"].update(on=True, lay=1)       # (lay: add)
-    r._wiredframe_base = sec
-    spec = G.read_graph(sec)
-    assert not spec.notes, spec.notes
-    r.wiring = spec.wiring()
-
-
-def wired(r, section: dict):
-    """`section` (a loadable patch's graph section) as a load
-    lands it over `r`'s effects (`graphmigrate`): the run the
-    effects on make, beside the section's own wires."""
-    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
-
-    st = r.fx.state
-    return wiring_for(state_values(st), specs_of(st), section)
-
-
-def keep_run(r, wiring):
-    """`wiring` (a placement, a hands node) with `r`'s
-    run kept — the run the rig's effects landed as; a wiring
-    that says a run of its own keeps it."""
-    from dataclasses import replace
-
-    return wiring if wiring.run is not None else replace(wiring, run=r.old_wiring.run)
-
-
-def scene_view() -> object:
-    """The frame's view state; a delay named `delay` (the echoes', `rig`)
-    keeps `ECHOES` frames, taking one every frame."""
-    from hyperspace.view import DelayState, ViewState
-
-    return ViewState(shape=10, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
-                     faces=True, pattern=2, delay={"delay": DelayState(depth=ECHOES)})
-
-
-def history(r):
-    """The echoes' history (`rig(echoes=True)`): the delay's stack — the
-    frames it keeps, newest first, and its layers' bytes."""
-    import numpy as np
-
-    stack = r._delays["delay"].stack
-    return list(stack.entries), np.frombuffer(stack.tex.read(), dtype=np.uint8)
-
-
-def fbo(ctx, w=W, h=H, samples=0):
-    return ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4, samples=samples)])
-
-
-def px(ctx, f, samples=0):
-    """(h, w, 4) ints, top row first; a multisampled target resolved first."""
-    import numpy as np
-
-    w, h = f.size
-    samples = samples or int(getattr(f.color_attachments[0], "samples", 0) or 0)
-    if samples:
-        flat = fbo(ctx, w, h)
-        ctx.copy_framebuffer(flat, f)
-        data = flat.read(components=4)
-        f.use()                  # never release a bound framebuffer (see `today`)
-        flat.release()
-    else:
-        data = f.read(components=4)
-    return np.frombuffer(data, dtype=np.uint8).reshape(h, w, 4)[::-1].astype(int)
-
-
-def same_bytes(ctx, a, b) -> bool:
-    """Two pictures (`px`) alike: byte for byte on Apple's GL, within a
-    step in a channel elsewhere. Every 1:1 read is a texelFetch, so the
-    copies are exact on every driver; what Mesa's llvmpipe (the CI
-    runner's) still moves by a step is the effect's own pass, two ways:
-    it filters in 32-bit float, so an effect's picture held in a
-    half-float pool texture then shown into RGBA8 rounds twice where one
-    painted straight into RGBA8 rounds once; and it interpolates `v_uv` a
-    rounding apart on a multisampled target, which moves warp's displaced
-    reads. (Apple filters a half-float texture in half precision, so its
-    pictures agree.)"""
-    import numpy as np
-
-    if "Apple" in ctx.info["GL_RENDERER"]:
-        return np.array_equal(a, b)
-    return a.shape == b.shape and int(np.abs(a - b).max()) <= 1
-
-
-def views(ctx, *switches, sizes=None, bg=1.0):
-    """One offscreen view per `Switches` (default size W×H)."""
-    out = []
-    for k, sw in enumerate(switches):
-        size = (sizes or {}).get(k, (W, H))
-        out.append(O.View(sw, size, target=fbo(ctx, *size), bg_alpha=bg))
-    return out
-
-
-def wviews(ctx, r, *states, sizes=None, bg=1.0):
-    """One offscreen view per state (`views`), `r` wired for them first
-    (`wiredframe.wire_switches`: a `Thru` is its output's
-    wiring, a `Switches` the window's mutes)."""
-    return views(ctx, *wire_switches(r, *states), sizes=sizes, bg=bg)
-
-
-def run(ctx, r, vs, frames=4, t0=2.0, spin=0.05):
-    """`frames` frames of draw_outputs; each view's last picture. Every
-    frame ends on the first view's target with its rect."""
-    s = scene_view()
-    for k in range(frames):
-        s.ang = [a + spin for a in s.ang]
-        r.draw_outputs(s, W, H, 1.0, vs, t_now=t0 + k / 30)
-        assert ctx.fbo is vs[0].target and ctx.viewport == vs[0].rect
-    assert ctx.error == "GL_NO_ERROR"
-    return [px(ctx, v.target) if isinstance(v.target, moderngl.Framebuffer) else None
-            for v in vs]
-
-
 def today(ctx, r, frames=4, t0=2.0, spin=0.05, samples=0, size=(W, H)):
     """The same frames through `Renderer.draw` on a bound framebuffer."""
     s = scene_view()
@@ -309,12 +135,6 @@ def today(ctx, r, frames=4, t0=2.0, spin=0.05, samples=0, size=(W, H)):
     return px(ctx, win, samples)
 
 
-def _stack_names(r) -> list[str]:
-    """The effects the retired stack ran:
-    the run's, in its order, those live."""
-    st = r.fx.state
-    old = getattr(r, "old_wiring", None) or r.wiring        # (the old words')
-    return [n for n in (getattr(old, "run", None) or ()) if st.live(n)]
 
 
 def _stack_active(r) -> bool:
@@ -322,30 +142,8 @@ def _stack_active(r) -> bool:
     return bool(_stack_names(r))
 
 
-def _stack_begin(r, size):
-    """`FxChain.begin` as it was: the first of the pool's textures' framebuffer."""
-    fx = r.fx
-    return fx.pool(size, max(2, len(fx._tex)))[0][1]
 
 
-def _stack_run(r, target, t) -> list[str]:
-    """`FxChain.run` as it was, verbatim in effect: every live effect that
-    built, one after another between the pool's first two textures, the
-    last into `target`; none built, a copy — each pass `run_one`'s."""
-    fx = r.fx
-    fx.state.advance_to(t)
-    passes = [n for n in _stack_names(r) if fx.ready(n)]
-    pool = fx.pool(fx.size, max(2, len(fx._tex)))
-    src = 0
-    if not passes:
-        target.use()
-        pool[0][0].use(location=0)
-        fx._copy_vao.render(moderngl.TRIANGLES, vertices=3)
-    for k, name in enumerate(passes):
-        last = k == len(passes) - 1
-        fx.run_one(name, pool[src][0], target if last else pool[1 - src][1], t)
-        src = 1 - src
-    return passes
 
 
 def _copy(r, tex, dst):
@@ -1090,30 +888,6 @@ def test_every_style_behaves_as_the_hands_in_every_state(ctx, style):
 
 # ---------------------------------------------------------------- the presenter
 
-def _presented(ctx, r, pairs, frames=4):
-    """Each (switches, size) twice in one frame: a target view and a
-    presenter view. The presenter (outputs.Presenter, on this context:
-    a stand-in for another window's, which shares textures by GL name)
-    shows its handoff into a framebuffer of that size. Returns
-    [(target picture, presented picture)]."""
-    pres = O.Presenter(ctx)
-    # (each state's two windows wired for it, `wire_switches`)
-    sws = wire_switches(r, O.Switches(), *(sw for sw, _ in pairs for _ in (0, 1)))
-    vs = [O.View(sws[0], (W, H), target=fbo(ctx))]
-    for i, (_, size) in enumerate(pairs):
-        vs.append(O.View(sws[1 + 2 * i], size, target=fbo(ctx, *size)))
-        vs.append(O.View(sws[2 + 2 * i], size, presenter=pres))
-    run(ctx, r, vs, frames=frames)
-    out = []
-    for i in range(len(pairs)):
-        tv, pv = vs[1 + 2 * i], vs[2 + 2 * i]
-        dst = fbo(ctx, *pv.size)
-        pres.present(pv.handoff, pv.size, target=dst)
-        assert ctx.fbo is dst and ctx.viewport == (0, 0, *pv.size)    # left bound
-        out.append((px(ctx, tv.target), px(ctx, dst)))
-    vs[0].target.use()
-    pres.release()
-    return out
 
 
 @pytest.mark.parametrize("effects", [(), ("warp", "kaleido")])

@@ -14,53 +14,10 @@ import threading
 from types import SimpleNamespace as NS
 
 import pytest
+from support.hands_leap import Clock, FakeLeap, source
 
 from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.hands import core as hc
-
-
-class FakeLeap:
-    """What hands/core.py touches of the ``leap`` bindings."""
-
-    def __init__(self):
-        self.connections: list[FakeLeap.Connection] = []
-        self.refuse: Exception | None = None
-        leap = self
-
-        class Listener:
-            pass
-
-        class Connection:
-            def __init__(self):
-                self.listeners = []
-                self.mode = None
-                self.connected = self.disconnected = False
-                self.raise_on_disconnect = False
-                leap.connections.append(self)
-
-            def add_listener(self, listener):
-                self.listeners.append(listener)
-
-            def connect(self, auto_poll=True):
-                if leap.refuse is not None:
-                    raise leap.refuse
-                self.connected = True
-                self.fire("on_connection_event", NS())
-
-            def set_tracking_mode(self, mode):
-                self.mode = mode
-
-            def disconnect(self):
-                if self.raise_on_disconnect:
-                    raise RuntimeError("already gone")
-                self.disconnected = True
-
-            def fire(self, event, *args):
-                for listener in self.listeners:
-                    getattr(listener, event)(*args)
-
-        self.Listener, self.Connection = Listener, Connection
-        self.TrackingMode = NS(Desktop="Desktop", ScreenTop="ScreenTop", HMD="HMD")
 
 
 @pytest.fixture()
@@ -68,14 +25,6 @@ def leap(monkeypatch):
     fake = FakeLeap()
     monkeypatch.setitem(sys.modules, "leap", fake)
     return fake
-
-
-class Clock:
-    def __init__(self):
-        self.t = 0.0
-
-    def __call__(self):
-        return self.t
 
 
 def v3(x, y, z):
@@ -87,12 +36,6 @@ def hand(side="right", conf=1.0, y=200.0):
               pinch_strength=0.0, grab_angle=0.0, pinch_distance=80.0,
               palm=NS(position=v3(0.0, y, 0.0), normal=v3(0.0, -1.0, 0.0),
                       direction=v3(0.0, 0.0, -1.0), width=0.0))
-
-
-def source(leap, mode="desktop", clock=None):
-    src = hc.LeapSource(mode, clock or Clock())
-    src.connecting.join(5.0)
-    return src, leap.connections[-1]
 
 
 # ---------------------------------------------------------------- connecting

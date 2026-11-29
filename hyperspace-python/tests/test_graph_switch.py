@@ -22,6 +22,16 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from lifted import lifted
+from support.graph_faces import _fbo, _px
+from support.graph_switch import (
+    BLUE,
+    Still,
+    _centre,
+    _empty,
+    _media,
+    _rgba,
+    section,
+)
 
 from hyperspace import graph as G
 from hyperspace.outputs import Switches, View
@@ -29,12 +39,8 @@ from tools.migration.graphmigrate import wired_wiring
 
 ROOT = Path(__file__).resolve().parents[1]
 DRIVEN = ROOT / "tests" / "fixtures" / "driven-saves"
-RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
+RED, GREEN = (255, 0, 0), (0, 255, 0)
 SWITCH = {"kind": "switch"}
-
-
-def section(*pairs, nodes=()):
-    return {"nodes": list(nodes), "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
 # ---------------------------------------------------------------- data
@@ -89,17 +95,6 @@ def test_declare_switches_comes_and_goes():
 # ---------------------------------------------------------------- GL
 moderngl = pytest.importorskip("moderngl")
 
-from test_graph_faces import Still, _fbo, _media, _px, _rgba
-
-
-def _empty(select=None, **kw):
-    from hyperspace.view import ViewState
-
-    s = ViewState(lines=False, points=False, faces=False, **kw)
-    s.switch = dict(select or {})
-    return s
-
-
 def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
     from hyperspace.render import Renderer
 
@@ -116,11 +111,6 @@ def _renderer(ctx, media=None, pairs=(), nodes=(), instances=None, values=None):
     assert not spec.notes, spec.notes
     r.wiring = wired_wiring(spec.wiring())
     return r
-
-
-def _centre(px, d=4):
-    h, w = px.shape[:2]
-    return px[h // 2 - d: h // 2 + d, w // 2 - d: w // 2 + d, :3].reshape(-1, 3).mean(axis=0)
 
 
 def _views(ctx, size=(96, 64)):

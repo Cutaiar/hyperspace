@@ -11,6 +11,7 @@ import json
 
 import pytest
 from lifted import lifted
+from support.media_loadable import save_text
 from test_loadable import boot
 from test_media_channels import FakeOpener, Here
 
@@ -24,8 +25,6 @@ def rig(tmp_path):
     return boot(tmp_path)
 
 
-def save_text(r, name):
-    return loadable.dumps(r.loaded_patch.document(name))
 
 
 def test_channel_params_registered(rig):

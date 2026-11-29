@@ -11,6 +11,7 @@ import inspect
 from types import SimpleNamespace
 
 import pytest
+from support.meta_controller import DESK, _pointed
 from test_app_boundary import ORDER, Stub, _host, fake  # noqa: F401 — `fake` is a fixture
 from test_midi import cc, note
 from test_undo import boot
@@ -20,14 +21,13 @@ from hyperspace import (
     app,
     bridge,
     devices,
-    lfo,
     loadable,
     poi,
     seq_page,
     totem,
     undo,
 )
-from hyperspace.deck import KEYS, MOUSE, Deck, MetaController
+from hyperspace.deck import KEYS, MOUSE, MetaController
 from hyperspace.hot_slots import DeckInstallSlots, DeckLibrarySlots
 from hyperspace.hotreload import MODULES
 from hyperspace.library import LOADABLE
@@ -35,19 +35,7 @@ from hyperspace.pointer import Pointer, Through
 from hyperspace.routing import Binding
 from hyperspace.ui import Panel
 
-DESK = "apc40"
 PANEL_HANDLES = ("reg", "view", "renderer", "router", "learn", "undo", "lfos", "envs", "seq")
-
-
-def _pointed(r) -> SimpleNamespace:
-    """`boot` plus deck 2, and every holder there is headless given its
-    pointer, as `app.main` does: all on deck 1."""
-    second = Deck.beside(r.deck, lfos=lfo.LFOs(seed=1))
-    meta = MetaController(r.deck, second)
-    r.meta_undo = meta.undo                # (`boot`'s stood in until there was a meta controller)
-    r.lib.pointer = meta.panel_pointer
-    r.midi.point(meta.pointer(DESK), meta.panel_pointer)
-    return SimpleNamespace(r=r, meta=meta, one=r.deck, two=second)
 
 
 @pytest.fixture()

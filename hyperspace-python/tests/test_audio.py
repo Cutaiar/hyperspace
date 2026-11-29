@@ -1,3 +1,4 @@
+# ruff: noqa: F811 — `fake_sd` is support.audio's fixture, taken as each test's argument
 """audio.py's streams and analysis.py's FFT, headless.
 
 `sounddevice` is replaced by a fake whose streams hand their callback to
@@ -5,77 +6,15 @@ the test, so a capture and a file can be driven sample by sample without
 hardware; the transport semantics are ENGINEERING §4b's.
 """
 
-from types import SimpleNamespace
-from typing import ClassVar
 
 import numpy as np
 import pytest
 import soundfile as sf
+from support.audio import FakeStream, fake_sd  # noqa: F401
 
 from hyperspace import audio as A
 from hyperspace.analysis import FFT_SIZE, SMOOTHING, Analyser
 from hyperspace.audio import AudioEngine, preselect
-
-DEVICES = [
-    {"name": "MacBook Pro Microphone", "max_input_channels": 1},
-    {"name": "Speakers", "max_input_channels": 0},
-    {"name": "BlackHole 2ch", "max_input_channels": 2},
-]
-
-
-class FakeStream:
-    """One PortAudio stream: remembers its arguments, exposes its callback."""
-
-    opened: ClassVar[list["FakeStream"]] = []
-
-    def __init__(self, *, callback, samplerate, channels, device=None, fail=False):
-        if fail:
-            raise RuntimeError("no such device")
-        self.callback, self.samplerate, self.channels, self.device = callback, samplerate, channels, device
-        self.running = False
-        self.closed = False
-        FakeStream.opened.append(self)
-
-    def start(self):
-        self.running = True
-
-    def stop(self):
-        self.running = False
-
-    def close(self):
-        self.closed = True
-
-    # ---- the test drives the callback ----
-
-    def push(self, samples):
-        """Capture: hand `samples` in as if PortAudio had recorded them."""
-        block = np.asarray(samples, dtype=np.float64).reshape(-1, 1)
-        self.callback(block, len(block), None, None)
-
-    def pull(self, frames):
-        """Playback: ask for `frames`; return what the engine wrote."""
-        out = np.zeros((frames, 1))
-        self.callback(out, frames, None, None)
-        return out[:, 0]
-
-
-@pytest.fixture
-def fake_sd(monkeypatch):
-    FakeStream.opened = []
-    devices = [dict(d) for d in DEVICES]
-
-    def query_devices(device=None):
-        return devices if device is None else devices[device]
-
-    sd = SimpleNamespace(
-        query_devices=query_devices,
-        InputStream=FakeStream,
-        OutputStream=lambda **kw: FakeStream(**kw),
-        devices=devices,
-    )
-    monkeypatch.setattr(A, "sd", sd)
-    return sd
-
 
 # ------------------------------------------------------------ devices (A3)
 

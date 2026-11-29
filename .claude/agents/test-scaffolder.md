@@ -27,6 +27,8 @@ which files import them.
    and its old importers keep working unchanged).
 3. Never move a `test_*` function. Never change what a helper does. A support module
    may import another support module, never a `test_*` module.
+4. A support module's docstring says what its helpers are for, never where they came
+   from: no "moved from" or old file names.
 
 ## Check, then return
 
@@ -36,7 +38,7 @@ From `hyperspace-python/`:
 .venv/bin/python -m pytest -q -p no:cacheprovider -n 2 <each changed test file and each importer>
 .venv/bin/python -m pytest -q --co -p no:cacheprovider --all tests >/dev/null
 .venv/bin/ruff check tests/support <changed files>
-grep -rnE '(from|import) +test_' tests/support    # must print nothing, inside functions too
+grep -rnE --include='*.py' '^\s*(from|import) +test_' tests/support    # prints nothing
 ```
 
 All four pass before you return. Edit nothing outside `tests/support/` and the old

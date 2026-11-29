@@ -1,0 +1,46 @@
+"""Helpers the graph edit tests share with other test modules."""
+
+from hyperspace import graphview, undo
+from hyperspace.library import LOADABLE
+from support.graph_json import Stub
+from support.loadable import boot, put
+
+
+def _section(*pairs, nodes=()):
+    return {"frame": "wired", "nodes": list(nodes),
+            "wires": [{"from": a, "to": b} for a, b in pairs]}
+
+
+def free_rig(tmp_path, *pairs, nodes=(), undo_rig=False):
+    """A headless rig over a scratch library with loadable patch "Free" loaded —
+    its graph section the wired frame of wires `pairs` and entries `nodes`
+    (a `/6` file) — the section attached to a stub renderer, and an Edit on
+    it whose undo steps are counted (`undo_rig`: test_undo's boot, its Undo
+    real)."""
+    if undo_rig:
+        from support.undo import boot as undo_boot
+        from support.undo import settle
+        rig = undo_boot(tmp_path / "home")
+        settle(rig)
+    else:
+        rig = boot(tmp_path)
+    put(rig.home, "Free", schema="hyperspace.preset/7", graph=_section(*pairs, nodes=nodes))
+    rig.lib.load(LOADABLE, "Free")
+    assert not [n for n in rig.loaded_patch.notes if n.startswith("graph")], rig.loaded_patch.notes
+    stub = Stub()
+    rig.loaded_patch.graph.attach(stub)
+    pushed: list[str] = []
+    if undo_rig:
+        settle(rig)
+        rig.undo.clear()
+
+        def push(label):
+            pushed.append(label)
+            undo.push(label, load=True)
+    else:
+        push = pushed.append
+    return rig, graphview.Edit(graph=rig.loaded_patch.graph, push=push), pushed
+
+
+def wired_wires(rig) -> set[tuple[str, str]]:
+    return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires}

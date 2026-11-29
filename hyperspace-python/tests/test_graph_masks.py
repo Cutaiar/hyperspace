@@ -25,6 +25,18 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from support.graph_masks import (  # noqa: F401
+    BLACK,
+    MATTE,
+    OUT,
+    SIZE,
+    _draw,
+    _mask,
+    _mask_px,
+    _ramp,
+    _renderer,
+    _views,
+)
 from test_graph_faces import (
     Still,
     _fbo,
@@ -40,12 +52,11 @@ from hyperspace import masks, media_tex, params, view
 from hyperspace.outputs import Switches, View
 from hyperspace.view import MatteState, ResizeState
 
-MATTE = {"kind": "matte"}
 MATTE2 = {"kind": "matte", "instance": 2}
 RESIZE = {"kind": "resize"}
 CUT = {"kind": "cut"}
 ACID2 = {"kind": "effect", "file": "acid", "instance": 2}
-WHITE, BLACK = (255, 255, 255), (0, 0, 0)
+WHITE = (255, 255, 255)
 FIXTURE = Path(__file__).parent / "fixtures" / "presets" / "mask-as-picture.json"
 
 
@@ -57,10 +68,6 @@ def _spec(*pairs, nodes=(MATTE,)):
     spec = _read(*pairs, nodes=nodes)
     assert not spec.notes, spec.notes
     return spec
-
-
-def _views(n=2, size=(64, 48)):
-    return [View(Switches(), size) for _ in range(n)]
 
 
 def _chain(n):
@@ -297,23 +304,6 @@ def test_the_fixture_saves_and_loads_as_seven(tmp_path):
 # ---------------------------------------------------------------- GL
 moderngl = pytest.importorskip("moderngl")
 
-SIZE = (64, 48)
-OUT = [("channel.a", "matte.image"), ("matte", "output.2.image")]
-
-
-def _renderer(ctx, media=None, pairs=OUT, nodes=(MATTE,)):
-    from hyperspace.render import Renderer
-
-    r = Renderer(ctx)
-    r.ghost.state.on = False
-    r.media = media
-    spec = G.read_graph(wired(*pairs, *FACTORY_FRAME, nodes=list(nodes)),
-                        effects=set(r.fx.state.specs))
-    assert not spec.notes, spec.notes
-    r.wiring = spec.wiring()
-    return r
-
-
 def _s(**kw) -> view.ViewState:
     from hyperspace.view import ViewState
 
@@ -322,24 +312,6 @@ def _s(**kw) -> view.ViewState:
     if resize is not None:
         s.resize = {"resize": resize}
     return s
-
-
-def _draw(ctx, r, s, size=SIZE, n=2):
-    vs = [View(Switches(), size, target=_fbo(ctx, *size)) for _ in range(n)]
-    r.draw_outputs(s, *size, 1.0, vs, t_now=2.0)
-    assert ctx.error == "GL_NO_ERROR"
-    return _px(vs[1].target)
-
-
-def _mask(r, name="matte"):
-    keys = [k for k in r._frames if isinstance(k, tuple) and k[0] == f"{name}#mask"]
-    assert len(keys) == 1, keys
-    return r._frames[keys[0]][0]
-
-
-def _mask_px(tex) -> np.ndarray:
-    w, h = tex.size
-    return np.frombuffer(tex.read(), np.uint8).reshape(h, w)[::-1].astype(int)
 
 
 def _halves(left, right, w=64, h=48, alpha=(255, 255)) -> np.ndarray:
@@ -382,13 +354,6 @@ def test_chroma_passes_the_keyed_hue(ctx):
     # a grey keys nothing at full saturation
     r = _renderer(ctx, _media(a=Still(_halves((128, 128, 128), (128, 128, 128)))))
     assert _passes(_draw(ctx, r, _s(source=2, hue=0.0))) == (False, False)
-
-
-def _ramp(w=64, h=48) -> np.ndarray:
-    """Black at the left to white at the right."""
-    px = _rgba(w, h, BLACK)
-    px[..., :3] = np.linspace(0, 255, w).round().astype(np.uint8)[None, :, None]
-    return px
 
 
 def test_the_key_moves_where_a_pixel_passes(ctx):

@@ -10,8 +10,9 @@ sample the transport says."""
 
 import numpy as np
 import pytest
-from test_audio import FakeStream, fake_sd  # noqa: F401 — the fixture
-from test_media_mixer import DT, opened, rig
+from support.audio import FakeStream, fake_sd  # noqa: F401
+from support.audio_mix import HZ, Sine
+from support.media_mixer import DT, opened, rig
 
 from hyperspace.analysis import FFT_SIZE
 from hyperspace.audio import MIX_IDLE_FRAMES, AudioEngine
@@ -21,39 +22,9 @@ from hyperspace.media.video import AUDIO_RATE
 from hyperspace.params import build_registry
 from hyperspace.view import ViewState
 
-HZ = 1500.0
-
 pytestmark = pytest.mark.usefixtures("fake_sd")    # no PortAudio: test_audio's fake
 
 
-class Sine:
-    """A soundtrack: `amp`·sin(2π·HZ·t) on the left, `amp_r`· the same on
-    the right, t counted from the sample asked for (the transport's)."""
-
-    def __init__(self, amp=0.5, amp_r=None):
-        self.amp, self.amp_r = amp, amp if amp_r is None else amp_r
-        self.reads: list[tuple[int, int]] = []
-
-    def enable(self):
-        pass
-
-    def disable(self):
-        pass
-
-    ends_at = 10 ** 12
-
-    def holds(self, at, n):
-        return True
-
-    def read(self, at, n, out=None):
-        self.reads.append((at, n))
-        s = np.sin(2 * np.pi * HZ * (at + np.arange(n)) / AUDIO_RATE)
-        block = np.stack([s * self.amp, s * self.amp_r], axis=1).astype(np.float32)
-        if out is None:
-            return block
-        out = out[:n]
-        out[:] = block
-        return out
 
 
 def heard(n=1, amp=0.5, amp_r=None):
