@@ -1,0 +1,493 @@
+{
+ "unit": "host-2",
+ "area": "host",
+ "tests": [
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_beside_shares_the_meta_and_holds_its_own_look",
+   "verdict": "keep",
+   "outcomes": [
+    "host.42"
+   ],
+   "why": "asserts deck 2 shares meta reg, sources, clock and holds its own reg, view, router, undo"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_beside_leaves_the_library_the_strip_and_undo_with_the_first",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "this function is no longer in tests/test_deck_fade.py (removed by the corpus cut)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_nothing_of_a_deck_beside_writes_a_file",
+   "verdict": "keep",
+   "outcomes": [
+    "host.42"
+   ],
+   "why": "runs 30 passes on both decks and compares every file under home before and after"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_mix_controls_are_meta_controls_that_nothing_saves",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "checks output.xfade and xfade_s are clamped, unsaved, non-modulatable shared-meta params writing to the Mix"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_crossfader_is_the_decks_and_master_the_dim",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the factory desk rows for the crossfader and master fader, a mapping choice owned by the routing and devices parts"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_deck_schemes_are_the_banks_and_the_modifiers",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts equality of two constant sets of scheme names, an internal list"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_each_deck_has_its_own_lanes_and_the_sources_hold_none_of_them",
+   "verdict": "keep",
+   "outcomes": [
+    "host.42"
+   ],
+   "why": "two decks' modifiers and LFOs publish into separate router feeds and the shared sources hold none"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_row_reads_its_own_decks_lfo_not_the_other_decks",
+   "verdict": "keep",
+   "outcomes": [
+    "host.4"
+   ],
+   "why": "compares deck a against a solo deck and deck b held at rest across 40 passes"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_scheme_no_layer_holds_falls_through_to_the_sources",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins Layered/Sources feed fall-through plumbing through a stub router"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_leads_offset_lands_in_the_frame_of_its_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "host.1"
+   ],
+   "why": "a hand row's offset shows in eff_norm right after the same pass's apply"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_no_deck_takes_a_row_on_a_meta_param_and_one_left_standing_is_dormant",
+   "verdict": "keep",
+   "outcomes": [
+    "host.4",
+    "host.38"
+   ],
+   "why": "a row onto master.gain is refused by both tables and one forced in leaves the param unmodulated"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_off_air_reads_this_frames_meta_values",
+   "verdict": "keep",
+   "outcomes": [
+    "host.4"
+   ],
+   "why": "an off-air row scaled by master.gain lands this frame's value in the same pass"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_macro_on_a_deck_off_air_never_writes_a_meta_base",
+   "verdict": "keep",
+   "outcomes": [
+    "host.4"
+   ],
+   "why": "follow_macros on the off-air deck moves its own base and leaves master.gain's base alone"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_schemes_rests_reach_the_feel_and_the_row",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches routing.Follower to record the rest argument of a private felt() call"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_each_channel_is_read_once_a_frame_and_both_decks_get_the_same_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "host.46"
+   ],
+   "why": "two Channels over one MediaSources poll the feed once per begun frame"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_with_no_frame_begun_a_read_is_a_fresh_read",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the fallback of an unbegun frame, not a stated outcome"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_off_air_leaves_the_mixer_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "host.46"
+   ],
+   "why": "poll with heard=False feeds nothing to the mixer and heard feeds it"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_media_side_polls_the_decks_off_air_on_one_read",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "off-air-first poll order is proved with both heard orders by the crossfade test",
+   "covered_by": "tests/test_deck_crossfade.py::test_the_mixer_plays_the_deck_on_air"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_off_air_size_is_the_preview_and_the_fade_the_output",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "draw_size gives output size while fading and a 1280 cap otherwise"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_both_renderers_are_under_the_render_cap_and_deck_2_keeps_full_dim",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "hand_over copies cap, bands and meta wires and leaves the off-air deck at dim 1.0"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_at_xfade_0_deck_2_draws_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "at xfade 0 the off-air renderer is not drawn, no targets and the on-air view carries no mix"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_above_0_deck_2_draws_first_and_each_view_carries_its_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "off-air draws first at the output's size at full dim and the on-air view carries its mix texture and k"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_raise_in_deck_2s_draw_costs_the_on_air_deck_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "a raising off-air draw is stored on fade.error and the on-air deck still draws without a mix"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_one_dream_worker_is_lent_for_the_fade_and_back",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "lend once at LEND_AT and back is proved across a whole fade in both directions by the crossfade tests",
+   "covered_by": "tests/test_deck_crossfade.py::test_the_lend_goes_once_across_a_whole_fade_and_is_not_restarted_at_the_middle"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_fader_at_the_bottom_of_its_throw_leaves_the_dream_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "host.36"
+   ],
+   "why": "a jittering fader below LEND_AT never lends the worker"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_with_no_dream_on_never_takes_the_worker",
+   "verdict": "keep",
+   "outcomes": [
+    "host.36"
+   ],
+   "why": "a deck with no dream node or dream off does not take the worker at full fade"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_back_at_0_the_system_page_forgets_the_fade_and_its_targets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "fade state clears at 0 and frame targets are released once after REST_FRAMES"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_no_worker_is_nothing_to_lend",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts only that lend with no worker leaves private lent_to and dream_source state"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_worker_lent_dreams_from_a_clean_buffer",
+   "verdict": "keep",
+   "outcomes": [
+    "host.36"
+   ],
+   "why": "a lend drops pending and stale frames and the dream restarts from the borrower's frame"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_system_page_shows_a_second_gpu_block_and_nothing_else_of_deck_2",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the wording of SYSTEM's deck 2 lines, a panel presentation"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_half_white_over_black_reads_half_within_one_step",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the linear-mix test reads the pass at 0.25 and 1.0 on the same renderer path",
+   "covered_by": "tests/test_deck_fade.py::test_the_mix_is_linear_and_ends_on_the_other_decks_bytes"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_mix_is_linear_and_ends_on_the_other_decks_bytes",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "mix at 1.0 equals the other deck's bytes and 0.25 reads within a step of linear"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_transparent_part_of_the_other_deck_shows_nothing_of_the_leaving_one_at_1",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "a see-through other deck at k=1 leaves zero pixels of the leaving deck"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_mix_that_cannot_run_leaves_the_picture_and_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "failed mixes leave the on-air pixels, set mix_error and a reload clears it"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_mix_comes_before_the_dim",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "a white mix at k=1 under dim 0.5 reads about half"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_presenter_mixes_as_the_pass_does",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "the presenter's handoff mix gives the same bytes at 1, half at 0.5 and applies before the dim"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_deck_2_at_xfade_1_is_deck_1_on_the_same_loadable_byte_for_byte",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "this function is no longer in tests/test_deck_fade.py (removed by the corpus cut)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_deck_2_on_another_loadable_moves_nothing_of_the_on_air_deck",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "this function is no longer in tests/test_deck_fade.py (removed by the corpus cut)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_fade_after_the_rest_draws_again",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "this function is no longer in tests/test_deck_fade.py (removed by the corpus cut)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_deck_2_draws_at_the_windows_sample_count",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "this function is no longer in tests/test_deck_fade.py (removed by the corpus cut)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_raise_in_a_real_deck_2_leaves_the_frame_the_on_air_decks",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "this function is no longer in tests/test_deck_fade.py (removed by the corpus cut)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_frame_runs_the_off_air_deck_after_the_lead_and_its_raises_cost_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.4",
+    "host.1"
+   ],
+   "why": "app.frame call order is macros, on-air modulate/apply, then off-air steps and a raise is said while render and panel still draw"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_raise_in_one_close_leaves_the_others_to_close",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.7"
+   ],
+   "rewrite": "keep the _close_each behaviour check (a raising close does not stop the next) and drop the inspect.getsource string checks on app.main",
+   "why": "half asserts _close_each behaviour, half greps main's source text"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_main_builds_deck_2_beside_the_first_and_points_nothing_at_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "parses app.main's source with ast and counts string occurrences of deck2, a pinned construction detail"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_onto_a_meta_param_says_it_is_dormant_off_air_and_on_air_it_is_not",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the wording constant of the dormant line, panel presentation"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_of_a_controller_on_the_other_deck_says_so",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts which dormant sentence the routing line returns with a patched away_from"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_qualified_with_a_player_reads_its_own_scheme",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts dormant-line wording for a player-qualified scheme with a patched away_from"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_qualified_with_the_primarys_own_role_reads_the_bare_scheme",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts dormant-line wording for the primary role with a patched away_from"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_off_or_with_no_target_does_not_say_it_twice",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a wording helper returns None for off rows"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_real_router_answers_the_line",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the wording helper returns None when no devices exist"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_desk_says_which_deck_it_plays_while_the_panel_is_on_the_other",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the desk header strings 'deck 1 · on air' and 'the desk plays deck 1'"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_desk_unplugged_plays_nothing_though_its_pointer_stands",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the header wording for unplugged device states"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_desks_line_needs_a_desk",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the wording helper returns None for absent desks"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_desk_on_the_deck_off_air_with_the_panel_there_is_red_and_quiet",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts header wording tuple for the off-air deck"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_narrow_header_drops_the_clause_first_and_keeps_the_name",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins header text fitting against font metrics"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_pick_with_the_header_to_itself_still_says_the_deck",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts which text lines imgui is asked to draw in the header"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_no_table_still_says_the_deck",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the header text 'deck 2 · off air' is drawn"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_deck_is_said_over_the_strip_and_costs_the_name_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts strip micro text and button width, panel presentation"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_strips_hover_says_the_deck",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the hover string '  ·  deck 2 · off air'"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_one_deck_number_everywhere",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a deck_number helper numbering, wording support"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_system_names_each_gpu_block_by_its_deck_whichever_the_panel_is_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts SYSTEM page line headings"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_sheet_has_no_pad_b_on_the_list_and_says_where_a_pad_loads",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "looks for substrings in the cheat-sheet text, which the app owns as wording"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_every_load_from_a_row_says_off_air",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "looks for 'off air' in param tip strings"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_homes_tip_promises_no_undo_the_latch_can_refuse",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "looks for substrings in a tip string"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_person_s_control_is_not_called_tuning",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts substrings are absent from two wording constants"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_line_is_drawn_under_the_row",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a dormant sentence is drawn by the routing row, panel presentation"
+  },
+  {
+   "id": "tests/test_dial.py::test_config_picks_the_launch_readings",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "app._dial_launch takes the first enabled gamepad's readings, ignores a bad one and defaults with none"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_disabled_entry_is_not_read_and_a_later_pads_keys_are_said",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a disabled entry is skipped and a second pad's dial keys add a note while the default stands"
+  },
+  {
+   "id": "tests/test_dial.py::test_copy_on_air_to_off_air_brings_the_readings",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "copy_on_air carries pad.dial.left to a distinct param on the off-air deck"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The gamepad's stick-dial launch readings come from the first enabled gamepad entry in config.toml, a value that is no reading leaves the default, and a later pad's keys are said in a note.",
+   "severity": 2,
+   "why": "app._dial_launch seeds every deck's readings at launch; the registry spec covers the per-deck readings but not how config chooses them"
+  }
+ ]
+}

@@ -1,0 +1,186 @@
+{
+ "unit": "graph-3",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_faces.py::test_the_faces_nodes_are_built_from_the_wires",
+   "overturn": false,
+   "why": "clumsy but still the only test that a pattern node exists only when a wire touches it and shape.faces reads the wired effect in order; the constant asserts are the rewrite's job"
+  },
+  {
+   "id": "tests/test_graph_faces.py::test_a_channel_through_effects_lands_on_the_faces",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.7,graph.23); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_faces.py::test_faces_fall_back_to_the_pattern_when_the_branch_reads_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.12); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_faces.py::test_a_branch_under_the_scene",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.24); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_faces.py::test_a_branch_read_at_two_sizes_is_made_once_each_and_does_not_leak",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.13); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_far.py::test_the_threshold_holds_between_its_two_sides_and_while_a_button_is_down",
+   "overturn": false,
+   "why": "is_far hysteresis and the held-button pin are asserted on values a real zoom would pass through; protects the no-flicker readability rule"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_the_new_kinds_read_and_round_trip",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.1); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_a_wire_into_an_undeclared_node_is_refused",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.3); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_an_echo_index_out_of_range_is_unreadable",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.2); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_two_of_one_instance_are_unreadable",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.2); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_loop_words_name_the_drawn_wire",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.6); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_a_loop_through_a_delay_is_legal",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.6); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_a_delay_into_itself_is_still_refused",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.6); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_frame_feeds_the_run_only",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.3); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_a_delay_reaches_only_when_read",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.7); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_fit.py::test_the_box_puts_the_content_in_the_middle_of_whats_left_beside_the_pane",
+   "overturn": false,
+   "why": "body protects the named outcome (new.2); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_fit.py::test_the_box_under_a_band_and_never_closer_than_the_start_zoom",
+   "overturn": false,
+   "why": "body protects the named outcome (new.2); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_fixes_h2.py::test_a_cover_behind_an_unpicked_switch_input_is_not_drawn",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.12); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_nothing_unreached_is_built",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.7); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_scene_laid_over_by_a_composite_is_drawn_see_through",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.24); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_delays_write_runs_once_after_every_end",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.17); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_one_end_for_two_outputs_of_one_picture_is_built_once",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.25); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_mute_never_reaches_a_composite_another_reader_takes",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.10); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_laid_on_a_second_hands_entry_reads_in_a_wired_frame",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.24,graph.2); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_the_signature_follows_what_the_sinks_read",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.29); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_a_channel_into_an_effect_is_a_branch_not_a_refusal",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.7); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_a_branch_to_the_faces_reaches",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.7); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_fx_image_refuses_a_branch_not_from_frame",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.3); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_a_loop_through_aux_is_refused",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.6); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_a_switch_takes_eight_pictures",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.3); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_a_switch_is_a_node_kind_that_may_stand_alone",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.1,graph.2); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_a_run_reads_through_an_effect_file_this_machine_lacks",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.3,graph.13); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_the_missing_effects_wires_survive_a_save",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.1); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_the_run_order_is_the_wire_order",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.11); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_an_unreached_effect_is_never_run",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.7); a clumsy assert is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_a_wired_effect_whose_file_goes_reads_through_and_returns",
+   "overturn": false,
+   "why": "body protects the named outcome (graph.13,graph.3); a clumsy assert is a rewrite, not a cut"
+  }
+ ]
+}

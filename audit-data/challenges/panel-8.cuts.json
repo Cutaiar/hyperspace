@@ -1,0 +1,206 @@
+{
+ "unit": "panel-8",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_ui_players.py::test_the_words_when_a_pad_is_given_away",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_every_pad_has_its_own_glyph",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_every_glyph_draws_in_every_state",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_footer_says_who_is_where_and_the_pane_chip_does_not",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_at_the_narrowest_two_tokens_sit_side_by_side",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_band_under_the_canvas_draws_it",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_section_chip_opens_it_large",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_key_has_no_row_so_it_changes_nothing_on_the_output",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_an_entry_that_is_off_still_draws_as_itself",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_what_the_stack_says_elsewhere_stays_off_the_line",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_no_promise_of_cmd_z_when_it_would_not_answer",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_pads_lights_show_its_player",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_app_hands_the_panel_its_meta_controller",
+   "overturn": true,
+   "why": "it is crude, but it is the only test that sees app.py's wiring: no other test builds the app's panel, and every rig sets panel.meta by hand",
+   "break": "a refactor of app.py drops or renames the `panel.meta = meta` line. The live app then has no players board, the O key does nothing and GRAPH's head reads panel.meta.point_panel on None. Every rig test still passes because each one sets panel.meta itself.",
+   "outcomes": [
+    "panel.33",
+    "panel.25"
+   ]
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_tray_looks_once_a_second_however_often_the_board_is_drawn",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_tray_says_two_desks_of_one_name_show_as_one",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_routing_page_draws_routes",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_routing_page_edits_change_the_loadable_not_bindings_json",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_route_a_lane_here_jumps_to_the_page",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_old_routing_presets_step_load_save_as_presets",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_heads_name_field_draws",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_filter_matches_glyph_param_and_source",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_filtered_page_draws_only_matching_lines_and_keeps_its_ids",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_filter_is_ui_state",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_typing_in_the_filter_is_imguis_keyboard_not_the_apps",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_line_in_use_is_not_filtered_away_under_the_hand",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_goto_scrolls_the_rows_child_to_the_controls_line",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_desk_click_clears_a_filter_that_has_the_keyboard",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_routes_own_feel_draws_its_line_with_its_own_ids",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_system_page_shows_the_sticks_feel",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_lists_the_sink_rows_with_the_others",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_builds_its_source_list_once_a_draw",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_dark_controls_are_worked_out_again_only_when_the_table_changes",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_head_names_a_loop_the_patch_keeps_off",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_page_is_in_pages_after_lfo",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_page_draws_with_the_default_bank",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_transport_draws_length_swing_and_gate",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_page_says_so_without_a_sequencer",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_lane_selection_opens_its_envelope",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_shape_follows_the_knobs",
+   "overturn": false,
+   "why": "no plausible break that hurts a spec outcome and slips past the kept tests: the cut is wording, layout, glyph, filter or private-helper detail, a duplicate whose covered_by proves the same outcome, or a test already deleted from the file by #533"
+  }
+ ]
+}

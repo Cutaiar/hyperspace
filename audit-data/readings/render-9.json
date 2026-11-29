@@ -1,0 +1,419 @@
+{
+ "unit": "render-9",
+ "area": "render",
+ "tests": [
+  {
+   "id": "tests/test_step_continuity.py::test_every_knob_of_every_effect_steps_the_same_an_hour_in",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "measures every shipped effect's every knob step early and an hour in on GL and fails if the step grows with the clock"
+  },
+  {
+   "id": "tests/test_step_continuity.py::test_an_aux_effects_knobs_are_measured_through_its_aux",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the sweep harness wires the aux input so displace/blend steps read nonzero; a self-test of the test tool, not an app outcome"
+  },
+  {
+   "id": "tests/test_step_continuity.py::test_a_clock_stands_where_the_hour_left_it_and_its_rate_step_moves_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the harness's uv_flow.stand helper on a synthetic effect written in the test"
+  },
+  {
+   "id": "tests/test_step_continuity.py::test_the_harness_sees_a_param_scaling_a_scrolled_coordinate_the_lint_cannot",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "proves the sweep can fail using synthetic shaders defined in the test; protects the test tool, not the app"
+  },
+  {
+   "id": "tests/test_step_continuity.py::test_every_input_of_every_pattern_steps_the_same_an_hour_in",
+   "verdict": "keep",
+   "outcomes": [
+    "render.20",
+    "render.24"
+   ],
+   "why": "renders each face pattern tile through a real Renderer and fails if an input's step grows between early and late clock"
+  },
+  {
+   "id": "tests/test_stroke_space.py::test_at_zoom_1_both_modes_draw_the_same_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "render.14"
+   ],
+   "why": "draws two shapes with world and screen strokes at zoom 1 and compares frames byte for byte"
+  },
+  {
+   "id": "tests/test_stroke_space.py::test_world_space_scales_the_width_and_radius_by_the_zoom",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.14"
+   ],
+   "rewrite": "assert on the drawn frame that world-space strokes thicken/thin with zoom and screen-space ones do not, not the uploaded row columns and the pre-A2 formula",
+   "why": "protects stroke space by zoom, but through private vertex-row columns and a re-derived width formula"
+  },
+  {
+   "id": "tests/test_stroke_space.py::test_on_the_fitted_field_the_shaders_scale_the_strokes",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.14",
+    "render.17"
+   ],
+   "rewrite": "keep the frame-level ink comparison for fitted copies; drop the asserts on uploaded rows, wscale and model uniforms",
+   "why": "half its asserts pin private uniforms and row contents; the ink comparison at the end is the outcome"
+  },
+  {
+   "id": "tests/test_thumb_card.py::test_the_outputs_are_the_same_bytes_with_the_card_wanted",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "draws outputs with and without card thumbnails wanted and compares bytes on both outputs"
+  },
+  {
+   "id": "tests/test_thumb_card.py::test_the_card_thumbnail_is_the_card_through_the_effect_not_its_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "reads the card thumbnail back and checks it differs from the effect's picture and, with the effect off, shows the card cross and bars"
+  },
+  {
+   "id": "tests/test_thumb_card.py::test_the_card_needs_no_test_card_in_the_graph",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "holds only kaleido in FxState and still gets a card thumbnail, then a held Test card's knobs change it"
+  },
+  {
+   "id": "tests/test_thumb_card.py::test_the_card_is_drawn_again_only_when_it_changed",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "counts testcard passes over frames: once while unchanged, again after a knob, not when unwanted"
+  },
+  {
+   "id": "tests/test_thumb_card.py::test_a_node_that_is_no_effect_has_no_card",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "wants card pictures for scene and composite and checks nothing is copied and no error"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_each_node_is_copied_25_times_a_second_and_is_never_dimmed_between",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "runs 4 s at several frame rates and checks each node is copied about 100 times and shade stays 1.0"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_at_25_frames_a_second_or_fewer_nothing_is_skipped",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a subcase of the 25-fps no-skip run in the beat-timing test",
+   "covered_by": "tests/test_thumb_rate.py::test_a_copy_that_ends_past_a_beat_does_not_use_it_up"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_the_copies_are_spread_over_the_frames",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "checks no frame copies more than its share of many wanted nodes"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_wanted_for_the_first_time_or_found_another_way_is_copied_at_once",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "checks a new, newly named or changed-kind or dropped-then-wanted node is copied the same frame"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_a_wish_between_two_beats_is_kept_until_its_beat",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "checks a wish made between beats is copied on its beat even when no longer wanted, and only once"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_a_node_that_stops_dims_and_is_lit_the_frame_it_makes_one_again",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same dim, black, relit sequence as the model test with the rate gate off",
+   "covered_by": "tests/test_thumbnails.py::test_a_node_that_made_nothing_is_dimmed_then_black_after_a_second"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_a_mask_only_anothers_repaint_makes_is_never_dimmed",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "a mask made only by the cut's repaint stays lit and is copied on the cut's beats at several rates"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_a_failed_frame_makes_nothing_and_the_next_lights_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2",
+    "render.40"
+   ],
+   "why": "a frame that fails before its graph dims the thumbnail and the next real frame relights it"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_the_unwired_budget_goes_round_and_loses_no_wish",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "over 60 frames at most UNWIRED_PER_FRAME unwired thumbs a frame, each about 25 copies, all lit"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_the_renderer_copies_a_wired_node_25_times_a_second",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "through a real Renderer, two wired nodes get about 25 copies in a second and stay lit"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_a_copy_that_ends_past_a_beat_does_not_use_it_up",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "at 25 fps with copy work inside the frame, every frame copies, so 50 copies in 50 frames"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_wanted_is_made_next_frame_and_dropped_after_a_second_unwanted",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "walks a wanted node to made, kept unwanted, dropped after THUMB_DROP_S and made again"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_a_node_that_made_nothing_is_dimmed_then_black_after_a_second",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "checks dim after THUMB_LATE_S, black after THUMB_BLACK_S and lit again on a copy"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_the_count_is_this_frames_copies",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the count/kept stat counters of a model object, a diagnostic number"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_a_thumbnails_size_is_its_long_side_at_the_pictures_aspect",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins THUMB_PX = 192 and thumb_size arithmetic, a presentation constant; the renderer test checks the aspect"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_the_outputs_are_byte_identical_with_and_without_thumbnails",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40",
+    "render.1"
+   ],
+   "why": "three frames with every node's thumbnail wanted equal the plain frames on both outputs, stats equal, GPU timer unqueried"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_graph_picture_is_asked_only_for_the_wanted_nodes",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "counts picture requests: none unwanted, only the wanted node when wanted"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_a_thumbnail_is_the_pictures_aspect_and_shows_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "output 2's thumbnail is opaque, sized by thumb_size and matches the output's mean brightness"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_a_node_not_built_or_not_drawing_makes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "wants nodes that are unbuilt or draw nothing and checks no thumbnail, no error and shade 0"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_a_hot_reload_drops_the_thumbnails_and_makes_them_again",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private reload scaffolding (r.thumbs is None after on_reload); the spec lists this as internal"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_a_node_behind_an_unpicked_switch_input_is_not_made",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "a composite only the unpicked switch input reads is not copied, dims then goes black, and relights when picked"
+  },
+  {
+   "id": "tests/test_time_displace_488.py::test_read_with_a_line_on_at_is_488s_time_displace",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "compares Read against a retired PR #488 shader kept as a test fixture; the subject is a plan's intermediate step"
+  },
+  {
+   "id": "tests/test_time_displace_488.py::test_where_488_blended_toward_now_read_reads_its_newest",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "documents where Read differs from the retired #488 fixture shader"
+  },
+  {
+   "id": "tests/test_trip_patch.py::test_the_patch_pushes_by_the_formula_it_says",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the trip patch exists only in tests/trippatch.py; no app feature builds it, and warp.glsl is held elsewhere"
+  },
+  {
+   "id": "tests/test_trip_patch.py::test_amount_zero_is_the_picture_in_both",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "compares a test-only patch with warp.glsl at amount 0; the patch is not in the app"
+  },
+  {
+   "id": "tests/test_trip_patch.py::test_the_patch_looks_near_the_file",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "measures how near a test-only patch is to warp.glsl, a plan 67 experiment"
+  },
+  {
+   "id": "tests/test_unwired_thumbs.py::test_the_outputs_are_the_same_bytes_and_the_node_stays_unbuilt",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "outputs equal with unwired thumbnails wanted and the unwired effects never built or run"
+  },
+  {
+   "id": "tests/test_unwired_thumbs.py::test_its_input_through_it_when_the_frame_made_the_input_else_the_card",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "wave thumb is the scene through wave, acid with no input shows the card bars"
+  },
+  {
+   "id": "tests/test_unwired_thumbs.py::test_an_input_the_frame_did_not_make_gives_the_card",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "wave fed by an unreached acid shows the bright opaque card, not black"
+  },
+  {
+   "id": "tests/test_unwired_thumbs.py::test_at_most_the_budget_a_frame_round_robin",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same budget per frame and round-robin as the thumb_rate test, which also checks no wish is lost",
+   "covered_by": "tests/test_thumb_rate.py::test_the_unwired_budget_goes_round_and_loses_no_wish"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_a_rate_step_changes_the_slope_not_the_value",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "steps inst_rate and media_rate and checks the phase does not move, then runs at the new slope"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_from_rest_at_a_constant_rate_the_phase_is_rate_times_t",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "rate times t from rest is the t=0 case of the seeding test",
+   "covered_by": "tests/test_view_phase.py::test_seeding_then_integrating_is_rate_times_t"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_seeding_then_integrating_is_rate_times_t",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "seeds the phases at t and integrates, checking the wrapped rate times time"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_the_phases_run_while_the_turn_is_paused",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "with playing off the field and path phases still advance"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_the_wrap_is_a_whole_period_of_every_use",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "phases stay in range at the top rate and the periods are whole turns of every use"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_the_wrap_moves_no_copy",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "field rows at the wrapped phase equal those at the unwrapped one for each motion and layout"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_a_knob_step_on_the_field_rate_moves_no_copy_further_than_one_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "after ten seconds a rate nudge moves copies no more than one frame, and the old t times rate would have jumped"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_the_pin_sees_every_road_to_a_rate",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the AST helper that the lint below uses, not the app"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_the_draw_reads_the_phase_never_the_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "AST-scans render.py and field.py for any read of inst_rate or media_rate"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_the_phases_are_not_params",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts two strings are absent from params.py, a source grep of a naming choice"
+  },
+  {
+   "id": "tests/test_wave_patch.py::test_every_wave_look_is_the_patch_up_to_rounding",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "compares wave.glsl with a patch built by tests/wavepatch.py, which exists only under tests"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The view's field rate (view.inst_rate, view.media_rate) is integrated by the host into a wrapped phase, so a knob step changes the speed and never the position, the phase runs while the turn is paused, and the draw never reads the rate.",
+   "severity": 2,
+   "why": "a rate knob nudged mid-set would otherwise jump every copy of the field or the media path across the screen"
+  }
+ ]
+}

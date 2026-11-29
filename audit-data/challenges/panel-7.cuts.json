@@ -1,0 +1,346 @@
+{
+ "unit": "panel-7",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_ui_output.py::test_the_output_block_says_what_it_shows",
+   "overturn": false,
+   "why": "cut stands: the function is no longer in the file (removed by the corpus cut); nothing to keep; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_the_combo_offers_the_graphs_pictures_in_area_order",
+   "overturn": false,
+   "why": "cut stands: pins the exact list and order of internal node names (delay, fade, trail, resize) the combo offers; a correct graph change reorders it; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_through_needs_a_hands_layer_over_all_outputs",
+   "overturn": false,
+   "why": "cut stands: the function is no longer in the file (removed by the corpus cut); nothing to keep; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_a_picture_put_back_saves_the_untouched_frame",
+   "overturn": false,
+   "why": "cut stands: the function is no longer in the file (removed by the corpus cut); nothing to keep; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_open_on_graph_selects_the_window",
+   "overturn": false,
+   "why": "cut stands: asserts a private _state key (select_node) that is spent after two frames; the selecting-by-code outcome is proven through the panel; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_no_two_layout_entries_overlap",
+   "overturn": false,
+   "why": "cut stands: checks layout coordinates for overlap, a tuning of the diagram; the edge test covers overlap for the faces that matter; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_glyphs_are_unique_and_short",
+   "overturn": false,
+   "why": "cut stands: pins glyph text and a 5-char length, a styling choice of the diagram; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_lane_addressed_by_number_names_the_same_control",
+   "overturn": false,
+   "why": "cut stands: the axis:4 numeric alias is an older file spelling of a gamepad lane; not a panel outcome; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_control_with_nothing_on_it_is_dark",
+   "overturn": false,
+   "why": "cut stands: asserts a \"free\" substring in a hover label, wording only; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_hover_names_glyph_param_and_source",
+   "overturn": false,
+   "why": "cut stands: pins the exact hover string format \"LB \u00b7 view.shape \u00b7 ...\"; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_pad_takes_the_top_of_the_desks_column",
+   "overturn": true,
+   "why": "asserts the pad window's room stays left of the panel (x+w <= panel_x-EDGE), capped at MAX_H, and never narrower than MIN_W; the cited desk_moves_under_the_pad only checks vertical desk placement, and the panel-width test checks panel_rect, not the pad's room",
+   "break": "A change to ui_pad.room (e.g. dropping the panel_x clamp or widening the pad) makes the on-screen pad draw over the CONTROLS panel and hide its controls; no kept test checks the pad window's right edge against the panel.",
+   "outcomes": [
+    "panel.30",
+    "panel.31"
+   ]
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_unit_is_never_taller_than_it_is_wide",
+   "overturn": false,
+   "why": "cut stands: tuning of the diagram geometry; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_live_pad_shows_through_the_picture",
+   "overturn": false,
+   "why": "cut stands: calls private helpers (held, _stick) of the live-pad drawing; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_header_says_how_the_pad_is_read",
+   "overturn": false,
+   "why": "cut stands: pins header words off/on/over USB/no pad; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_it_draws_with_a_pad_on_it",
+   "overturn": false,
+   "why": "cut stands: compares drawn text before and after a fake pad is attached; passes whatever the drawing does with a live pad; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_each_stick_well_shows_its_own_stick_on_a_sony_face",
+   "overturn": false,
+   "why": "cut stands: private _stick helper of the live stick well; live display is not a spec outcome; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_edge_views_show_what_it_has_and_what_maps_it",
+   "overturn": false,
+   "why": "cut stands: pins hit areas of the NanoVG pen drawings, which the spec excludes; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_reading_of_no_pad_and_of_a_pad_without_extras",
+   "overturn": false,
+   "why": "cut stands: tests ui_pad_views.read internals; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_lab_drawings_place_every_control_inside_the_design_space",
+   "overturn": false,
+   "why": "cut stands: NanoVG lab drawings pixel layout, excluded by the spec; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_cockpit_keeps_a_trail_and_a_ticker_on_the_panel",
+   "overturn": false,
+   "why": "cut stands: cockpit drawing state, excluded by the spec; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_horizon_is_cut_to_its_ring",
+   "overturn": false,
+   "why": "cut stands: geometry of the lab pen clip; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_lab_colours_read_every_way_the_port_writes_them",
+   "overturn": false,
+   "why": "cut stands: lab pen colour parsing; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_nanovg_pen_draws_every_call_the_drawings_make",
+   "overturn": false,
+   "why": "cut stands: pen calls of the NanoVG drawings, excluded by the spec; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_nanovg_waits_for_gl_and_can_be_kept_off",
+   "overturn": false,
+   "why": "cut stands: NanoVG surface start-up internals; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_each_room_keeps_its_own_framebuffer",
+   "overturn": false,
+   "why": "cut stands: framebuffer caching optimisation counted on a stand-in; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_lanes_stay_readable_in_graphs_side_panel",
+   "overturn": false,
+   "why": "cut stands: layout of the lanes readout text at the narrowest width; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_closing_the_panel_lets_nanovg_go",
+   "overturn": false,
+   "why": "cut stands: NanoVG resource cleanup on a stand-in; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_sticks_hover_names_both_its_axes_and_its_click",
+   "overturn": false,
+   "why": "cut stands: hit rects of the NanoVG drawings and the hover tip, excluded by the spec; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_surface_fits_the_design_space_and_ends_its_frame_on_an_error",
+   "overturn": false,
+   "why": "cut stands: NanoVG surface transform calls on a fake; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_room_maps_the_drawings_hits_onto_the_screen",
+   "overturn": false,
+   "why": "cut stands: letterbox arithmetic of the NanoVG drawings on a fake; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_quiet_rooms_let_go_and_a_failed_start_frees_its_context",
+   "overturn": false,
+   "why": "cut stands: NanoVG resource sweep mocks; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_drawings_show_upright_through_real_gl",
+   "overturn": false,
+   "why": "cut stands: pixel orientation of a NanoVG drawing; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_poi_says_its_word_and_shows_its_dials_while_on",
+   "overturn": false,
+   "why": "cut stands: Poi window and header wording; not a panel spec outcome; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_registry_without_the_poi_draws_no_poi_window",
+   "overturn": false,
+   "why": "cut stands: absence check of a window with no poi in a test rig; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_step_waits_for_its_selection_and_keeps_the_forward_run",
+   "overturn": false,
+   "why": "cut stands: pins PageHistory settle-notes internals; the walk outcome is proven by the cmd-bracket test; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_body_has_the_whole_pane_under_the_chips",
+   "overturn": false,
+   "why": "cut stands: 12 px tolerance on the body height under the chips; tuning; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_pages_still_draw_their_bodies",
+   "overturn": false,
+   "why": "cut stands: asserts pane_drawn for three sections, which the by-mouse test already does; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_strip_budgets_the_devices_missing_chip",
+   "overturn": false,
+   "why": "cut stands: width arithmetic of the strip name; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_projector_inset_keeps_clear_of_the_pane",
+   "overturn": false,
+   "why": "cut stands: layout of the held projector inset, not a spec outcome; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_each_stage2_section_draws_in_the_pane_and_nothing_passes_its_edge",
+   "overturn": false,
+   "why": "cut stands: same fit-inside-the-pane check as the all-sections focused test, narrower; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_media_grid_goes_four_to_a_row_and_the_seq_grid_thins_in_the_pane",
+   "overturn": false,
+   "why": "cut stands: pins cell placement (E under A) and CELL_MIN; spills are covered by the focused test; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_band_grows_for_a_section_and_its_chips_stay_live",
+   "overturn": false,
+   "why": "cut stands: band growth BELOW_H and chip use are the narrow-band test; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_section_draws_without_a_router",
+   "overturn": false,
+   "why": "cut stands: reads private pane_drawn for a router-less panel which the app never runs; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_system_page_says_what_the_shown_section_costs",
+   "overturn": false,
+   "why": "cut stands: timing line wording of a diagnostic; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_track_readout_is_measured_as_printed",
+   "overturn": false,
+   "why": "cut stands: spies on private _readout_width with stubbed buttons; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_each_stage3_section_draws_in_the_pane_and_nothing_passes_its_edge",
+   "overturn": false,
+   "why": "cut stands: same fit-inside-the-pane check as the all-sections focused test; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_fresh_launch_has_no_scrollbar_on_the_pane",
+   "overturn": false,
+   "why": "cut stands: the selection view scroll range; the never-scrolls test covers the pane; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_picked_words_ask_what_is_on_screen",
+   "overturn": false,
+   "why": "cut stands: pins the word \"framed\" in a desk pick line; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_macro_rows_chips_stay_beside_the_knob_where_it_fits",
+   "overturn": false,
+   "why": "cut stands: layout placement of chips beside a knob; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_save_as_patch_and_update_patch_keep_inside_the_narrowest_pane",
+   "overturn": false,
+   "why": "cut stands: the function is no longer in the file (removed by the corpus cut); nothing to keep; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_analyzers_scene_combo_keeps_its_room_and_nothing_collides",
+   "overturn": false,
+   "why": "cut stands: widget non-overlap and SCENE_COMBO_MIN pixel tuning; spills covered by the focused test; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_analyzers_title_stays_clear_of_its_chips_at_every_width",
+   "overturn": false,
+   "why": "cut stands: pixel clearance of a title; same footprint as the hint test; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_meter_tags_do_not_touch_at_the_narrowest_pane",
+   "overturn": false,
+   "why": "cut stands: six bands at the narrowest width is the first half of the six-bands test; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_size_of_a_tag_and_the_hint_a_plot_shows",
+   "overturn": false,
+   "why": "cut stands: pins tag size constants and hint thresholds; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_spectrogram_says_the_hint_that_fits_at_each_width",
+   "overturn": false,
+   "why": "cut stands: pins which hint wording draws at a width; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_short_hints_tooltip_only_over_a_plot_nothing_covers",
+   "overturn": false,
+   "why": "cut stands: tooltip timing wording under mouse moves; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_chips_hold_still_whatever_they_say",
+   "overturn": false,
+   "why": "cut stands: chip rect stability to the pixel; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_each_chip_is_as_wide_as_its_name",
+   "overturn": false,
+   "why": "cut stands: chip pixel widths; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_what_a_chip_would_say_live_is_its_tooltip",
+   "overturn": false,
+   "why": "cut stands: tooltip wording of a chip; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_faces_page_is_in_pages_and_draws_this_module",
+   "overturn": false,
+   "why": "cut stands: asserts hotreload MODULES order and a monkeypatched page call; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_every_mode_has_a_chip_and_its_line",
+   "overturn": false,
+   "why": "cut stands: pins a tooltip string per mode; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_flat_says_it_reads_no_input",
+   "overturn": false,
+   "why": "cut stands: counts a wording constant; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_rows_slider_hover_says_what_the_input_means",
+   "overturn": false,
+   "why": "cut stands: tooltip wording; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_driver_line_names_the_macro_desk_and_base_subscribers",
+   "overturn": false,
+   "why": "cut stands: pins driver line wording such as \"pushes +0.5 \u00d7 wash\"; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_glsl_error_line_is_kept",
+   "overturn": false,
+   "why": "cut stands: a stand-in renderer and a wording line; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_page_asks_the_renderer_for_swatches_and_draws_them",
+   "overturn": false,
+   "why": "cut stands: asserts calls on a mocked renderer; no concrete spec-outcome break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_broken_save_keeps_the_last_good_swatches_and_is_compiled_once",
+   "overturn": false,
+   "why": "cut stands: pins private compile counts of the renderer; belongs to the renderer part; no concrete spec-outcome break named that a kept test would miss"
+  }
+ ]
+}

@@ -1,0 +1,914 @@
+{
+ "unit": "media-1",
+ "area": "media",
+ "tests": [
+  {
+   "id": "tests/test_live_lock.py::test_the_wait_for_the_lock_is_not_timed",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "tests the live-device lock in tests/live_lock.py and conftest, a harness that exists only under tests/; no app outcome."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_track_is_decoded_whole_as_stereo_float32_at_48k",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "decodes a 3 s clip and checks float32 stereo 48 kHz, whole, held span and read shape."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_sines_frequency_is_recovered_in_each_channel",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "recovers 440/880 Hz per channel by FFT so the decode content is right."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_an_aac_track_in_an_mp4_decodes_the_same",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "the AAC/mp4 show-video case decodes to the same tones within codec priming."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_file_whose_timeline_starts_late_is_held_from_its_first_sample",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "a file whose pts start at 2 s is held whole from transport 0 with the right tones."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_window_into_a_late_file_is_cut_in_transport_time",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "windowed decode of a late-pts file holds the right transport seconds and is silent outside."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_track_that_starts_after_the_video_keeps_its_tail",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "audio starting 0.5 s after the video is aligned to the video's first frame and keeps its tail."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_pts_gap_is_silence_and_the_rest_keeps_its_time",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "a pts gap reads as silence and later audio stays at its own time."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_read_is_zeros_outside_what_is_held_and_never_raises",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "read returns zeros before, after and straddling the track and for zero or negative n."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_read_into_the_readers_own_buffer",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.21",
+    "media.24"
+   ],
+   "rewrite": "assert that read(at,n,out=buf) gives the same samples as read without out and zeros where nothing is held, without checking got.base identity.",
+   "why": "pins the numpy .base of the result and untouched tail of the buffer, though equal samples and zeros are the outcome."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_file_without_audio_is_silence_with_no_note",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "a video with no audio track reads status none, silence, picture unaffected and prints nothing."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_transport_is_the_one_clock",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private _want fields and that no attribute is named play/clock, an internal layout."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_nothing_is_read_until_something_asks_for_sound",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "spies av.open to show no audio open, thread or bytes until enable, and that disable lets samples go."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_enable_on_a_closed_source_starts_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.19",
+    "media.21"
+   ],
+   "why": "enable after close starts no thread, while enable after disable still works."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_enable_before_open_decodes_at_open",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "enable before open starts nothing then decodes once open is called."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_window_policy",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "audio_window returns whole for short, centred for long, pinned at head and tail, and handles unknown length."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_two_hour_file_holds_one_window_not_the_film",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "a probed two-hour length holds a window within the byte bound, not the film."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_window_is_decoded_into_one_buffer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts tracemalloc peak under 1.75x and the private _win.data.base, an allocation strategy; the memory outcome is held by the two-hour and unknown-length tests.",
+   "covered_by": "tests/test_media_audio.py::test_a_two_hour_file_holds_one_window_not_the_film"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_clip_of_unknown_length_holds_only_what_is_there",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "with no probed length a 3 s clip holds only 3 s and does not allocate the 120 s window."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_right_sized_buffer_is_handed_over_without_a_copy",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "unit-tests the private video._Buffer growth and handover, not an audible or visible outcome."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_status_is_fetching_while_the_transport_is_outside_the_window",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "a far scrub reads fetching with the old window held, then ready once the new window arrives."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_whole_track_at_its_end_is_ready",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "status is ready at the track's end and fetching past it."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_whole_track_that_fails_or_is_empty_retries_on_the_next_move",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "a failed or empty first decode reports error/none and is retried on the next second's move."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_an_abandoned_decode_publishes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.19",
+    "media.21"
+   ],
+   "why": "a decode finishing after close gave up on its thread does not write the window back."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_window_follows_the_transport",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "a long clip's 4 s window moves with a far scrub, lets the head go and stays put inside the window."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_whole_track_lets_its_thread_and_file_go",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private _wake event and that the audio thread ends; the audible behaviour is checked by the whole-track tests."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_far_scrub_abandons_the_window_being_decoded",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "a scrub mid-decode drops the stale window and only the new one is ever published."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_window_that_fails_keeps_the_old_one_and_the_next_move_retries",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "a failing window decode says error, keeps the old samples and retries on the next move."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_an_empty_window_is_not_held",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "an empty decode leaves the old window and fetching status, and a later move recovers."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_opening_never_blocks_the_caller",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21"
+   ],
+   "why": "open, want and read return fast while av.open is held shut and read gives silence."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_close_joins_the_audio_thread_too",
+   "verdict": "keep",
+   "outcomes": [
+    "media.19"
+   ],
+   "why": "close ends the audio thread and a second close is harmless."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_close_is_quick_mid_decode",
+   "verdict": "keep",
+   "outcomes": [
+    "media.19"
+   ],
+   "why": "close during a window decode stops at the next check without finishing or publishing the window."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_an_abandoned_thread_never_resumes_beside_a_new_one",
+   "verdict": "keep",
+   "outcomes": [
+    "media.19"
+   ],
+   "why": "threads stuck in av.open when close gave up end on return and a reopened source runs one thread each."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_adapter_hands_out_a_source_with_a_soundtrack",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the class attribute VideoSource.audio is None 'from before plan 45' and a MissingSource lacking audio, plan-era wiring."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_soundtrack_reads_the_original_not_the_proxy",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21",
+    "media.20"
+   ],
+   "why": "with a proxy in use the soundtrack path is the original file and still decodes 440 Hz."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_shape",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.3",
+    "media.44"
+   ],
+   "rewrite": "assert eight channels a-h each with a bin of sixteen empty entries and FITS (cover, contain, stretch); drop the per-field defaults.",
+   "why": "pins every default knob value of a fresh channel, an internal choice, beside the legit channel/bin shape."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_slot_switches_source",
+   "verdict": "keep",
+   "outcomes": [
+    "media.4"
+   ],
+   "why": "slot move opens the new source, closes the old on the closer, rounds and does not reopen when unchanged."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_rapid_switching_balances",
+   "verdict": "keep",
+   "outcomes": [
+    "media.4",
+    "media.13"
+   ],
+   "why": "500 slot flips leave opens minus closes at one and no leaked source threads, balanced after close."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_slow_close_never_holds_the_frame_thread",
+   "verdict": "keep",
+   "outcomes": [
+    "media.4"
+   ],
+   "why": "a source whose close takes 1 s is switched away from in under 10 ms with the close on the closer thread."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_rapid_switching_with_slow_closes_stays_fast_and_balances",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same rapid switching plus slow close already proved by the 500-flip balance test and the slow-close frame-thread test.",
+   "covered_by": "tests/test_media_channels.py::test_a_slow_close_never_holds_the_frame_thread"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_close_with_a_hung_source_returns_within_two_seconds",
+   "verdict": "keep",
+   "outcomes": [
+    "media.13"
+   ],
+   "why": "closing channels with a never-returning close returns False within 2 s and drops all sources."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_empty_entry_and_missing_are_black",
+   "verdict": "keep",
+   "outcomes": [
+    "media.1"
+   ],
+   "why": "an empty slot is empty and an id the resolver lacks is black with missing status, no playhead."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_missing_file_appears_and_a_present_one_goes",
+   "verdict": "keep",
+   "outcomes": [
+    "media.6"
+   ],
+   "why": "after the recheck a new file opens, a replaced stamp reopens and a deleted file goes black missing."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_transport_drives_want",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "at rate 2 for a second the source is asked for 2.0 s and playhead reports 2.0 of 10."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_duration_known_late_starts_at_pos",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "a duration probed late makes the playhead start at pos times duration."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_live_freeze_at_rate_zero",
+   "verdict": "keep",
+   "outcomes": [
+    "media.10"
+   ],
+   "why": "rate 0 holds the frame shown and rate 1 lets the live frame back."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_gl_poll_is_read_when_a_source_has_it",
+   "verdict": "keep",
+   "outcomes": [
+    "media.11"
+   ],
+   "why": "a source with gl_poll hands its GPU frame as the channel's frame."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_missing_lists_local_ids",
+   "verdict": "keep",
+   "outcomes": [
+    "media.7"
+   ],
+   "why": "missing lists each absent id once in bin order and drops live ids once a feed exists."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_close_closes_all",
+   "verdict": "keep",
+   "outcomes": [
+    "media.13",
+    "media.12"
+   ],
+   "why": "close closes every source, joins their threads and a later poll opens nothing."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_source_that_raises_on_open_is_an_error_not_a_crash",
+   "verdict": "keep",
+   "outcomes": [
+    "media.5"
+   ],
+   "why": "a source whose open raises gives an error status and no frame, not an exception."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_bins_json_round_trip_and_bad_ids",
+   "verdict": "keep",
+   "outcomes": [
+    "media.3"
+   ],
+   "why": "to_json trims, from_json replaces every bin, notes bad id, unknown channel and overflow, empty section clears."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_file_still_downloading_is_black_until_it_lands",
+   "verdict": "keep",
+   "outcomes": [
+    "media.2",
+    "media.6",
+    "media.7"
+   ],
+   "why": "a fetching file is not opened, is not listed missing, and opens within a recheck of being ready."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_video_stuck_opening_never_jams_the_closer",
+   "verdict": "keep",
+   "outcomes": [
+    "media.19",
+    "media.4"
+   ],
+   "why": "a video stuck in av.open closes in about a second so the closer reaches the next dropped source."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_frozen_live_channel_says_frozen",
+   "verdict": "keep",
+   "outcomes": [
+    "media.10"
+   ],
+   "why": "a live source held at rate 0 says frozen not lost and returns to its own status at rate 1."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_assign_stores_the_shared_twin",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29"
+   ],
+   "why": "assigning a local id with a shared twin stores the shared id, as a save writes it."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_assign_leaves_an_untwinned_id_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29"
+   ],
+   "why": "assign keeps local, camera and None entries as picked when no twin exists."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_assign_works_without_prefer_shared",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "covers a resolver lacking prefer_shared, a test-fake compatibility case no real resolver has."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_assign_still_refuses_a_non_id",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "only checks assign raises ValueError on a malformed id, an API choice; bad ids in a patch are covered by the bins round trip test."
+  },
+  {
+   "id": "tests/test_media_core.py::test_frame_is_read_only_rgba",
+   "verdict": "keep",
+   "outcomes": [
+    "media.15"
+   ],
+   "why": "a frame from RGB input is H x W x 4 opaque and its pixels reject writes."
+  },
+  {
+   "id": "tests/test_media_core.py::test_texture_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "media.15"
+   ],
+   "why": "a texture frame carries its size and a frame with neither or both pixels and texture is refused."
+  },
+  {
+   "id": "tests/test_media_core.py::test_to_rgba_float",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.15"
+   ],
+   "rewrite": "assert float RGB input becomes uint8 RGBA with value 127/128 and alpha 255, in the c-contiguous array; also 3-channel uint8 and 4-channel input.",
+   "why": "only checks dtype, shape and contiguity, not the converted values or opaque alpha."
+  },
+  {
+   "id": "tests/test_media_core.py::test_fit_within_caps_and_keeps_aspect",
+   "verdict": "keep",
+   "outcomes": [
+    "media.15"
+   ],
+   "why": "a 8000x6000 image fits to 1440x1080 and a small one is not scaled up."
+  },
+  {
+   "id": "tests/test_media_core.py::test_latest_never_torn",
+   "verdict": "keep",
+   "outcomes": [
+    "media.16"
+   ],
+   "why": "a writer hammering Latest never shows a reader a mixed frame and the last put wins."
+  },
+  {
+   "id": "tests/test_media_core.py::test_parse_ids",
+   "verdict": "keep",
+   "outcomes": [
+    "media.1"
+   ],
+   "why": "parses kind and ref and raises ValueError naming an unparseable or unknown-kind id."
+  },
+  {
+   "id": "tests/test_media_core.py::test_error_text_is_bounded",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the 160-char truncation of error text, diagnostic wording the spec excludes."
+  },
+  {
+   "id": "tests/test_media_core.py::test_still_decodes_on_the_pool",
+   "verdict": "keep",
+   "outcomes": [
+    "media.17"
+   ],
+   "why": "open returns at once with fetching, then the still is ready with its frame after the pool decode."
+  },
+  {
+   "id": "tests/test_media_core.py::test_huge_still_is_capped",
+   "verdict": "keep",
+   "outcomes": [
+    "media.17"
+   ],
+   "why": "a 4000x3000 PNG is delivered at 1440x1080."
+  },
+  {
+   "id": "tests/test_media_core.py::test_heic_opens",
+   "verdict": "keep",
+   "outcomes": [
+    "media.17"
+   ],
+   "why": "a HEIC file decodes to a ready RGBA frame of its size."
+  },
+  {
+   "id": "tests/test_media_core.py::test_bad_file_is_an_error",
+   "verdict": "keep",
+   "outcomes": [
+    "media.17"
+   ],
+   "why": "a corrupt image gives an error status and no frame without raising."
+  },
+  {
+   "id": "tests/test_media_core.py::test_missing_path_is_missing_source",
+   "verdict": "keep",
+   "outcomes": [
+    "media.1"
+   ],
+   "why": "an id the resolver has no path for opens as a black missing source."
+  },
+  {
+   "id": "tests/test_media_core.py::test_open_source_picks_still_and_unsupported",
+   "verdict": "keep",
+   "outcomes": [
+    "media.1"
+   ],
+   "why": "a png id gives a StillSource and an unsupported extension gives error: unsupported."
+  },
+  {
+   "id": "tests/test_media_core.py::test_pool_threads_are_named",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks only that a pool worker's name starts with media-pool-, a thread name the spec excludes."
+  },
+  {
+   "id": "tests/test_media_core.py::test_a_fetching_file_opens_as_black_fetching",
+   "verdict": "keep",
+   "outcomes": [
+    "media.2"
+   ],
+   "why": "a resolver saying fetching gives a MissingSource with fetching status so nothing is read."
+  },
+  {
+   "id": "tests/test_media_core.py::test_pool_workers_are_daemons",
+   "verdict": "keep",
+   "outcomes": [
+    "media.13",
+    "media.14"
+   ],
+   "why": "pool, thumbnail and proxy workers are daemon threads so none holds the exit."
+  },
+  {
+   "id": "tests/test_media_core.py::test_the_exit_shares_one_deadline",
+   "verdict": "keep",
+   "outcomes": [
+    "media.13"
+   ],
+   "why": "after begin_exit left() is capped by the one deadline, reaches 0 and resets after end_exit."
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_aux_refusal_is_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a mask or geometry wired to blend.aux is refused as a note leaving the default graph, picture sources are accepted."
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_an_aux_wire_leaves_the_effect_in_its_run",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "with media.a wired to blend.aux each blend node reads the channel on aux and the rest of the order is unchanged."
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_faces_show_channel",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a red still wired to pattern.media makes the centre of the faces red; unwired or an empty channel draws the plain faces."
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_unwired_aux_reads_black",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "blend in every mode and displace with nothing on aux return the input unchanged."
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_aux_wired_from_channel",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "media.a wired into blend.aux at mix 1 draws the still and at mix 0.5 half of it."
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_displace_moves_pixels",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a gradient aux displaces a checker, a flat grey aux moves nothing and the red/green mode also moves it."
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_blend_modes_with_an_aux",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "over, multiply, screen, difference and luma key with a red aux give the expected colours."
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_old_effects_still_compile",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1"
+   ],
+   "rewrite": "keep the loop proving every other effect draws the same with an aux bound as without; drop the FS_HEAD uniform-line string checks.",
+   "why": "the draw-equality is the outcome but it also asserts the text of the shader header, an internal."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_scan_lists_shared_and_local",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28"
+   ],
+   "why": "scan lists shared and local files with group, kind and ready status and path answers."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_dropped_file_appears_within_a_scan",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28"
+   ],
+   "why": "a file dropped while the watch runs appears in entries and moves changed."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_removed_file_is_missing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28"
+   ],
+   "why": "a file deleted between scans reads missing with no path."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_junk_does_not_stop_the_scan",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28"
+   ],
+   "why": "a text file, empty video and directory named .png do not stop the scan and are not listed as ready."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_slow_read_is_fetching",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28"
+   ],
+   "why": "a first read slower than 0.5 s makes the file fetching, then ready after a fast scan."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_dataless_flag_is_fetching",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28"
+   ],
+   "why": "a file with the dataless flag reads fetching."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_conflict_copies_are_listed",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only lists two pngs, one named 'a (1)', which the shared/local scan test already proves.",
+   "covered_by": "tests/test_media_folder.py::test_scan_lists_shared_and_local"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_thumb_keyed_by_mtime",
+   "verdict": "keep",
+   "outcomes": [
+    "media.30"
+   ],
+   "why": "a thumbnail is made off thread and a changed mtime gives a new one."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_add_file_and_copy_to_shared",
+   "verdict": "keep",
+   "outcomes": [
+    "media.30"
+   ],
+   "why": "an added file is listed under added and copy_to_shared lands it with no .part left and a (1) suffix on clash."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_no_library_means_no_shared",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28",
+    "media.30"
+   ],
+   "why": "with no library there is no shared folder, local scans work and copy_to_shared refuses."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_stop_joins_the_timer_promptly",
+   "verdict": "keep",
+   "outcomes": [
+    "media.13"
+   ],
+   "why": "stop returns within a second and the watch thread is gone."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_blocked_read_does_not_stall_the_scan",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28"
+   ],
+   "why": "a stuck read leaves that file fetching and the scan fast, with the other file ready and no second probe."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_dataless_file_wakes_once",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28"
+   ],
+   "why": "repeated scans of a dataless file start one read, not one per scan."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_added_file_is_listed_and_goes_missing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.30"
+   ],
+   "why": "a file added by path is listed ready and reads missing once removed."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_replaced_file_gets_a_new_mtime",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28",
+    "media.6"
+   ],
+   "why": "a rewritten file shows a different mtime after the next scan."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_unseen_id_makes_no_disk_access",
+   "verdict": "keep",
+   "outcomes": [
+    "media.28"
+   ],
+   "why": "path, status and thumb for an id not yet scanned answer without touching disk."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_video_thumb",
+   "verdict": "keep",
+   "outcomes": [
+    "media.30"
+   ],
+   "why": "a real mp4 scans ready and gets a thumbnail."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_a_file_still_downloading_is_not_opened_until_it_is_ready",
+   "verdict": "keep",
+   "outcomes": [
+    "media.2",
+    "media.28"
+   ],
+   "why": "a dataless file has no path until a scan sees it ready, which moves changed."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_thumbnails_have_their_own_worker_and_a_short_queue",
+   "verdict": "keep",
+   "outcomes": [
+    "media.14"
+   ],
+   "why": "thumbnail jobs do not delay a pool job and at most THUMB_QUEUE wait with the oldest cancelled."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_thumbnail_makes_go_on_the_thumbnail_worker",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.14"
+   ],
+   "rewrite": "block the thumbnail worker, ask the folder for a thumbnail, and assert a pool job still runs at once, instead of checking the thread name.",
+   "why": "asserts the thread name prefix media-thumb-, which the spec excludes, though the folder's use of the thumb worker is worth proving by behaviour."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_local_id_reads_through_its_shared_twin",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29"
+   ],
+   "why": "a local id absent here reads ready through its shared twin with the shared entry."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_file_id_reads_through_its_shared_twin",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29"
+   ],
+   "why": "another Mac's absolute file id resolves to the shared file of the same basename."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_own_file_wins_over_the_twin",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29"
+   ],
+   "why": "a local id with a local file opens that, not the shared twin."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_an_ambiguous_name_has_no_twin",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29"
+   ],
+   "why": "two shared files of one name resolve to neither: no path, missing."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_a_shared_id_never_falls_back",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29"
+   ],
+   "why": "a shared id has no twin and a missing shared id stays missing."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_no_shared_folder_means_no_twin",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29"
+   ],
+   "why": "without a shared folder there is no twin and prefer_shared returns the id unchanged."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_prefer_shared_is_the_id_a_save_stores",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29"
+   ],
+   "why": "a file in both folders is stored as shared, a local-only one as picked, other kinds untouched."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_a_patch_naming_local_opens_from_the_shared_folder_and_the_banner_stays_quiet",
+   "verdict": "keep",
+   "outcomes": [
+    "media.29",
+    "media.7",
+    "media.3"
+   ],
+   "why": "a patch's local id over the real folder opens the shared file and missing() stays empty."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_a_patch_naming_a_local_file_nobody_has_is_still_named_by_the_banner",
+   "verdict": "keep",
+   "outcomes": [
+    "media.7"
+   ],
+   "why": "an id with no file in either folder is still listed by missing()."
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A media channel wired into the pattern layer (`media.c -> pattern.media`) or an effect's `aux` input is what the output draws (red still gives red faces; blend over at mix 1 is the still; displace is moved by the aux), and an unwired or empty aux/channel leaves the picture unchanged, for every effect.",
+   "severity": 2,
+   "why": "the only way a channel's picture reaches the faces and effects; no media or graph outcome names it and only test_media_faces_aux covers it."
+  },
+  {
+   "outcome": "An effect's `aux` port accepts a picture (channel, scene, history) and refuses a mask or geometry with a note leaving the default graph; an aux wire keeps the effect in its pipeline run at its order.",
+   "severity": 2,
+   "why": "a bad cable on aux must not break the graph or move the effect; only these tests hold it."
+  }
+ ]
+}

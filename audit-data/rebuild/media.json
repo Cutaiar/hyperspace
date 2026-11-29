@@ -1,0 +1,3015 @@
+{
+ "area": "media",
+ "files": [
+  {
+   "path": "tests/media/test_opening_sources.py",
+   "topic": "Any id a slot names becomes a source, and a source that fails is black with a reason, never a raise",
+   "tests": [
+    {
+     "name": "test_an_id_parses_to_its_kind_and_a_bad_one_is_refused_by_name",
+     "outcomes": [
+      "media.1"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over file, live and panel:graph ids: parse gives kind and ref, and an unparseable or unknown-kind id raises ValueError naming it",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_parse_ids",
+      "tests/test_media_panel.py::test_panel_graph_is_a_source_id"
+     ]
+    },
+    {
+     "name": "test_each_file_id_opens_as_its_kind_and_an_unsupported_one_is_an_error",
+     "outcomes": [
+      "media.1"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: a png gives a StillSource, an mp4 a VideoSource, an unsupported extension a black source saying error: unsupported",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_open_source_picks_still_and_unsupported",
+      "tests/test_media_video.py::test_adapter_routes_video"
+     ]
+    },
+    {
+     "name": "test_an_empty_slot_is_empty_and_an_id_nobody_has_is_black_and_missing",
+     "outcomes": [
+      "media.1"
+     ],
+     "how": "merge",
+     "asserts": "an empty entry reads empty and an id the resolver has no path for opens as a black source with status missing and no playhead",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_empty_entry_and_missing_are_black",
+      "tests/test_media_core.py::test_missing_path_is_missing_source"
+     ]
+    },
+    {
+     "name": "test_a_source_whose_open_raises_is_an_error_not_a_crash",
+     "outcomes": [
+      "media.5"
+     ],
+     "how": "as-is",
+     "asserts": "poll with a source whose open raises returns, and the channel is black with an error status",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_a_source_that_raises_on_open_is_an_error_not_a_crash"
+     ]
+    },
+    {
+     "name": "test_a_source_that_raises_while_stepped_or_frozen_is_an_error_and_the_others_go_on",
+     "outcomes": [
+      "media.5"
+     ],
+     "how": "new",
+     "asserts": "parametrized over step and freeze: a fake source raising there gets status error: and no frame while a second channel keeps its frame, and poll does not raise",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_bins_in_the_patch.py",
+   "topic": "The eight channels and their bins, saved in and loaded from the patch",
+   "tests": [
+    {
+     "name": "test_there_are_eight_channels_each_with_a_bin_of_sixteen",
+     "outcomes": [
+      "media.3",
+      "media.44"
+     ],
+     "how": "rewrite",
+     "asserts": "channels a-h each hold a bin of sixteen empty entries and FITS is (cover, contain, stretch); no per-knob defaults",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_shape"
+     ]
+    },
+    {
+     "name": "test_the_bins_section_round_trips_and_each_bad_thing_is_a_note",
+     "outcomes": [
+      "media.3"
+     ],
+     "how": "as-is",
+     "asserts": "to_json trims trailing empties, from_json replaces every bin, a bad id, unknown channel and overflow each come back as a note, an empty section clears",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_bins_json_round_trip_and_bad_ids"
+     ]
+    },
+    {
+     "name": "test_a_saved_patch_loads_its_bins_back_and_one_without_them_empties_every_bin",
+     "outcomes": [
+      "media.3"
+     ],
+     "how": "rewrite",
+     "asserts": "a patch saved with an assigned bin and a slot loads back to the same to_json and media.a.slot; one saved with nothing assigned has an empty section and loading a patch without the section empties every bin; no schema literal",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_loadable.py::test_bins_round_trip",
+      "tests/test_media_loadable.py::test_a_media_loadable_and_one_without_are_both_six"
+     ]
+    },
+    {
+     "name": "test_a_bad_entry_in_a_saved_bin_is_one_note_and_the_rest_loads",
+     "outcomes": [
+      "media.3"
+     ],
+     "how": "as-is",
+     "asserts": "a nonsense id in a bin loads as None with one note while the valid ids load",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_loadable.py::test_bad_id_in_bin_is_a_note"
+     ]
+    },
+    {
+     "name": "test_editing_a_bin_marks_the_patch_unsaved",
+     "outcomes": [
+      "media.3"
+     ],
+     "how": "as-is",
+     "asserts": "assigning a bin entry lights the loaded patch dirty",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_loadable.py::test_bins_change_lights_the_dirty_dot"
+     ]
+    },
+    {
+     "name": "test_undoing_a_load_puts_the_bins_back",
+     "outcomes": [
+      "media.3"
+     ],
+     "how": "as-is",
+     "asserts": "loading a patch replaces the bins and undo restores the earlier bin",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_loadable.py::test_undo_of_a_load_puts_the_bins_back"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_slot_switching.py",
+   "topic": "Moving a slot switches the channel, off the frame thread",
+   "tests": [
+    {
+     "name": "test_moving_the_slot_opens_the_new_entry_and_hands_the_old_to_the_closer",
+     "outcomes": [
+      "media.4"
+     ],
+     "how": "as-is",
+     "asserts": "a slot move opens the bin entry at the rounded index, closes the old source on the closer, and an unchanged slot reopens nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_slot_switches_source"
+     ]
+    },
+    {
+     "name": "test_a_slow_close_never_holds_the_frame_thread",
+     "outcomes": [
+      "media.4"
+     ],
+     "how": "as-is",
+     "asserts": "switching away from a source whose close takes 1 s returns in under 10 ms with the close on the closer thread",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_channels.py::test_a_slow_close_never_holds_the_frame_thread"
+     ]
+    },
+    {
+     "name": "test_rapid_switching_leaks_no_source_and_no_thread",
+     "outcomes": [
+      "media.4",
+      "media.13"
+     ],
+     "how": "as-is",
+     "asserts": "500 slot flips leave opens minus closes at one and no source thread leaked, balanced after close",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_rapid_switching_balances"
+     ]
+    },
+    {
+     "name": "test_the_channel_params_drive_the_channels",
+     "outcomes": [
+      "media.4",
+      "media.8"
+     ],
+     "how": "rewrite",
+     "asserts": "each channel has slot, fit, rate, pos, jog, loop, audio and gain params with their ranges and setting each drives the registry MediaState; no count, no retired ids",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_loadable.py::test_channel_params_registered"
+     ]
+    },
+    {
+     "name": "test_undoing_a_slot_change_brings_the_old_source_back",
+     "outcomes": [
+      "media.4"
+     ],
+     "how": "as-is",
+     "asserts": "slot to 1 switches to y, undo returns the slot to 0 and the source to x on the next poll",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_loadable.py::test_undo_of_a_slot_change_restores_the_source"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_files_coming_and_going.py",
+   "topic": "What a channel shows as files download, arrive, change and go, and what the MEDIA banner names as missing",
+   "tests": [
+    {
+     "name": "test_a_file_still_downloading_is_black_until_it_lands_and_never_named_missing",
+     "outcomes": [
+      "media.2",
+      "media.6",
+      "media.7"
+     ],
+     "how": "as-is",
+     "asserts": "a fetching file is not opened, not listed by missing(), and opens within a recheck of turning ready",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_a_file_still_downloading_is_black_until_it_lands"
+     ]
+    },
+    {
+     "name": "test_at_the_recheck_a_new_file_opens_a_replaced_one_reopens_and_a_gone_one_is_black",
+     "outcomes": [
+      "media.6"
+     ],
+     "how": "as-is",
+     "asserts": "after the one-second recheck an arrived file opens, a moved stamp reopens and a deleted file goes black missing",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_missing_file_appears_and_a_present_one_goes"
+     ]
+    },
+    {
+     "name": "test_missing_names_each_absent_id_once_in_bin_order",
+     "outcomes": [
+      "media.7"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a fake resolver and the real folder: each absent id is listed once in bin order, a local id in neither folder is listed, and a live id drops out once its feed exists",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_missing_lists_local_ids",
+      "tests/test_media_folder.py::test_a_patch_naming_a_local_file_nobody_has_is_still_named_by_the_banner"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_transport.py",
+   "topic": "How the transport moves the playhead, and what it says about that motion",
+   "tests": [
+    {
+     "name": "test_the_playhead_moves_at_the_rate_from_the_step_it_changes",
+     "outcomes": [
+      "media.8"
+     ],
+     "how": "merge",
+     "asserts": "rates 2 and -1 advance the playhead by rate x seconds and speed equals a new rate on the step it changes",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_transport.py::test_double_and_reverse",
+      "tests/test_media_transport.py::test_rate_change_is_immediate"
+     ]
+    },
+    {
+     "name": "test_rate_zero_holds_the_playhead",
+     "outcomes": [
+      "media.8"
+     ],
+     "how": "as-is",
+     "asserts": "after playing, 60 frames at rate 0 leave the playhead where it was",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_transport.py::test_rate_zero_holds"
+     ]
+    },
+    {
+     "name": "test_loop_wraps_pingpong_reflects_and_once_parks",
+     "outcomes": [
+      "media.8"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over loop, pingpong forward, pingpong reverse off the start and once: wrap, reflect and turn, park at the end",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_transport.py::test_loop_modes",
+      "tests/test_media_transport.py::test_pingpong_reverse_off_the_start"
+     ]
+    },
+    {
+     "name": "test_leaving_pingpong_while_reflected_plays_forward",
+     "outcomes": [
+      "media.8"
+     ],
+     "how": "as-is",
+     "asserts": "switching from a reflected pingpong to loop or once plays forward again",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_transport.py::test_leaving_pingpong_plays_forward"
+     ]
+    },
+    {
+     "name": "test_pos_is_a_latch_that_jumps_then_plays_on",
+     "outcomes": [
+      "media.8"
+     ],
+     "how": "merge",
+     "asserts": "a pos move jumps to pos x duration and plays on, a pos moved every frame puts the playhead at pos x duration, pos at rest keeps advancing, and a duration probed late starts the playhead at pos",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_transport.py::test_pos_latch_scrubs_then_plays_on",
+      "tests/test_media_transport.py::test_lfo_on_pos_drives_playhead",
+      "tests/test_media_channels.py::test_duration_known_late_starts_at_pos"
+     ]
+    },
+    {
+     "name": "test_jog_spins_the_speed_and_coasts_back_to_the_rate",
+     "outcomes": [
+      "media.8"
+     ],
+     "how": "as-is",
+     "asserts": "a jog pushes speed past 4 and it coasts back to rate 1",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_transport.py::test_jog_spins_and_coasts"
+     ]
+    },
+    {
+     "name": "test_a_clip_of_unknown_length_reads_zero",
+     "outcomes": [
+      "media.8"
+     ],
+     "how": "as-is",
+     "asserts": "with duration 0 the playhead is 0 in loop and pingpong whatever pos and jog",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_transport.py::test_zero_duration_is_zero"
+     ]
+    },
+    {
+     "name": "test_the_transport_drives_the_time_the_source_is_asked_for",
+     "outcomes": [
+      "media.8"
+     ],
+     "how": "as-is",
+     "asserts": "a second at rate 2 asks the source for 2.0 s and the playhead reads 2.0 of 10",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_transport_drives_want"
+     ]
+    },
+    {
+     "name": "test_the_transport_says_its_real_velocity_and_wrap",
+     "outcomes": [
+      "media.9"
+     ],
+     "how": "as-is",
+     "asserts": "velocity and wrap for loop, once parked at both ends, pingpong reflection and zero duration",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_the_transport_says_how_it_is_really_moving"
+     ]
+    },
+    {
+     "name": "test_the_transport_tells_a_drag_of_pos_from_a_jump",
+     "outcomes": [
+      "media.9"
+     ],
+     "how": "as-is",
+     "asserts": "a small pos move gives the drag velocity and a far or zero-time move gives the rate",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_the_transport_tells_a_drag_from_a_jump"
+     ]
+    },
+    {
+     "name": "test_a_live_channel_at_rate_zero_holds_its_frame_and_says_frozen",
+     "outcomes": [
+      "media.10"
+     ],
+     "how": "merge",
+     "asserts": "rate 0 holds exactly the frame shown with status frozen, not lost, and rate 1 lets the live frame and its own status back",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_live_freeze_at_rate_zero",
+      "tests/test_media_channels.py::test_a_frozen_live_channel_says_frozen"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_decks_share_sources.py",
+   "topic": "Two decks over one set of sources: each read once a frame, sound only from the deck on air",
+   "tests": [
+    {
+     "name": "test_a_gl_poll_source_hands_its_gpu_frame_to_the_channel",
+     "outcomes": [
+      "media.11"
+     ],
+     "how": "as-is",
+     "asserts": "a source with gl_poll hands its GPU frame as the channel frame",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_gl_poll_is_read_when_a_source_has_it"
+     ]
+    },
+    {
+     "name": "test_a_source_is_read_once_a_frame_however_many_ask",
+     "outcomes": [
+      "media.11"
+     ],
+     "how": "new",
+     "asserts": "after begin_frame two reads (two decks) get the same MediaFrame and one source read; before any begin_frame each read is fresh",
+     "tier": "fast"
+    },
+    {
+     "name": "test_two_decks_share_the_sources_and_mixer_but_not_their_channels",
+     "outcomes": [
+      "media.11",
+      "media.12"
+     ],
+     "how": "rewrite",
+     "asserts": "two Channels over one MediaSources share the mixer and resolver and keep separate channel state; no MediaState alias check",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_line.py::test_two_decks_channels_read_through_one_set_of_sources"
+     ]
+    },
+    {
+     "name": "test_only_the_deck_on_air_is_heard_and_the_sound_follows_the_fader",
+     "outcomes": [
+      "media.12"
+     ],
+     "how": "as-is",
+     "asserts": "only the on-air deck channel is heard and it swaps as the real fader passes the middle",
+     "tier": "fast",
+     "from": [
+      "tests/test_video_sound_path.py::test_the_road_follows_the_air_when_it_moves"
+     ]
+    },
+    {
+     "name": "test_drop_sources_hands_every_source_to_the_closer_and_opens_none_again",
+     "outcomes": [
+      "media.12"
+     ],
+     "how": "new",
+     "asserts": "after drop_sources every held source is closed on the closer and later polls open nothing",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_frames_and_workers.py",
+   "topic": "What a frame is, how it crosses threads, and the workers that do the slow jobs",
+   "tests": [
+    {
+     "name": "test_a_frame_carries_read_only_pixels_or_a_texture_exactly_one",
+     "outcomes": [
+      "media.15"
+     ],
+     "how": "merge",
+     "asserts": "RGB input gives an opaque HxWx4 frame whose pixels reject writes, a texture frame carries its size, and a frame with neither or both is refused",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_frame_is_read_only_rgba",
+      "tests/test_media_core.py::test_texture_frame"
+     ]
+    },
+    {
+     "name": "test_to_rgba_makes_opaque_uint8_from_each_input_kind",
+     "outcomes": [
+      "media.15"
+     ],
+     "how": "rewrite",
+     "asserts": "parametrized over float RGB, 3-channel and 4-channel uint8: the result is C-contiguous uint8 RGBA with the converted values (127/128 for 0.5) and alpha 255",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_to_rgba_float"
+     ]
+    },
+    {
+     "name": "test_fit_within_scales_down_to_the_cap_keeping_aspect_and_never_up",
+     "outcomes": [
+      "media.15"
+     ],
+     "how": "as-is",
+     "asserts": "8000x6000 fits to 1440x1080 and a small image is not scaled up",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_fit_within_caps_and_keeps_aspect"
+     ]
+    },
+    {
+     "name": "test_the_newest_frame_crosses_threads_never_torn",
+     "outcomes": [
+      "media.16"
+     ],
+     "how": "as-is",
+     "asserts": "a writer hammering Latest never shows a reader a mixed frame and the last put wins",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_latest_never_torn"
+     ]
+    },
+    {
+     "name": "test_thumbnails_wait_on_their_own_short_queue_and_never_delay_the_pool",
+     "outcomes": [
+      "media.14"
+     ],
+     "how": "rewrite",
+     "asserts": "with the thumbnail worker blocked a folder thumbnail ask and a pool job: the pool job runs at once, at most THUMB_QUEUE thumbnails wait with the oldest unstarted dropped; no thread-name check",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_thumbnails_have_their_own_worker_and_a_short_queue",
+      "tests/test_media_folder.py::test_thumbnail_makes_go_on_the_thumbnail_worker"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_closing_and_exit.py",
+   "topic": "Closing sources, the mixer and the workers within the one exit deadline",
+   "tests": [
+    {
+     "name": "test_closing_the_channels_closes_every_source_and_a_later_poll_opens_nothing",
+     "outcomes": [
+      "media.13"
+     ],
+     "how": "as-is",
+     "asserts": "close closes every source, joins their threads, and a poll after it opens nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_channels.py::test_close_closes_all"
+     ]
+    },
+    {
+     "name": "test_closing_with_a_hung_source_returns_within_its_budget",
+     "outcomes": [
+      "media.13"
+     ],
+     "how": "as-is",
+     "asserts": "with a close that never returns, Channels.close returns False within 2 s having dropped every source",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_channels.py::test_close_with_a_hung_source_returns_within_two_seconds"
+     ]
+    },
+    {
+     "name": "test_the_exit_has_one_deadline",
+     "outcomes": [
+      "media.13"
+     ],
+     "how": "as-is",
+     "asserts": "after begin_exit left() is capped by the one deadline, reaches 0, and resets after end_exit",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_the_exit_shares_one_deadline"
+     ]
+    },
+    {
+     "name": "test_no_worker_holds_quit",
+     "outcomes": [
+      "media.13",
+      "media.14"
+     ],
+     "how": "as-is",
+     "asserts": "pool, thumbnail and proxy workers are daemon threads",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_pool_workers_are_daemons"
+     ]
+    },
+    {
+     "name": "test_the_folder_watch_stops_promptly",
+     "outcomes": [
+      "media.13"
+     ],
+     "how": "as-is",
+     "asserts": "stop returns within a second and the watch thread is gone",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_stop_joins_the_timer_promptly"
+     ]
+    },
+    {
+     "name": "test_closing_the_mixer_aborts_the_stream_and_lets_the_sound_go",
+     "outcomes": [
+      "media.13"
+     ],
+     "how": "as-is",
+     "asserts": "close aborts and closes the stream, clears the voices and ends the source soundtrack",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_close_aborts_and_closes_the_stream"
+     ]
+    },
+    {
+     "name": "test_the_mixer_close_holds_its_budget_whatever_hangs",
+     "outcomes": [
+      "media.13",
+      "media.23"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over an abort that hangs 3 s and an open stuck: close returns False within its budget, the mixer is closed, a late stream is aborted and nothing reopens",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_close_holds_its_budget_with_an_abort_that_hangs",
+      "tests/test_media_mixer.py::test_close_returns_within_its_budget_with_an_open_stuck_and_never_leaves_it_playing"
+     ]
+    },
+    {
+     "name": "test_the_closer_gets_what_the_mixer_left_of_the_budget",
+     "outcomes": [
+      "media.13"
+     ],
+     "how": "as-is",
+     "asserts": "the closer drain is given the exit budget minus what the mixer close used",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_the_closer_gets_what_the_mixer_left_of_the_budget"
+     ]
+    },
+    {
+     "name": "test_exit_cancels_a_running_proxy_and_leaves_no_temp_file",
+     "outcomes": [
+      "media.13",
+      "media.20"
+     ],
+     "how": "as-is",
+     "asserts": "cancel_all stops a running proxy fast, a queued one is not requeued, and no temp file is left",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_video.py::test_cancel_all_stops_a_running_proxy"
+     ]
+    },
+    {
+     "name": "test_a_video_closes_its_picture_and_sound_threads",
+     "outcomes": [
+      "media.19"
+     ],
+     "how": "merge",
+     "asserts": "after close no video decode thread and no audio thread is alive, and a second close is harmless",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_video.py::test_close_joins_thread",
+      "tests/test_media_audio.py::test_close_joins_the_audio_thread_too"
+     ]
+    },
+    {
+     "name": "test_close_mid_decode_is_quick",
+     "outcomes": [
+      "media.19"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a long picture decode and a sound window decode: close returns in under 0.2 s and the window is not published",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_video.py::test_close_during_long_decode_is_quick",
+      "tests/test_media_audio.py::test_close_is_quick_mid_decode"
+     ]
+    },
+    {
+     "name": "test_a_video_stuck_opening_never_jams_the_closer",
+     "outcomes": [
+      "media.19",
+      "media.4"
+     ],
+     "how": "as-is",
+     "asserts": "a video stuck in av.open closes in about a second so the closer reaches the next dropped source",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_channels.py::test_a_video_stuck_opening_never_jams_the_closer"
+     ]
+    },
+    {
+     "name": "test_an_abandoned_thread_never_resumes_beside_a_new_one",
+     "outcomes": [
+      "media.19"
+     ],
+     "how": "as-is",
+     "asserts": "threads stuck in av.open when close gave up end when it returns and a reopened source runs one thread each",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_an_abandoned_thread_never_resumes_beside_a_new_one"
+     ]
+    },
+    {
+     "name": "test_an_abandoned_decode_publishes_nothing",
+     "outcomes": [
+      "media.19",
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "a decode finishing after close gave up on it writes no window back",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_an_abandoned_decode_publishes_nothing"
+     ]
+    },
+    {
+     "name": "test_opening_twice_starts_one_decode_thread",
+     "outcomes": [
+      "media.19"
+     ],
+     "how": "as-is",
+     "asserts": "a second open starts no second decode thread",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_video.py::test_open_is_idempotent"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_stills.py",
+   "topic": "Stills decoded once on the pool",
+   "tests": [
+    {
+     "name": "test_a_still_is_fetching_then_ready_after_one_pool_decode",
+     "outcomes": [
+      "media.17"
+     ],
+     "how": "as-is",
+     "asserts": "open returns at once with fetching and the still is ready with its frame after the pool decode",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_still_decodes_on_the_pool"
+     ]
+    },
+    {
+     "name": "test_a_huge_still_is_capped",
+     "outcomes": [
+      "media.17"
+     ],
+     "how": "as-is",
+     "asserts": "a 4000x3000 PNG is delivered at 1440x1080",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_core.py::test_huge_still_is_capped"
+     ]
+    },
+    {
+     "name": "test_a_heic_still_opens",
+     "outcomes": [
+      "media.17"
+     ],
+     "how": "as-is",
+     "asserts": "a HEIC file decodes to a ready RGBA frame of its size",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_core.py::test_heic_opens"
+     ]
+    },
+    {
+     "name": "test_a_still_that_will_not_decode_is_an_error",
+     "outcomes": [
+      "media.17"
+     ],
+     "how": "as-is",
+     "asserts": "a corrupt image gives an error status and no frame without raising",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_core.py::test_bad_file_is_an_error"
+     ]
+    },
+    {
+     "name": "test_the_render_never_waits_for_a_still",
+     "outcomes": [
+      "media.17",
+      "media.4"
+     ],
+     "how": "as-is",
+     "asserts": "twenty frames draw within the 0.3 s decode with black under the scene, then the still shows when it lands",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_render_thread_never_waits"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_video.py",
+   "topic": "Video decode to the wanted time, and the scrub proxy",
+   "tests": [
+    {
+     "name": "test_want_lands_on_the_right_frame_forward_far_and_back",
+     "outcomes": [
+      "media.18"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over want(1.5), forward steps within a second, a longer jump and a seek back: each publishes the expected frame by pixel value",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_video.py::test_want_decodes_that_frame",
+      "tests/test_media_video.py::test_sequential_forward",
+      "tests/test_media_video.py::test_backward_seek"
+     ]
+    },
+    {
+     "name": "test_a_video_and_a_gif_open_timed_with_their_length",
+     "outcomes": [
+      "media.18",
+      "media.1"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: a 3 s 30 fps mp4 and a gif each open ready, timed, with duration and a frame",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_video.py::test_duration_and_fps",
+      "tests/test_media_video.py::test_gif_is_timed"
+     ]
+    },
+    {
+     "name": "test_a_truncated_video_is_an_error",
+     "outcomes": [
+      "media.18"
+     ],
+     "how": "as-is",
+     "asserts": "a truncated file gives an error status and no frame",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_video.py::test_truncated_file_is_error"
+     ]
+    },
+    {
+     "name": "test_a_proxy_is_a_small_mjpeg_at_the_clips_rate",
+     "outcomes": [
+      "media.20"
+     ],
+     "how": "as-is",
+     "asserts": "the proxy is MJPEG at the clip rate, no larger than 1280x720, with no temp file left",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_video.py::test_proxy_shape"
+     ]
+    },
+    {
+     "name": "test_a_proxy_is_made_once_and_used_on_reopen",
+     "outcomes": [
+      "media.18",
+      "media.20"
+     ],
+     "how": "as-is",
+     "asserts": "a proxy is made once, reused as a .mov on reopen, and decodes the right frame",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_video.py::test_proxy_made_once_and_used"
+     ]
+    },
+    {
+     "name": "test_a_long_clip_gets_no_proxy",
+     "outcomes": [
+      "media.18",
+      "media.20"
+     ],
+     "how": "as-is",
+     "asserts": "a probed clip over 600 s queues no proxy",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_video.py::test_long_clip_gets_no_proxy"
+     ]
+    },
+    {
+     "name": "test_a_cancelled_proxy_writes_nothing",
+     "outcomes": [
+      "media.20"
+     ],
+     "how": "as-is",
+     "asserts": "a cancelled make_proxy returns None and leaves nothing on disk",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_video.py::test_make_proxy_cancelled_returns_none"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_soundtrack.py",
+   "topic": "A video soundtrack: read only when asked, decoded in the video time, held in a bounded window",
+   "tests": [
+    {
+     "name": "test_nothing_is_read_until_something_asks_for_sound",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "no audio open, thread or bytes until enable, and disable lets the samples go",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_nothing_is_read_until_something_asks_for_sound"
+     ]
+    },
+    {
+     "name": "test_enable_before_open_decodes_at_open",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "enable before open starts nothing and decoding starts once open is called",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_enable_before_open_decodes_at_open"
+     ]
+    },
+    {
+     "name": "test_enable_on_a_closed_source_starts_nothing",
+     "outcomes": [
+      "media.19",
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "enable after close starts no thread while enable after disable still works",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_enable_on_a_closed_source_starts_nothing"
+     ]
+    },
+    {
+     "name": "test_opening_the_soundtrack_never_blocks_the_caller",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "open, want and read return fast while av.open is held shut, and read gives silence",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_opening_never_blocks_the_caller"
+     ]
+    },
+    {
+     "name": "test_a_track_decodes_to_stereo_float32_at_48k_with_its_tones",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a wav-in-mov and an AAC mp4: the whole 3 s track is float32 stereo 48 kHz and FFT recovers 440 Hz left and 880 Hz right",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_the_track_is_decoded_whole_as_stereo_float32_at_48k",
+      "tests/test_media_audio.py::test_a_sines_frequency_is_recovered_in_each_channel",
+      "tests/test_media_audio.py::test_an_aac_track_in_an_mp4_decodes_the_same"
+     ]
+    },
+    {
+     "name": "test_the_track_is_held_in_the_videos_time",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over pts starting at 2 s, audio starting 0.5 s after the video, and a pts gap: tones sit at their video time, the tail is kept, the gap is silence",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_a_file_whose_timeline_starts_late_is_held_from_its_first_sample",
+      "tests/test_media_audio.py::test_a_track_that_starts_after_the_video_keeps_its_tail",
+      "tests/test_media_audio.py::test_a_pts_gap_is_silence_and_the_rest_keeps_its_time"
+     ]
+    },
+    {
+     "name": "test_a_video_without_sound_is_silence_and_says_nothing",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "no audio track reads status none, silence, the picture unaffected and nothing printed",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_a_file_without_audio_is_silence_with_no_note"
+     ]
+    },
+    {
+     "name": "test_the_soundtrack_reads_the_original_not_the_proxy",
+     "outcomes": [
+      "media.21",
+      "media.20"
+     ],
+     "how": "as-is",
+     "asserts": "with a proxy in use the soundtrack path is the original and it decodes 440 Hz",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_the_soundtrack_reads_the_original_not_the_proxy"
+     ]
+    },
+    {
+     "name": "test_read_is_zeros_outside_what_is_held_and_fills_the_callers_buffer",
+     "outcomes": [
+      "media.21",
+      "media.24"
+     ],
+     "how": "rewrite",
+     "asserts": "read returns zeros before, after and straddling the track and for n <= 0, and read(at, n, out=buf) gives the same samples as without out; no .base identity check",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_read_is_zeros_outside_what_is_held_and_never_raises",
+      "tests/test_media_audio.py::test_read_into_the_readers_own_buffer"
+     ]
+    },
+    {
+     "name": "test_the_window_policy",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "audio_window is whole for a short clip, centred for a long one, pinned at head and tail, and handles an unknown length",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_the_window_policy"
+     ]
+    },
+    {
+     "name": "test_what_is_held_is_bounded_whatever_the_clip_length",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: a probed two-hour file holds one window within the byte bound and a 3 s clip of unknown length holds 3 s",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_a_two_hour_file_holds_one_window_not_the_film",
+      "tests/test_media_audio.py::test_a_clip_of_unknown_length_holds_only_what_is_there"
+     ]
+    },
+    {
+     "name": "test_the_window_follows_the_transport",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "a long clip 4 s window moves with a far scrub, lets the head go and stays put while the transport is inside it",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_the_window_follows_the_transport"
+     ]
+    },
+    {
+     "name": "test_the_track_is_fetching_outside_its_window_and_ready_inside",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "merge",
+     "asserts": "a far scrub reads fetching with the old window held then ready when the new one lands; a whole track is ready at its end and fetching past it",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_status_is_fetching_while_the_transport_is_outside_the_window",
+      "tests/test_media_audio.py::test_a_whole_track_at_its_end_is_ready"
+     ]
+    },
+    {
+     "name": "test_a_far_scrub_abandons_the_window_being_decoded",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "a scrub mid-decode drops the stale window and only the new one is published",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_a_far_scrub_abandons_the_window_being_decoded"
+     ]
+    },
+    {
+     "name": "test_a_window_into_a_late_file_is_cut_in_transport_time",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "a windowed decode of a late-pts file holds the right transport seconds and is silent outside",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_a_window_into_a_late_file_is_cut_in_transport_time"
+     ]
+    },
+    {
+     "name": "test_a_failed_or_empty_decode_keeps_what_is_held_and_retries_on_the_next_move",
+     "outcomes": [
+      "media.21"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a whole track failing, a whole track empty, a window failing and a window empty: the status says error/none/fetching, the old samples stay, and the next move retries and recovers",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_audio.py::test_a_whole_track_that_fails_or_is_empty_retries_on_the_next_move",
+      "tests/test_media_audio.py::test_a_window_that_fails_keeps_the_old_one_and_the_next_move_retries",
+      "tests/test_media_audio.py::test_an_empty_window_is_not_held"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_play_audio_toggle.py",
+   "topic": "The per-channel play-audio toggle and gain, and the voices they hand the mixer",
+   "tests": [
+    {
+     "name": "test_the_toggle_enables_on_the_flip_and_lets_go_after_thirty_frames",
+     "outcomes": [
+      "media.22"
+     ],
+     "how": "as-is",
+     "asserts": "enable on the frame it turns on, disable only after OFF_FRAMES on the closer, enable again on return",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_the_toggle_enables_and_disables_exactly_on_a_flip"
+     ]
+    },
+    {
+     "name": "test_a_toggle_flicked_every_frame_queues_nothing",
+     "outcomes": [
+      "media.22"
+     ],
+     "how": "as-is",
+     "asserts": "a toggle flipped every frame never disables or re-enables and queues no closer job",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_lane_flicking_the_toggle_queues_nothing"
+     ]
+    },
+    {
+     "name": "test_flicks_during_a_running_disable_are_one_disable_and_no_enable",
+     "outcomes": [
+      "media.22"
+     ],
+     "how": "as-is",
+     "asserts": "toggle flicks during a held disable collapse to one disable and no enable",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_on_and_off_again_while_a_disable_runs_is_one_disable_and_no_enable"
+     ]
+    },
+    {
+     "name": "test_an_enable_never_lands_inside_a_disable",
+     "outcomes": [
+      "media.22"
+     ],
+     "how": "as-is",
+     "asserts": "an enable asked during a running disable runs on the closer after it, never overlapping",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_an_enable_never_lands_inside_a_disable"
+     ]
+    },
+    {
+     "name": "test_an_enable_that_raises_is_tried_again_next_frame",
+     "outcomes": [
+      "media.22",
+      "media.5"
+     ],
+     "how": "as-is",
+     "asserts": "an enable that raises leaves heard unset, poll does not raise, and it is retried the next frame",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_an_enable_that_raises_is_tried_again_next_frame"
+     ]
+    },
+    {
+     "name": "test_a_slot_change_while_on_moves_the_sound_to_the_new_source",
+     "outcomes": [
+      "media.22"
+     ],
+     "how": "as-is",
+     "asserts": "the new track is enabled and is the voice; the old ends with its source close",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_slot_change_while_on_enables_the_new_and_disables_the_old"
+     ]
+    },
+    {
+     "name": "test_gain_zero_gives_the_mixer_no_voice",
+     "outcomes": [
+      "media.22"
+     ],
+     "how": "as-is",
+     "asserts": "gain 0 or NaN hands no voice to the mixer",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_gain_zero_reads_nothing"
+     ]
+    },
+    {
+     "name": "test_a_still_and_a_live_feed_have_no_sound_and_open_no_stream",
+     "outcomes": [
+      "media.22",
+      "media.23"
+     ],
+     "how": "as-is",
+     "asserts": "with the toggle on a still and an ndi feed give no voices and open no stream",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_still_and_a_live_feed_add_nothing_and_open_no_stream"
+     ]
+    },
+    {
+     "name": "test_a_heard_channels_voice_carries_its_transport",
+     "outcomes": [
+      "media.22"
+     ],
+     "how": "as-is",
+     "asserts": "a channel with play audio hands the mixer a voice carrying its transport, speed and wrap, a hold included",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_through_the_channels_a_voice_is_its_transport_a_hold_included"
+     ]
+    },
+    {
+     "name": "test_a_real_clip_is_heard_through_the_channel_at_its_gain",
+     "outcomes": [
+      "media.21",
+      "media.22",
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "a synthesized clip enabled by the toggle comes out of the mixer as 440 and 880 Hz at the gain, and off lets the samples go",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_real_clip_through_the_channel_and_the_mixer"
+     ]
+    },
+    {
+     "name": "test_the_audio_and_gain_params_load_and_drive_each_channel",
+     "outcomes": [
+      "media.22"
+     ],
+     "how": "rewrite",
+     "asserts": "per channel the audio and gain params persist and write play_audio and gain, a save lacking them loads with no note at off and unity; no taper or dB string checks",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_loadable.py::test_the_sound_params_per_channel",
+      "tests/test_media_loadable.py::test_a_loadable_without_the_sound_params_loads_them_at_their_defaults"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_mixer_stream.py",
+   "topic": "The one output stream: opened late, off the frame thread, kept, and reopened when it fails",
+   "tests": [
+    {
+     "name": "test_the_stream_opens_when_a_channel_first_asks_for_sound_and_stays_open",
+     "outcomes": [
+      "media.23"
+     ],
+     "how": "merge",
+     "asserts": "no stream until play_audio, then one open that stays through off and on, also when the toggle comes on at rate 0 or gain 0",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_the_stream_opens_on_the_first_toggle_and_not_before",
+      "tests/test_media_mixer.py::test_sound_on_during_a_hold_opens_the_stream"
+     ]
+    },
+    {
+     "name": "test_opening_the_stream_never_holds_the_frame_thread",
+     "outcomes": [
+      "media.23"
+     ],
+     "how": "as-is",
+     "asserts": "with the open gated two polls take under 0.2 s and the state is opening",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_the_open_never_holds_the_frame_thread"
+     ]
+    },
+    {
+     "name": "test_a_failed_open_is_said_and_retried_after_the_wait_from_the_failure",
+     "outcomes": [
+      "media.23"
+     ],
+     "how": "merge",
+     "asserts": "a failed open sets the error state, is not retried every frame, and is retried RETRY_S after it failed, not after it began",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_failed_open_is_said_and_tried_again_later",
+      "tests/test_media_mixer.py::test_the_retry_counts_from_when_the_open_failed"
+     ]
+    },
+    {
+     "name": "test_a_stream_that_stops_or_cannot_say_is_reopened",
+     "outcomes": [
+      "media.23",
+      "media.5"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over active turning false and active raising: the stream is closed, flagged failed with no raise from poll, and reopened after RETRY_S",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_stream_that_stops_under_us_is_opened_again",
+      "tests/test_media_mixer.py::test_a_stream_whose_active_raises_is_a_stopped_one"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_mixer_callback.py",
+   "topic": "The audio callback never blocks, never raises, sums and clips, and feeds the analyzer",
+   "tests": [
+    {
+     "name": "test_the_callback_sums_each_heard_channel_at_its_gain",
+     "outcomes": [
+      "media.24",
+      "media.22"
+     ],
+     "how": "as-is",
+     "asserts": "two heard channels sum at their gains, an off one is never read, reads start at each playhead and advance a block",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_the_callback_sums_each_heard_channel_read_at_its_playhead_times_its_gain"
+     ]
+    },
+    {
+     "name": "test_the_sum_is_clipped_at_the_ceiling",
+     "outcomes": [
+      "media.24"
+     ],
+     "how": "as-is",
+     "asserts": "0.8 and 0.7 voices sum to CEILING, not above",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_the_sum_is_clipped_at_one"
+     ]
+    },
+    {
+     "name": "test_no_voice_is_silence",
+     "outcomes": [
+      "media.24"
+     ],
+     "how": "as-is",
+     "asserts": "with no voice the callback overwrites the garbage buffer with zeros",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_no_voice_is_silence"
+     ]
+    },
+    {
+     "name": "test_a_voice_whose_read_raises_is_silence_counted_once",
+     "outcomes": [
+      "media.24"
+     ],
+     "how": "merge",
+     "asserts": "one voice whose read raises is silenced and counted once in errors while the other voice still sounds",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_read_that_raises_is_contained",
+      "tests/test_media_varispeed.py::test_a_voice_that_cannot_be_read_is_let_go_and_keeps_counting_no_more"
+     ]
+    },
+    {
+     "name": "test_a_read_error_is_counted_but_only_a_failed_stream_warns",
+     "outcomes": [
+      "media.24",
+      "media.23"
+     ],
+     "how": "as-is",
+     "asserts": "read errors show in the status line count without a warning, while a failed stream warns",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_read_error_is_counted_but_never_warns"
+     ]
+    },
+    {
+     "name": "test_a_wrong_shape_or_a_broken_voice_list_is_a_silent_block",
+     "outcomes": [
+      "media.24"
+     ],
+     "how": "as-is",
+     "asserts": "a short read and a malformed voice list give a silent block and no raise",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_wrong_shape_and_a_broken_voice_list_are_silence_not_a_raise"
+     ]
+    },
+    {
+     "name": "test_an_extreme_rate_or_a_tiny_loop_never_reads_past_the_block",
+     "outcomes": [
+      "media.24",
+      "media.26"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over an absurd velocity and a 50 ms loop at rate 4: reads stay in range and the callback counts no error",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_rate_past_what_a_block_may_read_is_clamped",
+      "tests/test_media_varispeed.py::test_a_loop_shorter_than_a_fast_block_goes_round_more_than_once"
+     ]
+    },
+    {
+     "name": "test_the_callback_allocates_nothing_once_warm",
+     "outcomes": [
+      "media.24"
+     ],
+     "how": "merge",
+     "asserts": "with a real Soundtrack tracemalloc peaks stay under two samples a block per callback, also after a block of another size; no private-buffer identity checks",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_the_callback_allocates_nothing_once_warm",
+      "tests/test_media_varispeed.py::test_a_block_of_another_size_is_warmed_once"
+     ]
+    },
+    {
+     "name": "test_the_mix_lands_in_the_analyzers_ring_as_heard",
+     "outcomes": [
+      "media.27"
+     ],
+     "how": "as-is",
+     "asserts": "the ring gets the mono block as output after gains and clip, and zeros on a hold",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_the_mix_still_lands_in_the_analyzers_ring_as_it_is_heard"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_sound_follows_the_transport.py",
+   "topic": "Each voice read by a head slaved to its transport: in order at rate 1, slewed, cut, held",
+   "tests": [
+    {
+     "name": "test_rate_1_reads_every_sample_once_in_order_on_the_transport",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over callbacks in and out of phase with the steps: a ramp track comes out stepping by one sample with the head on the transport",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_rate_1_is_every_sample_once_in_order_and_on_the_transport",
+      "tests/test_media_varispeed.py::test_rate_1_with_the_clocks_out_of_phase_repeats_and_skips_nothing"
+     ]
+    },
+    {
+     "name": "test_any_rate_reads_that_many_samples_a_sample",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "forward and reverse rates read rate samples per output sample",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_any_rate_reads_that_many_samples_a_sample"
+     ]
+    },
+    {
+     "name": "test_a_real_clip_at_rate_2_is_an_octave_up_and_reversed_is_the_same_tone",
+     "outcomes": [
+      "media.25",
+      "media.21"
+     ],
+     "how": "as-is",
+     "asserts": "a real clip through adapter, channel and callback measures double pitch at rate 2 and the same pitch at -1",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_real_clip_at_rate_2_is_an_octave_up_and_backwards_is_the_same_tone"
+     ]
+    },
+    {
+     "name": "test_the_callback_starts_at_the_playhead_and_never_moves_the_transport",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "the first read is at the playhead and pulling blocks never moves the transport",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_the_callback_starts_at_the_transports_position_and_moves_nothing_of_it"
+     ]
+    },
+    {
+     "name": "test_rate_0_fades_over_one_block_then_reads_nothing",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "merge",
+     "asserts": "at rate 0 no voice plays, the level fades over one block to exact zeros with no track reads, and the track stays enabled",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_rate_0_is_silence_after_one_block_fading_and_reads_nothing",
+      "tests/test_media_mixer.py::test_a_hold_is_silence_not_one_block_repeated"
+     ]
+    },
+    {
+     "name": "test_a_jogs_dying_coast_fades_to_silence",
+     "outcomes": [
+      "media.25",
+      "media.8"
+     ],
+     "how": "merge",
+     "asserts": "a jog coasting under HOLD_SPEED fades with the speed and ends a hold with no voice",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_jogs_dying_coast_fades_out_with_the_speed",
+      "tests/test_media_mixer.py::test_a_jogs_dying_coast_is_silence"
+     ]
+    },
+    {
+     "name": "test_a_once_clip_parked_at_its_end_is_silent",
+     "outcomes": [
+      "media.25",
+      "media.9"
+     ],
+     "how": "merge",
+     "asserts": "a once clip clamped at its end gives zeros and no playing voice though its rate is 1",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_once_clip_parked_at_its_end_fades_and_stays_silent",
+      "tests/test_media_mixer.py::test_a_once_clip_parked_at_its_end_is_silence"
+     ]
+    },
+    {
+     "name": "test_reverse_and_pingpongs_way_back_are_heard",
+     "outcomes": [
+      "media.9",
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "reverse and pingpong return leg give voices with speed -1",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_reverse_and_pingpongs_way_back_are_heard"
+     ]
+    },
+    {
+     "name": "test_a_drag_of_pos_reads_at_the_speed_of_the_drag",
+     "outcomes": [
+      "media.25",
+      "media.9"
+     ],
+     "how": "as-is",
+     "asserts": "a pos drag reads at the drag speed and goes silent at rest",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_drag_of_pos_reads_at_the_speed_of_the_drag"
+     ]
+    },
+    {
+     "name": "test_a_small_error_slews_shut_without_a_click",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "a 100 ms error is closed by a pitch bend with no jump",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_small_error_slews_without_a_click_and_closes"
+     ]
+    },
+    {
+     "name": "test_a_slower_audio_clock_is_held_in_sync_by_an_inaudible_bend",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "a 0.1 percent clock difference is slewed with no cut and bounded error",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_slower_audio_clock_is_held_in_sync_by_a_bend_too_small_to_hear"
+     ]
+    },
+    {
+     "name": "test_inside_the_dead_band_the_head_is_left_alone",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "an error inside the dead band leaves the head at speed 1",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_inside_the_dead_band_the_head_is_left_alone"
+     ]
+    },
+    {
+     "name": "test_clock_jitter_is_no_error_at_any_rate",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "jittered frame times at rates up to 15.9 never bend the speed or fade",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_the_clocks_jitter_is_no_error_at_any_rate"
+     ]
+    },
+    {
+     "name": "test_a_slew_against_a_slow_transport_never_stops_the_tape",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "a large error at rate 0.1 never drives the head speed to a stop",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_slew_against_a_slow_transport_never_stops_the_tape"
+     ]
+    },
+    {
+     "name": "test_after_a_slew_rate_1_reads_whole_samples_again",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "once a slew settles rate 1 reads whole samples in order",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_after_a_slew_rate_1_comes_back_to_whole_samples"
+     ]
+    },
+    {
+     "name": "test_the_error_is_measured_the_short_way_round_the_loop",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "a transport wrapped ahead of the head gives no cut and no trim",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_the_error_is_measured_the_short_way_round_the_loop"
+     ]
+    },
+    {
+     "name": "test_a_far_scrub_is_one_block_crossfade_then_on_the_transport",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "a 10 s jump is cut with an exact one-block crossfade and then plays on the transport",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_far_scrub_is_a_crossfade_within_one_block_then_on_the_transport"
+     ]
+    },
+    {
+     "name": "test_a_scrub_at_rate_0_lands_silent",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "a jump at rate 0 is silent and the head moves to the new place",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_scrub_at_rate_0_lands_silent"
+     ]
+    },
+    {
+     "name": "test_play_after_a_hold_starts_on_the_transport_fading_in",
+     "outcomes": [
+      "media.25",
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "resuming from rate 0 starts at the transport position and fades in",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_play_after_a_hold_starts_on_the_transport_and_fades_in"
+     ]
+    },
+    {
+     "name": "test_reverse_through_zero_is_a_turn_not_a_click",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "a rate flipping to -1 turns with no step over 1.5 samples and back",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_reverse_through_zero_speed_is_a_turn_not_a_click"
+     ]
+    },
+    {
+     "name": "test_a_rate_change_glides_inside_one_block",
+     "outcomes": [
+      "media.25",
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "a rate change ramps the read step across one block",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_rate_change_glides_inside_one_block"
+     ]
+    },
+    {
+     "name": "test_a_stuck_frame_thread_is_ridden_through_then_faded",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "with no frame steps the head rides on, then fades to silence, and resumes on the transport",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_stuck_frame_thread_is_ridden_through_then_faded_not_free_run"
+     ]
+    },
+    {
+     "name": "test_two_transports_on_one_track_read_apart_and_a_new_voice_fades_in",
+     "outcomes": [
+      "media.25"
+     ],
+     "how": "as-is",
+     "asserts": "two transports on one track get their own heads 4 s apart, each fading in",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_new_voice_fades_in_and_two_transports_on_one_track_read_apart"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_sound_without_clicks.py",
+   "topic": "Levels glide: fades at voices, windows, loop seams and track ends",
+   "tests": [
+    {
+     "name": "test_a_gain_move_glides_across_a_block",
+     "outcomes": [
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "a gain change ramps inside a block with no step in level",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_gain_move_glides_across_a_block"
+     ]
+    },
+    {
+     "name": "test_a_voice_turned_off_fades_in_one_block_and_is_let_go",
+     "outcomes": [
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "a voice gone from the feed fades over one block then is released",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_voice_turned_off_fades_in_one_block_and_is_let_go"
+     ]
+    },
+    {
+     "name": "test_a_block_outside_the_held_window_fades_out_and_back_in",
+     "outcomes": [
+      "media.21",
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "outside the held window the mix is zeros and fades back in when the window arrives",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_long_tracks_wrap_fades_out_and_back_when_the_window_arrives"
+     ]
+    },
+    {
+     "name": "test_a_voice_with_nothing_to_hear_yet_reads_nothing_and_keeps_up",
+     "outcomes": [
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "a track starting far ahead is never read and the head stays on the transport",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_voice_with_nothing_to_hear_yet_reads_nothing_and_keeps_up"
+     ]
+    },
+    {
+     "name": "test_a_loop_wrap_reads_straight_through_the_seam",
+     "outcomes": [
+      "media.26"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over forward, reverse and a real Soundtrack held whole: the wrap goes last sample to first (or back) once, with no gap and at full level",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_loop_wrap_reads_straight_through_the_seam_in_order",
+      "tests/test_media_varispeed.py::test_reverse_reads_back_through_the_seam",
+      "tests/test_media_varispeed.py::test_a_short_clip_needs_no_prefetch_a_whole_track_wraps_on_what_it_holds"
+     ]
+    },
+    {
+     "name": "test_a_track_a_few_ms_short_of_the_loop_is_bridged_at_full_level",
+     "outcomes": [
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "a track 5 ms short is bridged with no dip and stays on time",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_few_ms_short_of_the_loop_is_bridged_at_full_level"
+     ]
+    },
+    {
+     "name": "test_a_track_far_shorter_than_its_loop_fades_out_and_back",
+     "outcomes": [
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "a track 0.2 s short fades out, stays zero and comes back with no step",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_track_far_shorter_than_its_loop_fades_out_and_back"
+     ]
+    },
+    {
+     "name": "test_a_track_past_the_picture_is_cut_at_the_pictures_end",
+     "outcomes": [
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "a track longer than the picture is cut at the picture end",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_track_past_the_picture_is_cut_at_the_pictures_end"
+     ]
+    },
+    {
+     "name": "test_a_once_clip_running_out_of_track_fades_while_it_has_samples",
+     "outcomes": [
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "a once clip reaching the end of its track fades with no hard step",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_once_clip_running_out_of_track_fades_while_it_has_samples"
+     ]
+    },
+    {
+     "name": "test_a_pingpong_bounce_at_the_track_end_has_no_step",
+     "outcomes": [
+      "media.26"
+     ],
+     "how": "as-is",
+     "asserts": "a pingpong bounce at the track end has no click",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_varispeed.py::test_a_pingpong_bounce_at_the_track_end_has_no_step"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_media_folder.py",
+   "topic": "The shared and local media folders: scan, cloud placeholders, twins, adding and thumbnails",
+   "tests": [
+    {
+     "name": "test_the_scan_lists_shared_and_local_files_with_their_status",
+     "outcomes": [
+      "media.28"
+     ],
+     "how": "merge",
+     "asserts": "shared and local files are listed with group, kind, ready status and a path, a conflict copy named \"a (1)\" included",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_scan_lists_shared_and_local",
+      "tests/test_media_folder.py::test_conflict_copies_are_listed"
+     ]
+    },
+    {
+     "name": "test_junk_never_stops_the_scan_and_is_never_ready",
+     "outcomes": [
+      "media.28"
+     ],
+     "how": "as-is",
+     "asserts": "a text file, an empty video and a directory named .png do not stop the scan and are not listed ready",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_junk_does_not_stop_the_scan"
+     ]
+    },
+    {
+     "name": "test_the_scan_follows_files_dropped_removed_and_replaced",
+     "outcomes": [
+      "media.28",
+      "media.6"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: a dropped file appears and moves changed, a removed one reads missing with no path, a rewritten one shows a new mtime",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_dropped_file_appears_within_a_scan",
+      "tests/test_media_folder.py::test_removed_file_is_missing",
+      "tests/test_media_folder.py::test_replaced_file_gets_a_new_mtime"
+     ]
+    },
+    {
+     "name": "test_a_file_still_downloading_has_no_path_until_a_scan_sees_it_ready",
+     "outcomes": [
+      "media.2",
+      "media.28"
+     ],
+     "how": "as-is",
+     "asserts": "a dataless file has no path until a scan sees it ready, which moves changed",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_a_file_still_downloading_is_not_opened_until_it_is_ready"
+     ]
+    },
+    {
+     "name": "test_a_dataless_file_is_woken_once",
+     "outcomes": [
+      "media.28"
+     ],
+     "how": "as-is",
+     "asserts": "repeated scans of a dataless file start one read, not one per scan",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_dataless_file_wakes_once"
+     ]
+    },
+    {
+     "name": "test_a_slow_first_read_is_fetching",
+     "outcomes": [
+      "media.28"
+     ],
+     "how": "as-is",
+     "asserts": "a first read slower than 0.5 s makes the file fetching, then ready after a fast scan",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_slow_read_is_fetching"
+     ]
+    },
+    {
+     "name": "test_a_blocked_read_never_stalls_the_scan",
+     "outcomes": [
+      "media.28"
+     ],
+     "how": "as-is",
+     "asserts": "a stuck read leaves that file fetching and the scan fast, the other file ready, and no second probe",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_blocked_read_does_not_stall_the_scan"
+     ]
+    },
+    {
+     "name": "test_answers_come_from_the_last_scan_without_touching_disk",
+     "outcomes": [
+      "media.28"
+     ],
+     "how": "as-is",
+     "asserts": "path, status and thumb for an id not yet scanned answer without disk access",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_unseen_id_makes_no_disk_access"
+     ]
+    },
+    {
+     "name": "test_with_no_library_there_is_no_shared_folder",
+     "outcomes": [
+      "media.28",
+      "media.30"
+     ],
+     "how": "as-is",
+     "asserts": "with no library local scans work, there is no shared folder, and copy_to_shared refuses",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_no_library_means_no_shared"
+     ]
+    },
+    {
+     "name": "test_an_id_this_mac_lacks_reads_through_its_shared_twin",
+     "outcomes": [
+      "media.29"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a local id and another Mac file id: it reads ready through the shared file of the same basename",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_local_id_reads_through_its_shared_twin",
+      "tests/test_media_folder.py::test_file_id_reads_through_its_shared_twin"
+     ]
+    },
+    {
+     "name": "test_there_is_no_twin_for_an_ambiguous_name_a_shared_id_or_no_shared_folder",
+     "outcomes": [
+      "media.29"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: two shared files of one name, a missing shared id, and no shared folder each resolve to no path, missing, and prefer_shared returns the id unchanged",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_an_ambiguous_name_has_no_twin",
+      "tests/test_media_folder.py::test_a_shared_id_never_falls_back",
+      "tests/test_media_folder.py::test_no_shared_folder_means_no_twin"
+     ]
+    },
+    {
+     "name": "test_this_macs_own_file_wins_over_the_twin",
+     "outcomes": [
+      "media.29"
+     ],
+     "how": "as-is",
+     "asserts": "a local id with a local file opens that file, not the shared twin",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_own_file_wins_over_the_twin"
+     ]
+    },
+    {
+     "name": "test_a_save_stores_the_shared_twin_and_leaves_other_ids_as_picked",
+     "outcomes": [
+      "media.29"
+     ],
+     "how": "merge",
+     "asserts": "prefer_shared and assign store a file in both folders as shared, keep a local-only, camera or None entry as picked",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_prefer_shared_is_the_id_a_save_stores",
+      "tests/test_media_channels.py::test_assign_stores_the_shared_twin",
+      "tests/test_media_channels.py::test_assign_leaves_an_untwinned_id_alone"
+     ]
+    },
+    {
+     "name": "test_a_patch_naming_a_local_file_opens_from_the_shared_folder_and_the_banner_stays_quiet",
+     "outcomes": [
+      "media.29",
+      "media.7",
+      "media.3"
+     ],
+     "how": "as-is",
+     "asserts": "a patch local id over the real folder opens the shared file and missing() is empty",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_a_patch_naming_local_opens_from_the_shared_folder_and_the_banner_stays_quiet"
+     ]
+    },
+    {
+     "name": "test_an_added_file_is_listed_and_goes_missing_when_removed",
+     "outcomes": [
+      "media.30"
+     ],
+     "how": "as-is",
+     "asserts": "a file added by path is listed ready under added and reads missing once removed",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_added_file_is_listed_and_goes_missing"
+     ]
+    },
+    {
+     "name": "test_copying_to_shared_lands_whole_and_renames_on_a_clash",
+     "outcomes": [
+      "media.30"
+     ],
+     "how": "as-is",
+     "asserts": "copy_to_shared lands the file with no .part left and a (1) suffix on a clash",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_add_file_and_copy_to_shared"
+     ]
+    },
+    {
+     "name": "test_a_thumbnail_is_made_off_thread_and_remade_when_the_file_changes",
+     "outcomes": [
+      "media.30"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a png and a real mp4: a thumbnail is made off thread and a changed mtime gives a new one",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_folder.py::test_thumb_keyed_by_mtime",
+      "tests/test_media_folder.py::test_video_thumb"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_live_feeds.py",
+   "topic": "Live feeds (NDI, Syphon, cameras): shared holders, holding and losing, discovery, each kind",
+   "tests": [
+    {
+     "name": "test_a_live_feed_is_shared_and_let_go_five_seconds_after_the_last_holder",
+     "outcomes": [
+      "media.31"
+     ],
+     "how": "as-is",
+     "asserts": "a source flicked off and on within RELEASE_S keeps one connection, is let go and joined after 5 s, and reopens fresh",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_feed_closed_when_unheld"
+     ]
+    },
+    {
+     "name": "test_feeds_reach_a_channel_through_the_resolver",
+     "outcomes": [
+      "media.6",
+      "media.7",
+      "media.31"
+     ],
+     "how": "as-is",
+     "asserts": "registry feeds open through the resolver and show their frame, missing() lists an absent id, and close releases the holder",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_media_feeds_and_the_resolver"
+     ]
+    },
+    {
+     "name": "test_a_feed_that_stops_holds_one_second_then_is_lost",
+     "outcomes": [
+      "media.32"
+     ],
+     "how": "as-is",
+     "asserts": "on a fake clock the feed holds its last frame to HOLD_S, then reads None and says lost",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_live_holds_then_black"
+     ]
+    },
+    {
+     "name": "test_a_feed_that_resumes_is_ready_with_no_reopen",
+     "outcomes": [
+      "media.32"
+     ],
+     "how": "as-is",
+     "asserts": "after lost the reader frames again, status is ready, with opens == 1",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_sender_returns"
+     ]
+    },
+    {
+     "name": "test_a_reader_that_raises_is_reopened",
+     "outcomes": [
+      "media.32"
+     ],
+     "how": "as-is",
+     "asserts": "a reader whose read raises is closed and opened again, and frames resume ready",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_a_reader_that_raises_is_an_error_and_is_opened_again"
+     ]
+    },
+    {
+     "name": "test_discovery_runs_off_the_frame_thread_every_two_seconds",
+     "outcomes": [
+      "media.33"
+     ],
+     "how": "as-is",
+     "asserts": "poll returns in under 10 ms with a 0.5 s discover running on a pool thread, rescanned only after SCAN_S",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_discovery_off_the_frame_thread"
+     ]
+    },
+    {
+     "name": "test_a_held_feed_that_vanishes_is_kept_and_found_again",
+     "outcomes": [
+      "media.6",
+      "media.33"
+     ],
+     "how": "as-is",
+     "asserts": "a held feed missing from a scan stays the same object and returns when found",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_a_held_feed_that_vanishes_is_kept_and_found_again"
+     ]
+    },
+    {
+     "name": "test_a_channel_follows_its_device_remade_by_a_config_edit",
+     "outcomes": [
+      "media.6"
+     ],
+     "how": "as-is",
+     "asserts": "after a config edit remakes the device the channel switches to the new source at the recheck and the old one goes through the closer",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_a_channel_follows_its_device_remade_by_a_config_edit"
+     ]
+    },
+    {
+     "name": "test_a_missing_library_is_an_error_status_and_lists_nothing",
+     "outcomes": [
+      "media.33"
+     ],
+     "how": "as-is",
+     "asserts": "with cyndilib, syphon and AVFoundation unimportable each kind says not installed and lists nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_missing_library_is_an_error_status"
+     ]
+    },
+    {
+     "name": "test_an_open_live_kind_takes_the_pointer",
+     "outcomes": [
+      "media.33"
+     ],
+     "how": "as-is",
+     "asserts": "handing an open live kind the pointer at app start does not recurse",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_an_open_kind_takes_a_pointer"
+     ]
+    },
+    {
+     "name": "test_the_live_kinds_are_registry_kinds_that_feed_nothing",
+     "outcomes": [
+      "media.33"
+     ],
+     "how": "as-is",
+     "asserts": "ndi, syphon and camera are [[devices]] kinds with their schemes that feed no values",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_the_live_kinds_are_registry_kinds_that_feed_nothing"
+     ]
+    },
+    {
+     "name": "test_ndi_senders_become_stream_ids_and_two_hosts_keep_full_names",
+     "outcomes": [
+      "media.34"
+     ],
+     "how": "as-is",
+     "asserts": "HOST (stream) maps to ndi:stream, and to the full name when two hosts send one stream",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_ndi_ids_are_the_stream_names"
+     ]
+    },
+    {
+     "name": "test_ndi_extra_ips_are_written_to_the_apps_config_before_cyndilib",
+     "outcomes": [
+      "media.34"
+     ],
+     "how": "as-is",
+     "asserts": "extra_ips land in the app NDI config before the Finder is made and status says unverified; none leaves the user config alone",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_extra_ips_go_in_the_apps_ndi_config_before_cyndilib"
+     ]
+    },
+    {
+     "name": "test_a_real_ndi_sender_is_received_as_rgba",
+     "outcomes": [
+      "media.34"
+     ],
+     "how": "as-is",
+     "asserts": "a real cyndilib sender is found as ndi:RIG, received as red RGBA with no swizzle, and close is bounded",
+     "tier": "live",
+     "from": [
+      "tests/test_media_live.py::test_ndi_loopback"
+     ]
+    },
+    {
+     "name": "test_a_real_syphon_server_is_read_without_upload",
+     "outcomes": [
+      "media.35"
+     ],
+     "how": "as-is",
+     "asserts": "a real Syphon server is found, its rectangle texture blitted to 2D right way up with the right colours, never uploaded",
+     "tier": "live",
+     "from": [
+      "tests/test_media_live.py::test_syphon_loopback"
+     ]
+    },
+    {
+     "name": "test_cameras_are_listed_by_name",
+     "outcomes": [
+      "media.36",
+      "media.33"
+     ],
+     "how": "as-is",
+     "asserts": "two fake devices become camera:<name> sources",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_cameras_are_listed_by_name"
+     ]
+    },
+    {
+     "name": "test_a_camera_opens_in_the_first_mode_it_takes_and_tries_it_first_next_time",
+     "outcomes": [
+      "media.36"
+     ],
+     "how": "merge",
+     "asserts": "a 1080p-only camera opens on the second try and that mode is tried first next time; a camera refusing every mode raises listing the tries with the default last",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_a_camera_without_720p_opens_in_a_mode_it_has",
+      "tests/test_media_live.py::test_a_camera_with_no_mode_says_what_was_tried"
+     ]
+    },
+    {
+     "name": "test_a_refused_camera_says_where_to_allow_it",
+     "outcomes": [
+      "media.36"
+     ],
+     "how": "as-is",
+     "asserts": "a denied camera authorization gives the error status with the permission text",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_live.py::test_a_refused_camera_says_where_to_allow_it"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_graph_canvas.py",
+   "topic": "panel:graph, the GRAPH canvas as a GPU frame source",
+   "tests": [
+    {
+     "name": "test_the_resolver_answers_panel_graph_with_one_shared_object",
+     "outcomes": [
+      "media.37",
+      "media.6"
+     ],
+     "how": "as-is",
+     "asserts": "the resolver gives the same panel object each call, a channel opens it, keeps it across rechecks and releases the holder",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_the_resolver_answers_panel_graph_with_the_one_object"
+     ]
+    },
+    {
+     "name": "test_two_threads_opening_and_closing_keep_the_holder_count_right",
+     "outcomes": [
+      "media.31"
+     ],
+     "how": "rewrite",
+     "asserts": "a two-thread open/close race leaves the panel source holder count consistent; no subclass, method identity or lock type checks",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_the_source_is_a_shared_source_as_a_live_feed_is"
+     ]
+    },
+    {
+     "name": "test_holders_are_counted_and_a_fault_is_said_until_the_next_frame",
+     "outcomes": [
+      "media.31",
+      "media.37"
+     ],
+     "how": "as-is",
+     "asserts": "holders are counted, an error status holds until the next frame, and no tap gives None",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_holders_are_counted_and_a_fault_is_said_until_the_next_frame"
+     ]
+    },
+    {
+     "name": "test_each_read_hands_over_the_texture_the_tap_wrote_last_with_a_lease",
+     "outcomes": [
+      "media.37"
+     ],
+     "how": "as-is",
+     "asserts": "each gl_poll asks the tap and returns the last-written texture with a lease, the same frame when nothing new, and a dropped frame frees its lease",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_the_source_hands_over_the_texture_the_tap_wrote_last"
+     ]
+    },
+    {
+     "name": "test_a_frozen_channel_keeps_its_texture_through_the_lease",
+     "outcomes": [
+      "media.37",
+      "media.10"
+     ],
+     "how": "as-is",
+     "asserts": "a channel at rate 0 keeps texture 7 while the tap writes others and releases it on resuming",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_a_channel_at_rate_0_holds_the_texture_through_the_frames_lease"
+     ]
+    },
+    {
+     "name": "test_the_status_runs_fetching_ready_held_off_page_and_back",
+     "outcomes": [
+      "media.37"
+     ],
+     "how": "as-is",
+     "asserts": "fetching, ready, held to HOLD_S off page, then off page and never lost, ready on the first grab back",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_the_status_runs_fetching_ready_the_hold_off_page_and_back"
+     ]
+    },
+    {
+     "name": "test_off_page_from_the_start_and_lost_only_when_the_page_draws_nothing",
+     "outcomes": [
+      "media.37"
+     ],
+     "how": "as-is",
+     "asserts": "a channel opened off page says off page at once and lost only when the page draws and nothing arrives",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_off_page_from_the_start_and_lost_only_when_the_page_draws_nothing"
+     ]
+    },
+    {
+     "name": "test_a_source_picked_again_after_its_last_holder_left_is_fetching",
+     "outcomes": [
+      "media.31",
+      "media.37"
+     ],
+     "how": "as-is",
+     "asserts": "a panel or live source reopened after its last holder left reads fetching for its first second, not lost",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_a_source_picked_again_after_its_last_holder_left_is_fetching"
+     ]
+    },
+    {
+     "name": "test_the_canvas_size_is_recorded_while_the_panel_draws",
+     "outcomes": [
+      "media.37"
+     ],
+     "how": "as-is",
+     "asserts": "the page records canvas_px while GRAPH draws and clears it when the panel is hidden",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_canvas_px_is_recorded_while_the_panel_draws"
+     ]
+    },
+    {
+     "name": "test_the_pane_decorations_are_noted_for_the_replay_to_cut_out",
+     "outcomes": [
+      "media.37"
+     ],
+     "how": "as-is",
+     "asserts": "with a node selected the page notes the vertex range of the pane decorations and nothing else lies inside it",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_the_pane_decorations_are_noted_for_the_replay_to_cut_out"
+     ]
+    },
+    {
+     "name": "test_the_media_page_lists_panel_graph_first_among_live_feeds",
+     "outcomes": [
+      "media.37"
+     ],
+     "how": "as-is",
+     "asserts": "panel:graph is listed first among live feeds, searchable, and says off page with a hint when the panel is hidden",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_panel.py::test_the_media_page_lists_panel_graph_among_the_live_feeds"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_textures_and_fit.py",
+   "topic": "Turning channel frames into textures only when read, and fitting them into the frame",
+   "tests": [
+    {
+     "name": "test_a_channel_nothing_reads_is_never_uploaded",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "a channel nothing reads is never read or uploaded and the backdrop channel is read once a frame",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_unconsumed_channel_not_uploaded"
+     ]
+    },
+    {
+     "name": "test_pixels_upload_only_when_the_frame_moves",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "a frame uploads once, again only when (frame, t) moves, and a new size makes a new texture",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_upload_only_when_frame_moves"
+     ]
+    },
+    {
+     "name": "test_a_gpu_frame_is_wrapped_never_uploaded",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "a GPU frame is wrapped, repeated reads reuse the wrapper, and release leaves the source texture intact",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_a_texture_frame_is_wrapped_never_uploaded"
+     ]
+    },
+    {
+     "name": "test_one_wrapper_per_distinct_texture_bounded",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "30 alternating grabs make 3 wrappers shared across channels and the cache is bounded at WRAPPERS",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_one_wrapper_per_distinct_texture_however_the_frames_alternate"
+     ]
+    },
+    {
+     "name": "test_a_texture_remade_under_a_reused_name_gets_its_own_wrapper",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "a bumped generation under a reused GL name gets a new wrapper with sampler params on the new object",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_a_texture_made_anew_under_a_reused_name_gets_its_own_wrapper"
+     ]
+    },
+    {
+     "name": "test_a_gpu_frame_through_the_fit_pass_is_asked_once_and_right_way_up",
+     "outcomes": [
+      "media.11",
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "a gl_poll source is asked once a frame, never through latest, uploads nothing, and GL row order draws right way up",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_a_texture_frame_through_the_fit_pass"
+     ]
+    },
+    {
+     "name": "test_a_frozen_rectangle_frame_is_never_blitted_again",
+     "outcomes": [
+      "media.10",
+      "media.38"
+     ],
+     "how": "rewrite",
+     "asserts": "a rectangle-frame channel frozen at rate 0 through MediaState is blitted no more while the held frame is read; no hand-built _Slot key",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_a_frozen_rectangle_frame_is_never_copied_again"
+     ]
+    },
+    {
+     "name": "test_a_real_syphon_frame_samples_through_the_fit_pass",
+     "outcomes": [
+      "media.35",
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "Syphon rectangle textures are blitted on the GPU and sampled by the fit pass with correct colours and no GL error",
+     "tier": "live",
+     "from": [
+      "tests/test_media_render.py::test_a_syphon_frame_samples_through_the_fit_pass"
+     ]
+    },
+    {
+     "name": "test_fit_scale_for_each_fit",
+     "outcomes": [
+      "media.39"
+     ],
+     "how": "as-is",
+     "asserts": "fit_scale gives cover cropping, contain letterboxing, stretch 1, and cover for an unknown fit",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_render.py::test_fit_scales"
+     ]
+    },
+    {
+     "name": "test_each_fit_draws_right_way_up",
+     "outcomes": [
+      "media.39"
+     ],
+     "how": "as-is",
+     "asserts": "contain leaves bars, cover crops, stretch fills, and the still is right way up in each",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_fit_modes"
+     ]
+    },
+    {
+     "name": "test_a_still_under_the_scene_shows_through_at_its_alpha",
+     "outcomes": [
+      "media.38",
+      "media.39"
+     ],
+     "how": "as-is",
+     "asserts": "a red still under the scene shows through, at alpha 0.5 half red, and unwired leaves black",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_backdrop_under_scene"
+     ]
+    },
+    {
+     "name": "test_the_backdrop_shows_through_an_effect_after_the_scene",
+     "outcomes": [
+      "media.39"
+     ],
+     "how": "as-is",
+     "asserts": "the red backdrop shows in at least half the picture after a second acid after the scene",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_the_backdrop_shows_through_an_effect_after_the_scene"
+     ]
+    },
+    {
+     "name": "test_a_composite_lays_the_scene_and_its_effect_over_the_media",
+     "outcomes": [
+      "media.39"
+     ],
+     "how": "as-is",
+     "asserts": "a see-through scene over a red still stays red, faces cover it only where drawn, also through a full-mix effect",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_a_composite_lays_the_scene_and_its_effect_over_the_media"
+     ]
+    },
+    {
+     "name": "test_a_half_transparent_scene_over_white_is_premultiplied_over",
+     "outcomes": [
+      "media.39"
+     ],
+     "how": "as-is",
+     "asserts": "translucent faces over a white still equal the premultiplied over, and cut_through changes nothing on an opaque window",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_a_half_transparent_scene_over_white_is_honest_on_an_opaque_window"
+     ]
+    },
+    {
+     "name": "test_a_channel_wired_to_an_output_fills_it",
+     "outcomes": [
+      "media.38",
+      "media.39"
+     ],
+     "how": "as-is",
+     "asserts": "media.c wired to output.1.image fills output 1 while output 2 keeps the shape",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_media_wire_to_output"
+     ]
+    },
+    {
+     "name": "test_the_media_page_previews_cost_two_small_uploads_a_frame",
+     "outcomes": [
+      "media.40"
+     ],
+     "how": "as-is",
+     "asserts": "eight playing clips cost at most PREVIEWS_PER_FRAME previews a frame at PREVIEW_W, round robin, while a read channel keeps its full upload",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_render.py::test_the_media_page_previews_cost_two_small_uploads_a_frame"
+     ]
+    },
+    {
+     "name": "test_the_tables_other_parts_mirror_stay_equal",
+     "outcomes": [
+      "media.44"
+     ],
+     "how": "as-is",
+     "asserts": "graph.MEDIA_CHANNELS and media_tex.FITS equal the channels tables and the texture-target constants match",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_render.py::test_the_graph_knows_the_channels_media_does"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_channels_in_the_graph.py",
+   "topic": "A channel wired into the graph: wire ends, the faces pattern and effect aux inputs",
+   "tests": [
+    {
+     "name": "test_the_channels_are_wire_sources_and_nothing_wires_into_one",
+     "outcomes": [
+      "media.44"
+     ],
+     "how": "as-is",
+     "asserts": "media.a to media.h wire into any picture port, there is no ninth, nothing wires into a channel, and the built graph holds the MediaNode",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_render.py::test_the_channels_are_wire_ends"
+     ]
+    },
+    {
+     "name": "test_a_channel_wired_to_the_faces_pattern_is_drawn_on_the_faces",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "a red still on pattern.media reddens the faces centre; unwired or an empty channel draws the plain faces",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_faces_aux.py::test_faces_show_channel"
+     ]
+    },
+    {
+     "name": "test_a_channel_on_an_aux_is_drawn_at_the_mix",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "media.a on blend.aux at mix 1 draws the still and at mix 0.5 half of it",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_faces_aux.py::test_aux_wired_from_channel"
+     ]
+    },
+    {
+     "name": "test_each_blend_mode_with_an_aux_gives_its_colour",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "over, multiply, screen, difference and luma key with a red aux give the expected colours",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_faces_aux.py::test_blend_modes_with_an_aux"
+     ]
+    },
+    {
+     "name": "test_displace_moves_pixels_by_the_aux",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "a gradient aux displaces a checker, a flat grey aux moves nothing, and the red/green mode moves it",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_faces_aux.py::test_displace_moves_pixels"
+     ]
+    },
+    {
+     "name": "test_an_unwired_aux_leaves_the_picture_unchanged",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "blend in every mode and displace with nothing on aux return the input unchanged",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_faces_aux.py::test_unwired_aux_reads_black"
+     ]
+    },
+    {
+     "name": "test_every_other_effect_draws_the_same_with_an_aux_bound",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "rewrite",
+     "asserts": "every effect without an aux draws identically with an aux texture bound as without; no FS_HEAD string checks",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_faces_aux.py::test_old_effects_still_compile"
+     ]
+    },
+    {
+     "name": "test_an_aux_wire_leaves_the_effect_in_its_run",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "with media.a on blend.aux each blend node reads the channel on aux and the run order is unchanged",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_faces_aux.py::test_an_aux_wire_leaves_the_effect_in_its_run"
+     ]
+    },
+    {
+     "name": "test_a_mask_or_geometry_on_an_aux_is_refused_as_a_note",
+     "outcomes": [
+      "media.38"
+     ],
+     "how": "as-is",
+     "asserts": "a mask or geometry wired to blend.aux is a note leaving the default graph while picture sources are accepted",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_faces_aux.py::test_aux_refusal_is_a_note"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_publishing.py",
+   "topic": "Publishing outputs over Syphon and NDI, and turning NDI on and off from the panel",
+   "tests": [
+    {
+     "name": "test_config_reads_each_outputs_publish_keys",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "syphon, ndi and window per output are read into slots, a bad type is a note with the default, and output 1 always has its window",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_publish.py::test_config_reads_publish_keys"
+     ]
+    },
+    {
+     "name": "test_a_publish_only_output_has_no_window_and_one_with_nothing_to_publish_is_not_drawn",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "window=false makes no window yet the slot is drawn and its switches registered; one with nothing to publish is not drawn and said once",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_publish.py::test_publish_only_output_has_no_window"
+     ]
+    },
+    {
+     "name": "test_a_publish_only_output_draws_offscreen_at_the_render_cap",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "rewrite",
+     "asserts": "the publish-only view is sized at the render cap on an offscreen target with its publishers, and nothing is presented for it; no GLFW call order",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_publish.py::test_draw_render_draws_a_publish_only_output_offscreen_at_the_render_cap"
+     ]
+    },
+    {
+     "name": "test_each_published_output_hands_its_picture_to_its_publishers",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "each kind of output hands its picture byte for byte to its publishers, and a raising publisher is said on itself, not the frame",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_publish.py::test_each_published_output_hands_its_picture_to_its_publishers"
+     ]
+    },
+    {
+     "name": "test_a_windowed_output_publishes_at_the_capped_size",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "a window twice the render cap publishes at the capped size, equal byte for byte to a publish-only view",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_publish.py::test_a_windowed_output_publishes_at_the_capped_size"
+     ]
+    },
+    {
+     "name": "test_ndi_out_never_blocks_the_frame",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "30 publishes to a 100 ms sender take under 50 ms, drops are counted, rows go top first, and close is bounded",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_publish.py::test_ndi_out_never_blocks"
+     ]
+    },
+    {
+     "name": "test_a_failure_is_the_publishers_error_said_once",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "a failure in the NDI read-back or the renderer copy becomes that publisher error status, said once",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_publish.py::test_a_frame_half_failure_is_the_publishers_error_said_once"
+     ]
+    },
+    {
+     "name": "test_fps_falls_to_zero_after_a_second_of_nothing",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "fps is about 60 while sending, 0 after a second of nothing, and counted afresh on the next send",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_publish.py::test_fps_falls_to_zero_when_nothing_was_sent_for_a_second"
+     ]
+    },
+    {
+     "name": "test_a_missing_publish_library_is_an_error_status",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "a missing library is the publisher error status, publishing to it does nothing, and the SYSTEM line reports it",
+     "tier": "slow",
+     "from": [
+      "tests/test_media_publish.py::test_publish_lines_and_a_missing_library_is_an_error_status"
+     ]
+    },
+    {
+     "name": "test_a_real_ndi_out_is_received_right_way_up",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "a real NDI out is received by the NDI kind with matching colours, right way up and a positive fps",
+     "tier": "live",
+     "from": [
+      "tests/test_media_publish.py::test_ndi_out_loopback"
+     ]
+    },
+    {
+     "name": "test_a_real_syphon_out_is_read_back_by_the_syphon_source",
+     "outcomes": [
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "a real Syphon out is read back by the Syphon source with the picture colours and orientation, no readback",
+     "tier": "live",
+     "from": [
+      "tests/test_media_publish.py::test_syphon_out_loopback"
+     ]
+    },
+    {
+     "name": "test_an_ndi_ask_opens_then_closes_a_sender_and_its_tap_on_the_next_frame",
+     "outcomes": [
+      "media.42"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a fake and a real render context: ask_ndi on then the next frame makes a sender and tap that publish with no error, and off removes them",
+     "tier": "slow",
+     "from": [
+      "tests/test_ndi_loop.py::test_an_ask_opens_then_closes_a_sender_and_its_tap",
+      "tests/test_media_publish.py::test_ndi_turned_on_and_off_from_the_panel_on_a_real_context"
+     ]
+    },
+    {
+     "name": "test_turning_ndi_off_keeps_syphon_and_the_tap",
+     "outcomes": [
+      "media.42",
+      "media.41"
+     ],
+     "how": "as-is",
+     "asserts": "turning NDI off closes only the NDI sender and keeps the Syphon publisher and the tap",
+     "tier": "fast",
+     "from": [
+      "tests/test_ndi_loop.py::test_turning_ndi_off_keeps_a_syphon_publisher_and_the_tap"
+     ]
+    },
+    {
+     "name": "test_the_ndi_choice_is_this_macs_and_wins_at_launch",
+     "outcomes": [
+      "media.42"
+     ],
+     "how": "as-is",
+     "asserts": "choices are written to this Mac file and applied over config at the next launch",
+     "tier": "fast",
+     "from": [
+      "tests/test_ndi_loop.py::test_the_choice_is_this_macs_file_and_wins_at_launch"
+     ]
+    },
+    {
+     "name": "test_a_missing_or_bad_choice_file_is_no_choice",
+     "outcomes": [
+      "media.42"
+     ],
+     "how": "as-is",
+     "asserts": "a missing, corrupt or absent folder gives no choices",
+     "tier": "fast",
+     "from": [
+      "tests/test_ndi_loop.py::test_a_missing_or_bad_file_is_no_choice"
+     ]
+    },
+    {
+     "name": "test_a_publish_only_output_takes_no_ask",
+     "outcomes": [
+      "media.42"
+     ],
+     "how": "as-is",
+     "asserts": "an output with no window cannot be asked and a saved choice does not apply",
+     "tier": "fast",
+     "from": [
+      "tests/test_ndi_loop.py::test_a_publish_only_output_is_configs_alone"
+     ]
+    },
+    {
+     "name": "test_the_ndi_name_defaults_to_the_mac_and_keeps_a_configured_one",
+     "outcomes": [
+      "media.42"
+     ],
+     "how": "merge",
+     "asserts": "the default name is the host without .local plus out n, and asking on for a slot with a configured name keeps it",
+     "tier": "fast",
+     "from": [
+      "tests/test_ndi_loop.py::test_default_name_carries_the_mac",
+      "tests/test_ndi_loop.py::test_on_again_keeps_the_configs_name"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/media/test_hot_reload.py",
+   "topic": "A hot reload of the media modules keeps what is running",
+   "tests": [
+    {
+     "name": "test_a_reload_keeps_the_stream_and_reaches_the_new_callback",
+     "outcomes": [
+      "media.45"
+     ],
+     "how": "as-is",
+     "asserts": "a mixer of an older class is re-classed on poll keeping its stream, backfills a new field, and the stream calls the new callback",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_reload_of_the_module_keeps_the_stream_and_reaches_the_new_callback"
+     ]
+    },
+    {
+     "name": "test_state_made_before_a_field_existed_gets_it_on_first_use",
+     "outcomes": [
+      "media.45"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: a state lacking the mixer gets a Mixer on first poll, and one made before sources existed moves its resolver onto sources on first read",
+     "tier": "fast",
+     "from": [
+      "tests/test_media_mixer.py::test_a_media_state_from_before_the_mixer_gets_one",
+      "tests/test_meta_line.py::test_a_media_state_from_before_the_split_finds_its_sources"
+     ]
+    }
+   ]
+  }
+ ],
+ "gaps": [
+  "media.43"
+ ]
+}

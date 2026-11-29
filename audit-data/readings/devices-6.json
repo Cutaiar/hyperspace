@@ -1,0 +1,1005 @@
+{
+ "unit": "devices-6",
+ "area": "devices",
+ "tests": [
+  {
+   "id": "tests/test_idle_lights.py::test_it_starts_only_after_the_device_is_untouched_for_a_while",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "asserts nothing is sent before `after` seconds and every light is sent at it"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_frame_sends_only_the_lights_that_changed_and_no_faster_than_fps",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the frame-rate and change-gating of the animator, a tuning choice the spec does not list"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_touch_ends_it_and_every_light_it_drew_goes_dark",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "after a touch the tick returns a dark message for each lit light, then waits to start again"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_it_never_runs_while_an_app_it_yields_to_runs_and_ends_when_one_starts",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "a Rekordbox process darkens the lights and keeps them quiet for ages, then it resumes when the app is gone"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_app_watch_matches_part_of_a_name_ignoring_case",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "AppWatch matches a substring of a process name ignoring case, and an empty list never matches"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_app_watch_thread_looks_on_its_own_and_stops",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "the watch thread finds the app off the frame thread, so the frame never lists processes"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_end_now_darkens_without_asking_the_desk_to_redraw",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a private end_now/ended flag distinction; the observable dark-on-close is held by the closing-a-desk test"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_light_maps_brightness_to_its_levels",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the brightness-to-level table of Light.value, an encoding detail; range safety is held by the set and pattern test"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_every_set_and_pattern_stays_in_midi_range",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "every light of each set under each pattern is a valid MIDI value, channel and number with no light twice"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_from_entry_reads_the_shorthands_and_the_table",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "entry shorthands default to yielding to rekordbox and `never` lights are removed from the set"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_bad_entry_says_what_is_wrong",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "a malformed idle entry raises ValueError naming idle rather than building an animator"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_parse_never",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "parse_never's output is already exercised through from_entry's never list",
+   "covered_by": "tests/test_idle_lights.py::test_from_entry_reads_the_shorthands_and_the_table"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_generic_desk_sends_nothing_until_idle_then_animates_then_darkens_on_a_touch",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "a real MidiIO sends nothing, animates after the delay, then a pad press darkens every lit light"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_clock_tick_does_not_count_as_a_touch",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "a MIDI clock message leaves the animation running"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_sysex_answer_to_another_app_counts_as_a_touch",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "a sysex message ends the animation"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_apc40_holds_its_feedback_while_idle_and_redraws_it_after",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.22"
+   ],
+   "rewrite": "assert the APC40's own LED messages are absent while idle and re-sent after the touch, not counts of monkeypatched feedback/redraw calls",
+   "why": "the outcome is the desk's lights, but the body counts calls on patched private methods"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_closing_a_desk_mid_animation_leaves_nothing_lit",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22",
+    "devices.5"
+   ],
+   "why": "closing the desk sends a zero for every lit light"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_desk_made_before_idle_lights_reads_none",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a hot-reload shim (pops `idle` from __dict__) with a bare poll, no outcome; same footprint as test_midi's ring-style test"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_probes_crossfader_twitch_is_not_a_touch",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "the recorded FLX4 crossfader twitch bytes are never a touch and the animation keeps running"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_real_move_is_a_touch",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "a three-step fader move, a pad and sysex are touches while a single step is not"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_jog_spin_is_a_touch_by_its_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "a repeated same-value jog CC is a touch once its rate passes the burst count"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_lone_cc_32_to_63_with_no_msb_heard_is_its_own_control",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same footprint and same rule as the APC40 track-knob test and the LSB test",
+   "covered_by": "tests/test_idle_lights.py::test_an_lsb_is_one_only_straight_after_its_msb"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_twitching_crossfader_on_a_desk_lets_the_animation_run",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "the twitch bytes through a real MidiIO leave the animation running and a pad press ends it"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_reloop_is_not_on_the_flx4",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one hardware light and the count 30 of the FLX4 set"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_touch_ends_it_even_with_no_idle_delay",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "touch then dark frame is asserted by the fuller touch test; this only adds after=0",
+   "covered_by": "tests/test_idle_lights.py::test_a_touch_ends_it_and_every_light_it_drew_goes_dark"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_an_apc40_track_knob_ends_it_after_its_device_knob_was_turned",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "a track knob (CC 48) after a device knob (CC 16) is a touch, not taken as the LSB of the other"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_an_lsb_is_one_only_straight_after_its_msb",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.22"
+   ],
+   "why": "a CC 63 right after CC 31 is an LSB (no touch) but a late one is its own control"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_pattern_is_looked_up_by_name_each_frame",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "holds the hot-reload lookup of the pattern by name each frame"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_desk_hands_its_animator_and_watch_to_the_hot_reloader",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks which classes the device lists as hot-reload targets, a dev tool seam"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_every_real_button_press_reaches_the_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "owner's recorded Joy-Con reports for each button decode to that named button down on the pad"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_real_stick_orbits_the_view_with_the_totem_off_and_zl_is_free",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25",
+    "devices.23"
+   ],
+   "why": "real stick tapes orbit yaw and pitch with the totem off, rest moves nothing, ZL leaves depth alone"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_with_the_totem_on_the_real_stick_is_free",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "with the totem on the real stick no longer moves camera yaw or pitch"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_with_the_totem_on_it_takes_three_arrows_and_gives_the_down_arrow_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "the skip set handed to the router holds E, W and N but not S while the totem is on"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_minus_resets_the_totem_and_capture_switches_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.24",
+    "devices.41"
+   ],
+   "why": "each Joy-Con layout's reset and switch buttons zero the totem angles and toggle totem.on"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_layout_alone_gives_a_pad_none_of_the_totems_gates",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.24"
+   ],
+   "rewrite": "assert through a press and a frame that the Edge keeps its camera job and table rows, not private quiet_stick/_no_camera_job/_totem_skip results",
+   "why": "calls private PadDevice methods; the Edge-keeps-its-job outcome is also held by the edge test below"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_learn_ignores_the_layouts_controls_and_takes_a_free_one",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.26"
+   ],
+   "rewrite": "arm a pad learn and press a layout button then a free button, asserting only the free one lands, not the private _totem_skip set",
+   "why": "reads the private skip set rather than running a learn"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_stick_route_is_heard_only_with_the_totem_on_and_the_stick_orbits_with_it_off",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25",
+    "devices.41"
+   ],
+   "why": "a Joy-Con's routed stick lane is NaN and the camera orbits with the totem off, and the reverse with it on"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_edges_stick_route_is_heard_as_ever",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25",
+    "devices.24"
+   ],
+   "why": "the Edge's routed stick is heard at 1.0 and the camera does not orbit"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_stick_lanes_are_the_left_sticks_and_its_dials",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the lane index list of gamepad.left_stick_lanes, an internal table"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_edge_keeps_its_table_its_a_reset_and_its_camera_job",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.24",
+    "devices.41"
+   ],
+   "why": "the Edge's factory rows still fire, its camera job stays and A resets its totem"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_real_thrust_and_swing_fire_shake_and_a_real_rest_does_not",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.27"
+   ],
+   "why": "owner's recorded thrust and swing tapes fire shake at least three times and the rest tape never"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_one_jolt_is_a_shake_as_ever",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "synthetic one-step jolt of the shake detector that the recorded thrust and swing tapes already prove",
+   "covered_by": "tests/test_joycon_v0.py::test_a_real_thrust_and_swing_fire_shake_and_a_real_rest_does_not"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_real_rest_turns_nothing",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a rest tape turning nothing is the late half of the drifted-rest test, which is stricter",
+   "covered_by": "tests/test_joycon_v0.py::test_a_joycon_whose_rest_reads_past_the_dead_band_stops_turning_within_seconds"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_joycon_whose_rest_reads_past_the_dead_band_stops_turning_within_seconds",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "a gyro offset of 5 deg/s on a real rest tape is learned away within seconds so the shape stops spinning"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_steady_slow_turn_past_the_ceiling_is_never_learned",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "a dead-even 10 deg/s turn is never learned as rest and keeps turning"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_an_even_turn_under_the_ceiling_is_the_trade_off_and_its_back_drift_is_bounded",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a tuned trade-off (5 deg/s taken for rest, bounded back drift) of the offset learner's constants"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_real_moving_hand_is_never_learned_as_an_offset",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "recorded carry, swing and thrust tapes leave the learned offset under 1 deg/s"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_only_a_joycons_reader_learns_an_offset",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "reads the private _turn.learn flag; the behaviour is held by the drifted-rest and moving-hand tests"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_joycons_sensors_turn_the_shape_and_move_no_position",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41",
+    "devices.42"
+   ],
+   "why": "a flung Joy-Con turns the shape phase under the totem and leaves camera.pan at 0"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_edges_tilt_still_pans_under_the_totem",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "a flung Edge still moves camera.pan under the totem"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_poi_reads_no_joycon_and_still_reads_an_edge",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "the poi drives and moves camera.pan.y for an Edge pad and does neither for a Joy-Con"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_window_and_the_device_agree_with_the_totem_on_and_reading_another_pad",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.41",
+    "devices.25"
+   ],
+   "rewrite": "keep the device half (stick lane NaN while another pad holds the totem, 1.0 once this pad does) and drop the ui_pad private helper asserts",
+   "why": "half of it asserts ui_pad private helpers, which is panel wording not a device outcome"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_joycon_with_no_camera_job_keeps_its_stick_routes",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25"
+   ],
+   "why": "a pad that does not steer on its deck still hears its stick route and does not orbit"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_stick_click_under_the_totem_shows_no_frame_at_zero_rotation",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "the stick-click camera.reset under the totem keeps this frame's rotation instead of drawing it at zero"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_feel_plot_reads_the_pad_and_not_the_quiet_feed",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests Panel._pad_raw_lanes, a private panel plot helper, not a device outcome"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_pixel_becomes_the_point_it_was_seen_at",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "deproject turns pixels to metre points on the pinhole model, mirrored by default"
+  },
+  {
+   "id": "tests/test_kinect.py::test_no_reading_and_out_of_range_are_dropped_and_the_edges_kept",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "zero and out-of-range depths are dropped and the near and far limits are kept"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_step_samples_pixels_and_moves_none",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "step 2 gives the stride-sampled subset of the step 1 cloud with no point moved"
+  },
+  {
+   "id": "tests/test_kinect.py::test_colours_are_the_points_own",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "a colour image gives each point its own pixel's colour"
+  },
+  {
+   "id": "tests/test_kinect.py::test_the_depth_picture_is_near_white_far_grey_unread_black_and_mirrored",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "the depth picture is bright for near, dim for far, black unread and mirrored"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_bad_entry_is_refused_by_name",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "each malformed Kinect entry raises ValueError naming the bad key"
+  },
+  {
+   "id": "tests/test_kinect.py::test_frames_become_the_devices_cloud_and_a_held_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "frames become a cloud on poll that is not re-uploaded, the depth picture publishes only once held, and close drops them"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_colour_picture_is_published_once_and_a_silent_colour_stream_is_let_go",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.35"
+   ],
+   "rewrite": "assert only through the published colour source that the same picture is not re-published and a silent stream's last picture is dropped, without reading d._fresh or Sensor._lib/_rgb/_heard",
+   "why": "reaches private fields d._fresh, s._lib, s._rgb and s._heard"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_sensor_that_stops_is_said_its_cloud_goes_and_it_comes_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "a sensor fault shows as an error status, drops the cloud, and a second sensor brings it back with counting frame ids"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_silent_sensor_is_reopened",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.35"
+   ],
+   "rewrite": "after a silent sensor, assert a second sensor is actually opened and the device becomes connected, not just that the status text has 'stopped sending'",
+   "why": "only checks the status wording and never that it was reopened"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_stream_that_starts_silent_is_started_again",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives the private Sensor._lib and _heard to pin the exact stop/start-video call sequence of a stream restart"
+  },
+  {
+   "id": "tests/test_kinect.py::test_opening_waits_for_nothing_and_a_busy_sensor_is_said",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "open returns within half a second and a busy sensor becomes an error status"
+  },
+  {
+   "id": "tests/test_kinect.py::test_the_kind_the_graph_and_the_media_ids_know_it",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the kind table entry is proven by the registry test that builds the device from its entry; graph and id parsing are other parts' tests",
+   "covered_by": "tests/test_kinect.py::test_the_registry_publishes_its_cloud_and_its_picture"
+  },
+  {
+   "id": "tests/test_kinect.py::test_the_registry_publishes_its_cloud_and_its_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35",
+    "devices.34"
+   ],
+   "why": "a registry built from a kinect entry publishes cloud:room and its depth media feed and clears them on close"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_requests_are_served_on_the_devices_thread_in_the_order_asked",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "four requests are applied in order on the device's own thread, never the caller's"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_nothing_is_sent_that_was_not_asked",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "opening, streaming and polling the motor send no request"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_request_is_checked_before_it_is_queued",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "bad requests and requests with no sensor are refused before queuing and nothing is applied"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_drag_that_overshoots_lands_on_the_edge",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "kinect.check clamps tilt, infrared and exposure values to their ranges"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_failed_request_is_said_and_the_stream_goes_on",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "a refused led request is said and the stream and the next tilt request go on"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_snapshot_is_whole_and_swapped_in_not_edited",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.35"
+   ],
+   "rewrite": "assert only that the published telemetry is a new frozen object each time and live goes false on close, not each pane field's number",
+   "why": "asserts every telemetry field value, which the spec rules out of scope"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_close_with_requests_waiting_drops_them",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "queued requests behind a held one are never sent when the device closes"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_reconnect_does_not_send_what_was_waiting_to_the_next_sensor",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "requests queued behind a reconnect are not replayed to the new sensor"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_counts_go_on_across_a_reconnect",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks telemetry restart and frame counters, a pane readout the spec calls out of scope"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_sensor_with_no_requests_is_said_not_crashed",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "covers a stub sensor class with no apply, a test-only shape no real Sensor has"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_placement_changes_this_run_and_the_entry_stays",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "place changes the run's options and the cloud, leaves the entry dict untouched, and reopening returns to the entry's values"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_model_is_read_from_the_cameras_bcd_device",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the model-name string formatting of a telemetry field"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_opening_reads_the_motor_and_the_camera_and_moves_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "opening makes no move call, never selects the audio part and starts only depth"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_motor_is_polled_slowly_and_only_read",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "polling the motor is rate-limited and issues no move call"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_motor_that_will_not_open_costs_the_camera_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "a refused motor falls back to the camera alone, which still streams, with tilt and led requests refused"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_camera_that_will_not_open_is_still_the_cameras_fault",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "when even the camera will not open the open raises a Fault"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_an_entry_can_leave_the_motor_alone",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a config option's subdevice mask and the motor_why wording"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_model_whose_motor_stays_closed_is_said",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the word 'closed' in a private motor_why string"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_libfreenect_without_a_call_disables_that_control_only",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "a libfreenect missing one call disables only that control and leaves tilt available"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_tilt_is_clamped_and_sent_only_when_asked",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "tilt is clamped to the limits, sent only for a request, and a refused tilt is not the target"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_led_has_six_colours_and_five_is_not_one",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "each valid LED code is sent as asked and read back"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_infrared_brightness_is_clamped_and_read_back",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the infrared clamp to 50 is already asserted by the check table",
+   "covered_by": "tests/test_kinect_control.py::test_a_drag_that_overshoots_lands_on_the_edge"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_video_is_one_stream_and_a_change_stops_and_starts_them",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "switching video mode stops and restarts streams with the right depth and video modes and a no-op sends nothing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_exposure_waits_for_auto_exposure_to_be_off_and_for_colour",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "exposure is refused until colour is on and auto exposure is off, then the flags and value are sent"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_stream_restart_stops_and_starts_each_and_is_counted",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the restart counter and call counts of a pane readout and a private restart request"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_silent_stream_restart_is_counted_and_a_silent_colour_still_let_go",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls private _wake and checks the restart counter"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_video_frame_is_the_modes_shape",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "an infrared video frame lands as the IR-sized picture and renders to RGBA"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_video_choice_reaches_the_devices_options_and_pictures",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.35"
+   ],
+   "rewrite": "request a video mode through d.request and assert the device's options and media sources follow, not by calling private _video_began with a namespace stub",
+   "why": "calls the private _video_began hook with a fake object"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_radar_profile_is_the_nearest_millimetres_a_column_in_the_band_round_the_axis",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins exact radar profile numbers, out of scope per the spec's telemetry note"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_profile_is_cheap",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a wall-clock timing bound on the radar profile helper, a pane readout"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_radar_is_made_on_the_devices_thread_only_while_watched_and_published",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "its published-snapshot-off-the-frame-thread point is what the snapshot test holds; the rest is the radar readout the spec excludes",
+   "covered_by": "tests/test_kinect_control.py::test_the_snapshot_is_whole_and_swapped_in_not_edited"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_sinks_are_the_infrared_and_the_exposure_and_the_numbers_are_kept",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1"
+   ],
+   "rewrite": "assert the kinect offers an infrared and an exposure sink port and no tilt or led port, and that sink values clamp to range; drop label strings and the 'append-only' index assert",
+   "why": "pins label wording alongside a real outcome"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_sink_row_sends_its_reading_as_a_request_only_when_it_moves",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a sink row's value is requested once, not again while steady, and rate-limited"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_no_row_means_no_request_and_the_pane_keeps_the_hand_on_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "with no sink rows nothing is requested"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_sink_row_with_no_sensor_is_tried_again_when_one_is_there",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a sink value refused while not open is sent once the sensor is there"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_row_on_a_channel_the_kinect_has_not_is_ignored",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a sink row on an unknown channel sends nothing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_refused_sink_request_is_asked_again_when_the_setting_opens_up",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a refused exposure request is retried until taken and then not asked again"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_route_that_stops_driving_a_setting_sends_it_again_when_it_resumes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a deleted row releases the setting to the pane and its return sends the value again"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_motor_is_asked_for_only_of_a_1414_so_the_audio_is_never_claimed",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "for non-1414 or unreadable cameras the motor part is not selected and the audio bit never is"
+  },
+  {
+   "id": "tests/test_kinect_preset.py::test_it_opens_with_no_note",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.35"
+   ],
+   "why": "the shipped kinect demo patch loads with no note or warning and lands its routes and values"
+  },
+  {
+   "id": "tests/test_kinect_preset.py::test_every_look_is_wired_and_every_effect_it_turns_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a structural check of one demo file's graph wiring, which loading in the other test already would show"
+  },
+  {
+   "id": "tests/test_kinect_preset.py::test_the_readme_copies_into_the_library_the_config_names",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests a README's copy command via a script helper, not app behaviour"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_saved_row_on_a_totem_or_a_poi_drops_with_a_note_and_presses_nothing",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a patch row on a meta param dropped with a note is the routing referee's rule (routing.16), held by the meta-rule save test",
+   "covered_by": "tests/test_meta_rule.py::test_a_saved_row_drops_with_a_note_and_a_later_save_removes_it"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_finding_2_a_load_lets_a_glide_on_the_class_arrive",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17"
+   ],
+   "why": "a load leaves a knob's glide on a per-deck meta param running until it arrives at 1.0"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_host_takes_its_flat_fields_and_reads_through_once_pointed",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the Through/Pointer attribute plumbing of a host stub"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_desk_on_deck_2_moves_deck_2_and_keeps_its_rows_there",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.6"
+   ],
+   "why": "a desk pointed at deck 2 writes deck 2's param through deck 2's rows and deck 1 stays unchanged"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_desk_moved_mid_gesture_leaves_nothing_of_the_deck_it_left",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.6",
+    "devices.17",
+    "devices.19"
+   ],
+   "why": "after the desk moves, a held note and a glide on deck 1 are gone and the release fires nothing on deck 2"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_learn_armed_on_the_panels_deck_lands_in_its_table",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.6",
+    "devices.20"
+   ],
+   "why": "a desk learn armed on the panel's deck 2 lands its row in deck 2's table only"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_bank_pad_on_deck_2_loads_on_deck_2_and_its_light_is_deck_2s",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.6",
+    "devices.19"
+   ],
+   "why": "a bank pad press with the desk on deck 2 loads that patch on deck 2 and leaves deck 1 and the panel view alone"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_release_after_a_desk_moved_goes_nowhere_on_the_new_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.6",
+    "devices.14"
+   ],
+   "why": "a note-off after the desk moved does not release the new deck's momentary row"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_momentary_held_when_the_desk_moves_is_let_go_on_the_deck_it_held",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.5",
+    "devices.6",
+    "devices.19"
+   ],
+   "why": "a momentary held on deck 1 is let go there when the desk moves to deck 2"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_meta_fader_keeps_its_catch_across_a_move",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16",
+    "devices.6"
+   ],
+   "why": "the shared MASTER fader stays caught across a deck move while a patch fader's catch is dropped"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_pad_on_deck_2_fires_deck_2s_rows_on_deck_2",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.6",
+    "devices.25"
+   ],
+   "why": "a pad pointed at deck 2 fires deck 2's row through the registry poll and deck 1 is untouched"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_controller_that_opens_later_gets_its_pointer",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.6"
+   ],
+   "why": "a device opened after the registry was pointed receives its pointer and reads deck state through it"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_bridge_reads_through_its_pointer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins Bridge's attribute pointer plumbing on a half-built instance, with no frame behaviour"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_meta_desk_row_still_moves_its_param",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "a global-layer abs desk row sets each meta param's norm to the fader value and leaves it unmodulated"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_factorys_shift_faders_still_ride_the_band_and_the_master",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15",
+    "devices.16",
+    "devices.21"
+   ],
+   "why": "with SHIFT up the factory faders catch their value and then move band.0.post, master.dyn and master.trim"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_turn_row_past_every_door_turns_no_meta_param",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a turn row left in a live table moves a patch param from the hand script but never master.gain"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A Kinect's infrared brightness and exposure can be driven by sink rows: a row's value is requested only when it moves and at a limited rate, a refused request is retried once the setting opens, a row that goes releases the setting to the pane, the motor (tilt, LED) is never a sink, and a row on an unknown channel does nothing.",
+   "severity": 2,
+   "why": "sink routes are how a patch drives the camera; the Kinect's request, clamp and thread outcome does not cover rate-limit, retry and release"
+  },
+  {
+   "outcome": "No performer row, however it got into a live table (hot reload, a hand turn script), moves a meta controller param such as master.gain; it sits dormant while the same script still turns a patch param.",
+   "severity": 2,
+   "why": "a stale row on the master gain moving it from a hand lane would change the show; it is the routing referee rule reaching the frame"
+  }
+ ]
+}

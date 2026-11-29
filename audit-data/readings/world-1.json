@@ -1,0 +1,628 @@
+{
+ "unit": "world-1",
+ "area": "world",
+ "tests": [
+  {
+   "id": "tests/test_grip.py::test_closing_the_clutch_at_any_pose_moves_nothing_on_that_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "world.10"
+   ],
+   "why": "closes the clutch at random poses for three couplings and asserts the drawn pose is unchanged and a capture exists"
+  },
+  {
+   "id": "tests/test_grip.py::test_welded_the_shape_is_the_hands_pose_times_the_captured_one_every_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "world.10",
+    "world.11"
+   ],
+   "why": "drives a moving hand 40 frames at coupling 1 and compares the shape pose to hand home times captured rel"
+  },
+  {
+   "id": "tests/test_grip.py::test_welded_the_velocities_are_the_hands_so_a_let_go_flies_on",
+   "verdict": "keep",
+   "outcomes": [
+    "world.11",
+    "world.10"
+   ],
+   "why": "asserts the welded body carries the hand's 0.6 velocity and flies on at that rate after release"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_turning_hand_swings_the_shape_round_it",
+   "verdict": "keep",
+   "outcomes": [
+    "world.11"
+   ],
+   "why": "asserts body velocity equals omega cross r and spin equals the hand's for a turning hand"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_lost_hand_opens_the_clutch_and_the_body_keeps_its_velocity",
+   "verdict": "keep",
+   "outcomes": [
+    "world.10"
+   ],
+   "why": "drops the palm and asserts the joint lets go and the body keeps its velocity"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_tape_held_by_its_grab_welds_the_shape_to_the_palm",
+   "verdict": "keep",
+   "outcomes": [
+    "world.10",
+    "world.11"
+   ],
+   "why": "end to end through tape, ghost calibration and the grab gate, shape equals palm times captured pose while held"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_coupling_sets_a_frequency_falling_to_a_floor_and_damping_with_it",
+   "verdict": "keep",
+   "outcomes": [
+    "world.11"
+   ],
+   "why": "checks spring_of endpoints at SPRING_HZ, log-linear frequency and rising damping toward 1"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_step_of_the_hand_settles_as_the_springs_frequency_and_damping_say",
+   "verdict": "keep",
+   "outcomes": [
+    "world.11"
+   ],
+   "why": "compares the loose spring's response to a hand step against the closed-form second-order response and settling"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_rotation_spring_acts_on_the_angular_velocity_without_gimbal_trouble",
+   "verdict": "keep",
+   "outcomes": [
+    "world.11"
+   ],
+   "why": "turns the hand through a 90 degree pitch and asserts the loose spring settles on the target pose"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_release_coasts_down_at_the_drags_closed_form_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "world.9",
+    "world.24"
+   ],
+   "why": "sets grip drag and asserts velocity, spin and distance follow the closed-form decay at 30, 60 and 144 fps"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_thrown_shape_is_held_to_the_box_while_its_physics_runs_on",
+   "verdict": "keep",
+   "outcomes": [
+    "world.12"
+   ],
+   "why": "asserts the drawn centre stops at the inset edge while body place runs on, then a grab recaptures what is drawn"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_home_outside_the_box_is_not_pulled_in",
+   "verdict": "keep",
+   "outcomes": [
+    "world.12"
+   ],
+   "why": "asserts a shape homed at x=3 outside the box stays at 3"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_symmetric_body_precesses_at_the_analytic_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "world.14"
+   ],
+   "why": "fits the body-frame precession rate for three symmetric inertias against (I3-I1)/I1*w3"
+  },
+  {
+   "id": "tests/test_grip.py::test_an_even_inertia_gives_no_gyroscopic_term",
+   "verdict": "keep",
+   "outcomes": [
+    "world.14"
+   ],
+   "why": "asserts spin stays unchanged over 120 frames with even inertia"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_angular_momentum_of_a_free_uneven_body_is_kept",
+   "verdict": "keep",
+   "outcomes": [
+    "world.14"
+   ],
+   "why": "asserts world-frame angular momentum is conserved while omega changes for a three-inertia body"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_palms_vector_shapes_the_inertia_and_its_ratio_is_clamped",
+   "verdict": "keep",
+   "outcomes": [
+    "world.14"
+   ],
+   "why": "checks shaped_inertia along and across the palm line, clamps at 4 and 0.25, and zero vector gives identity"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_inertia_shaped_in_the_room_locks_into_the_body_when_its_clutch_opens",
+   "verdict": "keep",
+   "outcomes": [
+    "world.14"
+   ],
+   "why": "shapes inertia in the room frame, then asserts it is held unchanged after the shaping clutch opens"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_skater_keeps_angular_momentum_so_halving_the_inertia_doubles_the_spin",
+   "verdict": "keep",
+   "outcomes": [
+    "world.14"
+   ],
+   "why": "asserts spin doubles and angular momentum is kept when the inertia halves with skater on"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_skater_off_keeps_the_spin_and_only_the_inertia_changes",
+   "verdict": "keep",
+   "outcomes": [
+    "world.14"
+   ],
+   "why": "asserts spin is unchanged when skater is off and the inertia changes"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_large_inertia_change_is_spread_over_several_frames",
+   "verdict": "keep",
+   "outcomes": [
+    "world.14"
+   ],
+   "why": "asserts a 1 to 4 inertia change moves only slightly the first frame and arrives within a second"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_angular_speed_is_held_under_its_ceiling",
+   "verdict": "keep",
+   "outcomes": [
+    "world.13"
+   ],
+   "why": "drives a skater quadrupling and asserts spin norm stays at or under MAX_SPIN"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_nan_puts_the_body_home_and_says_so_once",
+   "verdict": "keep",
+   "outcomes": [
+    "world.16"
+   ],
+   "why": "injects NaN velocity twice and asserts home, still, and one stderr note"
+  },
+  {
+   "id": "tests/test_grip.py::test_off_the_grip_springs_the_shape_home_then_leaves_the_registries",
+   "verdict": "keep",
+   "outcomes": [
+    "world.15",
+    "world.23"
+   ],
+   "why": "turns grip off on a thrown shape and asserts it springs home to exact identity and body and joint leave the registries"
+  },
+  {
+   "id": "tests/test_grip.py::test_off_from_home_and_still_steps_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "world.23"
+   ],
+   "why": "asserts grip off at home registers no body and keeps identity"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_clutches_default_to_the_grabs_and_follow_the_hand",
+   "verdict": "keep",
+   "outcomes": [
+    "world.24"
+   ],
+   "why": "asserts clutch_of and shape_clutch_of defaults, hand swap and stripped explicit overrides"
+  },
+  {
+   "id": "tests/test_grip.py::test_changing_hands_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "world.24",
+    "world.10"
+   ],
+   "why": "changes grip.hand while held and asserts a new left joint with no capture"
+  },
+  {
+   "id": "tests/test_grip.py::test_world_reset_lets_go_and_evens_the_inertia",
+   "verdict": "keep",
+   "outcomes": [
+    "world.17"
+   ],
+   "why": "resets a held shape with uneven inertia and asserts joint released, inertia identity and offset identity"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_gate_reads_closed_at_half_and_open_when_away_or_unknown",
+   "verdict": "keep",
+   "outcomes": [
+    "world.27"
+   ],
+   "why": "checks lane_closed at 0.5, NaN, unknown lane, no router and no feed"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_grip_params_are_a_patchs_own_saved_with_it",
+   "verdict": "keep",
+   "outcomes": [
+    "world.21"
+   ],
+   "why": "asserts the nine grip ids, patch group, persist, modulatable, binding to GripState, registered once and off by default"
+  },
+  {
+   "id": "tests/test_grip.py::test_each_deck_has_its_own_grip_and_a_patch_without_one_loads_it_off",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "this function is not in tests/test_grip.py now (the unit file is stale on it), so there is no body to protect an outcome; test_headless_make_app_has_the_grip and the params test cover the registration"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_host_sets_the_grip_onto_the_world_before_its_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "world.24"
+   ],
+   "why": "runs app._step_world with a router and asserts the shape gets a closed joint and a boxed body"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_turned_offset_turns_a_3d_shapes_depth_cue_and_leaves_a_4d_shapes_w",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "asserts turned_depth rotates a 3D shape's depth by the offset and leaves a 4D shape's w untouched"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_grip_imports_only_the_world",
+   "verdict": "keep",
+   "outcomes": [
+    "world.20"
+   ],
+   "why": "parses grip.py imports and asserts only world and writes are imported relatively"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_new_look_with_the_grip_on_starts_with_the_shape_at_home",
+   "verdict": "keep",
+   "outcomes": [
+    "world.22"
+   ],
+   "why": "writes grip.on and asserts the thrown shape goes home, and that a grab mid-way takes it"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_deck_switch_is_a_new_look_too",
+   "verdict": "keep",
+   "outcomes": [
+    "world.22"
+   ],
+   "why": "applies another deck's GripState and asserts the joint is homing"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_parked_shape_stays_whole_inside_the_box",
+   "verdict": "keep",
+   "outcomes": [
+    "world.12"
+   ],
+   "why": "flings into a corner at zoom 0.5 and asserts the centre is held at the box minus the shape radius"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_grip_lanes_say_held_flying_and_the_shapes_own_speed",
+   "verdict": "keep",
+   "outcomes": [
+    "world.25"
+   ],
+   "why": "asserts lanes None when off, held/flying/speed/spin values through hold, throw and landing"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_grip_lanes_reach_a_router_by_name_and_gate_a_row",
+   "verdict": "keep",
+   "outcomes": [
+    "world.26",
+    "world.27"
+   ],
+   "why": "publishes to a real Router and asserts grip:held closes, gates equal GATES, and an off grip unfeeds"
+  },
+  {
+   "id": "tests/test_grip.py::test_headless_make_app_has_the_grip",
+   "verdict": "keep",
+   "outcomes": [
+    "world.21"
+   ],
+   "why": "asserts the headless app registry has grip.on defaulting to False"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_pad_button_is_no_lane_so_it_never_closes_a_clutch",
+   "verdict": "keep",
+   "outcomes": [
+    "world.27"
+   ],
+   "why": "asserts a pad: clutch address reads open and the tip does not offer pad:"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_hot_reload_reclasses_each_decks_grip",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts one tuple is in deck.targets(); the swap-target list and watched modules are what test_deck checks, and the world.targets reclass is in the world reload test",
+   "covered_by": "tests/test_world.py::test_a_hot_reload_reclasses_the_live_world"
+  },
+  {
+   "id": "tests/test_world.py::test_a_pair_of_equal_quaternions_is_the_3d_turn_and_keeps_w",
+   "verdict": "keep",
+   "outcomes": [
+    "world.3"
+   ],
+   "why": "asserts turn3 matches a textbook rotation, keeps w and is_3d, and a general pair is not 3D"
+  },
+  {
+   "id": "tests/test_world.py::test_the_4x4_turn_is_orthonormal_with_determinant_one",
+   "verdict": "keep",
+   "outcomes": [
+    "world.3"
+   ],
+   "why": "asserts rotation4 of random poses is orthonormal with determinant 1"
+  },
+  {
+   "id": "tests/test_world.py::test_the_matrix_and_ql_v_qr_bar_agree_on_random_points",
+   "verdict": "keep",
+   "outcomes": [
+    "world.3",
+    "world.4"
+   ],
+   "why": "compares rotation4 and apply to the Hamilton product ql v conj(qr)"
+  },
+  {
+   "id": "tests/test_world.py::test_compose_and_inverse_round_trip",
+   "verdict": "keep",
+   "outcomes": [
+    "world.3"
+   ],
+   "why": "asserts compose equals applying in sequence and inverse undoes apply"
+  },
+  {
+   "id": "tests/test_world.py::test_log_and_exp_round_trip",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "Pose.log and Pose.exp are called by nothing in the app (spec not_outcomes)"
+  },
+  {
+   "id": "tests/test_world.py::test_slerp_runs_from_one_pose_to_the_other_the_short_way",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "Pose.slerp is called by nothing in the app (spec not_outcomes)"
+  },
+  {
+   "id": "tests/test_world.py::test_renormalize_makes_both_quaternions_unit_again",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "Pose.renormalized has no caller in hyperspace/"
+  },
+  {
+   "id": "tests/test_world.py::test_the_3d_model_matrix_is_the_pose_on_x_y_z",
+   "verdict": "keep",
+   "outcomes": [
+    "world.1"
+   ],
+   "why": "asserts model3 applied to homogeneous points equals pose.apply on x y z"
+  },
+  {
+   "id": "tests/test_world.py::test_a_rotation_matrix_and_its_quaternion_agree",
+   "verdict": "keep",
+   "outcomes": [
+    "world.4"
+   ],
+   "why": "round-trips random rotations through quat_of up to sign"
+  },
+  {
+   "id": "tests/test_world.py::test_the_world_imports_nothing_from_the_package",
+   "verdict": "keep",
+   "outcomes": [
+    "world.20"
+   ],
+   "why": "parses world.py imports and asserts none are relative or from hyperspace"
+  },
+  {
+   "id": "tests/test_world.py::test_the_step_is_the_pois",
+   "verdict": "keep",
+   "outcomes": [
+    "world.8"
+   ],
+   "why": "asserts world STEP_S and MAX_STEPS equal poi's"
+  },
+  {
+   "id": "tests/test_world.py::test_the_default_world_is_the_shape_and_two_puppeted_hands_with_no_bodies",
+   "verdict": "keep",
+   "outcomes": [
+    "world.2"
+   ],
+   "why": "asserts default objects, kinds, puppet sides, empty body/joint/clip registries and identity offsets"
+  },
+  {
+   "id": "tests/test_world.py::test_a_registry_takes_only_a_registered_object",
+   "verdict": "keep",
+   "outcomes": [
+    "world.6"
+   ],
+   "why": "asserts body/puppet for an unknown id and a duplicate or bad-kind add are refused"
+  },
+  {
+   "id": "tests/test_world.py::test_no_body_means_not_moved_and_removing_an_object_clears_every_registry",
+   "verdict": "keep",
+   "outcomes": [
+    "world.6",
+    "world.8"
+   ],
+   "why": "asserts only bodied objects move, a body-less object stays drawn and still, and remove clears every registry"
+  },
+  {
+   "id": "tests/test_world.py::test_reset_puts_every_offset_back_to_the_identity_and_stills_every_body",
+   "verdict": "keep",
+   "outcomes": [
+    "world.17",
+    "world.1"
+   ],
+   "why": "spins then resets and asserts identity offset, no offset matrix and zero spin"
+  },
+  {
+   "id": "tests/test_world.py::test_world_reset_is_a_shared_meta_trigger",
+   "verdict": "keep",
+   "outcomes": [
+    "world.17"
+   ],
+   "why": "registers twice, asserts one shared_meta world.reset that puts the offset back when fired"
+  },
+  {
+   "id": "tests/test_world.py::test_the_pose_drawn_is_home_then_offset",
+   "verdict": "keep",
+   "outcomes": [
+    "world.3"
+   ],
+   "why": "asserts w.pose equals model_matrix home times the offset's model3"
+  },
+  {
+   "id": "tests/test_world.py::test_a_free_body_under_drag_decays_at_the_closed_form_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "world.9"
+   ],
+   "why": "asserts velocity, spin, position and turn angle follow the closed-form decay at three frame rates"
+  },
+  {
+   "id": "tests/test_world.py::test_the_same_second_at_any_frame_rate_lands_in_the_same_place",
+   "verdict": "keep",
+   "outcomes": [
+    "world.8"
+   ],
+   "why": "asserts one second at 30, 60 and 144 fps ends at the same position"
+  },
+  {
+   "id": "tests/test_world.py::test_a_stall_drops_the_rest",
+   "verdict": "keep",
+   "outcomes": [
+    "world.8"
+   ],
+   "why": "asserts a 5 s step runs MAX_STEPS and leaves less than a step carried"
+  },
+  {
+   "id": "tests/test_world.py::test_a_turning_body_keeps_unit_quaternions",
+   "verdict": "keep",
+   "outcomes": [
+    "world.9",
+    "world.4"
+   ],
+   "why": "spins 600 frames and asserts ql stays unit and equal to qr"
+  },
+  {
+   "id": "tests/test_world.py::test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm",
+   "verdict": "keep",
+   "outcomes": [
+    "world.7"
+   ],
+   "why": "drives a tape for both mirror settings and compares hand object position and axes to the ghost palm, absent when unseen"
+  },
+  {
+   "id": "tests/test_world.py::test_a_lost_hand_stays_registered_where_it_was_and_writes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "world.7"
+   ],
+   "why": "asserts velocity from frame difference, absence on loss with the last home kept, and zero velocity on reappearance"
+  },
+  {
+   "id": "tests/test_world.py::test_a_puppet_reads_its_spin_from_frame_to_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "world.7"
+   ],
+   "why": "asserts a 0.05 rad turn per frame reads as spin 3 rad/s"
+  },
+  {
+   "id": "tests/test_world.py::test_no_tracker_reads_no_palm",
+   "verdict": "keep",
+   "outcomes": [
+    "world.7"
+   ],
+   "why": "asserts palms_in_world gives {} for no ghost and for a ghost with no hands"
+  },
+  {
+   "id": "tests/test_world.py::test_the_frame_sets_the_shapes_home_from_the_params",
+   "verdict": "keep",
+   "outcomes": [
+    "world.5"
+   ],
+   "why": "asserts home scale and position from zoom and pan with y flipped, matching model_matrix"
+  },
+  {
+   "id": "tests/test_world.py::test_no_offset_is_the_old_model_matrix_exactly",
+   "verdict": "keep",
+   "outcomes": [
+    "world.1"
+   ],
+   "why": "asserts model_matrix equals the old zoom/pan matrix exactly and a default world reports no offset matrix"
+  },
+  {
+   "id": "tests/test_world.py::test_a_known_offset_moves_each_vertex_by_exactly_that",
+   "verdict": "keep",
+   "outcomes": [
+    "world.3",
+    "world.1"
+   ],
+   "why": "projects vertices through eye_project with an offset and compares to a CPU turn about the shape's centre"
+  },
+  {
+   "id": "tests/test_world.py::test_the_default_world_draws_every_frame_byte_for_byte_as_none",
+   "verdict": "keep",
+   "outcomes": [
+    "world.1"
+   ],
+   "why": "renders with and without the default world for three views and asserts identical bytes"
+  },
+  {
+   "id": "tests/test_world.py::test_an_offset_moved_in_x_and_y_is_a_pan",
+   "verdict": "keep",
+   "outcomes": [
+    "world.1",
+    "world.3"
+   ],
+   "why": "asserts an x/y offset renders byte-identical to the equivalent pan and differs from none"
+  },
+  {
+   "id": "tests/test_world.py::test_an_offset_turn_and_z_reach_the_frame_and_the_cull",
+   "verdict": "keep",
+   "outcomes": [
+    "world.1"
+   ],
+   "why": "asserts the scene model matrix is home times offset and the frame changes, and a turned field is still drawn"
+  },
+  {
+   "id": "tests/test_world.py::test_fit_and_the_3d_lattices_take_no_offset",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins that the fit field ignores the offset, a register-row limitation of the renderer's field path that no spec outcome requires"
+  },
+  {
+   "id": "tests/test_world.py::test_the_world_check_patches_load_whole_and_stand_still",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "reruns hand checks 659-660 on fixture patches and asserts view/ghost params the loadable and graph parts own, not a world rule"
+  },
+  {
+   "id": "tests/test_world.py::test_a_palm_turning_across_the_quaternion_sign_reads_its_small_spin",
+   "verdict": "keep",
+   "outcomes": [
+    "world.7"
+   ],
+   "why": "asserts a 1 degree turn across a quat_of sign flip reads as 60 deg/s spin"
+  },
+  {
+   "id": "tests/test_world.py::test_the_4d_inversion_survives_log_and_exp",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "exercises Pose.log and Pose.exp which nothing in the app calls"
+  },
+  {
+   "id": "tests/test_world.py::test_a_hot_reload_reclasses_the_live_world",
+   "verdict": "keep",
+   "outcomes": [
+    "world.18",
+    "world.17"
+   ],
+   "why": "in a subprocess reloads world.py and asserts every live world object is re-classed and world.reset runs the new code"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A turned offset turns a 3D shape's depth cue (turned_depth) and leaves a 4D shape's w alone",
+   "severity": 1,
+   "why": "the depth shading of a gripped, turned shape would be wrong against its drawn silhouette; geometry.turned_depth is in the draw path"
+  }
+ ]
+}

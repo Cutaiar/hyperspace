@@ -1,0 +1,724 @@
+{
+ "unit": "learn-1",
+ "area": "learn",
+ "tests": [
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_button_cannot_be_learned_on_it",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.6"
+   ],
+   "why": "arms deck.chase for a desk learn of a note, asserts it is refused in words naming Learn pad and the factory pad:VIEW row is the only one left"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_knob_is_refused_in_words",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same refusal of a desk learn on deck.chase as the button test, only with a CC and with no words asserted",
+   "covered_by": "tests/test_base_chase.py::test_a_desk_button_cannot_be_learned_on_it"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_cannot_show_is_the_rule_by_group",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.23"
+   ],
+   "why": "asserts cannot_show's reason per group (faces, media, lines, effects, dream, rotation) and None for live or unnamed switches"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_ranked_puts_the_loadables_own_params_first_in_tiers",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.24"
+   ],
+   "why": "asserts the exact tier order routed, moved, on, desked then the rest by group with patch groups first"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_ranked_is_pure_and_never_offers_a_dead_param_as_the_loadables",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.24"
+   ],
+   "why": "asserts ranked leaves its inputs alone and drops a routed param whose dream is off from the used tiers"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_the_offer_reads_routes_and_macros_as_routed",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_desk_coverage.py; it read a corpus patch's routes and the corpus was cut in #533",
+   "covered_by": "tests/test_desk_coverage.py::test_ranked_puts_the_loadables_own_params_first_in_tiers"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_nothing_can_latch_save",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.7"
+   ],
+   "why": "refuses a desk and a pad learn onto desk.save with SAVE_REFUSAL and leaves the table rows unchanged, then checks the table doors refuse a latching row"
+  },
+  {
+   "id": "tests/test_hand_names.py::test_a_learn_knows_a_numbered_row_is_the_same_axis",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.12"
+   ],
+   "why": "a numbered hand:7 row and a learn by name hand:right.y are one axis: gate refreshed with no question, and the axis moves on a learn elsewhere"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_pad_learn_on_a_load_still_lands_and_loads_off_air",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_layer_boundary.py (removed with the corpus cut in #533)"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_desk_learn_on_the_class_is_refused_and_says_where_the_road_is",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_layer_boundary.py (removed with the corpus cut in #533); the outcome is held by the named test",
+   "covered_by": "tests/test_meta_rule.py::test_a_desk_learn_on_a_meta_param_ends_and_a_pad_button_still_lands"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_neither_the_menu_nor_hover_to_map_offers_the_class",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_layer_boundary.py (removed with the corpus cut in #533)"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_bare_arm_still_waits_for_a_pad_button",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_layer_boundary.py (removed with the corpus cut in #533); the outcome is held by the named test",
+   "covered_by": "tests/test_meta_rule.py::test_a_desk_learn_on_a_meta_param_ends_and_a_pad_button_still_lands"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_the_tuned_meta_params_refuse_without_the_road_words",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_layer_boundary.py (removed with the corpus cut in #533); the outcome is held by the named test",
+   "covered_by": "tests/test_base_chase.py::test_a_desk_button_cannot_be_learned_on_it"
+  },
+  {
+   "id": "tests/test_learn.py::test_learn_source_writes_a_position_route_without_any_midi",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9",
+    "learn.13",
+    "learn.3"
+   ],
+   "why": "a hand learn lands a position row at depth 1 with no file and no MIDI, an owned target is held pending, and a re-arm drops the question"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_learned_axis_drives_one_param",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.12"
+   ],
+   "why": "learning an axis onto a new param removes its other push/position rows (enabled or not, any scheme untouched) and a re-learn on the same param only refreshes the gate"
+  },
+  {
+   "id": "tests/test_learn.py::test_the_prompts_answer_replaces_or_keeps",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.13"
+   ],
+   "why": "resolve_pending(False) keeps the old owner and resolve_pending(True) lands the new row and removes the old"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_learn_on_a_band_sel_alias_is_refused_as_the_bands_are",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.6"
+   ],
+   "why": "a hand learn on band.sel.thr resolves to band.2.thr and is refused in the meta controller's words with no row on either"
+  },
+  {
+   "id": "tests/test_learn.py::test_every_learned_row_is_the_smooth_spring_but_an_envelopes",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "row_for gives DEFAULT_ROUTE_FEEL on every new route except an envelope's, which has no feel, and an old file row without a feel stays auto"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_centred_axis_learns_as_a_push_about_the_base_at_the_learn_depth",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "a centred axis lands a push at the learn depth with no rest and the played frames show the base at rest and plus or minus depth/2 at the ends"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_one_sided_axis_on_a_one_sided_param_is_still_the_fader",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "a one-sided axis on a one-sided param lands a position row at 1 whatever depth is named, and the hand acts as the fader end to end"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_one_sided_axis_on_a_zero_centred_range_pushes_up_from_the_base",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "a one-sided axis on rate, yaw and pan lands a push at PUSH_DEPTH adding nothing at 0 and depth at 1"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_discrete_target_keeps_the_position_row",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "toggle, enum and trigger targets get a position row at 1 for centred and one-sided axes"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "a lane lands a push at LANE_DEPTH and an LFO at PUSH_DEPTH on any continuous target, discrete ones keep position, and the played lane adds LANE_DEPTH/CEIL to the base"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_whole_number_param_keeps_the_position_row",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "a push on fx.dream.steps never leaves step 2 while the learned row reaches 1, 2 and 3"
+  },
+  {
+   "id": "tests/test_learn.py::test_centred_target_reads_the_declared_range",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "centred_target is true only for a declared continuous non-log range with lo == -hi, which decides push versus position"
+  },
+  {
+   "id": "tests/test_learn.py::test_no_target_is_refused_or_flagged",
+   "verdict": "rewrite",
+   "outcomes": [
+    "learn.9"
+   ],
+   "rewrite": "rename to say what it asserts: every modulatable continuous non-meta param takes a learn from each axis kind with nothing refused and lands by row_for",
+   "why": "the body sweeps every such param and asserts nothing is refused and the row is push or position; the name says the opposite"
+  },
+  {
+   "id": "tests/test_learn.py::test_the_same_axis_again_only_refreshes_the_gate_whatever_the_op",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.12"
+   ],
+   "why": "re-learning the same axis onto the same param keeps a tuned push depth, rest and scale, or a position row's op, changing only the gate"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_learn_onto_a_performed_param_is_still_held_whatever_the_op",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.13"
+   ],
+   "why": "a learn onto a param owned by an LFO is held with nothing moved, Keep leaves the table, Replace removes the owner and the axis's other row"
+  },
+  {
+   "id": "tests/test_learn.py::test_existing_rows_are_never_rewritten",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.12"
+   ],
+   "why": "rows already in the table keep their json through learns on other params and round-trip unchanged"
+  },
+  {
+   "id": "tests/test_learn.py::test_the_two_default_depths_agree",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.26"
+   ],
+   "why": "asserts PUSH_DEPTH equals HandSettings().learn_depth equals 0.25"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_knob_learn_writes_a_desk_row_into_the_loaded_loadable",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_learn.py; it booted a corpus patch, and the knob learn into the table with no file is held by the named test",
+   "covered_by": "tests/test_learn.py::test_learn_control_needs_no_adapter"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_knob_learn_replaces_an_any_channel_row_on_the_same_knob",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_learn.py; it rode a corpus patch's rows"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_hand_learn_writes_a_route_into_the_loaded_loadable",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_learn.py; the hand route landing in the table with no file is held by the named test",
+   "covered_by": "tests/test_learn.py::test_learn_source_writes_a_position_route_without_any_midi"
+  },
+  {
+   "id": "tests/test_learn.py::test_learn_refuses_the_global_layer_and_invariant_controls",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_learn.py; the refusal on an invariant control or the global layer is held by the pick test",
+   "covered_by": "tests/test_learn.py::test_a_pick_on_an_invariant_control_or_the_global_layer_maps_nothing"
+  },
+  {
+   "id": "tests/test_learn.py::test_accepts_by_want",
+   "verdict": "rewrite",
+   "outcomes": [
+    "learn.1",
+    "learn.2",
+    "learn.3"
+   ],
+   "rewrite": "drop the hot-reload tail (del lrn.want) which pins a shim the spec excludes; keep the want-by-want accepts, wants() list, bad want raising, re-arm and take",
+   "why": "the body checks accepts per want, wants(), a ValueError for an unknown want, armed_n and take, but ends on a hot-reload getattr fallback"
+  },
+  {
+   "id": "tests/test_learn.py::test_learn_control_needs_no_adapter",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.4",
+    "learn.25",
+    "learn.21"
+   ],
+   "why": "a bare Learn with a profile lands a patch-layer ring row, bumps redraw_serial, writes no file, is one undo step and names the knob let go, with op by profile and kind"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_learn_is_one_undo_step",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.4",
+    "learn.12",
+    "learn.13"
+   ],
+   "why": "hand learn, Replace and a MIDI knob learn are each one undo step restoring routes or desk rows, and a held question pushes nothing"
+  },
+  {
+   "id": "tests/test_learn.py::test_unbind_removes_the_loadables_desk_rows_and_every_route",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_learn.py; unbinding desk rows, routes and subscribers while keeping meta rows is held by the named tests",
+   "covered_by": "tests/test_learn.py::test_unbind_is_one_undo_step_and_none_when_nothing_goes"
+  },
+  {
+   "id": "tests/test_learn.py::test_unbind_by_kind",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.20",
+    "learn.13"
+   ],
+   "why": "unbind with desk=False or routes=False removes only that kind, takes the band alias routes, never removes a meta row (refused) and drops a held question whose owner went"
+  },
+  {
+   "id": "tests/test_learn.py::test_unbind_is_one_undo_step_and_none_when_nothing_goes",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.20"
+   ],
+   "why": "one Ctrl+Z restores every unbound row and macro subscriber, and a refusal or a free param pushes no step"
+  },
+  {
+   "id": "tests/test_learn.py::test_pick_then_param_maps_through_the_learn",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_learn.py; the successful pick-then-map and the refusals are held by the named test",
+   "covered_by": "tests/test_learn.py::test_a_pick_on_an_invariant_control_or_the_global_layer_maps_nothing"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_pick_on_an_invariant_control_or_the_global_layer_maps_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.8",
+    "learn.5"
+   ],
+   "why": "a picked invariant or global-layer control is refused in the knob learn's words with the table untouched and the control still picked, then the same pick lands once SHIFT is off"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_hand_learn_onto_a_setting_is_refused_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.14",
+    "learn.6"
+   ],
+   "why": "a hand learn onto ghost.guide, tethers and style makes no row and ends with the cannot-follow-a-hand words, while ghost.alpha still lands"
+  },
+  {
+   "id": "tests/test_learn.py::test_no_absolute_knob_can_be_learned_onto_the_bank",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.6"
+   ],
+   "why": "a desk learn and a hand learn on preset.select are refused, the table is byte-for-byte as it was"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_desk_learn_on_a_meta_param_ends_and_a_pad_button_still_lands",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.6",
+    "learn.15"
+   ],
+   "why": "a desk learn on master.trim is refused and ends, while a bare arm stays armed and a pad button lands a meta row"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_picked_control_is_refused_on_a_meta_param_and_stays_picked",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.8",
+    "learn.6"
+   ],
+   "why": "map_picked on master.trim is refused in the rule's words with the control still picked and nothing armed"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_stick_drift_never_ends_a_learn_a_button_can_land",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.14"
+   ],
+   "why": "routable is false for a meta or non-modulatable param, a stick past drift does not end a pad learn on master.gain and a button then lands it"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_learn_keeps_the_rules_words_and_not_the_flags",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "refusal of a hand or stick learn on a meta param is already asserted by the named test, the rest is a negative on wording and the ghost.guide case is in the setting test",
+   "covered_by": "tests/test_meta_rule.py::test_a_hand_or_a_stick_learn_on_a_meta_param_is_refused_in_words"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_learn_pair_spring_is_not_offered_and_still_refuses_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.6",
+    "learn.16"
+   ],
+   "why": "a pair-spring learn armed on master.gain lands no route and refuses in the rule's words, and the menu does not offer desk targets"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_learn_for_one_controller_takes_only_its_own_sources",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.1",
+    "learn.2"
+   ],
+   "why": "a learn armed for one role accepts only that controller's qualified sources, an unlisted role raises and the role want is not in wants()"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_hand_axis_learns_onto_the_eye_and_breathes_the_framing",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "hand learns onto eye.fov and eye.distance land rows and a played offset rides the fov base then lets go"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_share_button_is_named_and_free",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.15"
+   ],
+   "why": "a pad learn on the Share button lands one toggle row on pad:SHARE and the button has no factory row"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_button_learns_a_meta_row_by_the_params_kind",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.15"
+   ],
+   "why": "pad and hat learns land toggle, fire, or step rows with the right sign by param kind and hat direction, written to bindings.json"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_button_learn_replaces_the_buttons_row_and_keeps_the_params_others",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.15"
+   ],
+   "why": "learning on pad:S replaces its old row, names it let go and keeps the param's other button"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_stick_never_ends_a_learn_on_a_setting_it_cannot_drive",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.14"
+   ],
+   "why": "a stick nudge on a non-modulatable toggle does not end the pad learn, then a button lands it"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_take_over_lands_it_and_the_poles_rows_go",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.17"
+   ],
+   "why": "for each road, take over lands the pair, removes the pole rows and drops them from bindings.json"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_keep_both_acts_on_both_a_press_moves_each",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.17"
+   ],
+   "why": "after keep both one press of the d-pad moves both the new target and the old param"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_take_over_moves_only_the_pair",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.17"
+   ],
+   "why": "after take over a press moves only the pair's param, not the old one"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_row_the_pair_does_not_conflict_with_does_not_ask",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.17"
+   ],
+   "why": "rows on other poles, another pad or switched off do not trigger a question and the pair lands"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_the_same_pair_on_the_same_param_again_does_not_ask",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.17",
+    "learn.16"
+   ],
+   "why": "learning the same pair on the same param again asks nothing and leaves one pair row"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_another_pairs_row_on_a_pole_asks_and_takes_over_splits_it",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.17",
+    "learn.15"
+   ],
+   "why": "another pair sharing a pole asks, and take over splits it so the other pole keeps its step with the opposite sign"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_learn_that_moves_its_lane_does_not_count_its_own_route",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.17"
+   ],
+   "why": "the pair's own route on another param is moved by the learn and is not a conflict"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_row_refused_at_the_answer_leaves_the_poles_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "when the landing raises at the answer, settle_pair says nothing landed and the pole rows stay"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_arming_forgets_the_question",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.3"
+   ],
+   "why": "arming again clears a held pair question"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_row_on_the_same_pair_elsewhere_stands",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.16",
+    "learn.17"
+   ],
+   "why": "a step row of the same pair on another param does not ask and both rows stand"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_split_keeps_the_rows_gate",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.17",
+    "learn.15"
+   ],
+   "why": "the surviving pole after a split keeps the row's value sign, gate and scale and the gate is saved to the file"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_rows_take_over_writes_the_file_once",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "a take over of a step row calls the meta table write exactly once"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_rows_words_say_which_stack",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "the answer's words for keep both and take over name the meta undo stack"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_row_with_no_question_says_which_stack_too",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "a pair step row that lands without a question says which stack to undo on"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_keep_both_on_a_route_is_one_step_on_the_decks_stack",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_pair_consent.py; one step on the right stack is held by the named test",
+   "covered_by": "tests/test_pair_consent.py::test_a_patches_route_taken_by_a_step_row_comes_back_on_the_decks_stack"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_cancel_is_no_step",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "cancelling a pair question leaves both undo stacks at their depth"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_meta_row_taken_over_comes_back_on_the_meta_stack_and_in_its_file",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "no longer in tests/test_pair_consent.py; the meta-stack step on take over is held by the named test",
+   "covered_by": "tests/test_pair_consent.py::test_a_step_row_on_a_meta_pole_is_one_step_on_the_meta_stack"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_row_on_a_meta_pole_is_one_step_on_the_meta_stack",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "take over of a meta pole adds one meta-stack step and undo brings back the hat rows and removes the pair"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_patches_route_taken_by_a_step_row_comes_back_on_the_decks_stack",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "take over that removes a patch route pushes a step on each stack and undoing the deck brings the route back"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_meta_answer_leaves_the_other_decks_patch_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.17"
+   ],
+   "why": "another deck's route on a pole is not read or touched by this deck's pair learn"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_under_the_latch_a_taken_meta_row_comes_back_over_a_meta_section",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "under the undo latch the meta push is last so Ctrl+Z over a meta section brings the pole rows back and the shut deck stack leaves the pair"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_one_answer_on_the_step_road_is_one_press_of_z",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "settle_pair and _land_step push the same action so one Ctrl+Z takes the whole answer"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_refused_landing_leaves_every_stack_and_latch_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.18"
+   ],
+   "why": "a row the table refuses at the answer pushes nothing and moves no focus or latch on any stack"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_stick_does_not_complete_a_pair_learn",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.1"
+   ],
+   "why": "a pair-armed learn accepts hat and second-pad pad sources but not an axis or a CC"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_is_two_controls_of_one_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.16"
+   ],
+   "why": "first press waits, a press on another pad is refused and keeps waiting, the second on the same pad makes the pair ask"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_toggle_has_no_two_directions",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.16"
+   ],
+   "why": "a pair learn on a toggle is refused and ends with no pair row"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_button_learn_replaces_a_pair_row_on_its_pole",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts only that the pair row goes, which the named test checks along with the other pole's surviving row",
+   "covered_by": "tests/test_paired_axes.py::test_a_button_learn_on_one_pole_leaves_the_other_moving"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_rearming_forgets_the_first_pole",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.3",
+    "learn.16"
+   ],
+   "why": "re-arming drops the first pole so the next two presses make a different pair"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_plain_learn_pad_is_one_press_one_row",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.16"
+   ],
+   "why": "a plain pad learn completes on one press and makes no pair"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_row_for_treats_a_pair_as_centred",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.9"
+   ],
+   "why": "row_for on a pair source gives a push with the default feel"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_button_learn_on_one_pole_leaves_the_other_moving",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.15"
+   ],
+   "why": "a button learn on one pole of a pair row splits it so the other pole keeps a step with the opposite sign, on either pad"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_learn_sharing_a_pole_leaves_the_other_moving",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same take-over split of a pair sharing a pole as the named test, with the pair order swapped",
+   "covered_by": "tests/test_pair_consent.py::test_another_pairs_row_on_a_pole_asks_and_takes_over_splits_it"
+  },
+  {
+   "id": "tests/test_person_words.py::test_every_door_says_a_blocked_control_in_one_set_of_words",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the exact blocked_words sentences and a private _table_name helper; the outcome (refused, said which control and why) is asserted through learn_control and pick in other tests"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_click_to_map_offers_a_migrated_tracers_trail_knobs",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the file; it offered knobs of a retired look-back migrated from a corpus tracer patch"
+  },
+  {
+   "id": "tests/test_sinks.py::test_learn_sink_on_a_param_lands_a_meta_row_with_no_question",
+   "verdict": "keep",
+   "outcomes": [
+    "learn.19"
+   ],
+   "why": "learn_sink writes a send row to bindings.json at once, takes the port from the earlier param, refuses a trigger and a bad port, and leaves a hand performer alone"
+  }
+ ],
+ "spec_missing": []
+}

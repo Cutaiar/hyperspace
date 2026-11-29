@@ -1,0 +1,216 @@
+{
+ "unit": "render-2",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_dream_migration.py::test_it_folds_in_one_group_named_dream",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_the_trail_group_is_named_trail",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_tint_from_the_scene_keeps_its_chosen_colour_said",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_an_unfed_dream_wires_what_it_can",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_second_dream_drew_nothing_left_out_said",
+   "overturn": false,
+   "why": "a second dream instance never drew in the old app; dropping it with a note is an edge of old files, and the default-dream test holds the main look"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_whole_number_knobs_land_whole",
+   "overturn": false,
+   "why": "int-vs-float of migrated knobs: consumers (dream.py) cast with int(), so a float 2.0 changes nothing the show sees; values are held by the ids test"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_party_wake_opens_whole",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_an_old_frame_as_the_whole_ladder_ends_it_has_its_dream_as_parts",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_an_old_dream_file_loads_whole_through_the_library",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_every_saved_look_migrates_to_no_old_dream",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_enter_prefers_a_label_to_a_tip",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_the_loop_plays_its_frames_by_time",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_reload_of_the_renderer_lets_the_previews_go",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_every_file_fits_in_the_memory_the_plan_states",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_files_family_is_its_at_family_else_its_order_band",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_the_groups_come_from_the_files_in_family_order",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_every_shipped_file_has_a_family_and_the_test_card_is_a_generator",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_file_reads_aux_when_its_code_calls_it_and_not_in_a_comment",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_on_this_build_only_blend_and_displace_read_their_aux",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_two_slots_of_one_effect_draw_what_two_copies_drew",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field.py::test_pan_on_a_fitted_grid_moves_a_whole_cell",
+   "overturn": false,
+   "why": "pan snapping on a fitted grid: the kept test_fit_puts_every_copy_whole_on_the_screen sweeps zoom and pan (130,-45; -1e5,1e5) and asserts every copy is wholly in or out, so a pan that cut copies at the edge (render.17) is caught there"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_each_example_has_its_markdown_and_names_itself",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_an_example_opens_with_no_note",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_the_markdown_names_only_what_exists",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_an_example_draws_a_moved_picture",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_no_node_of_an_example_reaches_nothing",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_the_knob_example_draws_the_field_on_the_knob",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_the_edges_are_minus_one_and_one",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_a_centre_is_read_only_through_point_at",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_the_soft_key_and_the_cell_rule_are_written_once",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_the_moved_files_call_the_pieces",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_the_field_type_is_one_word_in_both_modules",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_goes_into_a_field_port_and_into_a_picture_port",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_the_canvas_draws_a_field_maker_and_a_field_cable",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_nodes_thumbnail_is_its_grey",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_generator_wired_into_a_reader_reaches",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_op_fed_by_nothing_says_what_it_needs",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_fractal.py::test_the_split_of_a_tetrahedron_adds_an_octahedron",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_fractal.py::test_every_fractal_is_in_the_catalog_under_fractals",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_fractal.py::test_a_cube_is_cut_as_its_name_says",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_fractal.py::test_a_fractals_cells_are_solids_with_the_faces_on",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  },
+  {
+   "id": "tests/test_fractal.py::test_a_solid_has_its_faces",
+   "overturn": false,
+   "why": "no concrete break named: dead/duplicate/detail/insolvent cut stands; covered_by or kept siblings hold the outcome"
+  }
+ ]
+}

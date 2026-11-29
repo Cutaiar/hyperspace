@@ -1,0 +1,473 @@
+{
+ "unit": "routing-3",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_players.py::test_a_patch_names_a_player_and_bare_is_player_1",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_list_publishes_what_it_did_under_the_default_players",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_player_s_pad_publishes_under_the_player_whatever_its_role",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_swapping_two_pads_collides_at_no_step",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_role_spelled_as_a_player_s_name_never_answers_for_another_player",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_at_p2_is_player_2_even_with_a_primary_spelled_p2",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_pair_step_on_at_p2_fires_from_player_2_s_pad_only",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_readers_ask_who_publishes_a_player_s_name",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_primary_called_p2_keeps_its_alias_while_nobody_else_is_p2",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_list_change_that_changes_a_player_moves_the_pointer",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_reseat_leaves_a_controller_mapped_elsewhere_alone",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_only_a_controller_is_held",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_nobody_moved_writes_nothing_and_a_move_writes_only_what_differs",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_file_that_cannot_be_read_is_set_aside_and_everyone_is_on_air",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_write_that_fails_is_said_and_the_move_stands",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_player_off_air_at_launch_starts_there",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_patch_carries_no_player",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_means_a_deck_until_the_crossfader_says_otherwise",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_moving_a_player_moves_everything_it_holds_and_nothing_else",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_registering_goes_to_that_player_s_deck_and_tells_the_list",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_an_off_air_player_stays_with_the_off_air_deck_when_on_air_moves",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_new_module_is_watched_and_a_leaf",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_each_player_moves_only_the_deck_it_is_on",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_with_every_player_on_air_drives_deck_1_and_only_deck_1",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_coming_back_to_a_deck_starts_afresh",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_gate_and_a_modifier_on_a_player_elsewhere_read_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_hands_go_with_whoever_holds_them",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_bridge_goes_with_whoever_holds_it",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_analyzer_and_a_deck_s_own_lanes_are_nobody_s",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_view_hides_a_read_and_not_a_write",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_view_pops_and_defaults_as_it_writes",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_hide_set_is_kept_until_a_pointer_moves_or_the_list_changes",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_sources_with_no_registry_or_a_bare_one_hide_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_row_on_a_player_with_no_controller_is_dormant_and_drawn",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_row_on_a_player_on_the_other_deck_is_drawn_dormant_too",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_change_mid_press_lets_go_on_the_deck_left",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_an_osc_press_ends_on_the_deck_it_was_made_on",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_an_osc_device_closed_after_a_move_takes_its_lanes_with_it",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_chase_follows_the_player_s_deck",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_chase_held_when_the_player_moves_ends_on_the_deck_it_held",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_turn_acts_on_the_deck_its_player_is_on_and_does_not_jump_on_the_other",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_turn_left_behind_closes_its_undo_step_on_its_own_deck",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_mapping_a_controller_on_the_other_deck_moves_it_there",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_same_axis_learned_again_on_the_other_deck_moves_it_too",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_learn_that_makes_no_row_moves_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_turn_on_deck_2_does_not_jump_deck_1s_phase",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_tilt_goes_back_to_the_deck_it_was_added_to",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_switching_off_on_the_other_deck_gives_the_pan_back_where_it_was",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_reset_of_the_other_deck_leaves_the_angles_alone",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_pad_device_carries_the_totem_to_the_player_s_deck",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_pad_with_the_camera_job_is_the_first_on_its_deck",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_only_pad_given_to_player_2_steers_and_it_is_said",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_steering_second_pad_reads_its_own_lanes",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_poi_leaves_a_deck_at_home_and_writes_only_the_next",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_poi_whose_sensors_dropped_still_leaves_its_deck_at_home",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_switching_the_poi_off_on_the_other_deck_sends_home_where_it_swung",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_poi_owns_the_pan_only_on_its_own_deck",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_every_player_on_air_is_to_the_bit_what_no_players_was",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_registry_watches_the_list_not_config_toml",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_list_that_will_not_read_closes_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_drive_going_away_closes_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_bad_entry_from_the_other_mac_is_said_and_the_old_list_stands",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_adopting_opens_only_the_new_one_and_a_change_from_the_other_mac_keeps_it",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_rename_moves_the_holder_the_seat_and_the_pointer",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_move_is_one_step_and_the_file_follows",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_moving_nobody_makes_no_step",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_two_moves_are_two_steps_each_taken_back_in_turn",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_after_an_undo_a_player_s_rows_act_only_on_the_deck_it_is_back_on",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_an_undo_mid_press_lets_go_on_the_deck_left",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_goes_back_as_a_duty_after_the_crossfader_moved",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_given_controller_goes_back_and_the_list_reads_it_again_from_the_tick",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_unplugged_since_is_not_brought_back",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_given_while_it_was_gone_goes_back_as_it_came",
+   "overturn": true,
+   "why": "the final undo in the gone-then-there test (hands UNPLUGGED at give time, undone while still unplugged, lands on player 1) and the second undo in the there-then-gone test already prove a give made while the controller was gone goes back as it came",
+   "reason": "duplicate",
+   "covered_by": "tests/test_players.py::test_the_question_belongs_to_each_step_given_gone_then_given_there"
+  },
+  {
+   "id": "tests/test_players.py::test_the_question_belongs_to_each_step_given_there_then_given_gone",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_question_belongs_to_each_step_given_gone_then_given_there",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_off_the_list_passes_and_nothing_waits_behind_it",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_goes_back_with_what_the_player_holds_unplugged",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_just_reopened_is_no_unplugged_one",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_reopened_and_never_found_is_unplugged",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_lost_before_the_reopen_gets_no_grace",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_found_again_a_reopened_controller_owes_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_the_registry_says_where_a_controller_is",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_setting_is_not_taken_back_from_the_player_screen",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_move_is_not_taken_back_from_another_section_and_opens_no_device",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_one_stack_one_order_each_place_taking_its_own_in_turn",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_moved_controller_mapped_off_air_never_lands_on_the_room_s_deck",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_moved_controller_goes_back_to_its_side_after_the_fader_crossed",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_given_controller_goes_back_to_its_side_and_reseat_leaves_it",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_redo_puts_a_controller_back_on_the_side_the_undo_found_it",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_write_that_fails_is_said_by_the_undo",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_deck_s_cmd_z_does_not_reach_a_move",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_players.py::test_a_rename_after_its_new_name_opened_leaves_that_device_its_pointer",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_retaper.py::test_the_meta_table_is_read_as_it_was_marked_on_write_and_rewritten_once",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  }
+ ]
+}

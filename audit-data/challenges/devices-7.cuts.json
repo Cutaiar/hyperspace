@@ -1,0 +1,141 @@
+{
+ "unit": "devices-7",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_midi.py::test_transport_corner_is_the_clock",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_loadable_row_lights_the_active_loadable",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_ring_style_is_set_once",
+   "overturn": false,
+   "why": "ring-style CC value and send count are a protocol detail; test_desk asserts a ring style is sent and rings re-draw; no outcome-visible break"
+  },
+  {
+   "id": "tests/test_midi.py::test_unbind_removes_only_loadable_layer_rows_and_writes_no_file",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_hand_learn_reaches_the_shared_learn_object",
+   "overturn": false,
+   "why": "test_learn's test makes the same asserts and more, with no MIDI"
+  },
+  {
+   "id": "tests/test_midi.py::test_map_round_trips_json",
+   "overturn": false,
+   "why": "test_routing covers the table file round trip and that caught is not serialised (line 167)"
+  },
+  {
+   "id": "tests/test_midi.py::test_unbound_message_is_ignored_and_reported",
+   "overturn": false,
+   "why": "cut stands: detail; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_an_unbind_is_one_undo_step",
+   "overturn": false,
+   "why": "learn test covers the undo step; the desk redraw after undo is covered by test_desk's undoing-a-desk-row test"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_hold_fires_once_at_the_hold_time_while_held",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_bar_lights_while_held_and_the_new_slots_pad_blinks",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_glide_starts_on_the_frame_of_the_message",
+   "overturn": false,
+   "why": "cut stands: detail; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_bank_pad_is_green_loaded_amber_filled_and_dark_empty",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_save_as_blinks_the_new_pad_on_row_four",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_holding_an_empty_bank_pad_saves_into_that_slot",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_fine_param_is_the_meta_and_send_b_is_free_on_both_layers",
+   "overturn": false,
+   "why": "asserts param metadata and FINE constant; FINE behaviours are covered by the fine tests that stay"
+  },
+  {
+   "id": "tests/test_midi14.py::test_the_apc40_still_learns_a_cc_at_once",
+   "overturn": false,
+   "why": "only asserts learning is None; test_learn_binds_next_message proves the row lands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_the_gate_survives_this_modules_reload",
+   "overturn": false,
+   "why": "cut stands: detail; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_refused_ask_loads_nothing_and_names_nothing_again",
+   "overturn": false,
+   "why": "cut stands: detail; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pair_is_one_freedom_after_the_axes",
+   "overturn": false,
+   "why": "each_model test proves axes-then-pairs order for every model"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_totem_holds_no_axis_row_and_is_not_refused",
+   "overturn": false,
+   "why": "cut stands: history; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_window_reads_nothing_of_a_desk",
+   "overturn": false,
+   "why": "cut stands: detail; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_frame_that_reads_no_model_moves_no_map",
+   "overturn": false,
+   "why": "cut stands: duplicate; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pad_of_a_class_from_before_a_reload_still_fills_and_an_off_entry_never",
+   "overturn": false,
+   "why": "cut stands: detail; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_held_empty_pad_on_air_still_saves_there_and_blinks",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_loadable_carrying_load_rows_reaches_no_other_deck",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_loadable_carrying_save_rows_loses_them_with_a_note_and_writes_nothing",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_held_empty_pad_on_the_invariant_row_writes_its_file",
+   "overturn": false,
+   "why": "cut stands: dead; confirmed absent from the suite or no spec outcome rides on it"
+  }
+ ]
+}

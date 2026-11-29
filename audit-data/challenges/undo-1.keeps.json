@@ -1,0 +1,531 @@
+{
+ "unit": "undo-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_base_chase.py::test_a_knob_then_its_undo_on_a_commit_counts_nothing_twice",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.13 matches what the body drives; no kept sibling proves the same break. Checked: test_a_knob_then_its_undo_on_a_commit_counts_nothing_twice"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_second_hold_undone_keeps_the_first_holds_ledger",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.13 matches what the body drives; no kept sibling proves the same break. Checked: test_a_second_hold_undone_keeps_the_first_holds_ledger"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_row_made_after_the_last_one_went_rides_in_full",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for new.1 matches what the body drives; no kept sibling proves the same break. Checked: test_a_row_made_after_the_last_one_went_rides_in_full"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_the_real_router_commits_and_nothing_jumps",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for new.1 matches what the body drives; no kept sibling proves the same break. Checked: test_the_real_router_commits_and_nothing_jumps"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_lane_gone_nan_does_not_commit_again_through_the_router",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for new.1 matches what the body drives; no kept sibling proves the same break. Checked: test_a_lane_gone_nan_does_not_commit_again_through_the_router"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_one_hold_is_one_undo_step_however_still_it_goes",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.14 matches what the body drives; no kept sibling proves the same break. Checked: test_one_hold_is_one_undo_step_however_still_it_goes"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_undo_and_redo_with_a_live_push_show_what_stood_each_side",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.13 matches what the body drives; no kept sibling proves the same break. Checked: test_undo_and_redo_with_a_live_push_show_what_stood_each_side"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_an_undo_under_the_verb_ends_it",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.14 matches what the body drives; no kept sibling proves the same break. Checked: test_an_undo_under_the_verb_ends_it"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_an_action_under_the_verb_ends_it_and_is_its_own_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.14, undo.7 matches what the body drives; no kept sibling proves the same break. Checked: test_an_action_under_the_verb_ends_it_and_is_its_own_step"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_hold_that_moved_nothing_costs_no_step_and_no_dirty_dot",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.14 matches what the body drives; no kept sibling proves the same break. Checked: test_a_hold_that_moved_nothing_costs_no_step_and_no_dirty_dot"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_commit_lights_the_dirty_dot_and_a_save_holds_it",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for new.1 matches what the body drives; no kept sibling proves the same break. Checked: test_a_commit_lights_the_dirty_dot_and_a_save_holds_it"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_the_turn_commits_with_no_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.11 matches what the body drives; no kept sibling proves the same break. Checked: test_the_turn_commits_with_no_step"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_chase_on_deck_2_keeps_its_step_there_and_writes_nothing_on_deck_1",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.14, undo.17 matches what the body drives; no kept sibling proves the same break. Checked: test_a_chase_on_deck_2_keeps_its_step_there_and_writes_nothing_on_deck_1"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_deck_2s_control_uses_deck_2s_undo",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.14, undo.17 matches what the body drives; no kept sibling proves the same break. Checked: test_deck_2s_control_uses_deck_2s_undo"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_pointing_the_panel_at_deck_2_sends_every_panel_handle_there",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.17 matches what the body drives; no kept sibling proves the same break. Checked: test_pointing_the_panel_at_deck_2_sends_every_panel_handle_there"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_bus_cut_off_air_is_on_that_deck_and_its_undo_puts_it_back",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.6, undo.17 matches what the body drives; no kept sibling proves the same break. Checked: test_a_bus_cut_off_air_is_on_that_deck_and_its_undo_puts_it_back"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_edits_off_air_come_back_one_step_at_a_time_and_on_air_never_moves",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.17, undo.18 matches what the body drives; no kept sibling proves the same break. Checked: test_edits_off_air_come_back_one_step_at_a_time_and_on_air_never_moves"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_undo_of_a_step_toggle",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.13, undo.11, undo.1 matches what the body drives; no kept sibling proves the same break. Checked: test_undo_of_a_step_toggle"
+  },
+  {
+   "id": "tests/test_undo.py::test_undo_imports_nothing_from_the_package",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.29 matches what the body drives; no kept sibling proves the same break. Checked: test_undo_imports_nothing_from_the_package"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_slider_drag_is_one_step_and_undo_sets_only_that_param",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.1, undo.4 matches what the body drives; no kept sibling proves the same break. Checked: test_a_slider_drag_is_one_step_and_undo_sets_only_that_param"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_pause_longer_than_the_settle_time_makes_a_second_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.2, undo.1 matches what the body drives; no kept sibling proves the same break. Checked: test_a_pause_longer_than_the_settle_time_makes_a_second_step"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_knob_turn_on_the_desk_is_one_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.1 matches what the body drives; no kept sibling proves the same break. Checked: test_a_knob_turn_on_the_desk_is_one_step"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_performer_moving_makes_no_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.3 matches what the body drives; no kept sibling proves the same break. Checked: test_a_performer_moving_makes_no_step"
+  },
+  {
+   "id": "tests/test_undo.py::test_integrated_state_and_the_clock_are_not_watched",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.11 matches what the body drives; no kept sibling proves the same break. Checked: test_integrated_state_and_the_clock_are_not_watched"
+  },
+  {
+   "id": "tests/test_undo.py::test_meta_params_are_covered",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.17, undo.11 matches what the body drives; no kept sibling proves the same break. Checked: test_meta_params_are_covered"
+  },
+  {
+   "id": "tests/test_undo.py::test_undo_of_a_slider_does_not_rerun_a_load",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.4, undo.5 matches what the body drives; no kept sibling proves the same break. Checked: test_undo_of_a_slider_does_not_rerun_a_load"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_loadable_load_is_one_step_by_every_road",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.6 matches what the body drives; no kept sibling proves the same break. Checked: test_a_loadable_load_is_one_step_by_every_road"
+  },
+  {
+   "id": "tests/test_undo.py::test_undo_of_a_load_puts_back_the_values_the_routes_the_desk_the_macros_and_the_name",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.6, undo.4 matches what the body drives; no kept sibling proves the same break. Checked: test_undo_of_a_load_puts_back_the_values_the_routes_the_desk_the_macros_and_the_name"
+  },
+  {
+   "id": "tests/test_undo.py::test_save_after_undoing_a_load_writes_the_earlier_loadable",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.6 matches what the body drives; no kept sibling proves the same break. Checked: test_save_after_undoing_a_load_writes_the_earlier_loadable"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_show_load_and_its_startup_loadable_are_one_step_each",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.6, undo.7 matches what the body drives; no kept sibling proves the same break. Checked: test_a_show_load_and_its_startup_loadable_are_one_step_each"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_push_and_its_changes_are_one_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.7, undo.9 matches what the body drives; no kept sibling proves the same break. Checked: test_a_push_and_its_changes_are_one_step"
+  },
+  {
+   "id": "tests/test_undo.py::test_an_action_that_changes_nothing_leaves_no_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.8 matches what the body drives; no kept sibling proves the same break. Checked: test_an_action_that_changes_nothing_leaves_no_step"
+  },
+  {
+   "id": "tests/test_undo.py::test_redo_and_a_new_edit_clears_it",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.8 matches what the body drives; no kept sibling proves the same break. Checked: test_redo_and_a_new_edit_clears_it"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_count_taken_to_zero_is_undone",
+   "overturn": false,
+   "why": "Upheld (rewrite): the reader's claim for undo.1, undo.26 matches what the body drives; no kept sibling proves the same break. Checked: test_a_count_taken_to_zero_is_undone"
+  },
+  {
+   "id": "tests/test_undo.py::test_undo_writes_no_file_and_the_dirty_dot_is_honest",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.4, undo.6 matches what the body drives; no kept sibling proves the same break. Checked: test_undo_writes_no_file_and_the_dirty_dot_is_honest"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_performers_round_off_lights_no_dot",
+   "overturn": false,
+   "why": "Upheld (rewrite): the reader's claim for undo.3, undo.25 matches what the body drives; no kept sibling proves the same break. Checked: test_a_performers_round_off_lights_no_dot"
+  },
+  {
+   "id": "tests/test_undo.py::test_alike_is_exact_but_for_float_round_off",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.25 matches what the body drives; no kept sibling proves the same break. Checked: test_alike_is_exact_but_for_float_round_off"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_scene_pick_undoes_with_its_strips",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.15 matches what the body drives; no kept sibling proves the same break. Checked: test_a_scene_pick_undoes_with_its_strips"
+  },
+  {
+   "id": "tests/test_undo.py::test_the_macros_do_not_re_land_after_an_undo",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.4, undo.15 matches what the body drives; no kept sibling proves the same break. Checked: test_the_macros_do_not_re_land_after_an_undo"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_band_preset_load_with_a_layout_undoes_whole",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.6, undo.12 matches what the body drives; no kept sibling proves the same break. Checked: test_a_band_preset_load_with_a_layout_undoes_whole"
+  },
+  {
+   "id": "tests/test_undo.py::test_strips_are_put_back_only_onto_the_layout_they_were_made_on",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.12 matches what the body drives; no kept sibling proves the same break. Checked: test_strips_are_put_back_only_onto_the_layout_they_were_made_on"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_band_add_remove_or_move_makes_no_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.12 matches what the body drives; no kept sibling proves the same break. Checked: test_a_band_add_remove_or_move_makes_no_step"
+  },
+  {
+   "id": "tests/test_undo.py::test_the_stack_is_bounded",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.10 matches what the body drives; no kept sibling proves the same break. Checked: test_the_stack_is_bounded"
+  },
+  {
+   "id": "tests/test_undo.py::test_undoing_a_scene_pick_names_the_band_preset_it_was_on",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.15, undo.6 matches what the body drives; no kept sibling proves the same break. Checked: test_undoing_a_scene_pick_names_the_band_preset_it_was_on"
+  },
+  {
+   "id": "tests/test_undo.py::test_an_action_that_changes_nothing_keeps_the_redo",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.8 matches what the body drives; no kept sibling proves the same break. Checked: test_an_action_that_changes_nothing_keeps_the_redo"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_row_that_undo_brings_back_picks_up_afresh",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.5 matches what the body drives; no kept sibling proves the same break. Checked: test_a_row_that_undo_brings_back_picks_up_afresh"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_load_right_after_another_action_is_its_own_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.7 matches what the body drives; no kept sibling proves the same break. Checked: test_a_load_right_after_another_action_is_its_own_step"
+  },
+  {
+   "id": "tests/test_undo.py::test_an_idle_app_makes_no_step",
+   "overturn": false,
+   "why": "Upheld (rewrite): the reader's claim for undo.3 matches what the body drives; no kept sibling proves the same break. Checked: test_an_idle_app_makes_no_step"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_smoothed_knob_turn_is_one_step",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.2, undo.1 matches what the body drives; no kept sibling proves the same break. Checked: test_a_smoothed_knob_turn_is_one_step"
+  },
+  {
+   "id": "tests/test_undo.py::test_undo_during_a_glide_holds",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.2, undo.8 matches what the body drives; no kept sibling proves the same break. Checked: test_undo_during_a_glide_holds"
+  },
+  {
+   "id": "tests/test_undo.py::test_the_slew_can_never_outlast_the_settle_time",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.2 matches what the body drives; no kept sibling proves the same break. Checked: test_the_slew_can_never_outlast_the_settle_time"
+  },
+  {
+   "id": "tests/test_undo.py::test_the_output_switches_are_left_alone_by_undo_loadables_and_shows",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.11 matches what the body drives; no kept sibling proves the same break. Checked: test_the_output_switches_are_left_alone_by_undo_loadables_and_shows"
+  },
+  {
+   "id": "tests/test_undo.py::test_a_fractal_setting_is_undone_and_a_load_puts_it_back",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.6, undo.11 matches what the body drives; no kept sibling proves the same break. Checked: test_a_fractal_setting_is_undone_and_a_load_puts_it_back"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_controller_with_the_cursor_in_a_field_leaves_focus_and_the_meta_stack",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_controller_with_the_cursor_in_a_field_leaves_focus_and_the_meta_stack"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_controller_with_the_cursor_in_a_field_leaves_a_deck_latched",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_controller_with_the_cursor_in_a_field_leaves_a_deck_latched"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_modifier_held_in_a_field_is_no_hand",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_modifier_held_in_a_field_is_no_hand"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_key_landing_on_a_controllers_frame_is_no_hand",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_key_landing_on_a_controllers_frame_is_no_hand"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_value_typed_into_a_slider_is_the_persons_own_change",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_value_typed_into_a_slider_is_the_persons_own_change"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_slider_field_writes_at_enter_and_the_keys_before_it_move_nothing",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_slider_field_writes_at_enter_and_the_keys_before_it_move_nothing"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_tab_out_of_a_slider_field",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_tab_out_of_a_slider_field"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_fader_typed_reports_too",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_fader_typed_reports_too"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_raw_slider_typed_reports_before_its_caller_writes",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_raw_slider_typed_reports_before_its_caller_writes"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_typed_commit_joining_a_controllers_open_step_still_counts",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_typed_commit_joining_a_controllers_open_step_still_counts"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_held_step_is_still_not_opened_by_a_hand",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.14, undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_held_step_is_still_not_opened_by_a_hand"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_macro_label_typed_counts",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_macro_label_typed_counts"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_name_field_reports_before_its_commit_runs",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.6 matches what the body drives; no kept sibling proves the same break. Checked: test_a_name_field_reports_before_its_commit_runs"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_save_as_by_enter_moves_nothing_it_never_did",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_save_as_by_enter_moves_nothing_it_never_did"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_the_real_group_rename_takes_the_focus",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.6 matches what the body drives; no kept sibling proves the same break. Checked: test_the_real_group_rename_takes_the_focus"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_coming_to_a_deck_latches_it_and_a_push_opens_it_all_the_way_down",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_coming_to_a_deck_latches_it_and_a_push_opens_it_all_the_way_down"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_redo_is_refused_on_a_latched_stack_and_a_new_push_clears_it_as_ever",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.8 matches what the body drives; no kept sibling proves the same break. Checked: test_a_redo_is_refused_on_a_latched_stack_and_a_new_push_clears_it_as_ever"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_redo_straight_after_an_undo_with_no_focus_change_is_as_it_was",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.8 matches what the body drives; no kept sibling proves the same break. Checked: test_a_redo_straight_after_an_undo_with_no_focus_change_is_as_it_was"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_change_out_of_focus_opens_nothing",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_change_out_of_focus_opens_nothing"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_step_still_open_when_focus_comes_opens_nothing",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_step_still_open_when_focus_comes_opens_nothing"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_mis_pressed_pad_then_cmd_z_takes_nothing_from_the_room",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_a_mis_pressed_pad_then_cmd_z_takes_nothing_from_the_room"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_copy_on_air_then_cmd_z_takes_nothing_from_the_room",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_copy_on_air_then_cmd_z_takes_nothing_from_the_room"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_pad_then_the_panel_on_that_deck_is_still_latched",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_a_pad_then_the_panel_on_that_deck_is_still_latched"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_pad_with_the_panel_on_that_deck_is_a_push_where_you_are",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.21, undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_pad_with_the_panel_on_that_deck_is_a_push_where_you_are"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_meta_is_one_rule_with_the_decks",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.22 matches what the body drives; no kept sibling proves the same break. Checked: test_meta_is_one_rule_with_the_decks"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_the_mouse_passing_over_is_no_focus_event",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_the_mouse_passing_over_is_no_focus_event"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_change_from_a_popup_is_the_persons_wherever_the_mouse_is",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_change_from_a_popup_is_the_persons_wherever_the_mouse_is"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_riding_a_meta_fader_then_crossing_a_section_opens_nothing",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_riding_a_meta_fader_then_crossing_a_section_opens_nothing"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_controllers_change_opens_the_stack_in_focus_and_moves_no_focus",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_controllers_change_opens_the_stack_in_focus_and_moves_no_focus"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_within_the_tolerance_is_no_change_and_opens_nothing",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.3, undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_within_the_tolerance_is_no_change_and_opens_nothing"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_held_step_opens_nothing_and_a_refusal_does_not_end_it",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.14, undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_held_step_opens_nothing_and_a_refusal_does_not_end_it"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_refusal_does_not_cut_a_gesture_in_two",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.1 matches what the body drives; no kept sibling proves the same break. Checked: test_a_refusal_does_not_cut_a_gesture_in_two"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_load_of_the_look_already_there_opens_nothing_for_a_press_inside_the_settle",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.8 matches what the body drives; no kept sibling proves the same break. Checked: test_a_load_of_the_look_already_there_opens_nothing_for_a_press_inside_the_settle"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_knob_turned_and_brought_back_inside_the_settle_opens_nothing",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.8 matches what the body drives; no kept sibling proves the same break. Checked: test_a_knob_turned_and_brought_back_inside_the_settle_opens_nothing"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_step_that_will_land_still_goes_back_at_the_press",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.21 matches what the body drives; no kept sibling proves the same break. Checked: test_a_step_that_will_land_still_goes_back_at_the_press"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_failed_load_shuts_nothing",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_a_failed_load_shuts_nothing"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_pad_of_the_look_already_there_shuts_nothing",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_a_pad_of_the_look_already_there_shuts_nothing"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_real_load_with_cmd_z_inside_the_settle_takes_nothing_from_the_room",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_a_real_load_with_cmd_z_inside_the_settle_takes_nothing_from_the_room"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_copy_onto_an_empty_deck_latches_the_room_though_its_step_is_cleared",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_a_copy_onto_an_empty_deck_latches_the_room_though_its_step_is_cleared"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_pad_leaves_a_meta_stack_in_focus_alone",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_a_pad_leaves_a_meta_stack_in_focus_alone"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_moving_the_panel_with_the_mouse_in_a_meta_section_leaves_meta_as_it_was",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_moving_the_panel_with_the_mouse_in_a_meta_section_leaves_meta_as_it_was"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_the_words_promise_cmd_z_only_where_a_load_is_a_push",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.21 matches what the body drives; no kept sibling proves the same break. Checked: test_the_words_promise_cmd_z_only_where_a_load_is_a_push"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_pad_with_focus_on_meta_names_no_cmd_z",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.21 matches what the body drives; no kept sibling proves the same break. Checked: test_a_pad_with_focus_on_meta_names_no_cmd_z"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_fade_latches_the_panels_deck",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_a_fade_latches_the_panels_deck"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_fade_off_air_latches_it_too_and_leaves_meta_alone",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20 matches what the body drives; no kept sibling proves the same break. Checked: test_a_fade_off_air_latches_it_too_and_leaves_meta_alone"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_one_check_on_the_road_every_load_takes",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.20, undo.18 matches what the body drives; no kept sibling proves the same break. Checked: test_one_check_on_the_road_every_load_takes"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_over_a_playlist_s_section_nothing_moves_the_focus",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.17 matches what the body drives; no kept sibling proves the same break. Checked: test_over_a_playlist_s_section_nothing_moves_the_focus"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_clear_is_no_push_and_no_focus_event",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.27, undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_a_clear_is_no_push_and_no_focus_event"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_pointing_the_panel_at_the_deck_it_is_on_moves_nothing",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19 matches what the body drives; no kept sibling proves the same break. Checked: test_pointing_the_panel_at_the_deck_it_is_on_moves_nothing"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_show_load_is_a_push_where_you_are_and_no_door_past_the_rule",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.19, undo.6 matches what the body drives; no kept sibling proves the same break. Checked: test_a_show_load_is_a_push_where_you_are_and_no_door_past_the_rule"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_uninstalling_lets_go_of_the_focus",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.17 matches what the body drives; no kept sibling proves the same break. Checked: test_uninstalling_lets_go_of_the_focus"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_an_edit_this_frames_tick_has_not_seen_is_taken_back_by_the_press",
+   "overturn": false,
+   "why": "Upheld (keep): the reader's claim for undo.9 matches what the body drives; no kept sibling proves the same break. Checked: test_an_edit_this_frames_tick_has_not_seen_is_taken_back_by_the_press"
+  }
+ ]
+}

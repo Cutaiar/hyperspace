@@ -1,0 +1,216 @@
+{
+ "unit": "routing-4",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_routing.py::test_legacy6_reproduces_planedrive_and_u_bands",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_legacy6_matches_the_golden_traces",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_legacy_planedrive_is_the_reference_formula",
+   "overturn": false,
+   "why": "stands: compares legacy_planedrive to the same inline formula, never the legacy6 routes the outcome is about"
+  },
+  {
+   "id": "tests/test_routing.py::test_rot_rate_range_holds_the_reference_drive",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_apc40_band_planes_are_the_reference_tables",
+   "overturn": false,
+   "why": "stands: checks two hand-copied tables in apc40.py and bands.py agree; no routing outcome"
+  },
+  {
+   "id": "tests/test_routing.py::test_midi_map_v1_rows_migrate",
+   "overturn": false,
+   "why": "stands: schema-1 midi_map row migration is listed as not an outcome"
+  },
+  {
+   "id": "tests/test_routing.py::test_old_midi_map_migrates_into_bindings_json",
+   "overturn": false,
+   "why": "stands: midi_map.json import and the Carried part are listed as not outcomes"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_apc_migration_tables_agree_with_the_default_map",
+   "overturn": false,
+   "why": "stands: checks internal consistency of the APC_REMAP / APC_NEW_ROWS tables against DEFAULT_MAP, not what a load does"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_legacy6_loadable_replaces_routes_and_lands_bases",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_hand_presets_name_params_and_lanes_that_exist",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_hand_presets_reach_both_ends_of_their_targets",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_continuous_source_has_only_the_performer_ops",
+   "overturn": false,
+   "why": "the ValueError wording and the retired replace op are not spec outcomes; Owned referee (routing.14) is proven by test_a_target_has_one_performer and replace_owner by its own test"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_loadable_with_two_owners_keeps_the_first_and_says_so",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_audit_2_two_position_rows_on_one_target_is_impossible",
+   "overturn": false,
+   "why": "covered_by proves the second performer raises Owned with the table untouched; the single position row landing at the hand is in test_position_op_is_the_position_across_the_whole_throw"
+  },
+  {
+   "id": "tests/test_routing.py::test_audit_4_a_hand_cannot_own_a_target_twice",
+   "overturn": false,
+   "why": "test_a_target_has_one_performer adds a push row onto a position-owned target and expects Owned, the same case"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_older_file_gets_the_moved_keys_only_where_they_are_free",
+   "overturn": false,
+   "why": "free-only add with one bak-v4 backup and quiet second load is shown by the home test, including the owner's rows kept; key row content is the factory table, checked by test_factory_files_match_the_code and the R/F-key test"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_older_file_gets_the_undo_keys_where_they_are_free",
+   "overturn": false,
+   "why": "same remap_factory mechanism as the home test; the undo rows' behaviour is test_a_chord_fires_only_its_own_row"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_clip_stop_save_bar_is_retired_and_the_row_freed",
+   "overturn": false,
+   "why": "stands: removal of a retired plan-15 row group from an old file; one step of a plan, not an outcome"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_old_t_and_zero_key_rows_go_from_an_old_file_with_a_backup",
+   "overturn": false,
+   "why": "removal of two retired rows is not a routing.19 outcome (remaps of factory rows only where free); backup and quiet-reload mechanism is proven by the crossfader test"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_master_faders_old_row_moves_to_the_dim_and_the_gain_keeps_the_panel",
+   "overturn": false,
+   "why": "single-row remap with backup and quiet reload, same mechanism as the crossfader test; the old master.gain row is a pre-bindings/3 state not named by routing.19"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_theme_row_in_an_old_bindings_file_is_remapped_to_the_loadable_bank",
+   "overturn": false,
+   "why": "stands: plan 13 theme.* to preset.* rename with a hard-coded 16+24+1+1+1 note count"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_user_row_on_a_moved_apc_note_is_kept",
+   "overturn": false,
+   "why": "owner row kept where it overlaps is asserted by the home test (owner rows on OVERDUB and Home stay, nothing written); the note-count sequence is brittle"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_schema_2_file_gets_the_moved_factory_rows_once",
+   "overturn": false,
+   "why": "stands: plan 15 TAP/NUDGE move; contains an 'or True' assert that cannot fail"
+  },
+  {
+   "id": "tests/test_routing.py::test_every_corpus_loadable_names_real_params_with_one_owner",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_converted_loadables_values_are_bases_a_loadable_would_save",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_lfo_breathe_is_the_chain_the_plan_draws",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_router_describe_uses_the_adapters_names",
+   "overturn": false,
+   "why": "stands: pins exact describe strings, which the spec lists as not outcomes"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_older_file_gets_the_bank_pads_with_a_backup",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_second_launch_writes_nothing_and_says_nothing",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_row_the_owner_put_on_a_bank_pad_is_left_alone",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_remap_whose_backup_fails_writes_nothing",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_launch_whose_backup_fails_then_succeeds_rewrites_once",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_old_shape_pads_are_swapped_and_a_changed_row_is_left_alone",
+   "overturn": false,
+   "why": "stands: swaps plan 13/19 shape pads from a schema-2 file into bank rows; a migration step of plans long done"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_qualifier_is_general_any_scheme_takes_a_role",
+   "overturn": false,
+   "why": "stands: pins string helpers base_scheme/head/bare/describe, listed as internal; two-pad behaviour is in the router tests"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_unqualified_pad_row_is_the_primary_pads",
+   "overturn": false,
+   "why": "role_of with primaries is exercised through test_a_row_qualified_with_the_primary_pads_own_role_is_its and test_each_router_resolves_an_address_against_its_own_tables_primaries"
+  },
+  {
+   "id": "tests/test_routing.py::test_every_factory_loadable_lands_the_same_values_one_frame_earlier",
+   "overturn": false,
+   "why": "stands: the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing_boundary.py::test_a_name_on_a_wall_means_its_split_too",
+   "overturn": false,
+   "why": "stands: tests the test file's own _crosses helper, not any app code"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_sources_are_keyword_only",
+   "overturn": false,
+   "why": "stands: pins a constructor signature so an old caller gets TypeError"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_the_sources_hold_the_tables_weakly",
+   "overturn": false,
+   "why": "weakref bookkeeping; a router that is gone still being in the list is not a spec outcome, and primaries reaching tables is covered by the per-router primaries test"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_a_router_from_before_the_split_survives_a_hot_reload",
+   "overturn": false,
+   "why": "stands: hot-reload re-classing of pre-plan-44 routers is listed as not an outcome"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_send_list_translates_to_rows_lane_star_first",
+   "overturn": false,
+   "why": "stands: translation of the bridge's old send list, a one-time config migration"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_bridges_send_list_becomes_sink_rows_once_with_one_note",
+   "overturn": false,
+   "why": "stands: one-time seeding of sink rows from the old send config with its note wording"
+  }
+ ]
+}

@@ -1,0 +1,135 @@
+{
+ "unit": "routing-2",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_motion.py::test_the_spring_shaper_is_motion_spring",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_motion.py::test_the_named_springs_and_custom",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_motion.py::test_an_old_shows_stick_spring_ids_read_as_todays",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_loadable_keeps_a_rows_motion_and_its_dirty_dot_sees_it",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_row_that_does_not_act_has_no_felt_value",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_motion.py::test_the_feel_chip_cycles_auto_follow_spring_still_and_keeps_knobs",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_one_rule_for_whose_pad_a_row_is",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_one_accessor_for_what_runs_and_the_panel_names_the_stick",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_no_loadable_may_learn_or_bind_the_reserved_controls",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_edges_own_layout_saves_on_any_table_and_a_brush_does_not",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_no_factory_row_or_corpus_loadable_carries_a_load_or_save_row",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_is_invariant_parses_nothing_once_it_has_seen_a_control",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_generic_desks_rows_on_those_numbers_are_not_moved",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_pads_bank_rows_move_straight_to_the_newest_layout",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_10_14_layout_goes_straight_to_the_newest",
+   "overturn": true,
+   "why": "Not the same footprint: it exercises PAD_LAYOUTS entries no kept test touches (pad:E/pad:W preset.list.* to points/screen strokes, hat:W/E view.speed step freed, the 11-04 notes count of 2); line coverage matches only because the remap is one table-driven loop.",
+   "break": "A data edit to PAD_LAYOUTS (drop or mistype the hat:W/hat:E view.speed step -4/4 rows, or the pad:E/pad:W preset.list.next/prev rows) leaves a still-bindings/3 file from the 10-14 layout with its d-pad speed steps and B/X list walk after load. The older-file test and THE_LAST_LAYOUT tests use none of these keys, so nothing kept fails.",
+   "outcomes": [
+    "routing.19"
+   ]
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_factory_pad_walks_nothing_and_the_desk_the_bank",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_held_start_on_a_row_saves_once_after_hold_s",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_qualified_row_on_back_is_the_owners",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_row_the_owner_put_on_back_is_left_alone",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_back_under_the_totem_still_chases",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_picking_the_source_a_row_has_asks_nothing",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_words",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_row_naming_a_natural_pair_first_leaves_the_rest_to_merge",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_person_words.py::test_the_words_a_person_meets_first_say_patch",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_the_kinds_and_schemes_are_registered",
+   "overturn": false,
+   "why": "no break named: the outcome is covered by a kept test or is detail, history or dead"
+  }
+ ]
+}

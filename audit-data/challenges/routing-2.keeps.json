@@ -1,0 +1,361 @@
+{
+ "unit": "routing-2",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_motion.py::test_pole_is_the_analyzers_line_to_the_bit",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_follow_at_rest_zero_is_attack_up_decay_down",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_follow_about_a_centred_rest_is_fast_out_slow_home_both_ways",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_spring_is_exact_so_the_frame_rate_does_not_matter",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_spring_rings_below_critical_and_never_overshoots_at_or_above",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_spring_near_critical_is_continuous",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_follower_lands_once_settled",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_response_is_the_kernel_stepped_once_over_the_whole_time",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_settle_is_when_a_jump_stays_within_the_band",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_duration_and_bounce_are_exactly_a_frequency_and_a_damping_ratio",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_spring_written_as_hz_and_damping_reads_as_the_same_spring",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_motion_files_only_the_knobs_its_mode_reads",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_route_rows_motion_round_trips_and_is_absent_by_default",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_row_without_motion_is_as_before",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_follow_row_glides_out_and_home_at_its_own_times",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_spring_row_overshoots_and_settles",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_row_that_stops_acting_starts_afresh_from_rest",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_position_row_glides_in_from_the_base",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_the_pad_feel_is_six_meta_params_over_the_table",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_an_axis_row_takes_the_pads_feel_unless_it_has_its_own",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_stick_let_go_glides_home_through_its_route",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_motion.py::test_felt_is_none_while_the_feel_is_off_and_follows_when_on",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_with_nothing_held_what_stays_cut_is_what_is_cut",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pad_gone_lets_go_and_the_camera_returns_when_it_comes_back",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_only_the_first_desk_of_the_apc_profile_is_reserved",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_deleted_reserved_row_comes_back_at_the_next_load_and_a_changed_one_stays",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_loadable_cannot_carry_a_row_on_a_library_verb_by_any_door",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_loadable_cannot_carry_a_row_on_a_save_verb_by_any_door",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_layered_row_on_a_reserved_control_never_acts_its_row_disabled",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_generic_table_gains_no_apc_rows",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_learning_press_does_not_fire_the_old_row",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_routed_axis_drives_its_param_and_is_claimed",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_momentary_holds_a_toggle_while_the_button_is_down",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_hold_fires_once_after_hold_s",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_no_factory_pad_row_loads_a_loadable_or_taps_the_tempo",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_an_older_files_pad_rows_move_to_the_new_layout_and_the_owners_stay",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_back_chases_and_start_is_free_on_the_generic_rows",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_right_stick_click_resets_the_4d_spin",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_two_pads_drive_their_own_routes",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_new_row_reaches_an_existing_bindings_json_once",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_deleted_chase_row_stays_deleted",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_d_pad_row_the_owner_changed_stays",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_learn_can_put_them_back_and_a_reload_leaves_them",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_back_held_chases_and_the_release_lets_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_sleeping_pad_lets_go_of_back",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_totem_skipping_a_learned_row_leaves_backs_press_alone",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_two_buttons_on_the_chase_hold_it_until_the_last_lets_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_row_removed_under_a_held_button_lets_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_release_this_pad_did_not_press_touches_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_file_load_does_not_ask_and_both_act",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_each_pole_moves_the_lane_and_a_release_rests_it",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_both_poles_held_is_the_rest",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pad_lost_while_held_lets_the_route_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_device_closed_while_held_lets_the_route_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_second_pad_is_apart_from_the_first",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pole_the_totem_holds_reads_as_not_pressed",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_no_model_has_is_declared_by_its_row",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_row_naming_a_pair_before_the_first_frame_keeps_the_natural_ones",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_that_names_no_two_controls_is_dormant",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_factory_pairs_act_exactly_as_they_did",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_step_row_on_a_pair_acts_as_the_two_rows_it_stands_for",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_learn_press_lets_a_step_row_be",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_other_button_ops_on_a_pair_are_refused",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_saved_route_on_a_pair_survives_a_save_and_reload",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_an_older_build_reads_a_pair_route_as_dormant_and_keeps_it",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_two_decks_read_one_lane_and_keep_their_rows",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pad_publishes_only_the_pairs_it_has",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_no_window_system_leaves_a_pair_dormant",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_unrouted_envelopes_rest_and_the_sequencer_is_stopped",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_nan_never_reaches_a_param_from_an_idle_bank",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate of a sibling that proves the same thing"
+  }
+ ]
+}

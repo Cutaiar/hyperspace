@@ -1,0 +1,987 @@
+{
+ "unit": "render-8",
+ "area": "render",
+ "tests": [
+  {
+   "id": "tests/test_render.py::test_shape_renders",
+   "verdict": "keep",
+   "outcomes": [
+    "render.14",
+    "render.5"
+   ],
+   "why": "renders every shape offscreen, no GL error, non-black, with vertex-dot pixels except for curves"
+  },
+  {
+   "id": "tests/test_render.py::test_only_a_shapes_corners_are_dotted",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private _point_verts counter (60*6 for the snub), not what the screen shows"
+  },
+  {
+   "id": "tests/test_render.py::test_a_shape_flat_toward_the_eye_draws_at_full_weight",
+   "verdict": "keep",
+   "outcomes": [
+    "render.8"
+   ],
+   "why": "Flow mark at rest and Orbit face-on render with max brightness >= 200"
+  },
+  {
+   "id": "tests/test_render.py::test_only_a_plane_figure_is_thinner_than_the_depth_floor_at_rest",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the list of thin shapes to exactly ['Flow mark'], which breaks when a correct new flat shape is appended"
+  },
+  {
+   "id": "tests/test_render.py::test_the_depth_floor_leaves_a_deep_shape_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "render.8"
+   ],
+   "why": "tesseract frame is byte-identical with DEPTH_FLOOR set to 0"
+  },
+  {
+   "id": "tests/test_render.py::test_pixels_land_on_projection",
+   "verdict": "keep",
+   "outcomes": [
+    "render.7"
+   ],
+   "why": "bright pixels sit at project() vertex positions of the golden tesseract view"
+  },
+  {
+   "id": "tests/test_render.py::test_render_performance",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a >60 fps floor that skips on software GL and measures the machine, not an outcome in the spec"
+  },
+  {
+   "id": "tests/test_render.py::test_faces_render",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "faces-on lights more pixels than wireframe; every face render in test_pattern_modes_render and the post-pass tests proves the faces draw",
+   "covered_by": "tests/test_render.py::test_pattern_modes_render"
+  },
+  {
+   "id": "tests/test_render.py::test_instances_grid",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "nine copies at zoom 0.25 light all four quadrants"
+  },
+  {
+   "id": "tests/test_render.py::test_instance_motion",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "each motion differs from still and moves with phase; test_every_motion_moves_every_layout checks the same per layout with the amplitude bound",
+   "covered_by": "tests/test_render.py::test_every_motion_moves_every_layout"
+  },
+  {
+   "id": "tests/test_render.py::test_bitmap_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "a card wired media.a to pattern.media changes the faces, alpha 0 or an empty channel leaves the plain faces byte for byte"
+  },
+  {
+   "id": "tests/test_render.py::test_bitmap_path_oscillates",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "media path modes (media_mode/amp/phase) are the media area's, not a render spec outcome; only checks the picture moves"
+  },
+  {
+   "id": "tests/test_render.py::test_zoom_and_pan",
+   "verdict": "keep",
+   "outcomes": [
+    "render.7"
+   ],
+   "why": "pan of 150/120 world units moves the lit centroid 150 px at 600x400"
+  },
+  {
+   "id": "tests/test_render.py::test_pattern_modes_render",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "every non-flat pattern mode draws on the faces with no GL error and differs from flat"
+  },
+  {
+   "id": "tests/test_render.py::test_pattern_mod_uniform_react",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19",
+    "render.20"
+   ],
+   "why": "pattern_mod values change the drawn pattern, the only input the draw takes"
+  },
+  {
+   "id": "tests/test_render.py::test_one_clock_reaches_the_patterns_and_the_effects",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "effects run with the frame's t_now (2.5) and with the renderer's free-running clock otherwise"
+  },
+  {
+   "id": "tests/test_render.py::test_every_pattern_reads_u_mod_only",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "greps patterns.glsl for the retired name u_bands being absent and u_mod indices under N_MOD"
+  },
+  {
+   "id": "tests/test_render.py::test_face_uvs_shape",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks face_uvs array shape and circumradius of three shapes; the digest test pins the UVs of every shape",
+   "covered_by": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing"
+  },
+  {
+   "id": "tests/test_render.py::test_patterns_are_chromatic",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a colour-channel spread of 25 in each pattern, pinning the look of the patterns rather than an outcome"
+  },
+  {
+   "id": "tests/test_render.py::test_post_pass_off_is_pixel_identical",
+   "verdict": "keep",
+   "outcomes": [
+    "render.1"
+   ],
+   "why": "draw() through the post pass equals draw_scene straight into the target, plain/MSAA and opaque/overlay"
+  },
+  {
+   "id": "tests/test_render.py::test_scene_target_follows_the_viewport",
+   "verdict": "keep",
+   "outcomes": [
+    "render.3"
+   ],
+   "why": "after draws at three sizes the scene target matches and the caller's framebuffer is still bound"
+  },
+  {
+   "id": "tests/test_render.py::test_render_offscreen_unchanged_by_the_post_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "render.1"
+   ],
+   "why": "render_offscreen bytes equal a plain draw_scene read, the golden harness's frame"
+  },
+  {
+   "id": "tests/test_render.py::test_on_reload_rebuilds_the_wire_programs_and_still_draws",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4"
+   ],
+   "why": "on_reload swaps the programs, keeps the buffers and fx, and the next frame draws lit pixels"
+  },
+  {
+   "id": "tests/test_render.py::test_build_wire_programs_releases_what_it_made_when_a_step_raises",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4"
+   ],
+   "why": "a VAO failure releases both compiled programs and leaves the live set in place"
+  },
+  {
+   "id": "tests/test_render.py::test_a_history_frame_off_its_cadence_leaves_the_window_bound",
+   "verdict": "keep",
+   "outcomes": [
+    "render.3"
+   ],
+   "why": "every frame, on or off the delay's cadence, ends on the window and its picture changes"
+  },
+  {
+   "id": "tests/test_render.py::test_one_raising_frame_does_not_strand_the_next",
+   "verdict": "keep",
+   "outcomes": [
+    "render.3"
+   ],
+   "why": "a raise in draw_posed still leaves the window bound and the next frame reaches it"
+  },
+  {
+   "id": "tests/test_render.py::test_dim_at_one_is_the_old_frame_exactly",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.38"
+   ],
+   "rewrite": "assert dim 1.0 is byte-identical to a plain frame and that no dim program is built; drop the hot-reload renderer made by deleting dim attributes",
+   "why": "over-specified: deletes attributes to fake a pre-reload renderer (reload scaffolding) and counts dim_pass calls"
+  },
+  {
+   "id": "tests/test_render.py::test_dim_scales_the_colour_and_leaves_an_opaque_grounds_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "colour at 0.5 and 0.15 is the full frame times the factor within one step, alpha stays 255"
+  },
+  {
+   "id": "tests/test_render.py::test_dim_at_zero_is_black_and_opaque",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "dim 0 and -0.5 give black with alpha 255, the clamp edge the other dim test does not reach"
+  },
+  {
+   "id": "tests/test_render.py::test_dim_is_after_the_effects_and_the_ghost_hands",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "effect and hand pixels both come out at 0.4 of their full values"
+  },
+  {
+   "id": "tests/test_render.py::test_dim_fades_a_see_through_ground",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "with bg_alpha 0 and 0.6 all four channels scale and dim 0 leaves nothing"
+  },
+  {
+   "id": "tests/test_render.py::test_the_default_graphs_history_holds_what_todays_does_never_the_dim",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.38",
+    "render.29"
+   ],
+   "rewrite": "keep the equality of the delay's stack and scene bytes dimmed or not and the 0.5 scaling; drop the r._graph.nodes['delay(write)'] name check",
+   "why": "the outcome is that history never holds the dim, but it reaches into graph node names"
+  },
+  {
+   "id": "tests/test_render.py::test_a_dim_program_the_driver_refuses_leaves_the_frame_and_says_why",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2",
+    "render.4"
+   ],
+   "why": "a dim shader that fails to compile draws the undimmed frame, says dim: and a fixed edit dims again"
+  },
+  {
+   "id": "tests/test_render.py::test_a_raising_hands_pass_still_dims",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2",
+    "render.38"
+   ],
+   "why": "a bad skeleton or a raising Geometry.draw leaves the no-hands frame dimmed with Ghost.error set"
+  },
+  {
+   "id": "tests/test_render.py::test_zero_instances_draws_only_the_ground",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.17"
+   ],
+   "rewrite": "assert only the pixels: ground only at 0, -3 and overlay, and the scene back byte-identical at 1; drop the _CountedBuffer write counting",
+   "why": "the picture outcome is right but the vertex-buffer write counts are private"
+  },
+  {
+   "id": "tests/test_render.py::test_zero_instances_still_runs_the_history_and_the_effects",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "at 0 copies a generator effect paints, the echoes fade and the hands and dim still run"
+  },
+  {
+   "id": "tests/test_render.py::test_one_instance_is_the_frame_it_was",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.17"
+   ],
+   "rewrite": "keep the frame equality for 1, 1.0, 1.9, True and the inequality for 0 and 2; drop the max(1,int(n)) clamp and the _legacy_field/_copies spy",
+   "why": "half of it pins the retired old clamp and private _legacy_field"
+  },
+  {
+   "id": "tests/test_render.py::test_nothing_aimed_at_the_faces_is_the_old_frame_exactly",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "with no or off face effect the frame equals one from a frozen face program and no face target is allocated"
+  },
+  {
+   "id": "tests/test_render.py::test_the_old_frame_holds_under_frame_effects_the_hands_and_the_dim",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "the frozen-program frame equals the new one with a frame effect, hands, dim and echoes"
+  },
+  {
+   "id": "tests/test_render.py::test_the_face_target_costs_nothing_while_unused",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "no face picture is made until a face effect is on, then it is 1024 squared and never resized with the window"
+  },
+  {
+   "id": "tests/test_render.py::test_a_face_effect_changes_the_faces_and_nothing_else",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "plasma on the faces changes only pixels inside the faces' cover"
+  },
+  {
+   "id": "tests/test_render.py::test_per_face_puts_the_picture_at_the_faces_own_uv",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "through a no-op face pass a bitmap equals the bitmap drawn directly within resampling, quarter colours in place"
+  },
+  {
+   "id": "tests/test_render.py::test_screen_mapping_is_a_cover_fit_window_onto_the_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "screen mapping shows each quarter of the card in its window quadrant and crops a 4:1 window to the middle bands"
+  },
+  {
+   "id": "tests/test_render.py::test_per_face_turns_with_the_shape_and_screen_stays_still",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "after turning the shape screen mapping keeps colours at covered pixels while per-face does not"
+  },
+  {
+   "id": "tests/test_render.py::test_the_face_target_keeps_an_opaque_grounds_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "render.15",
+    "render.18"
+   ],
+   "why": "opaque ground stays alpha 255 with face effects, overlay ground keeps cut-through semantics"
+  },
+  {
+   "id": "tests/test_render.py::test_a_face_pass_that_raises_leaves_the_frame_and_the_window_bound",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2",
+    "render.3"
+   ],
+   "why": "a raising seed or chain gives the no-effect frame with face_error set, then mends and clears it; a scene raise rebinds the window"
+  },
+  {
+   "id": "tests/test_render.py::test_the_echoes_carry_the_faces_effects",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "the delay's stack and scene texture differ with a face effect and are unchanged by a frame effect"
+  },
+  {
+   "id": "tests/test_render.py::test_a_frame_effect_runs_over_a_face_effect",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18",
+    "render.23"
+   ],
+   "why": "face and frame chains each run their own effect and the frame differs from either alone"
+  },
+  {
+   "id": "tests/test_render.py::test_both_chains_in_a_frame_run_the_clocks_once",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "phases after 6 frames are the same with one chain or two"
+  },
+  {
+   "id": "tests/test_render.py::test_draw_scene_alone_shows_no_face_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "draw_scene after a face-picture frame equals one from a renderer that never showed one"
+  },
+  {
+   "id": "tests/test_render.py::test_the_face_picture_follows_instances_and_zero",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17",
+    "render.18"
+   ],
+   "why": "each of nine copies shows the face picture, screen mapping spans the field, 0 copies runs no face pass"
+  },
+  {
+   "id": "tests/test_render.py::test_on_reload_rebuilds_the_seed_with_the_face_program",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.4"
+   ],
+   "rewrite": "keep the reload and the bad seed edit keeping both last-good programs; drop the section that deletes attributes to fake a pre-face-target renderer",
+   "why": "half of it exercises hot-reload getattr scaffolding the spec excludes"
+  },
+  {
+   "id": "tests/test_render.py::test_a_face_program_that_did_not_build_runs_no_face_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4"
+   ],
+   "why": "a face program that failed to compile runs no face pass and the frame equals faces off"
+  },
+  {
+   "id": "tests/test_render.py::test_a_pattern_file_that_reads_the_faces_inputs_builds_the_seed_too",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4"
+   ],
+   "why": "an edited patterns.glsl that reads v_fid and v_alpha still builds the face and seed programs and draws"
+  },
+  {
+   "id": "tests/test_render.py::test_the_render_stack_imports_no_registry",
+   "verdict": "keep",
+   "outcomes": [
+    "render.44"
+   ],
+   "why": "parses render.py and fx.py for banned imports and registry write calls"
+  },
+  {
+   "id": "tests/test_render.py::test_grid_layout_is_the_frame_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "GRID positions and frames equal the frozen four-line grid at counts 2 to 100 in each motion"
+  },
+  {
+   "id": "tests/test_render.py::test_hex_neighbours_are_one_cell_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "HEX copies sit one cell from their nearest neighbour, whole hexagons at 7, 19, 37, stable as the count grows"
+  },
+  {
+   "id": "tests/test_render.py::test_ring_is_one_circle_with_neighbours_one_cell_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "RING copies lie on one circle, neighbours a cell apart, copy 0 at the top"
+  },
+  {
+   "id": "tests/test_render.py::test_positions_for_any_count_and_layout",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "zero or negative counts give empty arrays, one copy the centre, unknown layouts GRID, nothing NaN"
+  },
+  {
+   "id": "tests/test_render.py::test_zero_and_one_are_the_same_in_every_layout",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "0 and 1 copies draw the same bits in every layout and motion"
+  },
+  {
+   "id": "tests/test_render.py::test_every_motion_moves_every_layout",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "each motion displaces copies in GRID, HEX and RING within the amplitude and moves in time"
+  },
+  {
+   "id": "tests/test_render.py::test_every_layout_and_motion_draws_any_count",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "0 to 100 copies in every layout and motion draw with no raise, no GL error, finite offsets"
+  },
+  {
+   "id": "tests/test_render.py::test_the_face_picture_follows_a_honeycomb",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the same per-copy and screen-mapping face-picture checks as the grid case, with HEX positions",
+   "covered_by": "tests/test_render.py::test_the_face_picture_follows_instances_and_zero"
+  },
+  {
+   "id": "tests/test_render.py::test_thousands_of_copies_upload_one",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.17"
+   ],
+   "rewrite": "assert 4096 copies draw with lit pixels reaching all four edges and the instance buffer is one vec4 per copy; drop the 13-float and 10-float vertex size arithmetic",
+   "why": "asserts private vertex buffer byte sizes that a correct change of vertex layout would break"
+  },
+  {
+   "id": "tests/test_render.py::test_a_zoomed_in_field_draws_only_what_it_shows",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private r._copies is between 1 and 15, a culling count not an outcome in the spec"
+  },
+  {
+   "id": "tests/test_render.py::test_every_lattice_draws",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "each 3D lattice draws through the camera, turns with yaw, and draws fitted"
+  },
+  {
+   "id": "tests/test_render.py::test_fit_leaves_no_copy_cut_by_the_edge",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "with Fit on the frame's edge is the ground for every layout, wide and tall"
+  },
+  {
+   "id": "tests/test_render.py::test_stats_name_the_ends",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks stats['ends'] names built through the retired look-back wire migration (split_lookback), a diagnostic"
+  },
+  {
+   "id": "tests/test_retaper.py::test_speed_and_the_amount_params_are_on_the_tapers_and_nothing_else_is",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.25"
+   ],
+   "rewrite": "assert every flagged amount param sits on its amount taper and every speed on T_SPEED, mix and shape params untapered; drop the hand-listed AMOUNTS set",
+   "why": "pinning the exact AMOUNTS set fails every time a correct new effect adds an amount param"
+  },
+  {
+   "id": "tests/test_retaper.py::test_a_seven_bit_knob_reaches_a_twentieth_of_the_speed_and_the_amount",
+   "verdict": "keep",
+   "outcomes": [
+    "render.25"
+   ],
+   "why": "128 knob steps land 0.05x and 5 percent, with stop at mid, +-8 ends and the speed and amount readouts"
+  },
+  {
+   "id": "tests/test_retaper.py::test_an_amount_flag_wants_a_float_from_zero",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22",
+    "render.25"
+   ],
+   "why": "a bad amount flag raises SpecError and the flag changes the spec's signature"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_the_frame_keeps_its_msaa_with_no_multisampled_window",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_the_window_shows_the_frame_byte_for_byte_opaque_and_overlay",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_raising_draw_leaves_the_window_on_its_last_frame",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_view_that_caught_a_draws_error_holds_the_window",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_flip_a_dim_and_a_later_output_all_come_through",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_with_no_display_on_output_1_the_frame_follows_what_shows_each_frame",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_crossfade_lines_up_on_a_further_display_of_another_shape",
+   "verdict": "keep",
+   "outcomes": [
+    "render.37",
+    "render.38"
+   ],
+   "why": "mixed crossfade on a square display equals the plain frame, and a stretched mix does not"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_the_picture_goes_on_when_every_display_is_gone",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_hot_reload_with_the_root_current_keeps_the_picture",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_segment.py::test_latest_wins_and_drops_are_counted",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "a waiting frame is dropped for the newer, the drop counted, and latest() is the newest matte"
+  },
+  {
+   "id": "tests/test_segment.py::test_submit_copies_the_frame_and_never_waits",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "submit copies the caller's array and returns in under 50 ms, including a reversed view"
+  },
+  {
+   "id": "tests/test_segment.py::test_an_error_is_said_and_the_next_result_clears_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "a failing frame is said, never raised, the worker lives, and the next good result clears it"
+  },
+  {
+   "id": "tests/test_segment.py::test_a_backend_that_will_not_open_is_said",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "a backend whose open() raises is reported by said() with no matte"
+  },
+  {
+   "id": "tests/test_segment.py::test_the_thread_sleeps_until_a_submit_and_close_joins_within_a_second",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "nothing opens before a submit and close joins within CLOSE_S, also mid-run"
+  },
+  {
+   "id": "tests/test_segment.py::test_stop_never_waits_and_the_backend_closes_on_its_thread",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "stop returns at once mid-run and the backend closes on its own thread after"
+  },
+  {
+   "id": "tests/test_segment.py::test_a_reason_string_is_a_worker_that_makes_nothing_and_says_why",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "a reason string gives a dead worker that ignores submits and says the reason"
+  },
+  {
+   "id": "tests/test_segment.py::test_pick_backend_says_a_missing_library_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "a missing Vision or torch library gives a reason string, otherwise the right backend class"
+  },
+  {
+   "id": "tests/test_segment.py::test_the_levels_and_the_input_sizes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins quality_of, per-backend input sizes and the resample helper, internal sizing choices the spec does not name"
+  },
+  {
+   "id": "tests/test_segment.py::test_vision_runs_each_job_under_an_autorelease_pool",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "replaces _pool and _run_pooled with fakes and checks the call order; the live test measures the memory outcome",
+   "covered_by": "tests/test_segment.py::test_vision_frees_each_jobs_memory"
+  },
+  {
+   "id": "tests/test_segment.py::test_vision_frees_each_jobs_memory",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "300 real Vision jobs grow the process by under 30 MB (macOS live tier)"
+  },
+  {
+   "id": "tests/test_segment.py::test_vision_runs_once_on_a_synthetic_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "real Vision on a synthetic frame gives a 256x144 uint8 matte with no error (macOS live tier)"
+  },
+  {
+   "id": "tests/test_segment.py::test_torch_runs_once_on_a_synthetic_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "render.31"
+   ],
+   "why": "real torch backend gives a 427x240 uint8 matte and a second worker shares the model"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_values_as_pairs_keep_every_value_and_their_shape",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the tree (removed in #533) and it tested the one-shot set_hands_look.py migration tool's pairs handling"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_no_shipped_shader_multiplies_time_by_a_param_beyond_the_allowlist",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "no effect file or pattern program multiplies a time by a param, against an empty allowlist"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_the_lint_finds_a_product_of_time_and_a_param_and_nothing_else",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "20 body snippets: products, divisions, macros, aliases found; amplitudes, wraps, offsets not"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_products_through_a_user_function_are_found",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "a time passed into a helper function that multiplies by a param is found, as in fractals"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_a_clock_uniform_is_a_time_and_nothing_is_exempt",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "a @clock uniform multiplied by a param is flagged, so the rate is not applied twice"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_a_ported_shader_that_brings_the_product_back_is_flagged",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "putting the old u_phase * u_drift line back into the real warp and tripcolour sources is found"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_a_function_with_a_precision_qualifier_is_a_function",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the lint's parsing of 'highp float f()', an implementation corner of a test-only tool"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_a_function_like_macro_naming_a_param_or_a_time_fails_the_lint",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the lint's refusal of function-like macros, a limit of the test-only tool"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_the_lint_reads_every_shipped_effect_through_to_the_end",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares the lint's last token line with the file's line count, the lint's own bookkeeping"
+  },
+  {
+   "id": "tests/test_shape_wire.py::test_the_outputs_are_byte_identical_with_and_without_the_wireframe",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "three frames with the wireframe asked for give the same bytes on both outputs as three without"
+  },
+  {
+   "id": "tests/test_shape_wire.py::test_the_wireframe_is_the_shapes_edges_white_on_black",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the side-panel square's grey-on-black look and thresholds, a presentation choice"
+  },
+  {
+   "id": "tests/test_shape_wire.py::test_the_wireframe_follows_its_size_and_is_dropped_unasked",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the clamp, WIRE_DROP_S and wire_asked internals of a side-panel texture"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_shape3d_valid",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "w=0 is test_a_3d_shape_sits_at_w_0 and V/E are pinned for every shape by the digest test",
+   "covered_by": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_shape3d_faces",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "face cycles, triangulation and UVs are hashed per shape by the digest test",
+   "covered_by": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_ear_clip_covers_nonconvex_cap",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the Heart's triangulation is hashed by the digest test",
+   "covered_by": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_polytope_fan_triangulation_preserved",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the polytopes' faces and triangulation are hashed by the digest test",
+   "covered_by": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_mobius_seam_merges",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the Mobius vertex count 65*5-5, a builder constant the spec calls not an outcome",
+   "covered_by": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_rose_pinches_at_origin",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts two on-axis vertices of the Rose, a builder constant pinned by the digest",
+   "covered_by": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_the_klein_bottle_seam_welds_into_a_closed_grid",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the Klein bottle's 36x16 grid and Euler number, a builder choice pinned by the digest",
+   "covered_by": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_the_klein_bottle_crosses_itself_in_3d",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "samples the Klein immersion for self-crossing, builder mathematics no output depends on"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "each shape's V, E, faces, triangulation and UVs hash to the recorded digest"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_a_shape_is_4d_or_3d",
+   "verdict": "keep",
+   "outcomes": [
+    "render.6"
+   ],
+   "why": "first 18 are 4D, every shape's dims valid, menu sections match, dims=5 is refused"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_a_3d_shape_sits_at_w_0",
+   "verdict": "keep",
+   "outcomes": [
+    "render.6"
+   ],
+   "why": "every 3D shape's vertices have w == 0"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_a_mesh_is_built_at_w_0",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls the private _mesh3 builder; test_a_3d_shape_sits_at_w_0 checks the shapes themselves",
+   "covered_by": "tests/test_shapes4d.py::test_a_3d_shape_sits_at_w_0"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_a_4d_shape_takes_the_views_angles_as_they_are",
+   "verdict": "keep",
+   "outcomes": [
+    "render.6"
+   ],
+   "why": "view_angles returns the same list for every 4D shape"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_the_w_planes_leave_a_3d_shape_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "render.6"
+   ],
+   "why": "W angles are zeroed for the Heart without writing the view's angles and W turns leave its vertices as they were"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_the_renderer_draws_a_3d_shape_without_its_w_turns",
+   "verdict": "keep",
+   "outcomes": [
+    "render.6"
+   ],
+   "why": "Heart frames are byte-identical across XW, YW, ZW turns, unlike XZ and unlike the tesseract"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_a_3d_shape_cues_depth_toward_the_camera_however_the_camera_turns",
+   "verdict": "keep",
+   "outcomes": [
+    "render.8"
+   ],
+   "why": "a yawed camera draws what the shape turned half round does, and view_depth at rest is z"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_the_3d_switch_never_jumps_on_or_off",
+   "verdict": "keep",
+   "outcomes": [
+    "render.9"
+   ],
+   "why": "integrate holds the pose on and off the 3D switch and the W planes stop while held"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_while_it_holds_a_4d_shape_turns_rigidly_in_3d",
+   "verdict": "keep",
+   "outcomes": [
+    "render.9"
+   ],
+   "why": "while held, radii and w of the body's corners stay constant across 3D turns"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_the_volume_ratio_reads_a_box_by_its_proportions",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calibrates the volume_ratio helper on a box, an internal measure behind VOLUME_FLOOR"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_the_edge_on_share_counts_the_face_area_turned_into_w",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calibrates the edge_on_share helper on two squares, an internal measure"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_project3_is_the_first_half_of_project_h",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "re-derives project3 from rotate4 and the divide, restating the implementation"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_every_4d_shape_clears_the_volume_floor",
+   "verdict": "keep",
+   "outcomes": [
+    "render.6"
+   ],
+   "why": "every 4D shape's volume ratio stays at or above VOLUME_FLOOR through XW, YW, ZW from rest and a generic pose"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_a_3d_shape_is_the_same_through_every_w_plane",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the Heart unchanged through W planes is shown by test_the_w_planes_leave_a_3d_shape_alone and the renderer test",
+   "covered_by": "tests/test_shapes4d.py::test_the_w_planes_leave_a_3d_shape_alone"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The shape node's wireframe on GRAPH's side panel is drawn after the frame and never moves a pixel of any output",
+   "severity": 2,
+   "why": "test_shape_wire's byte-identity check guards the projector picture against a page-only feature"
+  }
+ ]
+}

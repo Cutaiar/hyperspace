@@ -1,0 +1,116 @@
+{
+ "unit": "devices-3",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_hand_names.py::test_the_default_addresses_are_the_default_layouts",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands.py::test_mirror_copies_the_feel_not_the_output",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_hands_setup_strip_is_retired",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands.py::test_solo_lets_one_axis_through",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands.py::test_lanes_carry_outputs_then_presence_then_pinches",
+   "overturn": false,
+   "why": "dance lanes test pins 46 lanes, addresses, presence and gate indices; the twelve-axes test pins values"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_learn_on_a_performed_param_is_held_for_the_prompt",
+   "overturn": false,
+   "why": "prompt is Learn's own logic, covered by test_learn"
+  },
+  {
+   "id": "tests/test_hands.py::test_hands_page_draws_live_and_offline",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands.py::test_pinch_ratios_fall_back_to_a_nominal_palm",
+   "overturn": false,
+   "why": "PALM_W fallback is a tuned constant; a zero-width palm is a corner, severity low"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_palm_only_hand_reports_no_pinches",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands.py::test_pinch_ratios_can_be_axes_too",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands.py::test_pinch_notes_may_sit_where_presence_is_off",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands.py::test_one_defaults_table_for_the_meta",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands.py::test_an_injected_port_is_the_callers_and_never_reopened",
+   "overturn": false,
+   "why": "io= injection hook scaffolding; production port retry is held by the kept devices.11 tests"
+  },
+  {
+   "id": "tests/test_hands.py::test_an_old_hands_json_reads_as_before_and_is_not_rewritten_at_load",
+   "overturn": false,
+   "why": "load-rewrite regression would remove the .bak-v1 the kept backup test asserts; old-schema read is history, /3 round trip is kept"
+  },
+  {
+   "id": "tests/test_hands.py::test_hands_page_draws_the_box_and_a_hand_outside_it",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_unit_maps_a_range_onto_0_1_clamped",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_the_fixture_routes_every_new_source_once",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_the_hands_page_shows_every_new_source",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_the_grab_lanes_follow_every_older_lane",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_the_fixture_is_the_owners_grab_mapping",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_the_hands_page_shows_the_grab_switches",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_a_short_dofs_list_does_not_run_into_the_dance_column",
+   "overturn": false,
+   "why": "cut stands: detail/history/insolvent or covered; no spec-outcome break named"
+  }
+ ]
+}

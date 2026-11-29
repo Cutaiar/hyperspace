@@ -1,0 +1,248 @@
+{
+ "unit": "render-4",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_fx.py::test_parse_reads_the_header_and_params",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_parse_rejects_a_bad_header",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_parse_wants_snake_case_names",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_every_factory_effect_parses",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_declare_makes_ordinary_params",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_lane_rides_an_effect_param",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_build_registry_declares_the_group",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_new_uniform_shows_up_and_values_survive",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_new_and_deleted_files",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_broken_edit_keeps_the_last_good_spec",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_live_follows_the_bypass_and_the_mixes",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_clocks_integrate_the_speed",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_every_factory_effect_compiles",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_shared_helpers_are_written_once",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_off_is_the_old_frame_exactly",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_each_effect_changes_the_frame",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_compile_error_names_its_file_and_line_on_either_compiler",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_compile_error_is_reported_and_skipped",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_blend_and_mix_match_numpy",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_pass_reads_its_own_pixel_byte_for_byte",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_generator_lights_a_transparent_ground",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_face_map_is_one_switch_for_every_effect",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_advance_to_moves_the_clocks_once_per_frame_time",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_two_effect_nodes_advance_the_clocks_once",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_pass_on_a_see_through_ground_never_forces_alpha",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_every_effect_runs_on_the_face_target",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx.py::test_every_field_maker_shows_on_the_faces",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_parse_reads_a_clock",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_parse_refuses_a_bad_clock",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_rate_may_be_a_product_of_params",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_file_may_not_declare_the_clocks_uniform",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_clock_integrates_speed_times_rate_and_wraps_to_its_period",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_knob_step_changes_the_rate_and_never_the_phase",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_an_edit_keeps_a_clock_it_keeps_and_forgets_one_it_drops",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_an_instance_has_its_own_clock",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_clock_reaches_the_shader",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_warps_speed_step_is_continuous",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_ported_rate_params_step_continuously",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_warps_scale_step_re_zooms_and_no_longer_jumps",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_every_pixel_is_its_place_on_the_cylinder",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_wired_straight_into_an_output_it_draws",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_amount_zero_is_the_picture_in_every_mode",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_a_hard_vertical_edge_makes_a_bright_line_there_and_nothing_elsewhere",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_the_defaults_leave_every_frame_byte_identical",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_a_turned_up_mix_changes_the_picture",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_the_file_hot_reloads",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_every_palette_param_takes_a_route",
+   "overturn": true,
+   "why": "Re-proves what test_a_lane_rides_an_effect_param proves: an fx param declared by fx.declare is modulatable and a route moves the state while the base stays. Iterating palette's params only repeats the same declare path, and the Router feed belongs to routing; the order/target skip is a retired-id leftover.",
+   "reason": "duplicate",
+   "covered_by": "tests/test_fx.py::test_a_lane_rides_an_effect_param"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_a_raised_floor_does_not_light_a_see_through_ground",
+   "overturn": false,
+   "why": "body protects the named render outcome (or is a clumsy keep to rewrite, not cut)"
+  }
+ ]
+}

@@ -1,0 +1,218 @@
+{
+ "unit": "panel-9",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_ui_shell.py::test_the_panel_opens_on_graph_filling_the_window",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_system_page_shows_a_config_error_and_notes",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_system_page_shows_one_line_per_device",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_render_error_and_the_dream_error_show_in_the_red_banner",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_system_page_shows_the_dream_error_and_the_stall_log",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_page_param_is_ui_state_not_a_loadable",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_ghost_controls_never_overlap_or_run_off_the_page",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_field_row_and_the_rate_cells_keep_their_menus",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_dim_is_first_on_output_and_the_footer_says_so_while_dimmed",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_dirty_dots_follow_the_poll_cadence",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_modulated_params_draw_a_ghost",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_tooltip_names_the_performer",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_ghost_on_a_compact_slider_and_a_fader_in_a_table",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_every_panel_attribute_the_frame_reads_is_a_real_panels",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_menu_lists_and_unbinds_with_no_midi_adapter",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_unbind_is_not_offered_on_a_meta_only_param",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_menu_offers_learn_desk_and_learn_hand",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_rows_label_opens_its_params_menu",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_every_meter_has_the_band_select_menu",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_picked_control_dims_every_page_but_routing",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_click_on_a_param_maps_the_picked_control",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_footer_says_what_is_picked_and_a_click_lets_go",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_output_body_with_four_outputs_and_overlays_rows_stays_inside",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_output_page_says_what_each_output_shows",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_footer_names_a_black_output",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_line_is_there_only_while_it_is_true",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_line_stands_under_the_toggle_and_fits_the_pane",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_silent_line_says_on_air_and_stays_inside_the_pane",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_source_a_cut_mentions_last_keeps_its_entry",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_no_chip_with_nothing_taken_or_nothing_open",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_no_chip_for_a_pin_refused_for_another_reason",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_cut_cannot_take_a_port_the_read_would_refuse",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_pin_refused_for_another_reason_stays_refused_beside_a_take_over",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_scene_geometry_has_nothing_to_cut_and_keeps_its_draw_order",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_an_outlet_into_scene_geometry_is_the_plain_chips",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_two_cuts_are_one_press_and_both_said",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_two_outlets_on_one_taken_port_cut_one_cable_and_the_second_is_refused",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_meta_bus_cable_is_not_a_cut",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_member_feeding_another_port_leaves_its_other_pin_open",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_plain_chip_never_cuts_whatever_feeds_the_port",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_cut_outlets_pin_opens_though_its_member_feeds_another_port",
+   "overturn": true,
+   "why": "open_ports with warp feeding both ports reads closed, then reads the outlet's pin open once acid holds the taken port while warp feeds only the other; test_a_member_feeding_another_port_leaves_its_other_pin_open asserts the same open_ports reads (warp on output.1, acid on output.all gives out.2 open; warp on both gives none) through the real press",
+   "reason": "duplicate",
+   "covered_by": "tests/test_wire_take_over.py::test_a_member_feeding_another_port_leaves_its_other_pin_open"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_press_once_the_plan_is_gone_refuses",
+   "overturn": false,
+   "why": "body protects the named outcome through real draws or the landing doors; a clumsy keep at worst, which the rewrite note already addresses"
+  }
+ ]
+}

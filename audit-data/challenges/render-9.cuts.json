@@ -1,0 +1,100 @@
+{
+ "unit": "render-9",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_step_continuity.py::test_an_aux_effects_knobs_are_measured_through_its_aux",
+   "overturn": false,
+   "why": "checks the sweep harness wires aux; an app change that ignores aux leaves early==late==0 and render.24 still holds"
+  },
+  {
+   "id": "tests/test_step_continuity.py::test_a_clock_stands_where_the_hour_left_it_and_its_rate_step_moves_nothing",
+   "overturn": false,
+   "why": "tests uv_flow.stand on a synthetic effect written in the test; the real @clock effects are swept by the kept sweep"
+  },
+  {
+   "id": "tests/test_step_continuity.py::test_the_harness_sees_a_param_scaling_a_scrolled_coordinate_the_lint_cannot",
+   "overturn": false,
+   "why": "proves the harness can fail on synthetic shaders; no app change reaches it"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_at_25_frames_a_second_or_fewer_nothing_is_skipped",
+   "overturn": false,
+   "why": "at <=25 fps the beat floor advances every frame; the 25 fps beat test and the multi-node rate sweep catch any THUMB_HZ or phase breakage"
+  },
+  {
+   "id": "tests/test_thumb_rate.py::test_a_node_that_stops_dims_and_is_lit_the_frame_it_makes_one_again",
+   "overturn": false,
+   "why": "model dim/black/relit is in test_a_node_that_made_nothing_is_dimmed; the missed-node-due-at-once gate under rate is held by the mask test, whose mask is made only on the cut's frame and dims if missed does not force it due"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_the_count_is_this_frames_copies",
+   "overturn": false,
+   "why": "asserts a diagnostic counter on the model; a wrong count does not change what is copied, which the rate tests measure"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_a_thumbnails_size_is_its_long_side_at_the_pictures_aspect",
+   "overturn": true,
+   "why": "the only test that checks thumb_size scaling; every kept renderer test uses SIZE=(96,64) or (32,24), under THUMB_PX, so k=1 and they compare to thumb_size itself (circular)",
+   "break": "thumb_size is refactored to return the source size (or a square, or an uncapped scale): every thumbnail is then a full-resolution copy, or squashed, at 25 Hz per wanted node, so GRAPH open costs the projector frame its rate. All kept tests use pictures below 192 px and compare against thumb_size itself, so none fails.",
+   "outcomes": [
+    "render.40"
+   ]
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_a_hot_reload_drops_the_thumbnails_and_makes_them_again",
+   "overturn": false,
+   "why": "asserts r.thumbs is None after on_reload, private scaffolding; the spec names the outcome as a reload keeping the frame drawing"
+  },
+  {
+   "id": "tests/test_time_displace_488.py::test_read_with_a_line_on_at_is_488s_time_displace",
+   "overturn": false,
+   "why": "history: matches a retired PR fixture; test_delay_stack's slit-scan test proves a line on At shows two moments and the at-index tests prove Read's indexing"
+  },
+  {
+   "id": "tests/test_time_displace_488.py::test_where_488_blended_toward_now_read_reads_its_newest",
+   "overturn": false,
+   "why": "history: documents a difference from a retired shader; Read at the newest is covered by test_delay_stack"
+  },
+  {
+   "id": "tests/test_trip_patch.py::test_the_patch_pushes_by_the_formula_it_says",
+   "overturn": false,
+   "why": "the trip patch lives only in tests/trippatch.py; no app feature builds it"
+  },
+  {
+   "id": "tests/test_trip_patch.py::test_amount_zero_is_the_picture_in_both",
+   "overturn": false,
+   "why": "compares a test-only patch with warp.glsl; no app outcome"
+  },
+  {
+   "id": "tests/test_trip_patch.py::test_the_patch_looks_near_the_file",
+   "overturn": false,
+   "why": "measures a test-only experiment patch; no app outcome"
+  },
+  {
+   "id": "tests/test_unwired_thumbs.py::test_at_most_the_budget_a_frame_round_robin",
+   "overturn": false,
+   "why": "covered_by test_the_unwired_budget_goes_round_and_loses_no_wish asserts count <= UNWIRED_PER_FRAME every frame over 60 frames plus all lit and 24-27 copies each, a superset"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_from_rest_at_a_constant_rate_the_phase_is_rate_times_t",
+   "overturn": false,
+   "why": "the t=0 case of test_seeding_then_integrating_is_rate_times_t"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_the_pin_sees_every_road_to_a_rate",
+   "overturn": false,
+   "why": "tests the AST helper of the lint, not the app"
+  },
+  {
+   "id": "tests/test_view_phase.py::test_the_phases_are_not_params",
+   "overturn": false,
+   "why": "a source grep of a naming choice in params.py; the rate-step and wrap tests prove the outcome"
+  },
+  {
+   "id": "tests/test_wave_patch.py::test_every_wave_look_is_the_patch_up_to_rounding",
+   "overturn": false,
+   "why": "compares wave.glsl to a patch built only in tests/wavepatch.py; the patch is not an app feature"
+  }
+ ]
+}

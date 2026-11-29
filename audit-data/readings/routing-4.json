@@ -1,0 +1,725 @@
+{
+ "unit": "routing-4",
+ "area": "routing",
+ "tests": [
+  {
+   "id": "tests/test_routing.py::test_legacy6_reproduces_planedrive_and_u_bands",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_legacy6_matches_the_golden_traces",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_legacy_planedrive_is_the_reference_formula",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "compares legacy_planedrive to the same inline formula, never the legacy6 routes the outcome is about"
+  },
+  {
+   "id": "tests/test_routing.py::test_rot_rate_range_holds_the_reference_drive",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_source_grammar",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.14",
+    "routing.24"
+   ],
+   "rewrite": "keep matches()/channel/number parsing and is_performer; drop the describe() string asserts (not an outcome)",
+   "why": "half of the body pins describe() wording; the parse and is_performer checks are real"
+  },
+  {
+   "id": "tests/test_routing.py::test_json_rows_carry_only_what_differs",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.20"
+   ],
+   "why": "to_json writes only non-defaults, never caught, rest only when set, from_json ignores unknown keys"
+  },
+  {
+   "id": "tests/test_routing.py::test_pickup_never_rides_on_a_performer_row",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.20"
+   ],
+   "why": "pickup is absent from performer rows' json and present on a cc abs row"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_apc40_band_planes_are_the_reference_tables",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks two hand-copied tables in apc40.py and bands.py agree; no routing outcome"
+  },
+  {
+   "id": "tests/test_routing.py::test_midi_map_v1_rows_migrate",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "schema-1 midi_map row migration is listed as not an outcome"
+  },
+  {
+   "id": "tests/test_routing.py::test_table_file_round_trip_and_path",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.17",
+    "routing.18"
+   ],
+   "why": "writes meta rows only one per line, reloads equal, and an unparsable file loads the factory table with an error"
+  },
+  {
+   "id": "tests/test_routing.py::test_old_midi_map_migrates_into_bindings_json",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "midi_map.json import and the Carried part are listed as not outcomes"
+  },
+  {
+   "id": "tests/test_routing.py::test_factory_table_binds_only_real_params",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.38"
+   ],
+   "rewrite": "keep targets exist, ops valid, modulatable, one row per control per layer, referee and remap_factory clean; drop the hard-coded row counts",
+   "why": "the real-param checks protect the factory table but the 23+17+4+1 and 113+... counts break on any added factory row"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_apc_migration_tables_agree_with_the_default_map",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks internal consistency of the APC_REMAP / APC_NEW_ROWS tables against DEFAULT_MAP, not what a load does"
+  },
+  {
+   "id": "tests/test_routing.py::test_factory_files_match_the_code",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.38"
+   ],
+   "why": "bindings.default.json equals Bindings.factory().to_json() at the current schema and is all meta rows"
+  },
+  {
+   "id": "tests/test_routing.py::test_key_adapter_routes_the_old_keymap",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.21",
+    "routing.22"
+   ],
+   "why": "fires step/toggle rows through Router.keys and leaves unknown-key, missing-param and disabled rows dormant"
+  },
+  {
+   "id": "tests/test_routing.py::test_key_rows_with_modifiers_are_distinct_controls",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.21"
+   ],
+   "why": "key:B and key:SHIFT+B fire separately, an unnamed modifier leaves the bare row firing, the edge is asked once"
+  },
+  {
+   "id": "tests/test_routing.py::test_pad_adapter_routes_buttons_and_hat",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.22",
+    "routing.23"
+   ],
+   "why": "pad button and hat presses through Router.pad step/toggle the factory targets"
+  },
+  {
+   "id": "tests/test_routing.py::test_discrete_ops",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.22"
+   ],
+   "why": "act() does set/toggle/fire by param kind and ignores an unknown target"
+  },
+  {
+   "id": "tests/test_routing.py::test_modulate_normalizes_lanes_and_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.1",
+    "routing.4",
+    "routing.5"
+   ],
+   "why": "lane/CEIL push, scale param multiplies, missing scale is dormant, no audio lets go"
+  },
+  {
+   "id": "tests/test_routing.py::test_push_is_centred_where_the_source_rests",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.1",
+    "routing.4"
+   ],
+   "why": "push is depth x (u - rest) with explicit or published rest, and the base returns when the feed is gone"
+  },
+  {
+   "id": "tests/test_routing.py::test_position_op_is_the_position_across_the_whole_throw",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.2",
+    "routing.4"
+   ],
+   "why": "position reaches 0, 0.37 and 1 of the throw on four params and NaN returns the base"
+  },
+  {
+   "id": "tests/test_routing.py::test_position_depth_is_a_fraction_of_the_throw_and_clamps",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.2"
+   ],
+   "why": "depth 0.5 gives half throw and depth 3 clamps at the end stop"
+  },
+  {
+   "id": "tests/test_routing.py::test_dormant_rows_are_no_ops",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.4",
+    "routing.6"
+   ],
+   "why": "disabled, out-of-range lane, non-modulatable, missing target and unfed ext rows move nothing"
+  },
+  {
+   "id": "tests/test_routing.py::test_routes_are_editable_at_runtime",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.10",
+    "routing.2"
+   ],
+   "why": "editing a row's value/op and adding or removing a row changes the next pass's result"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_lane_reads_the_analyzer_and_never_drives_it",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.6"
+   ],
+   "why": "a lane row onto band.3.thr leaves it unmodulated and the analyzer's threshold unchanged"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_legacy6_loadable_replaces_routes_and_lands_bases",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_midi_view_shares_the_table",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.17",
+    "routing.16"
+   ],
+   "rewrite": "drop the 113+6+... and 23+17+4+1 counts; assert a learn on one view lands in bindings.json and a meta row is not unbound from the panel",
+   "why": "protects shared meta table and refusal, but pins factory row counts"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_gated_row_round_trips_and_stays_out_of_ungated_files",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.20"
+   ],
+   "why": "when is written only on a gated row and read back equal"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_gate_holds_a_push_row_and_lets_the_base_back",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.4"
+   ],
+   "why": "a closed gate leaves the row unmodulated, open lands depth on the unmoved base, closing again returns the base"
+  },
+  {
+   "id": "tests/test_routing.py::test_only_fed_sources_can_gate_a_row",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.4"
+   ],
+   "why": "a lane gate never opens, a fed hand gate does"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_hand_presets_name_params_and_lanes_that_exist",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_hand_presets_reach_both_ends_of_their_targets",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_target_has_one_performer",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.14"
+   ],
+   "why": "add and bind raise Owned with owner and asker, replace_owner swaps, a free target takes a row"
+  },
+  {
+   "id": "tests/test_routing.py::test_disabling_releases_and_enabling_asks_again",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.14"
+   ],
+   "why": "disabled rows own nothing, waking onto an owned target raises Owned and stays off"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_continuous_source_has_only_the_performer_ops",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ValueError wording for non-performer ops on a hand source and the absence of the retired replace op; the outcome is the Owned referee"
+  },
+  {
+   "id": "tests/test_routing.py::test_replace_owner_is_the_one_door_onto_a_taken_target",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.14"
+   ],
+   "why": "replace_owner removes whoever owns the target at commit, retargets and wakes rows in place"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_loadable_with_two_owners_keeps_the_first_and_says_so",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_loadable_load_lists_what_it_dropped",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.15"
+   ],
+   "why": "loading two performers on one target keeps the first, lists the second in dropped, cleared by an edit"
+  },
+  {
+   "id": "tests/test_routing.py::test_audit_1_a_relative_writer_on_the_base_holds_under_modulation",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.1"
+   ],
+   "why": "twenty base writes under a push move the base exactly and the offset never folds in"
+  },
+  {
+   "id": "tests/test_routing.py::test_audit_2_two_position_rows_on_one_target_is_impossible",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "second performer raising Owned is proven there; position at 0.2 is in the position-op test",
+   "covered_by": "tests/test_routing.py::test_a_target_has_one_performer"
+  },
+  {
+   "id": "tests/test_routing.py::test_audit_3_a_knob_moves_the_return_value_under_a_hand",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.14",
+    "routing.2"
+   ],
+   "why": "a MIDI abs row coexists with a hand position row, moves the base, and its value shows when the hand leaves"
+  },
+  {
+   "id": "tests/test_routing.py::test_audit_4_a_hand_cannot_own_a_target_twice",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only asserts a second row on an owned target raises Owned, same as the first referee test",
+   "covered_by": "tests/test_routing.py::test_a_target_has_one_performer"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_backup_is_kept_before_every_rewrite_and_never_over_a_hand_made_one",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.18"
+   ],
+   "rewrite": "use a bindings/3 file rather than SCHEMA_V2 as the old table; keep first backup, dated second, hand copy untouched, failed backup leaves file as it was",
+   "why": "protects no-backup-no-rewrite but builds its old file at schema 2, which no Mac holds"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_unknown_schema_is_reported_not_migrated",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.18"
+   ],
+   "rewrite": "keep the unknown-schema error, untouched file and factory table; drop the schema-less schema-1 migration lines",
+   "why": "the unknown-schema half protects 18; the last lines pin the schema-1 migration"
+  },
+  {
+   "id": "tests/test_routing.py::test_r_and_the_f_keys_are_table_rows_that_fire_their_params",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.21"
+   ],
+   "why": "R, F3, shift-F8 and F1+F2 fire exactly their params through Router.keys"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_older_file_gets_the_moved_keys_only_where_they_are_free",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "plan 11/15 key rows added to a pre-plan file; the free-only add with one backup is proven by the home test",
+   "covered_by": "tests/test_routing.py::test_an_older_file_gets_home_where_it_is_free"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_chord_fires_only_its_own_row",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.21"
+   ],
+   "why": "cmd/ctrl-Z undo and shifted chords redo alone, unspelled chords and bare Z fire nothing"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_older_file_gets_the_undo_keys_where_they_are_free",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same free-only add, one backup and quiet second load as the home test, for the undo keys",
+   "covered_by": "tests/test_routing.py::test_an_older_file_gets_home_where_it_is_free"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_older_file_gets_home_where_it_is_free",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.19",
+    "routing.18"
+   ],
+   "why": "an old file gains missing factory rows once with a bak-v4 copy, a quiet second load, and the owner's own rows kept"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_clip_stop_save_bar_is_retired_and_the_row_freed",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "removal of a retired plan-15 row group from an old file; one step of a plan, not an outcome"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_old_crossfader_row_moves_to_the_decks_with_a_backup",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.19",
+    "routing.18"
+   ],
+   "why": "the overlay.bg/output.dim crossfader row moves to output.xfade once with backup, an owner-changed row is untouched"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_old_t_and_zero_key_rows_go_from_an_old_file_with_a_backup",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "one more single-step remap whose mechanism (backup, once, quiet) the crossfader test proves",
+   "covered_by": "tests/test_routing.py::test_an_old_crossfader_row_moves_to_the_decks_with_a_backup"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_master_faders_old_row_moves_to_the_dim_and_the_gain_keeps_the_panel",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "another single row remap with backup and quiet reload, same mechanism as the crossfader test",
+   "covered_by": "tests/test_routing.py::test_an_old_crossfader_row_moves_to_the_decks_with_a_backup"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_theme_row_in_an_old_bindings_file_is_remapped_to_the_loadable_bank",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "plan 13 theme.* to preset.* rename with a hard-coded 16+24+1+1+1 note count"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_user_row_on_a_moved_apc_note_is_kept",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "free-only remap is shown there, and the body pins a brittle note-count sequence from many plans",
+   "covered_by": "tests/test_routing.py::test_an_older_file_gets_home_where_it_is_free"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_schema_2_file_gets_the_moved_factory_rows_once",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "plan 15 TAP/NUDGE move; contains an 'or True' assert that cannot fail"
+  },
+  {
+   "id": "tests/test_routing.py::test_rests_are_read_through_rest_of",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.1"
+   ],
+   "why": "rest_of reads the published rest per lane, 0 for an unpublished or bad index"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_macro_owned_by_a_hand_scales_a_lanes_push_the_same_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.5",
+    "routing.7"
+   ],
+   "why": "a hand positioning macro.2 scales a lane's push the same frame and lets go together"
+  },
+  {
+   "id": "tests/test_routing.py::test_every_corpus_loadable_names_real_params_with_one_owner",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_converted_loadables_values_are_bases_a_loadable_would_save",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_lfo_breathe_is_the_chain_the_plan_draws",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_live_table_writes_only_the_meta_controls",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.17"
+   ],
+   "why": "bindings.json never gets routes, macros or patch-layer rows and a restart lands nothing from it"
+  },
+  {
+   "id": "tests/test_routing.py::test_router_describe_uses_the_adapters_names",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins exact describe strings, which the spec lists as not outcomes"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_older_file_gets_the_bank_pads_with_a_backup",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_second_launch_writes_nothing_and_says_nothing",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_row_the_owner_put_on_a_bank_pad_is_left_alone",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_remap_whose_backup_fails_writes_nothing",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_launch_whose_backup_fails_then_succeeds_rewrites_once",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_old_shape_pads_are_swapped_and_a_changed_row_is_left_alone",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "swaps plan 13/19 shape pads from a schema-2 file into bank rows; a migration step of plans long done"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_qualifier_is_general_any_scheme_takes_a_role",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins string helpers base_scheme/head/bare/describe, listed as internal; two-pad behaviour is in the router tests"
+  },
+  {
+   "id": "tests/test_routing.py::test_an_unqualified_pad_row_is_the_primary_pads",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "role_of resolution is exercised by what the router does with two pads",
+   "covered_by": "tests/test_routing.py::test_the_router_keeps_two_pads_apart"
+  },
+  {
+   "id": "tests/test_routing.py::test_the_router_keeps_two_pads_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23",
+    "routing.29"
+   ],
+   "why": "a second pad feeds axis@p2 and fires only its own rows, the primary hears only itself, and it is taken away when off"
+  },
+  {
+   "id": "tests/test_routing.py::test_each_pad_times_its_own_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "each pad's hold row fires on its own timer and the other pad's press does not reset it"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_row_qualified_with_the_primary_pads_own_role_is_its",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.29"
+   ],
+   "why": "pad@pad and axis@pad rows fire and read only for the primary pad"
+  },
+  {
+   "id": "tests/test_routing.py::test_every_factory_loadable_lands_the_same_values_one_frame_earlier",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in tests/test_routing.py (already cut from the suite); the unit file is stale"
+  },
+  {
+   "id": "tests/test_routing.py::test_a_cycle_without_a_delay_disables_its_last_cable_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.8"
+   ],
+   "why": "the last cable of a delay-less loop is kept off with a note, row stays enabled, and runs when the loop is removed"
+  },
+  {
+   "id": "tests/test_routing.py::test_sinks_still_send_after_apply",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.7",
+    "routing.28"
+   ],
+   "why": "a param landed early in the pass and one landed by apply both reach a sink at this frame's value"
+  },
+  {
+   "id": "tests/test_routing_boundary.py::test_only_router_modulate_calls_param_modulate",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.40"
+   ],
+   "why": "AST walk finds Param.modulate called only inside Router.modulate in routing.py"
+  },
+  {
+   "id": "tests/test_routing_boundary.py::test_the_shared_sources_write_no_param",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.39"
+   ],
+   "why": "AST pin that routing_sources calls no param writer and names no registry or param"
+  },
+  {
+   "id": "tests/test_routing_boundary.py::test_routing_imports_nothing_above_it",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.39"
+   ],
+   "why": "import walls for routing.py and routing_sources.py"
+  },
+  {
+   "id": "tests/test_routing_boundary.py::test_the_lazy_imports_are_the_pinned_ones",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.39"
+   ],
+   "why": "only routing_sources imports glfw and gamepad lazily, routing none"
+  },
+  {
+   "id": "tests/test_routing_boundary.py::test_a_name_on_a_wall_means_its_split_too",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "tests the test file's own _crosses helper, not any app code"
+  },
+  {
+   "id": "tests/test_routing_boundary.py::test_importing_routing_pulls_in_no_adapter_or_panel",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.39"
+   ],
+   "why": "fresh interpreter import leaves adapters and panel out of sys.modules"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_each_router_resolves_an_address_against_its_own_tables_primaries",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.29"
+   ],
+   "why": "axis@pad:RT reads the bare lanes only on the router whose table's primary is pad and re-resolves on change"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_each_router_reads_the_pad_feel_of_its_own_table",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.32"
+   ],
+   "why": "pad feel applies to axis only, other sources have none, and followers are per router"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_a_routers_modifiers_stay_off_the_sources",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.30",
+    "routing.12"
+   ],
+   "why": "mod lanes live on each router's own layer and vanish when the modifier is removed"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_a_routers_mod_vector_is_built_when_its_modifiers_change_and_never_per_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.10",
+    "routing.12"
+   ],
+   "why": "the mod lane vector is stable across frames and carries chained modifier values"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_sources_are_keyword_only",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a constructor signature so an old caller gets TypeError"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_the_sources_hold_the_tables_weakly",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the weakref list and a primaries push into tables, internal bookkeeping"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_one_clock_for_every_router_over_the_sources",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.30"
+   ],
+   "why": "the first bank's clock is shared by every router, the same one is fine and another is refused"
+  },
+  {
+   "id": "tests/test_routing_sources.py::test_a_router_from_before_the_split_survives_a_hot_reload",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "hot-reload re-classing of pre-plan-44 routers is listed as not an outcome"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_sink_row_is_a_meta_row_never_a_performer_and_round_trips",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.28",
+    "routing.17"
+   ],
+   "rewrite": "drop the router.describe string asserts; keep meta row, no performer, write/reload and bad-row refusal",
+   "why": "protects sink rows as meta rows but pins describe wording"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_sink_row_on_an_owned_param_asks_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.28"
+   ],
+   "why": "a sink row on a hand-owned param raises nothing and leaves the owner"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_send_list_translates_to_rows_lane_star_first",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "translation of the bridge's old send list, a one-time config migration"
+  },
+  {
+   "id": "tests/test_sinks.py::test_sink_values_read_effective_values_and_an_explicit_row_wins_its_channel",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.28"
+   ],
+   "why": "sink_values reads eff norm, lane/CEIL, explicit row beats the star, zero without analyzer"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_bridges_send_list_becomes_sink_rows_once_with_one_note",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "one-time seeding of sink rows from the old send config with its note wording"
+  }
+ ],
+ "spec_missing": []
+}

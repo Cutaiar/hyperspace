@@ -1,0 +1,979 @@
+{
+ "unit": "host-1",
+ "area": "host",
+ "tests": [
+  {
+   "id": "tests/test_app_bands.py::test_the_bands_never_raise_whatever_the_audio_is",
+   "verdict": "keep",
+   "outcomes": [
+    "host.45"
+   ],
+   "why": "asserts lanes/CEIL scaling and () for nine broken or absent analyzers"
+  },
+  {
+   "id": "tests/test_app_bands.py::test_the_renderer_gets_this_frames_lanes_after_the_step_and_before_the_draw",
+   "verdict": "keep",
+   "outcomes": [
+    "host.45",
+    "host.1"
+   ],
+   "why": "frame log shows lanes read once between integrate and render.draw and the renderer holds them"
+  },
+  {
+   "id": "tests/test_app_bands.py::test_a_raising_step_still_hands_over_the_bands_and_draws",
+   "verdict": "keep",
+   "outcomes": [
+    "host.45",
+    "host.3"
+   ],
+   "why": "a raising modulate still leaves the bands on the renderer and both windows draw; a raising analyzer gives ()"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported",
+   "verdict": "keep",
+   "outcomes": [
+    "host.11"
+   ],
+   "why": "subprocess import of app lists no gated adapter module"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_shut_gate_opens_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.11"
+   ],
+   "why": "disabled [[devices]] entries open nothing and _open_dream is off by default"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_pad_gate_is_open_by_default",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins config.devices' exact default pad dict (dial_left, hid, controller) and registry internals, which is the devices part's, not the host's"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_broken_adapter_is_a_note_not_a_crash",
+   "verdict": "keep",
+   "outcomes": [
+    "host.11"
+   ],
+   "why": "failing adapters and a missing torch give error status, notes and a fix-naming dream message instead of a crash"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_keys_fire_on_the_edge_from_either_window_unless_imgui_is_typing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.5"
+   ],
+   "why": "edge fires once from either window and not from the control window while typing"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_keys_hold_time_reads_the_frames_clock",
+   "verdict": "keep",
+   "outcomes": [
+    "host.5"
+   ],
+   "why": "held() is measured on the now it is given and restarts on a new press"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_keys_read_the_modifiers_the_table_spells",
+   "verdict": "keep",
+   "outcomes": [
+    "host.5"
+   ],
+   "why": "shift/super/control read from either window, which Cmd+R and Cmd+[ depend on"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_mouse_orbits_pans_and_zooms_on_the_base",
+   "verdict": "keep",
+   "outcomes": [
+    "host.6"
+   ],
+   "why": "drives Mouse.poll over fake glfw and checks relative base moves for orbit, pan and wheel zoom"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_close_all_closes_every_adapter_then_stops_audio_and_survives_a_broken_one",
+   "verdict": "keep",
+   "outcomes": [
+    "host.7"
+   ],
+   "why": "close_all closes in order, stops audio last and a raising close does not stop the rest"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_frame_runs_in_the_documented_order",
+   "verdict": "keep",
+   "outcomes": [
+    "host.1",
+    "host.3"
+   ],
+   "why": "asserts the whole frame call log equals ORDER plus ground, dim and a clean frame clearing the toast"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_frame_feeds_the_shared_sources_not_the_router",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins that feeds receive router.sources and Host has no sources attribute, a plan 44 wiring choice; the frame order is proved elsewhere"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_main_hands_the_router_its_lfos",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "parses Deck.build's source for a use_lfos call text instead of showing LFOs step"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_main_hands_the_router_its_envelopes_and_sequencer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "string-indexes Deck.build source and targets text; a correct refactor of the build lines breaks it"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_an_absent_pad_or_adapter_is_simply_skipped",
+   "verdict": "keep",
+   "outcomes": [
+    "host.1"
+   ],
+   "why": "frame with no devices or an empty registry runs the same order minus device steps"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_raising_step_is_recorded_and_the_windows_still_draw",
+   "verdict": "keep",
+   "outcomes": [
+    "host.3"
+   ],
+   "why": "raising modulate sets runtime_error, stops the pass, and the integrator, world and both draws still run"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_raising_world_step_is_recorded_and_the_windows_still_draw",
+   "verdict": "keep",
+   "outcomes": [
+    "host.3"
+   ],
+   "why": "a raising world.frame is recorded under world and both windows still draw"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_raising_adapter_is_a_note_that_survives_the_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "host.3"
+   ],
+   "why": "raising midi, hands and bridge sink each are noted, survive the frame, and a clean frame clears them"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_relative_writers_run_with_the_setters_and_move_the_base",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.1",
+    "host.5"
+   ],
+   "rewrite": "assert Up rides view.depth4 once and the sticks write camera bases between the key rows and the macros; drop the W-plane and yaw/pitch/zoom pairwise order",
+   "why": "pins the exact call order of every stick writer, which is pad internals, around one real outcome (writes land before macros)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_routed_right_stick_leaves_the_w_rates_alone",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pad camera-job rule driven by a stub's claimed__returns; belongs to the devices part, not a host outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_sticks_camera_job_reads_through_the_pads_feel",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pad feel lanes through a stub's felt__returns; pad internals, not a host outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_cmd_brackets_go_back_and_forward_through_the_pages_visited",
+   "verdict": "keep",
+   "outcomes": [
+    "host.5"
+   ],
+   "why": "Cmd+[ and Cmd+] walk the page history and a new visit drops the forward run"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_loop_keys_outside_the_table",
+   "verdict": "keep",
+   "outcomes": [
+    "host.5",
+    "host.9"
+   ],
+   "why": "Esc never quits, Q quits, Cmd+R restarts and claims R's edge, panel restart request restarts"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_host_close_list_is_every_adapter_in_shutdown_order",
+   "verdict": "keep",
+   "outcomes": [
+    "host.7",
+    "host.11"
+   ],
+   "why": "adapters equals (media, devices, dream) and close order is media, devices last-first, then audio"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_library_never_imports_config",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a library import wall (ARCHITECTURE) that is not a host outcome; the library part owns it"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_render_window_is_transparent_only_when_the_config_asks",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "overlay window hints are not a spec outcome and test_hotplug already checks output 1's alpha hint"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_config_defaults_shut_overlay",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "asserts the DEFAULTS constant is False and that _overlay_allowed of that same dict is False"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_config_screen_that_cannot_be_used_is_minus_one_and_one_note",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "unusable monitor values become -1 with one note each and the window opens at the default spot"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_screens_by_name_survive_the_plug_order",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "named twins resolve to their own screens whichever order the window system lists them"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_output_1_named_only_in_the_list_is_resolved_and_said",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22",
+    "host.21"
+   ],
+   "why": "a name given only in [[output.screens]] reaches output 1, an unknown name is -1 with one note"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_later_output_whose_named_screen_is_absent_is_not_opened",
+   "verdict": "keep",
+   "outcomes": [
+    "host.24",
+    "host.22"
+   ],
+   "why": "later outputs on missing or ambiguous named screens are not opened and said once, output 1 always opens"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_windows_open_where_placement_says",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "first launch, remembered rect, config screens, unplugged projector, no screens and a raising placement all open reachable windows"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_exits_save_the_windowed_rects",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.23",
+    "host.9",
+    "host.7"
+   ],
+   "rewrite": "keep the saved-rect, fullscreen, minimised and restart-order checks; drop the inspect.getsource index asserts on app.main",
+   "why": "saved-rect and restart behavior is real but the tail asserts string positions in main's source"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_both_exits_destroy_every_window_before_terminate",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.7"
+   ],
+   "rewrite": "keep _destroy_windows skipping None and surviving a raise, and the restart order; drop the main-source substring asserts",
+   "why": "the behavior protects the exit crash outcome but the last lines pin main's literal source text"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_app_starts_with_knob_smoothing_at_80_ms_and_a_show_keeps_its_own",
+   "verdict": "keep",
+   "outcomes": [
+    "host.42"
+   ],
+   "why": "launches a rig and checks desk.slew is 80 ms, clean, kept when saved and reset on new (absent from the current file, judged from 93d7c47)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_one_window_per_listed_output",
+   "verdict": "keep",
+   "outcomes": [
+    "host.24"
+   ],
+   "why": "one window per listed output titled, shared with root, cascaded off output 1's spot"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_later_output_whose_screen_is_absent_is_not_opened",
+   "verdict": "keep",
+   "outcomes": [
+    "host.24"
+   ],
+   "why": "index-addressed later output on a missing screen is not opened and said; an uncreatable window is not opened and the launch goes on"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_exits_save_one_rect_per_output",
+   "verdict": "keep",
+   "outcomes": [
+    "host.23"
+   ],
+   "why": "one rect per output saved, unopened or minimised outputs keep their old entry"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_root_window_is_hidden_and_shares_with_every_other",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.31"
+   ],
+   "rewrite": "keep the hidden, single-sample, non-transparent root hints and visible-after; drop the main-source substring and index asserts",
+   "why": "pins main's source text for pacer targets and swap order rather than the hidden root's behavior"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_hot_reload_runs_with_the_render_context_current",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.14"
+   ],
+   "rewrite": "keep the log order render context current before reloader.poll; drop the getsource lambda text assert",
+   "why": "the frame order check is real but the last line greps main's source"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_only_the_first_output_waits_for_the_screen",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.24",
+    "host.33"
+   ],
+   "rewrite": "keep the presenter log, the closed unbuildable output and its note; drop the main-source index asserts and the swap_interval text check",
+   "why": "presenter opening behavior is real but half the body greps main's source"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_output_1_failing_its_presenter_stops_the_launch",
+   "verdict": "keep",
+   "outcomes": [
+    "host.24"
+   ],
+   "why": "output 1's presenter failing raises and leaves the root context current"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_one_output_draws_the_view_renderer_draw_would",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.31",
+    "host.32"
+   ],
+   "rewrite": "keep the draw log, view fields and handoff checks; drop the Renderer.draw getsource substring asserts",
+   "why": "draw path is behavior but the tail compares source text of Renderer.draw"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_rendering_context_is_flushed_before_a_presenter",
+   "verdict": "keep",
+   "outcomes": [
+    "host.32",
+    "host.33"
+   ],
+   "why": "draw, flush, later outputs, then output 1 last and the root current again, with no swap for a zero-size window"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_raising_presenter_does_not_stop_the_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "host.32",
+    "host.19"
+   ],
+   "why": "a raising presenter warns naming the output, others still swap, output 1's caught error is raised after, no swap on a failed draw"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_later_output_whose_view_failed_says_so_and_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "host.32"
+   ],
+   "why": "a later output's caught draw error goes on its slot, is not shown or swapped, others present, a good frame clears it"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_output_1_failing_its_present_reaches_the_red_banner",
+   "verdict": "keep",
+   "outcomes": [
+    "host.32",
+    "host.19"
+   ],
+   "why": "output 1's present failure raises after the others swap and frame marks a render failure, not a drawn frame"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_pending_gl_error_is_told_not_hidden_and_not_blamed_on_the_flush",
+   "verdict": "keep",
+   "outcomes": [
+    "host.19"
+   ],
+   "why": "pending GL errors are told before the flush, out-of-memory reaches the banner and the rest the log"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_every_output_is_applied_and_polled_for_keys",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.5",
+    "host.24"
+   ],
+   "rewrite": "keep the apply order and the Keys-from-any-window check; drop the two getsource substring asserts on main",
+   "why": "behavior half is real but the last asserts are strings in main's source"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_later_output_is_the_configs_and_never_overlay",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins _later_output's field mapping and overlay refusal on a Slot, an internal choice with no spec outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_switches_are_registered_from_the_configs_launch_values",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.26"
+   ],
+   "rewrite": "keep the registered output.N switch values and that the next frame's View uses them; drop the src.index ordering asserts on main and Deck.build",
+   "why": "launch switch seeding is an outcome but the opening asserts string positions in source"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_media_exit_joins_everything_within_two_seconds",
+   "verdict": "keep",
+   "outcomes": [
+    "host.7",
+    "host.46"
+   ],
+   "why": "opens real media, closes it inside 2 s and no media thread is left"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_resolver_stamp_moves_when_a_download_lands",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a media resolver stamp detail with a SimpleNamespace folder; the media part owns how rescans are triggered"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck",
+   "verdict": "keep",
+   "outcomes": [
+    "host.7"
+   ],
+   "why": "subprocess with stuck reads and transcode closes in under 2 s and exits"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_graph_preview_rides_on_output_1_only_when_asked",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "output 1's view publishes the preview tap only after want() and not otherwise"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_orbit_under_a_performer_moves_the_base_by_its_delta",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only drives Param.nudge under modulate/apply, which is params code, not an app function",
+   "covered_by": "tests/test_params.py::test_nudge_and_scale_under_modulation_move_the_base"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_zoom_under_a_performer_scales_the_base_by_its_factor",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only drives Param.scale under modulate/apply, the params part's behavior",
+   "covered_by": "tests/test_params.py::test_nudge_and_scale_under_modulation_move_the_base"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_ride_depth_under_a_performer_moves_the_base_in_octaves",
+   "verdict": "keep",
+   "outcomes": [
+    "host.5"
+   ],
+   "why": "calls app._ride_depth and checks the base moves from the first sub-detent frame and sums in octaves"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_ride_depth_without_a_performer_accumulates_sub_detent_moves",
+   "verdict": "keep",
+   "outcomes": [
+    "host.5"
+   ],
+   "why": "calls _ride_depth with no performer and checks sub-detent accumulation lands"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_wheel_zoom_keeps_the_point_under_the_cursor",
+   "verdict": "keep",
+   "outcomes": [
+    "host.6"
+   ],
+   "why": "calls _zoom_about and checks zoom factor and pan keep the cursor point fixed"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_wheel_zoom_pinned_at_a_stop_by_a_performer_moves_only_the_return_value",
+   "verdict": "keep",
+   "outcomes": [
+    "host.6"
+   ],
+   "why": "a pinned zoom moves the base but not the pan, and off the stop the pan follows the effective ratio"
+  },
+  {
+   "id": "tests/test_awake.py::test_caffeinate_holds_display_and_idle_sleep_tied_to_our_pid",
+   "verdict": "keep",
+   "outcomes": [
+    "host.10"
+   ],
+   "why": "fake popen sees caffeinate -d -i -w pid and close terminates it once"
+  },
+  {
+   "id": "tests/test_awake.py::test_not_macos_or_no_caffeinate_is_a_note_never_a_raise",
+   "verdict": "keep",
+   "outcomes": [
+    "host.10"
+   ],
+   "why": "non-mac, missing caffeinate and a denied popen are notes with no process"
+  },
+  {
+   "id": "tests/test_awake.py::test_keep_awake_is_on_by_default_and_the_config_can_turn_it_off",
+   "verdict": "keep",
+   "outcomes": [
+    "host.10"
+   ],
+   "why": "_open_awake returns None only for keep_awake false and opens otherwise"
+  },
+  {
+   "id": "tests/test_awake.py::test_the_real_caffeinate_asserts_no_display_sleep_and_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "host.10"
+   ],
+   "why": "on a Mac pmset shows the display-sleep assertion for the real child and close ends it"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_deck_built_the_old_way_and_the_new_way_reach_the_same_state",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "compares Deck.build to a copy of the pre-D1 boot at 749be48, a plan's refactor proof (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck.py::test_one_sources_fed_once_drives_two_routers_as_one_router_did",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "shared Sources driving a second deck's router is what the beside test also proves over the same corpus walk (absent from the current file)",
+   "covered_by": "tests/test_deck.py::test_a_deck_beside_changes_nothing_on_air_and_lands_what_one_deck_lands"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_deck_beside_changes_nothing_on_air_and_lands_what_one_deck_lands",
+   "verdict": "keep",
+   "outcomes": [
+    "host.42",
+    "host.4"
+   ],
+   "why": "an empty deck beside leaves the first unchanged and a loaded one lands the same performance values every frame (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck.py::test_two_routers_with_different_modifiers_each_keep_their_own_mod_lanes",
+   "verdict": "keep",
+   "outcomes": [
+    "host.42"
+   ],
+   "why": "two routers over one Sources keep their own mod lanes equal to solo routers"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_clock_other_than_the_shared_sources_is_refused_before_anything_registers",
+   "verdict": "keep",
+   "outcomes": [
+    "host.42"
+   ],
+   "why": "Deck.build with a different clock raises before any hook runs"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_deck_holds_the_meta_boot_hands_out",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts identity between the test helper boot's handles and Deck attributes"
+  },
+  {
+   "id": "tests/test_deck.py::test_two_registries_share_no_frame_state",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins Registry class-level default attributes for a pre-reload registry, a params-part internal"
+  },
+  {
+   "id": "tests/test_deck.py::test_main_builds_its_deck_once_and_the_frame_order_is_unchanged",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "repeats ORDER as a literal list and adds AST and source-text checks of main",
+   "covered_by": "tests/test_app_boundary.py::test_the_frame_runs_in_the_documented_order"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_build_keeps_mains_order",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "string-indexes Deck.build's source lines; a correct reorder or refactor that keeps outcomes breaks it"
+  },
+  {
+   "id": "tests/test_deck.py::test_every_swap_target_lives_in_a_watched_module",
+   "verdict": "keep",
+   "outcomes": [
+    "host.16",
+    "host.13"
+   ],
+   "why": "every Deck.targets entry names a watched module that defines the object's class, deck first, each object once"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_save_of_deck_py_re_classes_the_live_deck_and_back_fills_a_new_field",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14"
+   ],
+   "why": "saving a copy of deck.py with a new field re-classes the live deck and backfills it"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_band_hooks_are_the_meta_and_two_decks_leave_them_once",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.42"
+   ],
+   "rewrite": "keep the behavioral part (a second deck with attach/startup/install off re-lands nothing and leaves hooks alone); drop the getsource asserts on Deck.build and main",
+   "why": "the behavior protects a deck beside installing nothing, but the last lines grep source text"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_renderer_and_a_stand_in_state_together_are_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "host.42"
+   ],
+   "why": "Deck.build raises for fx or ghost handed in with a renderer"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_panel_hook_gets_what_the_outputs_hook_returned",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins hook argument plumbing between Deck.build and main (DeckHooksMade is listed not an outcome)"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_hooks_hand_their_objects_on_and_into_the_record",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the made record's fields and hook handoff, plumbing the spec excludes"
+  },
+  {
+   "id": "tests/test_deck.py::test_mains_hooks_name_a_missing_dependency",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "asserts two message strings exist in app.main's source text and runs nothing"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_at_0_exactly_today_and_on_air_is_the_side_the_fader_is_on",
+   "verdict": "keep",
+   "outcomes": [
+    "host.37"
+   ],
+   "why": "on air follows the fader side with pointers and parked list"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_fader_sitting_at_the_middle_does_not_flap",
+   "verdict": "keep",
+   "outcomes": [
+    "host.37"
+   ],
+   "why": "jitter about the middle never flips on air and a real crossing past MIDDLE does"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_crossing_moves_on_air_once_and_each_player_with_its_duty",
+   "verdict": "keep",
+   "outcomes": [
+    "host.37",
+    "host.41",
+    "host.2"
+   ],
+   "why": "one on_air move, players by duty, keys and mouse follow, panel stays, undo latched"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_keys_pointed_elsewhere_go_to_the_picture_at_a_crossing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.37"
+   ],
+   "why": "keys pointed at the off-air deck are moved to the picture at a crossing"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_held_chase_lets_go_on_the_deck_left_one_step_on_its_stack",
+   "verdict": "keep",
+   "outcomes": [
+    "host.37"
+   ],
+   "why": "a held chase on the deck leaving air is released with at most one undo step"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_no_meta_param_jumps_at_the_middle",
+   "verdict": "keep",
+   "outcomes": [
+    "host.37",
+    "host.38"
+   ],
+   "why": "after a copy and a crossing no meta param other than xfade changes across ten frames (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_only_the_deck_on_air_lands_the_meta_after_a_crossing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.2",
+    "host.37"
+   ],
+   "why": "reg.lands for a meta param moves to the deck now on air"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_desk_fader_on_a_meta_param_reads_on_across_the_middle",
+   "verdict": "keep",
+   "outcomes": [
+    "host.41"
+   ],
+   "why": "a caught desk fader row keeps its catch and value across a crossing and moves on a new message"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_timed_fade_runs_the_param_over_its_seconds_and_crosses_once",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "timed fade runs xfade up over xfade_s, crosses once and runs home"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_0_seconds_cuts_at_the_next_tick",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "0 s fade cuts to the far end on the next tick"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_hand_on_the_fader_ends_a_timed_fade_there",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "setting the fader by hand ends the timed fade at that value"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_copy_then_every_patch_param_of_both_decks_equal_each_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "over every corpus loadable patch a copy leaves both decks' patch params bit equal for 120 frames (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_carries_the_pose_and_the_phases_not_the_doc_s_folded_ones",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "a copy carries view angles and phases as separate objects"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_after_a_chase_with_a_push_out_does_not_jump",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "a copy after a chase keeps the trim ledger and values equal for 30 frames"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_onto_a_deck_that_had_another_row_there_keeps_the_ledger",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "copy onto a deck with a different row still lands the chase ledger"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_copy_leaves_the_mirror",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "copy leaves the shared ghost.mirror untouched and out of the patch doc"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_is_one_step_on_the_off_air_stack_and_its_undo_puts_the_look_back",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "a copy is one undo step on the off-air stack, none on the air stack, and undo restores the look (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_copying_onto_an_empty_deck_leaves_no_undo_back_to_black",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "copy onto an empty deck leaves no undo step"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_of_unsaved_edits_is_dirty_and_a_clean_look_clean",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "copy keeps dirty state, clean stays clean, unsaved new stays unsaved (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_nothing_of_a_copy_is_shared_after_it",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40"
+   ],
+   "why": "editing the copy's knob, row and LFO leaves the on-air deck unchanged"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_main_moves_nothing_and_calls_no_verb",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks main's source has no meta verbs, plan D5c's neutral wiring before D5d wired them, plus source strings"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_frame_runs_the_deck_parked_list_it_is_handed",
+   "verdict": "keep",
+   "outcomes": [
+    "host.4"
+   ],
+   "why": "the parked list the frame iterates follows the crossing"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_mixer_plays_the_deck_on_air",
+   "verdict": "keep",
+   "outcomes": [
+    "host.46"
+   ],
+   "why": "MediaIO polls the silent deck first and plays only the heard deck"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_deck_leaving_the_air_lets_its_soundtrack_go_and_coming_back_asks_again",
+   "verdict": "keep",
+   "outcomes": [
+    "host.46"
+   ],
+   "why": "a deck off air releases its soundtrack once and asks again on return"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_poi_guide_is_on_the_picture_of_the_deck_its_pad_is_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests poi.guides over a state object, the poi part's rule rather than a host outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_main_puts_the_meta_wires_on_both_renderers",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "asserts three source substrings of app.main and runs nothing"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_lend_goes_once_across_a_whole_fade_and_is_not_restarted_at_the_middle",
+   "verdict": "keep",
+   "outcomes": [
+    "host.36"
+   ],
+   "why": "the dream worker is lent once to the deck coming in and back once on the return"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_fade_back_short_of_the_far_end_returns_the_worker_once",
+   "verdict": "keep",
+   "outcomes": [
+    "host.36"
+   ],
+   "why": "a fade that turns back returns the worker once"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_deck_with_no_dream_coming_in_leaves_the_worker_until_the_end",
+   "verdict": "keep",
+   "outcomes": [
+    "host.36"
+   ],
+   "why": "no lend while the deck coming in has no dream"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_k_is_the_other_decks_share_and_0_at_either_end",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "Fade.k is the off-air deck's share and 0 at an end"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_system_names_the_deck_off_air_and_says_when_the_backdrop_draws_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the SYSTEM page's exact wording strings, which the spec excludes"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_save_lands_no_new_graph_so_it_asks_for_no_warm_draw",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "a save asks for no warm draw, a new graph does, once"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_real_save_on_the_deck_off_air_keeps_its_spec",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "a real save on the off-air deck keeps its graph spec (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_warm_asked_during_a_fade_or_for_a_deck_gone_on_air_draws_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "no warm draw during a fade or for a deck now on air"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_failed_warm_draw_is_said_and_outlasts_the_frames_at_0",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35",
+    "host.34"
+   ],
+   "why": "a failed warm draw is said, warm_error persists and clears after a good draw"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_backdrop_never_keeps_a_fades_texture_that_failed_or_went",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "the backdrop gets the fade's texture only when it drew and drops it on close"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_copy_then_xfade_1_is_deck_1_at_0",
+   "verdict": "keep",
+   "outcomes": [
+    "host.40",
+    "host.34"
+   ],
+   "why": "real GL: after a copy the fader at the far end draws what deck 1 drew, byte equal without feedback, per corpus patch (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_mix_either_side_of_the_middle_is_one_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34",
+    "host.37"
+   ],
+   "why": "real GL: the picture at 0.5 from either side differs by at most 2 (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_preview_road_draws_at_the_preview_size_and_reuses_a_fades_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "real GL: the preview draws once small and reuses a fade's frame with no second draw (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_warm_draw_compiles_now_and_leaves_the_picture_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "real GL: after a warm draw the first full frame equals a cold deck's, feedback looks included (absent from the current file)"
+  }
+ ],
+ "spec_missing": []
+}

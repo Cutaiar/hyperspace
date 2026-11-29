@@ -1,0 +1,100 @@
+{
+ "unit": "devices-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_base_chase.py::test_a_cc_row_on_it_records_no_press_and_a_lost_desk_lets_go",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_bridge.py::test_cc14_pair_is_msb_then_lsb_on_the_pair_channel",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_bridge.py::test_pitch_lane_is_its_own_channel",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_bridge.py::test_capacity",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_bridge.py::test_rate_zero_sends_every_frame_it_changes",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_bridge.py::test_loopback_reconstructs_a_ramp_to_fourteen_bits",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_bridge.py::test_bridge_is_off_by_default",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_bridge.py::test_core_does_not_import_the_bridge",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_an_old_show_gets_a_cloud_node_and_wire_per_device_it_drew",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_listed_roles_are_the_cloud_devices_of_the_registry",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_clouds.py::test_the_fixture_is_what_the_committed_generator_writes",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_clouds.py::test_an_off_cloud_entry_opens_nothing",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_reconnect_forgets_where_the_faders_were",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_two_handed_save_works_ten_times_in_a_row",
+   "overturn": true,
+   "why": "Only test that saves into pads under SHIFT (global layer), into the same slot twice, and checks the layer is left as it was; the single-save tests run on the loadable layer only.",
+   "break": "A change makes bank-pad taps under a latched SHIFT load or do nothing instead of saving (or a save flips the layer); the two-handed save silently fails on the global layer and no kept test notices.",
+   "outcomes": [
+    "devices.19",
+    "devices.14"
+   ]
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_desk_log_lines_have_a_time_a_control_what_and_a_layer",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_system_page_helper_reads_the_log",
+   "overturn": true,
+   "why": "The kept log tests read midi.DeskLog directly; only this one proves ui.desk_log_lines, which the SYSTEM page calls, hands the adapter's real log through. The no-log shim half can go, the first half is the page wiring.",
+   "break": "ui.desk_log_lines is edited to read the wrong attribute or return []; the SYSTEM page's desk log goes blank while every DeskLog test stays green.",
+   "outcomes": [
+    "devices.14"
+   ]
+  },
+  {
+   "id": "tests/test_device_wants.py::test_wants_builds_no_ports",
+   "overturn": false,
+   "why": "covered by kept tests, or a history/dead/corner subject with no spec outcome at risk (checked bridge, graph and desk tests)"
+  }
+ ]
+}

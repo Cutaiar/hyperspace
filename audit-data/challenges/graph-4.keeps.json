@@ -1,0 +1,348 @@
+{
+ "unit": "graph-4",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_groups.py::test_a_loadable_with_groups_round_trips_through_document_and_load_doc",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_member_the_graph_lacks_is_dropped_with_a_note",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_signature_changes_when_a_group_is_made_and_a_save_drops_a_deleted_member",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_grouped_loadable_builds_the_graph_of_its_ungrouped_twin",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_folded_group_hides_its_members_and_inside_cables_and_reends_the_rest",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_meta_node_is_never_a_member_and_loadable_only_keeps_the_group",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_group_holds_a_hands_layer_alone_and_the_save_refuses_it_in_words",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_group_from_a_selection_refuses_a_group_and_keeps_the_rest",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_right_click_menus_offer_group_with_two_nodes_selected",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_box_select_across_an_open_group_leaves_its_title_out_of_group",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_ungroup_leaves_every_node_and_cable_where_it_was",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_group_made_then_undone_is_gone_and_the_signature_is_back",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_rename_open_and_fold_are_each_one_step",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_drag_of_the_folded_node_moves_every_member",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_member_dragged_out_leaves_the_group",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_last_member_leaving_takes_the_group",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_groups_number_is_never_handed_out_twice",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_member_deleted_leaves_its_group_in_the_same_operation",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_groups_keep_their_invariants_over_the_corpus",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_refused_load_leaves_the_loaded_loadables_groups_whole",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_every_road_that_removes_a_node_settles_its_group",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_undoing_a_load_keeps_the_floor_under_the_groups_numbers",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_folded_groups_last_picture_outlet_is_on_the_want_list",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_drop_on_a_folded_groups_stub_is_refused_in_words",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_deleting_a_group_node_is_refused_in_words",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_one_selector_two_rules_the_save_and_the_canvas",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_spawn_lands_through_the_doors_as_one_step_and_one_undo_takes_it_all",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_spawn_with_a_voice_and_a_subscriber_is_one_step_through_the_banks",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_spawn_with_no_conflict_lands_at_once",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_source_conflict_the_table_refuses_leaves_the_hosts_rows_whole",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_splice_on_a_cable_lands_the_patch_in_the_run_in_one_step",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_splice_that_raises_the_sheet_lands_the_splice_with_its_answers",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_wire_as_saved_wires_the_free_ports_and_refuses_a_taken_one",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_wire_as_saved_refuses_a_node_the_loadable_lacks",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_second_spawn_takes_the_next_ids_and_its_kept_rows_are_said",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_save_as_patch_writes_that_file_and_nothing_else",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_save_as_patch_never_replaces_another_patch_of_that_name",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_polygon_is_the_four_fingertips_in_pixels_round_their_centre",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_polygon_is_seen_through_the_layers_eye_or_the_scenes",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_both_hands_are_needed_and_the_mask_fades_with_the_fainter",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_a_fingertip_behind_the_eye_makes_no_polygon",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_a_hand_mask_reads_round_trips_and_takes_only_hands",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_graph_builds_the_hand_mask_on_its_hands_node",
+   "overturn": true,
+   "why": "asserts only internal Graph.order index and node.inputs identity; the outcome (a cut keyed by the hand mask passes the scene inside the polygon, ground outside) is proved end to end through build_graph by test_the_hand_mask_cuts_a_picture, and ordering is graph.11's own tests",
+   "reason": "duplicate",
+   "covered_by": "tests/test_graph_handmask.py::test_the_hand_mask_cuts_a_picture"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_declare_handmasks_comes_and_goes",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_mask_passes_inside_the_fingertips_polygon",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_grow_and_invert_move_the_edge",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_one_hand_makes_a_mask_that_passes_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_hand_mask_cuts_a_picture",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_polygon_pass_fills_a_polygon",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_the_mouse_toggles_and_jumps_in_two_clicks",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_every_head_chip_is_inside_the_page",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_a_warning_is_drawn_whole_inside_the_page",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_a_message_moves_no_node",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_a_press_the_frame_the_pointer_arrives_works_and_the_open_node_says_it_is_open",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_section_this_build_cannot_read_says_why",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_wiring_in_words",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_output_pages_shows_line_says_the_wiring",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_an_effect_file_whose_name_would_read_as_an_instance_is_refused",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_purely_decimal_param_key_is_refused_at_the_source",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_second_acid_is_its_own_params_clock_and_place_in_the_chain",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_an_unknown_node_kind_is_a_note_and_the_default_graph",
+   "overturn": false,
+   "why": "body protects the named outcome (keep stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_loadable_says_two_acids_in_data_and_carries_the_seconds_values",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_second_hands_node_gets_its_own_look_and_the_rooms_mirror",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_an_instance_id_is_sorted_against_the_graph_the_load_lands",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_undoing_a_load_puts_the_graph_back_before_the_values",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_two_acids_run_in_one_chain_on_one_program",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_second_hands_node_is_its_own_ghost_on_the_glass",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_hands_as_lines_draw_their_edges",
+   "overturn": false,
+   "why": "body protects the named outcome (rewrite stands)"
+  }
+ ]
+}

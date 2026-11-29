@@ -1,0 +1,50 @@
+{
+ "unit": "undo-2",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_undo_stacks.py::test_the_dot_is_per_deck",
+   "overturn": false,
+   "why": "function no longer exists in tests/test_undo_stacks.py (grep finds no def); nothing to keep"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_undo_on_either_deck_never_moves_a_meta_param",
+   "overturn": false,
+   "why": "function no longer exists in tests/test_undo_stacks.py (grep finds no def); nothing to keep"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_load_is_a_step_on_its_decks_stack_and_recovers_a_mistake",
+   "overturn": false,
+   "why": "function no longer exists in tests/test_undo_stacks.py (grep finds no def); nothing to keep"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_decks_undo_never_relands_the_meta_controllers_strip",
+   "overturn": false,
+   "why": "function no longer exists in tests/test_undo_stacks.py (grep finds no def); nothing to keep"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_shows_mark_is_on_the_meta_stack",
+   "overturn": false,
+   "why": "function no longer exists in tests/test_undo_stacks.py (grep finds no def); nothing to keep"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_corpus_walk_a_decks_stack_holds_no_meta_param",
+   "overturn": false,
+   "why": "function no longer exists in tests/test_undo_stacks.py (grep finds no def); nothing to keep"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_meta_sections_are_named_and_exist",
+   "overturn": true,
+   "why": "META_SECTIONS membership decides which panel sections route Cmd+Z to the meta stack; 'output' (and audio) are exercised by no kept test, which drive analyzer, hands and loadable only (here_is_meta mocks where())",
+   "break": "An edit drops 'output' (or 'audio') from ui.META_SECTIONS, or adds 'graph'/'view'. Cmd+Z in the Output section then acts on the deck's stack instead of the meta stack (or the reverse), so it undoes a deck edit from the meta controller's screen. Kept tests pass because they only use analyzer/hands/loadable.",
+   "outcomes": [
+    "undo.17"
+   ]
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_meta_table_has_no_decks_table_face",
+   "overturn": false,
+   "why": "absence-of-attributes check on MetaTable; the real outcome (meta rows restore via set_rows) is covered by test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file"
+  }
+ ]
+}

@@ -1,0 +1,917 @@
+{
+ "unit": "render-5",
+ "area": "render",
+ "tests": [
+  {
+   "id": "tests/test_fx_prismatic.py::test_prism_declares_its_params",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins exact ranges, defaults and label of prism.glsl, which a correct edit of the file's tuning would change"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_oilslick_declares_its_params_and_integrates_its_drift",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins every oilslick param range and its clock rate string; the integrated-clock rule itself is held for all shaders by the clock outcome tests elsewhere"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grain_declares_its_params",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a table of grain's param ranges and defaults"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_palette_is_still_the_last_order_of_the_three_added_here",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "guards a plan-era ordering rule (palette is highest @order) between four named files, not an app outcome"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_prism_with_no_split_is_the_picture_it_was_given",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "runs prism at Amount 0 and Tilt 0 over three flat colours and asserts the output equals the input within 1"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_prism_splits_a_white_line_red_outward_and_blue_inward",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the colour look of one effect's fringe, which the spec leaves to the eye"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_prisms_rim_decides_where_the_split_happens",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "measures chroma sums for one knob of one effect: a look, not an outcome"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_prisms_fringe_only_takes_the_colour_further_out",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares chroma totals for the Fringe knob of prism: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_prisms_tilt_splits_with_no_amount_at_all",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts Tilt makes colour on a white line: one effect's knob behaviour"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_the_slick_leaves_black_black",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "an effect-specific look invariant of oilslick with glow and ground off"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_the_slick_with_nothing_turned_up_is_the_picture_it_was_given",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "asserts oilslick at amount 0, glow 0, ground 0 returns the flat grey picture within 1"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_the_slick_tints_a_white_frame_in_more_than_one_hue",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks that the oilslick tints in more than one hue: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_the_slicks_glow_reaches_past_the_line_and_ground_covers_the_frame",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "measures halo reach and ground coverage of one effect: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grain_with_nothing_turned_up_is_the_picture_it_was_given",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "asserts grain at amount 0, steps 0 equals the input byte for byte"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grain_stays_off_the_see_through_parts_until_ground",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "one effect's alpha handling under its Ground knob"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_tone_keeps_black_and_white_and_works_the_midtones",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "grain's Tone look on white and grey frames"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_colour_decides_whether_the_three_channels_share_their_noise",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "grain's Colour knob chroma thresholds: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_steps_are_the_gaps_so_every_value_of_the_knob_means_something",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts unique levels for grain's Steps knob; the semantics of one knob"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_steps_crush_the_levels_and_the_dither_breaks_the_bands",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "grain Steps levels count already asserted for steps=4 by the parametrised steps test",
+   "covered_by": "tests/test_fx_prismatic.py::test_grains_steps_are_the_gaps_so_every_value_of_the_knob_means_something"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_shutter_stops_with_the_speed",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "grain's own speed-to-phase behaviour; the clock rule is held by the clock tests"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_bloom_declares_its_params",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a table of bloom's param ranges plus a no-u_phase text check"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_bloom_spills_nothing_that_is_under_the_threshold",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "asserts a frame under the threshold comes back equal to the input and an empty frame stays empty at max Amount"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_bloom_only_ever_adds_light",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "asserts every channel of every pixel after bloom is at least the input's, the add blend's invariant"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_blooms_radius_is_how_far_the_light_reaches",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "measures bloom halo reach in pixels: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_blooms_falloff_decides_how_much_of_the_halo_is_out_at_the_edge",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "bloom Falloff's light share in the outer band: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_blooms_knee_brings_the_spill_in_over_a_range",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares mean brightness at two Knee values: a look"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_it_declares_a_still_generator",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins testcard's label, param keys and order against palette"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_it_is_the_same_card_whatever_comes_in_and_opaque",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "testcard generator output independence from input: one effect's look"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_mix_zero_is_the_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "asserts testcard at mix 0 returns a speckle picture within 1"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_the_grid_runs_through_the_centre_at_its_spacing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "grid line spacing and symmetry of the test card: a look"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_the_circle_and_the_bars_are_where_they_say",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "circle radius and bar colours of the test card: a look"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_position_0_is_the_input_byte_for_byte",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "asserts wavetable at pos 0 in four mode settings is array_equal to the half-float input"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_a_pixel_no_paste_covers_is_the_input_byte_for_byte",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "asserts density 0 at pos 1 leaves the input byte for byte"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_a_relief_profile_is_the_tubes_cross_section",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares tube shading to a numpy re-derivation of the shader's profile, on a source-patched copy of the file"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_rim_darkens_the_tube_evenly",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "one profile's shade on a source-patched shader"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_flat_leaves_the_copies_as_they_are",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "the flat profile's light on a source-patched shader"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_the_solved_paste_is_the_one_marching_finds",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares the shader to a slower variant made by textual swaps of its source; breaks on any rewrite of those lines"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_the_solved_nearest_point_is_the_one_marching_finds",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "same source-swap oracle for the nearest-point search"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_no_path_is_culled_that_a_pixel_shows",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "removes culling lines by text swap; pins internal shader structure"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_a_small_step_of_a_knob_moves_a_little",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pop-free sweep of two knobs of one effect: a look the spec leaves to the eye"
+  },
+  {
+   "id": "tests/test_geometry.py::test_face_counts",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "asserts the face count of nine shapes, so a change to a shape's vertex or edge construction shows"
+  },
+  {
+   "id": "tests/test_geometry.py::test_face_counts_heavy",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "asserts the faces of the 120-cell, 600-cell and Clifford torus"
+  },
+  {
+   "id": "tests/test_geometry.py::test_warm_order_puts_the_startup_shape_first",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the order the startup warmer visits shapes, a performance detail"
+  },
+  {
+   "id": "tests/test_geometry.py::test_warm_all_fills_every_shapes_caches",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private cache dicts are full after the startup warm"
+  },
+  {
+   "id": "tests/test_geometry.py::test_a_frame_and_the_warmer_build_a_shape_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "thread-timing check on a monkeypatched private builder that a shape is built once"
+  },
+  {
+   "id": "tests/test_geometry.py::test_vectorised_edges_match_the_pair_walk",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "compares the numpy edge code to a frozen copy of the older nested loops it replaced"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts ghost.* params persist as patch parts, ghost.mirror as shared_meta, and only on and alpha modulatable"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_box_is_the_calibrated_ranges_else_the_defaults",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts the interaction box is the calibrated axis ranges, else the default, per axis"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_hand_the_setup_has_no_axis_for_is_still_in_frame",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same footprint and same box_of rule as the calibrated-ranges test, for a missing axis",
+   "covered_by": "tests/test_ghost.py::test_the_box_is_the_calibrated_ranges_else_the_defaults"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_camera_frames_the_interaction_box_when_one_is_set",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts a set box is box_of and that its padded corners fall in the frame with one on the edge"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_hand_outside_the_box_fades_out",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "drives a tracked hand outside the box and asserts it fades monotonically from where it left, then rises on return"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_camera_fits_the_padded_box_in_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts across modes and aspects that the padded box's corners are in clip space and touch the edge"
+  },
+  {
+   "id": "tests/test_ghost.py::test_desktop_keeps_left_on_the_left_and_mirror_flips_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts the left hand projects left of the right on desktop and mirror flips it"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_hand_that_leaves_fades_out_where_it_was_and_comes_back_up",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts a hand leaving fades over FADE_OUT holding its last skeleton and fades up on return"
+  },
+  {
+   "id": "tests/test_ghost.py::test_off_or_no_tracker_shows_nothing_and_forgets",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts poses is None for off, no source and no hand, and fades clear when turned off"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_pose_carries_the_skeleton_through_the_basis",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins exact tube, sphere and triangle counts of the capsule parts"
+  },
+  {
+   "id": "tests/test_ghost.py::test_one_axis_moved_moves_its_ball_only",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guide ball layout, which the spec names as not an outcome"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_rings_put_the_dot_where_the_hand_points",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guide ring geometry: placement of dots, not an outcome"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_lights_what_the_table_routes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "routes real bindings and asserts the left gauge is lit, the right dark, a disabled row drives nothing, and no table lights all"
+  },
+  {
+   "id": "tests/test_ghost.py::test_routed_axes_keep_their_colour_and_the_rest_go_grey_and_small",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guide colours, sizes and line widths of routed axes: layout the spec excludes"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_arcs_span_the_reach_and_no_more",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guide arc angles and radii: layout detail"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_takes_every_feature_from_the_frame_and_the_pinches",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guide row contents for features and pinch sphere colours: layout detail"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_grab_ring_closes_with_the_hand",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guide grab ring width ratio: layout detail"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_tether_names_what_its_mark_drives_from_a_fixed_anchor",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "asserts the tether labels are the parameter names each routed hand row drives, joined, truncated with an ellipsis"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_labels_stack_at_the_hands_edge_in_frame_without_crossing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tether label pixel layout, which the spec excludes"
+  },
+  {
+   "id": "tests/test_ghost.py::test_on_draws_both_hands_and_off_is_the_old_frame_exactly",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts off and on-with-no-hand frames equal the no-tracker frame and on draws a hand on each side"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_shader_the_driver_refuses_leaves_the_frame_and_says_why",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4",
+    "render.2"
+   ],
+   "why": "breaks COMPOSITE_FS, asserts the frame is the no-hands frame with ghost.error set, then on_reload restores the hands"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_target_alpha_is_untouched",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts the frame's alpha is identical to the no-hands frame and 255 at two opacities"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_draws_beside_and_on_the_hand_and_keeps_the_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "draws the guide in two placements and asserts pixels change and alpha stays 255"
+  },
+  {
+   "id": "tests/test_ghost.py::test_tethers_draw_only_when_toggled_and_keep_the_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts tethers change pixels at both edges only when toggled, with the guide on, and alpha stays 255"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_failed_label_build_writes_no_param",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2"
+   ],
+   "why": "makes the label build or rasterise raise and asserts the param stays set, one try, Ghost.error says why, the frame is the no-tether one, and it retries after off and on"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_failed_target_build_is_all_or_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2"
+   ],
+   "why": "makes the depth buffer refuse and asserts the frame equals the no-hands frame, textures are released, error is set and later frames recover"
+  },
+  {
+   "id": "tests/test_ghost.py::test_one_reload_round_rebuilds_the_ghost_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts calls of private Ghost._build across reload hooks; the outcome that a fix lands is held by the refused-shader test"
+  },
+  {
+   "id": "tests/test_ghost.py::test_an_open_hand_and_a_fist_differ",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts the fist's mask is smaller than the open hand's on the right and the left half is unchanged"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_effects_never_touch_the_hands",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts hand pixels are equal with the FX chain on or off while the rest changes, and the scene texture holds no hand"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_see_through_ground_gains_the_hands_coverage",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "sets bg_alpha 0 and asserts alpha is 255 where the hands are"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_hand_that_leaves_fades_out_on_screen",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "pixel-level restatement of the fade outcome the pure test proves with the skeleton and fade values",
+   "covered_by": "tests/test_ghost.py::test_a_hand_that_leaves_fades_out_where_it_was_and_comes_back_up"
+  },
+  {
+   "id": "tests/test_ghost.py::test_one_layer_composites_onto_many_targets_as_draw_does",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts layer once then composite onto two targets gives the bytes draw gives, and nothing composited with no hand"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_readout_layer_is_the_guide_apart_from_the_hands",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts the hands layer with the readout split equals the no-guide hands, and the readout holds the guide's colours"
+  },
+  {
+   "id": "tests/test_ghost.py::test_every_style_draws_from_the_same_poses",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts the STYLES list, that each style gives distinct finite parts for a pose, openness, and junk indexes draw HANDS"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_style_never_draws_the_guide",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts in every style the hands layer with the guide split off equals the no-guide layer and the readout has pixels"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_palm_only_hand_draws_in_every_style",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts every style draws a palm-only hand on both sides with no error"
+  },
+  {
+   "id": "tests/test_ghost.py::test_hands_is_the_old_geometry_byte_for_byte",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "compares HANDS to a frozen copy of the parent commit's draw code in the test file"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_on_the_hand_reads_the_same_in_every_style_but_hands",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guide readout occlusion bytes across styles: layout detail, with the outcome held by the style-never-draws-guide test"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_is_drawn_plain_under_every_material",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.35"
+   ],
+   "rewrite": "drop the spy on geometry.draw arguments; read back the readout layer under each material and assert its guide pixels equal the PLAIN ones while the hands change",
+   "why": "wraps Geometry.draw with a spy on private arguments, so it proves the plain guide through call shape and not through pixels"
+  },
+  {
+   "id": "tests/test_ghost.py::test_glass_leaves_the_scene_visible_through_the_hand",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "asserts the GLASS hand writes a subset of PLAIN's depth and opens some of the silhouette"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutral",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "asserts show_look is on, BONES, PLAIN, 0.5, keeps a held state, and bare GhostState stays neutral"
+  },
+  {
+   "id": "tests/test_golden.py::test_the_engineering_table_matches_the_code",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.5"
+   ],
+   "rewrite": "assert SHAPES[i].name and geom V/E against a frozen list in the test (or the golden traces), not by parsing ENGINEERING.md, and do not hard-code 110",
+   "why": "parses a markdown table so a doc edit breaks it, and it asserts len==110 so appending a shape fails it, yet it is the only check that a shape keeps its index and V/E"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_each_node_has_a_rolling_median_in_ms",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the timer's median window, LAG and the graph's timed list; the spec says only that the timer never costs a frame"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_no_timer_queries_means_a_note_and_the_same_pixels",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2"
+   ],
+   "why": "makes query raise and asserts the timer is off with a note and the frames are byte for byte the timed ones"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_a_query_that_fails_mid_run_turns_timing_off_not_the_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2"
+   ],
+   "why": "breaks every free query mid-run and asserts timing turns off with the note and the frame equals the unbroken one"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_unasked_the_renderer_says_nothing_more",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private stats keys are absent unless watched: gpu_made bookkeeping"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_asked_it_says_what_each_node_made_for_one_frame",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the gpu_ran, gpu_free and gpu_built stats sets, which the spec calls diagnostic bookkeeping"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_outputs_are_the_same_bytes_asked_or_not",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2"
+   ],
+   "why": "draws three frames with and without gpu_watch and asserts output pixels are equal"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_frame_whose_picks_cannot_be_read_marks_nothing_made",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2"
+   ],
+   "why": "makes pulled raise and asserts gpu_made returns empty sets instead of raising"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_listed_node_that_asked_for_no_query_made_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the gpu_made bookkeeping for a segment node, a diagnostic"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_timer_notes_every_name_that_asks_only_while_watched",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private watch set on PassTimer"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_renderer_names_each_passes_owner",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the gpu_owner stats mapping of delay writes, a diagnostic"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_every_shipped_model_loads_on_both_sides",
+   "verdict": "keep",
+   "outcomes": [
+    "render.36"
+   ],
+   "why": "loads each shipped glb for both sides and asserts weights sum to 1, bone slots exist and the hand's span is 12-30 cm"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_the_rest_pose_skins_to_itself",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the rest pose giving identity is implied by every tracked joint landing exactly on a real hand's joints",
+   "covered_by": "tests/test_handmesh.py::test_every_tracked_joint_lands_where_it_is_tracked"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_each_finger_follows_the_tracked_bones",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "bone direction and length follow from joints landing on the tracked ones, which the exact real-hand test asserts at 1e-6",
+   "covered_by": "tests/test_handmesh.py::test_every_tracked_joint_lands_where_it_is_tracked"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_spread_fingers_leave_the_palm_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "render.36"
+   ],
+   "why": "asserts the palm bone's scale is uniform and unchanged between spread 1.0 and 2.2"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_on_a_real_hands_joints_the_fingertips_land",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the 10 mm fingertip check is weaker than the exact 1e-6 joint check on the same reference hand",
+   "covered_by": "tests/test_handmesh.py::test_every_tracked_joint_lands_where_it_is_tracked"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_the_hand_drawn_is_the_poses_own_handedness",
+   "verdict": "keep",
+   "outcomes": [
+    "render.36"
+   ],
+   "why": "asserts chirality follows the joints, so a mirrored right hand reads as left"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_a_mirrored_model_is_the_other_hand",
+   "verdict": "keep",
+   "outcomes": [
+    "render.36"
+   ],
+   "why": "asserts the mirrored webxr model flips x, reverses winding and skins to identity"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_a_palm_only_pose_has_no_model",
+   "verdict": "keep",
+   "outcomes": [
+    "render.36"
+   ],
+   "why": "asserts no mesh model for a digitless pose and that mesh_parts still gives a palm sphere"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_junk_is_not_a_glb",
+   "verdict": "keep",
+   "outcomes": [
+    "render.36"
+   ],
+   "why": "asserts read_glb raises ValueError on junk bytes"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_handmesh_is_a_leaf",
+   "verdict": "keep",
+   "outcomes": [
+    "render.44"
+   ],
+   "why": "walks the module's AST and asserts it imports only json, struct, numpy and standard modules, no package"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_the_mesh_styles_draw",
+   "verdict": "keep",
+   "outcomes": [
+    "render.36"
+   ],
+   "why": "draws HANDS, MESH, LEAP HAND and LOW POLY and asserts each puts over 500 pixels down and all four differ"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_every_tracked_joint_lands_where_it_is_tracked",
+   "verdict": "keep",
+   "outcomes": [
+    "render.36"
+   ],
+   "why": "skins each model on a real reference hand and asserts every joint lands within 1e-6 of the tracked one, both sides"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_no_digit_drifts_a_finger_width_off",
+   "verdict": "keep",
+   "outcomes": [
+    "render.36"
+   ],
+   "why": "asserts across grips, spread and roll no skinned joint is 10 mm from the tracked one"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_every_material_draws_the_same_bones_differently",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "draws BONES under each material and asserts a hand's worth of pixels and a different picture each"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_the_patch_draws_hue_cycle",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "proves a one-off migration of the retired Hue cycle effect against its retired shader kept as a fixture"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_every_knob_takes_a_field_or_says_why_not",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "walks every shipped spec and asserts each knob either takes a field port or is refused with the right reason"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_knob_named_as_a_port_is_refused",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "one parse error for a param named like a port, a parser guard"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_no_knob_wired_is_the_files_program_string_for_string",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "asserts with_knob_fields with no knob equals each spec's source and fragment_source is unchanged"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_every_file_compiles_with_all_its_knobs_wired",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "compiles each shipped file with up to KNOB_UNITS knobs wired and asserts a program results"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_field_varies_a_knob_per_pixel",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "asserts a zero field draws the unwired knob and half the frame at lo and half at hi equals the effect drawn at each value"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_knob_stays_in_its_range_or_wraps",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "asserts fade's level clamps to its top and palette's hue_turn wraps by its range"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_refused_knob_is_left_out_of_the_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "hands a field to a choice knob and asserts the picture equals the unwired one"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_field_on_a_knob_moves_the_picture_in_all_outputs_run",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "draws through the renderer with a Line field into Wave Amount: depth 0 equals no field and depth 0.1 moves the picture"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_depth_changed_alone_reaches_the_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "changes only a wire's depth after a frame and asserts the next frame draws the new depth"
+  },
+  {
+   "id": "tests/test_lookback.py::test_cut_through_never_cuts_an_opaque_ground",
+   "verdict": "keep",
+   "outcomes": [
+    "render.15"
+   ],
+   "why": "draws faces on an opaque ground with cut-through on and off and asserts alpha 255 everywhere and the fills still draw"
+  },
+  {
+   "id": "tests/test_lookback.py::test_cut_through_still_cuts_in_overlay_mode",
+   "verdict": "keep",
+   "outcomes": [
+    "render.15"
+   ],
+   "why": "in see-through overlay mode asserts cut-through lowers alpha below the ground and off keeps it at or above"
+  },
+  {
+   "id": "tests/test_lookback.py::test_every_corpus_loadable_renders_opaque_in_window_mode",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "restates the opaque-ground alpha rule over loadables, which the direct opaque-ground test proves and the golden frames hold",
+   "covered_by": "tests/test_lookback.py::test_cut_through_never_cuts_an_opaque_ground"
+  },
+  {
+   "id": "tests/test_lookback.py::test_every_layer_has_its_words",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the lengths and punctuation of the dream layer menu's help text"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A shipped effect file is the identity where its knob is at rest (amount 0, position 0, mix 0, no paste or no spill) and a blend that adds never darkens, so an idle effect and a feedback loop through it leave the picture alone",
+   "severity": 2,
+   "why": "the identity tests of prism, oilslick, grain, bloom, testcard and wavetable protect this and no spec outcome names it per effect"
+  },
+  {
+   "outcome": "The ghost guide lights the hand axes the routing table drives, leaves the others dark, and its tethers name the parameters each routed row drives",
+   "severity": 1,
+   "why": "tells the performer what a hand controls; the spec lists only the guide's plainness, not what it says"
+  },
+  {
+   "outcome": "A new hands node starts in the show's look (on, BONES, PLAIN, 50%) while a bare GhostState stays neutral",
+   "severity": 1,
+   "why": "an owner decision about the first picture a performer sees, not covered by render.35"
+  }
+ ]
+}

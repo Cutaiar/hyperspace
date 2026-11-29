@@ -1,0 +1,351 @@
+{
+ "unit": "world-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_grip.py::test_closing_the_clutch_at_any_pose_moves_nothing_on_that_frame",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_welded_the_shape_is_the_hands_pose_times_the_captured_one_every_frame",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_welded_the_velocities_are_the_hands_so_a_let_go_flies_on",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_turning_hand_swings_the_shape_round_it",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_lost_hand_opens_the_clutch_and_the_body_keeps_its_velocity",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_tape_held_by_its_grab_welds_the_shape_to_the_palm",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_coupling_sets_a_frequency_falling_to_a_floor_and_damping_with_it",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_step_of_the_hand_settles_as_the_springs_frequency_and_damping_say",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_rotation_spring_acts_on_the_angular_velocity_without_gimbal_trouble",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_release_coasts_down_at_the_drags_closed_form_rate",
+   "overturn": false,
+   "why": "overlaps the world drag test on physics, but it is the only test that the grip.drag param reaches the body (world.24); uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_thrown_shape_is_held_to_the_box_while_its_physics_runs_on",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_home_outside_the_box_is_not_pulled_in",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_symmetric_body_precesses_at_the_analytic_rate",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_an_even_inertia_gives_no_gyroscopic_term",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_angular_momentum_of_a_free_uneven_body_is_kept",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_palms_vector_shapes_the_inertia_and_its_ratio_is_clamped",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_inertia_shaped_in_the_room_locks_into_the_body_when_its_clutch_opens",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_skater_keeps_angular_momentum_so_halving_the_inertia_doubles_the_spin",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_skater_off_keeps_the_spin_and_only_the_inertia_changes",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_large_inertia_change_is_spread_over_several_frames",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_angular_speed_is_held_under_its_ceiling",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_nan_puts_the_body_home_and_says_so_once",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_off_the_grip_springs_the_shape_home_then_leaves_the_registries",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_off_from_home_and_still_steps_nothing",
+   "overturn": false,
+   "why": "already-home branch of grip off (immediate registry exit) differs from the springing path; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_clutches_default_to_the_grabs_and_follow_the_hand",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_changing_hands_lets_go",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_world_reset_lets_go_and_evens_the_inertia",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_gate_reads_closed_at_half_and_open_when_away_or_unknown",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_grip_params_are_a_patchs_own_saved_with_it",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_host_sets_the_grip_onto_the_world_before_its_frame",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_turned_offset_turns_a_3d_shapes_depth_cue_and_leaves_a_4d_shapes_w",
+   "overturn": false,
+   "why": "spec_missing outcome (depth cue of a turned shape); body asserts turned_depth for 3D and 4D, protects it; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_grip_imports_only_the_world",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_new_look_with_the_grip_on_starts_with_the_shape_at_home",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_deck_switch_is_a_new_look_too",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_parked_shape_stays_whole_inside_the_box",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_grip_lanes_say_held_flying_and_the_shapes_own_speed",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_the_grip_lanes_reach_a_router_by_name_and_gate_a_row",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_headless_make_app_has_the_grip",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_grip.py::test_a_pad_button_is_no_lane_so_it_never_closes_a_clutch",
+   "overturn": false,
+   "why": "pad address reads open protects world.27; the tip-text assert is clumsy (rewrite) but the outcome holds"
+  },
+  {
+   "id": "tests/test_world.py::test_a_pair_of_equal_quaternions_is_the_3d_turn_and_keeps_w",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_4x4_turn_is_orthonormal_with_determinant_one",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_matrix_and_ql_v_qr_bar_agree_on_random_points",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_compose_and_inverse_round_trip",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_3d_model_matrix_is_the_pose_on_x_y_z",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_rotation_matrix_and_its_quaternion_agree",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_world_imports_nothing_from_the_package",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_step_is_the_pois",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_default_world_is_the_shape_and_two_puppeted_hands_with_no_bodies",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_registry_takes_only_a_registered_object",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_no_body_means_not_moved_and_removing_an_object_clears_every_registry",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_reset_puts_every_offset_back_to_the_identity_and_stills_every_body",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_world_reset_is_a_shared_meta_trigger",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_pose_drawn_is_home_then_offset",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_free_body_under_drag_decays_at_the_closed_form_rate",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_same_second_at_any_frame_rate_lands_in_the_same_place",
+   "overturn": false,
+   "why": "tighter cross-rate check on all three axes with the carried remainder; the closed-form test does not compare rates directly; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_stall_drops_the_rest",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_turning_body_keeps_unit_quaternions",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_lost_hand_stays_registered_where_it_was_and_writes_nothing",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_puppet_reads_its_spin_from_frame_to_frame",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_no_tracker_reads_no_palm",
+   "overturn": false,
+   "why": "a crash or phantom palm with no tracker would break every frame of a handless app; the tape test only covers a live source; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_frame_sets_the_shapes_home_from_the_params",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_no_offset_is_the_old_model_matrix_exactly",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_known_offset_moves_each_vertex_by_exactly_that",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_the_default_world_draws_every_frame_byte_for_byte_as_none",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_an_offset_moved_in_x_and_y_is_a_pan",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_an_offset_turn_and_z_reach_the_frame_and_the_cull",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_palm_turning_across_the_quaternion_sign_reads_its_small_spin",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  },
+  {
+   "id": "tests/test_world.py::test_a_hot_reload_reclasses_the_live_world",
+   "overturn": false,
+   "why": "body asserts the named outcome and no sibling proves the same; uphold"
+  }
+ ]
+}

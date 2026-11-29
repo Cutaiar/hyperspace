@@ -1,0 +1,194 @@
+{
+ "unit": "panel-5",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_faces_pattern_cable",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_hands_cable",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_the_cut_out_from_the_picker_lands_at_the_point",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_the_scene_chain_names_what_it_replaced",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_promoted_mask_cable_is_purple_into_a_red_port",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_promoted_mask_into_a_switch_left_of_it_runs_back_by_design",
+   "overturn": true,
+   "why": "the only test that a promoted mask cable into a switch left of its maker is one of graphview.returns' by-design backward cables; test_graph_areas covers returns only for picture cables and no kept test builds a matte into a switch",
+   "break": "a refactor of graphview.returns narrows the `taken` test to c.type == IMAGE (dropping MASK, the plan 39 T5 line); a matte wired into a switch left of it is no longer a sling but a cable drawn straight back through the nodes, and Turbo Tidy counts it as a backwards cable across areas; nothing kept fails",
+   "outcomes": [
+    "panel.17"
+   ]
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_segment_s_mask_pin_is_purple_its_pictures_red",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_an_unwired_matte_cut_and_segment_say_so",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_wired_but_unreached_they_say_their_source",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_built_node_says_its_own_words",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_save_live.py::test_nothing_saved_shows_no_name",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_save_live.py::test_one_press_still_saves_beside_the_arrow",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_older_files_get_send_a_unless_it_is_taken",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_shape_wire.py::test_wire_px_is_the_box_in_framebuffer_px",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_shape_wire.py::test_only_the_shape_nodes_details_ask_for_the_wireframe",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_learn_with_no_registry_offers_no_sink",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_thumb_card.py::test_the_chip_switches_an_effects_thumbnail_and_no_other_nodes",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_thumb_card.py::test_the_chip_sits_in_the_thumbnails_top_right_corner",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_the_system_page_says_the_thumbnails",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_band_under_picks_the_narrowest",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_pooled_keeps_peaks_and_turns_the_map",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_history_fills_from_a_fed_analyser",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_a_handle_moves_the_bands_centre",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_the_section_is_the_kit",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_learns_frame_hangs_off_the_kit_slider",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_rows_label_stays_in_its_column",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_hover_names_glyph_param_layer_and_akais_name",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_diagram_draws_on_both_layers_and_hides",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_desk_does_not_jump_when_the_sheet_comes_up",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_routing_rows_print_the_glyph",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_pad_alone_takes_only_its_own_width",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_cached_map_follows_a_row_on_send_b_switched_off",
+   "overturn": true,
+   "why": "covered_by only proves bind and remove, which change len(table.bindings) in the cache key; this test is the only one that proves Bindings.enable moves rows_serial so the cached lit map refreshes (test_node_desk sets rows_serial by hand)",
+   "break": "Bindings.enable stops bumping rows_serial (or _key drops it): disabling a row from ROUTING leaves the on-screen desk lit with that row's param, and SEND B never goes back to Fine, so the owner reads a stale map and learns onto the wrong control; the edit test still passes because bind and remove change the row count",
+   "outcomes": [
+    "panel.31"
+   ]
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_desk_fine_stands_beside_desk_save_with_no_desk_attached",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_driver.py::test_a_value_is_typed_in_under_either_modifier",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_driver.py::test_a_control_not_drawn_is_named_in_the_error",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_driver.py::test_a_control_that_went_away_is_not_found_where_it_was",
+   "overturn": false,
+   "why": "no spec outcome breaks that this test alone would catch: it pins layout, wording, palette, test-driver or migration detail, or its covered_by sibling proves the same outcome"
+  }
+ ]
+}

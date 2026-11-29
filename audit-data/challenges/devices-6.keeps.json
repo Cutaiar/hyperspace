@@ -1,0 +1,473 @@
+{
+ "unit": "devices-6",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_idle_lights.py::test_it_starts_only_after_the_device_is_untouched_for_a_while",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_touch_ends_it_and_every_light_it_drew_goes_dark",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_it_never_runs_while_an_app_it_yields_to_runs_and_ends_when_one_starts",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_app_watch_matches_part_of_a_name_ignoring_case",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_app_watch_thread_looks_on_its_own_and_stops",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_every_set_and_pattern_stays_in_midi_range",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_from_entry_reads_the_shorthands_and_the_table",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_bad_entry_says_what_is_wrong",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_generic_desk_sends_nothing_until_idle_then_animates_then_darkens_on_a_touch",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_clock_tick_does_not_count_as_a_touch",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_sysex_answer_to_another_app_counts_as_a_touch",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_apc40_holds_its_feedback_while_idle_and_redraws_it_after",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_closing_a_desk_mid_animation_leaves_nothing_lit",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_probes_crossfader_twitch_is_not_a_touch",
+   "overturn": true,
+   "why": "feeds the same recorded FLX4 twitch bytes with the same timing straight into is_touch; the desk test pushes them through a real MidiIO (which calls is_touch) and also proves a pad press still ends the animation, so any is_touch regression fails there too",
+   "reason": "duplicate",
+   "covered_by": "tests/test_idle_lights.py::test_a_twitching_crossfader_on_a_desk_lets_the_animation_run"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_real_move_is_a_touch",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_jog_spin_is_a_touch_by_its_rate",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_twitching_crossfader_on_a_desk_lets_the_animation_run",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_an_apc40_track_knob_ends_it_after_its_device_knob_was_turned",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_an_lsb_is_one_only_straight_after_its_msb",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_every_real_button_press_reaches_the_pad",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_real_stick_orbits_the_view_with_the_totem_off_and_zl_is_free",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_with_the_totem_on_the_real_stick_is_free",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_with_the_totem_on_it_takes_three_arrows_and_gives_the_down_arrow_back",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_minus_resets_the_totem_and_capture_switches_it",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_layout_alone_gives_a_pad_none_of_the_totems_gates",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_learn_ignores_the_layouts_controls_and_takes_a_free_one",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_stick_route_is_heard_only_with_the_totem_on_and_the_stick_orbits_with_it_off",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_edges_stick_route_is_heard_as_ever",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_edge_keeps_its_table_its_a_reset_and_its_camera_job",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_real_thrust_and_swing_fire_shake_and_a_real_rest_does_not",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_joycon_whose_rest_reads_past_the_dead_band_stops_turning_within_seconds",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_steady_slow_turn_past_the_ceiling_is_never_learned",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_real_moving_hand_is_never_learned_as_an_offset",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_joycons_sensors_turn_the_shape_and_move_no_position",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_edges_tilt_still_pans_under_the_totem",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_poi_reads_no_joycon_and_still_reads_an_edge",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_window_and_the_device_agree_with_the_totem_on_and_reading_another_pad",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_joycon_with_no_camera_job_keeps_its_stick_routes",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_stick_click_under_the_totem_shows_no_frame_at_zero_rotation",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_pixel_becomes_the_point_it_was_seen_at",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_no_reading_and_out_of_range_are_dropped_and_the_edges_kept",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_step_samples_pixels_and_moves_none",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_colours_are_the_points_own",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_the_depth_picture_is_near_white_far_grey_unread_black_and_mirrored",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_bad_entry_is_refused_by_name",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_frames_become_the_devices_cloud_and_a_held_picture",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_colour_picture_is_published_once_and_a_silent_colour_stream_is_let_go",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_sensor_that_stops_is_said_its_cloud_goes_and_it_comes_back",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_silent_sensor_is_reopened",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_opening_waits_for_nothing_and_a_busy_sensor_is_said",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect.py::test_the_registry_publishes_its_cloud_and_its_picture",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_requests_are_served_on_the_devices_thread_in_the_order_asked",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_nothing_is_sent_that_was_not_asked",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_request_is_checked_before_it_is_queued",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_drag_that_overshoots_lands_on_the_edge",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_failed_request_is_said_and_the_stream_goes_on",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_snapshot_is_whole_and_swapped_in_not_edited",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_close_with_requests_waiting_drops_them",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_reconnect_does_not_send_what_was_waiting_to_the_next_sensor",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_placement_changes_this_run_and_the_entry_stays",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_opening_reads_the_motor_and_the_camera_and_moves_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_motor_is_polled_slowly_and_only_read",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_motor_that_will_not_open_costs_the_camera_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_camera_that_will_not_open_is_still_the_cameras_fault",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_libfreenect_without_a_call_disables_that_control_only",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_tilt_is_clamped_and_sent_only_when_asked",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_led_has_six_colours_and_five_is_not_one",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_video_is_one_stream_and_a_change_stops_and_starts_them",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_exposure_waits_for_auto_exposure_to_be_off_and_for_colour",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_video_frame_is_the_modes_shape",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_video_choice_reaches_the_devices_options_and_pictures",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_sinks_are_the_infrared_and_the_exposure_and_the_numbers_are_kept",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_sink_row_sends_its_reading_as_a_request_only_when_it_moves",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_no_row_means_no_request_and_the_pane_keeps_the_hand_on_it",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_sink_row_with_no_sensor_is_tried_again_when_one_is_there",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_row_on_a_channel_the_kinect_has_not_is_ignored",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_refused_sink_request_is_asked_again_when_the_setting_opens_up",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_route_that_stops_driving_a_setting_sends_it_again_when_it_resumes",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_motor_is_asked_for_only_of_a_1414_so_the_audio_is_never_claimed",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_kinect_preset.py::test_it_opens_with_no_note",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_finding_2_a_load_lets_a_glide_on_the_class_arrive",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_desk_on_deck_2_moves_deck_2_and_keeps_its_rows_there",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_desk_moved_mid_gesture_leaves_nothing_of_the_deck_it_left",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_learn_armed_on_the_panels_deck_lands_in_its_table",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_bank_pad_on_deck_2_loads_on_deck_2_and_its_light_is_deck_2s",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_release_after_a_desk_moved_goes_nowhere_on_the_new_deck",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_momentary_held_when_the_desk_moves_is_let_go_on_the_deck_it_held",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_meta_fader_keeps_its_catch_across_a_move",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_pad_on_deck_2_fires_deck_2s_rows_on_deck_2",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_controller_that_opens_later_gets_its_pointer",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_meta_desk_row_still_moves_its_param",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_factorys_shift_faders_still_ride_the_band_and_the_master",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_turn_row_past_every_door_turns_no_meta_param",
+   "overturn": false,
+   "why": "body exercises the named outcome (clumsy parts are covered by the rewrite note where marked)"
+  }
+ ]
+}

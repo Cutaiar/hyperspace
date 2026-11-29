@@ -1,0 +1,298 @@
+{
+ "unit": "panel-7",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_ui_output.py::test_output_offers_a_channel_with_a_source_and_picking_wires_it",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_picking_a_picture_wires_the_output",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_through_writes_the_wiring",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_the_mutes_are_not_the_loadable",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_pads_x_closes_it_and_never_leaves_the_window_empty",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_panel_stays_in_a_window_too_narrow_for_it_and_the_column",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_one_layout_entry_per_control_the_pad_sends",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_every_factory_pad_row_lands_on_a_control",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_disabled_row_does_not_light",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_free_axis_says_what_the_app_does_with_it",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_switch_draws_it_and_hides_it",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_big_pad_names_every_lit_control_and_never_scrolls",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_small_pad_draws_glyphs_only",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_desk_moves_under_the_pad",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_edge_draws_its_own_face_and_its_extras_without_overlap",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_touch_and_motion_rows_light_the_touchpad_and_the_tilt",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_every_view_draws_every_pad_and_never_scrolls",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_header_steps_through_the_views",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_where_nanovg_cannot_draw_the_room_says_why",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_routed_dial_lane_shows_in_lanes",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_disabled_or_replaced_row_stops_showing_at_once",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_pane_is_on_with_nothing_selected_and_says_so",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_view_has_a_chip_or_a_menu_row_and_one_route_each",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_view_comes_up_by_the_mouse_alone",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_each_section_shown_by_a_click_has_its_controls_found_by_id",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_click_in_a_section_moves_the_param_as_on_its_page",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_selection_shows_in_the_selection_view",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_selection_by_code_leaves_the_view_and_its_chip_is_its_name",
+   "overturn": true,
+   "why": "Same behaviour as test_selecting_a_node_by_code_does_not_move_the_view (select by code while a section is up leaves the view); the extra chip-name check is icon/wording detail.",
+   "reason": "duplicate",
+   "covered_by": "tests/test_ui_pane.py::test_selecting_a_node_by_code_does_not_move_the_view"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_click_on_a_node_shows_the_selection",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_open_on_shows_the_nodes_section_and_its_back_chip_returns",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_cmd_brackets_walk_back_and_forth_through_every_view",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_view_writes_nothing_and_an_old_fold_file_is_left_alone",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_bad_ui_json_costs_only_the_memory",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_one_body_at_a_time_draws_with_no_conflicting_ids",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_pane_never_scrolls_and_the_grip_still_drags",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_narrow_band_holds_the_chips_and_one_view",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_ui_page_on_fx_shows_the_fx_section_and_every_slot_keeps_its_index",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_page_slot_but_graph_and_playlist_is_a_section",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_walk_through_the_views_shows_one_at_a_time",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_setting_the_same_slot_again_brings_the_section_back",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_rail_is_gone_and_graph_is_live_on_every_frame",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_chip_moves_the_one_owner_of_the_view",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_selecting_a_node_by_code_does_not_move_the_view",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_tag_shows_at_six_bands_and_none_touch_at_the_most",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_tags_shown_keeps_the_first_and_never_a_touching_pair",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_grip_section_open_whole_stays_inside_the_pane",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_fractal_section_draws_its_controls_inside_the_pane",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_chip_click_shows_that_mode_and_its_about",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_prev_and_next_step_round_the_modes",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_eight_rows_are_named_and_say_what_each_does_in_this_mode",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_routed_input_shows_its_source_and_a_click_opens_routing",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_meta_control_on_an_input_is_named_and_nothing_is_offered",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_an_undriven_input_offers_the_conventions_source_and_stays_here",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_neutral_puts_one_input_back_and_all_neutral_every_one",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_driven_input_reads_base_against_effective",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_faces_off_says_so_and_mends",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_swatches_draw_only_while_the_page_asks_and_leave_the_frame_as_it_was",
+   "overturn": false,
+   "why": "body protects the named outcome (clumsy parts are a rewrite, not a cut)"
+  }
+ ]
+}

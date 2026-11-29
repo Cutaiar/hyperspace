@@ -1,0 +1,180 @@
+{
+ "unit": "graph-7",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_wires.py::test_a_wire_list_round_trips_and_d1_keys_read_as_wires",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_dragging_an_image_cable_on_the_canvas_edits_the_spec_and_dirties_the_loadable",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_the_picker_adds_an_effect_instance_with_its_params",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_hands_as_lines_through_the_acid_with_tracers_by_wires_alone",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_the_wire_built_check_sees_a_wired_composite",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_no_corpus_loadable_places_an_effect",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_the_fixtures_load_clean_through_a_scratch_library",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_the_words_say_the_wires",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_an_aux_wire_leaves_a_placed_effect_where_it_sits",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_slot_reads_its_effects_knob_fields",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_matte_and_a_segment_are_mask_thumbnails_and_a_pin_is_no_node",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_the_system_lines_repainted_count_is_honest_for_a_mask",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_layer_is_in_the_world_only_when_laid_depth_aware",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_fresh_hands_layer_has_its_downstream",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_person_words.py::test_a_clouds_wire_is_no_bus_cable",
+   "overturn": true,
+   "why": "its two predicate asserts are the only test that a cloud wire is not a fixture wire; the monkeypatched _cut_bus echo is noise, the predicates are real",
+   "break": "is_fixture_wire is widened (or is_bus loosened) to take a cloud -> scene.geometry wire: render_unwire then routes deleting that cable on the GRAPH page into _cut_bus, which records a bus cut and leaves the wire in the section, so the cable cannot be removed. No kept test unwires a cloud wire or asserts these predicates.",
+   "outcomes": [
+    "graph.8"
+   ]
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_a_cloud_wire_is_saved_by_its_ends_never_by_a_cable_id",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_rewiring_output_1_changes_that_one_port_and_nothing_else",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_unwired_faces_are_plain_and_read_no_pattern",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_wired_faces_read_their_pattern_by_the_wire",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_unwired_a_mask_port_has_no_cover",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_wired_the_cover_is_the_scenes_faces_mask",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_cover_cable_from_the_scenes_pin",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_unwired_a_layer_and_a_guide_are_empty",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_wired_a_layer_draws_its_hands_and_the_guide_splits_out_of_it",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_a_cloud_is_in_the_scene_where_it_is_wired_and_nowhere_else",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_unwired_a_depth_composite_and_an_output_test_no_depth",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_wired_the_scenes_depth_goes_to_a_composite_and_an_output",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_blend_is_each_composites_own_and_laid_the_layers",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_the_seven_words_refuse_the_old_ports",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_segment_one_s_pins_are_drawn_once",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_the_look_sets_every_hands_node_and_leaves_the_rest",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_layer_that_reaches_an_output_is_left_as_it_is",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_layer_fed_by_another_hands_node_keeps_its_feed",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_every_picture_kind_has_a_thumbnail_and_the_modulation_side_none",
+   "overturn": false,
+   "why": "cut stands: dead function absent from the tree, or internal-table/helper test, or covered by its named sibling; no concrete outcome break found that a kept test misses"
+  }
+ ]
+}

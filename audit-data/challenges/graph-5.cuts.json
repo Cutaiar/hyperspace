@@ -1,0 +1,503 @@
+{
+ "unit": "graph-5",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_legible.py::test_every_node_starts_collapsed_with_at_most_five_lines",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_apc40_to_one_shader_is_one_bundle_while_collapsed",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_bundle_splits_into_its_cables_when_both_ends_expand",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_bundles_hover_and_side_pane_list_its_rows",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_drag_onto_a_collapsed_node_offers_its_ports_and_lands_through_edit",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_deleting_a_bundle_is_refused_in_words",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_tidy_collapses_all_relays_and_says_what_it_did",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_t_tidies_the_graph",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_zero_fits_every_node_into_view",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_t_has_no_row_so_it_changes_nothing_on_the_output",
+   "overturn": false,
+   "why": "asserts internal constants, tables or private caches; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_row_learned_onto_t_keeps_it",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_beside_shows_on_a_narrow_page_selected_or_not",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_selection_never_resizes_the_canvas",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_right_click_on_the_details_opens_no_graph_menu",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_routing_no_longer_draws_routes_or_modifiers_but_their_functions_stay",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_smoothed_energy_times_band_patch_from_graph_alone",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_route_a_lane_here_selects_the_new_route_on_graph",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_dormant_bundle_draws_faint_and_a_live_one_moves_without_a_rebuild",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_bundles_menu_and_a_nodes_learn_menu_draw",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_page_draws_in_every_state",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_selecting_an_effect_node_sets_the_shared_selection",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_media_nodes_params_are_rows_in_the_side_panel",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_side_panel_row_edits_through_the_param",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_big_node_folds_its_groups",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_channel_side_pane_shows_its_sound",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_faces_pattern_side_pane_shows_every_shader_input",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_faces_pattern_group_starts_open_with_nothing_routed",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_every_nodes_side_panel_draws",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_every_node_has_a_label_and_a_hover",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_home_page_maps_each_node_kind",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_open_on_page_switches_page_and_selects",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_switch_block_picks_an_input_with_one_click",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_resize_nodes_params_are_rows_in_the_side_panel",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_side_column_width_is_clamped_and_this_macs",
+   "overturn": false,
+   "why": "asserts internal constants, tables or private caches; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_side_column_takes_its_width_from_this_mac_and_a_drag",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_pins_hit_target_is_finger_sized_at_any_zoom",
+   "overturn": false,
+   "why": "asserts internal constants, tables or private caches; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_page_sets_each_stubs_hit_rect_outward_at_a_zoomed_out_canvas",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_hands_node_draws_the_hands_page_as_its_selection",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_undo_over_the_hands_mirror_button_goes_by_the_hands_stack",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_picture_nodes_side_pane_has_no_not_live_readings",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_masks_is_a_leaf",
+   "overturn": true,
+   "why": "the cited cover does not prove it: test_graph_imports_only_the_render_stack_and_names_no_write bans params, routing, segment and the rest but not masks, and test_layer_boundary lists both graph and masks as patch modules, so no kept test stops graph.py importing masks. graph.20 and ARCHITECTURE say the passes are reached only duck-typed through the renderer.",
+   "break": "an agent adds `from .masks import MaskPasses` to graph.py for convenience; every kept test still passes, but graph.py is now bound to the GL pass module instead of reaching it through frame.r.mask_passes(), so the renderer's cached and reloaded passes are bypassed",
+   "outcomes": [
+    "graph.20"
+   ]
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_cover_scale_is_the_media_cover",
+   "overturn": false,
+   "why": "asserts internal constants, tables or private caches; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_matte_node_says_what_it_is",
+   "overturn": false,
+   "why": "asserts internal constants, tables or private caches; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_canvas_knows_the_matte",
+   "overturn": false,
+   "why": "asserts internal constants, tables or private caches; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_declare_mattes_comes_and_goes",
+   "overturn": true,
+   "why": "declare_mattes has its own code and its add, keep, drop and return-the-ids behaviour is registry.21, which only this test checks; test_matte_peak only declares one matte and sets a ramp. The pinned count of 16 and defaults are clumsy, so a rewrite, not a cut. (outcome registry.21 in the registry spec; graph.19 is the graph-side outcome it hurts)",
+   "break": "declare_mattes is changed to rebuild state on every call or to leave a removed matte's params and matte_state behind: re-landing the same graph resets a matte's key and soft to defaults, and a deleted matte's knobs linger and are saved",
+   "outcomes": [
+    "graph.19"
+   ]
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_registry_writes_the_view_states_mattes",
+   "overturn": true,
+   "why": "build_registry aliasing reg.matte_state to ViewState.mattes (params.py ~2961) is what makes a matte knob reach the render; no kept test goes through build_registry for mattes (test_lookback_parts_exact sets s.mattes directly, test_matte_peak uses a bare Registry). (outcome registry.21 in the registry spec; graph.19 is the graph-side outcome it hurts)",
+   "break": "build_registry stops sharing view.mattes (e.g. builds its own dict): the desk and panel matte knobs set values that the renderer never reads, so a matte's key, soft and feather do nothing on the picture while every other test stays green",
+   "outcomes": [
+    "graph.19"
+   ]
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_promote_pass_fits_by_cover",
+   "overturn": false,
+   "why": "the covered_by test proves the same outcome through the built graph"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_into_a_cuts_mask_draws",
+   "overturn": false,
+   "why": "the covered_by test proves the same outcome through the built graph"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_reload_drops_the_mask_passes",
+   "overturn": false,
+   "why": "asserts internal constants, tables or private caches; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_every_library_loadable_migrates_without_a_note",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_no_library_loadable_routes_an_effect_it_leaves_out",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_mandala_keeps_kaleido_first",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_an_off_effect_left_out_says_so_when_something_drives_it",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_faces_aimed_effects_become_the_faces_run",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_run_is_sorted_and_an_instance_is_declared",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_wired_effect_is_not_given_to_the_run",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_section_with_a_frame_run_is_unchanged",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_view_media_and_backdrop_channel_become_wires",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_route_onto_view_media_becomes_a_switch",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_route_onto_only_the_backdrop_takes_the_first_switch",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_the_migrated_runs_are_the_old_stacks",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_branch_saves_as_v6_and_reloads",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_v6_is_refused_by_the_ladder_below",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_an_empty_run_is_written_as_frame_to_fx",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_driven_effect_on_at_mix_zero_stays_in_the_run",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_legacy_shortened_placement_migrates_to_an_explicit_after",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_every_section_loads_as_a_wired_frame",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_old_ids_are_renamed_on_load",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_plan_33_run_becomes_wires_to_all_outputs",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_backdrop_history_and_holds_become_the_capture_wire",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_driven_backdrop_history_is_dropped_with_a_note",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_no_library_loadable_drives_backdrop_history",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_on_by_default_the_drawn_set_is_the_sections_and_what_it_reaches",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_off_is_todays_canvas_and_the_view_is_untouched",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_state_survives_a_loadable_load",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_hiding_lays_nothing_out",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_default_is_on",
+   "overturn": false,
+   "why": "asserts internal constants, tables or private caches; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_a_routed_lfo_is_drawn_and_an_unrouted_one_is_hidden",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_what_feeds_the_section_is_drawn_to_full_depth_downstream_one_hop",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_the_channels_are_always_in_the_loadable_only_view",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_picking_a_channel_selects_it_and_makes_nothing",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_a_picker_added_node_is_drawn_before_it_has_a_cable",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_the_outputs_stay_drawn_with_nothing_wired_into_them",
+   "overturn": false,
+   "why": "the test needs the party-trip corpus patch, gone with the corpus cut (the test is no longer in the repo); the panel part owns the page outcomes"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_both_keys_at_once_are_refused",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_an_unknown_placement_is_a_note_and_the_default",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_the_section_round_trips_with_its_placements",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_no_corpus_loadable_places_an_effect_and_the_default_graph_is_identical",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_a_placed_effect_is_not_in_the_chain_run",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_after_scene_and_into_the_history_in_the_graph",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_a_placement_with_nothing_to_sit_on_is_said_and_wired_nowhere",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_the_words_say_the_placements",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_after_hands_folds_the_hands_layer_and_not_the_shape",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_into_output_2_folds_one_output_only",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_after_scene_feeds_the_history_the_folded_picture",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_a_presenter_lays_the_folded_hands_and_shows_the_folded_frame",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_a_placed_effect_alone_bends_no_pipeline",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_into_a_through_output_folds_its_chain_every_frame",
+   "overturn": false,
+   "why": "pre-/7 migration and D1 placement steps: the library spec lists rungs below /11 as not outcomes and graph.28 live refusal is held by test_a_seven_frame_reads_no_placement and test_a_live_frame_refuses_a_look_back_in_words"
+  }
+ ]
+}

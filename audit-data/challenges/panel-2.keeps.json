@@ -1,0 +1,203 @@
+{
+ "unit": "panel-2",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_graphview.py::test_params_group_under_the_render_node_that_owns_them",
+   "overturn": false,
+   "why": "body protects the named outcome; rewrite is the right fix"
+  },
+  {
+   "id": "tests/test_graphview.py::test_the_render_graphs_edges_are_image_cables_including_a_placed_effect",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_graphview_imports_no_imgui",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_the_routing_page_and_the_graph_page_show_one_table",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_an_expanded_node_pushes_its_column_down",
+   "overturn": false,
+   "why": "body protects the named outcome; rewrite is the right fix"
+  },
+  {
+   "id": "tests/test_graphview.py::test_undoing_a_load_puts_the_earlier_layout_back",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_graph_has_media_area",
+   "overturn": false,
+   "why": "body protects the named outcome; rewrite is the right fix"
+  },
+  {
+   "id": "tests/test_graphview.py::test_the_faces_patterns_eight_inputs_are_the_pattern_nodes",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_the_media_area_draws_on_the_page",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_the_new_nodes_sit_in_their_areas",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_an_unreached_branch_is_drawn_faint_from_the_spec",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_a_drops_reach_is_never_under_near_screen_px",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_scale_is_what_saved_layouts_are_in",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_the_page_has_no_scrollbar_and_the_canvas_keeps_its_width",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_graphview.py::test_the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_pad_window_says_the_layout_and_leaves_the_edge_its_table",
+   "overturn": false,
+   "why": "body protects the named outcome; rewrite is the right fix"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_joycons_stick_with_the_totem_off_says_what_it_does_and_no_dial",
+   "overturn": false,
+   "why": "body protects the named outcome; rewrite is the right fix"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_sleeping_pad_is_labelled_with_what_it_will_do",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_knobs_field_is_wired_on_its_row_and_its_depth_set_and_saved",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_field_wired_only_into_a_knob_reaches_on_graph_and_the_fx_pane",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_deleting_a_field_node_before_a_knob_keeps_the_depth_or_lets_go",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_deleting_a_converter_keeps_the_effect_its_cable_alone_named",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_the_page_wants_a_segments_mask_under_its_render_nodes_name",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_groups_fg_outlet_shows_the_foreground_not_the_matte",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_segment_pin_is_its_own_picture_and_any_other_pin_is_not",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_fg_cable_tints_from_the_foreground_only_while_lit",
+   "overturn": true,
+   "why": "tint_wants/cable_tints pin a cable-colouring helper; panel.19 names no tint, and the thumbnail-wanted rule is proved by the other mask tests",
+   "reason": "detail",
+   "covered_by": "tests/test_mask_thumbnails.py::test_a_groups_fg_outlet_shows_the_foreground_not_the_matte"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_taller_mask_node_keeps_a_saved_position_and_the_auto_layout_clears_it",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_sequencer_page_goes_with_the_desk",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_drag_from_an_invariant_control_says_invariant_not_the_rule",
+   "overturn": false,
+   "why": "body protects the named outcome; rewrite is the right fix"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_routing_and_the_desk_combo_offer_no_meta_param",
+   "overturn": false,
+   "why": "body protects the named outcome; rewrite is the right fix"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_route_a_lane_here_says_why_on_a_meta_param",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_add_route_says_why_and_lands_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_route_from_offers_no_lfo_or_envelope_or_macro_on_a_meta_param",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_graph_cable_onto_a_meta_param_is_refused_in_words",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_graph_lists_no_mod_port_for_a_meta_param_but_a_meta_row_stands",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_route_end_moved_onto_a_meta_param_is_refused",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_the_learn_menu_lists_each_players_controllers",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_find_ndi_adds_the_entry_once_and_turns_it_on_here",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_find_ndi_uses_an_entry_already_listed_under_another_role",
+   "overturn": false,
+   "why": "body protects the named outcome; keep stands"
+  }
+ ]
+}

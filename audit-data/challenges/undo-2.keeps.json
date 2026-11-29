@@ -1,0 +1,113 @@
+{
+ "unit": "undo-2",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_undo_stacks.py::test_there_are_three_stacks_and_they_watch_apart",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_undo_is_per_deck",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_edit_undo_follows_the_panels_deck_and_a_stack_stays_with_its_deck",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_meta_knob_is_one_step_on_the_meta_stack",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_undo_in_a_meta_section_never_moves_a_deck",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_frame_ticks_all_three",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_chase_and_a_turn_stay_on_the_decks_stack",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_where_you_are_is_the_section_under_the_mouse",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_panel_says_when_the_person_is_working_it",
+   "overturn": true,
+   "why": "presses the real mouse and checks undo._hand is set for the press and release frame then clear; test_undo_hand's mouse test does the same on a live slider and also covers the held frames",
+   "reason": "duplicate",
+   "covered_by": "tests/test_undo_hand.py::test_the_mouse_and_a_live_item_still_count"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_focus_never_says_where_you_are",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_param_under_the_mouse_says_by_its_own_layer_in_a_mixed_section",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_meta_param_in_a_decks_section_takes_the_meta_stack",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_param_undo_does_not_watch_leaves_it_to_the_section",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_canvas_is_the_panels_deck_whatever_has_the_focus",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_selected_meta_node_s_param_takes_the_meta_stack",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_footer_says_whichever_stack_spoke_last",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_footer_follows_the_panels_deck",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_where_that_raises_is_not_inside_a_meta_section",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_decks_step_across_a_show_change_that_changes_nothing_of_it_drops",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_undoing_a_tidys_positions_stays_within_one_show",
+   "overturn": false,
+   "why": "body drives the named outcome through the real stacks or panel and asserts an observable result"
+  }
+ ]
+}

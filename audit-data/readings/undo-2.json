@@ -1,0 +1,229 @@
+{
+ "unit": "undo-2",
+ "area": "undo",
+ "tests": [
+  {
+   "id": "tests/test_undo_stacks.py::test_there_are_three_stacks_and_they_watch_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17"
+   ],
+   "why": "checks each deck's stack watches only patch params, the meta stack the rest, with no overlap and nothing dropped"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_undo_is_per_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17"
+   ],
+   "why": "edits on two decks make one step each on their own stacks and each undo takes back only its deck's edit"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_edit_undo_follows_the_panels_deck_and_a_stack_stays_with_its_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17"
+   ],
+   "why": "fires edit.undo with the panel on each deck and checks only that deck's base goes back"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_dot_is_per_deck",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "no longer in tests/test_undo_stacks.py (removed in the corpus cut, #533); it checked each deck's dirty dot against its own loaded patch."
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_meta_knob_is_one_step_on_the_meta_stack",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.1",
+    "undo.17"
+   ],
+   "why": "twenty writes of a meta param make one labelled step on the meta stack only, undone and redone"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_undo_on_either_deck_never_moves_a_meta_param",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "no longer in tests/test_undo_stacks.py (removed in the corpus cut, #533); it checked deck undo leaves meta params alone."
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_undo_in_a_meta_section_never_moves_a_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17",
+    "undo.19"
+   ],
+   "why": "inside a meta section undo takes back the meta edit after a latched refusal and no deck's bases or stacks move"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_load_is_a_step_on_its_decks_stack_and_recovers_a_mistake",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "no longer in tests/test_undo_stacks.py (removed in the corpus cut, #533); it checked a load undone on its own deck."
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_decks_undo_never_relands_the_meta_controllers_strip",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "no longer in tests/test_undo_stacks.py (removed in the corpus cut, #533); it checked a deck undo leaves the band name alone."
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_shows_mark_is_on_the_meta_stack",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "no longer in tests/test_undo_stacks.py (removed in the corpus cut, #533); it checked a show load undone on the meta stack."
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.22"
+   ],
+   "why": "adds a meta row, undoes and redoes it across both decks' tables and bindings.json, with no deck step"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_corpus_walk_a_decks_stack_holds_no_meta_param",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "no longer in tests/test_undo_stacks.py (removed in the corpus cut, #533); it walked the corpus loading patches on each deck."
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_frame_ticks_all_three",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.1"
+   ],
+   "why": "app.frame ticks every stack in place and a raising stack does not stop the others"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_chase_and_a_turn_stay_on_the_decks_stack",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.18",
+    "undo.14"
+   ],
+   "why": "watching finds each registry's own Undo and a chase on deck 2 holds a step only on deck 2's stack"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_meta_sections_are_named_and_exist",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts set membership of the META_SECTIONS and PAGE_KEYS constants, a naming choice no outcome depends on"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_where_you_are_is_the_section_under_the_mouse",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17"
+   ],
+   "why": "drives the mouse over meta, other and chip areas and checks where() and in_meta_section()"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_panel_says_when_the_person_is_working_it",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.19"
+   ],
+   "why": "a real press sets undo's hand flag for its frame and releases it, which the latch relies on"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_focus_never_says_where_you_are",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17"
+   ],
+   "why": "with the mouse off the panel, where is None and here() is the deck's stack despite the analyzer being shown"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_param_under_the_mouse_says_by_its_own_layer_in_a_mixed_section",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17"
+   ],
+   "why": "in the hands section the param under the mouse decides meta versus deck"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_meta_param_in_a_decks_section_takes_the_meta_stack",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17"
+   ],
+   "why": "over desk.slew in SYSTEM it is meta, off it the deck"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_param_undo_does_not_watch_leaves_it_to_the_section",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17",
+    "undo.11"
+   ],
+   "why": "over an alias param (unwatched) the section decides"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_canvas_is_the_panels_deck_whatever_has_the_focus",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17"
+   ],
+   "why": "over the canvas left of the pane where() is None and the deck's stack applies"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_selected_meta_node_s_param_takes_the_meta_stack",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17"
+   ],
+   "why": "over a meta param of a selected node the meta stack is chosen"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_footer_says_whichever_stack_spoke_last",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.26"
+   ],
+   "why": "Panel._message shows the newest status among the deck's and meta stacks"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_footer_follows_the_panels_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.17",
+    "undo.26"
+   ],
+   "why": "after moving the panel to deck 2 its stack's words reach the footer and the old ones do not"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_where_that_raises_is_not_inside_a_meta_section",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.23"
+   ],
+   "why": "a raising where() leaves here() on the deck's stack and undo says nothing yet without raising"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_a_decks_step_across_a_show_change_that_changes_nothing_of_it_drops",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.8",
+    "undo.17"
+   ],
+   "why": "a new show leaves the deck stack empty and one step on the meta stack, and the deck's undo returns False"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_undoing_a_tidys_positions_stays_within_one_show",
+   "verdict": "keep",
+   "outcomes": [
+    "undo.6"
+   ],
+   "why": "layout positions go back and forward within one show and are not landed after the show name changes"
+  },
+  {
+   "id": "tests/test_undo_stacks.py::test_the_meta_table_has_no_decks_table_face",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts MetaTable lacks certain attributes, a retired-name absence check and not an outcome"
+  }
+ ],
+ "spec_missing": []
+}

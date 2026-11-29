@@ -1,0 +1,978 @@
+{
+ "unit": "media-2",
+ "area": "media",
+ "tests": [
+  {
+   "id": "tests/test_media_live.py::test_live_holds_then_black",
+   "verdict": "keep",
+   "outcomes": [
+    "media.32"
+   ],
+   "why": "fake reader on a fake clock: feed holds its last frame to HOLD_S, then reads None and says lost"
+  },
+  {
+   "id": "tests/test_media_live.py::test_sender_returns",
+   "verdict": "keep",
+   "outcomes": [
+    "media.32"
+   ],
+   "why": "after lost the reader frames again, status is ready with opens==1 and no reconnect"
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_reader_that_raises_is_an_error_and_is_opened_again",
+   "verdict": "keep",
+   "outcomes": [
+    "media.32"
+   ],
+   "why": "a reader whose read raises is closed and opened again, frames resume and status is ready"
+  },
+  {
+   "id": "tests/test_media_live.py::test_discovery_off_the_frame_thread",
+   "verdict": "keep",
+   "outcomes": [
+    "media.33"
+   ],
+   "why": "poll returns in under 10 ms with a 0.5 s discover, which runs on a pool thread, and rescans only after SCAN_S"
+  },
+  {
+   "id": "tests/test_media_live.py::test_an_open_kind_takes_a_pointer",
+   "verdict": "keep",
+   "outcomes": [
+    "media.33"
+   ],
+   "why": "guards the RecursionError at app start when an open live kind is handed the pointer"
+  },
+  {
+   "id": "tests/test_media_live.py::test_feed_closed_when_unheld",
+   "verdict": "keep",
+   "outcomes": [
+    "media.31"
+   ],
+   "why": "a source flicked off and on within RELEASE_S keeps one connection, is let go and joined after 5 s, and reopens fresh"
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_held_feed_that_vanishes_is_kept_and_found_again",
+   "verdict": "keep",
+   "outcomes": [
+    "media.6",
+    "media.33"
+   ],
+   "why": "a held feed that disappears from the scan stays the same object and returns when found again"
+  },
+  {
+   "id": "tests/test_media_live.py::test_missing_library_is_an_error_status",
+   "verdict": "keep",
+   "outcomes": [
+    "media.33"
+   ],
+   "why": "with cyndilib, syphon, AVFoundation unimportable each kind says '<lib> not installed' and lists nothing"
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_refused_camera_says_where_to_allow_it",
+   "verdict": "keep",
+   "outcomes": [
+    "media.36"
+   ],
+   "why": "a denied camera authorization gives the error status carrying the PERMISSION text"
+  },
+  {
+   "id": "tests/test_media_live.py::test_cameras_are_listed_by_name",
+   "verdict": "keep",
+   "outcomes": [
+    "media.36",
+    "media.33"
+   ],
+   "why": "two fake devices become camera:<name> sources with their names"
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_camera_without_720p_opens_in_a_mode_it_has",
+   "verdict": "keep",
+   "outcomes": [
+    "media.36"
+   ],
+   "why": "a 1080p-only camera opens on the second try and the working mode is tried first on the next open"
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_camera_with_no_mode_says_what_was_tried",
+   "verdict": "keep",
+   "outcomes": [
+    "media.36"
+   ],
+   "why": "when every mode is refused open raises a Fault listing the tries and the default is tried last"
+  },
+  {
+   "id": "tests/test_media_live.py::test_ndi_ids_are_the_stream_names",
+   "verdict": "keep",
+   "outcomes": [
+    "media.34"
+   ],
+   "why": "ids_for maps 'HOST (stream)' to ndi:stream, and to the full name when two hosts send one stream"
+  },
+  {
+   "id": "tests/test_media_live.py::test_extra_ips_go_in_the_apps_ndi_config_before_cyndilib",
+   "verdict": "keep",
+   "outcomes": [
+    "media.34"
+   ],
+   "why": "extra_ips are written to the app's NDI config dir before the Finder is made and status says unverified; none leaves the user's config alone"
+  },
+  {
+   "id": "tests/test_media_live.py::test_the_live_kinds_are_registry_kinds_that_feed_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts class attributes (feeds, schemes), config read defaults and a substring of config.__doc__, none a media outcome"
+  },
+  {
+   "id": "tests/test_media_live.py::test_media_feeds_and_the_resolver",
+   "verdict": "keep",
+   "outcomes": [
+    "media.6",
+    "media.7",
+    "media.31"
+   ],
+   "why": "registry feeds reach a channel through the resolver, which opens and shows the frame, missing() lists the absent id, and close releases the holder"
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_channel_follows_its_device_remade_by_a_config_edit",
+   "verdict": "keep",
+   "outcomes": [
+    "media.6"
+   ],
+   "why": "after a config edit remakes the device the channel switches to the new source at the recheck and the old one goes through the closer"
+  },
+  {
+   "id": "tests/test_media_live.py::test_ndi_loopback",
+   "verdict": "keep",
+   "outcomes": [
+    "media.34"
+   ],
+   "why": "a real cyndilib sender is found as ndi:RIG, received as RGBA red with no swizzle, and close is bounded"
+  },
+  {
+   "id": "tests/test_media_live.py::test_syphon_loopback",
+   "verdict": "keep",
+   "outcomes": [
+    "media.35"
+   ],
+   "why": "a real Syphon server is found and its rectangle texture is blitted to 2D with correct colours and orientation, never uploaded"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_channel_params_registered",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.4",
+    "media.8"
+   ],
+   "rewrite": "assert each channel has slot/fit/rate/pos/jog/loop/audio/gain params with their ranges and that setting them drives the registry's MediaState; drop the 64 count, the view.media_*/backdrop.* id lists and the view.bmp_alpha alias check",
+   "why": "mixes the real link (params write the channel) with id lists of retired names and a count"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_build_registry_takes_a_media_state",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only shows reg.media is the given state and a rate param writes it, which test_channel_params_registered already asserts",
+   "covered_by": "tests/test_media_loadable.py::test_channel_params_registered"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_the_sound_params_per_channel",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.22"
+   ],
+   "rewrite": "keep the audio/gain params persisting and writing play_audio/gain per channel; leave taper maps and fmt_level strings to the tapers tests",
+   "why": "the param-to-channel link protects the toggle, but the taper and dB string asserts belong elsewhere"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_a_loadable_without_the_sound_params_loads_them_at_their_defaults",
+   "verdict": "keep",
+   "outcomes": [
+    "media.22"
+   ],
+   "why": "a save lacking the audio/gain ids loads with no note and the channels at off and unity, one naming them lands them"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_loadable_without_media_keeps_every_value_in_six",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a /6 save against a fixture base minus retired view.bmp_*, lookback and dream ids; the test is gone from the current file and its subject is a schema step past"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_a_media_loadable_and_one_without_are_both_six",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.3"
+   ],
+   "rewrite": "assert an empty bins section when none is assigned, the assigned bin in the section and media.a.slot and media-family values in the save; drop the '/13' schema literal and the 'six' name",
+   "why": "bins and values in the save is the outcome; the schema string and name are history"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_a_row_on_a_media_param_survives_the_save",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks routes, macros and desk rows survive a save, which is the library's outcome and not media-specific; the repeated schema == SAVE_SCHEMA asserts add nothing"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bins_round_trip",
+   "verdict": "keep",
+   "outcomes": [
+    "media.3"
+   ],
+   "why": "saves bins with a slot, reloads and compares to_json; a patch without the section empties every bin (test no longer in the current file, judged from its last version)"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_v2_and_v4_both_load",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "loads old-schema files and the retired backdrop.channel as a wire, a plan 33 ladder step"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bmp_file_dropped_with_note",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the retired view.bmp_file drop note, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bmp_alpha_is_an_alias_of_media_alpha",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the retired view.bmp_alpha alias; the spec marks the view.bmp_* params as retired (test no longer in the current file)"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bad_id_in_bin_is_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "media.3"
+   ],
+   "why": "a nonsense entry in a bin drops to None with one note while the valid ids load"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bins_change_lights_the_dirty_dot",
+   "verdict": "keep",
+   "outcomes": [
+    "media.3"
+   ],
+   "why": "assigning a bin entry marks the loaded patch dirty, so edited bins are not lost silently"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_undo_of_a_slot_change_restores_the_source",
+   "verdict": "keep",
+   "outcomes": [
+    "media.4"
+   ],
+   "why": "slot set to 1 switches the source to y, undo returns the slot to 0 and the source to x on the next poll"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_undo_of_a_load_puts_the_bins_back",
+   "verdict": "keep",
+   "outcomes": [
+    "media.3"
+   ],
+   "why": "loading a patch replaces the bins and undo restores the earlier bin"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_callback_sums_each_heard_channel_read_at_its_playhead_times_its_gain",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24",
+    "media.22"
+   ],
+   "why": "two heard channels sum at their gains, an off channel is never read, and reads start at each playhead and advance a block"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_sum_is_clipped_at_one",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24"
+   ],
+   "why": "0.8 and 0.7 voices sum to CEILING, not above"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_no_voice_is_silence",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24"
+   ],
+   "why": "with the toggle off and no voice the callback overwrites the garbage with zeros"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_callback_starts_at_the_transports_position_and_moves_nothing_of_it",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "first read is at the transport's playhead and pulling blocks never moves the transport"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_hold_is_silence_not_one_block_repeated",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "at rate 0 no voice plays and the block is silent while the track stays enabled"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_gain_zero_reads_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.22"
+   ],
+   "why": "gain 0 or NaN gives no voice to the mixer"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_toggle_enables_and_disables_exactly_on_a_flip",
+   "verdict": "keep",
+   "outcomes": [
+    "media.22"
+   ],
+   "why": "enable on the flip, disable only after OFF_FRAMES on the closer, enable again on return"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_slot_change_while_on_enables_the_new_and_disables_the_old",
+   "verdict": "keep",
+   "outcomes": [
+    "media.22"
+   ],
+   "why": "a slot change while on enables the new track and the old one ends with its source's close; the voice is the new track"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_an_enable_never_lands_inside_a_disable",
+   "verdict": "keep",
+   "outcomes": [
+    "media.22"
+   ],
+   "why": "an enable requested during a running disable waits and runs on the closer after it, with no overlap"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_on_and_off_again_while_a_disable_runs_is_one_disable_and_no_enable",
+   "verdict": "keep",
+   "outcomes": [
+    "media.22"
+   ],
+   "why": "toggle flicks during a held disable collapse to one disable and no enable"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_lane_flicking_the_toggle_queues_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.22"
+   ],
+   "why": "a toggle flipped every frame never disables or re-enables and queues no closer job"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_jogs_dying_coast_is_silence",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25",
+    "media.8"
+   ],
+   "why": "a jog's decaying coast under HOLD_SPEED is a hold with no voice playing"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_still_and_a_live_feed_add_nothing_and_open_no_stream",
+   "verdict": "keep",
+   "outcomes": [
+    "media.23",
+    "media.22"
+   ],
+   "why": "a still and an ndi feed with the toggle on give no voices and open no stream"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_once_clip_parked_at_its_end_is_silence",
+   "verdict": "keep",
+   "outcomes": [
+    "media.9"
+   ],
+   "why": "a once clip clamped at its end is silent though the speed is 1"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_reverse_and_pingpongs_way_back_are_heard",
+   "verdict": "keep",
+   "outcomes": [
+    "media.9",
+    "media.25"
+   ],
+   "why": "reverse and pingpong's return leg give voices with speed -1"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_an_enable_that_raises_is_tried_again_next_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "media.22",
+    "media.5"
+   ],
+   "why": "an enable that raises leaves heard unset and is retried the next frame"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_callback_reads_into_its_own_buffers",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts the mixer's private buffer identities; the allocate-nothing-once-warm outcome is proven in the varispeed test",
+   "covered_by": "tests/test_media_varispeed.py::test_the_callback_allocates_nothing_once_warm"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_read_that_raises_is_contained",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24"
+   ],
+   "why": "one voice whose read raises is silence and errors counts it while the other voice still sounds"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_wrong_shape_and_a_broken_voice_list_are_silence_not_a_raise",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24"
+   ],
+   "why": "a short read and a malformed voice list give a silent block with no raise"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_an_underflow_is_counted",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the underruns counter and the wording of the SYSTEM line, which are diagnostics not outcomes"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_read_error_is_counted_but_never_warns",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24",
+    "media.23"
+   ],
+   "why": "read errors are counted in the line but do not warn, while a failed stream does"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_stream_opens_on_the_first_toggle_and_not_before",
+   "verdict": "keep",
+   "outcomes": [
+    "media.23"
+   ],
+   "why": "no stream until play_audio, then one open that stays open through off and on again"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_open_never_holds_the_frame_thread",
+   "verdict": "keep",
+   "outcomes": [
+    "media.23"
+   ],
+   "why": "with the open gated, two polls take under 0.2 s and the state is opening"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_failed_open_is_said_and_tried_again_later",
+   "verdict": "keep",
+   "outcomes": [
+    "media.23"
+   ],
+   "why": "a failed open sets an error state and failed, retries not every frame but after RETRY_S"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_retry_counts_from_when_the_open_failed",
+   "verdict": "keep",
+   "outcomes": [
+    "media.23"
+   ],
+   "why": "the retry timer starts when the slow open failed, not when it began"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_sound_on_during_a_hold_opens_the_stream",
+   "verdict": "keep",
+   "outcomes": [
+    "media.23"
+   ],
+   "why": "toggle on at rate 0 or gain 0 still opens the stream with no voices"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_stream_that_stops_under_us_is_opened_again",
+   "verdict": "keep",
+   "outcomes": [
+    "media.23"
+   ],
+   "why": "a stream whose active turns false is dropped and closed, flagged failed, and reopened after RETRY_S"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_stream_whose_active_raises_is_a_stopped_one",
+   "verdict": "keep",
+   "outcomes": [
+    "media.23",
+    "media.5"
+   ],
+   "why": "an active property that raises is read as stopped with no raise from poll, then reopened"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_close_holds_its_budget_with_an_abort_that_hangs",
+   "verdict": "keep",
+   "outcomes": [
+    "media.13"
+   ],
+   "why": "close with a 3 s abort returns False within the 1 s budget and the mixer is closed"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_closer_gets_what_the_mixer_left_of_the_budget",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "pins the arithmetic of the remaining budget with a monkeypatched drain; the whole-close bound is proven by the abort-hangs test",
+   "covered_by": "tests/test_media_mixer.py::test_close_holds_its_budget_with_an_abort_that_hangs"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_close_aborts_and_closes_the_stream",
+   "verdict": "keep",
+   "outcomes": [
+    "media.13"
+   ],
+   "why": "close aborts and closes the stream, clears voices and ends the source's soundtrack"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_close_returns_within_its_budget_with_an_open_stuck_and_never_leaves_it_playing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.13",
+    "media.23"
+   ],
+   "why": "with an open stuck, close returns in budget and a late stream is aborted, with no reopen after close"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_reload_of_the_module_keeps_the_stream_and_reaches_the_new_callback",
+   "verdict": "keep",
+   "outcomes": [
+    "media.45"
+   ],
+   "why": "a mixer of an older class is re-classed on poll keeping its stream, backfills a new field, and the stream reaches the new callback"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_mixer_of_another_class_is_left_as_it_is",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "protects a test-only subclass staying as is, not something an owner sees"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_media_state_from_before_the_mixer_gets_one",
+   "verdict": "keep",
+   "outcomes": [
+    "media.45"
+   ],
+   "why": "a MediaState lacking the mixer field gets a Mixer on first poll"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_real_clip_through_the_channel_and_the_mixer",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21",
+    "media.22",
+    "media.25"
+   ],
+   "why": "a real synthesized clip is enabled by the toggle, its 440 and 880 Hz tones come out of the mixer at the gain, and off lets the samples go"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_panel_graph_is_a_source_id",
+   "verdict": "keep",
+   "outcomes": [
+    "media.1",
+    "media.37"
+   ],
+   "why": "panel is a source id kind, panel:graph parses and an unknown kind raises"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_source_hands_over_the_texture_the_tap_wrote_last",
+   "verdict": "keep",
+   "outcomes": [
+    "media.37"
+   ],
+   "why": "each gl_poll asks the tap and returns the last-written texture with a lease, the same frame when nothing new, and a freed lease when the frame is dropped"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_a_channel_at_rate_0_holds_the_texture_through_the_frames_lease",
+   "verdict": "keep",
+   "outcomes": [
+    "media.37",
+    "media.10"
+   ],
+   "why": "a channel frozen at rate 0 keeps texture 7 while the tap writes others and releases it on resuming"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_status_runs_fetching_ready_the_hold_off_page_and_back",
+   "verdict": "keep",
+   "outcomes": [
+    "media.37"
+   ],
+   "why": "fetching, ready, held to HOLD_S off page, then off page (never lost), ready on the first grab back"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_off_page_from_the_start_and_lost_only_when_the_page_draws_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.37"
+   ],
+   "why": "a channel opened off page says off page at once and lost only when the page draws and nothing arrives"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_a_source_picked_again_after_its_last_holder_left_is_fetching",
+   "verdict": "keep",
+   "outcomes": [
+    "media.31",
+    "media.37"
+   ],
+   "why": "a panel or live source reopened after its last holder left reads fetching for its first second, not lost"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_holders_are_counted_and_a_fault_is_said_until_the_next_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "media.31",
+    "media.37"
+   ],
+   "why": "holder counts, error status held until the next frame, and no tap gives None"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_source_is_a_shared_source_as_a_live_feed_is",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.31"
+   ],
+   "rewrite": "keep only the two-thread open/close race that leaves the holder count consistent; drop the issubclass, method-identity and lock-type asserts",
+   "why": "the structural class checks are an internal choice, the threaded holder count is the outcome"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_source_imports_nothing_from_the_host",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "walks the AST of panel.py for its import lines, a code-layout rule no spec outcome names"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_resolver_answers_panel_graph_with_the_one_object",
+   "verdict": "keep",
+   "outcomes": [
+    "media.37",
+    "media.6"
+   ],
+   "why": "the resolver gives the same panel object each call, a channel opens it, keeps it across rechecks, and releases the holder"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_app_builds_the_source_on_the_canvas_tap",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "the main assertions are substrings of app.py's own source text, which pass with the code unrun"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_media_page_lists_panel_graph_among_the_live_feeds",
+   "verdict": "keep",
+   "outcomes": [
+    "media.37"
+   ],
+   "why": "the MEDIA page lists panel:graph first among live feeds, searchable, and its row says off page with a hint when the panel is hidden"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_canvas_px_is_recorded_while_the_panel_draws",
+   "verdict": "keep",
+   "outcomes": [
+    "media.37"
+   ],
+   "why": "the page records canvas_px while GRAPH draws and clears it when the panel is hidden"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_pane_decorations_are_noted_for_the_replay_to_cut_out",
+   "verdict": "keep",
+   "outcomes": [
+    "media.37"
+   ],
+   "why": "with a node selected the page notes the index range of the pane's decoration vertices, all on the pane, and nothing else of the page list lies inside it"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_config_reads_publish_keys",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "config reads syphon, ndi and window per output into slots, a bad type is a note with the default, and output 1 always has its window"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_publish_only_output_has_no_window",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "window=false makes no GLFW window, the slot is still drawn and its switches registered, and one with nothing to publish is not drawn and said once"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_draw_render_draws_a_publish_only_output_offscreen_at_the_render_cap",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.41"
+   ],
+   "rewrite": "assert the publish-only view's size at the render cap, its offscreen target and its publishers, and that nothing is presented for it; drop the exact order of the GLFW context log",
+   "why": "the view contents are the outcome, the full call-order log pins how the draw loop is sequenced"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_each_published_output_hands_its_picture_to_its_publishers",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "each kind of output hands its picture byte for byte to its publishers and a raising publisher is said on itself, not the frame"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_ndi_out_never_blocks",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "30 publishes of a 100 ms sender take under 50 ms, frames are dropped and counted, the rows go top first, and close is bounded"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_publish_lines_and_a_missing_library_is_an_error_status",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "a missing library is an error status on the publisher, publishing to it does nothing and the SYSTEM line reads as specified"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_a_windowed_output_publishes_at_the_capped_size",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "windows twice the render cap publish at the capped size, matching a publish-only view byte for byte"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_a_frame_half_failure_is_the_publishers_error_said_once",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "a failure in the NDI read-back or the renderer's copy becomes that publisher's error status, said once in stderr and notes"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_fps_falls_to_zero_when_nothing_was_sent_for_a_second",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "fps is about 60 while sending, 0 after a second of nothing and counted afresh on the next send"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_ndi_out_loopback",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "a real NDI out is found and received by the NDI kind with matching colours, the right way up, and a positive fps"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_ndi_turned_on_and_off_from_the_panel_on_a_real_context",
+   "verdict": "keep",
+   "outcomes": [
+    "media.42"
+   ],
+   "why": "ask_ndi on then take_ask makes a real NdiOut and tap that publish with no error, and off removes them"
+  },
+  {
+   "id": "tests/test_media_publish.py::test_syphon_out_loopback",
+   "verdict": "keep",
+   "outcomes": [
+    "media.41"
+   ],
+   "why": "a real Syphon out is read back by the Syphon source with the picture's colours and orientation, no readback"
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_graph_knows_the_channels_media_does",
+   "verdict": "keep",
+   "outcomes": [
+    "media.44"
+   ],
+   "why": "graph.MEDIA_CHANNELS and media_tex.FITS equal the channels' and the texture-target constants match"
+  },
+  {
+   "id": "tests/test_media_render.py::test_no_backdrop_graph_unchanged",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the node names of the default graph and Wiring equality, the graph builder's own contract"
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_backdrop_wiring_is_checked",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks which strings Wiring(backdrop=) rejects, a validation of an internal constructor"
+  },
+  {
+   "id": "tests/test_media_render.py::test_backdrop_history_toggle",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the node and input wiring of the backdrop and history in the built graph, an internal structure"
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_channels_are_wire_ends",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "media.a to media.h are wire sources into any picture port, no ninth channel and nothing wires into one, and the built graph holds the MediaNode"
+  },
+  {
+   "id": "tests/test_media_render.py::test_fit_scales",
+   "verdict": "keep",
+   "outcomes": [
+    "media.39"
+   ],
+   "why": "fit_scale gives cover cropping, contain letterboxing, stretch 1 and cover for an unknown fit"
+  },
+  {
+   "id": "tests/test_media_render.py::test_upload_only_when_frame_moves",
+   "verdict": "keep",
+   "outcomes": [
+    "media.38"
+   ],
+   "why": "a frame uploads once, again only when (frame, t) moves, and a new size makes a new texture"
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_texture_frame_is_wrapped_never_uploaded",
+   "verdict": "keep",
+   "outcomes": [
+    "media.38"
+   ],
+   "why": "a GPU frame is wrapped not uploaded, repeated reads reuse the wrapper, and release leaves the source's texture intact"
+  },
+  {
+   "id": "tests/test_media_render.py::test_one_wrapper_per_distinct_texture_however_the_frames_alternate",
+   "verdict": "keep",
+   "outcomes": [
+    "media.38"
+   ],
+   "why": "30 alternating grabs make 3 wrappers shared across channels and the cache is bounded at WRAPPERS"
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_texture_made_anew_under_a_reused_name_gets_its_own_wrapper",
+   "verdict": "keep",
+   "outcomes": [
+    "media.38"
+   ],
+   "why": "a bumped tex_gen under a reused GL name gets a new wrapper with sampler params set on the new object"
+  },
+  {
+   "id": "tests/test_media_render.py::test_unconsumed_channel_not_uploaded",
+   "verdict": "keep",
+   "outcomes": [
+    "media.38"
+   ],
+   "why": "a channel nothing reads is never read or uploaded, and the backdrop channel is read once a frame"
+  },
+  {
+   "id": "tests/test_media_render.py::test_backdrop_under_scene",
+   "verdict": "keep",
+   "outcomes": [
+    "media.38",
+    "media.39"
+   ],
+   "why": "a red still under the scene shows through, at alpha 0.5 is half red and unwiring leaves black"
+  },
+  {
+   "id": "tests/test_media_render.py::test_backdrop_needs_the_channels",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a renderer with no media state is a test-only configuration, and the check is only that the frame is black"
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_graph_is_rebuilt_only_when_the_backdrop_changes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins when the renderer rebuilds its private _graph, a caching choice"
+  },
+  {
+   "id": "tests/test_media_render.py::test_media_wire_to_output",
+   "verdict": "keep",
+   "outcomes": [
+    "media.38",
+    "media.39"
+   ],
+   "why": "media.c wired to output.1.image fills output 1 with the channel while output 2 keeps the shape"
+  },
+  {
+   "id": "tests/test_media_render.py::test_fit_modes",
+   "verdict": "keep",
+   "outcomes": [
+    "media.39"
+   ],
+   "why": "contain leaves bars, cover crops, stretch fills, and the still is the right way up in each"
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_texture_frame_through_the_fit_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "media.11",
+    "media.38"
+   ],
+   "why": "a gl_poll source is asked once a frame and never through latest, uploads nothing, and GL row order is drawn right way up"
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_syphon_frame_samples_through_the_fit_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "media.35",
+    "media.38"
+   ],
+   "why": "Syphon's rectangle texture is blitted on the GPU and sampled by the fit pass with correct colours and no GL error"
+  },
+  {
+   "id": "tests/test_media_render.py::test_render_thread_never_waits",
+   "verdict": "keep",
+   "outcomes": [
+    "media.17",
+    "media.4"
+   ],
+   "why": "twenty frames draw in under the 0.3 s decode time with black under the scene, then the still shows when it lands"
+  },
+  {
+   "id": "tests/test_media_render.py::test_an_effect_after_the_scene_sits_after_the_backdrop_too",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins node and input identities in the built graph for an effect placed after the scene"
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_backdrop_shows_through_an_effect_after_the_scene",
+   "verdict": "keep",
+   "outcomes": [
+    "media.39"
+   ],
+   "why": "the red backdrop still shows in at least half the picture after a second acid after the scene"
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_composite_lays_the_scene_and_its_effect_over_the_media",
+   "verdict": "keep",
+   "outcomes": [
+    "media.39"
+   ],
+   "why": "a see-through scene over a red still leaves it all red, faces cover it only where drawn, also through a full-mix effect"
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_half_transparent_scene_over_white_is_honest_on_an_opaque_window",
+   "verdict": "keep",
+   "outcomes": [
+    "media.39"
+   ],
+   "why": "translucent faces over a white still equal the premultiplied over of the scene, and cut_through changes nothing on an opaque window"
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_frozen_rectangle_frame_is_never_copied_again",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.10",
+    "media.38"
+   ],
+   "rewrite": "freeze a rectangle-frame channel at rate 0 through MediaState and assert no further blits while the held frame is read; do not build _Slot and set slot.key by hand",
+   "why": "it sets the private slot key to simulate the blit, so it would not notice a change in how the key is made"
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_media_page_previews_cost_two_small_uploads_a_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "media.40"
+   ],
+   "why": "eight playing clips cost at most PREVIEWS_PER_FRAME small previews a frame at PREVIEW_W, round robin, and a read channel keeps its full upload"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The media channels media.a to media.h are wire sources into any picture port of the graph, there is no ninth, and nothing can be wired into a channel.",
+   "severity": 2,
+   "why": "test_the_channels_are_wire_ends protects what the owner can wire in the graph, which no media outcome states"
+  }
+ ]
+}

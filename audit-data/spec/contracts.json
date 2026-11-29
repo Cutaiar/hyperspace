@@ -1,0 +1,230 @@
+{
+ "area": "contracts",
+ "summary": "The repository's own machinery, which keeps the app changeable without fear: the merge gate (tests.yml, sweeps.yml, the shared setup action, ci_shard), the type ratchet, wait_green, the test harness's isolation and hang guards (conftest, live_lock, gl_probe, the ctx fixture), the source-level walls and word checks, the doc tails' union merge with test_doc_numbers, and the audit tool itself. None of it runs a frame; when it breaks, a bad change merges, a test touches the owner's real library or devices, or CI stops saying anything true.",
+ "outcomes": [
+  {
+   "id": "contracts.1",
+   "outcome": "Every test runs against its own temporary home: HYPERSPACE_HOME is the test's tmp_path before any app code reads it, so no test reads, writes, trashes or migrates the owner's ~/Hyperspace or the shared library.",
+   "breaks_as": "running the suite on the show Mac rewrites, trashes or empties the owner's real loadable patches and config.toml",
+   "severity": 3,
+   "where": "tests/conftest.py (HYPERSPACE_HOME per test), conftest.boot_home"
+  },
+  {
+   "id": "contracts.2",
+   "outcome": "No test reaches the machine's real MIDI ports or GLFW joysticks unless it patches them itself: port lists are empty, every open raises, and the joystick getters say nothing is present.",
+   "breaks_as": "the suite sends to or reads the APC40 or a connected pad on the owner's Mac, and a test passes or fails depending on what is plugged in (the Joy-Con failure of row 606)",
+   "severity": 2,
+   "where": "tests/conftest.py _no_real_midi, _no_real_joysticks"
+  },
+  {
+   "id": "contracts.3",
+   "outcome": "A hung test fails alone and names itself: the timeout is 120 s, xdist workers use the thread method (a C call that never returns still ends), a serial -n0 run uses the signal method (fails the test and goes on) unless the run names a method, and under --dist load with --max-worker-restart=4 a crashed worker's queue goes to its replacement, so a run with a crash still reports a comparable count.",
+   "breaks_as": "CI or a local run stalls at 99 % with no name, or a crash silently drops hundreds of tests from the count",
+   "severity": 3,
+   "where": "pyproject addopts and timeout_method, tests/conftest.py pytest_configure, tests.yml fast tier step"
+  },
+  {
+   "id": "contracts.4",
+   "outcome": "Live tests take turns across workers and across runs through one per-account flock held for each live test's whole protocol, with the wait untimed: unbounded behind its own run's live worker, at most WAIT_S behind another run's holder and RUN_WAIT_S behind a holder naming no run (or a dead pid of this run), then a skip with the reason; an unopenable lock file is a skip, never an error; a live test with a fixture wider than the test fails by name before setup.",
+   "breaks_as": "two sessions open the real devices or windows at once and a camera, audio or GL open hangs or crashes a worker; or a run skips its own live tests; or a run waits forever on a dead one",
+   "severity": 2,
+   "where": "tests/live_lock.py (WAIT_S, RUN_WAIT_S), tests/conftest.py pytest_runtest_protocol, pytest_runtest_setup, _wide_fixtures"
+  },
+  {
+   "id": "contracts.5",
+   "outcome": "A test that opens a real GLFW window first probes glfw.init() in a child process with an 8 s cap (once per worker, started with -ApplePersistenceIgnoreState YES) and skips with the reason when the child hangs, says no, or fails, instead of hanging in the Mac's reopen-windows modal.",
+   "breaks_as": "a worker sits in an invisible macOS alert forever and the run never ends",
+   "severity": 3,
+   "where": "tests/gl_probe.py, conftest gl_window_ok fixture"
+  },
+  {
+   "id": "contracts.6",
+   "outcome": "The GL context fixture is one context per test, released after it (only the golden-frame and graph-frame modules keep a module-scoped one), so a worker's GL memory stays near 1 GB on llvmpipe.",
+   "breaks_as": "an xdist worker grows past 4 GB in CI and the kernel kills it mid-run",
+   "severity": 2,
+   "where": "tests/conftest.py ctx fixture"
+  },
+  {
+   "id": "contracts.7",
+   "outcome": "The tiers are markers conftest applies by name: the default run is the fast tier without golden, slow, live and sweep; --all runs every tier; -m sweep runs the sweep tier alone; and a contract any PR can break (the watch list, the walls, the words, a registration) stays in the fast tier.",
+   "breaks_as": "a PR breaks a wall or a registration and CI, which runs only the fast tier, stays green; or the default run opens the owner's windows or takes many minutes",
+   "severity": 2,
+   "where": "tests/conftest.py tier tables, _SWEEP_TESTS, pytest_collection_modifyitems"
+  },
+  {
+   "id": "contracts.8",
+   "outcome": "The sweep workflow's pull-request paths name exactly the test files conftest puts in the sweep tier, plus what they walk, so a PR touching a sweep's content or its test file runs the sweeps.",
+   "breaks_as": "a PR changes an effect or a sweep test and no sweep runs on it; the break shows only after merge",
+   "severity": 2,
+   "where": ".github/workflows/sweeps.yml paths, tests/conftest.py _SWEEP_TESTS"
+  },
+  {
+   "id": "contracts.9",
+   "outcome": "The merge gate runs on every PR and push to main: lint and the type ratchet's one pyright run on one runner, the fast tier split over four shards under Xvfb (each deselecting the ratchet's test), and a job named tests that is green only when every one of them succeeded.",
+   "breaks_as": "a PR with a lint error, a new type complaint or a failing shard shows a green tests check and merges",
+   "severity": 3,
+   "where": ".github/workflows/tests.yml (static, fast, tests jobs)"
+  },
+  {
+   "id": "contracts.10",
+   "outcome": "ci_shard files puts every tests/test_*.py in exactly one of the shards, longest first onto the least-loaded shard by tests/ci_durations.json (an unnamed file counts as the median), and the same files and timings always give the same shards; an index outside 0..count-1 or a count under 1 is refused.",
+   "breaks_as": "a test file runs on no shard (never checked in CI) or on two, or the shards differ between runs and one ends minutes after the rest",
+   "severity": 3,
+   "where": "tools/ci_shard.py shards, shard, test_files, main"
+  },
+  {
+   "id": "contracts.11",
+   "outcome": "ci_shard durations turns the fast tier's JUnit reports into seconds per test file and every test of SLOW_S or more by its pytest node id (the longest dotted prefix that is a file), and conftest hands those slow tests out first; prewarm never fails a run.",
+   "breaks_as": "the timings file names tests that don't exist so nothing is handed out first, or the prewarm step turns a collect error into a red shard that names nothing",
+   "severity": 1,
+   "where": "tools/ci_shard.py durations, nodeid, prewarm; tests/conftest.py slow-first ordering"
+  },
+  {
+   "id": "contracts.12",
+   "outcome": "The fast tier and lint run on a Linux sync without the hands and dream groups (no Ultraleap SDK, no torch): every fast-tier module collects there, the lock resolves with no SDK through dependency-metadata, and the shared setup action installs the system libraries (and runs ldconfig after a cache hit) that the audio engine, GL and glslang need.",
+   "breaks_as": "every CI shard fails to collect because a fast-tier test imports torch or leap, or sounddevice finds no PortAudio after a cached install",
+   "severity": 3,
+   "where": ".github/actions/setup/action.yml, tests.yml UV_NO_GROUP, pyproject [tool.uv] dependency-metadata"
+  },
+  {
+   "id": "contracts.13",
+   "outcome": "The type ratchet fails on a pyright complaint over its baseline by file and rule and on nothing else; a file the baseline doesn't name has a baseline of none; moving code within a file changes nothing; a missing import of an OPTIONAL package is no complaint but any other missing import is.",
+   "breaks_as": "a PR adds a type error (or a stale import from a split) and CI stays green; or an untouched file fails every PR",
+   "severity": 2,
+   "where": "tools/type_ratchet.py parse, _optional, Report.counts, compare against tools/type_baseline.json"
+  },
+  {
+   "id": "contracts.14",
+   "outcome": "The ratchet never reads a failure to judge as clean: pyright not finishing, exiting other than 0 or 1, printing non-JSON, or analysing no files is exit 2 (Unjudged), and a timeout kills pyright's whole process group.",
+   "breaks_as": "a broken pyright install reports 'no new complaints' and every type error merges; or an orphaned 1 GB node process is left per run",
+   "severity": 2,
+   "where": "tools/type_ratchet.py Unjudged, run_pyright, _run"
+  },
+  {
+   "id": "contracts.15",
+   "outcome": "The baseline only moves on purpose: a plain run lowers it where errors went and only on a full sync, --check writes nothing, --accept takes a split only if no rule's total over the app rose, and --raise-baseline is the one way a total rises; on CI's sync the limits are the baseline moved by CI_SYNC, and a mixed sync is neither.",
+   "breaks_as": "a CI-sync run lowers the baseline and the Mac fails afterwards, or a split sweeps a new complaint into the baseline unseen",
+   "severity": 2,
+   "where": "tools/type_ratchet.py sync_of, limits, CI_SYNC, main (--check, --accept, --raise-baseline)"
+  },
+  {
+   "id": "contracts.16",
+   "outcome": "wait_green exits 0 only when the newest tests run on the given PR head finished with success; 2 for any other finish (skipped and cancelled included), 3 when the PR's head isn't the given one or moves during the wait (re-read on every poll), 4 for no run in 10 minutes, 5 for still running 30 minutes after it appeared, 6 when gh gives no answer (at the first read or for 5 minutes, its stderr shown), 1 for bad arguments, a head under 7 characters or --help; its waits are on a monotonic clock.",
+   "breaks_as": "a builder reports 'CI green' for a head that was red, cancelled or superseded, and the orchestrator merges it",
+   "severity": 3,
+   "where": "tools/wait_green.py main and its poll loop"
+  },
+  {
+   "id": "contracts.17",
+   "outcome": "wait_green can only read: its only gh calls are 'pr view' and 'run list', through one subprocess.run with no shell, using the standard library only (so it runs on plain python3), and nothing in it merges, comments or pushes.",
+   "breaks_as": "a later edit lets the waiter merge or write to the PR, and a builder's wait merges an unreviewed branch into main",
+   "severity": 3,
+   "where": "tools/wait_green.py _gh"
+  },
+  {
+   "id": "contracts.18",
+   "outcome": "The doc tails (DECISION-REGISTER.md, DECISIONS.md, plans/11-hand-checks.md, plans/README.md) merge by union, and test_doc_numbers fails on what a clean union can hide: two register rows, sections, hand-check groups or check numbers with one number, a heading with nothing under it, two 'Judge it.' lines under one heading, a row with no section or a section with no row, a table row with the wrong cell count, or a check outside a lettered group.",
+   "breaks_as": "two PRs take one decision number or one PR's merge silently deletes another's section, and the register no longer says what was decided",
+   "severity": 2,
+   "where": ".gitattributes merge=union, tests/test_doc_numbers.py"
+  },
+  {
+   "id": "contracts.19",
+   "outcome": "sort_register puts DECISION-REGISTER.md's answer-sheet rows and its numbered sections (from the first number given, 544 by default) in row order and changes no text: a ## heading moves with the section under it, an unnumbered ### stays with the section before it, and the tail after the last section stays in place.",
+   "breaks_as": "running the sort after a merge loses or duplicates register text, or moves a heading away from its section",
+   "severity": 2,
+   "where": "tools/sort_register.py main"
+  },
+  {
+   "id": "contracts.20",
+   "outcome": "The import walls named in ARCHITECTURE hold as fast-tier tests over the source: every module under hyperspace/ is on a side of the patch / meta controller wall and a patch module reaches the meta controller only through the listed SURFACE; the core never imports midi, bridge or dream; importing app imports none of the device libraries; the leaves (hands/core, hands/signal, lfo, tempo, undo) import nothing from the package; library never imports config; and each wall names a file stem, so a split stays behind it and a stem with no file fails by name.",
+   "breaks_as": "a later agent imports the meta controller into a patch module, a device library into app's import, or splits a walled module under a new name, and nothing stops them",
+   "severity": 1,
+   "where": "tests/walls.py, tests/test_layer_boundary.py (SURFACE, every module on a side)"
+  },
+  {
+   "id": "contracts.21",
+   "outcome": "Retired words stay out of what a person reads: every string literal under hyperspace/ (docstrings excluded) and the README is scanned for 'session' (and the panel's 'preset' where it means a patch), against a counted list of what stays and why (saved keys, attribute names), so a new use fails and a removed one fails until the count falls; 'rig' is allowed again.",
+   "breaks_as": "the panel says 'session' or 'preset' again after the owner retired the words, or the allow-list grows unseen",
+   "severity": 1,
+   "where": "tests/test_person_words.py LEFT"
+  },
+  {
+   "id": "contracts.22",
+   "outcome": "suite_audit validate holds every audit file to the inventory: a spec's area matches its file, ids are <part>.<n> and unique, severity is 1-3 and outcome, breaks_as and where are filled; readings, challenges and rebuilds name real tests, judge every test of a unit exactly once and cite outcome ids that exist; tally is the only place a verdict is decided.",
+   "breaks_as": "an agent's reading drops or invents tests or cites outcomes nobody wrote, and the audit cuts tests no one judged",
+   "severity": 2,
+   "where": "tools/suite_audit.py cmd_validate, _check_spec, _check_reading, _check_challenge, _check_rebuild, cmd_tally"
+  },
+  {
+   "id": "contracts.23",
+   "outcome": "suite_audit areas files each test under exactly one architecture part by the first matching module prefix of what it drives, tests that run no line of hyperspace/ go to contracts, and --keep leaves parts already read as they were.",
+   "breaks_as": "a rerun of the audit reshuffles a finished part's units and its readings no longer match, or a test lands in no part and is never judged",
+   "severity": 1,
+   "where": "tools/suite_audit.py AREAS, area_of, cmd_areas"
+  },
+  {
+   "id": "contracts.24",
+   "outcome": "The vendored leapc-cffi build script stays importable and testable with setuptools from the dev group and no Ultraleap SDK installed.",
+   "breaks_as": "the hands group can no longer be built on the rig Mac after a dependency change, found only at the show setup",
+   "severity": 1,
+   "where": "vendor/leapc-cffi/setup.py, pyproject dev group (setuptools)"
+  },
+  {
+   "id": "contracts.25",
+   "outcome": "The repository's tool scripts take their documented arguments and refuse bad ones with their usage instead of acting on a guess; the library-rewriting tools write only as documented (retaper_routes and migrate_library are dry runs unless given --write / --apply, move_library writes nothing under --dry-run) and back the old files up before the first rewrite.",
+   "breaks_as": "a mistyped tool invocation rewrites the owner's library or silently does nothing",
+   "severity": 2,
+   "where": "tools/retaper_routes.py main (--write), tools/migrate_library.py main (--apply), tools/move_library.py main (--dry-run), tools/ci_shard.py main, tools/wait_green.py, tools/type_ratchet.py main"
+  },
+  {
+   "id": "contracts.26",
+   "outcome": "The parity net stays frozen: tests/legacy_chain.py is the reference audio chain the analyzer's Legacy 6 layout matches bit for bit, and the golden traces from the retired HTML app under tests/golden/ are re-recorded only on purpose.",
+   "breaks_as": "someone 'fixes' the frozen copy alongside the chain and the parity check proves nothing",
+   "severity": 1,
+   "where": "tests/legacy_chain.py, tests/golden/, tools/record_golden.py"
+  }
+ ],
+ "not_outcomes": [
+  {
+   "what": "The exact text of ENGINEERING.md's 'Last measured' line or the timings in ci_durations.json",
+   "why": "measurements that age by design; a stale figure makes a shard slower, never wrong"
+  },
+  {
+   "what": "The order in which ci_shard prints a shard's files or which shard a given file lands on",
+   "why": "only that every file is in exactly one shard and the split is deterministic matters"
+  },
+  {
+   "what": "wait_green's poll interval (5 s) and help text wording",
+   "why": "no one depends on the cadence or the words, only on the exit codes and the read-only calls"
+  },
+  {
+   "what": "The number of CI jobs, runner names or the four-shard count",
+   "why": "the split is free to change under the single required check named tests"
+  },
+  {
+   "what": "The exact pyright version pin and the contents of type_baseline.json",
+   "why": "a re-baseline is a deliberate decision of its own; the outcome is the ratchet's rule, not today's counts"
+  },
+  {
+   "what": "sort_register's internal chunking helpers and regexes",
+   "why": "only that the register ends sorted with no text changed is depended on"
+  },
+  {
+   "what": "The exact skip reasons and lock-file payload format (<run id>:<pid>) of the live lock",
+   "why": "read by nobody but the lock itself; the turn-taking and the bounds are the outcome"
+  },
+  {
+   "what": "That tools are named or laid out a particular way in tools/",
+   "why": "no doc names a naming rule for tools; renaming a demo script breaks nothing anyone runs"
+  },
+  {
+   "what": "Demo and screenshot scripts (box_shot, fx_shots, *_demo, drive_*) producing particular images",
+   "why": "they are for looking by eye; nothing in the merge gate or the show depends on their output"
+  },
+  {
+   "what": "The order of rows within the type ratchet's printed report",
+   "why": "a person reads it once; the exit code decides"
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+{
+ "unit": "host-3",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_displays.py::test_sync_raises_on_its_ceiling_rather_than_guessing",
+   "overturn": false,
+   "why": "sync() is used only by tests and tools (no caller in hyperspace/); the launch ceiling is proven by the stalled-drive test"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_quiet_file_costs_one_stat_a_look",
+   "overturn": false,
+   "why": "counts worker-thread _read calls; an optimisation, no spec outcome (frame thread stays disk-free via look, proven by the stalled-drive test)"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_rows_fit_the_side_pane",
+   "overturn": false,
+   "why": "pixel layout is the panel part's, not a host outcome"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_panel_says_no_display_shows_a_render",
+   "overturn": false,
+   "why": "only asserts a warning string is drawn; not a stated host outcome and wording is a not_outcome"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_wire_into_an_output_nothing_shows_is_wanted",
+   "overturn": false,
+   "why": "graph-page warning on SimpleNamespace stand-ins; not in host spec"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_device_list_finds_the_library_the_same_way",
+   "overturn": false,
+   "why": "devices fallback is run in test_devicelist; host.47 is covered by kept displays tests"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_watch_reads_the_first_window_there_is",
+   "overturn": false,
+   "why": "source-text grep of app.main; render-watch behaviour is covered by test_hotplug's watch tests"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_stale_words_about_output_1_are_gone",
+   "overturn": false,
+   "why": "retired-phrase absence check, history"
+  },
+  {
+   "id": "tests/test_displays.py::test_no_old_words",
+   "overturn": false,
+   "why": "retired-word grep, history"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_outputs_is_watched_before_render",
+   "overturn": false,
+   "why": "one pair of the order the full dependency-order test checks for every module"
+  },
+  {
+   "id": "tests/test_pacing.py::test_a_wait_only_sleeps",
+   "overturn": false,
+   "why": "a spinning floor would hang the fake-clock stall/burst tests that kept tests run, so the no-spin break is caught elsewhere"
+  }
+ ]
+}

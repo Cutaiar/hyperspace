@@ -1,0 +1,925 @@
+{
+ "unit": "host-3",
+ "area": "host",
+ "tests": [
+  {
+   "id": "tests/test_displays.py::test_a_display_has_one_target_and_a_target_may_go_to_several",
+   "verdict": "keep",
+   "outcomes": [
+    "host.26"
+   ],
+   "why": "wanted() maps rows to one render per display with its own flips and fullscreen, and shown lists each display's target"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_control_window_goes_to_one_whatever_two_macs_wrote",
+   "verdict": "keep",
+   "outcomes": [
+    "host.26"
+   ],
+   "why": "two rows asking for the control window leave it on the first display across the desk, with a note, and the unknown target shows nothing"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_row_on_a_display_away_says_so_and_opens_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.26"
+   ],
+   "why": "a row for an unconnected display opens nothing and lands in want.away"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_lone_display_and_the_first_of_a_pair_are_one_memory",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22",
+    "host.26"
+   ],
+   "why": "a row under 'TV' and one under 'TV #1' resolve to the same display, later 'at' wins, neither away"
+  },
+  {
+   "id": "tests/test_displays.py::test_an_order_of_plugging_doesnt_move_a_job",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "the same rows over screens plugged in two orders give each job the same display by left-to-right ordinal"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_seed_says_where_each_window_would_have_opened",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29"
+   ],
+   "why": "seed_rows turns config monitor/control_monitor/fullscreen into rows with no notes"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_seed_of_a_list_keeps_each_entrys_flips_and_says_a_clash",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29"
+   ],
+   "why": "[[output.screens]] seed rows keep per-entry flips and fullscreen and a display wanted by two outputs says a clash"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_seed_of_no_say_is_where_the_windows_were_and_the_control_floats_on_a_render",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29"
+   ],
+   "why": "with no config say the seed follows where windows were seen, and a lone display gives the render the display with the control floating"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_name_away_is_remembered_and_an_index_away_is_not",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29",
+    "host.21"
+   ],
+   "why": "a monitor name not connected is still seeded as a row, an out-of-range index is dropped with a note"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_first_launch_makes_the_file_and_a_later_one_doesnt_read_the_config",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29",
+    "host.27"
+   ],
+   "why": "first launch writes displays.json from the seed, a later one leaves rows alone and notes that config.toml's monitor isn't read"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_mac_that_finds_rows_adds_what_they_lack_and_the_shared_row_stands",
+   "verdict": "keep",
+   "outcomes": [
+    "host.27",
+    "host.29"
+   ],
+   "why": "a second Mac's seed adds only the display the file lacks and the shared row keeps the first Mac's target"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_config_that_didnt_read_seeds_nothing_and_spends_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29"
+   ],
+   "why": "hold_seed writes nothing, says it, keeps a chosen row, and the next good launch seeds as normal"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_open_reads_the_configured_library_and_a_bad_toml_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29",
+    "host.47"
+   ],
+   "why": "DisplayList.open puts the file under the configured library and a config with an error holds the seed"
+  },
+  {
+   "id": "tests/test_displays.py::test_two_macs_converge_with_no_ping_pong",
+   "verdict": "keep",
+   "outcomes": [
+    "host.27"
+   ],
+   "why": "two stores with different edits converge on the later 'at' and then neither writes the file again"
+  },
+  {
+   "id": "tests/test_displays.py::test_an_older_copy_drive_lands_over_ours_loses_once",
+   "verdict": "keep",
+   "outcomes": [
+    "host.27"
+   ],
+   "why": "an older file landing over ours is merged so our newer row wins and the rows it held that we lacked are kept"
+  },
+  {
+   "id": "tests/test_displays.py::test_an_edit_beats_the_row_it_replaces_whatever_this_macs_clock_says",
+   "verdict": "keep",
+   "outcomes": [
+    "host.27"
+   ],
+   "why": "an edit made after a read wins over a future-dated row even with a slow local clock"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_file_half_synced_or_a_newer_builds_is_never_raised_or_written_over",
+   "verdict": "keep",
+   "outcomes": [
+    "host.27"
+   ],
+   "why": "each junk or newer-schema file is left byte for byte, said as unreadable, and merged once it is good again"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_library_not_there_falls_back_on_this_macs_copy_and_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "host.28"
+   ],
+   "why": "with the library folder gone the rows come from the home copy, nothing is created, a change waits in the copy and reaches the file when it is back"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_row_chosen_survives_a_quit_with_this_macs_own_disk_stalled",
+   "verdict": "keep",
+   "outcomes": [
+    "host.28"
+   ],
+   "why": "a quit writes the newest row to the copy even with the worker's write stuck, and the late write does not go over it"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_quit_says_a_copy_it_cant_write",
+   "verdict": "keep",
+   "outcomes": [
+    "host.28"
+   ],
+   "why": "a failing copy write at close is a note and a stderr line, not a raise"
+  },
+  {
+   "id": "tests/test_displays.py::test_sync_raises_on_its_ceiling_rather_than_guessing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins sync()'s TimeoutError helper behaviour with private LAUNCH_S and _cycle patched; no outcome of the app depends on it"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_stalled_drive_holds_up_neither_the_launch_nor_a_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "host.28"
+   ],
+   "why": "with the shared read stalled the launch returns after LAUNCH_S on the seed, look() never blocks, and the change reaches the file once released"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_quiet_file_costs_one_stat_a_look",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts calls of private displays._read and pokes _shared/_take; an optimisation, not a stated outcome"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_file_is_the_meta_controllers_and_no_loadable_patch_reaches_it",
+   "verdict": "keep",
+   "outcomes": [
+    "host.12"
+   ],
+   "why": "greps library, loadable, patches, graph and render sources for an import of displays"
+  },
+  {
+   "id": "tests/test_displays.py::test_every_output_has_a_slot_from_launch_with_or_without_a_display",
+   "verdict": "keep",
+   "outcomes": [
+    "host.26",
+    "host.24"
+   ],
+   "why": "a launch with one row for output 3 still makes four slots and registers every output.N switch id, opening only slot 3"
+  },
+  {
+   "id": "tests/test_displays.py::test_output_1_with_no_display_has_no_window_and_the_control_window_still_opens",
+   "verdict": "keep",
+   "outcomes": [
+    "host.31",
+    "host.24"
+   ],
+   "why": "output 1 with no display has no window, the control window opens, and an output built on it applies without raising"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_render_on_two_displays_opens_a_window_on_each_with_its_own_flips",
+   "verdict": "keep",
+   "outcomes": [
+    "host.26",
+    "host.24"
+   ],
+   "why": "a render on two twin-named displays opens a window on each with its own flips and fullscreen, and the control opens apart"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_further_window_that_wont_open_goes_and_the_first_stands",
+   "verdict": "keep",
+   "outcomes": [
+    "host.24"
+   ],
+   "why": "a second display's window that fails to create is dropped with a note while the first stays"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_spot_goes_by_the_display_not_the_outputs_place",
+   "verdict": "keep",
+   "outcomes": [
+    "host.23"
+   ],
+   "why": "windows.json spots are read by display label so an output moved to another display finds that display's own spot"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_exits_save_every_windows_spot_by_its_display",
+   "verdict": "keep",
+   "outcomes": [
+    "host.23",
+    "host.7"
+   ],
+   "why": "_save_windows writes each open window's rect by its display label"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_publisher_with_no_display_keeps_publishing_and_an_empty_slot_is_not_drawn",
+   "verdict": "keep",
+   "outcomes": [
+    "host.31"
+   ],
+   "why": "a publish-only slot is drawn and a slot with no config is not"
+  },
+  {
+   "id": "tests/test_displays.py::test_an_output_whose_display_is_away_says_so_on_its_block",
+   "verdict": "keep",
+   "outcomes": [
+    "host.24"
+   ],
+   "why": "a slot whose display isn't connected carries a missing note and the others do not"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_laptop_leaves_the_rows_alone",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.30"
+   ],
+   "rewrite": "drop the source-text check of app.main; assert config.laptop plus _windows opens one plain window with no later outputs and notes that the rows are neither read nor written",
+   "why": "half is a real laptop launch, half greps app.main's source for exact lines"
+  },
+  {
+   "id": "tests/test_displays.py::test_one_row_per_connected_display_across_the_desk",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.26"
+   ],
+   "rewrite": "assert a target row per connected display, flips and fullscreen on render displays only; drop the absence checks of retired dropdown ids",
+   "why": "checks real panel rows but half its asserts are retired names absent"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_render_on_two_displays_has_flips_on_each_at_once",
+   "verdict": "keep",
+   "outcomes": [
+    "host.26"
+   ],
+   "why": "clicks on the real panel set the first display's flips on the output param, the further display's on its own, and both reach displays.json"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_second_of_a_name_plugged_in_mid_run_is_the_same_window",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "plugging a twin in mid-run renames TV to TV #1 with the window still its own, ticks reach it, and the file keeps one row"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_change_of_target_is_written_and_says_nothing_of_a_restart",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.26"
+   ],
+   "rewrite": "keep the pick-writes-the-row and acts-at-once asserts; drop hasattr(displays,'pending') and ON_RESTART absence checks",
+   "why": "half asserts retired names are gone"
+  },
+  {
+   "id": "tests/test_displays.py::test_choosing_the_control_window_takes_it_from_where_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "host.26"
+   ],
+   "why": "picking control on a display writes it there, clears the Mac's previous control row, and drops flip rows for it"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_window_with_other_target_chosen_keeps_its_flips",
+   "verdict": "keep",
+   "outcomes": [
+    "host.26"
+   ],
+   "why": "a display retargeted keeps and writes its flips without touching output 1's open switches"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_rows_fit_the_side_pane",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pixel layout of the rows against side pane widths; the panel part's layout, no host outcome"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_panel_says_no_display_shows_a_render",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the exact NO_RENDER wording drawn; wording is not an outcome"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_wire_into_an_output_nothing_shows_is_wanted",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "SimpleNamespace stand-ins checking a graph-page warning's prefix; belongs to the graph page, not the host display rows"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_tick_under_a_held_seed_keeps_the_other_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29"
+   ],
+   "why": "the first choice under a held seed keeps the default's other rows and the chosen flip"
+  },
+  {
+   "id": "tests/test_displays.py::test_real_rows_read_under_a_held_seed_replace_the_default",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29"
+   ],
+   "why": "rows found in the file replace a held default seed"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_config_that_wont_parse_finds_the_library_from_this_macs_copy",
+   "verdict": "keep",
+   "outcomes": [
+    "host.47",
+    "host.29"
+   ],
+   "why": "a config with an error opens the library the Mac's copy says, never the home"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_choice_with_no_library_known_is_kept_for_a_good_launch",
+   "verdict": "keep",
+   "outcomes": [
+    "host.47",
+    "host.28"
+   ],
+   "why": "with no library known nothing is written, and a later good launch writes the choice to the library"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_library_in_the_home_is_still_found_with_no_copy",
+   "verdict": "keep",
+   "outcomes": [
+    "host.47"
+   ],
+   "why": "a displays.json in the home with no copy is taken as the library being the home"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_device_list_finds_the_library_the_same_way",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "exercises devicelist.DeviceList's fallback, which is a devices outcome and is run in test_devicelist",
+   "covered_by": "tests/test_devicelist.py::test_a_config_that_did_not_read_starts_on_the_list_there_is"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_seed_is_spent_when_the_library_is_the_home",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29"
+   ],
+   "why": "after a launch with the home as library a reordered screen list does not seed again"
+  },
+  {
+   "id": "tests/test_displays.py::test_no_display_connected_spends_no_seed",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29"
+   ],
+   "why": "a launch seeing no displays leaves seeded false so the next that sees one seeds"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_mac_with_no_say_adds_no_display_to_rows_it_finds",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29"
+   ],
+   "why": "with monitor unsaid a Mac adds no row to a file that has output 1's, and seeds its primary only with no rows"
+  },
+  {
+   "id": "tests/test_displays.py::test_no_say_never_replaces_a_row_with_another_job",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29",
+    "host.27"
+   ],
+   "why": "an existing row for the display keeps its target against a no-say seed"
+  },
+  {
+   "id": "tests/test_displays.py::test_no_say_with_the_library_away_runs_on_a_default_and_isnt_spent",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29",
+    "host.28"
+   ],
+   "why": "with the library away the default is used in memory unspent and real rows replace it when back"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_second_tv_plugged_in_and_out_is_one_memory",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "a twin pair, a lone TV and placement.memory keep one row per display, never away and never stale"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_row_under_an_old_label_in_the_file_is_put_right_once",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22",
+    "host.27"
+   ],
+   "why": "a row under 'TV #1' in the shared file is rewritten under 'TV' once"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_first_display_that_wont_build_hands_over_to_the_next",
+   "verdict": "keep",
+   "outcomes": [
+    "host.24"
+   ],
+   "why": "_open_presenters destroys the failed first display and hands the slot to the next with its flips and fullscreen"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_further_display_that_wont_build_is_destroyed_and_said",
+   "verdict": "keep",
+   "outcomes": [
+    "host.24"
+   ],
+   "why": "a failing further display is destroyed, dropped from the slot and said in a note"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_fullscreen_tick_reads_what_the_desk_set",
+   "verdict": "keep",
+   "outcomes": [
+    "host.26"
+   ],
+   "why": "after output.fullscreen is set elsewhere a single click on the row turns it off and writes it"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_watch_reads_the_first_window_there_is",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts two exact source lines of app.main; passes by text, not by behaviour"
+  },
+  {
+   "id": "tests/test_displays.py::test_a_control_window_seeded_onto_a_renders_display_stays_there",
+   "verdict": "keep",
+   "outcomes": [
+    "host.29",
+    "host.21"
+   ],
+   "why": "a control_monitor naming the render's display seeds floats_control and the control window opens on that display"
+  },
+  {
+   "id": "tests/test_displays.py::test_the_stale_words_about_output_1_are_gone",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a retired phrase is absent from config.ONE_WINDOW"
+  },
+  {
+   "id": "tests/test_displays.py::test_no_old_words",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "greps displays.py and ui_displays.py for retired words"
+  },
+  {
+   "id": "tests/test_displays.py::test_also_handoff_undoes_output_1s_flips_and_keeps_anothers_mix_right",
+   "verdict": "keep",
+   "outcomes": [
+    "host.32",
+    "host.26"
+   ],
+   "why": "_also_handoff undoes output 1's flips and applies the further display's own, and carries a fade's mix flip and rect"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_swap_keeps_state_rebinds_downstream_and_hooks",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14"
+   ],
+   "why": "a saved leaf re-classes a live object keeping its state, rebinds the downstream from-import and runs on_reload"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_bad_save_keeps_last_good_until_fixed",
+   "verdict": "keep",
+   "outcomes": [
+    "host.15"
+   ],
+   "why": "a syntax error is refused once on r.error, the old code runs on, and the next good save reloads"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_a_refused_target_strands_no_other_and_all_are_named",
+   "verdict": "keep",
+   "outcomes": [
+    "host.15"
+   ],
+   "why": "refused and missing targets are named once with a count while every other target is still re-classed"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_a_raising_hook_strands_no_other",
+   "verdict": "keep",
+   "outcomes": [
+    "host.15"
+   ],
+   "why": "an on_reload that raises is named in error and the later target is still re-classed and hooked"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_dataclass_backfill",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14"
+   ],
+   "why": "a reloaded dataclass gets new fields from default and default_factory with existing values untouched"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_downstream_change_leaves_leaf_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14"
+   ],
+   "why": "saving the importer reloads only it, the leaf's instances stay on old code and untouched"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_watchers_are_polled_on_the_same_cadence",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14"
+   ],
+   "why": "a library watcher is polled with the module poll, gated by the same period, status passed on"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_every_swap_target_lives_in_a_watched_module",
+   "verdict": "keep",
+   "outcomes": [
+    "host.16",
+    "host.13"
+   ],
+   "why": "reads the swap targets from app.py and Deck.targets source and requires each class defined in a watched module"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_every_package_module_but_the_cold_core_is_watched",
+   "verdict": "keep",
+   "outcomes": [
+    "host.13"
+   ],
+   "why": "every module under hyperspace/ except the cold set is in MODULES and nothing else is"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_the_watch_list_is_in_dependency_order",
+   "verdict": "keep",
+   "outcomes": [
+    "host.13"
+   ],
+   "why": "no watched module from-imports one that comes later in MODULES"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_outputs_is_watched_before_render",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "one pair of the dependency order the full-list test already checks for every module",
+   "covered_by": "tests/test_hotreload.py::test_the_watch_list_is_in_dependency_order"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_dotted_names_reach_a_subpackage_module",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14",
+    "host.13"
+   ],
+   "why": "a dotted MODULES name reloads a subpackage module"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_an_enum_a_reloaded_module_defines_keeps_its_identity",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14"
+   ],
+   "why": "an Enum keeps its class and members across a reload, an added member leaves a sticky restart note"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_a_module_imported_after_the_reloader_is_seen_not_reloaded",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14"
+   ],
+   "why": "a module first imported after the reloader is recorded not reloaded, and a later edit reloads it"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_a_syntax_error_names_the_file_by_its_path",
+   "verdict": "keep",
+   "outcomes": [
+    "host.15"
+   ],
+   "why": "the error for a broken subpackage module starts with its file path and line"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_an_unimported_optional_module_is_skipped",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14"
+   ],
+   "why": "a watched module never imported is skipped in a cascade with no error"
+  },
+  {
+   "id": "tests/test_hotreload.py::test_reloading_params_keeps_kind_identity",
+   "verdict": "keep",
+   "outcomes": [
+    "host.14"
+   ],
+   "why": "in a subprocess a real params.py reload keeps Kind identity and a live toggle still toggles"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_exactly_two_decks_and_every_pointer_starts_on_the_first",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.41"
+   ],
+   "rewrite": "drop the MetaController signature and hasattr(meta,'swap') asserts; keep two decks, every pointer on the first, and refusal of a foreign deck",
+   "why": "mixes the outcome with pins on a constructor parameter list"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_each_holder_moves_on_its_own_and_the_panel_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "host.41",
+    "host.2"
+   ],
+   "why": "moving one player or the panel leaves other pointers and on air alone, a pointer outlasts a name, and undo follows the panel"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_mouse_on_deck_2_orbits_deck_2",
+   "verdict": "keep",
+   "outcomes": [
+    "host.6",
+    "host.41"
+   ],
+   "why": "a mouse pointed at deck 2 drags deck 2's camera and leaves deck 1's look unchanged"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_keys_have_their_own_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "host.41",
+    "host.5"
+   ],
+   "why": "app.frame runs the key rows on the keys' pointer's deck while the rest of the order stays"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_experiments_are_on_both_decks_over_one_state",
+   "verdict": "keep",
+   "outcomes": [
+    "host.42",
+    "host.16"
+   ],
+   "why": "_share_experiments gives deck 2 the same totem and poi state and params as deck 1"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_meta_controller_is_a_swap_target_of_a_watched_module",
+   "verdict": "keep",
+   "outcomes": [
+    "host.16"
+   ],
+   "why": "MetaController.targets lists the meta, its pointers and each object under a watched module and class"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_head_and_the_title_say_which_deck_the_panel_is_on",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.35",
+    "host.41"
+   ],
+   "rewrite": "assert panel_off_air follows point_panel and a fade arriving; drop the exact 'deck 1 · on air' strings",
+   "why": "wording is a not_outcome; behaviour of panel_off_air is the outcome"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_off_air_the_outputs_draw_on_air_and_the_backdrop_is_the_panels_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "with the panel on the deck off air, outputs draw from the on-air renderer, output 1 rides the inset and the backdrop is the off-air deck's preview"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_with_the_page_closed_the_deck_off_air_draws_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "with no preview wanted the off-air deck draws nothing and nothing flushes"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_the_on_air_deck_the_backdrop_is_output_1_and_no_inset",
+   "verdict": "keep",
+   "outcomes": [
+    "host.35"
+   ],
+   "why": "with the panel on the on-air deck the backdrop is output 1 and the inset is not drawn"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_fader_a_step_off_its_end_is_at_its_end",
+   "verdict": "keep",
+   "outcomes": [
+    "host.34"
+   ],
+   "why": "a fader within 2/127 of an end mixes nothing and bars nothing, only the middle is between ends"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_hand_on_the_desks_fader_ends_a_timed_fade_far_from_its_value",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "a desk fader move far from the running fade's value ends the fade where it is"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_pot_jittering_at_rest_leaves_a_timed_fade_running",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "small jitter on the desk fader is dropped and the fade runs to the end"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_crossfader_keeps_its_catch_and_a_timed_fade_is_not_undoable",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.38",
+    "host.37"
+   ],
+   "rewrite": "rename to what it checks and assert a cut crossfade puts the other deck on air and adds no step to either undo stack; the catch is not tested here",
+   "why": "the body never touches the catch its name claims"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_pad_is_refused_from_the_first_frame_of_a_timed_fade",
+   "verdict": "keep",
+   "outcomes": [
+    "host.39"
+   ],
+   "why": "from the asked-for frame of a timed fade a bank load on either deck is refused in words and nothing loads"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_crossfader_ticks_first_so_the_handles_read_the_deck_arriving",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.2",
+    "host.1"
+   ],
+   "rewrite": "run app.frame over the stub host with a logging meta and assert meta.tick is the first logged step, not index offsets in app.frame's source",
+   "why": "only string positions in app.frame's source guard the first-tick rule"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_pots_jitter_caught_at_the_end_leaves_a_timed_fade_running",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "jitter on a caught fader at the end of the desk never ends the fade, which reaches its end"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_fader_resting_where_the_fade_passes_does_not_strand_it",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "a resting fader the fade passes is not caught and the fade runs to the end"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_real_move_still_ends_it_where_it_is",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "a real fader move of several steps ends the timed fade"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_click_on_the_fade_chip_during_a_run_does_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.38"
+   ],
+   "why": "asking for a crossfade while one runs leaves the same run, and home once it has arrived starts the return"
+  },
+  {
+   "id": "tests/test_pacing.py::test_a_swap_that_does_not_wait_cannot_run_the_loop_away",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "a paced window whose swap returns at once is held to about 240 Hz"
+  },
+  {
+   "id": "tests/test_pacing.py::test_a_healthy_loop_never_waits_however_uneven",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "uneven frames averaging 13 ms and a burst under BURST never sleep, for any display rates"
+  },
+  {
+   "id": "tests/test_pacing.py::test_the_floor_believes_no_displays_refresh",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "a 120 fps loop stays at 120 whatever the displays say about refresh"
+  },
+  {
+   "id": "tests/test_pacing.py::test_no_display_live_a_timer_at_60",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "with no windows to choose the loop is paced to 60 Hz"
+  },
+  {
+   "id": "tests/test_pacing.py::test_no_display_connected_with_windows_alive_a_timer_at_60",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "windows alive but no display connected runs at 60 Hz"
+  },
+  {
+   "id": "tests/test_pacing.py::test_a_frame_that_swapped_nothing_is_on_the_timer",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "a frame with no swap runs at 60 Hz"
+  },
+  {
+   "id": "tests/test_pacing.py::test_a_window_system_that_will_not_say_caps_nothing_real",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "a failing get_monitors still holds the floor at 240 Hz"
+  },
+  {
+   "id": "tests/test_pacing.py::test_the_displays_are_counted_about_once_a_second",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.33"
+   ],
+   "rewrite": "drop the 3..5 call count; assert displays going away are noticed without a restart and the rate drops to 60",
+   "why": "the call count pins the look interval, which is a not_outcome constant"
+  },
+  {
+   "id": "tests/test_pacing.py::test_a_stall_is_not_paid_back_as_a_burst",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "after a long stall the floor allows only BURST free waits then spaces frames"
+  },
+  {
+   "id": "tests/test_pacing.py::test_a_wait_only_sleeps",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts clock reads per wait and that sleep is called; pins no-spin implementation, same footprint as the stall test"
+  },
+  {
+   "id": "tests/test_pacing.py::test_the_first_live_window_paces_and_the_old_one_stops_waiting",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "choose sets interval 1 on the first live window, 0 on the old, no GL touched when unchanged, root current after"
+  },
+  {
+   "id": "tests/test_pacing.py::test_a_window_already_gone_is_not_touched",
+   "verdict": "keep",
+   "outcomes": [
+    "host.33"
+   ],
+   "why": "the handover never makes a window not in the list current"
+  },
+  {
+   "id": "tests/test_pacing.py::test_a_handover_resets_the_floor_and_the_rate_follows",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.33"
+   ],
+   "rewrite": "keep the rate checks after each handover; drop the floor.tokens == BURST internal assert",
+   "why": "the tokens check is private state beside real rate asserts"
+  }
+ ],
+ "spec_missing": []
+}

@@ -1,0 +1,1195 @@
+{
+ "area": "modulators",
+ "files": [
+  {
+   "path": "tests/modulators/test_tempo_clock.py",
+   "topic": "the tap-tempo clock: taps, BPM, and a downbeat that never moves on a tempo change",
+   "tests": [
+    {
+     "name": "test_a_tap_burst_sets_the_bpm_from_its_last_eight_intervals",
+     "outcomes": [
+      "modulators.1"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_tempo.py::test_one_tap_sets_nothing_and_a_gap_restarts_the_burst",
+      "tests/test_tempo.py::test_bpm_follows_the_last_eight_taps",
+      "tests/test_tempo.py::test_bpm_is_clamped"
+     ],
+     "asserts": "parametrized over bursts: one tap or two in one instant set nothing, a gap over GAP starts a new burst, only the last eight intervals count, and the result clamps to 20-300",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_bpm_change_never_moves_the_downbeat",
+     "outcomes": [
+      "modulators.1",
+      "modulators.2"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_tempo.py::test_a_tap_on_a_never_triggered_clock_leaves_the_downbeat_alone",
+      "tests/test_tempo.py::test_a_retap_after_the_trigger_is_continuous_with_any_nudge",
+      "tests/test_tempo.py::test_set_bpm_from_the_panel_is_continuous_too"
+     ],
+     "asserts": "parametrized over a tap on an untriggered clock, a re-tap after a trigger with zero/positive/negative nudge and the panel's set_bpm: beat at the change instant is unchanged and runs at the new rate after",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_tap_changes_a_synced_lfos_rate_not_its_place",
+     "outcomes": [
+      "modulators.1",
+      "modulators.2"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_tempo.py::test_a_tap_on_a_never_triggered_clock_does_not_jump_a_running_synced_lfo",
+      "tests/test_lfo.py::test_a_tap_does_not_move_a_running_synced_lfo_but_the_trigger_does"
+     ],
+     "asserts": "a bar-synced LFO run through a tap burst moves no more than its own wave travel, then the trigger zeroes it and leaves an Hz LFO alone",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_trigger_and_reset.py",
+   "topic": "the global trigger and per-LFO resets: landing on phase 0 at the right step",
+   "tests": [
+    {
+     "name": "test_the_trigger_puts_beat_and_phase_at_zero_whatever_the_nudge",
+     "outcomes": [
+      "modulators.2"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_tempo.py::test_trigger_lands_beat_zero_whatever_the_nudge",
+      "tests/test_lfo.py::test_the_trigger_lands_phase_zero_whatever_the_nudge_and_nudge_then_moves_it"
+     ],
+     "asserts": "with a nudge folded in, beat and every synced LFO's phase (plus its own phase knob) read exactly 0 at the trigger, and a later nudge still shifts the grid",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_trigger_realigns_every_synced_lfo_together",
+     "outcomes": [
+      "modulators.2"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_the_trigger_realigns_every_synced_lfo_together"
+     ],
+     "asserts": "every synced LFO reads phase 0 at once and the downbeat moves to now",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_trigger_and_reset_params_restart_synced_lfos_and_leave_hz_alone",
+     "outcomes": [
+      "modulators.2",
+      "modulators.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_the_trigger_param_moves_the_clock_and_the_synced_lfos"
+     ],
+     "asserts": "lfo.trigger and lfo.N.reset params restart synced LFOs and move the clock without touching Hz LFOs",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_trigger_after_this_frames_step_lands_phase_zero_on_the_next_step",
+     "outcomes": [
+      "modulators.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_a_trigger_after_this_frames_step_lands_phase_zero_on_the_next_step"
+     ],
+     "asserts": "a trigger after the LFO stepped is held and reads exactly 0 on the next step; one before the step lands on that step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_per_lfo_reset_reads_exactly_phase_zero_on_its_landing_step",
+     "outcomes": [
+      "modulators.3"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_lfo.py::test_a_per_lfo_reset_after_the_step_lands_phase_zero_next_step_in_either_mode",
+      "tests/test_lfo.py::test_an_immediate_hz_reset_reads_phase_zero_on_its_first_step_too"
+     ],
+     "asserts": "parametrized over Hz and division, before and after the step: the reset reads 0 on its landing step then advances, and a global trigger supersedes a held reset",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_per_lfo_reset_zeroes_only_that_lfo_and_never_the_clock",
+     "outcomes": [
+      "modulators.3",
+      "modulators.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_per_lfo_reset_in_either_mode"
+     ],
+     "asserts": "a reset zeroes only its LFO in either mode, leaves the clock, and a random LFO redraws",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_lfo_wave.py",
+   "topic": "what an LFO outputs: shapes, depth, rate, divisions, phase and sync switching",
+   "tests": [
+    {
+     "name": "test_every_shape_swings_the_whole_range",
+     "outcomes": [
+      "modulators.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_shapes_swing_the_whole_range"
+     ],
+     "asserts": "each shape spans -1..1 over a cycle",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_output_rests_at_half_and_swings_with_depth",
+     "outcomes": [
+      "modulators.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_output_rests_at_half_at_depth_zero_and_swings_with_depth"
+     ],
+     "asserts": "u is 0.5 at depth 0 and 0.5 +- 0.5*depth otherwise",
+     "tier": "fast"
+    },
+    {
+     "name": "test_hz_mode_integrates_rate_times_dt",
+     "outcomes": [
+      "modulators.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_hz_mode_integrates_rate_dt"
+     ],
+     "asserts": "Hz phase advances by rate*dt and ignores the clock's bpm",
+     "tier": "fast"
+    },
+    {
+     "name": "test_random_holds_one_value_per_cycle",
+     "outcomes": [
+      "modulators.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_random_holds_within_a_cycle_and_changes_between"
+     ],
+     "asserts": "random holds within a cycle and draws anew next cycle",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_division_reads_the_clocks_beat_times_its_ratio",
+     "outcomes": [
+      "modulators.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_divisions_land_phase_zero_on_the_downbeat"
+     ],
+     "asserts": "parametrized over 4 bars, 1 bar, 1/4, 1/16: phase is 0 on the downbeat and tracks beat*ratio",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_phase_knob_rides_on_top_in_both_modes",
+     "outcomes": [
+      "modulators.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_phase_offset_rides_on_top_in_both_modes"
+     ],
+     "asserts": "the phase knob adds to the phase in a division and in Hz",
+     "tier": "fast"
+    },
+    {
+     "name": "test_switching_sync_continues_into_hz_and_lands_on_the_clock_into_a_division",
+     "outcomes": [
+      "modulators.5"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_switching_to_hz_carries_the_phase_and_a_division_lands_on_the_clock"
+     ],
+     "asserts": "division to Hz continues the wave (random keeps its value), Hz to division lands on beat",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_division_chosen_after_a_reset_drops_the_reset_offset",
+     "outcomes": [
+      "modulators.5"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_a_division_chosen_after_a_per_lfo_reset_still_lands_on_the_clock"
+     ],
+     "asserts": "switching into a division after a per-LFO reset lands on the clock's beat",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_reset_and_a_switch_to_hz_in_one_frame_reads_phase_zero",
+     "outcomes": [
+      "modulators.5"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_a_reset_and_a_switch_to_hz_in_one_frame_still_reads_phase_zero"
+     ],
+     "asserts": "reset plus switch to Hz in the same frame reads 0",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_bank_membership.py",
+   "topic": "bank membership: stable ids, gaps, caps, and round-trips through patch and undo",
+   "tests": [
+    {
+     "name": "test_ids_are_stable_and_a_new_voice_takes_one_past_the_highest_held",
+     "outcomes": [
+      "modulators.6",
+      "modulators.7",
+      "modulators.9"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_modbank.py::test_add_remove_next_id_and_the_cap"
+     ],
+     "asserts": "add/remove keeps ids, next id is one past the highest ever held, duplicates and a seventeenth voice are refused, params declared and dropped with the voice",
+     "tier": "fast"
+    },
+    {
+     "name": "test_removing_lfo_2_leaves_lfo_3_on_lfo_2",
+     "outcomes": [
+      "modulators.6"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_modbank.py::test_removing_lfo_2_keeps_lfo_3_on_lfo_2"
+     ],
+     "asserts": "LFO 3 stays on lfo:2 with lfo.3.* params and the next id is 5",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_gap_publishes_nan_and_an_empty_label",
+     "outcomes": [
+      "modulators.6",
+      "modulators.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_modbank.py::test_a_gap_publishes_nan_and_an_empty_label"
+     ],
+     "asserts": "a gap's lane is NaN with an empty label between live voices",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_route_from_a_removed_voice_goes_dormant",
+     "outcomes": [
+      "modulators.6",
+      "modulators.9"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_modbank.py::test_a_route_from_a_removed_lfo_goes_dormant",
+      "tests/test_plan31_wiring.py::test_an_extra_envelope_routes_and_goes_dormant_when_removed"
+     ],
+     "asserts": "parametrized over an LFO and an extra envelope: the route drives while the voice exists, reads NaN and lets go once it is removed, neighbours still drive, and the id is not reused",
+     "tier": "fast"
+    },
+    {
+     "name": "test_removing_the_top_voice_does_not_free_its_id",
+     "outcomes": [
+      "modulators.6",
+      "modulators.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_plan31_review.py::test_removing_the_top_voice_then_adding_does_not_reuse_its_id"
+     ],
+     "asserts": "a removed top id is not reused by the next add, its route stays dormant, and undo restores the same id",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_bank_refuses_a_seventeenth_voice_or_an_id_past_64",
+     "outcomes": [
+      "modulators.7"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_plan31_review.py::test_the_refusal_names_the_count_or_the_ids"
+     ],
+     "asserts": "can_add() is False and refusal() is not None at 16 voices and at id 64 with fewer voices, and refusal() is None with room; no sentence checks",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_lane_envelopes_can_never_be_removed",
+     "outcomes": [
+      "modulators.7",
+      "modulators.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_plan31_wiring.py::test_the_lane_envelopes_cannot_be_removed"
+     ],
+     "asserts": "envelopes 1-5 refuse removal and set/parse always include them",
+     "tier": "fast"
+    },
+    {
+     "name": "test_parse_cleans_a_files_membership_list",
+     "outcomes": [
+      "modulators.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_modbank.py::test_parse_reads_a_files_membership"
+     ],
+     "asserts": "parse drops non-ids and duplicates with a note, gives the default for a missing key and keeps the lowest 16",
+     "tier": "fast"
+    },
+    {
+     "name": "test_set_touches_only_the_voices_that_differ",
+     "outcomes": [
+      "modulators.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_modbank.py::test_set_touches_only_what_differs"
+     ],
+     "asserts": "voices in both lists keep their state and params; new ones arrive at defaults",
+     "tier": "fast"
+    },
+    {
+     "name": "test_undo_of_an_add_or_remove_restores_the_voice_and_its_params",
+     "outcomes": [
+      "modulators.8",
+      "modulators.9"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_modbank.py::test_undo_of_add_and_remove_restores_the_params_and_their_bases"
+     ],
+     "asserts": "undo and redo of add and remove restore membership, params and their bases",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_patch_with_gaps_in_its_lfos_round_trips",
+     "outcomes": [
+      "modulators.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_modbank.py::test_a_loadable_round_trips_with_gaps"
+     ],
+     "asserts": "LFOs 1,3,7 save, reload over other membership, and keep their values",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_old_patch_without_the_keys_loads_the_default_banks_and_an_empty_pattern",
+     "outcomes": [
+      "modulators.8",
+      "modulators.22"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_modbank.py::test_a_loadable_without_the_key_loads_four_lfos",
+      "tests/test_plan31_wiring.py::test_an_old_loadable_loads_four_lfos_five_envelopes_and_an_empty_pattern"
+     ],
+     "asserts": "a document with no lfos, envs, env.* or seq.* keys loads four LFOs, five envelopes and an empty pattern, and the default bank writes no key",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_membership_change_rebuilds_the_routers_patch",
+     "outcomes": [
+      "modulators.9"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_modbank.py::test_a_membership_change_rebuilds_the_patch"
+     ],
+     "asserts": "an add moves the registry serial and the router's graph gains lfo:4",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_bank_stepping.py",
+   "topic": "each voice stepping at its own node and publishing to the router the same frame",
+   "tests": [
+    {
+     "name": "test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame",
+     "outcomes": [
+      "modulators.10",
+      "modulators.11"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_lfo.py::test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame",
+      "tests/test_modbank.py::test_an_lfo_owning_another_with_gaps_lands_the_same_frame"
+     ],
+     "asserts": "parametrized over contiguous and gapped ids through a real Router: LFO A's push onto LFO B's depth is read by B that frame, with rests and labels published",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_voice_owning_the_other_banks_knob_lands_the_same_frame",
+     "outcomes": [
+      "modulators.10"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_plan31_wiring.py::test_an_envelope_owning_an_lfos_depth_lands_the_same_frame",
+      "tests/test_plan31_wiring.py::test_an_lfo_owning_an_envelopes_amount_lands_the_same_frame"
+     ],
+     "asserts": "parametrized over envelope->LFO depth and LFO->envelope amount: the owned knob's new value shows in the owner's target the same frame",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_seq_lane_routed_onto_an_envelopes_fire_starts_it_this_frame",
+     "outcomes": [
+      "modulators.10",
+      "modulators.21"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_plan31_wiring.py::test_a_route_onto_an_envelopes_fire_starts_it_this_frame"
+     ],
+     "asserts": "a seq lane on env.6.fire starts the note at this frame's t",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_lfo_bank_steps_the_knobs_the_graph_knows",
+     "outcomes": [
+      "modulators.10",
+      "modulators.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_modbank.py::test_the_lfo_knobs_are_the_modgraphs"
+     ],
+     "asserts": "LFOs.KNOBS matches modgraph.LFO_KNOBS, so every knob the graph orders is one the bank reads",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_lfo_lanes_publish_floats_in_range",
+     "outcomes": [
+      "modulators.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_lfo_source_is_fed_as_floats_in_range"
+     ],
+     "asserts": "published lfo lanes are non-NaN floats in 0..1",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_envelope_shape.py",
+   "topic": "what an envelope outputs: stages, curve, hold, one-shot, velocity, amount and beats mode",
+   "tests": [
+    {
+     "name": "test_the_stages_land_on_time",
+     "outcomes": [
+      "modulators.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_the_stages_land_on_time"
+     ],
+     "asserts": "level and stage are right at each time through attack, hold, decay, sustain, release and idle",
+     "tier": "fast"
+    },
+    {
+     "name": "test_hold_at_its_bottom_is_an_adsr",
+     "outcomes": [
+      "modulators.12"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_envelope.py::test_hold_zero_is_an_adsr",
+      "tests/test_envelope.py::test_the_hold_knobs_bottom_is_zero"
+     ],
+     "asserts": "parametrized over hold 0 and hold at T_LO: attack goes straight to decay, and the default envelope has hold 0",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_unfired_envelope_rests_at_zero",
+     "outcomes": [
+      "modulators.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_a_rest_voice_reads_rest"
+     ],
+     "asserts": "an unfired envelope steps to 0.0 every frame",
+     "tier": "fast"
+    },
+    {
+     "name": "test_one_curve_shapes_every_stage",
+     "outcomes": [
+      "modulators.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_one_curve_shapes_every_stage"
+     ],
+     "asserts": "attack, decay and release halfway points follow the same curve with fixed endpoints",
+     "tier": "fast"
+    },
+    {
+     "name": "test_one_shot_releases_itself_at_decays_end_and_gate_holds_sustain",
+     "outcomes": [
+      "modulators.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_one_shot_releases_at_the_end_of_decay_and_gate_sustains"
+     ],
+     "asserts": "gate mode sits at sustain; one-shot releases at decay's end and goes idle",
+     "tier": "fast"
+    },
+    {
+     "name": "test_one_shot_ignores_a_release_and_a_gate_length",
+     "outcomes": [
+      "modulators.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_one_shot_ignores_release_and_gate_length"
+     ],
+     "asserts": "a one-shot given a gate and an explicit release still runs its shape",
+     "tier": "fast"
+    },
+    {
+     "name": "test_velocity_sensitivity_scales_the_peak",
+     "outcomes": [
+      "modulators.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_velocity_sensitivity_scales_the_peak"
+     ],
+     "asserts": "peak and sustain follow amount*(1-vs+vs*vel) for three sensitivities",
+     "tier": "fast"
+    },
+    {
+     "name": "test_amount_moved_mid_note_scales_the_level_live",
+     "outcomes": [
+      "modulators.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_amount_scales_the_note_live"
+     ],
+     "asserts": "moving amount mid-sustain rescales the output on the next step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_release_mid_attack_falls_from_the_level_reached",
+     "outcomes": [
+      "modulators.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_release_from_mid_attack"
+     ],
+     "asserts": "release during attack falls from the current level to idle",
+     "tier": "fast"
+    },
+    {
+     "name": "test_beats_mode_follows_the_bpm_and_ignores_the_downbeat",
+     "outcomes": [
+      "modulators.15"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_envelope.py::test_beats_follow_a_bpm_change_mid_stage",
+      "tests/test_envelope.py::test_beats_ignore_the_downbeat"
+     ],
+     "asserts": "a bpm halved mid-attack changes the rate with no jump in level, and a clock trigger and nudge mid-stage leave the level unchanged",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_envelope_notes.py",
+   "topic": "envelope fires as timed events and the notes they open: stamps, gates, legato, owners, modes",
+   "tests": [
+    {
+     "name": "test_the_level_is_a_closed_form_of_time",
+     "outcomes": [
+      "modulators.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_stepping_frame_by_frame_agrees_with_one_jump"
+     ],
+     "asserts": "a 300-frame walk and one jump to t=5 give the same level",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_fire_stamped_between_frames_renders_as_the_closed_form",
+     "outcomes": [
+      "modulators.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_a_sub_frame_fire_is_the_closed_form"
+     ],
+     "asserts": "in attack and in decay the level at the frame's t equals the closed form from the stamp",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_unstamped_fire_lands_at_level_zero_on_the_next_step",
+     "outcomes": [
+      "modulators.13"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_envelope.py::test_a_late_fire_is_held_and_starts_at_zero",
+      "tests/test_envelope.py::test_the_fire_param_fires_on_the_next_step"
+     ],
+     "asserts": "a direct fire with no stamp and the env.N.fire param each start the note at level 0 at the next step's t",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_stamp_before_the_last_step_is_clamped_to_it",
+     "outcomes": [
+      "modulators.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_a_stamp_before_the_last_step_is_clamped_to_it"
+     ],
+     "asserts": "a stamp earlier than the last step begins the note at that step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_several_fires_in_one_step_apply_in_time_order",
+     "outcomes": [
+      "modulators.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_several_fires_in_one_step_apply_in_time_order"
+     ],
+     "asserts": "fires queued out of order resolve by stamp, the later one winning",
+     "tier": "fast"
+    },
+    {
+     "name": "test_fire_release_fire_in_one_step_is_continuous",
+     "outcomes": [
+      "modulators.13",
+      "modulators.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_fire_release_fire_in_one_step"
+     ],
+     "asserts": "fire, release, fire inside one step gives the continuous legato level and ends in attack",
+     "tier": "fast"
+    },
+    {
+     "name": "test_time_never_runs_backward",
+     "outcomes": [
+      "modulators.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_time_never_runs_back"
+     ],
+     "asserts": "stepping to an earlier t keeps the previous level",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_gate_length_releases_its_own_note",
+     "outcomes": [
+      "modulators.14"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_envelope.py::test_gate_length_releases_on_its_own",
+      "tests/test_envelope.py::test_gate_length_inside_one_step"
+     ],
+     "asserts": "parametrized over gate 3 s and a gate shorter than attack: the note releases by itself that long after, from the level reached",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_later_fire_outlives_the_earlier_notes_gate",
+     "outcomes": [
+      "modulators.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_a_later_fire_outlives_the_earlier_notes_gate"
+     ],
+     "asserts": "a second open-gate fire is not cut short by the first note's auto-release",
+     "tier": "fast"
+    },
+    {
+     "name": "test_legato_reattacks_from_the_level_showing_and_reset_from_zero",
+     "outcomes": [
+      "modulators.14"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_envelope.py::test_legato_attacks_from_the_level_and_reset_from_zero",
+      "tests/test_envelope.py::test_legato_mid_release_is_continuous"
+     ],
+     "asserts": "a retrigger mid-attack and mid-release starts from the showing level in legato and from 0 in reset",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_note_keeps_the_mode_it_was_fired_with",
+     "outcomes": [
+      "modulators.14"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_plan31_review.py::test_a_gate_notes_auto_release_lands_after_a_switch_to_one_shot",
+      "tests/test_plan31_review.py::test_a_one_shot_switched_to_gate_mid_decay_still_closes_at_decays_end",
+      "tests/test_plan31_review.py::test_the_mode_knob_affects_the_next_fire"
+     ],
+     "asserts": "parametrized over gate->one-shot and one-shot->gate mid-note: the open note runs out in its fire-time mode, and the next fire takes the knob's current mode",
+     "tier": "fast"
+    },
+    {
+     "name": "test_stopping_the_sequencer_releases_only_the_notes_the_pattern_opened",
+     "outcomes": [
+      "modulators.14",
+      "modulators.20"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_plan31_review.py::test_stop_leaves_a_held_gate_sounding_and_its_release_still_works",
+      "tests/test_plan31_review.py::test_stop_leaves_a_fired_note_alone",
+      "tests/test_plan31_review.py::test_stop_still_releases_a_note_the_pattern_opened"
+     ],
+     "asserts": "on the stop frame a pattern-opened note releases while a pad's held gate and a hand-fired note keep sounding and the pad's own release still closes it",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_sequencer_grid.py",
+   "topic": "the step grid read off the clock: timing, swing, length, mute, gates, stalls and nudges",
+   "tests": [
+    {
+     "name": "test_steps_per_beat_for_every_span",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_steps_per_beat_for_every_span"
+     ],
+     "asserts": "each span from 1/2 bar to 4 bars gives its steps per beat",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_step_fires_exactly_once_at_its_exact_time_whatever_the_frame_rate",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_sequencer.py::test_each_step_fires_exactly_once_at_its_exact_time_at_60fps",
+      "tests/test_sequencer.py::test_each_step_fires_exactly_once_at_irregular_dt"
+     ],
+     "asserts": "parametrized over 60 fps and irregular dt: 16 steps fire once each at k*0.25 into lane 1's envelope",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_slow_frame_fires_every_crossed_step_in_order",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_sequencer.py::test_several_steps_in_one_big_frame_fire_in_order_with_their_times",
+      "tests/test_plan31_review.py::test_a_short_pattern_keeps_every_step_of_one_slow_frame"
+     ],
+     "asserts": "parametrized over length 8, 2 and 1: one large frame fires each crossed step in order at its own time, wrapping at length",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_step_fires_its_envelope_at_the_steps_own_time_through_the_router",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_plan31_wiring.py::test_a_step_fires_its_envelope_at_the_steps_exact_time_and_it_comes_back"
+     ],
+     "asserts": "through a real router a step's envelope starts at the step's time and the param returns to base",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_bpm_change_mid_step_neither_skips_nor_doubles",
+     "outcomes": [
+      "modulators.1",
+      "modulators.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_set_bpm_mid_step_neither_skips_nor_doubles"
+     ],
+     "asserts": "after set_bpm mid-step the next step lands once at the right time",
+     "tier": "fast"
+    },
+    {
+     "name": "test_swing_fires_odd_steps_late",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_swing_offsets_the_odd_steps"
+     ],
+     "asserts": "odd steps fire swing*step late",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_length_under_eight_wraps",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_a_length_under_eight_wraps"
+     ],
+     "asserts": "length 3 wraps the pattern",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_muted_lane_fires_nothing",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_a_muted_lane_fires_nothing"
+     ],
+     "asserts": "a muted lane stops firing and its pulse reads 0",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_step_gates_its_note_for_seq_gate_of_a_step_at_the_current_bpm",
+     "outcomes": [
+      "modulators.17"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_plan31_wiring.py::test_a_step_releases_a_gate_mode_envelope_after_half_a_step",
+      "tests/test_plan31_wiring.py::test_the_gate_follows_the_bpm_and_the_gate_param"
+     ],
+     "asserts": "a gate-mode note releases seq.gate of a step after the step's time, following bpm and seq.gate, clamped to a whole step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_stall_fires_only_the_current_step",
+     "outcomes": [
+      "modulators.18"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_sequencer.py::test_a_two_second_stall_fires_the_current_step_not_a_burst",
+      "tests/test_plan31_review.py::test_a_two_second_stall_at_length_1_still_fires_one_step"
+     ],
+     "asserts": "parametrized over length 8 and 1: a frame crossing more than eight steps fires only the current step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_backward_nudge_never_fires_a_step_twice",
+     "outcomes": [
+      "modulators.18"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_a_backward_nudge_never_fires_a_step_twice"
+     ],
+     "asserts": "nudging back fires no step twice",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_span_change_starts_at_the_next_boundary",
+     "outcomes": [
+      "modulators.18"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_a_span_change_starts_at_the_next_boundary"
+     ],
+     "asserts": "a span change makes no catch-up burst",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_sequencer_transport.py",
+   "topic": "run, restart, the global trigger, and the seq: lanes the router reads",
+   "tests": [
+    {
+     "name": "test_the_global_trigger_fires_step_zero_that_frame_at_its_time",
+     "outcomes": [
+      "modulators.19",
+      "modulators.3"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_sequencer.py::test_the_clock_trigger_fires_step_zero_that_call_at_the_trigger_time",
+      "tests/test_plan31_wiring.py::test_the_global_trigger_fires_step_0_the_same_frame"
+     ],
+     "asserts": "a new epoch, whether before or after the sequencer's pass, fires step 0 that frame at the trigger time and the grid continues from it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_seq_restart_shifts_the_grid_until_a_global_trigger_clears_it",
+     "outcomes": [
+      "modulators.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_seq_trigger_keeps_its_offset_until_the_clock_trigger_clears_it"
+     ],
+     "asserts": "seq.restart shifts the grid alone and a clock trigger clears the shift",
+     "tier": "fast"
+    },
+    {
+     "name": "test_seq_restart_while_stopped_fires_the_downbeat_at_the_run_frame",
+     "outcomes": [
+      "modulators.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_plan31_review.py::test_restart_while_stopped_then_run_fires_the_downbeat_at_the_run_frame"
+     ],
+     "asserts": "a restart pressed while stopped is held and step 0 fires at the run frame's t",
+     "tier": "fast"
+    },
+    {
+     "name": "test_stopped_fires_nothing_and_run_waits_for_the_next_boundary",
+     "outcomes": [
+      "modulators.20"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_run_off_fires_nothing_and_run_on_starts_at_the_next_boundary"
+     ],
+     "asserts": "while stopped nothing fires and the playhead is None; run starts at the next boundary with no catch-up",
+     "tier": "fast"
+    },
+    {
+     "name": "test_stopping_releases_every_lanes_envelope_once",
+     "outcomes": [
+      "modulators.20"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_sequencer.py::test_stopping_calls_release_once_per_lane_and_marks_the_edge",
+      "tests/test_plan31_wiring.py::test_stopping_releases_gate_mode_envelopes"
+     ],
+     "asserts": "release is called once per lane on the stop edge only, and a gate-mode note the pattern opened falls from the stop frame",
+     "tier": "fast"
+    },
+    {
+     "name": "test_seq_pulses_carry_the_velocity_on_the_firing_frame_only",
+     "outcomes": [
+      "modulators.21"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_pulses_carry_the_velocity_on_the_firing_call_only"
+     ],
+     "asserts": "pulses carry the step's velocity on the firing call and five Seq lanes publish at rest 0",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_seq_lane_fires_a_trigger_param_once_per_step",
+     "outcomes": [
+      "modulators.21"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_plan31_wiring.py::test_seq_lane_fires_a_trigger_param_on_each_step",
+      "tests/test_plan31_wiring.py::test_seq_lane_2_is_seq_1"
+     ],
+     "asserts": "parametrized over seq:0 and seq:1: a lane routed onto a trigger param fires once per sounding step of its own lane and ignores other lanes",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_knobs_as_params.py",
+   "topic": "the modulators' knobs as registry params: declared, modulatable, persisted, and the pattern",
+   "tests": [
+    {
+     "name": "test_every_envelope_knob_is_a_modulatable_persistent_param",
+     "outcomes": [
+      "modulators.9",
+      "modulators.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_declare_registers_every_knob"
+     ],
+     "asserts": "declare gives every knob a modulatable persistent param, fire an ownable trigger, gate unpersisted, and is idempotent",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_envelope_params_write_the_voice",
+     "outcomes": [
+      "modulators.9"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_envelope.py::test_the_knob_params_write_the_voice"
+     ],
+     "asserts": "setting each env param writes the voice and a restore puts it back; no readout-string checks",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_modulated_fire_fires_once_per_rising_edge",
+     "outcomes": [
+      "modulators.13",
+      "modulators.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_envelope.py::test_a_modulated_fire_fires_on_the_rising_edge"
+     ],
+     "asserts": "a modulated fire param opens one note per rising edge across held and re-armed frames",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_gate_toggle_acts_only_on_its_edges",
+     "outcomes": [
+      "modulators.16"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_envelope.py::test_the_gate_param_opens_and_closes",
+      "tests/test_envelope.py::test_a_modulated_gate_acts_only_on_its_edges"
+     ],
+     "asserts": "gate going high holds sustain and going low releases; written high three frames it fires once and low releases once",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_lfo_knob_is_modulatable_and_persistent_and_the_triggers_ownable",
+     "outcomes": [
+      "modulators.9",
+      "modulators.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_lfo.py::test_register_declares_every_knob_ownable_and_persistent"
+     ],
+     "asserts": "every LFO knob is modulatable and persistent, lfo.trigger and resets are ownable, reset is not saved",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_tempo_group_keeps_bpm_out_of_the_patch",
+     "outcomes": [
+      "modulators.23"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_tempo.py::test_register_declares_the_tempo_group"
+     ],
+     "asserts": "tap is not modulatable, bpm persists only as tempo-group meta, nudge does not persist, and the tempo snapshot carries only tempo.bpm; no readout text",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_performer_on_tap_tempo_is_dormant_but_one_on_the_trigger_fires",
+     "outcomes": [
+      "modulators.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_tempo.py::test_a_performer_on_tap_tempo_is_dormant_but_one_on_the_lfo_trigger_fires"
+     ],
+     "asserts": "through a real router a band on tempo.tap never taps while one on lfo.trigger fires per rising edge",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_sequencer_registers_its_grid_and_globals",
+     "outcomes": [
+      "modulators.22"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_register_declares_the_grid_and_the_globals"
+     ],
+     "asserts": "57 seq params, run and step not persisted, step and lane env not modulatable",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_step_params_and_the_sequencer_stay_in_sync",
+     "outcomes": [
+      "modulators.22",
+      "modulators.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_sequencer.py::test_the_params_and_the_sequencer_stay_in_sync"
+     ],
+     "asserts": "toggling a step keeps its velocity, restore clamps, and seq.trigger restarts the grid alone",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_lane_on_an_envelope_the_bank_lacks_fires_nothing",
+     "outcomes": [
+      "modulators.22"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_plan31_review.py::test_a_lane_on_a_missing_id_fires_nothing"
+     ],
+     "asserts": "a lane on envelope 40 fires nothing, the frame does not raise, and every voice stays idle",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_patch_carries_the_pattern_and_the_envelopes_but_not_the_transport",
+     "outcomes": [
+      "modulators.22",
+      "modulators.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_plan31_wiring.py::test_a_loadable_carries_the_pattern_and_the_envelopes"
+     ],
+     "asserts": "pattern, envelope knobs and extra envelope membership round-trip while run and gate are not saved",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/modulators/test_boundary.py",
+   "topic": "the modulators stay leaves: what each module may import",
+   "tests": [
+    {
+     "name": "test_each_modulator_module_imports_only_its_allowed_leaves",
+     "outcomes": [
+      "modulators.24"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_modbank.py::test_modbank_imports_nothing_from_the_host",
+      "tests/test_lfo_boundary.py::test_the_clock_and_the_lfos_import_nothing_from_the_host",
+      "tests/test_envelope_boundary.py::test_the_envelope_imports_nothing_from_the_host",
+      "tests/test_sequencer.py::test_the_sequencer_imports_nothing_from_the_host"
+     ],
+     "asserts": "parametrized over modbank, tempo, lfo, envelope, sequencer: each module's package imports are within its allowed set (none; none; modbank+writes; modbank+writes; writes)",
+     "tier": "fast"
+    }
+   ]
+  }
+ ],
+ "gaps": []
+}

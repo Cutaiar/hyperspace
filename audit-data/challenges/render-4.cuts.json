@@ -1,0 +1,316 @@
+{
+ "unit": "render-4",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_fx.py::test_the_browser_draws_every_strip",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: body only loops frames of the FX page asserting nothing but that listed is non-empty; it fails only on an exception (and it is already deleted from te"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_page_has_no_conflicting_ids",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: a panel imgui-id check of the FX page, owned by the panel part and no render outcome"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_selection_is_a_name_a_load_keeps",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins the FX panel's selection handling and its no such effect wording (and it is already deleted from test_fx.py)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_rows_on_toggles_and_never_selects",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: FX page click-target chrome: which of a row's two chips toggles or selects"
+  },
+  {
+   "id": "tests/test_fx.py::test_why_idle_names_the_first_reason",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: the wording and order of the strip's idle reasons, a panel presentation"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_off_effects_strip_says_so_and_turn_on_switches_it_on",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: the strip's idle line, veil and mend chip are panel presentation no spec outcome names"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_bypassed_stack_says_so_on_the_strip",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: idle line and chip wording on the FX strip, panel presentation"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_idle_strips_controls_stay_live",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins veil rects and disabled depth of the idle strip, layout detail"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_armed_rows_learn_frame_is_drawn_over_the_veil",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins a private _relearn_frame call order over a veil, drawing detail"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_page_fits_with_the_tightest_strip_idle",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: asserts only that frames draw and an idle line shows; the no-scroll fit it names is not checked"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_palette_strip_shows_the_open_modes_rows",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: spies on private Panel._slider/_combo to pin which rows the palette strip draws"
+  },
+  {
+   "id": "tests/test_fx.py::test_turn_on_is_one_undo_step",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: the generic write-a-base-is-one-undo-step rule through an FX chip; undo owns it"
+  },
+  {
+   "id": "tests/test_fx.py::test_u_target_is_a_reserved_uniform_name",
+   "overturn": false,
+   "why": "retired plan 33 name; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_map_chips_set_fx_face_map",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: drives FX page chips, popups, lit state and tooltip text, panel presentation of one param"
+  },
+  {
+   "id": "tests/test_fx.py::test_faces_on_switches_the_faces_on",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: idle-line and mend-chip wording for faces off on the FX strip"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_map_is_one_undo_step",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: the generic scene-setter-is-one-undo-step rule via a chip; undo owns it"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_strip_says_where_its_effect_ends_wherever_it_is_drawn",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins the strip's title note text spied on a private _strip_header"
+  },
+  {
+   "id": "tests/test_fx.py::test_groups_follow_the_wires",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: ui_fx.groups grouping and titles of the FX page list, presentation"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_fx_page_lists_the_graphs_effects",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: FX page rows, labels and rect layout over a loaded graph"
+  },
+  {
+   "id": "tests/test_fx.py::test_show_on_graph_selects_the_node",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: the FX strip chip selecting a node on GRAPH is panel navigation, owned by the panel part"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_empty_graph_says_where_to_add",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: asserts one panel hint string for an empty graph"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_retired_ids_are_gone",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: checks retired ids (fx.order, fx.target, fx.select, view.media) are absent, a plan 33 step"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_effect_file_with_an_order_line_still_parses",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: the @order line that only an old patch's absent order meant; parse already covers it in test_parse_reads_the_header_and_params"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_old_loadable_loads_its_retired_ids_without_a_note",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: a /4 file's retired order and target ids migrating to wires, a schema the library is far past (library owns the ladder)"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_channel_choices_are_read_off_the_wires",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: mixes graph.channel_into, learn cannot_show (covered in test_desk_coverage) and MEDIA page words"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_media_page_reads_a_wired_frames_channels",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins MEDIA page feed_words wording for a wired frame"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_old_loadable_saves_no_retired_id",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: drives a retired /4 file through load and save to check the library's newest-only save, which library tests own; its docstring still says /6"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_product_may_be_written_with_spaces_round_its_star",
+   "overturn": false,
+   "why": "spacing grammar only; the product itself is integrated in the kept product test, and shipped files parse in test_every_factory_effect_parses"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_clocks_rate_is_read_as_the_app_reads_it",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: clock_rate of a product is what test_a_rate_may_be_a_product_of_params integrates through advance"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_rate_written_as_a_key_wins_over_a_uniform_of_that_spelling",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: name-resolution edge case of u_-prefixed keys, an internal choice"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_clock_is_declared_in_the_head_and_changes_the_signature",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins fx.py's generated head text and uniform comment string"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_clocks_survive_a_hot_reload_of_fx",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: getattr scaffolding for an FxState from before a hot reload, listed as not an outcome"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_clocked_rate_step_is_continuous_and_the_twins_jumps",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: the harness proof on a synthetic pair; the real shipped effects are held by the ported-rate tests"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_it_is_a_generator_of_three_knobs_and_a_spin",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins colour.glsl's param list and label, plus graph.runs_unfed which graph tests hold"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_it_is_the_same_whatever_comes_in",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: a generator ignoring its input is one design property of colour.glsl, not a spec outcome"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_hue_wraps_round_the_cylinder",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: hue 1.0 equals hue 0.0 for one effect; wrap is a param declaration detail"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_spin_turns_the_hue_by_its_clock_without_a_jump",
+   "overturn": false,
+   "why": "a clock integrating speed x rate is held by the kept clock tests, and a spin shader reverting to time x param is caught by test_shader_time_lint.py"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_each_declares_an_amount_and_integrates_its_rate",
+   "overturn": false,
+   "why": "the time-times-param break it would catch is held suite-wide by test_shader_time_lint.py (every shipped effect, @clock uniforms counted as times), so the rest is name and period pinning"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_the_choices_are_the_ones_the_tips_name",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins the choice words of three shipped effects, a tooltip and labelling detail"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_flat_frame_stays_flat",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_an_orbit_starts_a_throw_to_the_side",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_buzz_moves_along_its_angle_and_comes_back",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_split_fringes_a_shake_and_smear_spreads_it",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_slide_bends_a_line_and_a_squeeze_along_it_does_not",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_square_wave_has_two_levels_and_steps_flatten_a_sine",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_rings_squeeze_is_the_same_all_the_way_round",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_spokes_have_no_seam_where_the_angle_wraps",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_the_wave_drifts_and_split_follows_the_push",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_rows_shift_every_other_row_the_other_way",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_group_hands_one_number_to_a_block_of_cells",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_swap_shows_every_cell_once",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_square_wave_trades_and_trades_back",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_spread_zero_puts_every_block_in_step_random_included",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_bulge_is_a_circle_and_leaves_the_rest_of_the_cell_alone",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_the_grid_moves_with_drift_and_holds_without",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_the_file_declares_its_three_params",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins edges.glsl's param bounds, defaults and choice words"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_a_flat_picture_makes_black",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: one shader's design property (flat input gives black), looks are judged by eye"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_the_threshold_drops_a_weak_edge",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins edges' threshold semantics, one shader's design"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_the_glow_widens_the_line",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins edges' glow width of six columns, one shader's design"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_direction_colours_a_vertical_and_a_horizontal_edge_differently",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins edges' direction hues (red, chartreuse), one shader's design"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_the_file_declares_the_params_and_defaults_to_nothing",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: pins palette.glsl's param list, retired names absent and default numbers; the off-by-default outcome is held by the byte-identical test"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_the_grey_ramp_is_a_greyscale_and_a_coloured_one_is_not",
+   "overturn": false,
+   "why": "no spec outcome a kept test misses: one palette mode's ramp semantics, shader design"
+  }
+ ]
+}

@@ -1,0 +1,763 @@
+{
+ "unit": "routing-2",
+ "area": "routing",
+ "tests": [
+  {
+   "id": "tests/test_motion.py::test_pole_is_the_analyzers_line_to_the_bit",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "pole equals the analyzer's exponential-pole line exactly and tau 0 jumps to target"
+  },
+  {
+   "id": "tests/test_motion.py::test_follow_at_rest_zero_is_attack_up_decay_down",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "follow with rest 0 attacks upward and releases downward to the bit"
+  },
+  {
+   "id": "tests/test_motion.py::test_follow_about_a_centred_rest_is_fast_out_slow_home_both_ways",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "follow about rest 0.5 attacks away and releases toward rest on both sides"
+  },
+  {
+   "id": "tests/test_motion.py::test_spring_is_exact_so_the_frame_rate_does_not_matter",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "spring at 240 Hz and 30 Hz agree and one huge step stays stable, over three dampings"
+  },
+  {
+   "id": "tests/test_motion.py::test_spring_rings_below_critical_and_never_overshoots_at_or_above",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "underdamped overshoots past 1.3, critical and over-damped never exceed 1"
+  },
+  {
+   "id": "tests/test_motion.py::test_spring_near_critical_is_continuous",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "damping 1 +/- 1e-5 gives the same step, so the solver has no seam at critical"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_follower_lands_once_settled",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "a Follower reaches exactly the target with zero velocity so it stops writing"
+  },
+  {
+   "id": "tests/test_motion.py::test_the_spring_shaper_is_motion_spring",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a bands.py shaper only asserts it overshoots and stays nonnegative, nothing the name claims about motion.spring and nothing in routing"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_response_is_the_kernel_stepped_once_over_the_whole_time",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "response matches the closed form and a Follower stepping frame by frame"
+  },
+  {
+   "id": "tests/test_motion.py::test_settle_is_when_a_jump_stays_within_the_band",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "settle time keeps the response within BAND from then on, infinite undamped, zero for off"
+  },
+  {
+   "id": "tests/test_motion.py::test_duration_and_bounce_are_exactly_a_frequency_and_a_damping_ratio",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31"
+   ],
+   "why": "duration/bounce map exactly to hz/damping and back; it also pins Motion() default numbers, which could be trimmed"
+  },
+  {
+   "id": "tests/test_motion.py::test_the_named_springs_and_custom",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the SPRINGS table, its names and the describe strings, which are tuning and panel wording"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_spring_written_as_hz_and_damping_reads_as_the_same_spring",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.31",
+    "routing.20"
+   ],
+   "why": "an old hz/damp spring reads as the same spring, files out as dur/bounce, new knobs win"
+  },
+  {
+   "id": "tests/test_motion.py::test_an_old_shows_stick_spring_ids_read_as_todays",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "renames desk.pad.hz/damp in a session saved before 2026-10-29, a one-off migration the spec does not hold"
+  },
+  {
+   "id": "tests/test_motion.py::test_motion_files_only_the_knobs_its_mode_reads",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.20",
+    "routing.31"
+   ],
+   "why": "to_json writes a mode's own knobs only and an unknown mode reads as OFF"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_route_rows_motion_round_trips_and_is_absent_by_default",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.20"
+   ],
+   "why": "a row with no motion has no key, and a spring motion saves and reads back an equal row"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_loadable_keeps_a_rows_motion_and_its_dirty_dot_sees_it",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "repeats the Binding to_json/from_json motion round trip through loadable.dumps, adding only a json compare",
+   "covered_by": "tests/test_motion.py::test_a_route_rows_motion_round_trips_and_is_absent_by_default"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_row_without_motion_is_as_before",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.1",
+    "routing.32"
+   ],
+   "why": "a push row with no feel adds depth x (u - rest) at once"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_follow_row_glides_out_and_home_at_its_own_times",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.32",
+    "routing.31"
+   ],
+   "why": "a follow row attacks from rest, arrives, releases slowly and lands exactly home"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_spring_row_overshoots_and_settles",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.32",
+    "routing.31"
+   ],
+   "why": "a spring row overshoots its target then settles on it"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_row_that_stops_acting_starts_afresh_from_rest",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.32"
+   ],
+   "rewrite": "drop the assert on the private router._movers; keep the behaviour check that the row glides in again from the base after a dropout",
+   "why": "the observable is checked in the last assert but the middle one pins the private _movers dict"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_row_that_does_not_act_has_no_felt_value",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks Router.felt_now, the panel plot's accessor, and ends on a vacuous 'p is not None'"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_position_row_glides_in_from_the_base",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.2",
+    "routing.32"
+   ],
+   "why": "a position row's follower starts at the base and glides toward the source"
+  },
+  {
+   "id": "tests/test_motion.py::test_the_pad_feel_is_six_meta_params_over_the_table",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.32"
+   ],
+   "rewrite": "assert the table's pad_feel follows the knobs (clamped release, spring from duration/bounce); drop group/persist flags and the preset-name text",
+   "why": "the pad feel from meta params is protected but half the asserts are registry attributes and the preset label"
+  },
+  {
+   "id": "tests/test_motion.py::test_an_axis_row_takes_the_pads_feel_unless_it_has_its_own",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.32"
+   ],
+   "why": "axis rows take the pad feel, other sources none, own motion OFF overrides"
+  },
+  {
+   "id": "tests/test_motion.py::test_a_stick_let_go_glides_home_through_its_route",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.32"
+   ],
+   "why": "through the real Router.pad a stick let go glides home under the pad feel instead of snapping"
+  },
+  {
+   "id": "tests/test_motion.py::test_felt_is_none_while_the_feel_is_off_and_follows_when_on",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.32"
+   ],
+   "rewrite": "drop the assert on private r._felt; keep felt None with feel off, the first value, and the glide home",
+   "why": "the felt behaviour is spec'd but one assert reads the private _felt dict"
+  },
+  {
+   "id": "tests/test_motion.py::test_the_feel_chip_cycles_auto_follow_spring_still_and_keeps_knobs",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the panel chip's next_feel cycle, a UI choice; only the DEFAULT_ROUTE_FEEL equality touches an outcome and it is a tuning value"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_with_nothing_held_what_stays_cut_is_what_is_cut",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.10",
+    "routing.8"
+   ],
+   "why": "with no node mode holding, modgraph_stays_cut equals modgraph_cut and is non-empty for an LFO looped onto its own rate"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pad_gone_lets_go_and_the_camera_returns_when_it_comes_back",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23",
+    "routing.4"
+   ],
+   "why": "after the pad is lost the held set empties and the param returns to its base while the rows stay in the file"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_one_rule_for_whose_pad_a_row_is",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts Bindings.pad_serves directly; the per-pad row ownership is proven through the router",
+   "covered_by": "tests/test_pad_learn.py::test_two_pads_drive_their_own_routes"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_one_accessor_for_what_runs_and_the_panel_names_the_stick",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "ends on `describe(...) or describe(...)` which is always true, and the rest checks the performers/performer_of accessors, not an outcome"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_no_loadable_may_learn_or_bind_the_reserved_controls",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no function of this name is in tests/test_on_off_air.py any more; the unit file is stale for it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_edges_own_layout_saves_on_any_table_and_a_brush_does_not",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no function of this name is in tests/test_on_off_air.py any more; the unit file is stale for it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_no_factory_row_or_corpus_loadable_carries_a_load_or_save_row",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no function of this name is in tests/test_on_off_air.py any more; the unit file is stale for it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_is_invariant_parses_nothing_once_it_has_seen_a_control",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no function of this name is in tests/test_on_off_air.py any more; the unit file is stale for it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_only_the_first_desk_of_the_apc_profile_is_reserved",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.24"
+   ],
+   "why": "CC 14/15 are invariant only on the first apc40 desk and another desk's are its own"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_generic_desks_rows_on_those_numbers_are_not_moved",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a launchpad-profile remap_factory call where nothing is in the way; weaker than the neighbouring generic-table test",
+   "covered_by": "tests/test_on_off_air.py::test_a_generic_table_gains_no_apc_rows"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_deleted_reserved_row_comes_back_at_the_next_load_and_a_changed_one_stays",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.38",
+    "routing.24"
+   ],
+   "why": "a deleted reserved xfade row returns on load with a note, a second load is quiet, and an owner's row stays"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_loadable_cannot_carry_a_row_on_a_library_verb_by_any_door",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "add, meta_row_refusal and set_desk refuse a loadable's row on preset.* while meta rows pass"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_loadable_cannot_carry_a_row_on_a_save_verb_by_any_door",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "the same refusals at every door for preset.save verbs, including hold rows, while meta rows pass"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_layered_row_on_a_reserved_control_never_acts_its_row_disabled",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.24"
+   ],
+   "why": "dispatch and active ignore a global-layer row on a reserved control while a generic profile still dispatches it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_generic_table_gains_no_apc_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.38"
+   ],
+   "why": "remap_factory adds no APC rows to a generic profile and does add preset.select to apc40"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_learning_press_does_not_fire_the_old_row",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a press that completed a learn does not fire the row it replaced"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_routed_axis_drives_its_param_and_is_claimed",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23",
+    "routing.4"
+   ],
+   "why": "an axis route drives its param to the top and the lanes go dark when the pad is unplugged"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_momentary_holds_a_toggle_while_the_button_is_down",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a momentary row holds a toggle while the button is down and lets go on release"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_hold_fires_once_after_hold_s",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a hold row fires once after HOLD_S held and a tap fires nothing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_no_factory_pad_row_loads_a_loadable_or_taps_the_tempo",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.38"
+   ],
+   "why": "factory pad rows neither walk the list nor tap tempo while the APC and key rows stay"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_an_older_files_pad_rows_move_to_the_new_layout_and_the_owners_stay",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.19"
+   ],
+   "why": "an older file's factory pad rows are remapped with notes, the owner's row stays and a second load changes nothing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_pads_bank_rows_move_straight_to_the_newest_layout",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same load-time pad layout remap as the older-file test with other source rows",
+   "covered_by": "tests/test_pad_learn.py::test_an_older_files_pad_rows_move_to_the_new_layout_and_the_owners_stay"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_10_14_layout_goes_straight_to_the_newest",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same footprint as the older-file test, a third dated variant of the pad layout remap",
+   "covered_by": "tests/test_pad_learn.py::test_an_older_files_pad_rows_move_to_the_new_layout_and_the_owners_stay"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_factory_pad_walks_nothing_and_the_desk_the_bank",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "repeats the padmap targets the no-factory-row test already proves, plus two exact row pairs",
+   "covered_by": "tests/test_pad_learn.py::test_no_factory_pad_row_loads_a_loadable_or_taps_the_tempo"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_back_chases_and_start_is_free_on_the_generic_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.38",
+    "routing.23"
+   ],
+   "why": "the factory VIEW row is the momentary chase and holding START saves nothing"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_held_start_on_a_row_saves_once_after_hold_s",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a hold row firing once after HOLD_S, already proven with a hat row",
+   "covered_by": "tests/test_pad_learn.py::test_hold_fires_once_after_hold_s"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23",
+    "routing.17"
+   ],
+   "why": "a pad@edge row survives write and load and only that entry's pad fires it, primary or not"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_right_stick_click_resets_the_4d_spin",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.38"
+   ],
+   "why": "the factory right-stick row resets the W planes and leaves the other three; the `view is not None` assert is filler"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_two_pads_drive_their_own_routes",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23",
+    "routing.29"
+   ],
+   "why": "axis@p2 and axis routes each move only their own param and are claimed per role"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_new_row_reaches_an_existing_bindings_json_once",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.19",
+    "routing.18"
+   ],
+   "why": "an unstamped older file is backed up, remapped with notes, written back once and a second load adds no copy"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_deleted_chase_row_stays_deleted",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.19"
+   ],
+   "why": "a file where the owner removed BACK and START is not given the rows back on later loads"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_qualified_row_on_back_is_the_owners",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a qualified row staying through the layout remap is one more case of owner rows left alone",
+   "covered_by": "tests/test_pad_learn.py::test_a_d_pad_row_the_owner_changed_stays"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_row_the_owner_put_on_back_is_left_alone",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "three variants of an owner row differing from the factory's staying put, the same rule",
+   "covered_by": "tests/test_pad_learn.py::test_a_d_pad_row_the_owner_changed_stays"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_d_pad_row_the_owner_changed_stays",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.19"
+   ],
+   "why": "only exact old factory rows move; the owner's changed rows survive repeated loads and a stamped file keeps a hand-made row"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_learn_can_put_them_back_and_a_reload_leaves_them",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.19",
+    "routing.17"
+   ],
+   "why": "a row learned onto a freed pad button is written and a reload neither moves nor notes it"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_back_held_chases_and_the_release_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a held momentary chase row stays on and lets go on release"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_sleeping_pad_lets_go_of_back",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a pad that goes to sleep with the button down lets the chase go"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_back_under_the_totem_still_chases",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the unskipped button staying live under totem SKIP is also asserted by the other skip test",
+   "covered_by": "tests/test_pad_learn.py::test_the_totem_skipping_a_learned_row_leaves_backs_press_alone"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_totem_skipping_a_learned_row_leaves_backs_press_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a skipped button's momentary press is let go while another button's chase stays held"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_two_buttons_on_the_chase_hold_it_until_the_last_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "two buttons on one momentary param hold it until both release"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_row_removed_under_a_held_button_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "removing the row under a held button lets go of its chase"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_release_this_pad_did_not_press_touches_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a release of a press given to a learn does not let go a chase held elsewhere"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_file_load_does_not_ask_and_both_act",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.15"
+   ],
+   "rewrite": "load a file and set a patch route on a mapped pole, then run the router and assert both the pole rows and the pair route act; drop the always-true pair_ask is None",
+   "why": "the loads keep both pole and pair rows, but asserts after set_routes can't fail on pair_ask and only check the table's content"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_picking_the_source_a_row_has_asks_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a panel _move_source call asserting no modal opens, a UI prompt rule outside the routing spec"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_each_pole_moves_the_lane_and_a_release_rests_it",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "pair lane reads 1.0 on one pole, 0.0 on the other and rests at 0.5 on release"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_both_poles_held_is_the_rest",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "both poles held read the rest 0.5"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pad_lost_while_held_lets_the_route_go",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23",
+    "routing.4"
+   ],
+   "why": "after the pad is lost the pair lane is unfed and the pushed param returns to its base"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_device_closed_while_held_lets_the_route_go",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "pad_lost drops only that role's pair feed"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_second_pad_is_apart_from_the_first",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23",
+    "routing.29"
+   ],
+   "why": "pair@p2 reads only the second pad and its step row fires only for it"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pole_the_totem_holds_reads_as_not_pressed",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a skipped pole reads as unpressed so the lane rests"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_no_model_has_is_declared_by_its_row",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.29",
+    "routing.23"
+   ],
+   "why": "a row naming pair:S/hat.N makes that lane live and read both poles"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_row_naming_a_pair_before_the_first_frame_keeps_the_natural_ones",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.29"
+   ],
+   "why": "resolving a custom pair before the first frame leaves the natural pair lanes working"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_that_names_no_two_controls_is_dormant",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.29",
+    "routing.4"
+   ],
+   "why": "pairs naming the same, one, an unknown or a non-button control resolve to no lane"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_factory_pairs_act_exactly_as_they_did",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.38",
+    "routing.22"
+   ],
+   "why": "the factory hat and bumper rows stay two rows each and step once per press"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_step_row_on_a_pair_acts_as_the_two_rows_it_stands_for",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a pair step row gives the same position sequence as two step rows, both held cancel"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_learn_press_lets_a_step_row_be",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a press given to a learn does not step a pair row"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_other_button_ops_on_a_pair_are_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "adding a toggle on a pair address raises ValueError"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_saved_route_on_a_pair_survives_a_save_and_reload",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.20",
+    "routing.17"
+   ],
+   "why": "a pair route's json keeps only Binding fields and a step row reloads from the file"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_an_older_build_reads_a_pair_route_as_dormant_and_keeps_it",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.4",
+    "routing.20"
+   ],
+   "why": "a route on an unpublished scheme stays in the table, resolves to no lane and moves nothing"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_words",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts row_words and describe strings, which the spec names as not an outcome"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_two_decks_read_one_lane_and_keep_their_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.30"
+   ],
+   "why": "two routers over one Sources read one lane and a press acts only on the table whose router got the pad"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_row_naming_a_natural_pair_first_leaves_the_rest_to_merge",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "pins Sources.labels/names layout; the observable merge is proven through the router",
+   "covered_by": "tests/test_paired_axes.py::test_a_row_naming_a_pair_before_the_first_frame_keeps_the_natural_ones"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pad_publishes_only_the_pairs_it_has",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.29"
+   ],
+   "why": "publishing for an x360 omits edge-only pairs and a later edge model adds them with its own words"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_no_window_system_leaves_a_pair_dormant",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.39",
+    "routing.29"
+   ],
+   "why": "with gamepad unimportable a pair resolves to no lane and is retried later"
+  },
+  {
+   "id": "tests/test_person_words.py::test_the_words_a_person_meets_first_say_patch",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts three display strings (group word, section title, layer word), not a spec outcome"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_the_kinds_and_schemes_are_registered",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts registry constants, modgraph tables and label strings of plan 31's wiring, internal layout"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_unrouted_envelopes_rest_and_the_sequencer_is_stopped",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.1"
+   ],
+   "why": "with no routes the env and seq lanes stay at rest for 200 frames and nothing moves"
+  },
+  {
+   "id": "tests/test_plan31_wiring.py::test_nan_never_reaches_a_param_from_an_idle_bank",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.4"
+   ],
+   "why": "routes on idle env and seq lanes leave the target at its base, never NaN"
+  }
+ ],
+ "spec_missing": []
+}

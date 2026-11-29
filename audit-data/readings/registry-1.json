@@ -1,0 +1,900 @@
+{
+ "unit": "registry-1",
+ "area": "registry",
+ "tests": [
+  {
+   "id": "tests/test_backdrops_numbered.py::test_declare_backdrops_comes_and_goes_and_keeps_the_first",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.21"
+   ],
+   "why": "declares extra backdrops, keeps the first, drops removed ones and checks is_backdrop_id"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_node_mode_lists_only_its_own_backdrops_params",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.20"
+   ],
+   "why": "node mode rows for one node never take another instance's params"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_what_shows_goes_into_the_base_and_stays",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "press commits what shows into the base and release leaves it with no jump"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_source_going_home_after_the_release_moves_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "after release a source going home moves nothing, then rides in full on the new base"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_source_pushing_further_moves_on_from_where_the_look_stands",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "a push beyond the committed point moves on from where the look stands"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_negative_offset_is_the_same_rule",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the same rule as the positive case with the sign flipped",
+   "covered_by": "tests/test_base_chase.py::test_a_source_pushing_further_moves_on_from_where_the_look_stands"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_the_source_leaving_keeps_the_commit",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "a source gone after release leaves the look and rides in full once home"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_source_flickering_under_the_verb_commits_once",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "a source dropping out under the hold adds nothing however often"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_source_flickering_after_the_release_stays_put",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "gap-and-return after release is the same ledger rule as the source leaving",
+   "covered_by": "tests/test_base_chase.py::test_the_source_leaving_keeps_the_commit"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_while_held_it_shows_what_it_would_have_shown",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "randomised twin comparison across kinds: the hold changes nothing shown"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_no_jump_at_any_release_of_a_swinging_source",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "release of a swinging source never jumps more than the source moved"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_range_end_does_not_eat_the_way_back",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "a push past the range end keeps its cut-off part on the offset side"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_fader_row_lands_what_it_says_and_its_last_value_stays",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "a position row is left out of the ledger and its last value stays"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_push_beside_a_fader_row_is_not_counted_twice",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "a push beside a fader row is committed once"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_knob_turned_under_the_verb_moves_the_base_and_the_look",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18",
+    "registry.5"
+   ],
+   "why": "set under the hold moves base and look"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_restore_brings_the_ledger_of_the_base_it_brings",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "restore with trims puts back the undo state ledger, a load empties it"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_the_verb_reaches_continuous_modulatable_look_params",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "chase_reaches covers continuous modulatable patch params, not macros or meta params"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_two_decks_chase_alone_and_leave_the_meta_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18",
+    "registry.15"
+   ],
+   "why": "one deck chasing leaves the other deck and the shared param alone"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_param_declared_under_the_verb_is_reached",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "a param declared while held joins the hold, a meta one does not"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_an_untouched_path_lands_as_it_did",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private _trim, _pos, _chase of a path the base-chase never touched; the landing value is covered by the modulation tests",
+   "covered_by": "tests/test_modulation.py::test_modulation_rides_on_the_base_and_lets_go_cleanly"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_an_action_open_at_the_press_is_not_pinned",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.18"
+   ],
+   "why": "one hold is one undo step and an open action is not pinned"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_knobs_are_declared_while_a_node_is_keyed",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.21"
+   ],
+   "why": "declare_keys adds the key knobs once, keeps kept values and drops unkeyed ones"
+  },
+  {
+   "id": "tests/test_camera.py::test_pan_world_leaves_a_marked_or_panless_document_alone",
+   "verdict": "rewrite",
+   "outcomes": [
+    "registry.27"
+   ],
+   "rewrite": "assert a marked document passes as the same object unchanged and an unmarked one is converted on a copy, without pinning the 324 -> 1.0 numbers or the sub fractions",
+   "why": "marked and copy halves protect registry.27 but the converted numbers are a one-way migration"
+  },
+  {
+   "id": "tests/test_camera.py::test_every_corpus_pan_lands_inside_the_new_range",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "converts the old px corpus files and pins party-mandala 190/324; a one-way migration result"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_cloud_params_are_numbered_and_default_to_a_cloud_at_the_shapes_size",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.21",
+    "registry.20"
+   ],
+   "why": "declare_clouds numbering, defaults, writes to the right state and removal"
+  },
+  {
+   "id": "tests/test_cloud_test_patch.py::test_it_opens_with_no_note_and_its_clouds_as_the_readme_says",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.21"
+   ],
+   "why": "loads the shipped cloud-test patch and checks clouds declared, wired and values landed"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_readings_are_the_patchs_and_swap",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.22"
+   ],
+   "why": "dial readings are patch params, swap trades them, snapshot part patch holds them"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_params_restate_the_pads_readings",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares two module constants with each other and the id strings"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_moved_row_stands_and_swaps_only_the_deck_the_pad_is_on",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.22"
+   ],
+   "why": "a swap row swaps only the deck the pad is on"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_reading_is_one_undo_step_on_its_own_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.22",
+    "registry.25"
+   ],
+   "why": "a swap is one undo step on its own deck and none on the other"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_an_old_speed_depth_is_retapered_as_hue_cycles",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the old-file depth retaper through RETIRED_SPECS; a one-way migration"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_old_rows_on_those_controls_are_not_heard",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks retired rows on LP/RP/LSTICK do nothing"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_models_rows_are_a_persons_and_no_patch_may_reach_their_meta_params",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.13"
+   ],
+   "why": "a model layout row is a meta row and the same param on a patch route is refused"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_every_layout_row_names_a_param_a_real_registry_has",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.23"
+   ],
+   "why": "every layout row targets an id the real registry declares"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_every_param_of_the_app_is_in_exactly_one_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.13",
+    "registry.22"
+   ],
+   "why": "both decks every param in exactly one layer, dial readings per deck"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_every_param_of_the_panels_registry_is_in_exactly_one_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.13"
+   ],
+   "why": "same sweep over the panel registry with ui and output groups"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_the_test_fails_on_neither_and_on_both",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "tests layer_faults, a helper defined in the test file itself"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_the_sweep_names_what_was_in_neither",
+   "verdict": "rewrite",
+   "outcomes": [
+    "registry.13"
+   ],
+   "rewrite": "assert the per-deck groups are meta layer and is_meta_id, without pinning 23 preset params",
+   "why": "pins the exact preset count"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_they_stay_one_object_per_deck_and_a_shared_param_stays_one",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.15"
+   ],
+   "why": "per-deck meta params are distinct objects per deck, shared ones are one"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_none_is_saved_and_no_stack_watches_one",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.13",
+    "registry.14"
+   ],
+   "why": "per-deck meta params are not persisted, watched by undo or in snapshots"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_the_shared_registry_refuses_one",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.15"
+   ],
+   "why": "the meta registry refuses a per-deck param"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_an_id_this_build_lacks_is_still_classed",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.13"
+   ],
+   "why": "part rule classes unknown ids by group prefix"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_matte_takes_the_keys_ramps",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.21"
+   ],
+   "why": "declare_mattes adds matte.ramp with the key ramps and writes to state"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_part_is_cached_on_the_param_and_a_duplicate_is_refused_once",
+   "verdict": "rewrite",
+   "outcomes": [
+    "registry.15",
+    "registry.13"
+   ],
+   "rewrite": "drop the private _part asserts; assert part_of and that a duplicate shared id on any deck raises",
+   "why": "keeps part_of and the duplicate refusal, the _part cache is internal"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_the_mirror_is_the_rooms_one_setting_and_a_rebuilt_deck_lets_its_old_state_go",
+   "verdict": "rewrite",
+   "outcomes": [
+    "registry.15"
+   ],
+   "rewrite": "assert setting the shared mirror reaches every live deck state including a rebuilt deck, without the RoomSetting.states count or gc",
+   "why": "pins weakref and RoomSetting internals"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_the_lead_is_named_and_no_stranger_can_be",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.16"
+   ],
+   "why": "on_air_reg defaults to first follower, can be named, refuses a non-follower"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_param_with_no_group_is_unclassified",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.13"
+   ],
+   "why": "a group-less param is in no part and stays on its deck"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_id_and_the_param_say_the_same_of_every_param",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.13"
+   ],
+   "why": "part_of agrees with part_of_id over a whole app registry"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_no_meta_param_says_a_lane_may_drive_it",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.12"
+   ],
+   "why": "no meta-part param is modulatable over the whole panel registry"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_declaration_cannot_say_otherwise",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.12"
+   ],
+   "why": "a declaration of modulatable on a meta id is overridden"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_flag_changes_nothing_a_file_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.14"
+   ],
+   "why": "the same meta ids are still persisted and in the shared_meta snapshot"
+  },
+  {
+   "id": "tests/test_modulation.py::test_new_params_exist_and_default_to_the_undriven_look",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.23"
+   ],
+   "why": "rot, pattern and pan params exist at their undriven defaults and write the view"
+  },
+  {
+   "id": "tests/test_modulation.py::test_flags_say_what_a_param_is_for",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.12"
+   ],
+   "why": "alias, trigger and preset flags persist and modulatable"
+  },
+  {
+   "id": "tests/test_modulation.py::test_text_param_is_inert_on_every_numeric_surface",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.9",
+    "registry.12"
+   ],
+   "why": "text param ignores norm, step, toggle and modulate"
+  },
+  {
+   "id": "tests/test_modulation.py::test_snapshot_and_restore_round_trip_through_the_registry",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.14"
+   ],
+   "why": "snapshot omits non-persisted ids and restore returns unknown ids and lands values"
+  },
+  {
+   "id": "tests/test_modulation.py::test_snapshot_saves_the_base_not_the_modulated_value",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.14",
+    "registry.4"
+   ],
+   "why": "snapshot holds the base under modulation"
+  },
+  {
+   "id": "tests/test_modulation.py::test_remove_and_remove_prefix",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.17"
+   ],
+   "why": "remove and remove_prefix drop params from the deck registry"
+  },
+  {
+   "id": "tests/test_modulation.py::test_removing_a_modulated_param_hands_back_its_base",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.17"
+   ],
+   "why": "removing a modulated param writes the base back"
+  },
+  {
+   "id": "tests/test_modulation.py::test_modulation_rides_on_the_base_and_lets_go_cleanly",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.4"
+   ],
+   "why": "offsets sum on the base, clamp, and let go restores the base"
+  },
+  {
+   "id": "tests/test_modulation.py::test_modulation_is_float_mapped_not_detented",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.7"
+   ],
+   "why": "tiny offsets give distinct values"
+  },
+  {
+   "id": "tests/test_modulation.py::test_setting_a_modulated_param_moves_its_base",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.5"
+   ],
+   "why": "set_norm, step and set under modulation write the base and readers show it"
+  },
+  {
+   "id": "tests/test_modulation.py::test_a_direct_object_write_is_adopted_into_the_base",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.6"
+   ],
+   "why": "a raw write to a modulated object is folded into the base as a delta"
+  },
+  {
+   "id": "tests/test_modulation.py::test_wrap_params_modulate_around_the_circle",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.9"
+   ],
+   "why": "a wrap param modulates across the seam"
+  },
+  {
+   "id": "tests/test_modulation.py::test_discrete_targets_move_with_hysteresis",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.8"
+   ],
+   "why": "toggle, enum and integer follow a lane with hysteresis"
+  },
+  {
+   "id": "tests/test_modulation.py::test_trigger_fires_once_per_rising_edge",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.8"
+   ],
+   "why": "trigger fires on rising edge and re-arms below OFF"
+  },
+  {
+   "id": "tests/test_modulation.py::test_unmodulatable_params_ignore_sources",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.12"
+   ],
+   "why": "modulate on a non-modulatable param does nothing"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_output_controls",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "mostly checks that hold, take, drop, hold.py and chase_guard are gone"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_no_tip_still_names_the_hold",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks no tip names the retired hold, take and drop words"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_a_decks_registry_cannot_drop_a_shared_param",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.15"
+   ],
+   "why": "a deck remove of a shared param warns and keeps it, the meta remove drops it from every deck"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_step_row_is_the_tables_and_a_route_is_the_loadables",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.13"
+   ],
+   "why": "a step row on a pair is a meta row, a push route is not"
+  },
+  {
+   "id": "tests/test_palette.py::test_mode_is_a_discrete_choice",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.23"
+   ],
+   "why": "the palette mode effect param is declared as an enum with its names and writes the fx state"
+  },
+  {
+   "id": "tests/test_params.py::test_ids_are_unique_and_stable",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.23"
+   ],
+   "why": "stable ids exist and a duplicate id raises"
+  },
+  {
+   "id": "tests/test_params.py::test_every_continuous_param_round_trips_norm",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.1",
+    "registry.9"
+   ],
+   "why": "every continuous param round-trips position and norm over its throw"
+  },
+  {
+   "id": "tests/test_params.py::test_tapered_param_quantizes_to_the_taper",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.7"
+   ],
+   "why": "set_norm and set_value snap to the taper detent and clamp"
+  },
+  {
+   "id": "tests/test_params.py::test_raw_ranges_clamp_int_and_log",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.9"
+   ],
+   "why": "integer, log and wrap ranges clamp or wrap by kind"
+  },
+  {
+   "id": "tests/test_params.py::test_pitch_wraps_over_the_top_as_yaw_does",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.9",
+    "registry.10"
+   ],
+   "why": "pitch wraps on nudge and set_value"
+  },
+  {
+   "id": "tests/test_params.py::test_instances_read_nothing_drawn_at_zero",
+   "verdict": "rewrite",
+   "outcomes": [
+    "registry.2",
+    "registry.8",
+    "registry.14"
+   ],
+   "rewrite": "keep the count taper reaching every count, integer under modulation and zero in a snapshot; drop the readout strings and tip text",
+   "why": "pins readout wording and the tip"
+  },
+  {
+   "id": "tests/test_params.py::test_nudge_and_scale_move_the_base_without_a_detent",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.10"
+   ],
+   "why": "nudge and scale wrap, clamp, return applied amounts and refuse non-continuous"
+  },
+  {
+   "id": "tests/test_params.py::test_nudge_and_scale_under_modulation_move_the_base",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.10",
+    "registry.5"
+   ],
+   "why": "nudge and scale write the base under modulation"
+  },
+  {
+   "id": "tests/test_params.py::test_enum_norm_and_stepping",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.9"
+   ],
+   "why": "enum norm, step clamp and cycle wrap"
+  },
+  {
+   "id": "tests/test_params.py::test_the_3d_switch_takes_the_fourth_dimension_out_of_the_view",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests ViewState.integrate and reset side effects of a toggle, not a registry outcome"
+  },
+  {
+   "id": "tests/test_params.py::test_toggles_and_triggers",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.9"
+   ],
+   "why": "toggle, step and trigger fire at >= 0.5"
+  },
+  {
+   "id": "tests/test_params.py::test_scene_and_band_params_route_through_control",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.23"
+   ],
+   "why": "scene and band params write the live control and chain"
+  },
+  {
+   "id": "tests/test_params.py::test_selected_band_alias_follows_selection",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.24"
+   ],
+   "why": "band.sel alias follows the selected band"
+  },
+  {
+   "id": "tests/test_params.py::test_params_survive_a_chain_swap",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.23"
+   ],
+   "why": "getters read the live replaced chain"
+  },
+  {
+   "id": "tests/test_params.py::test_loadable_bank_params",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.23"
+   ],
+   "why": "bank preset params select, load, save, next and prev through the patch library"
+  },
+  {
+   "id": "tests/test_params.py::test_the_list_triggers_walk_the_drop_downs_list_not_the_bank",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "registry.11"
+   ],
+   "why": "list next and prev walk the library list wrapping, and preset.next walks filled slots"
+  },
+  {
+   "id": "tests/test_params.py::test_the_list_walk_from_nothing_loaded_and_a_bad_file",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "walk from nothing loaded starts at the ends and a bad file raises nothing"
+  },
+  {
+   "id": "tests/test_params.py::test_scene_names_match_loadables",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares the scene.select names with the SCENES constant it is built from"
+  },
+  {
+   "id": "tests/test_params.py::test_macro_knobs_are_persisted_attenuators_with_no_object",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.23",
+    "registry.14"
+   ],
+   "why": "macros clamp 0..1, start at 1 and round-trip through snapshot"
+  },
+  {
+   "id": "tests/test_params.py::test_every_persisted_group_is_patch_or_meta",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.13",
+    "registry.12"
+   ],
+   "why": "every persisted param is in exactly one part"
+  },
+  {
+   "id": "tests/test_params.py::test_snapshot_by_part",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.14",
+    "registry.13"
+   ],
+   "why": "snapshot parts partition the whole and filters combine"
+  },
+  {
+   "id": "tests/test_params.py::test_two_decks_hold_the_meta_params_by_reference",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.15"
+   ],
+   "why": "shared meta params are one object across decks, declared once, removed from all"
+  },
+  {
+   "id": "tests/test_params.py::test_core_does_not_import_the_midi_adapter",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.28"
+   ],
+   "why": "importing core modules does not load hyperspace.midi"
+  },
+  {
+   "id": "tests/test_params.py::test_a_non_finite_offset_never_poisons_a_base",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.3"
+   ],
+   "why": "NaN and inf offsets are dropped and named on nonfinite"
+  },
+  {
+   "id": "tests/test_params.py::test_the_bank_adds_no_params",
+   "verdict": "rewrite",
+   "outcomes": [
+    "registry.11"
+   ],
+   "rewrite": "assert preset.select.has reads the live bank and only that enum has one; drop the exact 23-id list and tip words",
+   "why": "pins the exact preset id list and a tip"
+  },
+  {
+   "id": "tests/test_params.py::test_inst_layout_is_declared",
+   "verdict": "rewrite",
+   "outcomes": [
+    "registry.23"
+   ],
+   "rewrite": "keep: layout change is one undo step and a patch not naming it loads GRID; drop the label, declaration order and corpus-file greps",
+   "why": "mixes a real undo and load default with ordering and label pins"
+  },
+  {
+   "id": "tests/test_params.py::test_the_first_instance_keeps_todays_id_and_extras_carry_a_marker",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.20"
+   ],
+   "why": "instance_id and instance_of naming rule"
+  },
+  {
+   "id": "tests/test_params.py::test_every_node_param_today_reads_as_its_first_instance",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.20"
+   ],
+   "why": "every registered node param reads as instance 1 under its own id"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_each_node_s_params_are_its_ports",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.21"
+   ],
+   "why": "every modulatable param of a node appears as a port of its graph view node"
+  },
+  {
+   "id": "tests/test_retaper.py::test_the_new_tapers_round_trip_on_every_detent",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.1"
+   ],
+   "why": "unmap(map(p)) == p on every detent and map strictly increasing"
+  },
+  {
+   "id": "tests/test_retaper.py::test_the_speed_taper_is_signed_with_the_stop_in_the_middle",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.2"
+   ],
+   "why": "signed speed taper has its stop in the middle and tiny values land one step out"
+  },
+  {
+   "id": "tests/test_retaper.py::test_the_amount_taper_is_off_at_zero_and_reaches_hi",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.2"
+   ],
+   "why": "amount taper is off at 0, on at any positive"
+  },
+  {
+   "id": "tests/test_retaper.py::test_a_migrated_push_reaches_the_same_real_value_at_full_depth",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the exact converted depths of an unmarked old document, a one-way migration"
+  },
+  {
+   "id": "tests/test_retaper.py::test_a_migrated_position_lands_the_same_real_value_at_full_throw",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the exact converted depths of an unmarked old document, a one-way migration"
+  },
+  {
+   "id": "tests/test_retaper.py::test_the_conversion_reads_a_missing_value_as_one_and_a_missing_base_as_the_default",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the exact converted depths of an unmarked old document, a one-way migration"
+  },
+  {
+   "id": "tests/test_retaper.py::test_only_rows_onto_retapered_params_move_and_a_macros_base_sub_moves_as_a_position",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the exact converted depths of an unmarked old document, a one-way migration"
+  },
+  {
+   "id": "tests/test_retaper.py::test_a_marked_document_is_left_alone_and_the_marker_is_what_a_save_writes",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.27"
+   ],
+   "why": "a marked document passes through and UNITS is written"
+  },
+  {
+   "id": "tests/test_retaper.py::test_an_overshooting_push_keeps_its_sign_and_its_overshoot",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the exact converted depths of an unmarked old document, a one-way migration"
+  },
+  {
+   "id": "tests/test_step_continuity.py::test_a_knob_at_its_top_is_measured_one_detent_down",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.1",
+    "registry.9"
+   ],
+   "why": "every shipped fx knob default sits one detent from its neighbour"
+  },
+  {
+   "id": "tests/test_stroke_space.py::test_the_default_is_world_space_a_loadable_patch_switch",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a single param declaration flags and default"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_hover_says_it_before_the_press_and_only_what_the_road_holds",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts wording of a tooltip"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The PRESETS list triggers (preset.list.next / prev) walk the library list by name wrapping at both ends, pass over the bank, start at the first or last from nothing loaded, and a patch file that will not parse shows on the library error line without raising.",
+   "severity": 2,
+   "why": "a pad button walk through the patches; no registry outcome covers the library-list walk"
+  }
+ ]
+}

@@ -1,0 +1,420 @@
+{
+ "unit": "panel-8",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_ui_players.py::test_dragging_a_token_across_changes_duty_and_says_so",
+   "overturn": false,
+   "why": "outcome is real; rewrite note stands"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_click_on_the_token_then_the_lane_changes_duty",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_click_on_a_lane_with_nobody_picked_moves_nobody_and_says_how",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_drop_on_nothing_moves_nobody",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_drag_whose_board_went_away_never_lands",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_token_dropped_in_its_own_lane_is_no_move",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_an_empty_seat_takes_a_duty_and_says_it_holds_nothing",
+   "overturn": false,
+   "why": "outcome is real; rewrite note stands"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_dragging_a_controller_to_a_token_registers_it",
+   "overturn": false,
+   "why": "outcome is real; rewrite note stands"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_controller_clicked_then_a_token_registers_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_press_on_a_controller_is_not_a_press_on_its_token",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_token_shows_each_controller_as_itself_and_whether_it_is_there",
+   "overturn": true,
+   "why": "held() state and glyph words are what the board draws per controller; panel.33 is about moves, and no spec outcome depends on on/lost/off/gone naming or the glyph key",
+   "reason": "detail",
+   "covered_by": ""
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_tray_shows_a_pad_no_entry_reads",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_nothing_passes_the_edge_at_any_width",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_tokens_do_not_overlap",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_section_fits_the_pane",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_footer_chip_opens_it_large_and_it_moves_people_too",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_key_opens_it_and_esc_closes_it_and_a_modifier_does_neither",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_row_learned_onto_the_key_keeps_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_in_a_text_field_leaves_the_board_open",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_closing_the_board_does_not_also_reach_graph",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_drops_a_carried_token_and_the_release_moves_nobody",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_with_no_board_on_screen_is_graphs",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_stamp_from_another_imgui_context_never_takes_graphs_esc",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_with_a_board_on_screen_still_lets_go_of_the_pick",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_stray_click_on_a_lane_after_a_move_moves_nobody",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_large_boards_drag_does_not_outlive_it_while_the_pane_draws",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_click_on_the_targets_controller_gives_the_picked_one",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_click_on_the_same_players_other_controller_picks_that_one",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_move_the_file_did_not_keep_says_so",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_pad_an_entry_is_off_for_or_waits_for_is_not_loose",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_no_stack_installed_says_nothing_of_where_no_stack_answers",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_cmd_z_over_the_board_is_the_meta_stack_s_and_the_latch_holds",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_cmd_z_over_the_board_takes_a_duty_back",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_cmd_z_over_the_large_board_takes_a_controller_back",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_controller_unplugged_since_stays_and_the_board_says_why",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_file_that_did_not_follow_the_undo_is_a_warning_on_the_line",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_off_the_board_a_deck_s_section_keeps_its_own_stack",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_it_opens_with_the_panel_folded",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_panel_with_no_meta_controller_draws_no_board",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_players_is_a_section_at_the_end_of_the_page_keys",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_section_has_a_chip_of_its_own",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_midi_port_nobody_lists_waits_in_the_tray_and_adopts_nothing_by_itself",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_dragging_from_the_tray_adopts_it_for_that_player",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_drag_dropped_on_nothing_adopts_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_tray_item_clicked_then_a_token_adopts_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_pad_from_the_tray_is_adopted_by_its_model_and_named_for_rows",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_port_an_entry_names_or_our_own_is_not_loose",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_an_apc40_with_no_entry_is_drawn_as_itself_and_is_apc40",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_midi_off_on_this_mac_is_no_look",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_why_there_is_no_midi_is_said_on_the_board_not_a_crash",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_board_with_no_list_is_read_only_as_it_was",
+   "overturn": false,
+   "why": "outcome is real; rewrite note stands"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_board_says_the_library_is_not_there_and_an_adopt_still_lands_this_run",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_same_cell_clicked_again_is_no_second_seat",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_two_pads_of_one_model_loose_are_two_seats_one_drag_each",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_desk_like_another_is_still_loose_and_gets_a_port_of_its_own",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_chip_turns_a_controller_on_or_off_on_this_mac_alone",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_an_earlier_moves_undo_leaves_an_adopted_controller_with_its_holder",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_tray_that_cannot_look_for_midi_says_why_and_still_finds_pads",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_bad_entry_in_the_walk_doesnt_reach_the_board",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_routing_page_live_lane_draws_ghost_and_bar",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_routing_add_and_delete",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_route_a_lane_here_lands_at_lane_depth",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_shows_the_referees_refusals",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_replace_prompt_swaps_the_owner_or_leaves_the_table",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_conflict_sheet_asks_per_row_preselected_to_the_patch",
+   "overturn": false,
+   "why": "outcome is real; rewrite note stands"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_sheet_is_drawn_ahead_of_a_replace_question_up_with_it",
+   "overturn": false,
+   "why": "outcome is real; rewrite note stands"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_scale_choices_leave_out_the_macros_and_a_macro_shows_its_owner",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_has_no_conflicting_ids",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_is_one_page_over_the_loaded_loadable",
+   "overturn": false,
+   "why": "outcome is real; rewrite note stands"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_base_picker_offers_patch_params_only",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_route_delete_and_a_replace_are_undo_steps",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_head_has_the_same_dot_and_label",
+   "overturn": false,
+   "why": "outcome is real; rewrite note stands"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_neither_shift_nor_save_is_a_desk_target",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_no_conflicting_ids",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_a_click_toggles_a_step_and_is_undoable",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_a_mouse_click_on_a_cell_toggles_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_columns_past_length_are_inert",
+   "overturn": true,
+   "why": "toggle_step is called only from the cell, which already skips a disabled past-length cell; the real-mouse test clicks a past-length column and asserts nothing toggles. The rest (lit past-length cell shows no playhead) is drawing detail",
+   "reason": "duplicate",
+   "covered_by": "tests/test_ui_seq.py::test_a_mouse_click_on_a_cell_toggles_it"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_playhead_column_follows_the_sequencer",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_adding_and_removing_an_extra_env_is_undoable",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_removing_a_lane_envelope_is_refused",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_add_is_refused_at_the_cap",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_cells_use_the_apc_palette",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  }
+ ]
+}

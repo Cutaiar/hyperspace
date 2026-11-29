@@ -1,0 +1,910 @@
+{
+ "unit": "panel-7",
+ "area": "panel",
+ "tests": [
+  {
+   "id": "tests/test_ui_output.py::test_the_output_block_says_what_it_shows",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (removed by the corpus cut); nothing to keep"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_the_combo_offers_the_graphs_pictures_in_area_order",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the exact list and order of internal node names (delay, fade, trail, resize) the combo offers; a correct graph change reorders it",
+   "covered_by": "tests/test_ui_output.py::test_picking_a_picture_wires_the_output"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_output_offers_a_channel_with_a_source_and_picking_wires_it",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.9",
+    "panel.32"
+   ],
+   "rewrite": "keep: a channel with a source is offered, an empty one is not, and picking wires it into the window or All outputs as one landing; drop the full ordered choice lists",
+   "why": "proves the channel pick lands a wire and one push, but also pins the whole ordered choice list"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_picking_a_picture_wires_the_output",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.9",
+    "panel.32"
+   ],
+   "why": "picks a channel, nothing and as-All-outputs on a real edit, checking the wire, one step each, undo back to the original, and \"already so\" with no push"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_through_writes_the_wiring",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.9",
+    "panel.10",
+    "panel.32"
+   ],
+   "why": "sets hands-through on and off, comparing the section to its former to_json, one step each, a refusal in words and the unreached chain"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_through_needs_a_hands_layer_over_all_outputs",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (removed by the corpus cut); nothing to keep"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_a_picture_put_back_saves_the_untouched_frame",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (removed by the corpus cut); nothing to keep"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_open_on_graph_selects_the_window",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts a private _state key (select_node) that is spent after two frames; the selecting-by-code outcome is proven through the panel",
+   "covered_by": "tests/test_ui_pane.py::test_selecting_a_node_by_code_does_not_move_the_view"
+  },
+  {
+   "id": "tests/test_ui_output.py::test_the_mutes_are_not_the_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.28"
+   ],
+   "why": "toggles output.2.scene on a loaded patch and asserts it is not dirty and its graph section unchanged"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_pads_x_closes_it_and_never_leaves_the_window_empty",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.30"
+   ],
+   "why": "clicks the pad close chip and checks a hidden panel returns, unless the desk fills the window"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_panel_stays_in_a_window_too_narrow_for_it_and_the_column",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.30"
+   ],
+   "why": "checks panel_rect stays inside the window for every desk/pad combination at narrow widths"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_one_layout_entry_per_control_the_pad_sends",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "every button, hat and axis gamepad names is on the layout once with a name in words"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_no_two_layout_entries_overlap",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks layout coordinates for overlap, a tuning of the diagram; the edge test covers overlap for the faces that matter",
+   "covered_by": "tests/test_ui_pad.py::test_the_edge_draws_its_own_face_and_its_extras_without_overlap"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_glyphs_are_unique_and_short",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins glyph text and a 5-char length, a styling choice of the diagram"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_lane_addressed_by_number_names_the_same_control",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the axis:4 numeric alias is an older file spelling of a gamepad lane; not a panel outcome"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_every_factory_pad_row_lands_on_a_control",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "ui_pad.rows maps every factory pad row onto a layout control"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_disabled_row_does_not_light",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "disables a table row and checks the diagram stops lighting its control"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_free_axis_says_what_the_app_does_with_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "a free axis shows the built-in job and a table route takes the words over"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_control_with_nothing_on_it_is_dark",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a \"free\" substring in a hover label, wording only"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_hover_names_glyph_param_and_source",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the exact hover string format \"LB \u00b7 view.shape \u00b7 ...\""
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_pad_takes_the_top_of_the_desks_column",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "pixel room arithmetic; the desk-under-the-pad outcome is proven by drawing frames",
+   "covered_by": "tests/test_ui_pad.py::test_the_desk_moves_under_the_pad"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_unit_is_never_taller_than_it_is_wide",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tuning of the diagram geometry"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_switch_draws_it_and_hides_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "ui.pad_diagram off draws no pad window and the desk keeps the column; on draws it"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_big_pad_names_every_lit_control_and_never_scrolls",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "with the panel hidden every lit control is labelled, dark ones are not, and the window has no scroll"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_small_pad_draws_glyphs_only",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "at the narrow size the pad draws glyphs only with no labels"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_desk_moves_under_the_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.30",
+    "panel.31"
+   ],
+   "why": "with both up the desk room starts below the pad window and inside the display"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_live_pad_shows_through_the_picture",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls private helpers (held, _stick) of the live-pad drawing"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_header_says_how_the_pad_is_read",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins header words off/on/over USB/no pad"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_it_draws_with_a_pad_on_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares drawn text before and after a fake pad is attached; passes whatever the drawing does with a live pad"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_edge_draws_its_own_face_and_its_extras_without_overlap",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "assert each pad model has its own layout with its extras (touch, back buttons) inside the design space and not overlapping, without pinning glyph characters",
+   "why": "the model layouts matter but the test pins specific glyph characters"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_touch_and_motion_rows_light_the_touchpad_and_the_tilt",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "touch and motion table rows light the touchpad and tilt controls"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_each_stick_well_shows_its_own_stick_on_a_sony_face",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "private _stick helper of the live stick well; live display is not a spec outcome"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_every_view_draws_every_pad_and_never_scrolls",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "each of the four views with no pad, Xbox and Edge draws in the same room with no scroll, picked by ui.pad_view"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_header_steps_through_the_views",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "step_view cycles map, faithful, lanes, cockpit and an out-of-range index reads as the map"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_edge_views_show_what_it_has_and_what_maps_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins hit areas of the NanoVG pen drawings, which the spec excludes"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_reading_of_no_pad_and_of_a_pad_without_extras",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests ui_pad_views.read internals"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_lab_drawings_place_every_control_inside_the_design_space",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "NanoVG lab drawings pixel layout, excluded by the spec"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_cockpit_keeps_a_trail_and_a_ticker_on_the_panel",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "cockpit drawing state, excluded by the spec"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_horizon_is_cut_to_its_ring",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "geometry of the lab pen clip"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_where_nanovg_cannot_draw_the_room_says_why",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "without GL the Faithful and Cockpit rooms say why and that Map and Lanes still work, and with NanoVG kept off say that"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_lab_colours_read_every_way_the_port_writes_them",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "lab pen colour parsing"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_nanovg_pen_draws_every_call_the_drawings_make",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pen calls of the NanoVG drawings, excluded by the spec"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_nanovg_waits_for_gl_and_can_be_kept_off",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "NanoVG surface start-up internals"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_each_room_keeps_its_own_framebuffer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "framebuffer caching optimisation counted on a stand-in"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_lanes_stay_readable_in_graphs_side_panel",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "layout of the lanes readout text at the narrowest width"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_closing_the_panel_lets_nanovg_go",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "NanoVG resource cleanup on a stand-in"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_routed_dial_lane_shows_in_lanes",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "a routed stick direction lane shows in Lanes with its value and an unrouted one does not"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_disabled_or_replaced_row_stops_showing_at_once",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "keep the checks that a disabled or re-pointed row stops lighting on the next read; drop the no-scan-of-rows assertion on the private cache",
+   "why": "the show-the-live-table outcome is right but the last block pins the cache implementation"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_sticks_hover_names_both_its_axes_and_its_click",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "hit rects of the NanoVG drawings and the hover tip, excluded by the spec"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_surface_fits_the_design_space_and_ends_its_frame_on_an_error",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "NanoVG surface transform calls on a fake"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_room_maps_the_drawings_hits_onto_the_screen",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "letterbox arithmetic of the NanoVG drawings on a fake"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_quiet_rooms_let_go_and_a_failed_start_frees_its_context",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "NanoVG resource sweep mocks"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_drawings_show_upright_through_real_gl",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pixel orientation of a NanoVG drawing"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_the_poi_says_its_word_and_shows_its_dials_while_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "Poi window and header wording; not a panel spec outcome"
+  },
+  {
+   "id": "tests/test_ui_pad.py::test_a_registry_without_the_poi_draws_no_poi_window",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "absence check of a window with no poi in a test rig"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_pane_is_on_with_nothing_selected_and_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21",
+    "panel.20"
+   ],
+   "why": "at launch the selection view is up and says nothing is selected"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_view_has_a_chip_or_a_menu_row_and_one_route_each",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "every view has a chip or a menu row and maps through PAGE_KEYS"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_view_comes_up_by_the_mouse_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "clicks each view up by chip or sections menu and checks ui.page and shown alone"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_each_section_shown_by_a_click_has_its_controls_found_by_id",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.23",
+    "panel.21"
+   ],
+   "why": "after a click the section control is found by its page id inside the pane"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_click_in_a_section_moves_the_param_as_on_its_page",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1",
+    "panel.23"
+   ],
+   "why": "a click on view.faces in the pane flips the param base"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_selection_shows_in_the_selection_view",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.20"
+   ],
+   "why": "select_graph_node publishes graph_selected and the selection view shows"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_selection_by_code_leaves_the_view_and_its_chip_is_its_name",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21",
+    "panel.20"
+   ],
+   "why": "selecting a node by code in a section keeps the section"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_click_on_a_node_shows_the_selection",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.20",
+    "panel.21"
+   ],
+   "why": "clicking a node on the canvas brings the selection view up; bare canvas leaves the view"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_open_on_shows_the_nodes_section_and_its_back_chip_returns",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.20",
+    "panel.21"
+   ],
+   "why": "open on chip shows the node section and the back chip returns to the selection"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_cmd_brackets_walk_back_and_forth_through_every_view",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "steps back and forward through every view shown, re-selecting nodes"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_step_waits_for_its_selection_and_keeps_the_forward_run",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins PageHistory settle-notes internals; the walk outcome is proven by the cmd-bracket test",
+   "covered_by": "tests/test_ui_pane.py::test_cmd_brackets_walk_back_and_forth_through_every_view"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_view_writes_nothing_and_an_old_fold_file_is_left_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.29"
+   ],
+   "why": "a click writes nothing to ui.json and write_side keeps the other keys"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_bad_ui_json_costs_only_the_memory",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.29"
+   ],
+   "why": "missing and non-object ui.json read as empty and an unwritable path does not raise"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_body_has_the_whole_pane_under_the_chips",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "12 px tolerance on the body height under the chips; tuning"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_one_body_at_a_time_draws_with_no_conflicting_ids",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22",
+    "panel.23"
+   ],
+   "why": "records every widget id per view and asserts no duplicates"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_pages_still_draw_their_bodies",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts pane_drawn for three sections, which the by-mouse test already does",
+   "covered_by": "tests/test_ui_pane.py::test_every_view_comes_up_by_the_mouse_alone"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_pane_never_scrolls_and_the_grip_still_drags",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22",
+    "panel.29"
+   ],
+   "why": "the routing pane has no scroll range and dragging the grip resizes and persists side_w"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_narrow_band_holds_the_chips_and_one_view",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22",
+    "panel.21"
+   ],
+   "why": "on the narrow page chips sit inside the band, a section grows it and the selection chip restores it"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_strip_budgets_the_devices_missing_chip",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "width arithmetic of the strip name"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_projector_inset_keeps_clear_of_the_pane",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "layout of the held projector inset, not a spec outcome"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_each_stage2_section_draws_in_the_pane_and_nothing_passes_its_edge",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same fit-inside-the-pane check as the all-sections focused test, narrower",
+   "covered_by": "tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_media_grid_goes_four_to_a_row_and_the_seq_grid_thins_in_the_pane",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins cell placement (E under A) and CELL_MIN; spills are covered by the focused test"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_ui_page_on_fx_shows_the_fx_section_and_every_slot_keeps_its_index",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "PAGE_KEYS list is pinned so saved indices keep their slot and FX slot shows the fx section"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_page_slot_but_graph_and_playlist_is_a_section",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "every slot names a section except graph and retired slots"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_walk_through_the_views_shows_one_at_a_time",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "setting ui.page through sections shows each alone and graph is the selection"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_setting_the_same_slot_again_brings_the_section_back",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "a pressed key row twice with the selection chip between shows the section again"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_band_grows_for_a_section_and_its_chips_stay_live",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "band growth BELOW_H and chip use are the narrow-band test",
+   "covered_by": "tests/test_ui_pane.py::test_the_narrow_band_holds_the_chips_and_one_view"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_rail_is_gone_and_graph_is_live_on_every_frame",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.20"
+   ],
+   "rewrite": "keep only that graph_selected follows the canvas selection with a section focused; drop the page-pill absence check",
+   "why": "half is a retired rail absence; the other half proves graph_selected is live"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_section_draws_without_a_router",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "reads private pane_drawn for a router-less panel which the app never runs"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_system_page_says_what_the_shown_section_costs",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "timing line wording of a diagnostic"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_track_readout_is_measured_as_printed",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "spies on private _readout_width with stubbed buttons"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_each_stage3_section_draws_in_the_pane_and_nothing_passes_its_edge",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same fit-inside-the-pane check as the all-sections focused test",
+   "covered_by": "tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "each section at three layouts has its chip in the pane and no control past the right edge"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_fresh_launch_has_no_scrollbar_on_the_pane",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the selection view scroll range; the never-scrolls test covers the pane",
+   "covered_by": "tests/test_ui_pane.py::test_the_pane_never_scrolls_and_the_grip_still_drags"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_chip_moves_the_one_owner_of_the_view",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "a selection chip click sets ui.page and Panel.page"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_selecting_a_node_by_code_does_not_move_the_view",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21",
+    "panel.20"
+   ],
+   "why": "select_node by code leaves the output section up"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_picked_words_ask_what_is_on_screen",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the word \"framed\" in a desk pick line"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_a_macro_rows_chips_stay_beside_the_knob_where_it_fits",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "layout placement of chips beside a knob"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_save_as_patch_and_update_patch_keep_inside_the_narrowest_pane",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (removed by the corpus cut); nothing to keep"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_analyzers_scene_combo_keeps_its_room_and_nothing_collides",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "widget non-overlap and SCENE_COMBO_MIN pixel tuning; spills covered by the focused test"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_analyzers_title_stays_clear_of_its_chips_at_every_width",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pixel clearance of a title; same footprint as the hint test"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_meter_tags_do_not_touch_at_the_narrowest_pane",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "six bands at the narrowest width is the first half of the six-bands test",
+   "covered_by": "tests/test_ui_pane.py::test_every_tag_shows_at_six_bands_and_none_touch_at_the_most"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_size_of_a_tag_and_the_hint_a_plot_shows",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins tag size constants and hint thresholds"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_every_tag_shows_at_six_bands_and_none_touch_at_the_most",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "six tags all read at the narrowest and at 16 bands none touch and the selected stays"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_tags_shown_keeps_the_first_and_never_a_touching_pair",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "tags_shown keeps the first and never returns a touching pair"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_spectrogram_says_the_hint_that_fits_at_each_width",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which hint wording draws at a width"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_short_hints_tooltip_only_over_a_plot_nothing_covers",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tooltip timing wording under mouse moves"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_chips_hold_still_whatever_they_say",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "chip rect stability to the pixel"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_each_chip_is_as_wide_as_its_name",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "chip pixel widths"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_what_a_chip_would_say_live_is_its_tooltip",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tooltip wording of a chip"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_grip_section_open_whole_stays_inside_the_pane",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "the hands grip section with every control showing passes no pane edge at three layouts"
+  },
+  {
+   "id": "tests/test_ui_pane.py::test_the_fractal_section_draws_its_controls_inside_the_pane",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "the fractal section draws its controls in the pane on a fractal and none on another shape"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_faces_page_is_in_pages_and_draws_this_module",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts hotreload MODULES order and a monkeypatched page call"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_every_mode_has_a_chip_and_its_line",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a tooltip string per mode"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_chip_click_shows_that_mode_and_its_about",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "clicking a mode chip sets view.pattern base and draws its about line"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_prev_and_next_step_round_the_modes",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "prev and next wrap around the modes by writing the param base"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_eight_rows_are_named_and_say_what_each_does_in_this_mode",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.23"
+   ],
+   "why": "for each mode the eight rows draw slider and neutral ids and their effect text"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_flat_says_it_reads_no_input",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts a wording constant"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_rows_slider_hover_says_what_the_input_means",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tooltip wording"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_routed_input_shows_its_source_and_a_click_opens_routing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.41"
+   ],
+   "why": "a routed input shows its driver chip and a click goes to ROUTING with that param found"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_driver_line_names_the_macro_desk_and_base_subscribers",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins driver line wording such as \"pushes +0.5 \u00d7 wash\""
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_meta_control_on_an_input_is_named_and_nothing_is_offered",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.41"
+   ],
+   "rewrite": "assert a global-layer row on the input shows a driver chip and offers no + source route, without the endswith(\"sets it\") wording",
+   "why": "the no-offer rule is behaviour but the driver line wording is pinned"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_an_undriven_input_offers_the_conventions_source_and_stays_here",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.41"
+   ],
+   "why": "+ source adds a push through the table to the convention source and the page stays"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_neutral_puts_one_input_back_and_all_neutral_every_one",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "neutral resets one input and all neutral resets every one as a single undo step"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_driven_input_reads_base_against_effective",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a modulated input draws as a ghost over the base"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_faces_off_says_so_and_mends",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "with faces off the page says so and the chip sets view.faces back on"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_glsl_error_line_is_kept",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a stand-in renderer and a wording line"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_the_page_asks_the_renderer_for_swatches_and_draws_them",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts calls on a mocked renderer"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_swatches_draw_only_while_the_page_asks_and_leave_the_frame_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "real GL: swatches only while asked and the output frame is pixel-identical"
+  },
+  {
+   "id": "tests/test_ui_patterns.py::test_a_broken_save_keeps_the_last_good_swatches_and_is_compiled_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins private compile counts of the renderer; belongs to the renderer part"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "Swatch drawing for the FACES page runs only while the page asks and never alters the output frame",
+   "severity": 2,
+   "why": "the projector output must not change when a panel page opens; the real-GL test proves it"
+  }
+ ]
+}

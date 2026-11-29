@@ -1,0 +1,371 @@
+{
+ "unit": "devices-9",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_poi.py::test_off_by_default_and_never_saved",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_still_pad_hangs_the_shape_under_the_handle_and_it_does_not_creep",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_longer_string_hangs_lower_a_softer_or_heavier_one_stretches_further",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_circling_the_wrist_swings_the_weight_round_and_the_string_holds_it",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_hands_push_moves_the_handle_and_none_with_the_hand_at_zero",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_hand_carried_a_metre_stays_there_and_a_resets_it_home",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_still_pad_with_a_leaking_tilt_does_not_drift_away",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_hand_and_the_weight_are_held_on_the_screen",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_home_off_centre_is_held_to_the_same_screen",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_box_is_what_the_eye_sees_and_the_default_is_a_16_by_9_output",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_string_swings_on_past_the_edge_at_ordinary_dials",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_pad_resting_off_1_g_settles_on_what_it_reads_and_a_second_does_too",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; clumsy parts are a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_poi.py::test_waiting_for_gravity_writes_the_shape_on_the_screen",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_hands_depth_wall_is_even_toward_and_away_from_the_eye",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_sensor_samples_with_no_gravity_in_them_push_nothing_and_settle_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_stalled_pad_pushes_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_poi_and_the_totem_each_get_every_degree",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_stiffest_string_on_the_lightest_weight_stays_finite_under_a_violent_pad",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_swing_does_not_depend_on_the_frame_rate",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_home_is_kept_anyone_elses_write_is_the_new_home_and_off_puts_it_back",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_depth_toward_the_eye_grows_the_shape_and_the_switch_turns_it_off",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_resets_the_weight_to_hang_still_and_the_wrist_home",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_pad_device_steps_it_only_while_on_and_holds_its_reset_off_the_rows",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_while_the_poi_swings_the_totems_tilt_pan_steps_aside_and_its_turn_still_turns",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_reset_that_fires_both_leaves_the_pan_at_the_poi_hanging_from_zero",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_real_bytes_a_still_joycon_hangs_the_shape_still",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_learn_ignores_the_reset_while_the_poi_will_take_the_pad",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi.py::test_fast_swings_with_no_travel_leave_the_hand_where_it_was",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_nothing_shows_with_the_poi_off_the_guide_off_or_no_home_yet",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_weight_sits_on_the_shape_and_the_string_runs_tip_to_weight",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_handle_follows_the_pan_home_and_the_marker_grows_with_the_depth_zoom",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_string_is_bright_taut_and_dim_slack",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_renderer_lays_the_guide_over_the_output_where_the_weight_and_tip_are",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_an_outputs_hands_switch_mutes_the_guide",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_renderer_tells_the_poi_what_the_frame_shows_whether_or_not_the_guide_draws",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_real_pickup_and_a_real_hold_keep_the_shape_and_the_hand_on_the_screen",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_with_the_output_a_small_square_the_tape_stays_on_that_screen",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_pad_going_still_stops_the_hand_within_a_second",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_sinks.py::test_rows_deleted_on_routing_never_come_back_the_translation_is_marked",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_param_routed_to_the_bridge_sends_its_effective_value_after_apply",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_bridge_publishes_its_ext_labels_and_rests",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; clumsy parts are a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_midi_out_sink_sends_its_rows_and_carries_nothing_it_was_not_given",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_midi_out_entry_with_no_port_is_an_error_line",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_hands_daw_sink_on_the_registry_sends_what_handsio_sent",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_tables_agree_with_the_app",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_three_planes_out_of_six_one_per_axis_whatever_the_latches",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_off_by_default_and_never_saved",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_buttons_latch_on_the_press",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_constant_turn_integrates_and_a_flip_carries_on_in_w",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_still_pad_does_not_drift_and_the_totem_holds_the_spin",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_taking_over_adopts_the_phases_so_nothing_jumps",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_tilt_pans_and_levelling_brings_it_back",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_reset_zeroes_the_pose_and_re_references_where_the_pad_is",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_pad_device_steps_it_only_while_on_and_holds_its_buttons_off_the_rows",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_router_skips_the_rows_it_is_told_to",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_real_bytes_a_still_joycon_holds_and_a_turn_right_turns_the_shape_right",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_stalled_report_adds_no_turn_and_two_reports_in_a_frame_both_count",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_joycon_whose_reports_stall_holds_its_motion_where_it_was",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_pad_gone_quiet_lets_the_totem_go_and_the_header_says_no_pad",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_on_off_on_while_tilted_leaves_the_pan_at_zero",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_totem_reset_is_the_camera_reset_and_a_re_reference",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_learn_ignores_the_totems_buttons_while_it_reads_that_pad",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_hold_begun_before_the_skip_does_not_fire_when_the_skip_ends",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_tape_takes_its_turn_across_the_loops_seam",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_1000_hz_burst_through_a_slow_frame_loses_no_turn_and_decodes_once",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_reply_as_the_newest_report_adds_no_second_turn",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_stall_lets_the_energy_and_yaw_ease_home",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_pad_gone_quiet_gives_the_pan_back_with_no_pad_taking_over",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_learn_on_the_frame_the_totem_takes_the_pad_lands_none_of_its_buttons",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; clumsy parts are a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_same_pad_back_after_lost_s_takes_over_afresh",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_pan_given_back_is_what_was_applied_at_the_ranges_edge",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_joycon_burst_after_a_pause_integrates_the_whole_turn",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_reset_zeroes_a_modulated_phases_base",
+   "overturn": false,
+   "why": "body protects the named outcome through app-visible behaviour; not a duplicate of a sibling"
+  }
+ ]
+}

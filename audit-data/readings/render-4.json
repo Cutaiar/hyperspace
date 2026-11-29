@@ -1,0 +1,778 @@
+{
+ "unit": "render-4",
+ "area": "render",
+ "tests": [
+  {
+   "id": "tests/test_fx.py::test_parse_reads_the_header_and_params",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "parses label, blend, speed, tips and every @param flag (log, wrap, integer, clamped default) from an effect file"
+  },
+  {
+   "id": "tests/test_fx.py::test_parse_rejects_a_bad_header",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "each malformed header line raises SpecError naming the fault, which is what lets a bad edit keep the last good spec"
+  },
+  {
+   "id": "tests/test_fx.py::test_parse_wants_snake_case_names",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "a non snake-case effect name is refused by parse"
+  },
+  {
+   "id": "tests/test_fx.py::test_every_factory_effect_parses",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "every shipped effect file parses with no error and declares params with tips"
+  },
+  {
+   "id": "tests/test_fx.py::test_declare_makes_ordinary_params",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22",
+    "render.25"
+   ],
+   "why": "declare puts fx.<file>.<key> params in the registry and a fader write reaches the state on the amount taper"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_lane_rides_an_effect_param",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22",
+    "render.25"
+   ],
+   "why": "a modulate on fx.warp.amount moves the state value by octaves and the base returns next frame"
+  },
+  {
+   "id": "tests/test_fx.py::test_build_registry_declares_the_group",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "build_registry given an FxState declares the effect params and hooks on_specs for live files"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_new_uniform_shows_up_and_values_survive",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "an edited file re-declares its params on poll, keeps set values, drops removed ids and keeps new source on a body-only edit"
+  },
+  {
+   "id": "tests/test_fx.py::test_new_and_deleted_files",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "a file added while running is declared on poll and one deleted drops its params and values"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_broken_edit_keeps_the_last_good_spec",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22",
+    "render.4"
+   ],
+   "why": "a header-breaking edit leaves the last good spec in place with the error text kept"
+  },
+  {
+   "id": "tests/test_fx.py::test_live_follows_the_bypass_and_the_mixes",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "FxState.live is true only when the effect is on above mix 0 and the stack is on above FX mix 0"
+  },
+  {
+   "id": "tests/test_fx.py::test_clocks_integrate_the_speed",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "phase integrates speed over dt, a frozen speed holds the phase and a negative speed runs back"
+  },
+  {
+   "id": "tests/test_fx.py::test_every_factory_effect_compiles",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4",
+    "render.22"
+   ],
+   "why": "every shipped effect file compiles on a real context with no error"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_shared_helpers_are_written_once",
+   "verdict": "keep",
+   "outcomes": [
+    "render.44",
+    "render.4"
+   ],
+   "why": "TAU, hsv, pal and hue rotation are defined only in _common.glsl, it compiles alone, and glsl.FALLBACK equals the shipped file"
+  },
+  {
+   "id": "tests/test_fx.py::test_off_is_the_old_frame_exactly",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "a frame with an effect on but the stack bypassed or FX mix 0 equals the frame with no effect, byte for byte"
+  },
+  {
+   "id": "tests/test_fx.py::test_each_effect_changes_the_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "each shipped effect switched on visibly changes the drawn frame with no GL error"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_compile_error_names_its_file_and_line_on_either_compiler",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4"
+   ],
+   "why": "gl_error words an Apple or Mesa compile error as the file's own line, which is how the failure is said"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_compile_error_is_reported_and_skipped",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4",
+    "render.23"
+   ],
+   "why": "a file that fails to compile reports its line, the good one stays ready, and the bad node copies its input through"
+  },
+  {
+   "id": "tests/test_fx.py::test_blend_and_mix_match_numpy",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "each blend (mix, add, screen, multiply) at mix 1 and 0.5 equals a numpy computation on a premultiplied pixel"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_pass_reads_its_own_pixel_byte_for_byte",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "a mix-0 pass and the program-less copy return the half-float source exactly into an offset rect"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_generator_lights_a_transparent_ground",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "a generator on a zero ground draws premultiplied colour with alpha covering it"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_browser_draws_every_strip",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "body only loops frames of the FX page asserting nothing but that listed is non-empty; it fails only on an exception (and it is already deleted from test_fx.py)"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_page_has_no_conflicting_ids",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a panel imgui-id check of the FX page, owned by the panel part and no render outcome"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_selection_is_a_name_a_load_keeps",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the FX panel's selection handling and its no such effect wording (and it is already deleted from test_fx.py)"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_rows_on_toggles_and_never_selects",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "FX page click-target chrome: which of a row's two chips toggles or selects"
+  },
+  {
+   "id": "tests/test_fx.py::test_why_idle_names_the_first_reason",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "the wording and order of the strip's idle reasons, a panel presentation"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_off_effects_strip_says_so_and_turn_on_switches_it_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "the strip's idle line, veil and mend chip are panel presentation no spec outcome names"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_bypassed_stack_says_so_on_the_strip",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "idle line and chip wording on the FX strip, panel presentation"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_idle_strips_controls_stay_live",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins veil rects and disabled depth of the idle strip, layout detail"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_armed_rows_learn_frame_is_drawn_over_the_veil",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a private _relearn_frame call order over a veil, drawing detail"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_page_fits_with_the_tightest_strip_idle",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts only that frames draw and an idle line shows; the no-scroll fit it names is not checked"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_palette_strip_shows_the_open_modes_rows",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "spies on private Panel._slider/_combo to pin which rows the palette strip draws"
+  },
+  {
+   "id": "tests/test_fx.py::test_turn_on_is_one_undo_step",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "the generic write-a-base-is-one-undo-step rule through an FX chip; undo owns it"
+  },
+  {
+   "id": "tests/test_fx.py::test_face_map_is_one_switch_for_every_effect",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "fx.face_map is one persisted modulatable enum that sets state.face_map, with no per-effect target param"
+  },
+  {
+   "id": "tests/test_fx.py::test_advance_to_moves_the_clocks_once_per_frame_time",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "advance_to moves clocks once per frame time, clamps dt to 0.25 and never runs back"
+  },
+  {
+   "id": "tests/test_fx.py::test_u_target_is_a_reserved_uniform_name",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the retired target name is reserved and absent from files, a plan 33 leftover"
+  },
+  {
+   "id": "tests/test_fx.py::test_two_effect_nodes_advance_the_clocks_once",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "two effect nodes run in one frame time give the same phases as one, not double speed"
+  },
+  {
+   "id": "tests/test_fx.py::test_a_pass_on_a_see_through_ground_never_forces_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "an opaque-0 pass covers only its own colour while the default pass writes alpha 1"
+  },
+  {
+   "id": "tests/test_fx.py::test_every_effect_runs_on_the_face_target",
+   "verdict": "keep",
+   "outcomes": [
+    "render.18"
+   ],
+   "why": "each picture effect wired pattern to shape.faces draws with no error, changes the 1024 face picture from the seed and the frame"
+  },
+  {
+   "id": "tests/test_fx.py::test_every_field_maker_shows_on_the_faces",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "each field maker wired onto the faces compiles, draws as grey with no error and changes the frame"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_map_chips_set_fx_face_map",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives FX page chips, popups, lit state and tooltip text, panel presentation of one param"
+  },
+  {
+   "id": "tests/test_fx.py::test_faces_on_switches_the_faces_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "idle-line and mend-chip wording for faces off on the FX strip"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_map_is_one_undo_step",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "the generic scene-setter-is-one-undo-step rule via a chip; undo owns it"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_strip_says_where_its_effect_ends_wherever_it_is_drawn",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the strip's title note text spied on a private _strip_header"
+  },
+  {
+   "id": "tests/test_fx.py::test_groups_follow_the_wires",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "ui_fx.groups grouping and titles of the FX page list, presentation"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_fx_page_lists_the_graphs_effects",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "FX page rows, labels and rect layout over a loaded graph"
+  },
+  {
+   "id": "tests/test_fx.py::test_show_on_graph_selects_the_node",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "the FX strip chip selecting a node on GRAPH is panel navigation, owned by the panel part"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_empty_graph_says_where_to_add",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts one panel hint string for an empty graph"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_retired_ids_are_gone",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks retired ids (fx.order, fx.target, fx.select, view.media) are absent, a plan 33 step"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_effect_file_with_an_order_line_still_parses",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the @order line that only an old patch's absent order meant; parse already covers it in test_parse_reads_the_header_and_params"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_old_loadable_loads_its_retired_ids_without_a_note",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "a /4 file's retired order and target ids migrating to wires, a schema the library is far past (library owns the ladder)"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_channel_choices_are_read_off_the_wires",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "mixes graph.channel_into, learn cannot_show (covered in test_desk_coverage) and MEDIA page words"
+  },
+  {
+   "id": "tests/test_fx.py::test_the_media_page_reads_a_wired_frames_channels",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins MEDIA page feed_words wording for a wired frame"
+  },
+  {
+   "id": "tests/test_fx.py::test_an_old_loadable_saves_no_retired_id",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "drives a retired /4 file through load and save to check the library's newest-only save, which library tests own; its docstring still says /6"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_parse_reads_a_clock",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22",
+    "render.24"
+   ],
+   "why": "parses a @clock line into ClockSpec with its rate, period and no declared param"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_parse_refuses_a_bad_clock",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "twenty-two malformed @clock lines each raise SpecError with the named reason, the _check_clocks guard"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_product_may_be_written_with_spaces_round_its_star",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins whitespace grammar around the * of a product rate; the product itself is in test_a_rate_may_be_a_product_of_params"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_clocks_rate_is_read_as_the_app_reads_it",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "clock_rate of a product is what test_a_rate_may_be_a_product_of_params integrates through advance",
+   "covered_by": "tests/test_fx_clock.py::test_a_rate_may_be_a_product_of_params"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_rate_may_be_a_product_of_params",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "a product rate integrates speed x rate x gain in one clock and its spelling is canonical"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_file_may_not_declare_the_clocks_uniform",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "declaring the clock's uniform in a file is refused, while a comment mentioning it is fine"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_rate_written_as_a_key_wins_over_a_uniform_of_that_spelling",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "name-resolution edge case of u_-prefixed keys, an internal choice"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_clock_is_declared_in_the_head_and_changes_the_signature",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins fx.py's generated head text and uniform comment string"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_clock_integrates_speed_times_rate_and_wraps_to_its_period",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "a clock integrates speed x rate, a stilled rate holds it and it wraps to its period both ways"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_knob_step_changes_the_rate_and_never_the_phase",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "after a rate step the clock is its old phase plus new rate x dt, with no phase x delta-rate jump"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_an_edit_keeps_a_clock_it_keeps_and_forgets_one_it_drops",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22",
+    "render.24"
+   ],
+   "why": "an edit keeps a surviving clock's phase, resets a renamed one and a deleted file forgets it"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_an_instance_has_its_own_clock",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22",
+    "render.24"
+   ],
+   "why": "each effect instance integrates its own clock and removing instances drops it"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_clocks_survive_a_hot_reload_of_fx",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "getattr scaffolding for an FxState from before a hot reload, listed as not an outcome"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_clock_reaches_the_shader",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "the integrated clock is bound each pass and scrolls the source by the expected pixels with dt clamped"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_a_clocked_rate_step_is_continuous_and_the_twins_jumps",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the harness proof on a synthetic pair; the real shipped effects are held by the ported-rate tests",
+   "covered_by": "tests/test_fx_clock.py::test_the_ported_rate_params_step_continuously"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_warps_speed_step_is_continuous",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "stepping warp's speed an hour in moves the field no further than its drift"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_the_ported_rate_params_step_continuously",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "a small step of warp's drift or tripcolour's pulse moves the field no further than its drift"
+  },
+  {
+   "id": "tests/test_fx_clock.py::test_warps_scale_step_re_zooms_and_no_longer_jumps",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24"
+   ],
+   "why": "a scale step re-zooms within a bound and is the same at ten seconds as an hour in"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_it_is_a_generator_of_three_knobs_and_a_spin",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins colour.glsl's param list and label, plus graph.runs_unfed which graph tests hold"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_every_pixel_is_its_place_on_the_cylinder",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "colour fills one flat opaque pixel equal to colorsys hsv for six hue, saturation, value points"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_it_is_the_same_whatever_comes_in",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a generator ignoring its input is one design property of colour.glsl, not a spec outcome"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_hue_wraps_round_the_cylinder",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "hue 1.0 equals hue 0.0 for one effect; wrap is a param declaration detail"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_spin_turns_the_hue_by_its_clock_without_a_jump",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a clock integrates speed x rate with no jump on a rate step, held in test_a_knob_step_changes_the_rate_and_never_the_phase",
+   "covered_by": "tests/test_fx_clock.py::test_a_knob_step_changes_the_rate_and_never_the_phase"
+  },
+  {
+   "id": "tests/test_fx_colour.py::test_wired_straight_into_an_output_it_draws",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "colour wired to output 1 with nothing else is built and the output is its colour"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_each_declares_an_amount_and_integrates_its_rate",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins three shipped files' clock uniform names and a 4096 period"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_the_choices_are_the_ones_the_tips_name",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the choice words of three shipped effects, a tooltip and labelling detail"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_amount_zero_is_the_picture_in_every_mode",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "shake, wave and blocks at amount 0 return the speckle picture within 1 in every mode with split and smear"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_flat_frame_stays_flat",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_an_orbit_starts_a_throw_to_the_side",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_buzz_moves_along_its_angle_and_comes_back",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_split_fringes_a_shake_and_smear_spreads_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_slide_bends_a_line_and_a_squeeze_along_it_does_not",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_square_wave_has_two_levels_and_steps_flatten_a_sine",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_rings_squeeze_is_the_same_all_the_way_round",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_spokes_have_no_seam_where_the_angle_wraps",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_the_wave_drifts_and_split_follows_the_push",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_rows_shift_every_other_row_the_other_way",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_group_hands_one_number_to_a_block_of_cells",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_swap_shows_every_cell_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_square_wave_trades_and_trades_back",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_spread_zero_puts_every_block_in_step_random_included",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_a_bulge_is_a_circle_and_leaves_the_rest_of_the_cell_alone",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_distort.py::test_the_grid_moves_with_drift_and_holds_without",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one distortion shader's own design in pixels; what an effect looks like is judged by eye and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_the_file_declares_its_three_params",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins edges.glsl's param bounds, defaults and choice words"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_a_flat_picture_makes_black",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "one shader's design property (flat input gives black), looks are judged by eye"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_a_hard_vertical_edge_makes_a_bright_line_there_and_nothing_elsewhere",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "edges on a vertical step lights exactly the two columns at the step in white or source colour on a see-through ground"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_the_threshold_drops_a_weak_edge",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins edges' threshold semantics, one shader's design"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_the_glow_widens_the_line",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins edges' glow width of six columns, one shader's design"
+  },
+  {
+   "id": "tests/test_fx_edges.py::test_direction_colours_a_vertical_and_a_horizontal_edge_differently",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins edges' direction hues (red, chartreuse), one shader's design"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_the_file_declares_the_params_and_defaults_to_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins palette.glsl's param list, retired names absent and default numbers; the off-by-default outcome is held by the byte-identical test"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_the_defaults_leave_every_frame_byte_identical",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23",
+    "render.1"
+   ],
+   "why": "palette absent, off or on at default mix 0 gives the identical frame, also over another effect"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_a_turned_up_mix_changes_the_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "palette at mix 1 changes the frame and a one-hue range leaves every lit pixel at that hue"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_the_grey_ramp_is_a_greyscale_and_a_coloured_one_is_not",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "one palette mode's ramp semantics, shader design"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_the_file_hot_reloads",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22",
+    "render.4"
+   ],
+   "why": "an edited palette default is picked up on poll and the file still compiles"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_every_palette_param_takes_a_route",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "every fx.palette param is modulatable and a route moves the state without touching the base"
+  },
+  {
+   "id": "tests/test_fx_palette.py::test_a_raised_floor_does_not_light_a_see_through_ground",
+   "verdict": "keep",
+   "outcomes": [
+    "render.15",
+    "render.23"
+   ],
+   "why": "with a raised val_from a see-through ground keeps alpha 0 while an opaque one reads 255"
+  }
+ ],
+ "spec_missing": []
+}

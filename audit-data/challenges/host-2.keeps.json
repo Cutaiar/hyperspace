@@ -1,0 +1,156 @@
+{
+ "unit": "host-2",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_beside_shares_the_meta_and_holds_its_own_look",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_nothing_of_a_deck_beside_writes_a_file",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_mix_controls_are_meta_controls_that_nothing_saves",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_each_deck_has_its_own_lanes_and_the_sources_hold_none_of_them",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_row_reads_its_own_decks_lfo_not_the_other_decks",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_leads_offset_lands_in_the_frame_of_its_pass",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_no_deck_takes_a_row_on_a_meta_param_and_one_left_standing_is_dormant",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_off_air_reads_this_frames_meta_values",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_macro_on_a_deck_off_air_never_writes_a_meta_base",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_each_channel_is_read_once_a_frame_and_both_decks_get_the_same_frame",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_off_air_leaves_the_mixer_alone",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_off_air_size_is_the_preview_and_the_fade_the_output",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_both_renderers_are_under_the_render_cap_and_deck_2_keeps_full_dim",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_at_xfade_0_deck_2_draws_nothing",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_above_0_deck_2_draws_first_and_each_view_carries_its_picture",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_raise_in_deck_2s_draw_costs_the_on_air_deck_nothing",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_fader_at_the_bottom_of_its_throw_leaves_the_dream_alone",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_with_no_dream_on_never_takes_the_worker",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_back_at_0_the_system_page_forgets_the_fade_and_its_targets_go",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_worker_lent_dreams_from_a_clean_buffer",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_mix_is_linear_and_ends_on_the_other_decks_bytes",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_transparent_part_of_the_other_deck_shows_nothing_of_the_leaving_one_at_1",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_mix_that_cannot_run_leaves_the_picture_and_says_so",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_mix_comes_before_the_dim",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_presenter_mixes_as_the_pass_does",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_frame_runs_the_off_air_deck_after_the_lead_and_its_raises_cost_nothing",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_raise_in_one_close_leaves_the_others_to_close",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_dial.py::test_config_picks_the_launch_readings",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_disabled_entry_is_not_read_and_a_later_pads_keys_are_said",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_dial.py::test_copy_on_air_to_off_air_brings_the_readings",
+   "overturn": false,
+   "why": "body asserts the named outcome's behaviour; not duplicated by a sibling"
+  }
+ ]
+}

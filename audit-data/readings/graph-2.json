@@ -1,0 +1,1046 @@
+{
+ "unit": "graph-2",
+ "area": "graph",
+ "tests": [
+  {
+   "id": "tests/test_graph_delay.py::test_own_fit_is_cover",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "asserts graph.OWN_FIT equals media_tex.COVER, the cover fit the delay's consumer relies on"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_the_delay_write_runs_after_its_readers",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17",
+    "graph.6"
+   ],
+   "why": "builds the loop graph and asserts delay(write) is ordered after the delay, shape and scene it follows"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_the_delay_nodes_say_what_they_are",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts class attributes (KIND, INPUTS, OUTPUT, TIMED, SIZED) of Delay and DelayWrite, a pin of how the nodes are declared"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_shows_last_frames_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "draws red, blue, green stills through a delay and checks output 2 shows ground, red, blue: one frame late"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_the_first_frame_reads_nothing_and_the_faces_show_the_pattern",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17",
+    "graph.6"
+   ],
+   "why": "frame 1 of scene to delay to faces equals the plain pattern frame pixel for pixel, frame 2 differs"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_ping_pongs_half_float",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares GL object ids and the f2 dtype of the pair's two sides, an internal storage choice; the one-frame lag is proved by test_a_delay_shows_last_frames_picture",
+   "covered_by": "tests/test_graph_delay.py::test_a_delay_shows_last_frames_picture"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_loop_of_effects_never_reads_what_it_writes",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.6",
+    "graph.17"
+   ],
+   "rewrite": "build the zoomblur/palette/composite feedback loop inline (the delay-trails corpus fixture is gone), run 8 frames and assert no pass samples its own target or the delay's write side",
+   "why": "spies on every effect pass of a feedback loop for src != dst, but built the loop from the deleted delay-trails fixture"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_the_trails_show_and_fade",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.17"
+   ],
+   "rewrite": "drop the corpus half (delay-trails vs party-faces); keep the inline loop and assert each frame after the shape leaves is strictly darker and ends near black",
+   "why": "the inline half proves feedback decays, but the first half needs deleted corpus fixtures"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_whose_input_read_nothing_reads_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "after the feed is lost the faces fall back to the pattern pixel for pixel, never black, and an empty channel reads nothing from frame 1"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_size_change_loses_no_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "changes the output size mid-run and asserts the delay still shows the previous frame's picture fitted, then the new one"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_graph_rebuild_keeps_the_delay",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "rewires an unrelated output, rebuilds the graph, and asserts the delay still holds red at frame 3"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_load_resets_the_delays_and_a_rebuild_keeps_them",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "reset_delays makes the next frame read ground then red again, while a plain rebuild keeps red"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_loadable_load_asks_for_the_reset_and_a_graph_edit_does_not",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.17"
+   ],
+   "rewrite": "load a patch built in the test (not corpus delay-trails) and assert load_doc calls reset_delays while an Edit landing does not",
+   "why": "checks the load asks for the reset and an edit does not, but loads the deleted delay-trails fixture through wired_rig"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_leaving_the_graph_is_released",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the renderer's _delays and _frames dicts drop after SIZED_KEEP_FRAMES, texture bookkeeping no spec outcome names"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_refit_cover_and_contain",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "fits a half-red half-blue 200x100 texture into 64x64 and asserts the cover crop, contain letterbox and stretch pixels"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_nothing_of_plan_33_has_an_own_size",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "walks every corpus fixture loadable (deleted) asserting no node has an own size, a plan-33 golden guard"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_query_inside_another_is_a_no_op",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts PassTimer's nested time queries are skipped, timer internals the render part owns; skips without timer queries"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_delay_params_come_and_go_and_write_the_state",
+   "verdict": "keep",
+   "outcomes": [
+    "new.10",
+    "graph.17"
+   ],
+   "why": "declare_delays adds delay.every/frames/hz params, keeps the state while the name stays, and removes them with the delay"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_every_frame_is_the_default_and_every_nth_takes_each_nth",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "asserts the frames a delay takes a picture on for every frame, every 3rd and every 5th"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_hz_takes_that_many_a_second_whatever_the_frame_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "counts pictures taken at 10 Hz over 2 s at 60 and 30 fps and caps above the frame rate"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_tempo_units_take_one_a_cell_of_the_beat",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "asserts a quarter takes every 30 frames and a bar 2 or 3 in 4 s at 120 bpm, more at 240 bpm"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_that_read_nothing_takes_again_at_once",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "after a frame that wrote nothing delay_due is true again whatever the rate"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_kept_pair_holds_its_picture_between_two",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives DelayPair.turn with fake tuples for the swap bookkeeping; test_every_third_frame_holds_the_picture_between shows the held picture on screen",
+   "covered_by": "tests/test_graph_delay.py::test_every_third_frame_holds_the_picture_between"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_every_third_frame_holds_the_picture_between",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "changes a still every frame through a every-3rd delay and asserts output 2 holds each taken picture for three frames"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_downbeat_placed_in_the_first_cell_takes_a_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "asserts a new beat epoch makes cell 0 due again so a tempo change never stalls the delay"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_modulated_hz_runs_faster_and_slower_not_jumps",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "swings Hz between 1 and 3 and asserts 3 to 6 pictures in 2 s at uptime 0 and 60"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_pair_from_before_the_rate_is_made_whole",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "upgrades a SimpleNamespace pair left by a hot reload from before the rate fields existed, a development-time migration"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_default_graph_holds_one_effect_node_per_instance_in_wire_order",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.13",
+    "graph.15",
+    "graph.11"
+   ],
+   "rewrite": "assert effect nodes in wire order, one slot per effect on each hands-through output, and order before the end; drop the pool == 2 and timed assertions and the 'default graph' wording",
+   "why": "checks nodes, slots and order from the wires, but also pins pool size and g.timed (not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_an_effect_named_like_another_node_is_kept_apart",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the internal node names scene(cover) and delay(write) and that COVER equals them; a rename keeps every outcome"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_an_effect_node_takes_an_image_and_makes_one",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts Effect's INPUTS, OUTPUT and default inputs dict, and that a geometry is refused as image: class attributes"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_renderer_builds_the_run_from_the_wires_and_a_toggle_does_not_rebuild",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.13",
+    "graph.7"
+   ],
+   "why": "asserts the run built from wires, a toggle keeps the same graph object, a rewire builds another, and an unwired frame has no run"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_an_off_effect_is_read_through_and_runs_no_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.13"
+   ],
+   "why": "with every effect off asserts no passes, no pool texture and pixels equal to the bare graph, and one on gives one pass a frame"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_two_instances_of_one_effect_are_two_nodes_on_one_program",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.13"
+   ],
+   "rewrite": "assert two instances each run their own pass with their own values every frame; drop the r.fx._progs program-cache check",
+   "why": "pass order and node identity are outcomes, the _progs cache membership is internal"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_an_effect_read_by_two_runs_once_into_a_held_texture",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.13"
+   ],
+   "why": "two Shown ends of one effect call run_one once and both read an identical non-empty picture from a held texture"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_a_held_effect_read_through_the_pool_is_never_its_consumers_target",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.13"
+   ],
+   "why": "asserts no pass reads what it writes, the held texture is not kaleido's source, and the picture equals the unshared run byte for byte"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_system_page_times_each_effect_that_ran",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the SYSTEM page's gpu_ms line order and labels, which the spec lists as not an outcome (Graph.timed names)"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_pipeline_end_still_paints_straight_into_a_frame_sized_output",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.25"
+   ],
+   "why": "unflipped one-output case writes the last pass into the window's target with no frame texture, a flipped one uses its frame texture"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_run_draws_what_the_one_block_chain_drew",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "compares the node run to the pre-D0 block chain reimplemented in the test (_block_paint), a plan's intermediate step; goldens hold the pixels"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_value_port_type_exists_and_no_node_uses_it",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "pins the unused VALUE port type, its docstring words and modgraph's imports; the spec lists VALUE as not an outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_route_from_the_canvas_is_a_performer_row_in_the_loadable",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1"
+   ],
+   "rewrite": "load a patch built in the test (party-trip is gone), connect from the canvas and assert the row is a non-meta performer row, the patch is dirty and bindings.json is not rewritten",
+   "why": "a canvas route lands in the loaded patch and not in bindings.json, but loads the deleted party-trip preset"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_connecting_a_source_to_a_mod_port_adds_the_route_learn_would",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "new.2"
+   ],
+   "why": "connects hand and lane pins to mod stubs and compares the rows with Learn's, then asserts refusals leave the table untouched"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_taken_param_asks_and_replace_owner_lands_the_cable",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2",
+    "new.1"
+   ],
+   "why": "a cable onto a held param asks, Keep leaves it, Replace makes the new row the owner and the canvas draws it"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_moving_a_cables_end_moves_the_route_and_its_depth_subs_follow",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1",
+    "new.2"
+   ],
+   "rewrite": "build a macro depth-subscriber route in the test instead of loading the deleted lfo-breathe preset, then assert the retarget, the following sub and the Replace prompt",
+   "why": "moves a cable's end and checks the row and macro depth sub follow, but loads the deleted lfo-breathe corpus preset"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_hand_into_a_base_port_is_refused_in_words_and_a_pad_is_a_setter_row",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "new.2"
+   ],
+   "why": "hand into base is refused in words, a desk knob and a pad become setter rows, a macro becomes a base or depth subscriber"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_dropping_a_modifier_on_a_cable_inserts_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6",
+    "new.1"
+   ],
+   "why": "insert_modifier keeps the route's op and depth, and a free modifier let go on the drawn curve goes in, one with cables does not"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_a_cable_removes_the_route_and_undo_puts_it_back",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1",
+    "new.2"
+   ],
+   "rewrite": "use a route with a macro depth sub made in the test (lfo-breathe is gone); assert delete removes both, one undo restores them, and a meta row is refused in words",
+   "why": "covers delete with its depth sub, undo and the meta-row refusal, but loads the deleted lfo-breathe preset"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_learn_from_a_port_lands_as_a_cable",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "picking Learn hand from a mod pin's menu arms the learn, the hand completes it, and the row is a cable next frame"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_routing_page_and_the_graph_page_show_one_table",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a cable made on GRAPH is a row of the table, drawn in the side pane, and removing it through the table removes the cable"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_render_pins_reach_n4s_methods_and_refuse_as_a_refusal",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins that requests dispatch to Edit methods by name, a subclass hook and identity of the CREATE/DELETE tables, and loads the deleted party-wake preset"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_nodes_the_picker_adds_and_delete_removes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.7",
+    "new.2",
+    "new.1"
+   ],
+   "why": "picker modifier and macro land, a modifier delete bridges its chain, meta nodes and LFOs without a bank are refused in words"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_page_draws_with_its_editing_menus",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "draws menus on a deleted preset and asserts only that the binding count is unchanged and pin_xy is non-empty; a drawing smoke check"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_cable_near_follows_the_widgets_curve",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a point on the drawn bezier is near, one on the chord is not, and the dropped node's own cable is skipped"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_cables_near_lists_the_cables_under_a_node_nearest_first",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "cables within reach of a dragged node come nearest first and one outside its box is not listed"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_onto_words_names_a_cable_whose_port_is_gone",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "one assertion on the words for a cable whose port its node dropped, an edge of status text"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_node_dropped_on_two_cables_as_near_asks_which",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a tie between two cables opens a chooser naming both and wires nothing until one is picked"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_drag_plan_lights_what_the_drop_will_do",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "onto_plan lights the cable a drop will land on, teaches the lift key for a wired node and refuses a geometry cable in words"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_lifted_drag_draws_its_lit_cable_border_and_join",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "monkeypatches onto_plan and asserts st['onto_lit'] is the plan the mock returned, so the lit-cable claim is the mock's own return"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_create_and_delete_open_only_in_the_typed_dispatch",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "ast-scans ui_graph.py for which functions call the node editor's create and delete queries and compares dispatch tables, an internal layout"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_undoing_an_insert_is_one_step_the_modifier_gone_the_route_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "new.6"
+   ],
+   "why": "inserting a modifier into a push route is one undo step that restores the route's source, op, value and rest"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_move_picks_up_the_performer_not_a_sleeping_route",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "moving a cable from a param with a sleeping route and a performer re-points the performer's row only"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_a_node_dispatches_by_kind",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.4",
+    "new.2"
+   ],
+   "rewrite": "assert the camera, group and lane-envelope refusals' words and the macro delete through set_macros; drop the DELETE_NODE identity assertions",
+   "why": "the refusal words and macro delete are outcomes, the dispatch-table identity checks are internal"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_render_edit_s_line_goes_at_the_next_edit_or_refusal",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins when st['said'] and st['note'] are cleared and set, the head's status-line bookkeeping"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_selection_delete_keeps_its_first_refusal_s_words",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives _delete with a monkeypatched node editor (begin_delete, query_deleted_node, NodeId) to check which note survives, mostly the mocks' plumbing"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_picker_adds_an_effect_unwired",
+   "verdict": "keep",
+   "outcomes": [
+    "new.7",
+    "new.5"
+   ],
+   "why": "the picker adds acid.2 and a switch on no wire, reached by nothing, drawn faint with 'reaches nothing'"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_insert_effect_on_a_render_cable",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6",
+    "new.3"
+   ],
+   "why": "inserting kaleido on a cable rewires it in one step, one undo restores the wire, an unknown effect is refused"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_generator_on_a_cable_takes_it_over",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a generator inserted on a cable feeds the port instead of its source, said so, and the scene stays unwired"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_inserting_an_effect_no_one_holds_uses_instance_one_and_switches_it_on",
+   "verdict": "keep",
+   "outcomes": [
+    "new.7"
+   ],
+   "why": "a first insert or pick of an effect is instance 1 and switches fx.<name>.on in the same landing"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_second_insert_of_the_same_file_takes_instance_two",
+   "verdict": "keep",
+   "outcomes": [
+    "new.7"
+   ],
+   "why": "inserting kaleido a second time makes kaleido.2 and switches it on"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_undo_of_an_insert_restores_the_on_value_too",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "one undo removes the inserted effect and its on param"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_switch_over_the_channels_wires_all_eight_and_keeps_the_channel",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3",
+    "new.7"
+   ],
+   "why": "the switch pick wires channels a to h, keeps the channel that fed the port as select, and refuses other ports"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_undo_of_switch_over_the_channels_puts_the_channel_back",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "one undo removes the switch, its nine wires and its select"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_runs_cables_are_ordinary_wires",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "unwiring a run cable keeps the effect faint by its entry, deleting an effect closes the chain, a missing wire is refused"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_reordering_the_run_is_rewiring",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "place_effect moves acid after wobble in one undo step and refuses a cable it is on already"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_dropping_a_free_effect_on_the_run_inserts_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a free effect let go on the scene to output cable's curve is inserted, one let go elsewhere is not"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_instance_one_effect_taken_out_of_the_run_stays_faint",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4",
+    "new.5"
+   ],
+   "why": "an effect unwired both sides is kept by its entry, faint, saved, and one undo puts its wires back"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_unwired_instance_one_saves_with_its_entry_on_or_off",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "loads the deleted party-trip preset to check an unwired effect keeps its entry across save, which the faint test proves with an inline section",
+   "covered_by": "tests/test_graph_edit.py::test_an_instance_one_effect_taken_out_of_the_run_stays_faint"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_unwired_instance_one_round_trips",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1"
+   ],
+   "why": "an unplaced effect entry reads, writes back as {kind, file} and reads equal"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_sink_loop_drag_is_refused_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.6",
+    "new.3"
+   ],
+   "why": "a wire closing a loop through the faces is refused pointing at a delay, changes nothing, and delay to faces lands"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_plain_loop_drag_points_at_a_delay",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.6",
+    "new.3"
+   ],
+   "why": "a plain loop is refused with words pointing at a delay, and wired through one it lands with no notes"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_dragging_a_run_member_onto_another_cable_moves_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a wired effect moves to another cable only with the lift key, in one undo step, and stays on its own cables or off any cable"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_strip_has_no_order_or_onto",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks retired controls are absent (order slider, ONTO chips, FAINT_FACES) on the FX strip"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_lists_the_lfos_and_envelopes_on_a_modulatable_param",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "Route from lists each LFO and envelope plus new items on a modulatable param and nothing on a trigger or fixed param"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_lists_the_macros_on_a_param_a_base_subscriber_may_name",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "the macro submenu lists the eight macros, checks the one already setting the param, and is absent on a macro or the BPM"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_a_macro_makes_the_base_subscriber_a_graph_cable_makes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "picking a macro makes a base subscriber, the knob then moves the param over its throw, and one undo takes it back"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_an_lfo_makes_the_route_a_graph_cable_makes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "Route from LFO 1 makes the same row as the GRAPH connect and is one undo step"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_on_a_taken_param_asks_replace_or_keep",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "Route from on a taken param asks and Replace swaps the owner, the prompt path test_a_taken_param_asks_and_replace_owner_lands_the_cable already proves",
+   "covered_by": "tests/test_graph_edit.py::test_a_taken_param_asks_and_replace_owner_lands_the_cable"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_new_lfo_adds_one_and_routes_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "new.7"
+   ],
+   "why": "new LFO adds a bank member and routes it in one undo step, and a full bank greys the item"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_lfo_already_driving_is_checked",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "the LFO driving the param is checked and clicking it adds no row and no prompt"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_envelope_route_is_a_push_about_the_base",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an envelope route is a push resting at the base, reaching the top at the peak and returning to the base"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_envelope_on_a_toggle_stays_position",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an envelope onto a toggle or integer param stays the position row"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_lfo_route_is_unchanged",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an LFO route is a push at PUSH_DEPTH with the smooth spring, also on a centred pin"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_an_envelope_keeps_auto_feel",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an envelope route has motion None and writes no motion key, an LFO route the default spring"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_graph_cable_into_a_mod_pin_lands_the_smooth_spring",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "cables of every row kind land with DEFAULT_ROUTE_FEEL and write the spring json"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_every_frame_node_and_wire_deletes",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.4"
+   ],
+   "rewrite": "build the wired sections inline (party-wake, through-one-output and branch-two-sizes presets are gone), unwire each wire and drop each node with words said, and assert only the hands marker is left",
+   "why": "deletes every wire and node of a frame with words said, but its three cases load deleted corpus presets"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_an_effect_takes_its_slots",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.4",
+    "graph.15"
+   ],
+   "rewrite": "build an inline section with acid slot 2 instead of the deleted through-one-output preset and assert the delete takes the slot and its wires and says so",
+   "why": "deleting an effect takes its slots in one landing, but loads a deleted preset"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_slot_comes_off_and_the_later_ones_close_up",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4",
+    "graph.15"
+   ],
+   "why": "removing slot 2 closes the chain over it, renumbers slot 3, and a missing slot is refused"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_keyed_later_slot_keeps_its_knobs_when_it_numbers_down",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4",
+    "graph.22"
+   ],
+   "why": "slot 3's key and its level value follow it down to slot 2"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_refused_slot_removal_leaves_every_key_as_it_was",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches graphview._land to return 'refused' and checks key values are unchanged, so it proves the mock's refusal path"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_unwiring_an_effects_only_input_leaves_it_faint_with_its_outs",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "an unwired effect staying faint with its outs is proved with an inline section by the faint test; this one loads the deleted branch-two-sizes preset",
+   "covered_by": "tests/test_graph_edit.py::test_an_instance_one_effect_taken_out_of_the_run_stays_faint"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_an_unwired_window_says_nothing_to_delete",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3",
+    "new.4"
+   ],
+   "rewrite": "build the section inline (party-wake is gone) and assert deleting a window with no wires pushes no step and says nothing to delete",
+   "why": "an edit that changes nothing says so and pushes no step, but loads the deleted party-wake preset"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_owners_sequence",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "unwires each cable of a run in turn and checks the backdrop is unreached, the cable deletes test_the_runs_cables_are_ordinary_wires already proves",
+   "covered_by": "tests/test_graph_edit.py::test_the_runs_cables_are_ordinary_wires"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_the_backdrop_lifts_it_like_an_effect",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.4"
+   ],
+   "rewrite": "build the backdrop-under-scene section inline (glimmer-bug and the legacy6 rig are gone) and assert the scene goes on to All outputs and the drawn frame is not black",
+   "why": "deleting the backdrop joins the scene to All outputs, but uses the deleted glimmer-bug fixture and golden rig"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_a_window_unwires_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "deleting output 2 removes its wires, says it shows its ground, and keeps All outputs' wire"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_picker_groups_by_primitive",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the picker's whole item list and group order literally, so any new node kind breaks it"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_starter_wires_the_scene_to_all_outputs",
+   "verdict": "keep",
+   "outcomes": [
+    "new.7",
+    "new.3"
+   ],
+   "why": "the scene-chain starter lands shape to scene to All outputs in one undo step with its words"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_ground_wire_is_drawn",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a ground wire shows a Ground node and its cable, laid out left of the window, and no node without one"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_ground_wire_deletes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4",
+    "new.3"
+   ],
+   "why": "deleting the ground cable is one undo step that undo restores, and deleting the Ground node removes its wires"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_frame_node_is_added_once",
+   "verdict": "keep",
+   "outcomes": [
+    "new.7"
+   ],
+   "why": "a second pattern is refused, backdrops number up, slots add to an effect up to MAX_SLOTS and an unknown effect is refused"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_pad_nodes_details_draw_the_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "new.9"
+   ],
+   "why": "a gamepad node bound to the pad draws its picture and dials in the side pane, others do not"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_free_composite_dropped_on_a_cable_asks_under_or_over",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a composite dragged onto a cable opens an under/over chooser and wires only after the pick, saying the other is open"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_chooser_takes_under_too_and_a_switch_asks_its_inputs",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "under wires the composite's under, and a switch asks between in1 to in8 and wires the one picked"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_channel_dropped_on_a_cable_takes_it_over",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "dragging channel a onto a cable feeds the port instead, says the scene feeds nothing now, after the drag said so"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_cmd_lifts_a_wired_pattern_onto_a_cable_and_closes_its_gap",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a lifted wired node bridges its old place and splices onto the cable, without the key the drag only says to hold it"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_node_that_never_splices_is_refused_in_words_and_dims_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "dragging the shape or a matte over a picture cable is refused in words, nothing dims and nothing changes"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_other_refusals_are_said_and_cold",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a picture node over a value cable, a modifier over a picture cable and an effect over the bus cable are each refused in words with the cable cold"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_through_wire_says_what_to_turn_on",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "dragging a free effect onto a through wire of an off effect is refused saying to turn it on"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_glow_and_the_drop_agree_at_any_zoom",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "at zoom 1 and zoomed out the cable the drag lit is the one the drop lands in"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_pin_not_drawn_this_frame_is_no_drop_target",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "after collapsing and panning, pin_xy keeps only the pins drawn this frame so a stale port pin is not a target"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_group_member_dropped_out_onto_a_cable_leaves_and_splices",
+   "verdict": "keep",
+   "outcomes": [
+    "new.8",
+    "new.6"
+   ],
+   "why": "a grouped effect dragged out onto a cable leaves its group and is spliced"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_insert_node_from_the_cable_menu",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "the cable menu inserts a composite after asking its inlet, a delay in one call, disables single nodes and refuses a channel or bad inlet"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_place_node_lifts_any_kind_by_its_table",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "place_node bridges a lifted composite, splices a segment by fg, says what a lifted source leaves, and refuses never-splice kinds"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_insert_table_names_picture_ports_only",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "every INSERT_PORTS inlet is a picture port and every other picture-making kind is refused by drop_refusal"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_canvas_menus_are_the_kits_panel_at_the_pointer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the right-click menu's dkit panel rect is at the pointer plus POINTER_DX, a measured pixel law of the drawing kit; skips without the atlas"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_group_made_taken_apart_and_remade_by_the_mouse",
+   "verdict": "keep",
+   "outcomes": [
+    "new.8"
+   ],
+   "why": "box-select and group by the menu, open it, drag members out ungrouping, regroup as group.2 and Delete a member out of its list"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "ROUTING and GRAPH are two views of one table: a cable dragged into a mod stub lands the row a Learn would make (calm push, every new route a spring), base setter rows, macro subscribers, a moved end re-points the route, all through the table's own calls and one undo step (panel.7)",
+   "severity": 2,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  },
+  {
+   "outcome": "A GRAPH edit that cannot be made is refused in words and changes nothing; a cable onto a taken param asks Replace or Keep (panel.8)",
+   "severity": 2,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  },
+  {
+   "outcome": "A picture-graph edit on GRAPH is read back as a loadable patch would read it, landed only if clean, as one undo step, refusals said and nothing changed (panel.9)",
+   "severity": 3,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  },
+  {
+   "outcome": "Deleting on GRAPH: a wire replaces only its port's wire, a node takes its entry and wires, effects and the backdrop lifted, slots go with the effect, the camera is never deleted (panel.10)",
+   "severity": 2,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  },
+  {
+   "outcome": "The canvas draws the whole graph, unreached nodes faint, never hidden; ground wires drawn (panel.11)",
+   "severity": 2,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  },
+  {
+   "outcome": "Any picture node dropped onto a picture cable is spliced in, several inlets ask which, a source takes the cable over, the drag shows the target (panel.12)",
+   "severity": 2,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  },
+  {
+   "outcome": "The picker adds nodes on no wire, numbered, effects switched on, starters, banks as one undo step (panel.13)",
+   "severity": 2,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  },
+  {
+   "outcome": "Group, ungroup, open and move a group edit the patch's groups as one undo step each (panel.15)",
+   "severity": 2,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  },
+  {
+   "outcome": "Selecting a node shows its details in the side pane, a pad node its picture (panel.20)",
+   "severity": 2,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  },
+  {
+   "outcome": "A patch graph's delay params (every, frames, hz) are declared from its delays alone, kept while the name stays (registry.21)",
+   "severity": 2,
+   "why": "owned by another parts spec (panel or registry); the graph spec has no editor outcome, so the reconciler should map it"
+  }
+ ]
+}

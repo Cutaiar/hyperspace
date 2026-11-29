@@ -1,0 +1,698 @@
+{
+ "unit": "graph-3",
+ "area": "graph",
+ "tests": [
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins Wiring.backdrop and Wiring.run fields after read_graph, a representation the built-graph tests already exercise",
+   "id": "tests/test_graph_faces.py::test_the_faces_wires_are_the_wiring_now"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.7",
+    "graph.23"
+   ],
+   "rewrite": "keep the builds (pattern node only when wired, shape.faces reads the wired effect, order, backdrop under); drop the INPUTS/KIND/OUTPUT/MAKES class-constant asserts",
+   "why": "builds graphs and checks what shape.faces and the backdrop read, but half the asserts pin node class constants",
+   "id": "tests/test_graph_faces.py::test_the_faces_nodes_are_built_from_the_wires"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls Node.size_for on SimpleNamespace fakes and pins FACE_PIC sizes, an internal sizing choice no spec outcome names",
+   "id": "tests/test_graph_faces.py::test_the_sizes_a_port_asks"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.7",
+    "graph.23"
+   ],
+   "why": "draws media.a through hueturn.2 onto the faces and compares pixels, and with the faces wire cut the frame equals the no-media frame and the effect never runs",
+   "id": "tests/test_graph_faces.py::test_a_channel_through_effects_lands_on_the_faces"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_faces.py: removed with the corpus cut (#533), it drew the party-faces rig",
+   "id": "tests/test_graph_faces.py::test_faces_unwired_draw_as_today"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.12"
+   ],
+   "why": "an empty or lost channel leaves the faces pixel-equal to the unwired pattern frame, never black",
+   "id": "tests/test_graph_faces.py::test_faces_fall_back_to_the_pattern_when_the_branch_reads_nothing"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "spies on r.draw_posed and r._face_media and asserts a private texture's size and identity",
+   "id": "tests/test_graph_faces.py::test_a_branch_into_pattern_media_keeps_the_channels_aspect"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.24"
+   ],
+   "why": "compares a kaleido branch into backdrop.image at alpha 0.5 against a by-hand pass over the fitted still, and against the unfolded frame",
+   "id": "tests/test_graph_faces.py::test_a_branch_under_the_scene"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.13"
+   ],
+   "why": "an effect read by faces and output 2 runs exactly twice a frame over 110 frames and the pools and textures stop growing after frame 10",
+   "id": "tests/test_graph_faces.py::test_a_branch_read_at_two_sizes_is_made_once_each_and_does_not_leak"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives Scene.run with namespace fakes and checks private _face_layer/_pic are reset; the raising solid is not caught, so it is not the failure-isolation outcome",
+   "id": "tests/test_graph_faces.py::test_a_solid_draw_that_raises_leaves_no_face_layer_behind"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_far.py: removed with the corpus cut (#533) because its party fixture is gone",
+   "id": "tests/test_graph_far.py::test_zoomed_out_a_node_keeps_its_size_its_place_and_its_wired_pins"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_far.py: removed with the corpus cut (#533) because its party fixture is gone",
+   "id": "tests/test_graph_far.py::test_an_error_s_title_and_a_mask_s_words_stay"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_far.py: removed with the corpus cut (#533) because its party fixture is gone",
+   "id": "tests/test_graph_far.py::test_expanded_far_out_a_node_is_its_ports_size_at_once"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_far.py: removed with the corpus cut (#533) because its party fixture is gone",
+   "id": "tests/test_graph_far.py::test_off_the_canvas_a_node_keeps_its_cables_and_draws_no_body"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "asserts is_far hysteresis between the near and far px thresholds and that a held button keeps its pin, the zoomed-out readability rule",
+   "id": "tests/test_graph_far.py::test_the_threshold_holds_between_its_two_sides_and_while_a_button_is_down"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_far.py: removed with the corpus cut (#533) because its party fixture is gone",
+   "id": "tests/test_graph_far.py::test_a_pin_drawn_far_is_the_same_pin_to_the_editor"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1"
+   ],
+   "why": "reads delay, resize, echo and effect nodes with wires, asserts no notes and that to_json reads back equal",
+   "id": "tests/test_graph_feedback.py::test_the_new_kinds_read_and_round_trip"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins wire_node_kind and the RESERVED set, internal name tables",
+   "id": "tests/test_graph_feedback.py::test_the_new_names_are_reserved_kinds"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.3"
+   ],
+   "rewrite": "assert the wire is dropped and one note names the missing node, without pinning the full sentence and its JSON hint",
+   "why": "pins the whole refusal sentence including the add-one hint while the outcome is only that the wire is dropped with a reason",
+   "id": "tests/test_graph_feedback.py::test_a_wire_into_an_undeclared_node_is_refused"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.2"
+   ],
+   "rewrite": "assert GraphError for index 0, 33, '3' and a missing index, without the exact message",
+   "why": "raises GraphError for bad echo indices but pins the exact message text",
+   "id": "tests/test_graph_feedback.py::test_an_echo_index_out_of_range_is_unreadable"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.2"
+   ],
+   "why": "each duplicated node entry raises GraphError naming the instance",
+   "id": "tests/test_graph_feedback.py::test_two_of_one_instance_are_unreadable"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks graphmigrate.seven leaving out loops the retired hidden edges closed; the migration ladder is the library part's",
+   "id": "tests/test_graph_feedback.py::test_each_old_hidden_edge_loop_is_left_out_by_the_migration"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the same migration step on old hidden-edge sections, not the live read",
+   "id": "tests/test_graph_feedback.py::test_the_later_wire_closing_a_sink_loop_is_the_one_refused"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.6"
+   ],
+   "rewrite": "keep the three loop_words cases (faces, backdrop, plain); drop the hasattr checks for retired names",
+   "why": "checks loop_words picks faces/backdrop/plain wording but also asserts retired names are absent",
+   "id": "tests/test_graph_feedback.py::test_loop_words_name_the_drawn_wire"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.6"
+   ],
+   "why": "a delay feedback loop reads with no note and wire_loops is empty",
+   "id": "tests/test_graph_feedback.py::test_a_loop_through_a_delay_is_legal"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.6"
+   ],
+   "rewrite": "assert the wire is refused with a note mentioning a loop, not the full sentence",
+   "why": "refuses delay into itself but pins the exact note wording",
+   "id": "tests/test_graph_feedback.py::test_a_delay_into_itself_is_still_refused"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3"
+   ],
+   "why": "a frame wire to delay, aux or an output is refused with the frame-source note while frame to acid.image reads clean",
+   "id": "tests/test_graph_feedback.py::test_frame_feeds_the_run_only"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.7"
+   ],
+   "why": "a delay with no reader is not reached and its wire is left out of the wiring; read by output.2 both are reached",
+   "id": "tests/test_graph_feedback.py::test_a_delay_reaches_only_when_read"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "loads a preset/5 doc and pins the loadable/13 schema string with a loose either-or last assert; old-schema ladder step",
+   "id": "tests/test_graph_feedback.py::test_the_new_words_load_and_save_as_six"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "fit_box centres three contents in the canvas left of the pane and keeps them inside it",
+   "id": "tests/test_graph_fit.py::test_the_box_puts_the_content_in_the_middle_of_whats_left_beside_the_pane"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "fit_box centres under a band and caps zoom at the start zoom for few nodes",
+   "id": "tests/test_graph_fit.py::test_the_box_under_a_band_and_never_closer_than_the_start_zoom"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_fit.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_fit.py::test_graph_opens_with_every_node_in_view_left_of_the_pane"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_fit.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_fit.py::test_a_load_brings_every_node_back_into_view"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_fit.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_fit.py::test_a_save_as_or_an_edit_leaves_the_view_as_it_is"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_fit.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_fit.py::test_a_fit_keeps_the_selection"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_fit.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_fit.py::test_tidy_leaves_the_canvas_where_it_is"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts only that a private 'fit' key is absent from the panel state when the test rig turns graph_fit off",
+   "id": "tests/test_graph_fit.py::test_off_in_the_rig_the_canvas_opens_as_measured"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_fit.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_fit.py::test_a_fit_keeps_a_selected_cable"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the read_as_stack flag on the delay node, an internal marker",
+   "id": "tests/test_graph_fixes_h2.py::test_a_delay_read_as_a_stack_is_marked_so_by_the_build"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "runs DelayWrite against a SimpleNamespace renderer and asserts a mock's recorded call",
+   "id": "tests/test_graph_fixes_h2.py::test_its_write_asks_for_the_stack_though_its_reader_is_not_drawn"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the byte layout of loadable.dumps for the keys line",
+   "id": "tests/test_graph_fixes_h2.py::test_a_wired_frame_saves_its_keys_on_one_line"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_fixes_h2.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_fixes_h2.py::test_a_deleted_node_leaves_the_keys"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.12"
+   ],
+   "why": "a cut behind switch input 1 is not run when input 2 is picked, and the frame shows input 2's blue still",
+   "id": "tests/test_graph_fixes_h2.py::test_a_cover_behind_an_unpicked_switch_input_is_not_drawn"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls Cover.image on SimpleNamespace frames and compares a string, an internal lookup",
+   "id": "tests/test_graph_fixes_h2.py::test_every_frame_size_reads_the_one_cover"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private renderer state (_face_verts, _cover_cells) and an all-zero cover texture",
+   "id": "tests/test_graph_fixes_h2.py::test_a_scene_with_no_shape_leaves_no_faces_for_the_cover"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks graphmigrate frame_wires/output_wires/wired_section writing the pre-/7 frame as wires; the migration ladder is the library part's",
+   "id": "tests/test_graph_frame.py::test_frame_wires_of_the_default_section"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks graphmigrate frame_wires/output_wires/wired_section writing the pre-/7 frame as wires; the migration ladder is the library part's",
+   "id": "tests/test_graph_frame.py::test_frame_wires_variants"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks graphmigrate frame_wires/output_wires/wired_section writing the pre-/7 frame as wires; the migration ladder is the library part's",
+   "id": "tests/test_graph_frame.py::test_the_wired_section_reads_as_a_wired_frame"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks graphmigrate frame_wires/output_wires/wired_section writing the pre-/7 frame as wires; the migration ladder is the library part's",
+   "id": "tests/test_graph_frame.py::test_output_wires_for_each_state"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks graphmigrate frame_wires/output_wires/wired_section writing the pre-/7 frame as wires; the migration ladder is the library part's",
+   "id": "tests/test_graph_frame.py::test_through_with_an_empty_run_writes_the_composite_alone"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks graphmigrate frame_wires/output_wires/wired_section writing the pre-/7 frame as wires; the migration ladder is the library part's",
+   "id": "tests/test_graph_frame.py::test_two_throughs_take_their_own_instances"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533); default_graph is gone",
+   "id": "tests/test_graph_frame.py::test_the_wired_frame_builds_what_default_graph_builds"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_frame.py::test_the_reference_is_recorded"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.7"
+   ],
+   "why": "an empty wired frame and one with only shape to scene build only Output nodes",
+   "id": "tests/test_graph_frame.py::test_nothing_unreached_is_built"
+  },
+  {
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts scene.ground on a backdrop, the same rule the composite test checks with more cases",
+   "covered_by": "tests/test_graph_frame.py::test_a_scene_laid_over_by_a_composite_is_drawn_see_through",
+   "id": "tests/test_graph_frame.py::test_a_scene_on_a_backdrop_is_drawn_see_through"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.24"
+   ],
+   "rewrite": "assert pixels: over covers under only where the shape draws, and an under scene or add blend keeps the opaque ground, instead of ground/laid_over/see_through attributes",
+   "why": "covers the right cases (over, through effects, under, add) but asserts internal ground and flag attributes",
+   "id": "tests/test_graph_frame.py::test_a_scene_laid_over_by_a_composite_is_drawn_see_through"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "the delay's write is one node ordered after all three Shown ends and takes the scene",
+   "id": "tests/test_graph_frame.py::test_a_delays_write_runs_once_after_every_end"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "constructs a Slot and asserts its effect, name and placed attributes",
+   "id": "tests/test_graph_frame.py::test_a_slot_reads_its_effects_knobs"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.25"
+   ],
+   "why": "two outputs of one picture build one Shown end that both read",
+   "id": "tests/test_graph_frame.py::test_one_end_for_two_outputs_of_one_picture_is_built_once"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which Readout/HandsLayer node feeds the guide and layer.readout == 'always'",
+   "id": "tests/test_graph_frame.py::test_the_hands_guide_is_its_layers_own_while_the_layer_is_built"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_frame.py::test_a_mute_ignores_its_port"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_frame.py::test_a_mute_never_rebuilds"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_frame.py::test_one_end_for_two_outputs_of_one_picture"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_frame.py::test_a_slot_reads_its_effects_knobs_when_drawn"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_frame.py::test_a_slot_chain_shows_as_wired"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_frame.py::test_a_hands_mute_reaches_into_a_through_chain"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.10"
+   ],
+   "why": "a composite a delay also reads keeps its hands, one only the window reads gets mute_hands (1,)",
+   "id": "tests/test_graph_frame.py::test_a_mute_never_reaches_a_composite_another_reader_takes"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.24",
+    "graph.2"
+   ],
+   "rewrite": "write the wired section directly instead of via graphmigrate.seven; keep laid round trip, depth blend on the output, and the laid-twice refusal",
+   "why": "tests laid on hands 2 building depth-aware and the laid-twice refusal, but sets up through the migration",
+   "id": "tests/test_graph_frame.py::test_laid_on_a_second_hands_entry_reads_in_a_wired_frame"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_frame.py::test_the_signature_follows_every_picture_port"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.29"
+   ],
+   "why": "frames alike but for what a delay writes get different signatures",
+   "id": "tests/test_graph_frame.py::test_the_signature_follows_what_the_sinks_read"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_frame.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_frame.py::test_the_proof_covers_one_window_and_the_clouds"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.7"
+   ],
+   "rewrite": "drop the wiring().placed == () assert; keep no note, wire kept, effect not reached",
+   "why": "keeps the branch wire without a note and unreached, but also pins the pre-/7 placed field",
+   "id": "tests/test_graph_free.py::test_a_channel_into_an_effect_is_a_branch_not_a_refusal"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.7"
+   ],
+   "why": "a channel through two effects into shape.faces reaches every node on the chain",
+   "id": "tests/test_graph_free.py::test_a_branch_to_the_faces_reaches"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts G.run_of, a pre-/7 run helper the spec lists as migration vocabulary",
+   "id": "tests/test_graph_free.py::test_the_run_is_read_from_frame_to_fx"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts G.run_of on faces and switch runs, same migration vocabulary",
+   "id": "tests/test_graph_free.py::test_the_faces_run_and_a_switch_ends_a_run"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.3"
+   ],
+   "rewrite": "assert only via read_graph that a non-frame branch into fx.image is dropped with a note; drop the private _WireCtx calls",
+   "why": "refuses a branch into fx.image as graph.3 says but through private _WireCtx and a pinned sentence",
+   "id": "tests/test_graph_free.py::test_fx_image_refuses_a_branch_not_from_frame"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.6"
+   ],
+   "why": "a wire closing a loop through an aux port gets a loop note and wire_loops finds both wires",
+   "id": "tests/test_graph_free.py::test_a_loop_through_aux_is_refused"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins wire_node_kind for reserved names and EffectAt's ValueError, name tables",
+   "id": "tests/test_graph_free.py::test_reserved_names_are_no_effect"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.3"
+   ],
+   "rewrite": "assert in1..in8 read clean and in9 is dropped with a note, without calling wire_error or the exact sentence",
+   "why": "checks the eight-input limit but pins the exact sentence and calls wire_error with a private ctx",
+   "id": "tests/test_graph_free.py::test_a_switch_takes_eight_pictures"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.1",
+    "graph.2"
+   ],
+   "rewrite": "keep the two-switch round trip and the duplicate-instance GraphError; drop the G.SINKS tuple assert",
+   "why": "round-trips standalone switches and refuses duplicates, but also pins the SINKS constant",
+   "id": "tests/test_graph_free.py::test_a_switch_is_a_node_kind_that_may_stand_alone"
+  },
+  {
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins Wiring.run, placed and backdrop fields, pre-/7 representation",
+   "id": "tests/test_graph_free.py::test_the_wiring_holds_the_run_and_leaves_its_wires_out"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_every_schema_is_among_the_sources"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_every_old_loadable_saves_as_six_and_is_a_fixed_point"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "resaves old /4 and /2 fixtures and checks the /6 switch node; schema ladder",
+   "id": "tests/test_graph_free.py::test_the_driven_channel_sources_keep_their_switches_through_six"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_a_moved_node_in_an_old_layout_saves_in_todays_ids"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_an_edited_frame_saves_as_six_as_edited"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_an_untouched_corpus_loadable_saves_as_its_load"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.3",
+    "graph.13"
+   ],
+   "rewrite": "assert the built chain skips foo, the dormant note names it, and a branch wire on foo is dropped with notes; drop run_of/g.run",
+   "why": "checks an effect not on disk reads through with a dormant note, but via pre-/7 run_of and g.run",
+   "id": "tests/test_graph_free.py::test_a_run_reads_through_an_effect_file_this_machine_lacks"
+  },
+  {
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.1"
+   ],
+   "rewrite": "load a section naming an absent effect and assert its wires come back from the save; do not pin the schema string or use preset/5",
+   "why": "wires of an absent effect survive load and save, but loads a preset/5 doc and pins loadable/13",
+   "id": "tests/test_graph_free.py::test_the_missing_effects_wires_survive_a_save"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_a_driven_channel_choice_loads_as_a_switch_and_saves_as_six"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_an_effect_switched_on_in_no_run_adds_nothing_and_saves_as_six"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_only_wired_effects_have_nodes"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.11"
+   ],
+   "why": "wobble runs before acid in the built order and r.stats however their orders sort",
+   "id": "tests/test_graph_free.py::test_the_run_order_is_the_wire_order"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.7"
+   ],
+   "why": "acid.2 wired only from a channel has no node, never runs and no channel is read",
+   "id": "tests/test_graph_free.py::test_an_unreached_effect_is_never_run"
+  },
+  {
+   "verdict": "keep",
+   "outcomes": [
+    "graph.13",
+    "graph.3"
+   ],
+   "why": "deleting acid.glsl makes the frame equal the run without acid and names it dormant; putting it back restores the node",
+   "id": "tests/test_graph_free.py::test_a_wired_effect_whose_file_goes_reads_through_and_returns"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_the_owners_glimmer_with_no_output_is_unreached_and_not_drawn"
+  },
+  {
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_graph_free.py: removed with the corpus cut (#533)",
+   "id": "tests/test_graph_free.py::test_wiring_its_output_then_draws_it"
+  },
+  {
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks pre-/7 `after` placements on an unwired section via Wiring.placed; graph.28 is about a live wired frame refusing them",
+   "id": "tests/test_graph_free.py::test_an_explicit_after_still_places_in_a_free_section"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "GRAPH decides far/near from the zoom with hysteresis (is_far), so a node does not flicker between readable and zoomed-out at the threshold, and a held button or drag keeps its pins.",
+   "severity": 2,
+   "why": "panel.19 names the zoomed-out look but not the hysteresis or the held-button rule this test holds."
+  },
+  {
+   "outcome": "fit_box frames the graph's content in the canvas area the side pane or bottom band leaves, centred, never closer than the start zoom.",
+   "severity": 2,
+   "why": "panel.17 says 0 and every landing frame every node in view, never closer than the start zoom; this pure function is how, and it is not named for the pane/band placement."
+  }
+ ]
+}

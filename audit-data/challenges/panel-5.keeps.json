@@ -1,0 +1,448 @@
+{
+ "unit": "panel-5",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_plan36_bus.py::test_cutting_a_bus_cable_persists_in_the_loadable_and_empties_the_port",
+   "overturn": false,
+   "why": "body protects the named outcome: cuts a bus cable on GRAPH, checks one undo step, the port empty, the cut saved under bus and read back, and a drag rejoining it, but loads the cut par"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_a_drag_from_the_bus_takes_the_port_and_only_into_the_same_port",
+   "overturn": false,
+   "why": "body protects the named outcome: a drag from the bus pin replaces the one wire into that port, other ports and an effect on the cable are refused in words, but it starts from party-tr"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_deleting_a_window_takes_its_bus_cables_too",
+   "overturn": false,
+   "why": "body protects the named outcome: deleting window 2 cuts all its bus cables in one step so it shows its ground, and AS_ALL rejoins the picture; the fixture is party-trip"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_an_undo_puts_a_cut_bus_cable_back",
+   "overturn": false,
+   "why": "body protects the named outcome: cuts a bus cable through the undo-wired rig and checks one stack step whose undo restores BusCuts()"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_deleting_a_window_cuts_only_the_bus_cables_drawn",
+   "overturn": false,
+   "why": "body protects the named outcome: after a own wire into a window port, deleting the window cuts only the bus cables actually drawn and the port reads All outputs' again; fixture is par"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_through_refuses_a_window_with_no_picture_or_its_own_hands",
+   "overturn": false,
+   "why": "body protects the named outcome: set_through refuses in words with no picture or an own hands wire and the section is unchanged, off puts back what on took; fixture is party-trip"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_through_writes_only_the_wires_it_names",
+   "overturn": false,
+   "why": "body protects the named outcome: set_through writes only the picture and ground hands wires and leaves the guide bus cable, off restores the section exactly; fixture is party-trip"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_clouds_wire_as_any_wire",
+   "overturn": false,
+   "why": "body protects the named outcome: builds a spec wiring a cloud into the scene and asserts its cable and node are on the canvas with the wire as ref"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_a_cloud_is_added_named_wired_unwired_and_deleted_on_graph",
+   "overturn": false,
+   "why": "body protects the named outcome: picker adds numbered clouds, names a device, wires, unwires and deletes with its params going, but starts from party-trip"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_depth_cables",
+   "overturn": false,
+   "why": "body protects the named outcome: asserts the scene depth cables and the bus depth cable are drawn on the canvas and an effect is refused onto a depth cable"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_each_adds_unwired_one_undo_step_and_a_second_is_the_next",
+   "overturn": false,
+   "why": "body protects the named outcome: adding a matte, cut or segment adds an unwired entry, one undo step each, and the second is numbered .2 with no notes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_new_one_is_past_the_highest_instance_declared",
+   "overturn": false,
+   "why": "body protects the named outcome: with segment.2 declared the next add is segment.3 and a wire naming an undeclared segment never lands"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_the_cut_out_on_the_scene_chain",
+   "overturn": false,
+   "why": "body protects the named outcome: the cut-out starter lands its four wires and two entries beside the scene chain as one undo step with no notes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_the_cut_out_on_a_blank_loadable_lays_the_scene_too",
+   "overturn": false,
+   "why": "body protects the named outcome: on a blank section the cut-out starter wires the whole group including a scene, with no read-back notes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_second_cut_out_is_refused_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome: a second cut-out lands as segment.2 and composite.2 and takes All outputs' port from the first, two undo steps, no notes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_every_segment_instance_draws_its_pins_and_their_cables",
+   "overturn": false,
+   "why": "body protects the named outcome: a wired segment.2 draws its three out pins and its cables, never invisible"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_each_entry_round_trips_through_a_seven_save_with_its_values",
+   "overturn": false,
+   "why": "body protects the named outcome: adds matte, cut and segments on GRAPH, saves and reloads them equal with their values, but pins the schema constant"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_edges_is_an_effect_file_like_any",
+   "overturn": false,
+   "why": "body protects the named outcome: the picker lists the edges effect, adds it and the fx section groups it, using the live ui_fx"
+  },
+  {
+   "id": "tests/test_save_live.py::test_one_click_saves_a_new_patch_in_its_folder_that_loads_back_equal",
+   "overturn": false,
+   "why": "body protects the named outcome: clicks save as, finds exactly one new file in the loaded patch's folder, and loads it back with equal values"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_second_click_never_overwrites",
+   "overturn": false,
+   "why": "body protects the named outcome: two saves give moo 2 and moo 3 and leave moo.json unchanged"
+  },
+  {
+   "id": "tests/test_save_live.py::test_with_nothing_loaded_it_saves_at_the_top_named_as_the_pads_hold_names",
+   "overturn": false,
+   "why": "body protects the named outcome: with nothing loaded save_as writes a new file at the library top"
+  },
+  {
+   "id": "tests/test_save_live.py::test_the_more_arrow_sits_on_the_chip_and_opens_two_ways_to_save",
+   "overturn": false,
+   "why": "body protects the named outcome: checks the arrow touches the chip within 2 px, then that the menu offers both ways"
+  },
+  {
+   "id": "tests/test_save_live.py::test_save_as_name_types_a_name_into_the_loaded_patchs_folder",
+   "overturn": false,
+   "why": "body protects the named outcome: types a name into the by-name box and checks the file lands in the loaded patch's folder and loads back equal"
+  },
+  {
+   "id": "tests/test_save_live.py::test_save_as_name_refuses_a_taken_name_and_stays_open",
+   "overturn": false,
+   "why": "body protects the named outcome: a taken name is refused with a warning, the box stays open and the old file is unchanged"
+  },
+  {
+   "id": "tests/test_save_live.py::test_save_to_location_names_from_the_folder_and_file_picked",
+   "overturn": false,
+   "why": "body protects the named outcome: save_name maps picked paths to library names or None outside it and save_at saves into a new folder"
+  },
+  {
+   "id": "tests/test_save_live.py::test_save_to_location_refuses_outside_the_library_and_over_a_file",
+   "overturn": false,
+   "why": "body protects the named outcome: save_at outside the library or over an existing file returns None with a warning and writes nothing"
+  },
+  {
+   "id": "tests/test_save_live.py::test_the_save_dialog_opens_on_the_loaded_patchs_folder",
+   "overturn": false,
+   "why": "body protects the named outcome: the stubbed native dialog is asked at the loaded patch's folder and its answer saves there"
+  },
+  {
+   "id": "tests/test_save_live.py::test_forty_entries_stay_on_screen_and_the_playing_row_is_in_view",
+   "overturn": false,
+   "why": "body protects the named outcome: with forty entries the popup ends on screen and the row on air is inside the entries box"
+  },
+  {
+   "id": "tests/test_save_live.py::test_the_list_scrolls_under_the_wheel_and_follows_the_look_on_air",
+   "overturn": false,
+   "why": "body protects the named outcome: the wheel scrolls to the last entry and the list follows the look on air once"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_click_on_a_row_far_down_lands_on_that_row",
+   "overturn": false,
+   "why": "body protects the named outcome: clicking the 35th row's remove button removes that entry and no other"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_send_a_enters_and_the_grid_redraws_from_the_steps",
+   "overturn": false,
+   "why": "body protects the named outcome: SEND A shows the page with step pads green, lane 1 selected and a second press leaves it"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_send_a_does_nothing_until_the_sequencer_is_there",
+   "overturn": false,
+   "why": "body protects the named outcome: SEND A with no sequencer registered leaves no page"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_a_pad_toggles_a_step_and_loads_no_loadable",
+   "overturn": false,
+   "why": "body protects the named outcome: a pad toggles its step without loading a slot, row 5 is a lane, a load leaves the page up"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_clip_stop_sets_the_length_and_clip_stop_8_does_not_save",
+   "overturn": false,
+   "why": "body protects the named outcome: clip stop k sets the length, a column past it is inert, and track 8's stop does not save"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_scene_1_selects_then_mutes_and_leaves_the_render_toggles",
+   "overturn": false,
+   "why": "body protects the named outcome: scene 1 selects then mutes the lane, lights follow, and view.points is untouched"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_an_advancing_playhead_sends_only_the_diff",
+   "overturn": false,
+   "why": "body protects the named outcome: the playhead column is yellow and only changed notes are sent as it moves"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_leaving_restores_the_bank_the_toggles_and_save",
+   "overturn": false,
+   "why": "body protects the named outcome: leaving the page restores every light, SAVE and the bank load"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_the_render_toggle_comes_back_on_leaving",
+   "overturn": false,
+   "why": "body protects the named outcome: a scene button leaves view.points alone on the page and toggles it again once left"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_a_bank_pad_held_across_send_a_never_saves",
+   "overturn": false,
+   "why": "body protects the named outcome: an empty bank pad held across SEND A saves nothing and sets no step"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_shift_inside_the_page_moves_the_knobs_not_the_grid",
+   "overturn": false,
+   "why": "body protects the named outcome: SHIFT inside the page switches the knob layer and leaves the grid and scene selection alone"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_learn_never_takes_a_page_control",
+   "overturn": false,
+   "why": "body protects the named outcome: a learn armed while the page is up does not take a page pad and no page row reaches the table or file"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_a_power_cycle_with_the_page_up_resends_the_page",
+   "overturn": false,
+   "why": "body protects the named outcome: re-entering the device resends the page's lights"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_the_on_screen_desk_shows_the_page",
+   "overturn": false,
+   "why": "body protects the named outcome: the desk diagram shows the page's rows and header while it is up and the layer after"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_the_system_page_says_where_the_library_is",
+   "overturn": false,
+   "why": "body protects the named outcome: compares Panel.library_lines to exact strings for ok and missing library"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_the_page_wants_the_picture_nodes_it_draws_on_screen",
+   "overturn": false,
+   "why": "body protects the named outcome: only drawn, on-screen nodes are wanted, none off screen or preset-hidden"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_on_screen_is_any_overlap",
+   "overturn": false,
+   "why": "body protects the named outcome: asserts on_screen is true for any overlap and false for touching or outside rects"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_the_page_draws_a_thumbnail_on_every_picture_node_collapsed_or_not",
+   "overturn": false,
+   "why": "body protects the named outcome: drawn picture nodes ask for a thumbnail collapsed or expanded, but via party-trip and spies"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_fit_box_is_the_frequency_extent_either_way_up",
+   "overturn": false,
+   "why": "body protects the named outcome: fit_box gives f and q whose edges are the box's, either way up"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_fit_box_clamps_to_the_params_ranges",
+   "overturn": false,
+   "why": "body protects the named outcome: fit_box clamps q and f to the param ranges"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_drag_edge_moves_one_edge_and_keeps_the_other",
+   "overturn": false,
+   "why": "body protects the named outcome: drag_edge moves one edge and keeps the other, never flipping"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_apply_fq_writes_through_the_registry",
+   "overturn": false,
+   "why": "body protects the named outcome: apply_fq writes band.<i>.f and .q through the registry and clamps"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_editor_draws_at_every_band_count",
+   "overturn": false,
+   "why": "body protects the named outcome: removes to one band and adds to N_MAX drawing a frame at each count"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_editor_add_remove_follow_the_registry",
+   "overturn": false,
+   "why": "body protects the named outcome: band.add and band.remove change the params and the editor keeps drawing, with a move"
+  },
+  {
+   "id": "tests/test_ui_browse.py::test_a_picked_file_loads_by_its_listed_name_and_a_stranger_is_refused",
+   "overturn": false,
+   "why": "body protects the named outcome: a picked patch loads by listed name and a file outside the library is refused in words"
+  },
+  {
+   "id": "tests/test_ui_browse.py::test_the_dialog_opens_on_the_folder_of_the_decks_patch",
+   "overturn": false,
+   "why": "body protects the named outcome: start_dir is the loaded patch's folder, else the library's"
+  },
+  {
+   "id": "tests/test_ui_browse.py::test_with_a_meta_controller_a_pick_lands_off_air",
+   "overturn": false,
+   "why": "body protects the named outcome: a pick goes to the deck off air and keeps the panel's deck, refused with no deck off air"
+  },
+  {
+   "id": "tests/test_ui_browse.py::test_load_named_goes_by_the_pads_road",
+   "overturn": false,
+   "why": "body protects the named outcome: load_named loads on the row_load deck and refuses in words between the fader's ends"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_without_the_kit_the_section_is_drawn_as_before",
+   "overturn": false,
+   "why": "body protects the named outcome: with HYPERSPACE_KIT=0 the section draws its stock slider at the stock height"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_log_slider_pressed_at_its_middle_reads_its_geometric_middle",
+   "overturn": false,
+   "why": "body protects the named outcome: a press at a log slider's middle writes the geometric middle to the view"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_slider_press_lands_where_the_thumb_is_drawn",
+   "overturn": false,
+   "why": "body protects the named outcome: a press on the track leaves the slider's value where its thumb is drawn"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_ctrl_click_types_a_value_not_a_fraction",
+   "overturn": false,
+   "why": "body protects the named outcome: ctrl-click and typing sets the value itself on camera.zoom and yaw"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_drag_moves_each_slider",
+   "overturn": false,
+   "why": "body protects the named outcome: a mouse drag raises each camera slider's base"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_shift_drag_moves_a_tenth_as_far",
+   "overturn": false,
+   "why": "body protects the named outcome: the same 100 px drag with Shift moves the value ui.FINE as far"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_reset_view_is_the_kit_button_and_resets",
+   "overturn": false,
+   "why": "body protects the named outcome: clicking Reset view returns zoom and yaw to their defaults"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_right_click_opens_the_params_menu",
+   "overturn": false,
+   "why": "body protects the named outcome: right-click on the slider and on its label opens the menu for that param"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_the_section_fits_the_narrowest_pane",
+   "overturn": false,
+   "why": "body protects the named outcome: at SIDE_MIN no camera control passes the pane's right edge"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_one_layout_entry_per_protocol_control",
+   "overturn": false,
+   "why": "body protects the named outcome: LAYOUT has exactly one entry per protocol control source with Akai names"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_no_two_layout_entries_overlap",
+   "overturn": false,
+   "why": "body protects the named outcome: no two control cells overlap, so a click hits one control"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_glyphs_are_unique_and_short",
+   "overturn": false,
+   "why": "body protects the named outcome: unique glyphs are needed for lookup, but the body also pins the whole naming scheme"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_glyph_resolves_a_row_on_any_channel",
+   "overturn": false,
+   "why": "body protects the named outcome: glyph() maps a source on any channel or wildcard to its control, None for unknown"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_every_midi_row_shipped_has_a_glyph",
+   "overturn": false,
+   "why": "body protects the named outcome: every shipped row resolves to a glyph, but reads the deleted corpus"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_diagram_lights_the_loaded_loadables_desk_and_the_invariant_controls",
+   "overturn": false,
+   "why": "body protects the named outcome: the lit set is the layer's rows plus invariants on both layers, but loads corpus TRIP"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_diagram_follows_an_edit_and_needs_no_midi_device",
+   "overturn": false,
+   "why": "body protects the named outcome: removing and binding a row changes the lit map at once with no MIDI adapter"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_close_chip_closes_the_desk_and_never_leaves_the_window_empty",
+   "overturn": false,
+   "why": "body protects the named outcome: closing the desk brings back a hidden panel so the window is never empty"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_desk_takes_the_room_it_has",
+   "overturn": false,
+   "why": "body protects the named outcome: room() puts the desk left of the panel, fills the window with the panel hidden and never goes under MIN_W"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_big_desk_labels_every_lit_control_and_never_scrolls",
+   "overturn": false,
+   "why": "body protects the named outcome: labels each lit control once the unit is big, but via corpus TRIP and draw-list spying"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_small_desk_draws_glyphs_only",
+   "overturn": false,
+   "why": "body protects the named outcome: a narrow window draws glyphs only left of the panel and hides to a big desk, but loads TRIP"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_controls_text",
+   "overturn": false,
+   "why": "body protects the named outcome: text() names what a control does, but the body also pins the font wrap and tooltip strings"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_filled_pad_is_amber_and_an_empty_one_has_no_label",
+   "overturn": false,
+   "why": "body protects the named outcome: empty bank pad no label and filled shows name, but pins palette colours and hover text"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_click_picks_and_a_second_click_lets_go",
+   "overturn": false,
+   "why": "body protects the named outcome: a click picks a control, the second and a click on the ground let go, no table change or undo step"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_click_completes_an_armed_desk_learn",
+   "overturn": false,
+   "why": "body protects the named outcome: a click on D5 completes an armed desk learn as one undo step and invariant or global ones are refused"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_pick_lets_go_by_itself",
+   "overturn": false,
+   "why": "body protects the named outcome: a pick lets go after PICK_S with no click and the footer counts down"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_panel_opens_beside_a_four_by_three_desk",
+   "overturn": false,
+   "why": "body protects the named outcome: panel_w sizes the column, but the body pins tuned 4:3 ratios"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_send_b_is_drawn_as_fine_and_lit_while_held",
+   "overturn": false,
+   "why": "body protects the named outcome: the SEND B cell draws as Fine and lights while the param is held"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_fine_is_not_picked_or_learned_from_the_diagram",
+   "overturn": false,
+   "why": "body protects the named outcome: clicking the Fine cell neither picks nor completes a learn"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_row_on_send_b_takes_the_button_as_the_adapter_says",
+   "overturn": false,
+   "why": "body protects the named outcome: a table row on SEND B is drawn instead of Fine and a disabled one gives way"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_second_desks_row_on_the_same_note_leaves_fine_alone",
+   "overturn": true,
+   "why": "asserts only that a launch-qualified row on the SEND B note leaves is_fine true, a rule of the MIDI adapter's role filter; panel.31 (diagram from the live table) is already proved by the sibling SEND B tests and the diagram-follows-an-edit test",
+   "reason": "detail",
+   "covered_by": "tests/test_ui_desk.py::test_a_row_on_send_b_takes_the_button_as_the_adapter_says"
+  },
+  {
+   "id": "tests/test_ui_driver.py::test_the_instance_controls_answer_the_mouse_and_the_keys",
+   "overturn": false,
+   "why": "body protects the named outcome: drives the VIEW section's instance count, fit, layout and depth by param id and checks the view"
+  }
+ ]
+}

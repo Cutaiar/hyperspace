@@ -1,0 +1,433 @@
+{
+ "unit": "render-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_second_backdrop_draws_as_the_first_at_its_own_alpha",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_channel_matches_its_oracle",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_channel_nothing_keys_is_the_pass_from_before_byte_for_byte",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_any_picture_keyed_matches_its_oracle",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_feather_blurs_the_alpha_alone_and_only_when_asked",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_feather_does_not_eat_a_channels_edge_at_the_letterbox",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_effect_lets_the_scene_through_its_black",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_screen_lay_is_premultiplied_screen",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_picture_keeps_its_alpha_through_an_effect",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_zoom_scales_the_shape_about_the_world_origin_and_pan_moves_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_each_point_is_drawn_where_project_h_puts_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_strokes_keep_their_weight_whatever_the_zoom",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_shapes_depth_is_its_nearest_visible_surface",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_shared_camera_frames_the_padded_box_like_the_ghost_camera",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_calibration_in_mm_puts_the_hands_at_that_scale",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_ghost_mirror_flips_the_hands_in_the_shared_camera_too",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_catalog_is_appended_after_the_klein_bottle",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_shortlisted_polytope_has_the_counts_plan_22_measured",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_menu_holds_every_shape_once_by_kind",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_solid_has_its_textbook_counts",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_catalog_shape_is_well_formed",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_platonic_solid_is_regular",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_star_is_closed_like_a_sphere",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_kepler_star_is_spikes_on_its_buried_core",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_snub_icosidodecadodecahedron_is_uniform",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_pentagram_face_is_filled_once",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_dual_compounds_cross_at_their_edges_midpoints",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_hopf_fibration_lies_on_the_3_sphere_in_linked_great_circles",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_scene_is_its_layers_in_order",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_scene_turns_each_layer_at_its_own_angles",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_star_pokes_through_the_tesseract",
+   "overturn": true,
+   "why": "asserts one scene's look (star tips past the inner cube, glome outside) from layer scales; render.13 is layers-at-their-spins, which test_a_scene_is_its_layers_in_order and test_a_scene_turns_each_layer_at_its_own_angles already prove; the composition is the owner's eye",
+   "reason": "detail",
+   "covered_by": "tests/test_catalog.py::test_a_scene_is_its_layers_in_order"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_shape_that_is_not_a_scene_is_drawn_as_before",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_flow_mark_is_five_stadia_as_the_svg_draws_them",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_a_clouds_copies_integrate_their_rate_as_the_shapes",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_core.py::test_construction_exact",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_core.py::test_projection_matches",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_core.py::test_project_is_project_h_without_the_divisor",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_cover_into_a_cut.py::test_a_cut_by_the_cover_leaves_the_frame_drawn",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_cover_into_a_cut.py::test_a_trail_cut_by_the_cover_under_an_effect_is_drawn",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_at_shape_0_leaves_the_picture",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_is_the_old_contrast_at_shape_log4",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_inverted_is_bright_for_dark_within_its_alpha",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_the_linear_ramp_makes_brightness_the_coverage",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_keeps_black_black_and_premultiplied_colour_within_alpha",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_at_shape_0_leaves_a_kept_glow_as_it_is",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_read_shows_the_frame_at_frames_back",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_delays_own_picture_is_still_last_frames",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_read_past_what_it_keeps_is_its_oldest",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_fraction_blends_the_two_frames_either_side_unless_nearest",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_stack_keeps_the_pictures_the_delay_takes_at_its_rate",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_trail_lays_the_kept_frames_by_age",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_trail_over_is_the_newest_where_it_covers",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_reader_with_no_delay_wired_shows_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_depth_driven_down_keeps_what_the_stack_holds",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_slit_scan_example_shows_two_moments_across_the_frame",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_load_gives_back_a_stacks_room",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_each_deck_has_its_own_budget_so_one_never_starves_the_other",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_trail_over_takes_a_keyed_scenes_clear_black_as_clear",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_depth_past_the_budget_keeps_what_fits_and_never_blanks",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_an_opacity_at_zero_takes_its_layer_away_and_one_changes_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_core_does_not_import_the_worker",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_dream_is_on_by_default",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_open_dream_off_imports_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_source_conformance",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_ready_says_whether_a_job_is_waiting",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_round_trip_is_rgba_as_it_came_in",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_latest_wins_under_a_slow_worker",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_nan_resets_the_buffer",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_resize_rebuilds",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_missing_net_means_no_dream",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_end_to_end_offscreen",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_layer_list_is_the_old_one_in_its_stored_order",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_with_no_worker_the_picture_passes_through_said",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_worker_dreams_the_picture_and_its_answer_is_shown",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_its_knobs_go_with_each_submit",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_it_submits_only_when_the_worker_is_free",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_off_it_submits_nothing_and_passes_through",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_mix_lays_the_dreamed_picture_back_on_its_input",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_after_a_resize_it_dreams_at_the_resized_size",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_one_live_dream_a_second_passes_through_said",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_a_deck_dreams_when_its_graph_holds_a_dream_on",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_a_migrated_dream_with_no_worker_leaves_its_picture_as_it_was",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_a_migrated_dream_switched_off_by_its_row_leaves_its_picture",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_a_migrated_dream_lays_its_answer_over_where_it_is_lit",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  }
+ ]
+}

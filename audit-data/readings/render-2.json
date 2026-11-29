@@ -1,0 +1,862 @@
+{
+ "unit": "render-2",
+ "area": "render",
+ "tests": [
+  {
+   "id": "tests/test_dream_migration.py::test_a_default_dream_is_resize_dream_fade_composite_over_its_input",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "migrates a default dream and asserts the parts, their wiring and values"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_it_folds_in_one_group_named_dream",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the group name and member list, a presentation choice"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_the_trail_group_is_named_trail",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a constant equals \"trail\""
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_grades_off_neutral_are_parts_in_the_old_order",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "off-neutral grades become hue/palette/curve in the old order with converted values"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_negative_hue_turns_the_other_way_round_the_wheel",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "checks a -90 hue migrates to a 270 turn"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_neutral_grades_bring_no_part",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "neutral grades add no grade parts, so the look is unchanged"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_tint_from_the_scene_keeps_its_chosen_colour_said",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one edge note and a constant hue 200 for a rare tint mode"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_res_sets_the_resize_and_the_linger_merges_into_hold_said",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "res maps to the resize size and mask_decay is said to merge into Hold"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_dream_off_and_undriven_drew_nothing_left_out_said",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an off, undriven dream is left out with a note and the output wired to the scene"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_dream_off_but_driven_keeps_its_parts_off",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a driven off dream keeps its parts off and retargets its route"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_an_unfed_dream_wires_what_it_can",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "edge case of a malformed old file asserting which wires remain"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_second_dream_drew_nothing_left_out_said",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "an extra dream instance never drew; asserts only that it is dropped with a note"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_new_parts_take_the_next_free_instances",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "new parts take free instances beside existing fade/composite nodes without collision"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_whole_number_knobs_land_whole",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks int types of three migrated values; the ids test already covers values"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_the_workers_ids_move_to_the_effects",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "non-default dream.* values land on the fx.dream.* ids"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_rows_follow_their_knob",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "routes on dream knobs retarget to the new part knobs; a res row is dropped with a note"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_row_on_hold_keeps_its_reach_on_the_log_range",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a route on k is rescaled so it reaches the same value on the log range"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_the_master_switch_compensated_as_the_look_backs",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "fx.on off with an effect on is compensated so the look stays the same"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_file_with_no_dream_is_untouched_but_loses_old_ids_quietly",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a file with no dream is returned unchanged except stale ids dropped"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_it_runs_once",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a second pass over a migrated doc returns it unchanged with no notes"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_the_ladder_runs_it_last",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "the full forward ladder yields the dream parts and the note"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_party_wake_opens_whole",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "reads tests/corpus/loadable/party-wake.json, deleted from the tree by the corpus cut"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_a_fragment_holding_a_dream_is_its_parts",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a patch fragment with a dream becomes its parts with unique port ids and values moved"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_old_dream_presets_are_retired_left_on_disk_and_said_once",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "retired dream presets are hidden, left on disk and said once"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_an_old_frame_as_the_whole_ladder_ends_it_has_its_dream_as_parts",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "split_retired is only the golden tool road; asserts node names present"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_an_old_dream_file_loads_whole_through_the_library",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "loads corpus/loadable/party-wake.json, deleted from the tree by the corpus cut"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_every_saved_look_migrates_to_no_old_dream",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same footprint and same check as the look-back sweep over the shipped loadables",
+   "covered_by": "tests/test_lookback_migration.py::test_every_saved_look_migrates_to_no_look_back"
+  },
+  {
+   "id": "tests/test_dream_migration.py::test_desk_rows_on_mix_and_darken_each_move_their_own_fade",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "desk rows on mix and darken land on their own Fade levels, the darken push inverted and said"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_enter_prefers_a_label_to_a_tip",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "picker Enter-key ranking of label over tip is presentation, not a show outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_nothing_is_made_until_asked_and_no_gl_object_before",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42"
+   ],
+   "why": "nothing is made and no chain exists until the page asks"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_never_more_than_the_budget_a_frame_and_the_stills_first",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42"
+   ],
+   "why": "makes at most PASSES_PER_FRAME a frame, stills before loop cells"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_loop_is_made_only_for_the_tile_asked",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42"
+   ],
+   "why": "a loop is made only for the tile asked"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_the_loop_plays_its_frames_by_time",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks atlas cell_uv layout and loop timing, which the spec names as presentation"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_file_changed_on_disk_is_made_again_and_only_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42"
+   ],
+   "why": "an edited file is made again and others are not; a removed file is freed"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_the_shared_lib_changing_makes_every_file_again",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42"
+   ],
+   "why": "an edit to the shared lib makes every file again"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_file_that_does_not_compile_shows_the_plain_card_and_says_why",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42",
+    "render.4"
+   ],
+   "why": "a non-compiling file shows the plain card and is marked failed"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_the_outputs_are_the_same_bytes_and_the_shows_values_untouched",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42"
+   ],
+   "why": "outputs are byte-equal and the show values and clocks untouched with previews running"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_reload_of_the_renderer_lets_the_previews_go",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks getattr-on-reload scaffolding, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_every_file_fits_in_the_memory_the_plan_states",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ATLAS_BYTES and the fixed-part bound from a plan figure"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_files_family_is_its_at_family_else_its_order_band",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "family ordering details are not an outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_the_groups_come_from_the_files_in_family_order",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "family ordering details are not an outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_every_shipped_file_has_a_family_and_the_test_card_is_a_generator",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins family names of shipped files, picker presentation"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_the_search_filters_on_label_and_tip",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42"
+   ],
+   "why": "the picker search matches label, tip and family words, case-insensitively"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_no_op_mix_is_shown_at_full_mix",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42"
+   ],
+   "why": "a file whose mix defaults to 0 is previewed at full mix"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_a_file_reads_aux_when_its_code_calls_it_and_not_in_a_comment",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "regex helper reads_aux behaviour on strings, no spec outcome"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_on_this_build_only_blend_and_displace_read_their_aux",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a record list of which shipped files read aux, to be edited with the files"
+  },
+  {
+   "id": "tests/test_effect_previews.py::test_an_aux_effects_preview_has_the_known_aux_and_shows_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.42"
+   ],
+   "why": "blend and displace previews show the known aux disc"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_two_slots_of_one_effect_draw_what_two_copies_drew",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "drew with the golden rig (legacy6), which the corpus cut removed; the test is gone from the tree"
+  },
+  {
+   "id": "tests/test_field.py::test_every_lattice_has_its_neighbours_one_cell_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "every 3D lattice has nearest neighbours exactly one cell apart with its coordination"
+  },
+  {
+   "id": "tests/test_field.py::test_a_ball_grows_and_a_copy_never_moves",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "the first n copies of a bigger field are the field of n"
+  },
+  {
+   "id": "tests/test_field.py::test_a_brick_takes_the_screens_shape_about_the_centre",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "a fitted lattice takes the screen aspect, centred"
+  },
+  {
+   "id": "tests/test_field.py::test_the_flat_fit_takes_whole_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "fit_dims leaves room for every copy with no empty row"
+  },
+  {
+   "id": "tests/test_field.py::test_fit_puts_every_copy_whole_on_the_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "every copy fits whole inside the screen at each layout, count and aspect"
+  },
+  {
+   "id": "tests/test_field.py::test_fit_off_is_the_field_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "fit off gives the legacy positions, scale and alpha"
+  },
+  {
+   "id": "tests/test_field.py::test_zooming_a_fitted_grid_snaps_to_whole_cells",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "zooming a fitted grid leaves every copy wholly in or out"
+  },
+  {
+   "id": "tests/test_field.py::test_pan_on_a_fitted_grid_moves_a_whole_cell",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins how pan snaps to a cell on a fitted grid, a tuning choice no spec outcome states"
+  },
+  {
+   "id": "tests/test_field.py::test_a_lattice_is_drawn_far_to_near_through_its_perspective",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "a lattice is ordered far to near, nearer larger and brighter"
+  },
+  {
+   "id": "tests/test_field.py::test_the_cull_drops_only_copies_wholly_off_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "the cull drops only copies wholly off screen"
+  },
+  {
+   "id": "tests/test_field.py::test_any_count_layout_and_motion_is_finite",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "any count, layout and motion gives finite positive rows"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_each_example_has_its_markdown_and_names_itself",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the whole file was deleted from the tree by the corpus cut (its fixtures were removed with it)"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_an_example_opens_with_no_note",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the whole file was deleted from the tree by the corpus cut (its fixtures were removed with it)"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_the_markdown_names_only_what_exists",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the whole file was deleted from the tree by the corpus cut (its fixtures were removed with it)"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_an_example_draws_a_moved_picture",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the whole file was deleted from the tree by the corpus cut (its fixtures were removed with it)"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_no_node_of_an_example_reaches_nothing",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the whole file was deleted from the tree by the corpus cut (its fixtures were removed with it)"
+  },
+  {
+   "id": "tests/test_field_examples.py::test_the_knob_example_draws_the_field_on_the_knob",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the whole file was deleted from the tree by the corpus cut (its fixtures were removed with it)"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_a_point_is_centre_x_and_y_in_frame_heights",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "GPU point_at/from_point against a numpy oracle"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_the_edges_are_minus_one_and_one",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "asserts a Python arithmetic identity with no app code"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_a_line_is_the_distance_along_its_angle",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "GPU measure_line against a numpy oracle at four angles"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_rings_are_the_distance_from_the_point_and_grow_outward",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "GPU measure_rings against a numpy oracle"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_spokes_are_turns_round_the_point_and_grow_anticlockwise",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "GPU measure_spokes against a numpy oracle"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_the_centre_of_rings_has_no_direction",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "rings and spokes at the centre give zero direction, not NaN"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_cells_follow_their_rule",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "GPU measure_cells for every rule against a numpy oracle"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_read_signed_is_zero_at_mid_grey_and_on_a_see_through_pixel",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "read_signed maps mid-grey and a see-through pixel to zero"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_quantise_rounds_to_steps_each_side_of_zero",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "GPU quantise rounds to steps either side of zero"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_a_soft_key_ramps_across_key_and_softness",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "GPU threshold_soft ramps across key and softness"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_remap_and_combine",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "GPU remap and combine against a numpy oracle"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_a_centre_is_read_only_through_point_at",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "greps effect source for a private copy of the centre formula; the pictures are held by the oracle tests"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_the_soft_key_and_the_cell_rule_are_written_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "greps effect source for strings that must not appear; the pictures are held by the oracle tests"
+  },
+  {
+   "id": "tests/test_field_lib.py::test_the_moved_files_call_the_pieces",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "greps effect source for helper call names; the pictures are held by the oracle tests"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_the_field_type_is_one_word_in_both_modules",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts two constants equal the string \"field\""
+  },
+  {
+   "id": "tests/test_field_wire.py::test_each_file_says_what_its_ports_carry",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "shipped files declare their @makes/@takes ports"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_bad_directive_is_refused_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "a bad @makes/@takes header is refused with a message"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_goes_into_a_field_port_and_into_a_picture_port",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts only that the basic field graph has no notes, which _rig asserts in every drawing test",
+   "covered_by": "tests/test_field_wire.py::test_the_build_makes_the_field_once_and_promotes_it_for_a_picture_port"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_wire_a_field_cannot_take_is_refused_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "three bad wires are refused with their words"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_is_no_mask",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "a field wired to a mask port is refused in words"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_the_build_makes_the_field_once_and_promotes_it_for_a_picture_port",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.26"
+   ],
+   "rewrite": "drop the isinstance checks on FieldEffect/FieldPicture and the inputs identity; keep that the field maker runs once for both readers and nothing is dormant",
+   "why": "asserts private node classes as well as the once-per-frame outcome"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_the_promoted_field_is_grey_about_the_middle",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "a field shown into a picture is grey at 128 in the middle and lighter at the corners"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_displace_moves_the_picture_by_the_field_and_not_without_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "displace moves the picture by the field; with the field off nothing moves"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_is_raw_signed_and_unbounded",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "the field pass writes raw signed float32 past 1 with .a 0 or 1"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_into_a_target_that_is_no_field_it_shows_grey",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "the same pass into RGBA8 shows grey"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_to_field_reads_mid_grey_as_zero_signed",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "To field reads mid-grey as zero signed"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_displace_pushes_a_column_by_a_constant_vector_field",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "a constant vector field moves a white column by the expected pixels"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_the_canvas_draws_a_field_maker_and_a_field_cable",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "removed from the tree by the corpus cut; the GRAPH canvas coverage was left unbackfilled"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_nodes_thumbnail_is_its_grey",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a field node thumbnail check subsumed by the range-scaled one",
+   "covered_by": "tests/test_field_wire.py::test_a_small_fields_thumbnail_fills_its_grey"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_reaches_displace_in_all_outputs_run",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "a field reaches Displace wired into output.all and moves the picture"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_generator_wired_into_a_reader_reaches",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "checks unreached for rings, which the no-input rule test also checks",
+   "covered_by": "tests/test_field_wire.py::test_one_rule_for_running_with_no_input"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_keyed_displace_still_reads_its_field",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "a keyed Displace still reads its field"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_displace_slot_takes_a_field",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "a field wired into a Displace slot moves that slot picture"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_crossing_a_saved_patch_edge_is_saved_a_field",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a saved patch fragment types a field wire as a field, a picture as an image"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_op_fed_by_nothing_says_what_it_needs",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts GRAPH and FX-pane wording and tip strings"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_one_rule_for_running_with_no_input",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "generators run fed by nothing and every other effect is left dormant"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_field_makers_slot_is_never_built",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "a field maker slot is left dormant, a picture generator slot runs"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_small_fields_thumbnail_fills_its_grey",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.26",
+    "render.40"
+   ],
+   "rewrite": "drop the read of the private r._field_gains and assert only the thumbnail pixels",
+   "why": "asserts the range-scaled thumbnail pixels and also a private gain dict"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_a_fields_range_is_its_largest_magnitude_not_a_samples",
+   "verdict": "keep",
+   "outcomes": [
+    "render.26"
+   ],
+   "why": "field_range reduces every texel, not a sample"
+  },
+  {
+   "id": "tests/test_field_wire.py::test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "field range readbacks are counted per frame, not per thumbnail"
+  },
+  {
+   "id": "tests/test_fractal.py::test_the_split_of_a_tetrahedron_adds_an_octahedron",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins vertex and edge counts of one fractal spec"
+  },
+  {
+   "id": "tests/test_fractal.py::test_every_fractal_is_in_the_catalog_under_fractals",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins catalog family labels"
+  },
+  {
+   "id": "tests/test_fractal.py::test_a_cube_is_cut_as_its_name_says",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the centre counts of five fractal specs"
+  },
+  {
+   "id": "tests/test_fractal.py::test_a_reroot_moves_nothing_in_the_world",
+   "verdict": "keep",
+   "outcomes": [
+    "render.10"
+   ],
+   "why": "a re-root moves no point in the world for every fractal"
+  },
+  {
+   "id": "tests/test_fractal.py::test_the_zoom_never_runs_out",
+   "verdict": "keep",
+   "outcomes": [
+    "render.10"
+   ],
+   "why": "the zoom stays under Z_IN through 600 zoom steps for every fractal"
+  },
+  {
+   "id": "tests/test_fractal.py::test_all_the_way_out_is_the_whole_shape_centred",
+   "verdict": "keep",
+   "outcomes": [
+    "render.10"
+   ],
+   "why": "all the way out returns to the whole shape centred with an empty path"
+  },
+  {
+   "id": "tests/test_fractal.py::test_reset_view_comes_back_out",
+   "verdict": "keep",
+   "outcomes": [
+    "render.10"
+   ],
+   "why": "camera.reset leaves a dive and returns to zoom 1"
+  },
+  {
+   "id": "tests/test_fractal.py::test_another_shape_is_left_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "render.10"
+   ],
+   "why": "a non-fractal shape view is unchanged by re-root"
+  },
+  {
+   "id": "tests/test_fractal.py::test_a_fractals_cells_are_solids_with_the_faces_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts array shapes and keys of fractal.frame internals"
+  },
+  {
+   "id": "tests/test_fractal.py::test_a_solid_has_its_faces",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins per-fractal face counts"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "An old saved dream opens as the same look in public parts (Resize, Dream, Hue turn, Palette, Curve, Fade, Composite), once, with its routes and desk rows retargeted; a fragment likewise",
+   "severity": 2,
+   "why": "test_dream_migration holds the one-way migration of a persisted format; render.33 names only the look-back's units"
+  },
+  {
+   "outcome": "A saved patch fragment types each wire crossing its edge by what it carries (field, image)",
+   "severity": 2,
+   "why": "a field inlet saved as image would reload wrongly"
+  }
+ ]
+}

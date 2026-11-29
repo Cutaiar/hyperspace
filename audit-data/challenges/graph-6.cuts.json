@@ -1,0 +1,211 @@
+{
+ "unit": "graph-6",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_resize.py::test_the_factory_frame_is_the_wired_default",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_fits_are_the_media_fits",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_resize_node_says_what_it_is",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_resize_says_its_size_fit_filter_and_crop",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_resize_knobs_survive_a_hot_reload_of_view",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_segment_node_says_what_it_is",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_pins_are_built_over_one_segment",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_graph_py_never_imports_segment_py",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (duplicate) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_scene_through_a_segment_laid_over_keeps_its_see_through_ground",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (duplicate) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_canvas_knows_the_segment",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_new_is_the_scene_chain_laid_out_where_you_look",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_new_undoes_its_section_and_layout_in_one_step",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_the_starters_are_their_own_submenu_first",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_scene_chain_on_a_blank_loadable",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_tracers_lay_the_trail_on_the_scene_where_it_went",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_tracers_land_as_one_folded_group_and_the_dream_its_own",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_tracers_and_dream",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_second_tracers_is_its_own_parts",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_dream_on_a_picture",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_second_dream_is_its_own_parts",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_channel_to_backdrop",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_tracers_on_a_cable_take_its_picture",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_no_scene_wires_what_it_can_and_says_the_rest",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_scene_feeding_two_ports_leaves_the_composite_unwired",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_second_backdrop_starter_lands_as_the_next_backdrop",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_cable_starter_is_only_a_picture_one",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_is_a_starter_a_picture_cable_offers",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_on_a_cable_splices_a_delay_loop_with_a_blend",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_two_feedbacks_in_one_graph",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_from_the_picker_takes_the_scene_s_one_picture",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_the_tracers_share_the_scene_feed_rule",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_picture_feeds_names_the_cables_feedback_goes_after",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_set_after_landing_is_the_one_post_landing_setter",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_undoes_in_one_step",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_the_switch_node_is_eight_pictures_and_one_out",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_migrated_view_media_route_still_switches_the_faces",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (history) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_migrated_backdrop_route_switches_the_backdrop",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (history) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_the_switch_onto_the_faces_is_a_cut",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: function absent at HEAD (checked grep of def test_ in the file)"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_outside_a_wired_frame_nothing_changes",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (history) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_the_ids_map_both_ways",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_a_nodes_params_keep_their_prefix",
+   "overturn": false,
+   "why": "no spec outcome breaks undetected: cut reason (detail) holds; kept tests cover any built outcome"
+  }
+ ]
+}

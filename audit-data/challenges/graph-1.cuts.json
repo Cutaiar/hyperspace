@@ -1,0 +1,416 @@
+{
+ "unit": "graph-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_backdrops_numbered.py::test_two_backdrops_build_side_by_side_each_its_own_composite",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_the_alpha_resolver_reads_the_view_field_or_the_backdrops_state",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_every_backdrop_reads_a_keyed_channel_as_the_first_does",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_screen_is_appended_to_the_blends",
+   "overturn": true,
+   "why": "Overturn: the pixel test of the lay calls the renderer lay directly and never reads a section; no other test reads or writes a composite with blend screen.",
+   "break": "A refactor drops \"screen\" from graph.BLENDS or the composite reader. A saved patch with a screen composite is then refused or reopens as over. The lay pixel test still passes because it bypasses read_graph.",
+   "outcomes": [
+    "graph.1",
+    "graph.24"
+   ]
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_channel_is_keyed_in_its_own_fit_pass",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_channel_straight_into_the_backdrop_is_keyed_too",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_picture_through_a_switch_keeps_its_alpha",
+   "overturn": true,
+   "why": "Overturn: the named cover (pick over a keyed under) tests a different path, a switch picking an unkeyed red input. No kept test keys a channel that goes through a switch into a laid-over effect.",
+   "break": "A change makes _keeps/laid_over stop walking through switches. A keyed channel picked by a switch into Fade over another picture loses its alpha, and its black paints opaque over the under. The through-effect pixel test has no switch, and the pick test picks the unkeyed input. Rewrite this to draw pixels rather than assert keeps_alpha.",
+   "outcomes": [
+    "graph.22",
+    "graph.12"
+   ]
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_backdrop_lays_its_scene_with_coverage",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_keyed_walk_through_switches_asks_each_switch_once",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_blocks_patch.py::test_a_saved_blocks_look_draws_the_same_as_its_patch",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_an_old_show_draws_its_cloud_as_the_same_look_written_in_13",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_a_wired_cloud_is_the_scenes_first_geometry_and_none_changes_nothing",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_buffer_is_uploaded_only_when_the_frame_id_moves",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_per_node_timer_names_the_cloud",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_a_hot_reload_rebuilds_the_clouds_program_and_the_picture_is_the_same",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_two_migrated_copies_build_the_frame_the_slots_build",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_corpus_loadable_has_every_state_recorded_and_nothing_else",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_golden_frame_is_drawn_byte_for_byte",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_loadable_resaved_as_seven_draws_its_goldens",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_pipelines_are_gone",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_no_loadable_draws_the_factory_frame",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_default_graph_for_one_default_view_is_todays_frame_in_order",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_wiring_is_checked_and_its_default_is_todays_frame",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_hands_in_the_scene_are_its_first_geometry_and_a_glass_still_gets_the_layer",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_history_is_wired_to_the_scene_or_the_scene_with_the_hands",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_depth_aware_wiring_hands_each_composite_and_output_the_scenes_depth",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_timer_lists_the_graphs_nodes_and_drops_a_node_that_left",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_a_made_image_paints_itself_one_to_one",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_every_node_has_one_area_and_the_three_concerns_are_separate",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_scene_picture_into_a_switch_runs_back_by_design",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_auto_layout_stacks_each_area_and_keeps_saved_positions",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_tidy_relays_into_areas_and_says_so",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_an_idle_macro_is_not_drawn_and_a_connected_one_is",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_idle_macros_line_expands_to_show_them_and_the_picker_still_offers_them",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_idle_rule_per_kind",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_an_off_effect_with_no_cable_is_idle_and_a_through_wire_spans_it",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_shader_chain_runs_left_to_right_and_never_wraps",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_cable_past_a_column_is_given_room_there",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_flow_uncrosses_two_cables",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_modulation_has_its_own_depth",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_area_chips_and_a_title_click_frame_an_area",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_area_titles_draw",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_no_cable_runs_backwards_across_areas",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_node_is_laid_where_its_consumers_are",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_areas_run_by_primitive",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_blank_loadable_draws_only_the_outputs",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_page_draws_with_the_areas_in_every_state",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_resize_sits_by_what_it_is_made_of",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_insert_effect_lands_where_the_cable_was_clicked",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_backdrop_is_letterboxed_and_fixed_to_the_page",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_preview_is_copied_only_on_a_frame_after_the_page_asked",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_two_fingers_pan_and_cmd_keeps_the_zoom",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_panned_canvas_moves_every_node_and_saves_where_they_lie",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_pinch_zooms_by_just_what_the_fingers_spread",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_pinch_over_the_canvas_is_the_editors_wheel_and_pans_nothing",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_fractional_pan_moves_nothing_it_saves",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_esc_closes_the_details",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_delete_or_backspace_deletes_the_selected_node",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_backspace_off_the_canvas_deletes_nothing",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_backspace_with_a_popup_open_deletes_nothing",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_panel_publishes_the_selected_node",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_deleting_the_published_node_clears_it",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_loadable_landing_without_the_node_lets_it_go",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_sling_goes_round_the_short_way_and_clears_every_node",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_only_a_cable_whose_end_is_left_of_its_start_runs_back",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_page_draws_a_cable_that_runs_back_between_sling_pins",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_turbo_tidys_flames_rise_while_hovered_and_die_down_after",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_drop_onto_a_cable_finds_a_sling_where_it_is_drawn",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_copy_paste.py::test_copy_then_paste_adds_a_slot_to_the_effect_and_selects_it",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_copy_paste.py::test_copying_what_has_no_copies_says_so",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_copy_paste.py::test_paste_with_nothing_copied_says_so",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_cut_node_says_what_it_is",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_cut_must_be_declared",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_picture_into_the_cut_mask_names_the_matte",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_cut_is_transparent_to_laid_over_ness",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_mask_whose_rows_are_top_first_is_flagged",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_canvas_knows_the_cut",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_declare_cuts_comes_and_goes",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_registry_writes_the_view_states_cuts",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_new_loadable_holds_no_cut_values",
+   "overturn": false,
+   "why": "cut stands: dead, history or detail, or the named cover or a kept test proves the same outcome"
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "unit": "routing-3",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_players.py::test_main_reseats_on_a_list_change",
+   "overturn": false,
+   "why": "only greps app.main's source for one line; it fails on a reformat and proves no behaviour. Reseat itself is proved by test_a_list_change_that_changes_a_player_moves_the_pointer. The app.main wiring gap is real but belongs to a behavioural test, not a text pin."
+  },
+  {
+   "id": "tests/test_players.py::test_a_number_outside_one_to_four_is_refused",
+   "overturn": false,
+   "why": "ValueError wording on programmer-error numbers; no user-reachable outcome."
+  },
+  {
+   "id": "tests/test_players.py::test_main_builds_the_players_before_the_devices_and_moves_none",
+   "overturn": false,
+   "why": "several substring and index checks on app.main source; nothing runs, and a harmless rewrite of main breaks it."
+  },
+  {
+   "id": "tests/test_players.py::test_a_listed_device_with_no_pointer_holds_nothing",
+   "overturn": false,
+   "why": "asserts holders() == {} on an internal accessor; no outcome depends on it."
+  },
+  {
+   "id": "tests/test_players.py::test_each_learn_road_says_what_it_made",
+   "overturn": false,
+   "why": "only checks the mapped callback gets the made row; the real mapped hook is proved through both learn roads (button and source) by the kept mapping tests."
+  },
+  {
+   "id": "tests/test_players.py::test_controller_of_finds_a_row_s_device",
+   "overturn": true,
+   "why": "it is the only test that checks controller_of resolves a hands row (and a non-controller row to None). The kept mapping tests only learn pad@p2 and axis rows.",
+   "break": "The hands device stops publishing its 'hand' scheme (or controller_of's scheme lookup is refactored and misses it). Learning hand:right.grab on deck 2 no longer moves the hands pointer there, so the hands keep driving deck 1 while the new row sits dead on deck 2. test_mapping_a_controller_on_the_other_deck_moves_it_there and test_the_same_axis_learned_again use pad and axis rows only, so they pass.",
+   "outcomes": [
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_every_phase_stays_on_its_deck",
+   "overturn": false,
+   "why": "same turn-on-deck-2-then-point-back scenario as test_a_turn_on_deck_2_does_not_jump_deck_1s_phase, which checks XY only; a narrowed adoption of the other five planes would slip past it. But the totem's per-deck angles are only in spec_missing (new.1), with no spec outcome to name, so the break cannot be pinned to one. Worth folding all six planes into the kept test when it is rewritten."
+  },
+  {
+   "id": "tests/test_players.py::test_every_corpus_loadable_lands_as_before_with_players_and_a_list",
+   "overturn": false,
+   "why": "the corpus it walked is gone, so nothing runs it. No file in the library needs it."
+  },
+  {
+   "id": "tests/test_players.py::test_let_go_lost_is_the_one_door_the_pad_goes_through",
+   "overturn": false,
+   "why": "monkeypatches the internal routing.let_go_lost to count calls. The release itself is proved by test_a_duty_change_mid_press_lets_go_on_the_deck_left and test_an_undo_mid_press_lets_go_on_the_deck_left."
+  },
+  {
+   "id": "tests/test_players.py::test_the_first_look_for_midi_is_before_any_frame_unless_this_mac_said_no",
+   "overturn": false,
+   "why": "counts a stubbed port_names call in _open_devices; it pins launch order, and no routing spec outcome names the no_midi_look opt-out."
+  },
+  {
+   "id": "tests/test_players.py::test_an_undo_leaves_a_controller_mapped_elsewhere_alone",
+   "overturn": false,
+   "why": "same claim (undo leaves a hand-mapped pad on deck 2) with the same setup as test_a_moved_controller_mapped_off_air_never_lands_on_the_room_s_deck. That test also checks the hands and the player's duty, so it misses nothing this one proves."
+  },
+  {
+   "id": "tests/test_players.py::test_main_tells_the_meta_controller_where_a_controller_is",
+   "overturn": false,
+   "why": "reads app.py as text for one assignment; nothing is run. Presence and the refusal it feeds are proved by the kept new.5 tests. The wiring gap needs a behavioural test."
+  },
+  {
+   "id": "tests/test_retaper.py::test_the_tool_plans_everything_before_it_writes_backs_up_and_is_idempotent",
+   "overturn": false,
+   "why": "the test is no longer in test_retaper.py (the last test there is the meta-table one), and it was a one-shot migration tool. The backup-then-write-once outcome stays with the kept rewrite."
+  }
+ ]
+}

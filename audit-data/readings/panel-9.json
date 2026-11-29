@@ -1,0 +1,643 @@
+{
+ "unit": "panel-9",
+ "area": "panel",
+ "tests": [
+  {
+   "id": "tests/test_ui_shell.py::test_the_panel_opens_on_graph_filling_the_window",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.30",
+    "panel.21"
+   ],
+   "why": "a fresh Panel opens on the graph slot with the desk down and CONTROLS filling the window"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_every_page_draws_with_a_library",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "sets each page and draws two frames; the only assert is that ui.page set the same index back, so it fails only on an exception"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_system_page_shows_a_config_error_and_notes",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.32"
+   ],
+   "why": "draws SYSTEM with a config error and notes and asserts each is on the page, then gone once cleared"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_system_page_shows_one_line_per_device",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.32"
+   ],
+   "rewrite": "assert one line per device in list order and that an error device's line is in the warning colour, not the exact separators, counts and wording",
+   "why": "pins every character of the 'role · kind · status · n sources' lines, which is wording; the outcome is one line per device"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_render_error_and_the_dream_error_show_in_the_red_banner",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.32"
+   ],
+   "why": "a render error and a dream error draw as banner lines with the panel hidden, survive recovery until dismissed, then clear"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_system_page_shows_the_dream_error_and_the_stall_log",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.32"
+   ],
+   "why": "the dream gate's reason and the stall log line appear on SYSTEM only when there is something to say"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_page_param_is_ui_state_not_a_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "ui.page is a non-persisted, non-modulatable param whose names are PAGE_KEYS and an out-of-range set lands on the last slot"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_hands_page_says_the_ghost_axes_are_unmeasured",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the HANDS page's 'unmeasured' note and the '! more' chip label for screentop/hmd; no panel outcome depends on that wording"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_hands_page_says_why_the_ghost_or_the_tracker_is_off",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks which note strings the HANDS page draws for a ghost error or a tracker that did not open; wording of a hands notice, not a panel outcome"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_ghost_notes_are_in_the_more_popup_with_every_ghost_line",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the ghost error and unmeasured note are lines of the 'more' popup; where a note sits is layout"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_ghost_controls_never_overlap_or_run_off_the_page",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.22"
+   ],
+   "rewrite": "keep the no-overlap and not-past-the-right-edge asserts at the three widths and drop the exact line-count asserts (2 or 3 lines)",
+   "why": "protects controls staying inside the pane, but also pins how many lines the groups wrap into"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_percent_readout_reaches_imgui_doubled",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the printf format string handed to slider_float is '60%%'; an internal encoding of a readout"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_ghost_more_popup_has_mirror_and_tethers",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "hands ghost popup contents and a 'with a guide on' hint; no panel outcome"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_field_row_and_the_rate_cells_keep_their_menus",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.4",
+    "panel.22"
+   ],
+   "rewrite": "keep the right-click-opens-its-own-##ctx.<pid> loop and the nothing-set check; drop the side-by-side pair geometry and the widest-readout width calc",
+   "why": "real right-clicks open exactly each param's own menu, but half the body pins the WP6 cell arrangement"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_dim_is_first_on_output_and_the_footer_says_so_while_dimmed",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.32"
+   ],
+   "rewrite": "assert the footer shows the dim readout on every page when dimmed and says nothing at full; drop the 'output.dim is the first row' assert",
+   "why": "footer dim readout explains a dark picture, but rows[0]=='output.dim' pins row order"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_routing_rows_scroll_in_their_own_child",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts ROUTING's own scroll range is 0 and an inner child scrolls, and that no _row is drawn; pins page layout, not an outcome"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_routing_page_fits_over_a_loaded_loadable_and_a_full_desk",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_meter_tooltip_names_the_plane_from_the_live_table",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the ' → ZW forward' suffix of a meter tooltip; wording of a tooltip"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_cheat_sheet_matches_the_tables_and_the_loop_keys",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "cross-checks the CHEATSHEET help text against key tables; the sheet is documentation and no spec outcome names it"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_cheat_sheet_is_off_at_launch_and_the_desk_is_on",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "asserts desk is True, which the rig itself sets and the launch default (desk down) contradicts; a WP1 plan step"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_slash_still_toggles_the_cheat_sheet",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the '/' key row toggles the cheat sheet window; the sheet is not a spec outcome"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_strip_round_trip",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "drives library save_as/next/prev/reset and asserts library state; the strip's own drawing is only exercised, not asserted",
+   "covered_by": "tests/test_library.py::test_dirty_save_as_overwrite_reset"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_strip_name_field_draws",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "begins naming and draws frames; the only asserts are on the state dict the test just set"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_strip_survives_a_bad_library_call",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts _guard returns None and lib.error mentions 'no patch'; error plumbing of a private helper"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_dirty_dots_follow_the_poll_cadence",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.28"
+   ],
+   "rewrite": "assert that after an edit the strip's dirty dot is lit within the poll interval and lib.is_dirty agrees; drop the live-vs-polled distinction",
+   "why": "protects the dot lighting on unsaved edits but pins the polled/live cadence"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_project_row_and_dirty_state",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_footer_says_what_was_undone",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the footer's undid/redid/nothing-to-undo wording, MESSAGE_S timing and truncation with an ellipsis; undo's footer line is not a panel outcome"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_loadable_bank_and_strip_on_the_loadables_page",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_modulated_params_draw_a_ghost",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a modulated fader, toggle and enum count three ghosts while base stays put, and they go when nothing holds them"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_tooltip_names_the_performer",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.1",
+    "panel.4"
+   ],
+   "rewrite": "assert the modulated readout is the base and the effective value computed independently of _mod_text, and that the performer is named when a route owns it; not the exact words",
+   "why": "compares _mod_text to an arrow built from the same helpers, so part is tautological, and pins sentence wording"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_ghost_on_a_compact_slider_and_a_fader_in_a_table",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "ghosts are drawn on a row, a half slider and a fader, and none on a meta param's page"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_every_panel_attribute_the_frame_reads_is_a_real_panels",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1"
+   ],
+   "rewrite": "assert every h.panel.<name> that app.frame reads exists on a real Panel; drop the 'restart_requested in names' pin",
+   "why": "guards a launch-day crash (a stub-only attribute) but pins one attribute name"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_menu_lists_and_unbinds_with_no_midi_adapter",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.4"
+   ],
+   "rewrite": "assert that Unbind removes exactly the desk, route or both rows and that each bound row has a line, not the literal 'K1 (track knob 1)' strings",
+   "why": "Unbind by kind is the outcome and is checked on the table, but the menu text is pinned verbatim"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_unbind_is_not_offered_on_a_meta_only_param",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.4"
+   ],
+   "why": "a meta param's menu offers no Unbind, and a route on it brings an Unbind that leaves the meta rows untouched"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_menu_offers_learn_desk_and_learn_hand",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.4"
+   ],
+   "why": "Learn desk/hand items are offered only where they can act (no hand item without a tracker or on a non-modulatable param, none on a path) and arm the learn"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_footer_says_what_a_learn_waits_for_and_what_it_did",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins footer wording, colours and MESSAGE_S timing for an armed learn, a refusal and an unbind; no spec outcome names the footer line"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_rows_label_opens_its_params_menu",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.4"
+   ],
+   "why": "real right-clicks on a row label, fader label and half cell open that param's own menu and move nothing"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_every_meter_has_the_band_select_menu",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.4",
+    "panel.22"
+   ],
+   "why": "each meter has a menu under its own id, a right click opens the fourth's and selects nothing, a left click selects"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_picked_control_dims_every_page_but_routing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.6"
+   ],
+   "why": "a picked mappable control draws every page but ROUTING inside begin_disabled, and never when invariant, on the global layer or armed"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_click_on_a_param_maps_the_picked_control",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.6"
+   ],
+   "why": "real clicks map a picked control onto a param's widget or label in one undo step, refuse a path, and the picking click maps nothing"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_footer_says_what_is_picked_and_a_click_lets_go",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.6"
+   ],
+   "rewrite": "assert a pick shows on the footer on every page, expires after PICK_S and a click on the footer line lets go; not the sentences or colours",
+   "why": "covers pick expiry and the footer click but pins the exact words and colours"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_click_wording_is_switched_on",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks callable(ui_desk.click) and hint words that WP2 had behind hasattr until WP4; a plan step"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_ghost_style_is_on_the_hands_page_while_the_ghost_is_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the ghost.style combo is drawn only while the ghost is on; hands page layout"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_output_body_with_four_outputs_and_overlays_rows_stays_inside",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "with four outputs and long errors no output-section line runs past the body's right edge"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_output_page_says_what_each_output_shows",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.32"
+   ],
+   "rewrite": "assert each output's shows line names its source and why it is black (nothing, dim, master, no hand) by the reason code, not full sentences",
+   "why": "protects 'what each output shows and why black' but compares dozens of exact strings"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_output_page_with_one_output_has_no_dim_of_its_own",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "one-output page layout (no dim row, label 'Picture', row order) after surgery on meta_reg"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_footer_names_a_black_output",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.32"
+   ],
+   "why": "the footer names output 2, then outputs 2, 4 when they show nothing, and not for a master dim"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_long_tooltip_wraps_at_a_readable_width",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the tooltip window is at most TIP_CH characters wide"
+  },
+  {
+   "id": "tests/test_unwired_thumbs.py::test_the_page_asks_for_it_only_for_a_faint_effect",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_line_is_there_only_while_it_is_true",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.32"
+   ],
+   "why": "the video-sound line is drawn only while listening to the mix and the toggle stands in every state"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_line_stands_under_the_toggle_and_fits_the_pane",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.32",
+    "panel.22"
+   ],
+   "rewrite": "keep under-the-toggle, above-next-row, inside the pane and no spills; drop the 2-rows-or-1 and DIM shade asserts",
+   "why": "real-pane measurement of the line, but pins the row count and ink colour"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_silent_line_says_on_air_and_stays_inside_the_pane",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.32",
+    "panel.22"
+   ],
+   "why": "the silent line mentions an on-air channel's sound and its right edge is inside the pane at both widths"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_one_widget_on_one_section_is_the_door_to_this_choice",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts audio.mix widgets over each section by id; pins where the toggle lives, not that its line is shown"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_chip_names_the_cut_and_one_press_takes_it_and_one_undo_gives_it_back",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_what_was_cut_stays_on_the_canvas_and_is_not_rewired",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_source_a_cut_mentions_last_keeps_its_entry",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14",
+    "panel.10"
+   ],
+   "why": "a take-over cuts the older source, lands the group's wire and the cut source keeps its entry on the canvas"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_plain_chip_is_unmoved_it_never_cuts_and_the_chip_stays_beside_it",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_no_chip_with_nothing_taken_or_nothing_open",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "no take-over plan when the port is free or no pin is open, and the plain press lands as one step"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_no_chip_for_a_pin_refused_for_another_reason",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "a pin refused for a missing node gets no chip and the plain press refuses and pushes nothing"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_cut_cannot_take_a_port_the_read_would_refuse",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14",
+    "panel.9"
+   ],
+   "why": "a cut that would close a loop is not offered and nothing lands"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_taken_inlet_is_no_open_pin_and_a_hands_wire_is_not_cut",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_pin_refused_for_another_reason_stays_refused_beside_a_take_over",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "one take-over press cuts what it can, still refuses the missing-node pin and pushes one step"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_scene_geometry_has_nothing_to_cut_and_keeps_its_draw_order",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14",
+    "panel.10"
+   ],
+   "why": "scene.geometry takes several wires in draw order and the take-over cuts only the output's cable"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_an_outlet_into_scene_geometry_is_the_plain_chips",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14",
+    "panel.10"
+   ],
+   "why": "an outlet into scene.geometry offers no take-over and the plain press adds beside the existing wire"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_chip_names_every_cut_or_says_the_count_and_the_hover_has_them_all",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts TakeOver.lines labels and the 4-cable threshold of a synthetic TakeOver; wording of the chip"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_hover_says_the_wires_and_what_stays_refused_too",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts substrings of the hover tip; wording of a tooltip"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_words_are_the_canvases",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts port_said and source_said strings; a naming table"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_two_cuts_are_one_press_and_both_said",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "two cuts land in one press and one push, both taken ports rewired, and the cut is said"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_two_outlets_on_one_taken_port_cut_one_cable_and_the_second_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14",
+    "panel.10"
+   ],
+   "why": "two outlets on one taken port cut one cable and the second is refused, leaving only the first"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_meta_bus_cable_is_not_a_cut",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "a port fed only by the meta controller's bus cable is free and gets no chip"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_taking_another_groups_cable_opens_that_groups_pin",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_plain_chip_lands_on_a_free_all_outputs",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "plain wire as saved on a free port with one push, which test_no_chip_with_nothing_taken_or_nothing_open already asserts on output.1.image",
+   "covered_by": "tests/test_wire_take_over.py::test_no_chip_with_nothing_taken_or_nothing_open"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_member_feeding_another_port_leaves_its_other_pin_open",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "the plain press lands the free port, never cuts the taken one, and the take-over then closes its pin"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_an_outlet_saying_nothing_it_fed_closes_once_its_member_feeds_outside",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "exercises the no-'was' fallback of open_ports and the NO_WAS/NOTHING_OPEN constants; a legacy-port rule"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_plain_chip_never_cuts_whatever_feeds_the_port",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "the plain press refuses a taken port whatever feeds it, pushes nothing and lands nothing"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_cut_outlets_pin_opens_though_its_member_feeds_another_port",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "a pin whose port was taken by another source reads open though its member feeds another port"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_press_after_the_loadable_moved_refuses_in_words_and_cuts_nothing",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_press_after_a_reload_of_the_same_loadable_refuses",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_press_once_the_group_is_gone_refuses",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_press_once_the_plan_is_gone_refuses",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "a press whose group lost its ports refuses in words, pushes nothing and lands nothing"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_chip_is_drawn_inside_the_pane_and_a_click_lands_it",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_plain_chip_by_the_mouse_never_cuts",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_loadable_changed_while_the_mouse_is_down_refuses",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_load_taking_the_group_under_a_held_chip_says_so_at_the_release",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_port_coming_free_under_a_held_chip_says_so_at_the_release",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_letting_go_off_the_chip_says_nothing_and_cuts_nothing",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_chip_fits_the_narrowest_pane",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test function is no longer in the file: the corpus cut (#533) removed it with the rig it used"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "app.frame reads only attributes a real Panel sets, so the first frame of the app cannot crash on a name only a test stub has",
+   "severity": 3,
+   "why": "a stub-only attribute (restart_requested) once crashed every launch on its first frame; no spec outcome covers the panel's surface to app.frame"
+  }
+ ]
+}

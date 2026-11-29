@@ -1,0 +1,181 @@
+{
+ "unit": "panel-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_black_is_clear.py::test_the_selection_shows_a_keyed_nodes_knobs",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_an_effects_key_toggles_are_checkboxes",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; the rewrite note addresses its clumsiness, not its worth"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_node_menu_keys_a_node_in_one_undo_step",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_node_menu_has_black_is_clear_on_a_picture_node",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_black_is_clear_on_the_media_page_by_the_mouse",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_the_device_menu_lists_the_renderers_clouds",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control.py::test_taper_round_trip",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control.py::test_reset_resolves_to_selected_scene",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control.py::test_reset_all_undo_window",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control.py::test_undo_window_lapses",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control.py::test_scene_change_discards_undo",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control.py::test_panel_draws_headless",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_bipolar_fader_rests_centred_and_a_drag_near_centre_lands_on_zero",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_drag_on_the_pad_sets_both_params",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_knob_turns_one_axis_and_a_double_click_centres_it",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_the_pad_shows_a_lane_riding_it",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_slow_fine_drag_on_a_tapered_knob_adds_up",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_letting_go_of_shift_mid_drag_does_not_jump_the_pad",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_ridden_knobs_readout_stays_in_its_column",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_double_click_held_into_a_drag_moves_from_the_detent",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_without_the_kit_a_packed_pad_is_its_sliders",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_stack_inlet_of_a_saved_group_stays_open",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_saved_stack_inlet_has_words_in_the_patch_list",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_desk_edit_on_the_page_redraws_and_keeps_the_faders_catch",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_no_offer_for_a_control_that_cannot_be_mapped",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_the_chip_draws_on_the_graph_head_the_loadable_strip_and_system",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; the rewrite note addresses its clumsiness, not its worth"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_window_the_meta_lacks_is_said_on_output_and_the_graph_head",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_pad_on_the_other_deck_moves_no_face_here",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_dial.py::test_picking_a_reading_on_the_pad_node_sets_it",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_stick_feel_is_picked_on_system",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_pad_picture_shows_a_dialed_stick",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; the rewrite note addresses its clumsiness, not its worth"
+  },
+  {
+   "id": "tests/test_dial.py::test_an_unplugged_pad_draws_no_sectors_and_is_never_asked",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; the rewrite note addresses its clumsiness, not its worth"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_second_pads_dial_route_leaves_the_primarys_stick_alone",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_a_file_with_no_spec_still_gets_a_tile",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; a break in it would fail this test"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_dropping_a_first_instance_effect_on_a_cable_keeps_its_slots",
+   "overturn": false,
+   "why": "the body drives or asserts the named outcome; the rewrite note addresses its clumsiness, not its worth"
+  }
+ ]
+}

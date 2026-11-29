@@ -1,0 +1,358 @@
+{
+ "unit": "devices-4",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_hands_leap.py::test_the_source_connects_on_a_thread_and_sets_the_tracking_mode",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_refused_connection_reports_and_stays_off",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_device_and_a_frame_make_hands_that_go_stale",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_tracking_frame_after_a_bad_status_puts_the_hands_back_on_the_router",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_tracking_frame_yields_a_complete_skeleton_per_side_that_goes_stale",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_the_skeleton_is_the_more_confident_hand_of_a_side",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_skeleton_that_cannot_be_read_never_costs_the_features",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_hands_io_keeps_the_skeletons_of_the_hands_present_only",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_close_disconnects_and_swallows_a_failure",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_hands_io_builds_the_real_source_by_default_and_closes_it",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_open_out_prefers_an_existing_port_else_makes_a_virtual_one",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_open_out_reports_a_refusing_backend",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_failed_open_is_said_once_and_retried",
+   "overturn": true,
+   "why": "the said-once-on-stderr and retry-on-schedule behaviour of bridge.OutPort is proved end to end by the lost-DAW-port test (backend refusing, count of 'no backend' on stderr == 1, retried each RECONNECT_S, reopened); 'HandsIO opens no port' is also asserted by test_hands_io_builds_the_real_source_by_default_and_closes_it",
+   "reason": "duplicate",
+   "covered_by": "tests/test_hands.py::test_a_lost_daw_port_is_looked_for_again_and_the_daw_resynced"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_hands_in_the_scene_are_solid_and_in_front_of_or_behind_the_shape",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_scene_holds_the_hands_so_the_effects_bend_them_and_the_history_keeps_them",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_a_glass_without_the_scene_still_gets_the_hands_layer",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_guide_never_rides_the_scene",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_a_raising_hand_in_the_scene_costs_the_scene_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_a_depth_aware_layer_goes_behind_the_shape",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_scenes_depth_resolves_out_of_the_multisampled_target",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_presenter_carries_the_hands_the_readout_and_the_dim_in_every_wiring",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_a_second_hands_node_on_a_presenter_glass_matches_the_target",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_mirror_and_an_output_flip_each_flip_the_hands_once",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_closed_hand_turns_the_camera_one_for_one_and_it_stays",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_an_open_hand_moves_freely_and_closing_continues_with_no_jump",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_fist_closing_at_an_angle_does_not_slam_the_camera_there",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_grab_debounce_is_the_clutchs_edge",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_palm_crossing_the_seam_is_one_turn_with_no_sweep",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_seam_is_the_shortest_way_at_any_depth",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_camera_crossing_its_own_seam_wraps",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_whole_turns_keep_adding_up",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_lost_hand_is_an_opened_clutch_and_returns_with_no_jump",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_the_box_keeps_out_moves_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_passing_just_outside_the_cone_does_not_sweep_the_camera",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_twist_inside_the_cone_is_no_step_on_the_way_out",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_depth_is_signed_and_scales_the_turn",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_row_with_no_gate_is_dormant_and_says_so",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_source_that_is_no_circle_is_dormant",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_clamped_target_stops_at_its_end",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_target_that_cannot_turn_is_dormant",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_feel_on_the_row_is_not_read",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_it_is_the_loadables_row_never_the_meta",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_disabled_row_turns_nothing_and_a_new_one_starts_afresh",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_room_lane_on_a_wrapping_target_lands_the_clutched_turn",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_room_lane_on_a_clamped_target_stays_the_fader",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_flipping_to_turn_lands_as_a_wire_does",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_to_the_other_hand_takes_its_clutch",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_keeps_a_gate_someone_picked",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_onto_a_clamped_target_lands_the_fader",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_to_a_source_that_is_no_circle_lands_its_row",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_a_plain_row_keeps_what_it_was",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_a_room_row_onto_a_wrapping_target_lands_the_orbit",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_cable_moved_on_the_graph_lands_as_a_wire_does",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_one_clutch_closure_is_one_undo_step",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_still_fist_past_the_settle_time_is_still_one_step",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_two_rows_turning_together_are_one_step",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_closure_that_moved_nothing_leaves_no_step",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_lost_past_the_grace_closes_the_step",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_twenty_dropouts_are_still_one_step",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_an_undo_with_the_fist_still_closed_stops_the_turn_until_it_opens",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_dropout_with_the_fist_closed_is_not_letting_go_of_the_cut",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_cut_clears_after_the_same_grace_with_the_hand_gone",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_cut_is_each_rows_own",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_load_with_the_fist_closed_cuts_the_new_loadables_row_only_until_it_opens",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_deck_that_is_not_installed_has_its_own_step_and_cut",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_another_decks_turn_keeps_no_step_on_this_undo",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_save_has_the_row_and_the_turned_camera",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_an_orbit_moves_the_deck_it_is_on_and_no_other",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_an_orbit_starting_under_a_held_chase_leaves_the_verb_on",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_chase_pressed_during_an_orbit_cuts_the_turn_and_the_fist_opening_leaves_the_verb",
+   "overturn": false,
+   "why": "body protects the named outcome (or is a clumsy rewrite of it)"
+  }
+ ]
+}

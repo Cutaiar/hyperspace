@@ -1,0 +1,904 @@
+{
+ "unit": "render-6",
+ "area": "render",
+ "tests": [
+  {
+   "id": "tests/test_lookback_migration.py::test_the_trail_is_public_parts",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "migrates a look-back doc and checks the public parts, wires, values and notes it becomes"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_gap_of_none_is_every_frame_and_contrast_brings_a_curve",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "gap 0 gives every-frame delay and contrast 2 adds a Curve with shape 0.5"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_defaults_are_the_old_look_backs",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a look-back with no saved values migrates to the old defaults (8 deep, 30 Hz, level 0.4)"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_only_what_is_wired_is_cut",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a look-back with no occluder or cover wired gets no matte or cut parts"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_echo_pins_are_reads_and_a_deeper_one_a_second_delay",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "echo pins become Reads and a pin past the echoes gets a second delay, and the graph reads clean"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_second_look_back_has_its_own_parts_and_knobs",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a second look-back migrates to its own numbered parts and knob values"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_new_parts_take_the_next_free_instance",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "migrated parts take free instance numbers beside the patch's own fade, delay and cut"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_rows_retarget_with_their_ranges",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "rows on dream knobs retarget to the parts with rescaled ranges, the gap row is left out and said"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_macro_on_darken_is_copied_and_turned_over",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a macro sub on dream.darken is copied onto fx.fade.level with its range turned over"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_patch_with_no_look_back_drops_its_retired_knobs_only",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a patch with no look-back loses its retired dream knobs and rows but keeps darken and mix"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_patch_naming_none_is_handed_back",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a patch naming no look-back passes through with no notes, though it asserts object identity",
+   "rewrite": "assert got == doc and notes == [], not `got is doc`"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_it_runs_once",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "reads corpus/party-tracer.json; the test was deleted with the corpus in #533"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_the_ladder_runs_it_last",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "reads corpus/party-tracer.json; the test was deleted with the corpus in #533"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_fragment_retires_its_look_back_and_its_ports",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a saved fragment holding a look-back becomes trail and fade ports with converted values"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_an_old_look_back_file_loads_migrated_with_no_unknown_id",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "loaded corpus/party-tracer.json through headless.resave; deleted with the corpus in #533"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_an_old_echo_pin_file_loads_migrated",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "loaded fixtures/presets/echo-faces.json through headless.resave; deleted in #533"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_every_saved_look_migrates_to_no_look_back",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "swept the deleted corpus's saved looks; the corpus is gone and the test with it"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_the_parts_draw_whatever_the_master_switch_said",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "fx.on off and fx.mix are compensated so the parts draw and the patch's other effects stay as they drew"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_look_back_lands_folded_in_one_group_of_its_parts",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "parts land in one new group numbered past the file's groups and the input doc is not mutated",
+   "rewrite": "drop the name and open assertions (presentation); assert the group id is past the file's, members are the parts, the other group and input doc are untouched"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_an_old_look_back_file_opens_with_its_group",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "read corpus/party-tracer.json via headless.resave; deleted with the corpus in #533"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a look-back that was in a group brings its parts into that group, no second group"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_keeps_none_of_the_dreams_values",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a fragment with a look-back and no dream drops dream.* values, keeps the converted fade level and passes check"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_look_back_into_a_look_back_takes_the_first_ones_parts",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a look-back wired into a second one feeds the first one's trail into fade.2 and the graph reads clean"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_the_master_switch_keeps_wire_declared_and_default_mix_effects_as_they_drew",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an effect declared only by a wire keeps its off state and default-mix scaling under the master switch fix"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a fragment's own lfo row on dream.contrast ends driving only the Curve and passes check"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a desk row onto the host's dream is dropped, its Curve copy kept, and check passes"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_malformed_fragment_migrates_and_is_refused_by_check",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a malformed fragment migrates without raising and patches.check refuses it in words"
+  },
+  {
+   "id": "tests/test_lookback_parts_exact.py::test_the_migrated_trail_is_the_old_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "draws the migrated parts through the renderer over changing pictures and compares to a numpy oracle of the old trail within 1-2 levels"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_oracle_counts_known_points",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "checks the numpy oracle against known inside points and a hand-computed smooth count that the GPU twins are measured by"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_smooth_count_is_continuous_where_the_whole_count_steps",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same smoothness check as the every-power test, for power 2 only",
+   "covered_by": "tests/test_mandel.py::test_the_smooth_count_holds_for_every_power"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_smooth_count_holds_for_every_power",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "the oracle's escape count has no step jumps along a ray for powers 2, 3, 5 and 8"
+  },
+  {
+   "id": "tests/test_mandel.py::test_periodicity_stops_the_inside_early_and_agrees_with_the_oracle",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the CPU periodicity shortcut's settle step and 0.002 agreement, an internal speed-up the GPU twin tests cover"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_cardioid_test_never_calls_an_outside_point_inside",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the CPU in_cardioid helper against the oracle, a private speed-up"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_binomial_expansion_is_the_difference_of_powers",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the binomial_delta helper's algebra, which the perturbation oracle test exercises through the outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_expansion_keeps_a_tiny_delta_that_subtraction_loses_in_float32",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins why the helper is written as an expansion; deep-zoom pictures are held by the GPU twin tests"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_reference_orbit_is_the_iteration_and_ends_past_the_bail",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "reference_orbit equals the plain iteration and stops past the bail or at the cap"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_rebase_rule",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the exact rebase predicate on three points, an internal rule"
+  },
+  {
+   "id": "tests/test_mandel.py::test_perturbation_in_float64_is_the_oracle",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "reference orbit, expansion and rebase in float64 count what direct float64 iteration counts for five views"
+  },
+  {
+   "id": "tests/test_mandel.py::test_without_the_rebase_a_reference_that_escapes_early_glitches",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "needs a rebasing=False switch that exists only for the test; the rebase's effect is held by the deep GPU tests"
+  },
+  {
+   "id": "tests/test_mandel.py::test_float32_perturbation_beats_float32_direct_deep_in",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the same comparison of float32 direct against perturbation, with the GPU pass as well",
+   "covered_by": "tests/test_mandel.py::test_the_perturbation_tier_deep_in_is_its_float32_twin_and_near_the_oracle"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_tile_is_flagged_by_its_border_alone",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the tile_flags helper of the skip optimisation"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_tile_cut_short_at_the_edge_reads_its_own_last_row_and_column",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the tile_flags helper's edge-tile rule"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_border_mask_is_where_the_rule_reads",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the is_edge helper's mask"
+  },
+  {
+   "id": "tests/test_mandel.py::test_filling_the_mandelbrot_set_by_tiles_changes_almost_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the CPU fill_tiles model of the skip; the GPU test of the picture covers the outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_where_the_skip_may_run",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the skip_valid truth table, a private rule for when an optimisation is allowed"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_render_size_keeps_the_aspect_and_never_upscales_past_the_output",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "render_size gives the Size's lines at the output's aspect and never past the output"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_tier_switches_past_ten_thousand",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the PERTURB_AT threshold of 1e4, a tuning choice"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_pan_moves_the_picture_the_same_on_screen_at_any_depth",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "a pan drive moves the centre one tenth of a view height in 0.1 s at zoom 1 and 1e6"
+  },
+  {
+   "id": "tests/test_mandel.py::test_dive_doubles_and_every_drive_moves_by_the_view",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "dive doubles the zoom and the c and z0 drives move by the view's height and no more"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_drive_at_rest_writes_nothing_and_a_term_stays_in_range",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "at rest advance leaves every value unchanged and a held pan stops at the range end"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_drives_run_only_while_the_effect_draws",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24",
+    "render.27"
+   ],
+   "why": "FxState.advance moves the centre only once the effect is on"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_reference_is_kept_until_a_term_changes_or_it_leaves_the_view",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins Reference.stale's cache rule, a cost choice; the picture test covers the outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_file_declares_its_hook_and_a_wrong_hook_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22",
+    "render.27"
+   ],
+   "why": "mandel.glsl declares its hook and a header with an unknown @hook raises SpecError"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_zoom_reads_in_figures_and_a_power_of_ten",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins readout wording of one param, which the spec says is free to change"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_direct_tier_is_its_float32_twin",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "GPU direct tier matches its numpy float32 twin and the float64 oracle for four views"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_perturbation_tier_deep_in_is_its_float32_twin_and_near_the_oracle",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "GPU perturbation at 1e6 matches its twin and the oracle and beats the direct tier"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_skip_fills_whole_tiles_and_moves_almost_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "reads the private tiles texture and compares it with tile_flags; the picture is held by how_it_computes"
+  },
+  {
+   "id": "tests/test_mandel.py::test_how_it_computes_never_changes_what_it_shows",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "every Size, the tier and the skip draw the same picture to float32 error"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_size_renders_at_its_lines_and_upscales",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "at Size 540 a 960x720 output renders 720x540 and upscales into a full opaque picture"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_reference_is_made_again_only_when_it_must_be",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts the private references stat, a cache choice; redraw continuity is held by the new-reference test"
+  },
+  {
+   "id": "tests/test_mandel.py::test_inside_black_coloured_and_the_ramp",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "the inside is black or coloured, the ramp output is coloured and the steps output is grey"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_drive_moves_the_picture_through_the_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "running the pass advances the pan drive by the elapsed time times the view"
+  },
+  {
+   "id": "tests/test_mandel.py::test_every_size_is_a_choice_of_lines",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares the Size choice list to a constant and asserts PERTURB_AT, internal tables"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_rig_bench_runs_and_prints_a_line_a_size",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "smoke test of a rig benchmark tool whose numbers are not the show's"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_shader_reads_no_clock",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "checks the source text for u_time; the picture-the-same-two-hours-in test proves it by behaviour",
+   "covered_by": "tests/test_mandel.py::test_the_picture_is_the_same_a_second_and_two_hours_in"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_picture_is_the_same_a_second_and_two_hours_in",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24",
+    "render.27"
+   ],
+   "why": "the same view drawn at 1 s and 7231.9 s is byte for byte the same picture"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_drive_held_an_hour_moves_by_the_view_and_no_more",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "an hour of a held pan moves the centre the stated distance and a later step moves the picture as an early one does"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_step_of_a_drive_moves_nothing_until_the_next_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "setting a drive knob with no frame time passing leaves the drawn picture byte-identical"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_new_reference_redraws_the_same_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "panning the reference out of view and back draws the same picture to float32 error"
+  },
+  {
+   "id": "tests/test_mandel.py::test_deep_periodicity_compares_parts_and_finds_no_false_inside",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "at 1e12 every pixel escapes on the CPU twin and the GPU pass paints no false inside"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_rebase_from_a_start_off_zero_keeps_a_tiny_delta",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "CPU twin of the off-zero rebase case that the deep Julia GPU test measures against the oracle",
+   "covered_by": "tests/test_mandel.py::test_a_deep_julia_view_off_zero_is_its_oracle"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_deep_julia_view_off_zero_is_its_oracle",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "a Julia view at 1e9 off zero draws the oracle's inside and outside"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_deleted_instance_frees_its_gl_objects",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "dropping the effect from the patch releases its border, tile and reference textures"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_reload_of_the_module_drops_the_old_objects",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "swaps the Gl class to fake a module reload, reload scaffolding the fx reload test covers",
+   "covered_by": "tests/test_mandel.py::test_a_reload_of_fx_drops_them_too"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_reload_of_fx_drops_them_too",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "a chain reload drops the mandel GL objects and the effect draws again after"
+  },
+  {
+   "id": "tests/test_mandel.py::test_it_says_it_is_a_generator_and_an_ordinary_effect_does_not",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "hook mapping already held by the file-declares-its-hook test, and drawing from nothing by the wired-in tests",
+   "covered_by": "tests/test_mandel.py::test_the_file_declares_its_hook_and_a_wrong_hook_is_refused"
+  },
+  {
+   "id": "tests/test_mandel.py::test_with_nothing_wired_in_it_draws_the_whole_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "an unwired mandel draws a bright frame equal to the wired one while an ordinary effect with no input draws nothing"
+  },
+  {
+   "id": "tests/test_mandel.py::test_with_nothing_wired_in_and_switched_off_it_draws_nothing",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the off-from-start case is the second half of the switched-off-after-drawing test",
+   "covered_by": "tests/test_mandel.py::test_switched_off_after_drawing_unwired_it_leaves_the_ground"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_coloured_inside_under_perturbation_is_the_float64_oracle",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "CPU twin of the coloured-inside rule, plus asserts the retired old rule's banding; the GPU twin test holds the outcome",
+   "covered_by": "tests/test_mandel.py::test_the_gpu_coloured_inside_is_its_float32_twin_deep_in"
+  },
+  {
+   "id": "tests/test_mandel.py::test_settling_is_the_multiplier_not_the_tolerance",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the oracle's settle formula, an internal colouring rule"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_shader_holds_the_settle_constants",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "greps constants out of the shader text to match Python; the GPU twin tests catch real drift"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_gpu_coloured_inside_is_its_float32_twin_deep_in",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "the GPU coloured inside at 1e6 matches the float32 twin and the float64 oracle"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_coloured_inside_in_the_direct_tier_is_the_oracle",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "the direct tier's coloured inside matches the float64 oracle"
+  },
+  {
+   "id": "tests/test_mandel.py::test_c_on_a_julia_slice_is_slowed_to_what_the_picture_takes",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "a second of the c drive on a Julia slice moves c a small share of the view and the picture changes about as much as a pan"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_measured_scale_follows_the_picture_across_views",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "the measured c scale makes a c step change the picture about as a pan does over three Julia views"
+  },
+  {
+   "id": "tests/test_mandel.py::test_an_unused_term_and_pan_keep_their_rates_and_the_rate_never_jumps",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "unused terms and pan keep their rates and a running c drive's step never more than doubles"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_packed_border_slots_are_a_tiles_border",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the border_slot packing of the skip pre-pass"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_skip_with_the_packed_pass_flags_what_the_rule_flags",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "reads the private tiles texture against tile_flags, a skip internal"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_skip_rests_where_few_tiles_are_flagged_and_looks_again",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins SkipGate's rest and probe schedule, a tuning choice"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_context_with_no_queries_keeps_the_skip_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins SkipGate's fallback with a fake context that has no queries"
+  },
+  {
+   "id": "tests/test_mandel.py::test_on_the_gpu_the_skip_turns_itself_off_and_the_picture_stays",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the skip's self-rest stats; the picture's sameness is held by how_it_computes"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_binomial_without_an_array_is_the_difference_for_every_power",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "the GPU pass deep in for powers 2, 3 and 5 matches the float32 perturbation twin"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_dive_wakes_a_resting_skip_at_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins SkipGate's wake-on-doubling rule, a tuning choice"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_drive_after_rest_measures_where_the_terms_are_now",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "after a rest the first drive frame moves c at the rate measured at the new c"
+  },
+  {
+   "id": "tests/test_mandel.py::test_z0_at_zero_on_the_mandelbrot_slice_does_not_lurch",
+   "verdict": "keep",
+   "outcomes": [
+    "render.27"
+   ],
+   "why": "a z0 drive at zero starts at a tenth of the view's rate, not a whole view a second"
+  },
+  {
+   "id": "tests/test_mandel.py::test_every_gate_on_a_chain_shares_one_query_pool",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts fake query objects made, GPU query bookkeeping"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_render_too_wide_for_the_packed_pass_runs_without_the_skip",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2",
+    "render.27"
+   ],
+   "why": "a render wider than the packed pass allows draws the same picture without the skip instead of failing"
+  },
+  {
+   "id": "tests/test_mandel.py::test_switched_off_after_drawing_unwired_it_leaves_the_ground",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23",
+    "render.27"
+   ],
+   "why": "an unwired mandel switched off clears to the ground on direct and flipped outputs"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mattes_thumbnail_is_what_its_promotion_shows_the_right_way_up",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30",
+    "render.40"
+   ],
+   "why": "a matte's thumbnail is grey and has the same halves as its promotion, the right way up"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_picture_after_a_mask_is_still_in_colour",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "a picture node's thumbnail after a mask thumbnail keeps its colour"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mask_is_never_read_for_a_hue",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private hue_reads and _hue_pending counters, the thumbnail cache's bookkeeping"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mask_nothing_pulled_is_not_made_for_its_thumbnail",
+   "verdict": "keep",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "a matte on an unselected switch input makes no thumbnail and is thumbnailed once selected"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_dangling_matte_is_not_built_so_no_thumbnail_makes_it",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the same thumbnail-never-makes-a-mask rule as the nothing-pulled test, for an unbuilt matte",
+   "covered_by": "tests/test_mask_thumbnails.py::test_a_mask_nothing_pulled_is_not_made_for_its_thumbnail"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mask_the_frame_did_not_ask_for_is_not_made_for_its_thumbnail",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the same thumbnail-never-makes-a-mask rule, for a muted output",
+   "covered_by": "tests/test_mask_thumbnails.py::test_a_mask_nothing_pulled_is_not_made_for_its_thumbnail"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mask_a_pictures_repaint_made_shows_whatever_the_order",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.40"
+   ],
+   "why": "cut and matte thumbnails both wanted, only counts and one matte pass are asserted",
+   "rewrite": "assert the matte thumbnail's pixels equal the matte whichever order the wants were made in, not only the count"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_failing_flip_read_costs_one_thumbnail_not_the_frames_end",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2",
+    "render.40"
+   ],
+   "why": "a raising mask_flip loses one thumbnail, the other is copied, the error is kept and the frame ends"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_hot_reload_makes_the_mask_pass_again",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drops r.thumbs and calls the private _thumbs, reload scaffolding the spec leaves out"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_peak_passes_a_saturated_colour_luma_does_not",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "a saturated red passes a peak matte and fails a luma one",
+   "rewrite": "drop the exact node.said wording from the assert"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_linear_peak_at_an_eighth_is_four_times_the_peak",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "peak linear at key and soft one eighth equals min(4*peak,1) to a byte"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_linear_is_a_straight_line_smooth_is_not",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "linear ramp is the straight line and the smooth ramp bends it"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_a_saved_matte_draws_as_it_did",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "the default luma smooth matte draws the old smoothstep bytes"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_a_narrow_smooth_matte_keeps_its_edges",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "an alpha matte keyed at 1 with a float-eps softness gives 0.5 and not 0.35"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_mirror_from_before_the_room_is_given_one_never_declared_twice",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "covers a hot reload keeping a meta controller from an older build, the reload scaffolding the spec leaves out"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_the_real_picture_check_passes_an_old_loadable",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "drove the migration tool over the corpus loadables; deleted in #533"
+  },
+  {
+   "id": "tests/test_modulation.py::test_rate_multiplies_the_integrator",
+   "verdict": "keep",
+   "outcomes": [
+    "render.9"
+   ],
+   "why": "integrate scales ang by the rate and a negative rate turns the plane back"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_no_patch_reaches_the_other_deck",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is gone from test_on_off_air.py after the corpus cut (#533) removed the corpus-driven deck tests"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_on_air_keeps_its_frame_while_the_other_deck_is_edited",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is gone from test_on_off_air.py after the corpus cut (#533) removed the corpus-driven deck tests"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_a_bus_cable_cut_off_air_stays_off_the_picture_on_air",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is gone from test_on_off_air.py after the corpus cut (#533) removed the corpus-driven deck tests"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_a_graph_edit_off_air_leaves_the_wiring_on_air",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is gone from test_on_off_air.py after the corpus cut (#533) removed the corpus-driven deck tests"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_a_blank_graph_off_air_leaves_on_air_whole_and_a_fade_into_it_is_black",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is gone from test_on_off_air.py after the corpus cut (#533) removed the corpus-driven deck tests"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_preview_size_keeps_the_aspect_under_both_caps",
+   "verdict": "keep",
+   "outcomes": [
+    "render.37"
+   ],
+   "why": "preview_size keeps the aspect under the render cap and the output's own cap"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_each_deck_makes_its_own_thumbnails",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is gone from test_on_off_air.py after the corpus cut (#533) removed the corpus-driven deck tests"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "An old saved look-back opens as the same look in public parts (Curve, Fade, Resize, Delay, Trail, Matte, Cut), once, with its rows, macros and fragment ports retargeted, in one folded group",
+   "severity": 2,
+   "why": "a saved patch with a look-back must keep drawing its trail; render.33 names only the unit conversion and library.7 the ladder in general"
+  }
+ ]
+}

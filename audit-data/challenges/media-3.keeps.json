@@ -1,0 +1,391 @@
+{
+ "unit": "media-3",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_media_transport.py::test_double_and_reverse",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_rate_zero_holds",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_pos_latch_scrubs_then_plays_on",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_lfo_on_pos_drives_playhead",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_jog_spins_and_coasts",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_rate_change_is_immediate",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_loop_modes",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_pingpong_reverse_off_the_start",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_zero_duration_is_zero",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_leaving_pingpong_plays_forward",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_rate_1_is_every_sample_once_in_order_and_on_the_transport",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_rate_1_with_the_clocks_out_of_phase_repeats_and_skips_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_slower_audio_clock_is_held_in_sync_by_a_bend_too_small_to_hear",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_any_rate_reads_that_many_samples_a_sample",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_rate_change_glides_inside_one_block",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_reverse_through_zero_speed_is_a_turn_not_a_click",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_rate_past_what_a_block_may_read_is_clamped",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_rate_0_is_silence_after_one_block_fading_and_reads_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_play_after_a_hold_starts_on_the_transport_and_fades_in",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_jogs_dying_coast_fades_out_with_the_speed",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_far_scrub_is_a_crossfade_within_one_block_then_on_the_transport",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_scrub_at_rate_0_lands_silent",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_drag_of_pos_reads_at_the_speed_of_the_drag",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_small_error_slews_without_a_click_and_closes",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_clocks_jitter_is_no_error_at_any_rate",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_after_a_slew_rate_1_comes_back_to_whole_samples",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_slew_against_a_slow_transport_never_stops_the_tape",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_inside_the_dead_band_the_head_is_left_alone",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_stuck_frame_thread_is_ridden_through_then_faded_not_free_run",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_loop_wrap_reads_straight_through_the_seam_in_order",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_reverse_reads_back_through_the_seam",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_error_is_measured_the_short_way_round_the_loop",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_loop_shorter_than_a_fast_block_goes_round_more_than_once",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_once_clip_parked_at_its_end_fades_and_stays_silent",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_short_clip_needs_no_prefetch_a_whole_track_wraps_on_what_it_holds",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_long_tracks_wrap_fades_out_and_back_when_the_window_arrives",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_once_clip_running_out_of_track_fades_while_it_has_samples",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_pingpong_bounce_at_the_track_end_has_no_step",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_track_far_shorter_than_its_loop_fades_out_and_back",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_few_ms_short_of_the_loop_is_bridged_at_full_level",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_track_past_the_picture_is_cut_at_the_pictures_end",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_gain_move_glides_across_a_block",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_voice_turned_off_fades_in_one_block_and_is_let_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_voice_that_cannot_be_read_is_let_go_and_keeps_counting_no_more",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_voice_with_nothing_to_hear_yet_reads_nothing_and_keeps_up",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_new_voice_fades_in_and_two_transports_on_one_track_read_apart",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_callback_allocates_nothing_once_warm",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_mix_still_lands_in_the_analyzers_ring_as_it_is_heard",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_through_the_channels_a_voice_is_its_transport_a_hold_included",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_real_clip_at_rate_2_is_an_octave_up_and_backwards_is_the_same_tone",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_transport_says_how_it_is_really_moving",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_transport_tells_a_drag_from_a_jump",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_duration_and_fps",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_want_decodes_that_frame",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_backward_seek",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_sequential_forward",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_gif_is_timed",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_proxy_made_once_and_used",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_proxy_shape",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_long_clip_gets_no_proxy",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_close_joins_thread",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_open_is_idempotent",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_truncated_file_is_error",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_adapter_routes_video",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_close_during_long_decode_is_quick",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_cancel_all_stops_a_running_proxy",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_media_video.py::test_make_proxy_cancelled_returns_none",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_two_decks_channels_read_through_one_set_of_sources",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_media_state_from_before_the_split_finds_its_sources",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_default_name_carries_the_mac",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_an_ask_opens_then_closes_a_sender_and_its_tap",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_turning_ndi_off_keeps_a_syphon_publisher_and_the_tap",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_on_again_keeps_the_configs_name",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_a_publish_only_output_is_configs_alone",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_the_choice_is_this_macs_file_and_wins_at_launch",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_a_missing_or_bad_file_is_no_choice",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_road_follows_the_air_when_it_moves",
+   "overturn": false,
+   "why": "body protects the named outcome; not a duplicate or internal-value check"
+  }
+ ]
+}

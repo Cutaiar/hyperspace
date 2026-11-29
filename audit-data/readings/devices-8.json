@@ -1,0 +1,1000 @@
+{
+ "unit": "devices-8",
+ "area": "devices",
+ "tests": [
+  {
+   "id": "tests/test_osc.py::test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33",
+    "devices.7"
+   ],
+   "why": "adds an OSC device from its entry alone, sends /x and /y over real UDP and asserts the routed params move, base untouched, lanes NaN/lost, and the device leaves the router when removed"
+  },
+  {
+   "id": "tests/test_osc.py::test_a_hit_with_velocity_fires_its_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33"
+   ],
+   "why": "sends /hit with velocity and asserts the toggle flips, abs lands the velocity, 0 presses nothing and a stray address does nothing"
+  },
+  {
+   "id": "tests/test_osc.py::test_lost_after_the_timeout_and_back_on_the_next_message",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33"
+   ],
+   "why": "asserts connected inside timeout, lost after it with the fader held, and connected again on the next message"
+  },
+  {
+   "id": "tests/test_osc.py::test_hold_false_lets_the_routes_go_in_a_silence",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33"
+   ],
+   "why": "with hold=false asserts the route goes dormant on silence and a lane not resent stays NaN"
+  },
+  {
+   "id": "tests/test_osc.py::test_a_learn_armed_for_the_role_takes_a_hit_as_a_row_and_a_fader_as_a_route",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33"
+   ],
+   "why": "arms a Learn for the role, asserts a hit lands a toggle row, a small nudge does not end the learn and a big fader move lands the route"
+  },
+  {
+   "id": "tests/test_osc.py::test_a_busy_port_is_an_error_line_and_comes_up_when_it_frees",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33",
+    "devices.2"
+   ],
+   "why": "holds a UDP port itself, asserts an error status with one note, then that the device comes up after RETRY_S once freed"
+  },
+  {
+   "id": "tests/test_osc.py::test_a_bad_entry_is_an_error_line_never_a_crash",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.1",
+    "devices.33"
+   ],
+   "why": "ten bad entries each become an error status on the device and never raise"
+  },
+  {
+   "id": "tests/test_osc.py::test_an_osc_role_on_a_fed_scheme_is_refused_and_an_off_one_still_lists_its_scheme",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.3",
+    "devices.7"
+   ],
+   "why": "asserts a role feeding an already-fed scheme is a RefusedDevice and an off entry still lists its scheme and wants"
+  },
+  {
+   "id": "tests/test_osc.py::test_an_off_osc_entry_imports_no_osc_library",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.43"
+   ],
+   "why": "runs a subprocess and asserts an off osc entry leaves pythonosc unimported"
+  },
+  {
+   "id": "tests/test_osc.py::test_only_osc_py_and_the_kind_table_name_the_osc_device",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.43"
+   ],
+   "why": "parses every module and asserts only devices.kinds, osc.py (and the reloader list) name the OSC device and app.py never does"
+  },
+  {
+   "id": "tests/test_osc.py::test_the_osc_value_mapping",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33"
+   ],
+   "why": "asserts an axis maps the first number through range and clamps"
+  },
+  {
+   "id": "tests/test_osc.py::test_a_meta_hit_row_waits_while_its_device_is_not_listed",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.3",
+    "devices.7"
+   ],
+   "why": "asserts a phone hit row survives load and rewrite with no phone listed and is accepted on enable once the registry lists it"
+  },
+  {
+   "id": "tests/test_osc.py::test_a_sender_that_dies_mid_press_lets_go_at_its_silence",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33"
+   ],
+   "why": "holds a momentary press, then asserts it is let go only once the sender is silent past the timeout"
+  },
+  {
+   "id": "tests/test_osc.py::test_a_dead_sender_does_not_block_another_buttons_release",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33"
+   ],
+   "why": "asserts the chase stays held by a second button after the sender dies and ends on that button's release"
+  },
+  {
+   "id": "tests/test_osc.py::test_a_sender_that_releases_lets_go_at_once_and_is_forgotten",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33"
+   ],
+   "why": "asserts a /hit 0 ends the momentary press at once"
+  },
+  {
+   "id": "tests/test_osc.py::test_a_row_going_under_an_osc_press_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33"
+   ],
+   "why": "removes the row under a held OSC press and asserts the chase lets go"
+  },
+  {
+   "id": "tests/test_osc.py::test_an_osc_device_closed_mid_press_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.33",
+    "devices.5"
+   ],
+   "why": "closes the device mid press and asserts the chase lets go"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_lanes_rest_and_travel",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts sticks rest at 0.5, triggers at 0 and full deflection reaches 0/1"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_release_edges",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts Pad.released/hat_released helpers on scripted prev frames; the release behaviour is proven through the router tests",
+   "covered_by": "tests/test_pad_learn.py::test_momentary_holds_a_toggle_while_the_button_is_down"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_stick_learns_a_push_route_into_the_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26"
+   ],
+   "why": "asserts a nudge inside LEARN_TRAVEL does nothing and a full push lands a centred push route on the owner"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_trigger_on_a_one_sided_fader_is_its_position",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26"
+   ],
+   "why": "asserts a trigger learn on a one-sided param lands a position route"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_desk_learn_ignores_the_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26"
+   ],
+   "why": "asserts a learn armed for the desk stays armed when a pad button and stick move"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_learn_on_a_second_pad_writes_its_qualified_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26",
+    "devices.3"
+   ],
+   "why": "asserts a second pad's button, stick and hat learns land pad@p2 / axis@p2 / hat@p2 rows while the primary's stay bare"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_camera_job_is_the_primary_pads_only",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25"
+   ],
+   "why": "asserts a second pad's unrouted stick leaves camera.yaw alone while the primary's orbits it"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_learn_p2_completes_only_from_the_second_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26",
+    "devices.7"
+   ],
+   "why": "asserts wants lists p2 and a learn armed for it completes only from the second pad, writing pad@p2:S"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_every_pad_has_back_but_the_right_joycon",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which models have a VIEW control and Joy-Con glyph strings, a model-table choice with no behaviour"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_closing_the_pad_device_lets_go_of_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.5",
+    "devices.25"
+   ],
+   "why": "closes a PadDevice with BACK held and asserts the chase is let go and the io dropped"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_pad_device_closed_lets_go_even_if_the_router_throws",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.5"
+   ],
+   "why": "asserts close still closes the pad io when the router's let-go raises"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_folder_holds_the_plan_and_lab_patches",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks plan 42 example patches that live only under docs/plans/assets (and the prototypes lab copy), not a shipped feature"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_example_patches_check_and_read",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks plan 42 example patches that live only under docs/plans/assets (and the prototypes lab copy), not a shipped feature"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_every_target_and_value_is_a_param_the_app_has",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks plan 42 example patches that live only under docs/plans/assets (and the prototypes lab copy), not a shipped feature"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_meta_rows_drive_the_pad_back",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks plan 42 example patches that live only under docs/plans/assets (and the prototypes lab copy), not a shipped feature"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_detents_wall_is_the_radial_split",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks plan 42 example patches that live only under docs/plans/assets (and the prototypes lab copy), not a shipped feature"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_spin_spin_reads_the_spin_either_way",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks plan 42 example patches that live only under docs/plans/assets (and the prototypes lab copy), not a shipped feature"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_lab_plays_the_patches_that_ship",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks plan 42 example patches that live only under docs/plans/assets (and the prototypes lab copy), not a shipped feature"
+  },
+  {
+   "id": "tests/test_pads_gesture.py::test_a_finger_is_x_and_y_up_high_and_lifting_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27"
+   ],
+   "why": "asserts a finger reads x/y/down and a lifted one reads NaN so its routes let go"
+  },
+  {
+   "id": "tests/test_pads_gesture.py::test_pinch_and_twist_start_at_rest_and_follow_the_two_fingers",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27"
+   ],
+   "why": "asserts pinch and twist rest at 0.5 and follow two fingers, restarting on a new second finger"
+  },
+  {
+   "id": "tests/test_pads_gesture.py::test_a_quick_still_touch_is_a_tap_and_a_drag_is_not",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27"
+   ],
+   "why": "asserts a quick still touch gives a one-frame tap and a drag gives none"
+  },
+  {
+   "id": "tests/test_pads_gesture.py::test_tilt_reads_gravity_with_the_documented_signs",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27"
+   ],
+   "why": "feeds gravity vectors and asserts roll and pitch rest at 0.5 and rise with the documented tilt signs"
+  },
+  {
+   "id": "tests/test_pads_gesture.py::test_spin_yaw_leaks_home_and_a_jolt_is_one_shake",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27"
+   ],
+   "why": "asserts spin/yaw respond and leak home and a jolt is a single one-frame shake"
+  },
+  {
+   "id": "tests/test_pads_gesture.py::test_models_ids_specs_and_glfw_guids",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.24",
+    "devices.23"
+   ],
+   "why": "asserts controller specs match the right models by id, family and USB id and GLFW guids parse to ids"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_the_reader_calibrates_learns_its_link_and_decodes_once_a_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "steps a fake hidapi reader and asserts calibration, link detection and one decode per report"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_a_report_is_kept_whatever_hidapi_said_of_the_bus",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts USB and BT reports are kept whichever bus hidapi claimed"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_outputs_go_out_on_change_after_the_take_over",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.28"
+   ],
+   "why": "asserts nothing is written until asked and an unchanged effect is not written twice"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_usb_output_length_is_learned_and_bluetooth_is_framed",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.28"
+   ],
+   "why": "asserts a refused 64-byte write falls back to 63 and BT output is CRC-framed with a rising sequence"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_the_hub_lends_pads_by_controller_in_list_order",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.24"
+   ],
+   "why": "asserts the hub lends pads by controller spec in list order, keeps a held one and takes unplugged ones back"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_a_tape_records_and_reads_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "records a tape, reads it back looped on a clock and rejects a wrong-schema tape"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_a_sony_pad_reads_as_the_pads_vocabulary_with_touch_and_motion",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.27"
+   ],
+   "why": "polls a Sony reader through Pad and asserts buttons, lanes, touch and motion in the pad vocabulary"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_an_xbox_pad_has_no_extras_and_a_simple_report_none",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.27"
+   ],
+   "why": "asserts an Xbox pad and a simple-report Sony pad give no touch or motion lanes"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_glfw_reads_a_sony_pad_through_its_own_map_and_respects_the_controller",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.24"
+   ],
+   "why": "asserts GLFW remaps a Sony pad to the vocabulary and controller=sony/xbox picks the right joystick"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_the_pad_device_feeds_touch_and_motion_lists_ports_and_sends_identity",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27",
+    "devices.28"
+   ],
+   "why": "asserts the device lists touch/motion sources, feeds their lanes and sends the entry's light and player to the pad"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_sink_rows_become_effects",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.28"
+   ],
+   "why": "asserts sink channel values become the pad's Effects with a NaN channel reading as off"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_learn_pad_lands_the_edges_buttons_a_drag_a_pinch_and_a_tilt",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26"
+   ],
+   "why": "asserts learn lands a back button row, a dragged finger as touch:x and a tilt as centred motion:roll"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_a_pad_entry_with_a_tape_plays_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts a pad entry with a tape reads it ahead of GLFW and a missing tape says so"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_hid_reads_the_edge_even_when_glfw_sees_it_too",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.24"
+   ],
+   "why": "asserts the hid road wins an Edge GLFW also sees and a second entry does not read it again"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_a_pad_on_a_joystick_keeps_it_when_an_edge_arrives",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.24"
+   ],
+   "why": "asserts a pad holding a GLFW joystick keeps it when an Edge appears and the second entry takes the Edge"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_an_xbox_only_entry_opens_no_sony_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.24"
+   ],
+   "why": "asserts an xbox-only entry builds no hid hub"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_the_suite_never_reaches_a_real_controller",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "checks conftest's autouse no-hid guard on the test registry; its subject lives only under tests/"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_a_refused_report_keeps_the_last_frame_so_nothing_fires_again",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts a mic report and a bad-CRC report leave the previous frame in place"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_learn_counts_a_tilt_from_where_the_pad_was_held",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26"
+   ],
+   "why": "asserts a pad held tilted lands nothing and a further 30 degrees lands motion:pitch"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_hid_off_still_reads_a_sony_pad_through_its_own_map",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts with hid off a Sony pad still reads through its own GLFW map with the resting axis at 0.5"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_a_bad_tape_is_said_once_and_a_cut_line_is_skipped",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.1"
+   ],
+   "why": "asserts a truncated final tape line is skipped and a missing tape is opened and said only once"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_the_libusb_road_honours_controller",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.24"
+   ],
+   "why": "asserts the libusb reader is lent to the x360-spec pad, not the edge-spec one"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_outputs_go_quiet_when_the_reader_stops",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.28",
+    "devices.5"
+   ],
+   "why": "runs a reader thread and asserts rumble and triggers are written off on close while the light is kept"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_the_old_gamepad_table_checks_plan_42s_keys",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "translates the old [gamepad] config table and its notes, an old-schema read the owner no longer supports"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_a_refused_open_says_why_on_the_system_line",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.1"
+   ],
+   "why": "asserts a hid open that raises leaves its reason on the pad device's status line"
+  },
+  {
+   "id": "tests/test_pads_joycon_real.py::test_every_report_is_the_full_report_and_the_flash_calibrated_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "decodes every report of a real Joy-Con tape through the flash calibration and asserts full frames and scales"
+  },
+  {
+   "id": "tests/test_pads_joycon_real.py::test_every_button_lands_where_the_vocabulary_says",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts each recorded button press lands as exactly its vocabulary button"
+  },
+  {
+   "id": "tests/test_pads_joycon_real.py::test_the_stick_reaches_each_way_and_rests_at_centre",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts the recorded stick reaches +-0.95 each way and the recentred rest reads about 0"
+  },
+  {
+   "id": "tests/test_pads_joycon_real.py::test_tilt_and_turn_read_the_way_the_lanes_say",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.27"
+   ],
+   "why": "replays recorded motion and asserts roll, pitch and yaw go the documented way"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_l_joycons_buttons_land_by_position",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "decodes every (L) button bit and asserts its vocabulary name, ZL as LT and no hat"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_r_joycons_stick_is_the_left_stick_and_the_pro_has_the_whole_face",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts the (R) stick reads as the left stick, ZR the right trigger and HOME the guide"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_both_sides_read_the_face_by_position",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts the (L)'s arrows and the (R)'s buttons land on the same position names and simple reports agree"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_low_band_keeps_its_half_step_and_its_ceiling",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts byte-exact rumble band encoding from the notes, not a decode round trip against recorded reports"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_recentred_stick_still_reaches_full_deflection",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts a drift-recentred stick keeps the flash extremes at +-1 and reads 0 at its new centre"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_nintendo_pad_is_never_seized_on_a_guess_about_its_bus",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts pad_devices takes a Bluetooth Joy-Con and leaves USB or unknown-bus ones to GLFW"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_closing_the_reader_cuts_a_connect_sequence_short",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.5",
+    "devices.23"
+   ],
+   "why": "asserts closing a reader stuck in an unanswered setup ends its thread within 0.6 s"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_newest_of_the_three_sensor_samples_is_read_and_the_battery_scales",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts the newest sensor sample, battery and charging decode and a reply is no frame"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_flash_calibrates_the_stick_and_the_sensors",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts flash records calibrate the stick norm and the accel and gyro scales"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_users_record_wins_and_a_bad_one_falls_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts a user stick record beats the factory one and blank or implausible records fall back"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_resting_stick_becomes_its_own_centre_but_not_a_held_one",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts a resting drifted stick becomes the centre while a held or wobbling one does not"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_rumble_and_the_player_lights_encode_as_the_notes_say",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts byte-exact rumble and LED encoding from dekuNukem's notes, not a round trip against recorded reports"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_reader_sets_the_pad_up_reads_the_flash_and_recentres",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts the reader sends mode, IMU and vibration setup, reads the flash and recentres so the drift reads 0"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_setup_waits_for_each_ack_and_says_what_never_answered",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.1"
+   ],
+   "why": "asserts a deaf subcommand is resent until acked or SETUP_TRIES and the note names what never answered"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_sensors_axes_are_per_side_and_only_the_left_is_verified",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the per-side axis-map tables and VERIFIED_MAPS constant rather than a motion outcome"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_nintendo_pad_over_usb_is_left_to_glfw_until_the_handshake_is_built",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "a stopgap until the USB handshake is built, already covered by the bus-guess test",
+   "covered_by": "tests/test_pads_nintendo.py::test_a_nintendo_pad_is_never_seized_on_a_guess_about_its_bus"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_silent_flash_leaves_the_nominal_calibration_and_the_pad_still_reads",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts a flash that never answers leaves nominal calibration, a note, and the pad still reads"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_outputs_go_out_on_change_and_rumble_is_refreshed_while_on",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.28"
+   ],
+   "why": "asserts Joy-Con writes only on change, and rumble is refreshed while on, with a neutral write on stop"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_hub_lends_a_joycon_to_an_entry_that_may_take_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.24"
+   ],
+   "why": "asserts the hub lends Joy-Cons by controller spec and refuses an xbox-only entry"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_joycon_tape_reads_back_with_the_last_frame_standing_over_a_reply",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts a Joy-Con tape plays its frames and a recorded reply leaves the last frame standing"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_pad_reads_a_joycon_as_one_stick_and_its_motion_through_its_own_axes",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.27"
+   ],
+   "why": "asserts a Joy-Con through Pad gives its buttons, no touch, and flat and tilted motion lanes"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_pad_device_shows_a_joycons_ports_and_its_two_outputs_only",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27",
+    "devices.28"
+   ],
+   "why": "asserts the PadDevice offers only the Joy-Con's sources, motion lanes and its three sink ports"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_on_screen_layout_draws_only_what_a_joycon_has",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts which controls and glyphs the on-screen pad layout draws, drawing geometry checked by eye"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_reading_carries_a_joycons_calibration_and_sensors",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the pad window's readout group names and bar values, a pane readout rather than a device outcome"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_lab_draws_a_joycon_as_itself",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts pad lab hit rectangles, trails and scope buffers, drawing code rather than a device outcome"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_only_the_left_joycon_can_reach_backs_factory_row",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "decodes the same (L) VIEW bit and (R) bits as the position-decode tests, pinning row 724's interim layout",
+   "covered_by": "tests/test_pads_nintendo.py::test_the_l_joycons_buttons_land_by_position"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_joycon_woken_after_launch_is_set_up_again_and_streams",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.2"
+   ],
+   "why": "runs a reader on a sleepy Joy-Con and asserts it streams full reports after waking with no restart"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_joycon_that_says_nothing_is_let_go_for_the_hub_to_open_afresh",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts a reader silent for QUIET_S lets go with a note while a streaming one is kept"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_streaming_joycon_is_never_set_up_again_and_a_sony_pad_is_not_tended",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts setup is repeated once for a pad back in the simple report and never for a streaming or Sony pad"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_hub_opens_a_let_go_joycon_afresh_on_its_next_scan",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.2"
+   ],
+   "why": "asserts a let-go reader is replaced by a fresh live one on the hub's next scan"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_pro_reads_its_face_by_position_too",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts the Pro's A/B/X/Y decode to position names and draw their own letters"
+  },
+  {
+   "id": "tests/test_pads_real.py::test_every_report_is_a_full_bluetooth_report_with_a_good_crc",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts every recorded Edge report decodes as a full BT frame with a valid CRC"
+  },
+  {
+   "id": "tests/test_pads_real.py::test_the_back_buttons_report_their_own_bits",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts recorded still, left-back and right-back steps decode to exactly LP and RP"
+  },
+  {
+   "id": "tests/test_pads_real.py::test_tilt_and_turn_read_the_way_the_lanes_say",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.27"
+   ],
+   "why": "replays recorded Edge motion and asserts roll, pitch and yaw go the documented way"
+  },
+  {
+   "id": "tests/test_pads_real.py::test_the_touchpad_reaches_its_documented_size",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27"
+   ],
+   "why": "asserts recorded touch points stay inside the touchpad's size"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_the_spec_vectors_crc",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts real Edge BT bytes and the spec's CRC vectors validate"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_usb_and_bluetooth_decode_the_same_payload",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts the same payload decodes alike over USB and Bluetooth"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_every_button_lands_in_the_pads_vocabulary",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "sets each report bit and asserts exactly its vocabulary button lands"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_the_hat_sticks_and_triggers",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts hat decode, stick signs and trigger rest at -1"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_touch_points_sensors_and_battery",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.27"
+   ],
+   "why": "asserts a touch point, the sensors and battery decode from a built report"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_bluetooth_simple_and_rejects",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts the simple BT report decodes and bad CRC, mic, unknown and short reports return nothing"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_calibration_matches_linux_selftest_and_rejects_nonsense",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "asserts a real calibration dump gives the Linux selftest values and nonsense falls back to nominal"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_trigger_effects_are_the_official_forms",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts byte-exact adaptive-trigger blocks, an output layout restated rather than a recorded oracle"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_output_reports_carry_the_effects",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts byte offsets of the output report, a re-statement of the codec layout"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_learn_pair_lands_a_step_row_on_two_presses",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26"
+   ],
+   "why": "asserts a two-press pair learn waits on the first pole, lands a step row after asking and then steps by it"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_learn_pair_spring_lands_a_route_like_a_stick",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26"
+   ],
+   "why": "asserts a spring pair learn lands a push route and leaves the button's other row"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_models_natural_pairs",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27"
+   ],
+   "why": "asserts which natural pairs each model has"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_is_one_degree_of_freedom",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins counts of the degrees_of_freedom grouping, an internal arithmetic of the helper"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_paired_with",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the paired_with helper used for hover text, an internal lookup"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_device_node_has_a_pairs_port_group",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27",
+    "devices.7"
+   ],
+   "why": "asserts the pad device lists a bipolar pairs port group at rest 0.5"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_second_pads_ports_are_its_own",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.3",
+    "devices.27"
+   ],
+   "why": "asserts a qualified second pad publishes pair@p2 schemes and ports"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_sony_pair_says_its_own_face",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a pair label string for the Edge, UI wording"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_publishing_again_writes_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts object identity of the published names and labels, an internal caching choice"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_scripted_pads_model_is_what_it_publishes",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27"
+   ],
+   "why": "asserts a pad publishes exactly its model's natural pairs"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_second_pads_row_is_not_on_the_windows_controls",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts which row the pad window shows on a control, a panel display rule"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_mixing_a_hat_and_a_button_says_so",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a pair label string, UI wording"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_layout_holds_its_controls",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.24"
+   ],
+   "why": "asserts a Joy-Con's layout-held SL/SR are no pole and leave natural pairs"
+  }
+ ],
+ "spec_missing": []
+}

@@ -1,0 +1,890 @@
+{
+ "unit": "routing-3",
+ "area": "routing",
+ "tests": [
+  {
+   "id": "tests/test_players.py::test_a_patch_names_a_player_and_bare_is_player_1",
+   "verdict": "keep",
+   "why": "player_of maps p2-p4 roles to their players and every other role to player 1",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_list_publishes_what_it_did_under_the_default_players",
+   "verdict": "keep",
+   "why": "qualifiers_of gives the same addresses with and without Players, and a first pad called p2 keeps the bare rows",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_player_s_pad_publishes_under_the_player_whatever_its_role",
+   "verdict": "keep",
+   "why": "a pad held by player 2 gets qualifier p2 and a second of the kind gets its own address",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_swapping_two_pads_collides_at_no_step",
+   "verdict": "keep",
+   "why": "swaps holds of two pads and checks no step refuses a pad or gives two the same lane",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_role_spelled_as_a_player_s_name_never_answers_for_another_player",
+   "verdict": "keep",
+   "why": "a role spelled p3 held by player 2 gets p3-pad, so no two controllers share an address",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_at_p2_is_player_2_even_with_a_primary_spelled_p2",
+   "verdict": "keep",
+   "why": "with roles swapped, axis@p2 follows player 2's pad through real frames and routes move only the right pan",
+   "outcomes": [
+    "routing.34",
+    "routing.29"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_pair_step_on_at_p2_fires_from_player_2_s_pad_only",
+   "verdict": "keep",
+   "why": "a pair@p2 step row fires from player 2's pad and not from player 1's",
+   "outcomes": [
+    "routing.23",
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_readers_ask_who_publishes_a_player_s_name",
+   "verdict": "keep",
+   "why": "the graph pin and the wanted-devices list name the pad that publishes player 2's lanes, whatever its role, and its lost state",
+   "outcomes": [
+    "routing.34",
+    "routing.29"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_primary_called_p2_keeps_its_alias_while_nobody_else_is_p2",
+   "verdict": "keep",
+   "why": "a lone pad called p2 stays the axis primary",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_list_change_that_changes_a_player_moves_the_pointer",
+   "verdict": "keep",
+   "why": "after a list change makes p2 player 1's, reseat moves its pointer to the on-air deck",
+   "outcomes": [
+    "routing.34",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_reseat_leaves_a_controller_mapped_elsewhere_alone",
+   "verdict": "keep",
+   "why": "reseat keeps a controller mapped by hand to deck 2 on deck 2",
+   "outcomes": [
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_main_reseats_on_a_list_change",
+   "verdict": "cut",
+   "why": "asserts a source string is present in inspect.getsource(app.main), not any behaviour",
+   "reason": "insolvent"
+  },
+  {
+   "id": "tests/test_players.py::test_only_a_controller_is_held",
+   "verdict": "keep",
+   "why": "make_all registers only controller devices as players' holdings, not a cloud",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_number_outside_one_to_four_is_refused",
+   "verdict": "cut",
+   "why": "pins ValueError wording on programmer-error player numbers; no outcome of the app",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_players.py::test_nobody_moved_writes_nothing_and_a_move_writes_only_what_differs",
+   "verdict": "keep",
+   "why": "players.json is absent until a move, then holds only the differences and reloads to the same duties and holds",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_file_that_cannot_be_read_is_set_aside_and_everyone_is_on_air",
+   "verdict": "keep",
+   "why": "six unreadable players.json shapes are set aside as .bad, everyone on air, with a note",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_write_that_fails_is_said_and_the_move_stands",
+   "verdict": "keep",
+   "why": "a failing write keeps the move for the run and sets an error and a note",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_player_off_air_at_launch_starts_there",
+   "verdict": "keep",
+   "why": "a saved off-air player's pointer lands on deck 2 at launch while keys and mouse stay on deck 1",
+   "outcomes": [
+    "routing.34",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_patch_carries_no_player",
+   "verdict": "keep",
+   "why": "saving a patch with a player off air writes no player data into the file",
+   "outcomes": [
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_means_a_deck_until_the_crossfader_says_otherwise",
+   "verdict": "keep",
+   "why": "moving player 2 off air moves its pointer to deck 2 and back, leaving player 1 and hands on deck 1",
+   "outcomes": [
+    "routing.34",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_moving_a_player_moves_everything_it_holds_and_nothing_else",
+   "verdict": "keep",
+   "why": "moving player 2 moves its hands and pad pointers and leaves panel, on air, keys and mouse alone",
+   "outcomes": [
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_registering_goes_to_that_player_s_deck_and_tells_the_list",
+   "verdict": "keep",
+   "why": "registering a controller to an off-air player puts it on deck 2 and tells the list listeners once",
+   "outcomes": [
+    "routing.34",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_an_off_air_player_stays_with_the_off_air_deck_when_on_air_moves",
+   "verdict": "keep",
+   "why": "when on air moves to deck 2, the off-air player's pointer follows to deck 1",
+   "outcomes": [
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_main_builds_the_players_before_the_devices_and_moves_none",
+   "verdict": "cut",
+   "why": "asserts substrings of app.main's source text; no behaviour is exercised",
+   "reason": "insolvent"
+  },
+  {
+   "id": "tests/test_players.py::test_the_new_module_is_watched_and_a_leaf",
+   "verdict": "rewrite",
+   "why": "the leaf check is the protected rule but the hot-reload list position and target counts are internal choices",
+   "outcomes": [
+    "routing.41"
+   ],
+   "rewrite": "assert only that players.py imports nothing from the package; drop the MODULES order and meta.targets counts"
+  },
+  {
+   "id": "tests/test_players.py::test_each_player_moves_only_the_deck_it_is_on",
+   "verdict": "keep",
+   "why": "through real frames each player's route moves only the deck its player is on, and letting go of one leaves the other",
+   "outcomes": [
+    "routing.4",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_with_every_player_on_air_drives_deck_1_and_only_deck_1",
+   "verdict": "keep",
+   "why": "with all players on air deck 2's rows stay dormant and unmodulated",
+   "outcomes": [
+    "routing.4",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_coming_back_to_a_deck_starts_afresh",
+   "verdict": "keep",
+   "why": "moving player away returns the base on deck 1 that frame and moving back reapplies the push",
+   "outcomes": [
+    "routing.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_gate_and_a_modifier_on_a_player_elsewhere_read_nothing",
+   "verdict": "keep",
+   "why": "a gate on player 2's trigger holds the row shut once player 2 is on the other deck",
+   "outcomes": [
+    "routing.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_hands_go_with_whoever_holds_them",
+   "verdict": "keep",
+   "why": "hand grab rows act on deck 1 until the hands are given to an off-air player, then on deck 2",
+   "outcomes": [
+    "routing.4",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_bridge_goes_with_whoever_holds_it",
+   "verdict": "keep",
+   "why": "a bridge's ext lane drives deck 1 until held by an off-air player, then deck 2",
+   "outcomes": [
+    "routing.4",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_analyzer_and_a_deck_s_own_lanes_are_nobody_s",
+   "verdict": "keep",
+   "why": "away_from lists controller schemes for the other deck's router but never lane, lfo or env",
+   "outcomes": [
+    "routing.35",
+    "routing.30"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_view_hides_a_read_and_not_a_write",
+   "verdict": "keep",
+   "why": "a Layered view hides shared schemes on read but writes through",
+   "outcomes": [
+    "routing.30"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_view_pops_and_defaults_as_it_writes",
+   "verdict": "keep",
+   "why": "Layered pop and setdefault on a hidden scheme act on the shared store, own lanes stay own",
+   "outcomes": [
+    "routing.30"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_hide_set_is_kept_until_a_pointer_moves_or_the_list_changes",
+   "verdict": "rewrite",
+   "why": "the refresh outcome is protected but `is got` pins the cache object",
+   "outcomes": [
+    "routing.35"
+   ],
+   "rewrite": "assert the away set is correct after a pointer move and after the list changes; drop the identity check on a cached object"
+  },
+  {
+   "id": "tests/test_players.py::test_sources_with_no_registry_or_a_bare_one_hide_nothing",
+   "verdict": "keep",
+   "why": "away_from returns an empty set when no registry or a bare one is used",
+   "outcomes": [
+    "routing.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_listed_device_with_no_pointer_holds_nothing",
+   "verdict": "cut",
+   "why": "asserts holders() is an empty dict for an unpointed registry, an internal accessor",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_players.py::test_a_row_on_a_player_with_no_controller_is_dormant_and_drawn",
+   "verdict": "keep",
+   "why": "a row on absent p3 does nothing, is wanted as MISSING, and is drawn as a dormant cable to a placeholder",
+   "outcomes": [
+    "routing.4",
+    "routing.29"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_row_on_a_player_on_the_other_deck_is_drawn_dormant_too",
+   "verdict": "keep",
+   "why": "a cable is live while its player is on deck 1 and drawn dormant after player 2 moves off",
+   "outcomes": [
+    "routing.4",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_change_mid_press_lets_go_on_the_deck_left",
+   "verdict": "keep",
+   "why": "moving a player mid-press releases the momentary on deck 1 and fires nothing on deck 2 until a new press",
+   "outcomes": [
+    "routing.23"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_an_osc_press_ends_on_the_deck_it_was_made_on",
+   "verdict": "keep",
+   "why": "an OSC hit that ends while acting on another router lets go on the deck the press began on",
+   "outcomes": [
+    "routing.23"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_an_osc_device_closed_after_a_move_takes_its_lanes_with_it",
+   "verdict": "keep",
+   "why": "closing an osc device after its player moved pops its lanes from the shared sources and both routers",
+   "outcomes": [
+    "routing.35",
+    "routing.30"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_chase_follows_the_player_s_deck",
+   "verdict": "keep",
+   "why": "a chase row on player 2 chases deck 2 only, keeps the look, and makes one undo step there",
+   "outcomes": [
+    "routing.23",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_chase_held_when_the_player_moves_ends_on_the_deck_it_held",
+   "verdict": "keep",
+   "why": "a held chase on deck 1 ends there when its player moves off",
+   "outcomes": [
+    "routing.23"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_turn_acts_on_the_deck_its_player_is_on_and_does_not_jump_on_the_other",
+   "verdict": "keep",
+   "why": "a turn row acts on one deck, goes dormant when its holder moves, and its first frame on the other deck only reads",
+   "outcomes": [
+    "routing.3",
+    "routing.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_turn_left_behind_closes_its_undo_step_on_its_own_deck",
+   "verdict": "keep",
+   "why": "a turn left behind after a move closes its held state and undo step after the grace time",
+   "outcomes": [
+    "routing.3"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_mapping_a_controller_on_the_other_deck_moves_it_there",
+   "verdict": "keep",
+   "why": "learning a pad button on deck 2 moves the controller's pointer there without moving the player",
+   "outcomes": [
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_same_axis_learned_again_on_the_other_deck_moves_it_too",
+   "verdict": "keep",
+   "why": "relearning an existing axis on deck 2 moves the pad there and leaves one row",
+   "outcomes": [
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_learn_that_makes_no_row_moves_nothing",
+   "verdict": "keep",
+   "why": "refused or foreign learn presses call no mapped callback and move no pointer",
+   "outcomes": [
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_each_learn_road_says_what_it_made",
+   "verdict": "cut",
+   "why": "only checks that the mapped callback receives the made row, which the mapping tests already prove through the real mapped hook",
+   "reason": "duplicate",
+   "covered_by": "tests/test_players.py::test_mapping_a_controller_on_the_other_deck_moves_it_there"
+  },
+  {
+   "id": "tests/test_players.py::test_controller_of_finds_a_row_s_device",
+   "verdict": "cut",
+   "why": "a lookup helper whose result is exercised by the mapping tests that move the controller",
+   "reason": "duplicate",
+   "covered_by": "tests/test_players.py::test_mapping_a_controller_on_the_other_deck_moves_it_there"
+  },
+  {
+   "id": "tests/test_players.py::test_a_turn_on_deck_2_does_not_jump_deck_1s_phase",
+   "verdict": "keep",
+   "why": "totem turning on deck 2 leaves deck 1's phase and adopts it without a jump on return",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_every_phase_stays_on_its_deck",
+   "verdict": "cut",
+   "why": "the same turn-on-deck-2-then-point-back scenario across all planes, already proved for a plane with adoption",
+   "reason": "duplicate",
+   "covered_by": "tests/test_players.py::test_a_turn_on_deck_2_does_not_jump_deck_1s_phase"
+  },
+  {
+   "id": "tests/test_players.py::test_the_tilt_goes_back_to_the_deck_it_was_added_to",
+   "verdict": "keep",
+   "why": "the totem's pan tilt is given back to the deck it was added to when the totem moves",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_switching_off_on_the_other_deck_gives_the_pan_back_where_it_was",
+   "verdict": "keep",
+   "why": "turning totem off from deck 1's panel returns deck 2's pan",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_reset_of_the_other_deck_leaves_the_angles_alone",
+   "verdict": "keep",
+   "why": "deck 1's totem reset zeroes only deck 1's phases",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_pad_device_carries_the_totem_to_the_player_s_deck",
+   "verdict": "keep",
+   "why": "through frames the totem follows its pad's player to deck 2 and back with each deck's phases preserved",
+   "outcomes": [
+    "new.1",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_pad_with_the_camera_job_is_the_first_on_its_deck",
+   "verdict": "keep",
+   "why": "steer is called for the first pad on each deck as players move, even though gamepad.steer is stubbed",
+   "outcomes": [
+    "new.3"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_only_pad_given_to_player_2_steers_and_it_is_said",
+   "verdict": "keep",
+   "why": "a lone pad held by player 2 still steers and the registry notes no pad is player 1's",
+   "outcomes": [
+    "new.3"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_steering_second_pad_reads_its_own_lanes",
+   "verdict": "keep",
+   "why": "player 2's pad on deck 2 moves deck 2's camera yaw and not deck 1's",
+   "outcomes": [
+    "new.3",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_poi_leaves_a_deck_at_home_and_writes_only_the_next",
+   "verdict": "keep",
+   "why": "the poi returns the deck it left to home and writes only the deck it is on",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_poi_whose_sensors_dropped_still_leaves_its_deck_at_home",
+   "verdict": "keep",
+   "why": "a poi that lost sensors still sends the old deck home when it moves",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_switching_the_poi_off_on_the_other_deck_sends_home_where_it_swung",
+   "verdict": "keep",
+   "why": "turning poi off from deck 1 sends deck 2 home",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_poi_owns_the_pan_only_on_its_own_deck",
+   "verdict": "keep",
+   "why": "owns_pan is true only on the deck the poi swung and the totem tilt still works on the other",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_every_player_on_air_is_to_the_bit_what_no_players_was",
+   "verdict": "keep",
+   "why": "all params match repr for repr over 40 frames with and without a meta controller",
+   "outcomes": [
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_every_corpus_loadable_lands_as_before_with_players_and_a_list",
+   "verdict": "cut",
+   "why": "the test and the corpus it walked are gone from the repo after the corpus cut, so nothing runs it",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_players.py::test_let_go_lost_is_the_one_door_the_pad_goes_through",
+   "verdict": "cut",
+   "why": "patches routing.let_go_lost to see it called, pinning an internal function the observable release test already proves",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_players.py::test_the_registry_watches_the_list_not_config_toml",
+   "verdict": "keep",
+   "why": "a list entry landing is opened alone, existing devices untouched, and a second look finds no change",
+   "outcomes": [
+    "new.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_list_that_will_not_read_closes_nothing",
+   "verdict": "keep",
+   "why": "a half-written list closes nothing and keeps devices open",
+   "outcomes": [
+    "new.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_drive_going_away_closes_nothing",
+   "verdict": "keep",
+   "why": "an unmounted drive closes nothing and the store says so",
+   "outcomes": [
+    "new.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_bad_entry_from_the_other_mac_is_said_and_the_old_list_stands",
+   "verdict": "keep",
+   "why": "a bad role from another Mac is noted and the old list keeps running",
+   "outcomes": [
+    "new.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_adopting_opens_only_the_new_one_and_a_change_from_the_other_mac_keeps_it",
+   "verdict": "keep",
+   "why": "an adopt opens only the new device and a later list from the other Mac keeps it open",
+   "outcomes": [
+    "new.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_first_look_for_midi_is_before_any_frame_unless_this_mac_said_no",
+   "verdict": "cut",
+   "why": "counts a stubbed port_names call in _open_devices, pinning a launch-order choice",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_players.py::test_a_rename_moves_the_holder_the_seat_and_the_pointer",
+   "verdict": "keep",
+   "why": "renaming a controller moves its player, seat, pointer and players.json entry",
+   "outcomes": [
+    "routing.34",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_move_is_one_step_and_the_file_follows",
+   "verdict": "keep",
+   "why": "a duty move is one labelled meta step, undo and redo restore the duty, pointer and players.json",
+   "outcomes": [
+    "new.5",
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_moving_nobody_makes_no_step",
+   "verdict": "keep",
+   "why": "moving to the same duty or registering the default holder makes no undo step",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_two_moves_are_two_steps_each_taken_back_in_turn",
+   "verdict": "keep",
+   "why": "a duty move and a register are two steps undone in order with pointers following",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_after_an_undo_a_player_s_rows_act_only_on_the_deck_it_is_back_on",
+   "verdict": "keep",
+   "why": "after undoing a move the player's rows act again on deck 1 and go quiet on deck 2",
+   "outcomes": [
+    "new.5",
+    "routing.4"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_an_undo_mid_press_lets_go_on_the_deck_left",
+   "verdict": "keep",
+   "why": "undoing a move mid-press releases the momentary on the deck left",
+   "outcomes": [
+    "new.5",
+    "routing.23"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_goes_back_as_a_duty_after_the_crossfader_moved",
+   "verdict": "keep",
+   "why": "undo restores the duty so the player lands on the current on-air deck",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_an_undo_leaves_a_controller_mapped_elsewhere_alone",
+   "verdict": "cut",
+   "why": "same footprint and claim as the moved-controller test, which also checks the hands and the room's deck",
+   "reason": "duplicate",
+   "covered_by": "tests/test_players.py::test_a_moved_controller_mapped_off_air_never_lands_on_the_room_s_deck"
+  },
+  {
+   "id": "tests/test_players.py::test_a_given_controller_goes_back_and_the_list_reads_it_again_from_the_tick",
+   "verdict": "keep",
+   "why": "undoing a register restores the holder and relists on the next tick, not inside the press",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_unplugged_since_is_not_brought_back",
+   "verdict": "keep",
+   "why": "undo of a give is refused with words when the controller is unplugged, leaving the stack and file untouched and working once it is back",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_given_while_it_was_gone_goes_back_as_it_came",
+   "verdict": "keep",
+   "why": "undo of a give made while the controller was gone is accepted",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_question_belongs_to_each_step_given_there_then_given_gone",
+   "verdict": "keep",
+   "why": "the unplugged question is asked per step in the there-then-gone order",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_question_belongs_to_each_step_given_gone_then_given_there",
+   "verdict": "keep",
+   "why": "the unplugged question is asked per step in the gone-then-there order across three undos",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_off_the_list_passes_and_nothing_waits_behind_it",
+   "verdict": "keep",
+   "why": "undo for a controller no longer listed goes through and the step below is reachable",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_duty_goes_back_with_what_the_player_holds_unplugged",
+   "verdict": "keep",
+   "why": "a duty undo works though the player's controller is unplugged",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_just_reopened_is_no_unplugged_one",
+   "verdict": "keep",
+   "why": "a controller reopened by a give but not yet polled counts as there, so undo and redo both work",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_reopened_and_never_found_is_unplugged",
+   "verdict": "keep",
+   "why": "a reopened controller never found after REOPEN_S counts as unplugged and refuses undo",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_controller_lost_before_the_reopen_gets_no_grace",
+   "verdict": "keep",
+   "why": "a controller lost before it was reopened has no grace and reads unplugged",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_found_again_a_reopened_controller_owes_nothing",
+   "verdict": "keep",
+   "why": "once found again a reopened controller is there and pulled out later reads unplugged at once",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_the_registry_says_where_a_controller_is",
+   "verdict": "keep",
+   "why": "presence maps connected, lost and off roles to there, unplugged or unlisted",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_setting_is_not_taken_back_from_the_player_screen",
+   "verdict": "keep",
+   "why": "undo over the player screen refuses a non-move meta change in words and leaves the stack",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_move_is_not_taken_back_from_another_section_and_opens_no_device",
+   "verdict": "keep",
+   "why": "undo over another section refuses a player move and opens no device, while the board takes it back",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_one_stack_one_order_each_place_taking_its_own_in_turn",
+   "verdict": "keep",
+   "why": "undo and redo on one meta stack alternate between the board and a section, each taking only its own",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_moved_controller_mapped_off_air_never_lands_on_the_room_s_deck",
+   "verdict": "keep",
+   "why": "undoing a player move leaves a pad mapped off air off the room's deck and hands on theirs",
+   "outcomes": [
+    "new.5",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_moved_controller_goes_back_to_its_side_after_the_fader_crossed",
+   "verdict": "keep",
+   "why": "undo returns a moved controller to its side rather than a deck after the crossfade",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_given_controller_goes_back_to_its_side_and_reseat_leaves_it",
+   "verdict": "keep",
+   "why": "undoing a give keeps a hand-mapped pointer and reseat leaves it",
+   "outcomes": [
+    "new.5",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_redo_puts_a_controller_back_on_the_side_the_undo_found_it",
+   "verdict": "keep",
+   "why": "redo restores the pointer side the undo found",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_write_that_fails_is_said_by_the_undo",
+   "verdict": "keep",
+   "why": "an undo whose players.json write fails still restores the duty and says it is not remembered",
+   "outcomes": [
+    "new.5",
+    "routing.34"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_main_tells_the_meta_controller_where_a_controller_is",
+   "verdict": "cut",
+   "why": "asserts a line of app.py source text exists; nothing is run",
+   "reason": "insolvent"
+  },
+  {
+   "id": "tests/test_players.py::test_a_deck_s_cmd_z_does_not_reach_a_move",
+   "verdict": "keep",
+   "why": "undo from a deck's section does not undo a player move",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_players.py::test_a_rename_after_its_new_name_opened_leaves_that_device_its_pointer",
+   "verdict": "keep",
+   "why": "renaming onto an already-opened name keeps that device's pointer and sends it to its player's deck",
+   "outcomes": [
+    "routing.34",
+    "routing.35"
+   ]
+  },
+  {
+   "id": "tests/test_retaper.py::test_the_meta_table_is_read_as_it_was_marked_on_write_and_rewritten_once",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.18",
+    "routing.38"
+   ],
+   "rewrite": "assert that a saved table carries the units marker, the factory file carries it, and load of an old file backs it up and writes once; drop the retaper arithmetic of the old depth conversion",
+   "why": "half of it is a migration of unmarked depths, but the backup-then-write-once and factory marker are protected"
+  },
+  {
+   "id": "tests/test_retaper.py::test_the_tool_plans_everything_before_it_writes_backs_up_and_is_idempotent",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the test no longer exists in test_retaper.py and its one-shot library-migration tool is not a running outcome"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The totem keeps its angles per deck: it adopts each deck's phases when it takes over, gives a deck's tilt and pan back where it was added when it moves or is switched off elsewhere, and a reset on one deck leaves the other's angles alone.",
+   "severity": 2,
+   "why": "turning on deck 2 used to make deck 1's rotation jump; tests protect it and routing's spec says nothing of totem state"
+  },
+  {
+   "outcome": "The poi keeps its home per deck: moving to another deck or switching off sends the deck it left back to its own pan and zoom home, and it owns the pan only on its own deck.",
+   "severity": 2,
+   "why": "a displaced deck stays off its look when the poi moves; not in the routing spec"
+  },
+  {
+   "outcome": "The pad's camera job goes to the first pad on each deck (a lone pad held by player 2 still steers, and it is said), reading that pad's own lanes and moving only its deck's camera.",
+   "severity": 2,
+   "why": "with players off air a stick must still orbit the deck it is on; not in the routing spec"
+  },
+  {
+   "outcome": "The registry follows the shared controller list while running: an arriving entry is opened alone, an unreadable list, a vanished drive or a bad entry closes nothing and is said, and an adopt survives a change landing from the other Mac.",
+   "severity": 3,
+   "why": "a bad list edit from the other Mac must not close the show's controllers; not in the routing spec"
+  },
+  {
+   "outcome": "A player move or give is one step on the meta undo stack, taken back only from the player board, restoring duty, holder, pointer side and players.json; an undo refuses in words a controller unplugged since, and a failed write is said while the undo stands.",
+   "severity": 2,
+   "why": "the board's moves must undo exactly and never open the wrong device; not in the routing spec"
+  }
+ ]
+}

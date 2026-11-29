@@ -1,0 +1,231 @@
+{
+ "unit": "panel-9",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_ui_shell.py::test_every_page_draws_with_a_library",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_hands_page_says_the_ghost_axes_are_unmeasured",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_hands_page_says_why_the_ghost_or_the_tracker_is_off",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_ghost_notes_are_in_the_more_popup_with_every_ghost_line",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_percent_readout_reaches_imgui_doubled",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_ghost_more_popup_has_mirror_and_tethers",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_routing_rows_scroll_in_their_own_child",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_routing_page_fits_over_a_loaded_loadable_and_a_full_desk",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_meter_tooltip_names_the_plane_from_the_live_table",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_cheat_sheet_matches_the_tables_and_the_loop_keys",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_cheat_sheet_is_off_at_launch_and_the_desk_is_on",
+   "overturn": false,
+   "why": "plan-step check; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_slash_still_toggles_the_cheat_sheet",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_strip_round_trip",
+   "overturn": false,
+   "why": "covered_by proves the same outcome"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_strip_name_field_draws",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_strip_survives_a_bad_library_call",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_project_row_and_dirty_state",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_footer_says_what_was_undone",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_loadable_bank_and_strip_on_the_loadables_page",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_footer_says_what_a_learn_waits_for_and_what_it_did",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_click_wording_is_switched_on",
+   "overturn": false,
+   "why": "plan-step check; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_ghost_style_is_on_the_hands_page_while_the_ghost_is_on",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_the_output_page_with_one_output_has_no_dim_of_its_own",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_ui_shell.py::test_a_long_tooltip_wraps_at_a_readable_width",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_unwired_thumbs.py::test_the_page_asks_for_it_only_for_a_faint_effect",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_one_widget_on_one_section_is_the_door_to_this_choice",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_chip_names_the_cut_and_one_press_takes_it_and_one_undo_gives_it_back",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_what_was_cut_stays_on_the_canvas_and_is_not_rewired",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_plain_chip_is_unmoved_it_never_cuts_and_the_chip_stays_beside_it",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_taken_inlet_is_no_open_pin_and_a_hands_wire_is_not_cut",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_chip_names_every_cut_or_says_the_count_and_the_hover_has_them_all",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_hover_says_the_wires_and_what_stays_refused_too",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_words_are_the_canvases",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_taking_another_groups_cable_opens_that_groups_pin",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_plain_chip_lands_on_a_free_all_outputs",
+   "overturn": false,
+   "why": "covered_by proves the same outcome"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_an_outlet_saying_nothing_it_fed_closes_once_its_member_feeds_outside",
+   "overturn": false,
+   "why": "no concrete break to a spec outcome: asserts wording/layout/internal detail, or cannot fail on behaviour"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_press_after_the_loadable_moved_refuses_in_words_and_cuts_nothing",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_press_after_a_reload_of_the_same_loadable_refuses",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_press_once_the_group_is_gone_refuses",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_chip_is_drawn_inside_the_pane_and_a_click_lands_it",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_plain_chip_by_the_mouse_never_cuts",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_loadable_changed_while_the_mouse_is_down_refuses",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_load_taking_the_group_under_a_held_chip_says_so_at_the_release",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_a_port_coming_free_under_a_held_chip_says_so_at_the_release",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_letting_go_off_the_chip_says_nothing_and_cuts_nothing",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  },
+  {
+   "id": "tests/test_wire_take_over.py::test_the_chip_fits_the_narrowest_pane",
+   "overturn": false,
+   "why": "function is gone from the file; nothing to protect"
+  }
+ ]
+}

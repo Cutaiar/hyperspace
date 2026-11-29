@@ -1,0 +1,965 @@
+{
+ "unit": "graph-6",
+ "area": "graph",
+ "tests": [
+  {
+   "id": "tests/test_graph_resize.py::test_the_factory_frame_is_the_wired_default",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the six wires migration's wired_wiring(Wiring()) writes, the migration's constant, not a built outcome"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_resize_size_model",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.18"
+   ],
+   "why": "resize_size gives long side in the input's orientation, square, and 16x9 never under a pixel"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_fits_are_the_media_fits",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins view.RESIZE_* tuples and ResizeState defaults against media_tex constants"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_resize_node_says_what_it_is",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts ResizeNode class constants KIND/INPUTS/OUTPUT/TIMED"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_declare_resizes_comes_and_goes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "declare_resizes adds 8 params per node, keeps values while named and drops them when gone"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_registry_writes_the_view_states_resizes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "setting a resize param through the built registry lands in ViewState.resize that the renderer reads"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_resize_is_built_only_when_reached",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.7",
+    "graph.18"
+   ],
+   "why": "unreached resize not built, wired one built over its channel, unfed one dormant with words"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_resize_makes_its_own_size",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.18"
+   ],
+   "why": "a 16x9 channel through resize size 64 makes a 64x36 picture once a frame"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_an_effect_after_a_resize_runs_at_its_size",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.18"
+   ],
+   "why": "every pass of an effect after a resize runs into a 64x36 target"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_delay_through_a_resize_holds_a_small_buffer",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17",
+    "graph.18"
+   ],
+   "why": "delay behind a 64 square resize holds 64x64 and writes after the resize, before the outputs"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_loop_through_a_resize_and_a_delay_is_legal",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.6",
+    "graph.17"
+   ],
+   "why": "loop delay-resize-delay reads clean, draws red round the loop with no GL error and never samples the write side"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_crop_takes_the_rect",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.18"
+   ],
+   "why": "a centre crop of a quadrant picture shows only red at the corners and centre"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_crop_past_the_edge_is_transparent",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.18"
+   ],
+   "why": "crop running past the edge is transparent there and red inside, read from the made texture"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_nearest_keeps_hard_pixels",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.18"
+   ],
+   "why": "nearest keeps only pure red/blue pixels while linear blends them"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_linear_mipmaps_a_big_reduction",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.18"
+   ],
+   "rewrite": "keep the stripe average within 0.1 of 0.5 for linear and hard 0/1 for nearest; drop the spy on _refit's private mip kwarg",
+   "why": "the pixel half proves the big-reduction filter, the mip spy pins an internal call"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_crop_change_is_a_value_never_a_rebuild",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.10",
+    "graph.18"
+   ],
+   "why": "changing crop_w over five frames keeps one built graph and changes the picture"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_size_step_reallocates_once_each_way",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.18",
+    "new.3"
+   ],
+   "why": "stepping 64-128-64-128 makes two own targets once each and reuses them"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_resize_says_its_size_fit_filter_and_crop",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the exact Node.said status strings, which the spec leaves free"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_resize_knobs_survive_a_hot_reload_of_view",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches params.ResizeState to simulate a dev hot reload of the view module, not an app outcome"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_two_consumers_of_one_resize_refit_from_the_one_small_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.18"
+   ],
+   "why": "one resize feeding output and faces is made once a frame and refitted twice, no new frame target in steady state"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_load_frees_the_last_loadables_frame_targets",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "after loading another wiring, 60 frames leave none of the old patch's frame targets and the same set a fresh renderer holds"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_segment_node_says_what_it_is",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts class constants and the WIRED_MAKES/PINS tables"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_segment_entry_round_trips",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1",
+    "graph.2"
+   ],
+   "why": "segment entries write and read back the same, instance 0 and a value key raise GraphError"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_segment_must_be_declared_and_its_pins_are_its",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3"
+   ],
+   "why": "a wire to an undeclared segment is dropped with a note saying to add one"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_segment_makes_its_pictures_on_its_pins",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3",
+    "graph.4"
+   ],
+   "why": "wiring the bare segment is refused naming its pins, pins are accepted into picture and mask ports, fg into a cut mask refused with a matte hint"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_pins_are_built_over_one_segment",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks private node classes and names (SegmentPin.which, 'segment(picture)') in g.nodes; the GL pin tests prove the pictures"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_segment_no_wire_reaches_or_fed_nothing_is_not_built",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.7"
+   ],
+   "why": "an unreached segment or one fed by nothing is not built and the fed-by-nothing one is dormant with words"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_graph_py_never_imports_segment_py",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "graph.py's import boundary is held by the graph import test",
+   "covered_by": "tests/test_graph.py::test_graph_imports_only_the_render_stack_and_names_no_write"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_scene_through_a_segment_laid_over_keeps_its_see_through_ground",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts the private scene.ground attribute; the pixel case is proven by the segment-off test",
+   "covered_by": "tests/test_graph_segment.py::test_a_scene_through_a_segment_turned_off_shows_the_under"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_smooth_near_one_still_reaches_the_new_matte",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.20"
+   ],
+   "rewrite": "drive the smoothing through a renderer draw with the fake worker and read the matte pixels, not SegmentNode._pull with a SimpleNamespace frame",
+   "why": "the 0.99 smooth regression (matte reaches 0 and 255) matters but is checked through a private method and a fake frame"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_canvas_knows_the_segment",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts graphview LABELS, HOVERS, FRAME_CLASS and PICKER_GROUP table entries"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_declare_segments_comes_and_goes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "declare_segments adds 7 params per node, keeps values while named and drops state when gone"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_registry_writes_the_view_states_segments",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "setting a segment param through the registry lands in ViewState.segments"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_fixture_saves_and_loads_as_seven",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.1"
+   ],
+   "rewrite": "rename off 'as_seven' (it asserts a /13 save) and keep the equal-spec and segment-values round trip",
+   "why": "loads segment-motion, saves and reloads to the same GraphSpec and segment values"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_new_loadable_holds_no_segment_values",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "after new() the saved doc carries no segment values"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_before_the_first_matte_fg_is_the_picture_whole",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20"
+   ],
+   "why": "before a matte fg shows the whole picture, bg and mask black, said on the node, one submit"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_fg_bg_and_mask_from_a_known_matte",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20",
+    "graph.19"
+   ],
+   "why": "a left-half matte gives fg left, bg right, mask white left and the composite over blue"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_shortcut_for_a_channel_with_pixels_and_the_readback_for_one_without",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.20"
+   ],
+   "rewrite": "assert what the worker is fed (frame shape and content, top-first, only when the input moved or quality changed) and drop the seg.taken counters",
+   "why": "feeding rules matter but the shortcut/readback counters are internal"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_rows_top_first_matte_lands_the_right_way_up_everywhere",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "a top-half matte keeps the top on fg, a cut and the mask window alike"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_on_off_idles_the_worker_and_passes_the_picture_whole",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20"
+   ],
+   "why": "on off submits nothing and passes the picture whole"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_scene_through_a_segment_turned_off_shows_the_under",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20",
+    "graph.23"
+   ],
+   "why": "scene into an off segment laid over a blue under shows blue everywhere"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_subject_is_refused_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20"
+   ],
+   "why": "subject mode feeds no worker, passes the picture whole and says it is not in this build"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_an_error_mid_show_passes_the_picture_whole_and_says_it",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20"
+   ],
+   "why": "a worker error shows the picture whole and says it, cut again once cleared"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_channel_with_no_frame_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20"
+   ],
+   "why": "a channel with no frame passes through whole, says so, feeds nothing"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_removed_node_closes_its_worker",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "unwiring the segment closes its worker after SIZED_KEEP_FRAMES"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_several_segments_are_several_workers",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20",
+    "new.4"
+   ],
+   "why": "two segment nodes make two workers each fed its channel and close on renderer close"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_preview_runs_no_worker_and_closing_it_leaves_the_programs",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20"
+   ],
+   "why": "a renderer without segment_cfg passes pictures through with no worker and closing it leaves the program's worker open"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_motion_on_two_stills_makes_the_moved_region_foreground",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "motion mode learns the first frame whole then shows the moved square as fg and mask, fading at the learn rate"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_env_and_seq_are_node_kinds_in_the_modulation_area",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.5"
+   ],
+   "rewrite": "assert the five envelope nodes, the sequencer node with five lane ports and their owners; drop the KINDS/NO_DEVICE/IDLE_KINDS table membership",
+   "why": "the drawn nodes and ports matter, the graphview kind tables are internal"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_defaults_draw_no_placeholder_and_keep_the_new_nodes_idle",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "unrouted envelopes and the sequencer are idle with no placeholder or lane cables"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_routed_envelope_is_drawn_with_one_bundle_to_its_target",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a routed envelope is not idle, its route cables leave its port, one bundle of two wires to the target"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_route_from_a_sequencer_lane_leaves_the_sequencer_node",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a route from seq:2 leaves the sequencer node's lane port as a trigger"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_lane_with_a_step_on_is_a_binding_cable_to_its_envelope",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a step on makes a lane cable to the envelope's fire, dormant when stopped, live when running, off when muted"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_lane_rebinds_by_a_drag_onto_an_envelopes_fire_and_cannot_be_deleted",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "dragging a lane to env.3 fire sets seq.1.env with no row, a second drag is refused and deleting the lane cable is refused"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_lane_bound_to_a_removed_envelope_draws_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a lane on a removed envelope draws no cable"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_bank_ids_keep_their_gaps",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "after removals the drawn lfo and env ids keep their gaps and the route stays on its voice"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_the_menu_deletes_an_lfo_through_its_bank_one_undo_step",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "deleting lfo.2 goes through the bank, leaves the route dormant and one undo restores it"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_lane_envelope_is_refused_an_extra_one_goes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "env 1 delete refused with no step, added env 6 removable, each add and delete one undo step"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_picker_added_lfo_is_drawn_off_its_idle_line",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a picker-added idle LFO is revealed and drawn until deleted"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_the_picker_adds_an_lfo_up_to_the_cap",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "picker adds an LFO as an undo step, refuses at the cap in words, and says when a rig has no bank"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_new_is_the_scene_chain_laid_out_where_you_look",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_new_undoes_its_section_and_layout_in_one_step",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_new_from_the_strip_lays_out_at_the_page_s_view",
+   "verdict": "keep",
+   "outcomes": [
+    "new.7",
+    "graph.7"
+   ],
+   "why": "strip new lays the scene chain at the page's view corner and the patch holds exactly shape and scene wires"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_the_starters_are_their_own_submenu_first",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the STARTERS name list and picker group order"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_scene_chain_on_a_blank_loadable",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_tracers_lay_the_trail_on_the_scene_where_it_went",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_tracers_land_as_one_folded_group_and_the_dream_its_own",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_tracers_and_dream",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_second_tracers_is_its_own_parts",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_dream_on_a_picture",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_second_dream_is_its_own_parts",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_channel_to_backdrop",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_tracers_on_a_cable_take_its_picture",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_no_scene_wires_what_it_can_and_says_the_rest",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_scene_feeding_two_ports_leaves_the_composite_unwired",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_second_backdrop_starter_lands_as_the_next_backdrop",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_cable_starter_is_only_a_picture_one",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_starter_lands_at_the_point_as_one_undo_step",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6",
+    "new.7"
+   ],
+   "why": "tracers starter lands left to right at the menu point in layout, one undo step restores wires and layout"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_is_a_starter_a_picture_cable_offers",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts STARTERS/CABLE_STARTERS membership and FEEDBACK_FILE/LEVEL constants"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_on_a_cable_splices_a_delay_loop_with_a_blend",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_two_feedbacks_in_one_graph",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_from_the_picker_takes_the_scene_s_one_picture",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_the_tracers_share_the_scene_feed_rule",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_picture_feeds_names_the_cables_feedback_goes_after",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_set_after_landing_is_the_one_post_landing_setter",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_undoes_in_one_step",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_starters.py at HEAD (removed by the corpus cut #533); nothing left to run"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_add_feedback_after_lays_the_loop_below_the_node_s_box",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6",
+    "new.7"
+   ],
+   "why": "add feedback after wires the loop, lays it under the node's drawn box and undoes in one step"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_the_menus_offer_feedback",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "node and cable menus offer feedback per feeding port, disabled with a reason when it feeds nothing, absent on geometry"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_draws_and_its_trail_fades_to_clear",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.6",
+    "graph.17"
+   ],
+   "why": "the delay-feedback starter graph draws with no GL error, calmer when laid over, and its trail fades in colour and alpha to clear"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_fringe_and_an_interior_fade_at_one_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "a half-transparent fringe and an opaque interior fade at the same 0.75 rate in a feedback loop"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_the_switch_node_is_eight_pictures_and_one_out",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts SwitchNode class constants"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_the_switch_is_built_from_its_wires",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.12",
+    "graph.7"
+   ],
+   "rewrite": "write the section as a wired frame instead of a pre-/7 section through wired_wiring",
+   "why": "builds the switch from its wires but through the migration's legacy vocabulary"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_switch_that_reaches_nothing_has_no_node",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.7"
+   ],
+   "rewrite": "write the section as a wired frame instead of ('frame','fx.image') through wired_wiring",
+   "why": "unreached switch is not built, set up with legacy vocabulary"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_declare_switches_comes_and_goes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "declare_switches adds the select enum, keeps its value while named and drops it when gone"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_the_switch_shows_its_selected_input",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.12"
+   ],
+   "rewrite": "build the renderer from a wired frame, not a pre-/7 section via wired_wiring",
+   "why": "red at select 1, blue at 2, ground at off"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_only_the_selected_input_is_made",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.12"
+   ],
+   "rewrite": "build from a wired frame, not the legacy section",
+   "why": "at select 3 only acid.3 runs and only channel c uploads"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_select_changes_do_not_rebuild_the_graph",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.12"
+   ],
+   "rewrite": "build from a wired frame, not the legacy section",
+   "why": "select 1 to 8 keeps one graph and runs just the selected effect each frame"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_route_drives_select",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.12"
+   ],
+   "rewrite": "load a current wired-frame loadable instead of a hand-made hyperspace.preset/5 doc",
+   "why": "an LFO route on select alternates red and blue output"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_migrated_view_media_route_still_switches_the_faces",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "loads the /2 driven-media-v2 fixture through the migration ladder the library has passed"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_migrated_backdrop_route_switches_the_backdrop",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "loads the /4 driven-channels fixture through the migration ladder the library has passed"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_switch_params_come_and_go_with_the_graph",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "load current wired-frame docs instead of preset/5 and preset/4 schema docs",
+   "why": "loading a patch with switch.2 declares its select with the saved value and loading one without removes it"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_the_switch_onto_the_faces_is_a_cut",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function in tests/test_graph_switch.py at HEAD (removed by the corpus cut #533)"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_route_on_a_removed_switch_select_goes_dormant_without_raising",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.12"
+   ],
+   "rewrite": "set up with a current wired-frame doc instead of preset/5",
+   "why": "route survives dormant when the switch is deleted and frames still draw"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_switch_flicked_every_frame_reallocates_nothing",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "build from a wired frame, not the legacy section",
+   "why": "a switch flicked between branches of two sizes for 100 frames holds a stable set of sized textures"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_the_marker_reads_and_round_trips",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1",
+    "graph.2"
+   ],
+   "why": "the wired marker reads, writes the hands entry and a bad frame value is refused in words"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_the_frame_kinds_read_and_round_trip",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1"
+   ],
+   "why": "every frame kind, a slot and the wires read and write back equal"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_a_frame_kind_is_only_in_a_wired_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.2"
+   ],
+   "why": "scene, lookback and copy entries outside a wired frame raise GraphError"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_frame_and_fx_are_gone_in_a_wired_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3"
+   ],
+   "why": "wires from frame or to fx are dropped with the gone-in-a-wired-frame note"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_holds_and_into_are_wires_in_a_wired_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.28"
+   ],
+   "why": "holds and into on a wired frame are refused in words, still read outside it for the migration"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_geometry_goes_into_the_scene_only",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3",
+    "graph.4"
+   ],
+   "why": "geometry outside scene.geometry and pictures into it are dropped with notes"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_the_scene_takes_several_geometry_wires_in_order",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.5"
+   ],
+   "why": "scene.geometry takes several wires in order, any other port refuses two"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_ground_goes_only_into_outputs",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3"
+   ],
+   "why": "ground into an output reads clean, into an effect is dropped with a note"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_a_copy_entry_is_refused_and_a_slot_is_its_effects",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.15",
+    "graph.2"
+   ],
+   "why": "copy entry refused, declared slots read, undeclared slot wire noted, bad slots counts raise"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_reach_runs_from_the_outputs_and_the_capture",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.7"
+   ],
+   "why": "reaches follows wires back from outputs, a delay's input only once the delay is reached"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_loops_in_a_wired_frame_keep_plan_34s_words",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.6",
+    "graph.28"
+   ],
+   "why": "a loop wire is dropped with faces or plain words, a delay loop is legal, retired look-back wires and entries are refused"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_loop_words_in_a_wired_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.6"
+   ],
+   "why": "loop_words names faces, backdrop or plain by the closing edge"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_outside_a_wired_frame_nothing_changes",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "reads pre-/7 unwired vocabulary (history, ghost, frame) that only the migration still serves"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_the_ids_map_both_ways",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the NEW_IDS/OLD_IDS rename tables, which the spec rules out as not outcomes"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_a_nodes_params_keep_their_prefix",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins param_prefix and PARAM_PREFIX tables, migration rename data"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_an_old_id_in_a_wired_frame_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3",
+    "graph.2"
+   ],
+   "why": "old ids in wires are dropped naming the new id and an old history entry raises"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_a_full_wired_frame_saves_as_it_stands",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1"
+   ],
+   "why": "a frame with every kind, a slot and a ground loads, saves and reloads equal"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A segment in motion mode needs no worker: the first frame is learnt whole (no foreground), a later change makes the moved region fg and mask, and a still frame fades into the background at the learn rate.",
+   "severity": 2,
+   "why": "motion is a shipped segment mode with its own GL pass and it is only proven by this test; graph.20 covers the person worker only"
+  },
+  {
+   "outcome": "A graph node's params are declared when its node is in the patch graph and dropped when it is not: switch, resize and segment each add their registry params in the patch group, keep values while named, and the renderer's view state is written by them.",
+   "severity": 2,
+   "why": "owner-facing knobs and saved values of switch/resize/segment come and go with the node; proven by the declare_* tests (registry part's outcome 21)"
+  },
+  {
+   "outcome": "Sized frame textures (a resize's own size, a branch's fit) are made once, reused while used, and released SIZED_KEEP_FRAMES after the last use, including after another wiring is loaded, so flicking a switch or a size allocates nothing per frame.",
+   "severity": 2,
+   "why": "leaks or per-frame allocation on the projector; render part's outcome 28"
+  },
+  {
+   "outcome": "A segment's worker is closed when its node leaves the graph and when the renderer closes, one per segment node.",
+   "severity": 2,
+   "why": "a leaked Vision worker keeps running after the node is deleted; render part's outcome 31"
+  },
+  {
+   "outcome": "GRAPH draws envelope and sequencer nodes: five envelopes and a sequencer with lane ports, routed ones not idle, lane cables to their envelope dormant when stopped or muted, a lane re-bindable by drag and never deletable, a picker-added node revealed until cabled.",
+   "severity": 2,
+   "why": "the modulation half of the canvas; panel outcomes 7, 8 and 11"
+  },
+  {
+   "outcome": "Adding or removing an LFO or envelope on GRAPH goes through its bank as one undo step, keeps ids with their gaps, refuses past the cap or for lane envelopes 1-5 in words.",
+   "severity": 2,
+   "why": "panel outcome 13 with modulators outcomes 6 and 7"
+  },
+  {
+   "outcome": "New on the patch strip and each starter land their nodes left to right at the page's view or the menu's point, as one undo step that restores wires and layout.",
+   "severity": 2,
+   "why": "panel outcomes 9 and 13"
+  }
+ ]
+}

@@ -1,0 +1,171 @@
+{
+ "unit": "graph-7",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_wires.py::test_a_wire_into_an_output_overrides_its_switch_and_an_unnamed_output_keeps_them",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_wire_of_the_wrong_type_or_into_a_missing_port_is_a_note_and_the_default",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_cycle_of_wires_is_refused",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_an_edit_lands_the_wire_through_the_loadable_and_says_its_refusals",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_an_edit_is_one_undo_step",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_wired_output_shows_its_picture_and_no_other_output_moves",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_hands_2_wired_to_the_glass_alone",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_renderer_rebuilds_its_graph_when_an_edit_lands",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_composite_wired_into_an_outputs_hands_is_laid_as_its_own_picture",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_hands_wire_on_a_through_output_replaces_the_switch_hands",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_slot_inherits_its_effects_field_when_the_effect_is_unfed_and_never_through_a_loop",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_field_into_a_knob_stands_and_keeps_its_depth",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_knob_that_takes_no_field_says_why",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_depth_is_a_knobs_alone",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_depth_that_is_no_number_is_refused",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_picture_into_a_knob_names_to_field",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_graph_draws_a_knobs_field_port_once_wired",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_segments_thumbnail_is_its_matte_in_grey_the_right_way_up",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_motion_matte_is_grey_and_not_turned",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_the_outputs_are_byte_identical_with_and_without_a_mask_thumbnail",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_shown_mask_adds_no_readback_no_refit_and_no_second_feed",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_refusal_is_in_the_nodes_words_and_clears_with_a_mask",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_segment_making_no_matte_has_no_thumbnail",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_the_window_a_meta_lacks_is_asked_for",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_layer_behind_a_picture_is_found_through_every_pass",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_a_show_with_every_cable_standing_writes_no_meta",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_a_live_frame_refuses_a_look_back_in_words",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_the_renderer_and_the_canvas_draw_nothing_unasked",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_a_refused_wire_in_a_seven_is_dropped_with_a_note_not_defaulted",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_a_seven_frame_reads_no_placement",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_the_hands_entries_and_laid_are_always_written",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  },
+  {
+   "id": "tests/test_wave_patch.py::test_a_saved_wave_look_draws_the_same_as_its_patch",
+   "overturn": false,
+   "why": "the body asserts the named outcome through the app's own entry points; upheld"
+  }
+ ]
+}

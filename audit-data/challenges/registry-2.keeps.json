@@ -1,0 +1,21 @@
+{"unit":"registry-2","lens":"keeps","verdicts":[
+{"id":"tests/test_writes.py::test_an_idle_frame_takes_no_fingerprint","overturn":false,"why":"idle ticks take no fingerprint; protects registry.25"},
+{"id":"tests/test_writes.py::test_every_road_of_a_write_is_looked_at_the_frame_it_lands","overturn":false,"why":"each write road is looked at once; protects a missing undo step"},
+{"id":"tests/test_writes.py::test_an_edit_round_param_is_a_step","overturn":false,"why":"an Observed attribute write becomes an undo step"},
+{"id":"tests/test_writes.py::test_a_performer_marks_only_as_it_takes_and_lets_go","overturn":false,"why":"offset landings do not mark, adopt and release do; no undo step"},
+{"id":"tests/test_writes.py::test_a_write_under_a_performer_marks_when_the_base_takes_it","overturn":false,"why":"fold into base marks and opens a step"},
+{"id":"tests/test_writes.py::test_a_cell_two_params_write_is_polled","overturn":false,"why":"the final behaviour (write through a second param on a shared cell is looked at) is an outcome; the _polled assertion is for rewrite"},
+{"id":"tests/test_writes.py::test_a_property_and_a_plain_object_are_no_cell","overturn":false,"why":"cell only when the read is observable; named in registry.26"},
+{"id":"tests/test_writes.py::test_the_same_value_again_and_an_unread_attribute_mark_nothing","overturn":false,"why":"equal value, non-cell attribute and construction do not mark; named in registry.26"},
+{"id":"tests/test_writes.py::test_an_observed_dict_marks_every_change","overturn":false,"why":"dict mutators mark; list test covers a different class"},
+{"id":"tests/test_writes.py::test_a_dicts_put_is_no_mark","overturn":false,"why":"put writes round the hook, leaving the mark to Param.set; registry.26"},
+{"id":"tests/test_writes.py::test_the_oracle_hears_an_unmarked_write","overturn":true,"why":"it tests the suite's own undo_oracle fixture (a conftest harness hook), not an app outcome; it asserts only that the oracle prints a line for a write the app is forbidden to make, and no undo step or user-visible behaviour follows. The oracle's value is in the other tests it guards.","reason":"detail","covered_by":""},
+{"id":"tests/test_writes.py::test_a_reload_keeps_the_count_and_the_cells","overturn":false,"why":"serial and known cells survive a hot reload of writes.py; named in registry.26"},
+{"id":"tests/test_writes.py::test_an_observed_list_marks_every_change","overturn":false,"why":"list mutators mark; different class than dict test"},
+{"id":"tests/test_writes.py::test_every_way_of_writing_a_mutable_builtin_marks","overturn":false,"why":"guards a new builtin method becoming an unmarked road; behavioural tests list mutators by hand"},
+{"id":"tests/test_writes.py::test_the_sequencers_steps_and_lanes_mark","overturn":false,"why":"sequencer writes mark, run state does not; the sequencer step undo outcome"},
+{"id":"tests/test_writes.py::test_a_step_under_a_performer_marks_only_as_it_is_taken","overturn":false,"why":"modulated landings do not mark on sequencer steps"},
+{"id":"tests/test_writes.py::test_the_hands_settings_mark_by_every_road","overturn":false,"why":"hands settings roads mark; registry.26"},
+{"id":"tests/test_writes.py::test_a_live_settings_object_marks_after_a_reload_of_its_module","overturn":false,"why":"marking survives a module reload; registry.26 hot reload"},
+{"id":"tests/test_writes.py::test_a_param_declared_again_under_its_id_is_looked_at","overturn":false,"why":"redeclare over a new cell must be looked at or undo restores a stale base; a rewrite, not a cut"}
+]}

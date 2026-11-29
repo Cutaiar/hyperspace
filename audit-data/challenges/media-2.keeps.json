@@ -1,0 +1,516 @@
+{
+ "unit": "media-2",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_media_live.py::test_live_holds_then_black",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_sender_returns",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_reader_that_raises_is_an_error_and_is_opened_again",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_discovery_off_the_frame_thread",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_an_open_kind_takes_a_pointer",
+   "overturn": false,
+   "why": "Upheld. It prevents the app dying at start with a live kind listed, which no other kept test covers."
+  },
+  {
+   "id": "tests/test_media_live.py::test_feed_closed_when_unheld",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_held_feed_that_vanishes_is_kept_and_found_again",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_missing_library_is_an_error_status",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_refused_camera_says_where_to_allow_it",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_cameras_are_listed_by_name",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_camera_without_720p_opens_in_a_mode_it_has",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_camera_with_no_mode_says_what_was_tried",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_ndi_ids_are_the_stream_names",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_extra_ips_go_in_the_apps_ndi_config_before_cyndilib",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_media_feeds_and_the_resolver",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_a_channel_follows_its_device_remade_by_a_config_edit",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_ndi_loopback",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_live.py::test_syphon_loopback",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_channel_params_registered",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_the_sound_params_per_channel",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_a_loadable_without_the_sound_params_loads_them_at_their_defaults",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_a_media_loadable_and_one_without_are_both_six",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bins_round_trip",
+   "overturn": false,
+   "why": "Upheld. The test is gone from the current file (removed in #533) but its last version saves bins, reloads and compares to_json, and checks a patch without the section empties them, which is media.3. Its schema literal and exact JSON text are clumsy; fixture party-faces is gone, so it needs a rewrite on a fresh load."
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bad_id_in_bin_is_a_note",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bins_change_lights_the_dirty_dot",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_undo_of_a_slot_change_restores_the_source",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_undo_of_a_load_puts_the_bins_back",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_callback_sums_each_heard_channel_read_at_its_playhead_times_its_gain",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_sum_is_clipped_at_one",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_no_voice_is_silence",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_callback_starts_at_the_transports_position_and_moves_nothing_of_it",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_hold_is_silence_not_one_block_repeated",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_gain_zero_reads_nothing",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_toggle_enables_and_disables_exactly_on_a_flip",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_slot_change_while_on_enables_the_new_and_disables_the_old",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_an_enable_never_lands_inside_a_disable",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_on_and_off_again_while_a_disable_runs_is_one_disable_and_no_enable",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_lane_flicking_the_toggle_queues_nothing",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_jogs_dying_coast_is_silence",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_still_and_a_live_feed_add_nothing_and_open_no_stream",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_once_clip_parked_at_its_end_is_silence",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_reverse_and_pingpongs_way_back_are_heard",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_an_enable_that_raises_is_tried_again_next_frame",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_read_that_raises_is_contained",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_wrong_shape_and_a_broken_voice_list_are_silence_not_a_raise",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_read_error_is_counted_but_never_warns",
+   "overturn": false,
+   "why": "Upheld. The warn flag (read errors do not warn, a failed stream does) is what the owner sees on SYSTEM; the text substring is minor."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_stream_opens_on_the_first_toggle_and_not_before",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_open_never_holds_the_frame_thread",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_failed_open_is_said_and_tried_again_later",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_retry_counts_from_when_the_open_failed",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_sound_on_during_a_hold_opens_the_stream",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_stream_that_stops_under_us_is_opened_again",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_stream_whose_active_raises_is_a_stopped_one",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_close_holds_its_budget_with_an_abort_that_hangs",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_close_aborts_and_closes_the_stream",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_close_returns_within_its_budget_with_an_open_stuck_and_never_leaves_it_playing",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_reload_of_the_module_keeps_the_stream_and_reaches_the_new_callback",
+   "overturn": false,
+   "why": "Upheld. The varispeed reload test covers V4 fields, not re-classing with the stream kept and the new callback reached."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_media_state_from_before_the_mixer_gets_one",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_real_clip_through_the_channel_and_the_mixer",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_panel_graph_is_a_source_id",
+   "overturn": false,
+   "why": "Upheld. test_parse_ids does not cover the panel kind or that canvas:graph raises."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_source_hands_over_the_texture_the_tap_wrote_last",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_a_channel_at_rate_0_holds_the_texture_through_the_frames_lease",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_status_runs_fetching_ready_the_hold_off_page_and_back",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_off_page_from_the_start_and_lost_only_when_the_page_draws_nothing",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_a_source_picked_again_after_its_last_holder_left_is_fetching",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_holders_are_counted_and_a_fault_is_said_until_the_next_frame",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_source_is_a_shared_source_as_a_live_feed_is",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_resolver_answers_panel_graph_with_the_one_object",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_media_page_lists_panel_graph_among_the_live_feeds",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_canvas_px_is_recorded_while_the_panel_draws",
+   "overturn": false,
+   "why": "Upheld. It is the only check that canvas_px clears when the panel is hidden (what makes the source say off page) and returns when it draws."
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_pane_decorations_are_noted_for_the_replay_to_cut_out",
+   "overturn": false,
+   "why": "Upheld. test_replay uses a fake scene for omit; only this one checks the real page's omit range lies on the pane, so a ui_graph change would leak the pane's border and scrollbar into the GRAPH picture."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_config_reads_publish_keys",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_publish_only_output_has_no_window",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_draw_render_draws_a_publish_only_output_offscreen_at_the_render_cap",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_each_published_output_hands_its_picture_to_its_publishers",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_ndi_out_never_blocks",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_publish_lines_and_a_missing_library_is_an_error_status",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_a_windowed_output_publishes_at_the_capped_size",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_a_frame_half_failure_is_the_publishers_error_said_once",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_fps_falls_to_zero_when_nothing_was_sent_for_a_second",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_ndi_out_loopback",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_ndi_turned_on_and_off_from_the_panel_on_a_real_context",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_publish.py::test_syphon_out_loopback",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_graph_knows_the_channels_media_does",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_channels_are_wire_ends",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_fit_scales",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_upload_only_when_frame_moves",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_texture_frame_is_wrapped_never_uploaded",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_one_wrapper_per_distinct_texture_however_the_frames_alternate",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_texture_made_anew_under_a_reused_name_gets_its_own_wrapper",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_unconsumed_channel_not_uploaded",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_backdrop_under_scene",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_media_wire_to_output",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_fit_modes",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_texture_frame_through_the_fit_pass",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_syphon_frame_samples_through_the_fit_pass",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_render_thread_never_waits",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_backdrop_shows_through_an_effect_after_the_scene",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_composite_lays_the_scene_and_its_effect_over_the_media",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_half_transparent_scene_over_white_is_honest_on_an_opaque_window",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_a_frozen_rectangle_frame_is_never_copied_again",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_media_page_previews_cost_two_small_uploads_a_frame",
+   "overturn": false,
+   "why": "Upheld: the body asserts the named outcome through behaviour."
+  }
+ ]
+}

@@ -1,0 +1,491 @@
+{
+ "unit": "graph-2",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_delay.py::test_own_fit_is_cover",
+   "overturn": false,
+   "why": "not duplicated: test_a_size_change_loses_no_frame checks only the middle pixel, which is red under any fit, so only this pins graph.OWN_FIT to cover (graph imports no media module)"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_the_delay_write_runs_after_its_readers",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_shows_last_frames_picture",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_the_first_frame_reads_nothing_and_the_faces_show_the_pattern",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_loop_of_effects_never_reads_what_it_writes",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_the_trails_show_and_fade",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_whose_input_read_nothing_reads_nothing",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_size_change_loses_no_frame",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_graph_rebuild_keeps_the_delay",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_load_resets_the_delays_and_a_rebuild_keeps_them",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_loadable_load_asks_for_the_reset_and_a_graph_edit_does_not",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_refit_cover_and_contain",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_delay_params_come_and_go_and_write_the_state",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_every_frame_is_the_default_and_every_nth_takes_each_nth",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_hz_takes_that_many_a_second_whatever_the_frame_rate",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_tempo_units_take_one_a_cell_of_the_beat",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_that_read_nothing_takes_again_at_once",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_every_third_frame_holds_the_picture_between",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_downbeat_placed_in_the_first_cell_takes_a_picture",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_modulated_hz_runs_faster_and_slower_not_jumps",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_default_graph_holds_one_effect_node_per_instance_in_wire_order",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_renderer_builds_the_run_from_the_wires_and_a_toggle_does_not_rebuild",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_an_off_effect_is_read_through_and_runs_no_pass",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_two_instances_of_one_effect_are_two_nodes_on_one_program",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_an_effect_read_by_two_runs_once_into_a_held_texture",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_a_held_effect_read_through_the_pool_is_never_its_consumers_target",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_pipeline_end_still_paints_straight_into_a_frame_sized_output",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_route_from_the_canvas_is_a_performer_row_in_the_loadable",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_connecting_a_source_to_a_mod_port_adds_the_route_learn_would",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_taken_param_asks_and_replace_owner_lands_the_cable",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_moving_a_cables_end_moves_the_route_and_its_depth_subs_follow",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_hand_into_a_base_port_is_refused_in_words_and_a_pad_is_a_setter_row",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_dropping_a_modifier_on_a_cable_inserts_it",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_a_cable_removes_the_route_and_undo_puts_it_back",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_learn_from_a_port_lands_as_a_cable",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_routing_page_and_the_graph_page_show_one_table",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_nodes_the_picker_adds_and_delete_removes",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_cable_near_follows_the_widgets_curve",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_cables_near_lists_the_cables_under_a_node_nearest_first",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_node_dropped_on_two_cables_as_near_asks_which",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_drag_plan_lights_what_the_drop_will_do",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_undoing_an_insert_is_one_step_the_modifier_gone_the_route_as_it_was",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_move_picks_up_the_performer_not_a_sleeping_route",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_a_node_dispatches_by_kind",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_picker_adds_an_effect_unwired",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_insert_effect_on_a_render_cable",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_generator_on_a_cable_takes_it_over",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_inserting_an_effect_no_one_holds_uses_instance_one_and_switches_it_on",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_second_insert_of_the_same_file_takes_instance_two",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_undo_of_an_insert_restores_the_on_value_too",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_switch_over_the_channels_wires_all_eight_and_keeps_the_channel",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_undo_of_switch_over_the_channels_puts_the_channel_back",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_runs_cables_are_ordinary_wires",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_reordering_the_run_is_rewiring",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_dropping_a_free_effect_on_the_run_inserts_it",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_instance_one_effect_taken_out_of_the_run_stays_faint",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_unwired_instance_one_round_trips",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_sink_loop_drag_is_refused_in_words",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_plain_loop_drag_points_at_a_delay",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_dragging_a_run_member_onto_another_cable_moves_it",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_lists_the_lfos_and_envelopes_on_a_modulatable_param",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_lists_the_macros_on_a_param_a_base_subscriber_may_name",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_a_macro_makes_the_base_subscriber_a_graph_cable_makes",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_an_lfo_makes_the_route_a_graph_cable_makes",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_new_lfo_adds_one_and_routes_it",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_lfo_already_driving_is_checked",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_envelope_route_is_a_push_about_the_base",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_envelope_on_a_toggle_stays_position",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_lfo_route_is_unchanged",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_an_envelope_keeps_auto_feel",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_graph_cable_into_a_mod_pin_lands_the_smooth_spring",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_every_frame_node_and_wire_deletes",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_an_effect_takes_its_slots",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_slot_comes_off_and_the_later_ones_close_up",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_keyed_later_slot_keeps_its_knobs_when_it_numbers_down",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_an_unwired_window_says_nothing_to_delete",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_the_backdrop_lifts_it_like_an_effect",
+   "overturn": false,
+   "why": "body protects the named outcome; a clumsy or fixture-bound body is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_deleting_a_window_unwires_it",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_starter_wires_the_scene_to_all_outputs",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_ground_wire_is_drawn",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_ground_wire_deletes",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_frame_node_is_added_once",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_pad_nodes_details_draw_the_pad",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_free_composite_dropped_on_a_cable_asks_under_or_over",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_chooser_takes_under_too_and_a_switch_asks_its_inputs",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_channel_dropped_on_a_cable_takes_it_over",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_cmd_lifts_a_wired_pattern_onto_a_cable_and_closes_its_gap",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_node_that_never_splices_is_refused_in_words_and_dims_nothing",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_other_refusals_are_said_and_cold",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_through_wire_says_what_to_turn_on",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_glow_and_the_drop_agree_at_any_zoom",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_pin_not_drawn_this_frame_is_no_drop_target",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_group_member_dropped_out_onto_a_cable_leaves_and_splices",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_insert_node_from_the_cable_menu",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_place_node_lifts_any_kind_by_its_table",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_insert_table_names_picture_ports_only",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_group_made_taken_apart_and_remade_by_the_mouse",
+   "overturn": false,
+   "why": "body asserts observable behaviour the outcome names; no sibling proves the same"
+  }
+ ]
+}

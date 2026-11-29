@@ -1,0 +1,311 @@
+{
+ "unit": "panel-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_aux_ports.py::test_the_aux_port_only_where_the_file_reads_it_or_a_wire_goes_in",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_aux_ports.py::test_with_no_effect_state_to_ask_every_port_is_drawn",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_backdrops_alpha_is_on_its_node",
+   "overturn": true,
+   "why": "it is the only test of the numbered-backdrop owner rule; test_graphview checks only the first backdrop's backdrop.alpha, and the tests that landed the next backdrop's alpha are dead",
+   "break": "_backdrop_owner is edited (or OWNERS refactored) so backdrop.2.alpha resolves to 'backdrop' instead of 'backdrop.2'; selecting the second backdrop on GRAPH then shows no alpha knob and the first backdrop's pane carries the second's alpha, so the numbered backdrop cannot be adjusted from its own node. No kept test checks ownership of a numbered backdrop's param.",
+   "outcomes": [
+    "panel.13",
+    "panel.20"
+   ]
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_the_picker_adds_the_next_backdrop_and_its_alpha_lands",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_deleted_second_backdrop_joins_its_scene_on",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_second_backdrop_goes_onto_a_cable_from_the_cable_menu",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_which_nodes_can_be_keyed",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control.py::test_trim_taper_off_notch",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control.py::test_depth_taper_default",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control.py::test_formatters",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control.py::test_shaper_change_resets_scratch",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control.py::test_scene_count_and_order",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_pair_and_volume_lines_name_the_files_own_params",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_bad_pad_line_says_why",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_param_line_may_say_its_polarity",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_the_four_files_carry_their_pads_and_no_param_moved",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_polarity_is_inferred_from_the_range_and_the_default",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_ticks_one_a_step_while_they_fit",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_ticks_thin_and_never_crowd",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_ticks_thinned_count",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_shapes_of_the_effects_params",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_stepped_fader_draws_its_ticks",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_the_strip_draws_no_slider_for_a_padded_param",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_pad_over_keys_the_strip_packs_is_still_a_pad",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_points_plane_sets_its_x_and_y",
+   "overturn": false,
+   "why": "covered_by drives the same pad drag and proves both axes set"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_a_picked_control_is_offered_this_loadables_params_and_a_click_maps_it",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_the_diagram_says_what_the_band_rows_and_the_corner_do",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_the_chip_and_the_system_lines",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_the_wants_are_asked_once_a_frame_for_every_place_that_shows_them",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_pad_nodes_details_draw_both_clocks",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_menus_have_one_effects_row_in_place_of_the_submenu",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_a_tile_adds_what_the_menus_row_added",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_insert_on_a_cable_splices_what_the_menus_row_spliced",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_search_keeps_the_tiles_whose_label_or_tip_answer",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_enter_takes_the_first_tile_the_search_leaves",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_hovering_a_tile_says_its_tip_and_asks_for_its_loop",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_canvas_under_it_is_swallowed",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_picker_is_never_saved",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_tiles_are_big_and_fit_the_window",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_the_gpu_lines_on_the_system_page",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_new_node_starts_at_its_time_not_from_zero",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_step_settles_in_about_a_second",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_easing_does_not_depend_on_the_frame_rate",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_node_that_made_nothing_drops_out_and_comes_back_at_its_time",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_no_time_passed_moves_nothing",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_ranked_within_the_frame_by_share_of_the_costliest",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_tie_is_ranked_by_name_so_it_never_swaps",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_nothing_to_rank_and_nothing_costing",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_ramp_runs_black_to_white_always_brighter",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_head_line_is_the_total_and_the_three_costliest",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_badge_says_its_rank_for_the_top_three_and_nothing_for_nothing",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_each_kind_of_node_gets_its_mark",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_pass_under_a_name_of_its_own_is_its_owners",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_chip_is_off_by_default_and_last_on_the_head",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_chip_stays_inside_a_narrow_page",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_off_it_asks_nothing_and_draws_nothing_extra",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_lit_it_asks_the_renderer_and_marks_the_render_nodes",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_deck_switch_starts_the_easing_again",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_chip_reaches_neither_the_loadable_nor_the_show",
+   "overturn": false,
+   "why": "the function is gone from the file in the current checkout; nothing to run"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_badge_sits_on_its_nodes_top_edge_not_across_it",
+   "overturn": false,
+   "why": "no concrete break: it pins a private helper, tuning value, wording or decoration, and the spec outcome it touches is held by a kept test"
+  }
+ ]
+}

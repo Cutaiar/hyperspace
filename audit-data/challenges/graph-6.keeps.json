@@ -1,0 +1,408 @@
+{
+ "unit": "graph-6",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_resize.py::test_resize_size_model",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_declare_resizes_comes_and_goes",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_registry_writes_the_view_states_resizes",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_resize_is_built_only_when_reached",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_resize_makes_its_own_size",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_an_effect_after_a_resize_runs_at_its_size",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_delay_through_a_resize_holds_a_small_buffer",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_loop_through_a_resize_and_a_delay_is_legal",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_the_crop_takes_the_rect",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_crop_past_the_edge_is_transparent",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_nearest_keeps_hard_pixels",
+   "overturn": true,
+   "why": "filter distinction (nearest hard pixels, linear blends) is proven by the rewritten linear_mipmaps test: nearest gives only 0/1 on 512 stripes at 32x reduction (plain bilinear would give 0.5), linear gives 0.5; a nearest-as-linear or linear-as-nearest break fails it",
+   "reason": "duplicate",
+   "covered_by": "tests/test_graph_resize.py::test_linear_mipmaps_a_big_reduction"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_linear_mipmaps_a_big_reduction",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_crop_change_is_a_value_never_a_rebuild",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_size_step_reallocates_once_each_way",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_two_consumers_of_one_resize_refit_from_the_one_small_picture",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_resize.py::test_a_load_frees_the_last_loadables_frame_targets",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_segment_entry_round_trips",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_segment_must_be_declared_and_its_pins_are_its",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_segment_makes_its_pictures_on_its_pins",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_segment_no_wire_reaches_or_fed_nothing_is_not_built",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_smooth_near_one_still_reaches_the_new_matte",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_declare_segments_comes_and_goes",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_registry_writes_the_view_states_segments",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_fixture_saves_and_loads_as_seven",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_new_loadable_holds_no_segment_values",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_before_the_first_matte_fg_is_the_picture_whole",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_fg_bg_and_mask_from_a_known_matte",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_shortcut_for_a_channel_with_pixels_and_the_readback_for_one_without",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_rows_top_first_matte_lands_the_right_way_up_everywhere",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_on_off_idles_the_worker_and_passes_the_picture_whole",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_scene_through_a_segment_turned_off_shows_the_under",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_subject_is_refused_in_words",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_an_error_mid_show_passes_the_picture_whole_and_says_it",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_channel_with_no_frame_says_so",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_a_removed_node_closes_its_worker",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_several_segments_are_several_workers",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_the_preview_runs_no_worker_and_closing_it_leaves_the_programs",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_segment.py::test_motion_on_two_stills_makes_the_moved_region_foreground",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_env_and_seq_are_node_kinds_in_the_modulation_area",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_defaults_draw_no_placeholder_and_keep_the_new_nodes_idle",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_routed_envelope_is_drawn_with_one_bundle_to_its_target",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_route_from_a_sequencer_lane_leaves_the_sequencer_node",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_lane_with_a_step_on_is_a_binding_cable_to_its_envelope",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_lane_rebinds_by_a_drag_onto_an_envelopes_fire_and_cannot_be_deleted",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_lane_bound_to_a_removed_envelope_draws_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_bank_ids_keep_their_gaps",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_the_menu_deletes_an_lfo_through_its_bank_one_undo_step",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_lane_envelope_is_refused_an_extra_one_goes",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_a_picker_added_lfo_is_drawn_off_its_idle_line",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_seq.py::test_the_picker_adds_an_lfo_up_to_the_cap",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_new_from_the_strip_lays_out_at_the_page_s_view",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_starter_lands_at_the_point_as_one_undo_step",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_add_feedback_after_lays_the_loop_below_the_node_s_box",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_the_menus_offer_feedback",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_feedback_draws_and_its_trail_fades_to_clear",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_starters.py::test_a_fringe_and_an_interior_fade_at_one_rate",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_the_switch_is_built_from_its_wires",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_switch_that_reaches_nothing_has_no_node",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_declare_switches_comes_and_goes",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_the_switch_shows_its_selected_input",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_only_the_selected_input_is_made",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_select_changes_do_not_rebuild_the_graph",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_route_drives_select",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_switch_params_come_and_go_with_the_graph",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_route_on_a_removed_switch_select_goes_dormant_without_raising",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_switch.py::test_a_switch_flicked_every_frame_reallocates_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_the_marker_reads_and_round_trips",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_the_frame_kinds_read_and_round_trip",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_a_frame_kind_is_only_in_a_wired_frame",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_frame_and_fx_are_gone_in_a_wired_frame",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_holds_and_into_are_wires_in_a_wired_frame",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_geometry_goes_into_the_scene_only",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_the_scene_takes_several_geometry_wires_in_order",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_ground_goes_only_into_outputs",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_a_copy_entry_is_refused_and_a_slot_is_its_effects",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_reach_runs_from_the_outputs_and_the_capture",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_loops_in_a_wired_frame_keep_plan_34s_words",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_loop_words_in_a_wired_frame",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_an_old_id_in_a_wired_frame_is_refused",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  },
+  {
+   "id": "tests/test_graph_wired.py::test_a_full_wired_frame_saves_as_it_stands",
+   "overturn": false,
+   "why": "body exercises the named outcome; any clumsiness is a rewrite, not a cut"
+  }
+ ]
+}

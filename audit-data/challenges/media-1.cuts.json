@@ -1,0 +1,70 @@
+{
+ "unit": "media-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_live_lock.py::test_the_wait_for_the_lock_is_not_timed",
+   "overturn": false,
+   "why": "harness under tests/ only; no app outcome."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_transport_is_the_one_clock",
+   "overturn": false,
+   "why": "private _want and attribute names; test_the_window_follows_the_transport and the far-scrub tests prove the soundtrack follows the transport."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_window_is_decoded_into_one_buffer",
+   "overturn": false,
+   "why": "allocation peak is internal; media.21 bounds are held by the two-hour and unknown-length tests (byte bound, peak under 8 MiB)."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_right_sized_buffer_is_handed_over_without_a_copy",
+   "overturn": false,
+   "why": "private _Buffer unit test; growth and trim are exercised end to end by the unknown-length test."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_whole_track_lets_its_thread_and_file_go",
+   "overturn": false,
+   "why": "private _wake and thread end are not spec outcomes; whole-track reads are proven by the whole-track tests."
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_adapter_hands_out_a_source_with_a_soundtrack",
+   "overturn": false,
+   "why": "class-attribute and plan-era check; test_media_mixer's open_source test reads ch.source.audio and decodes 440/880 Hz."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_rapid_switching_with_slow_closes_stays_fast_and_balances",
+   "overturn": false,
+   "why": "its 2 ms closes against a 10 ms bound would not catch a closer that waits on the previous close, so it adds nothing beyond the 500-flip balance and slow-close tests."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_assign_works_without_prefer_shared",
+   "overturn": false,
+   "why": "test-fake compatibility; real resolvers have prefer_shared."
+  },
+  {
+   "id": "tests/test_media_channels.py::test_assign_still_refuses_a_non_id",
+   "overturn": false,
+   "why": "assign API choice; bad ids reaching a slot are handled by the bins round-trip and media.1 tests."
+  },
+  {
+   "id": "tests/test_media_core.py::test_error_text_is_bounded",
+   "overturn": false,
+   "why": "truncation length is diagnostic wording excluded by the spec."
+  },
+  {
+   "id": "tests/test_media_core.py::test_pool_threads_are_named",
+   "overturn": false,
+   "why": "thread name is excluded by the spec."
+  },
+  {
+   "id": "tests/test_media_folder.py::test_conflict_copies_are_listed",
+   "overturn": true,
+   "why": "covered_by lists only names without spaces or parentheses; it does not prove a cloud-sync conflict copy such as 'a (1).png' is listed.",
+   "break": "A scan-time name filter (a regex, or a skip of conflict copies) drops files named like 'a (1).png'. The browser then hides ready files, and no kept test lists such a name: copy_to_shared makes 'pic (1).png' but never scans for it.",
+   "outcomes": [
+    "media.28"
+   ]
+  }
+ ]
+}

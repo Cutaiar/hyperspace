@@ -1,0 +1,945 @@
+{
+ "unit": "panel-4",
+ "area": "panel",
+ "tests": [
+  {
+   "id": "tests/test_node_mode_pad.py::test_each_model_fills_the_axes_it_has_in_order",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "points a pad of each model at a node and compares the filled sources, targets and push depth to the model's axes then free pairs"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_no_model_fills_a_control_its_layout_holds_or_a_lone_button",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "asserts no row source is a control the model's layout holds and only axes and pairs are filled"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_row_on_the_pad_takes_its_control_wherever_it_aims",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a saved route on axis:RT stays and the fill skips RT while the route survives"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_row_is_read_however_it_spells_its_control",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "dial, lane-number and role-qualified spellings of a row each hold their stick out of the fill"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_switched_off_row_holds_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a disabled row on LX leaves LX to the fill"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_mapping_on_the_nodes_param_keeps_it_out",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a hand row on one of the node's params lands it in fit.kept and out of the pad's rows"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_no_row_on_a_meta_param_and_a_param_no_route_can_move_is_left_out",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a meta param and a non-modulatable param get no pad row while the desk fill still takes the latter"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_too_many_is_listed_not_paged",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts fit.over and too_many for a pad node, the same listed-not-paged rule the fill test proves directly",
+   "covered_by": "tests/test_nodemode.py::test_a_node_that_does_not_fit_lists_what_is_over_and_does_not_page"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pads_dropdowns_go_on_its_bumpers_then_its_stick_clicks",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "fills dropdowns on LB, RB, LSTICK in order after the continuous row and checks none is in the file bindings"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_when_the_pairs_hold_continuous_params_the_dropdowns_go_to_the_stick_clicks",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "with every stick and pair taken by continuous params the dropdowns land on LSTICK and RSTICK"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_no_dropdown_takes_a_button_a_row_reads_or_guide",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "dropdown cycle rows avoid every button a table row reads and GUIDE"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycon_cycles_on_the_buttons_it_has",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a Joy-Con's dropdown rows use only buttons the model has and its layout does not hold"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_stick_at_rest_moves_nothing_when_the_mode_goes_up",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "raises node mode with a stick at rest and checks six params' effective values unchanged"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_stick_pushes_and_the_look_comes_back_on_release",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "pushes the stick both ways and releases, asserting the param follows then returns to its base"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_trigger_takes_the_whole_throw",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a full trigger pull drives its filled param from 0 to 1"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_row_runs_on_the_pads_own_feel",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts router.feel_of equals source_feel, an internal accessor pairing no performer-visible outcome"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_rows_are_not_in_the_table_the_file_or_the_routes",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "after pointing, bindings, routes, desk and file JSON are unchanged and the rows are not in routes or the document"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_chosen_per_controller_a_desk_and_a_pad_on_two_nodes",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39",
+    "panel.37"
+   ],
+   "why": "a desk and a pad point at two nodes, each fills its own params, and leaving one keeps the other"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_modulators_route_rests_and_comes_back_on_leave",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "an LFO-style route stands down while the node holds its param and rides again after leave with its JSON unchanged"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pads_route_on_the_param_stays_and_keeps_the_param",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts only that a pad route on the param leaves no row, which the kept-mapping test proves with fit.kept too",
+   "covered_by": "tests/test_node_mode_pad.py::test_a_mapping_on_the_nodes_param_keeps_it_out"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pad_on_the_other_deck_runs_nothing_here_and_moves_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "points the pad at deck two and checks deck one has no node routes, claims no axis and its param does not move"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_patch_on_the_other_deck_reaches_no_pad_here",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "deck two's node mode gives deck one no rows and a stick push there moves only deck one's camera"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_enter_brings_the_pad_and_a_load_moves_no_pointer",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "entering node mode on deck two moves the pad's pointer there and leave keeps it on that deck"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_second_pad_of_a_player_is_refused_and_its_own_player_has_its_own_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a second pad of player 1 is refused with NOT_FIRST_PAD and a registered player 2's pad gets disjoint p2 rows"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_desk_fills_first_and_a_pad_pointed_later_changes_nothing_of_its",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a pad pointed after a desk leaves the desk's row objects identical and takes the next params"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_refusals_are_the_routes",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a pad refuses a node whose only param no route can move, and a node with no params, with the node-mode refusal constants"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_chase_through_the_mode_commits_and_stays",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "with chase held a stick push commits the held value into the base and it stays after release"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_commit_then_a_leave_does_not_jump",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "after a chase commit, leaving node mode leaves the param at the committed value"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_pads_word_for_a_control_is_its_own_glyph",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the exact label strings L2, R2 and the arrow glyph for a DualSense"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_side_pane_lists_the_map",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts only that the first side-pane line ends with the target's label text"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_cable_for_every_row_landing_as_a_route_does",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "builds the graph view and finds one node-mode cable per row, none duplicated as a route cable"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pads_cables_leave_its_node_in_a_bundle_of_their_own",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts bundle ids end in '|node' and the private _node_mode_roles helper, the grouping internals"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_cable_is_dormant_with_the_pad_on_the_other_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "every node-mode cable is dormant after the pad is pointed at the other deck"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_key_moves_when_the_pad_points",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts NodeDesk.key() changes, a cache key the spec lists as an optimisation"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_chip_per_controller_and_entering_is_one_undo_step",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "entering for the pad is one undo step that does not touch the desk's entry and undo removes the rows"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_learn_onto_a_filled_axis_lands_and_the_fill_moves_off_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a route learned on LX lands and the fill shifts to LY and RX with the same targets"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_window_says_what_a_filled_control_holds",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private ui_pad._state dict keys and tip constants rather than anything drawn"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_filled_controls_outline_is_the_cables_colour_and_faint_when_away",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the outline colour equals a private ink function's colour, a tuned palette value"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pair_lights_both_its_poles_in_the_window",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "a node-mode pair row is returned for both hat:N and hat:S by the pad window's row map"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycons_window_says_the_row_and_the_device_agrees",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31",
+    "panel.39"
+   ],
+   "why": "the window's stick-quiet check holds LX and leaves LY, matching the device's rule"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_control_a_gate_or_a_modifier_reads_is_no_freedom",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a gate source and a modifier input on this pad are skipped by the fill while another pad's modifier is not"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_gate_edited_in_place_moves_the_fill",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "editing a row's gate to LX moves the first filled source from LX to LY"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_nap_moves_no_map_and_no_later_pads",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a sleeping pad that reads no model leaves both pads' row objects unchanged"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_window_asks_about_the_deck_it_draws",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.26",
+    "panel.31"
+   ],
+   "why": "a pad acting on another deck does not make the window quiet the stick of the deck it draws"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_window_asks_the_device_once_a_draw",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts quiet_stick calls per frame, a cost optimisation"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pads_wire_follows_its_stick_and_sleeps_with_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "the pad cable's live value follows a stick push and becomes None and dormant when the pad is lost"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_the_entries_read_in_one_order_and_another_node_just_switches",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.37"
+   ],
+   "why": "reads entries in two orders to one NodeMode and checks pointing and leaving keep one entry per controller"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_what_is_not_an_entry_is_said_and_left_out",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.37"
+   ],
+   "why": "six malformed entries each read to an empty NodeMode with the single BAD_ENTRY note"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_second_entry_for_one_controller_loses_and_a_kind_unknown_here_is_kept",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.37"
+   ],
+   "why": "a duplicate entry loses with a TWICE note and an unknown controller kind is kept"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_loadable_says_the_key_one_entry_a_line",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the text layout of one entry per line in loadable.dumps, a formatting choice"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_node_mode_round_trips_over_the_corpus",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (the corpus it parametrised over was cut in #533); it proved the key round trip and byte-exact save without a key"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_load_with_no_key_points_at_nothing",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (built on the cut corpus loadables)"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_new_loadable_points_at_nothing",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (built on the cut corpus loadables)"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_the_migration_road_keeps_the_key_as_a_fixed_point",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/; it read a corpus file through headless.resave"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_node_the_graph_does_not_have_is_said_and_left_out",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (used put_file over the cut corpus)"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_pointing_at_a_node_the_loadable_does_not_have_is_refused",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (loaded a corpus loadable)"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_re_pointing_lights_the_dot",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (loaded a corpus loadable); the dirty-dot outcome is now unproved"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_refused_load_leaves_the_node_mode_whole",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (loaded the corpus party-noita patch)"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_every_node_with_a_param_can_be_pointed_at",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (looped over corpus loadables)"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_loadables_and_a_mark_from_before_a_hot_reload_still_work",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/; it popped a private attribute to fake a hot reload, a detail"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_node_that_goes_lets_go",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (loaded a corpus loadable)"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_re_pointing_is_one_undo_step_that_puts_it_back",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (loaded a corpus loadable)"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_the_params_fill_the_freedoms_in_order",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "fill assigns params to freedoms in order and reports nothing over or kept"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_mapping_on_the_node_stays_and_the_rest_fill_what_is_left",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a row on a node param lands in kept and the rest fill the remaining freedoms"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_another_players_mapping_stays_and_takes_no_freedom_of_this_controller",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a plain-axis row is another player's to a p2 qualifier and takes no freedom while a p2 row does"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_node_that_does_not_fit_lists_what_is_over_and_does_not_page",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "three params on one freedom put two in over and too_many names them"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_pair_is_one_degree_of_freedom_and_a_row_on_it_takes_both_poles",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a pair fills as one freedom and a row on the pair or on one pole takes it out of the fill"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_row_elsewhere_takes_its_freedom_so_one_stick_never_moves_two_things",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a row elsewhere on LX takes LX from the fill so a stick never moves two params"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_pair_no_pad_can_have_takes_no_freedom",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a row on a pair no pad offers holds no real pair out of the fill"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_one_file_fills_what_each_controller_has",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "fills 40 params on the shipped xbox and joycon freedoms and gets different counts, the same each time"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_meta_param_is_never_filled",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "master.gain is never fillable and entering on it is refused with ONLY_META"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_desk_fills_continuous_params_then_dropdowns_and_a_pad_only_continuous",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "over the real registry, desk fill puts dropdowns after continuous and a pad's routed fill is continuous and modulatable only"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_dropdown_with_one_choice_or_a_list_asked_each_time_is_not_filled",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "enums with one choice or callable choices are dropped from the fill and a real dropdown stays"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a node of only dropdowns is enterable for desk and pad but gives a pad no continuous fill"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_you_enter_with_a_node_selected_and_a_node_with_no_params_cannot",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "enter_refusal says NO_NODE, NO_PARAMS and NO_FILLABLE and allows a fillable param"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_node_mode_cable_is_its_own_kind_drawn_and_labelled",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.39"
+   ],
+   "rewrite": "assert kind NODE_MODE, not dormant, and that the dormant variant is dormant and off, without pinning the label text",
+   "why": "pins the exact 'node mode: player 2, LX → Mix' label wording alongside the useful dormant flags"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_its_colour_is_no_other_cables_and_not_white",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the cable colour differs from the others and is not white, a tuned colour"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_bundle_of_only_node_mode_cables_is_its_colour_and_a_mix_is_not",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts which colour object a bundle picks, a palette choice"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_node_mode_cable_cannot_be_deleted_as_a_cable",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.8"
+   ],
+   "why": "the node-mode kind's delete handler rejects the delete and sets a note instead of removing anything"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_on_air_inset_and_red_frame_draw_only_off_air",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.26"
+   ],
+   "why": "draws the on-air inset and asks the monitor only when the panel's deck is off air, none when it is on air"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_frame_is_under_a_popup_and_out_of_panel_graph",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares the span of a canvas_px index tuple, internal replay bookkeeping"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_page_wants_its_thumbnails_from_the_panels_deck",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (cut in #533): built on the cut corpus party patch; the GRAPH page's lost coverage was left unbackfilled by the owner"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_copy_is_refused_while_the_deck_off_air_is_in_the_picture",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (cut in #533): copy_on_air no longer exists in the tests/ file"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_copy_that_will_not_land_is_said_and_leaves_no_step",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (cut in #533): copy_on_air no longer exists in the tests/ file"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_learn_will_not_put_a_loadables_row_on_a_library_verb",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (cut in #533): the desk_target/pad_target check is gone from tests/"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_media_page_reads_the_channels_of_the_panels_deck",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (cut in #533): gone from tests/; it read media_of on stand-ins"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_chip_click_moves_the_panel_after_the_page_is_drawn",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (cut in #533): gone from tests/; it matched call order in ui_graph.page source text, an internal"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_camera_node_is_the_looks",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.10"
+   ],
+   "rewrite": "assert only that spec_name('render:camera') refuses with the camera-kept words and nothing is removed; drop the FIXTURE_KINDS and home() set-membership asserts",
+   "why": "the refusal protects 'the camera is never deleted' but the body also pins kind-table membership"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_each_road_asks_when_a_pole_is_mapped_and_nothing_moves",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "each of four roads returns a PairAsk and leaves the table and bindings file untouched"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_each_road_lands_at_once_when_the_poles_are_free",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "with the poles free every road lands the pair row with no question"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_keep_both_lands_it_and_leaves_the_poles_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "keep both lands the pair row and leaves hat rows for every road"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_cancel_lands_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "cancel leaves the bindings as they were on every road"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_taken_target_is_one_question_and_one_answer",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5",
+    "panel.8"
+   ],
+   "why": "a pair onto a lfo-held target asks the pair question only and the answer replaces the owner"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_the_same_pair_on_another_param_is_one_lane_and_asks_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5",
+    "panel.7"
+   ],
+   "why": "a cable from a pair already on another param lands with no question and fans out"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_take_over_leaves_the_same_pair_elsewhere",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "take over removes hat rows but leaves the same pair's route on another param"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_performer_on_the_target_alone_is_the_referees_question",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.8"
+   ],
+   "why": "a performer on the target alone gives the referee's Ask, not a pair question"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_keep_both_says_only_what_still_stands",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts which lines the settle message contains, wording of a status line"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_an_unknown_answer_is_no_keep_both",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "an unknown answer raises and lands no pair row"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_poles_emptied_under_the_question_withdraw_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "clearing the pad rows marks the question stale and an answer lands nothing"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_route_kept_beside_a_meta_row_names_no_other_stack",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the META_UNDO phrase is absent from a status line"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_patch_loaded_under_the_question_withdraws_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "set_routes([]) under an open question makes it stale"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_routings_add_asks_and_the_modal_holds_it_until_answered",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "ROUTING add raises the modal, Learn holds, the modal survives frames until answered and the pair lands on keep both"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_enter_answers_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "pressing Enter does not answer the pair question or land the row"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_routings_source_combo_asks",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5",
+    "panel.7"
+   ],
+   "why": "moving a route's source onto a mapped pair asks and take over then lands it"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_routings_source_combo_lands_on_a_free_pair",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.7"
+   ],
+   "why": "moving a route's source onto a free pair lands with no question"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_routes_replaced_under_the_modal_withdraw_it_in_plain_words",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.5"
+   ],
+   "rewrite": "assert the modal closes, no question stays up and nothing lands; drop the exact phrase checks on the status line",
+   "why": "body pins several fragments of the status wording besides the outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_switched_off_route_moved_onto_a_pair_asks_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "a disabled route moved onto a pair lands without asking"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_stepped_cable_says_which_stack_on_the_panel",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts META_UNDO appears in learn.last, a wording check"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_the_learn_road_comes_up_in_the_panels_modal",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "a pair Learn raises the panel modal and cancel clears the question with no pair row"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_the_graph_page_puts_its_question_in_the_modal",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "ui_graph._settle of a PairAsk makes the question the panel's modal"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_pad_window_lights_both_poles",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "a pair row appears for both hat:N and hat:S in the pad window's row map"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_lanes_view_has_a_pairs_group",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "the pad lanes view lists the pairs group with the live up value and rest"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_pad_window_says_which_pole",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins exact strings such as 'Brightness +1' and 'one axis with ↓'"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_graphs_device_node_draws_the_pairs_and_a_cable_makes_a_route",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.7"
+   ],
+   "why": "the GRAPH device node shows the pair pins, rows show as cables from it, and a pair cable onto mod makes a push route with the default feel"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_cable_from_a_pair_onto_a_stepped_param_is_a_step_row",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.7"
+   ],
+   "why": "a pair cable onto an integer param lands a step row and no position row"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_hover_names_the_partner_in_the_pads_own_words",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the hover text contains 'one axis with R1', wording"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_lanes_view_lists_a_pair_a_row_names",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a says() string ends with '±2', wording"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_every_road_asks_one_predicate",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches models.control_free to prove one internal predicate is shared by every road; a layout test covers the behaviour",
+   "covered_by": "tests/test_paired_axes.py::test_a_layout_holds_its_controls"
+  },
+  {
+   "id": "tests/test_palette.py::test_the_strip_rows_are_the_slice",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the exact strip row grouping and compress_line text, a layout choice of the palette strip"
+  },
+  {
+   "id": "tests/test_person_words.py::test_the_show_line_is_whole_at_the_panes_first_width_and_cut_with_care_at_its_narrowest",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.22"
+   ],
+   "rewrite": "assert only that the show line draws inside the window at SIDE_W and SIDE_MIN; drop the equality and 'install: pads, meta' text checks",
+   "why": "the width fit is the outcome but the body also pins the fitted text"
+  },
+  {
+   "id": "tests/test_person_words.py::test_routings_headings_stay_inside_the_pane",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "draws two ROUTING headings at SIDE_MIN and SIDE_W and asserts the item's right edge is within the window"
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.17"
+   ],
+   "why": "saves the analyzer node's position in the show's layout, reloads it and checks the saved keys are unchanged"
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_the_sections_word_changes_no_byte_of_a_saved_show",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "monkeypatches META_SECTION back to the retired word 'session' to check a rename left the bytes alone"
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_the_node_editor_keeps_no_settings_file",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "already gone from tests/ (cut in #533); it checked the node editor's settings file off"
+  },
+  {
+   "id": "tests/test_plan31_review.py::test_a_lane_takes_an_envelope_id_above_16",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "a lane takes envelope id 17, GRAPH's bind_lane sets it and the lane fires that envelope"
+  },
+  {
+   "id": "tests/test_plan31_review.py::test_the_tooltips_and_the_graph_picker_say_the_banks_reason",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.13"
+   ],
+   "rewrite": "assert that add_refusal and Edit.add_voice refuse an LFO or envelope when the bank cannot add and allow it with room; drop the tooltip text equality and 'env 6' checks",
+   "why": "protects the picker refusing a full bank but also pins tooltip strings"
+  }
+ ],
+ "spec_missing": []
+}

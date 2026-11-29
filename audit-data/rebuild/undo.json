@@ -1,0 +1,1403 @@
+{
+ "area": "undo",
+ "files": [
+  {
+   "path": "tests/undo/test_gestures.py",
+   "topic": "what one step is: a gesture of any writer opens, stays open and closes after the settle time; the stack's bound",
+   "tests": [
+    {
+     "name": "test_a_slider_drag_is_one_step_and_undo_sets_only_that_param",
+     "outcomes": [
+      "undo.1",
+      "undo.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_slider_drag_is_one_step_and_undo_sets_only_that_param"
+     ],
+     "asserts": "twenty writes are one step, undo writes only view.bright through Param.set, and a toggle and a typed value are a step each",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_knob_turn_on_the_desk_is_one_step",
+     "outcomes": [
+      "undo.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_knob_turn_on_the_desk_is_one_step"
+     ],
+     "asserts": "a 24-message CC sweep through MidiIO is one step and undo restores the value from before it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_pause_longer_than_the_settle_time_makes_a_second_step",
+     "outcomes": [
+      "undo.2",
+      "undo.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_pause_longer_than_the_settle_time_makes_a_second_step"
+     ],
+     "asserts": "a pause under SETTLE_S stays one step, one over it makes two, undone in order",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_gliding_knob_turn_is_one_step",
+     "outcomes": [
+      "undo.2",
+      "undo.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_smoothed_knob_turn_is_one_step"
+     ],
+     "asserts": "at the longest glide a sweep and a slow turn are one step each and undo leaves nothing gliding",
+     "tier": "slow"
+    },
+    {
+     "name": "test_an_undo_during_a_glide_holds_the_earlier_value",
+     "outcomes": [
+      "undo.2",
+      "undo.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_undo_during_a_glide_holds"
+     ],
+     "asserts": "undo while a value glides puts the earlier value back and holds it; redo returns to where the glide had got",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_desk_glide_can_never_outlast_the_settle_time",
+     "outcomes": [
+      "undo.2"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_the_slew_can_never_outlast_the_settle_time"
+     ],
+     "asserts": "SLEW_MAX_S sits at least 0.1 s under SETTLE_S and desk.slew cannot be set past it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_count_taken_to_zero_is_one_step_and_comes_back",
+     "outcomes": [
+      "undo.1"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_undo.py::test_a_count_taken_to_zero_is_undone"
+     ],
+     "asserts": "taking view.instances to zero is one step and undo and redo restore the count, with no check on the label text",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_edit_the_tick_has_not_seen_is_taken_back_by_the_press",
+     "outcomes": [
+      "undo.9"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_an_edit_this_frames_tick_has_not_seen_is_taken_back_by_the_press"
+     ],
+     "asserts": "an edit made in the frame of the press lands as its own step and Cmd+Z takes it back, for view.bright and view.speed",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_stack_keeps_the_newest_hundred_steps",
+     "outcomes": [
+      "undo.10"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_the_stack_is_bounded"
+     ],
+     "asserts": "107 steps leave LIMIT on the stack, the oldest gone, and undoing all of them fills redo to LIMIT",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_what_is_watched.py",
+   "topic": "what makes no step: performers, round-off, an idle app, unwatched and unpersisted params, and changes seen without a write mark",
+   "tests": [
+    {
+     "name": "test_a_performer_moving_makes_no_step",
+     "outcomes": [
+      "undo.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_performer_moving_makes_no_step"
+     ],
+     "asserts": "a hand and an LFO routed for 120 frames leave the stack empty and the base unchanged, while a setter under the hand is a step",
+     "tier": "slow"
+    },
+    {
+     "name": "test_a_performers_round_off_lights_no_dirty_dot",
+     "outcomes": [
+      "undo.3",
+      "undo.25"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_undo.py::test_a_performers_round_off_lights_no_dot"
+     ],
+     "asserts": "over one or two patches from tests/built.py, hands and LFOs running for a couple of seconds light no dirty dot while a one-detent edit does",
+     "tier": "slow"
+    },
+    {
+     "name": "test_an_idle_app_makes_no_step",
+     "outcomes": [
+      "undo.3"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_undo.py::test_an_idle_app_makes_no_step"
+     ],
+     "asserts": "app.frame for some seconds over built patches with LFOs, lanes and moving hands leaves only the explicit load steps on the stack",
+     "tier": "slow"
+    },
+    {
+     "name": "test_a_change_within_the_tolerance_makes_no_step_and_opens_nothing",
+     "outcomes": [
+      "undo.3",
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_within_the_tolerance_is_no_change_and_opens_nothing"
+     ],
+     "asserts": "a change under REL_TOL makes no step and leaves the latch shut",
+     "tier": "fast"
+    },
+    {
+     "name": "test_alike_is_exact_but_for_float_round_off",
+     "outcomes": [
+      "undo.25"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_alike_is_exact_but_for_float_round_off"
+     ],
+     "asserts": "nested dicts, lists and tuples compare by shape and leaf within tolerance, NaN equals NaN, a whole int equals its float and an int beyond float range does not",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_clock_and_integrated_state_are_not_watched",
+     "outcomes": [
+      "undo.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_integrated_state_and_the_clock_are_not_watched"
+     ],
+     "asserts": "the watched ids leave out the tempo group and integrated state, and a tap burst, page, fullscreen and band select make no step",
+     "tier": "slow"
+    },
+    {
+     "name": "test_the_output_switches_are_left_alone_by_undo_loads_and_shows",
+     "outcomes": [
+      "undo.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_the_output_switches_are_left_alone_by_undo_loadables_and_shows"
+     ],
+     "asserts": "output switches make no step and undo, redo, saves and loads of patches and shows leave them where they were",
+     "tier": "slow"
+    },
+    {
+     "name": "test_a_turn_row_commits_with_no_step",
+     "outcomes": [
+      "undo.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_the_turn_commits_with_no_step"
+     ],
+     "asserts": "a route on rot.phase.XY commits under the chase and the stack stays empty",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_fractal_setting_is_undone_and_a_load_puts_it_back",
+     "outcomes": [
+      "undo.11",
+      "undo.6"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_fractal_setting_is_undone_and_a_load_puts_it_back"
+     ],
+     "asserts": "a fractal setting edit undoes and redoes, and undoing a load puts back the settings the load replaced",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_change_with_no_write_mark_is_still_seen",
+     "outcomes": [
+      "undo.24"
+     ],
+     "how": "new",
+     "asserts": "in a frame with no write mark, a change to an enum with computed choices, a macro and a re-declared param object each become a step, and an unmarked change is reported through the test oracle",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_restore.py",
+   "topic": "what a restore puts back: only what differs, rows with their runtime state, macros, modifiers and banks, its own follow-ups absorbed, the dive kept",
+   "tests": [
+    {
+     "name": "test_undoing_a_slider_does_not_rerun_a_load",
+     "outcomes": [
+      "undo.4",
+      "undo.5"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_undo_of_a_slider_does_not_rerun_a_load"
+     ],
+     "asserts": "undoing a slider leaves desk_serial, layer, a caught fader, row identity and the LFO phase as they were",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_row_undo_brings_back_picks_up_afresh",
+     "outcomes": [
+      "undo.5"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_row_that_undo_brings_back_picks_up_afresh"
+     ],
+     "asserts": "a restored desk row has default runtime state while a row that stayed keeps its catch",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_macros_do_not_re_land_after_an_undo",
+     "outcomes": [
+      "undo.4",
+      "undo.15"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_the_macros_do_not_re_land_after_an_undo"
+     ],
+     "asserts": "after undoing a macro knob or a subscriber edit, the macro and its subscriber stay as restored over ten frames",
+     "tier": "fast"
+    },
+    {
+     "name": "test_undo_writes_no_file_and_the_dirty_dot_is_honest",
+     "outcomes": [
+      "undo.4",
+      "undo.6"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_undo_writes_no_file_and_the_dirty_dot_is_honest"
+     ],
+     "asserts": "undo and redo across loads and edits make or touch no file and the dirty dot follows the state",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_sequencer_step_toggle_and_an_envelope_add_are_undone_and_transport_is_not",
+     "outcomes": [
+      "undo.13",
+      "undo.11",
+      "undo.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_plan31_wiring.py::test_undo_of_a_step_toggle"
+     ],
+     "asserts": "a step toggle undoes and redoes, transport and a held gate make no step, and an envelope add comes back with its bank membership",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_scene_pick_undoes_as_one_meta_step_with_its_strips_and_band_preset_name",
+     "outcomes": [
+      "undo.15",
+      "undo.6"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo.py::test_a_scene_pick_undoes_with_its_strips",
+      "tests/test_undo.py::test_undoing_a_scene_pick_names_the_band_preset_it_was_on"
+     ],
+     "asserts": "one scene pick is one meta step; undo puts the scene, edited strips, band name and band preset name back, redo returns, and a slider undo after a save-as keeps the new name",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_undo_under_a_running_dive_keeps_the_follow_moves",
+     "outcomes": [
+      "undo.16",
+      "undo.3"
+     ],
+     "how": "new",
+     "asserts": "with a dive running, its camera.zoom / camera.pan follows make no step and undoing a user edit takes back only that edit, while an undo across a load puts the bases back exactly",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_actions_and_loads.py",
+   "topic": "replacing actions and loads: a named step pushed before the change, nested pushes, what undoing a load puts back",
+   "tests": [
+    {
+     "name": "test_a_load_is_one_step_by_every_road",
+     "outcomes": [
+      "undo.6"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_loadable_load_is_one_step_by_every_road"
+     ],
+     "asserts": "an F-key, preset.next, a strip load and the file watch each make one load step; a save and a failed load make none",
+     "tier": "slow"
+    },
+    {
+     "name": "test_undoing_a_load_puts_back_the_values_routes_desk_macros_and_name",
+     "outcomes": [
+      "undo.6",
+      "undo.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_undo_of_a_load_puts_back_the_values_the_routes_the_desk_the_macros_and_the_name"
+     ],
+     "asserts": "undoing a load restores values, routes, desk, macros, the loaded name and the dirty state without a desk reload; redo returns",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_save_after_undoing_a_load_writes_the_earlier_patch",
+     "outcomes": [
+      "undo.6"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_save_after_undoing_a_load_writes_the_earlier_loadable"
+     ],
+     "asserts": "after undoing a load, overwrite writes the earlier patch's file and leaves the later one byte for byte",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_show_load_and_its_startup_patch_are_one_step_each",
+     "outcomes": [
+      "undo.6",
+      "undo.7"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_show_load_and_its_startup_loadable_are_one_step_each"
+     ],
+     "asserts": "a show load is one step on the meta stack and its startup load one on the deck; both undone restore the install and redo returns",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_push_and_its_changes_are_one_step",
+     "outcomes": [
+      "undo.7",
+      "undo.9"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_push_and_its_changes_are_one_step"
+     ],
+     "asserts": "a push with its changes is one step, a second push the same frame is the same action, and an unticked edit before it is its own step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_load_right_after_another_action_is_its_own_step",
+     "outcomes": [
+      "undo.7"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_load_right_after_another_action_is_its_own_step"
+     ],
+     "asserts": "a delete action then a load before the next tick are two steps, undone in order",
+     "tier": "fast"
+    },
+    {
+     "name": "test_undoing_a_tidy_moves_positions_only_within_one_show",
+     "outcomes": [
+      "undo.6"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_undoing_a_tidys_positions_stays_within_one_show"
+     ],
+     "asserts": "layout positions go back and forward within one show and are not landed after the show name changes",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_redo.py",
+   "topic": "redo, and what costs neither a step nor the redo",
+   "tests": [
+    {
+     "name": "test_redo_puts_back_what_undo_took_and_a_new_edit_clears_it",
+     "outcomes": [
+      "undo.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_redo_and_a_new_edit_clears_it"
+     ],
+     "asserts": "redo restores what undo took, a new edit clears the redo, and the edit.undo and edit.redo triggers reach the stack",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_action_that_changes_nothing_costs_no_step_and_keeps_the_redo",
+     "outcomes": [
+      "undo.8"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo.py::test_an_action_that_changes_nothing_leaves_no_step",
+      "tests/test_undo.py::test_an_action_that_changes_nothing_keeps_the_redo"
+     ],
+     "asserts": "empty pushes, a refused unbind and a load of the same clean patch leave no step and keep a pending redo, a real load clears it, and empty stacks say nothing to undo or redo",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_deck_step_a_show_change_left_untouched_is_dropped",
+     "outcomes": [
+      "undo.8",
+      "undo.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_a_decks_step_across_a_show_change_that_changes_nothing_of_it_drops"
+     ],
+     "asserts": "a new show leaves the deck stack empty and one step on the meta stack, and the deck's undo returns False",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_bands.py",
+   "topic": "the band layout: reshapes are no step, band values go back only onto their layout, a band preset load undoes whole",
+   "tests": [
+    {
+     "name": "test_a_band_add_remove_or_move_makes_no_step",
+     "outcomes": [
+      "undo.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_band_add_remove_or_move_makes_no_step"
+     ],
+     "asserts": "adding, moving and removing a band leave both stacks empty and a later edit is a step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_band_values_go_back_only_onto_the_layout_they_were_taken_on",
+     "outcomes": [
+      "undo.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_strips_are_put_back_only_onto_the_layout_they_were_made_on"
+     ],
+     "asserts": "with a band added the strip edit is left, the rest of the step lands and the status says so; with the band removed again it lands",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_band_preset_load_with_a_layout_undoes_whole",
+     "outcomes": [
+      "undo.6",
+      "undo.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_a_band_preset_load_with_a_layout_undoes_whole"
+     ],
+     "asserts": "loading a three-band preset is one meta step; undo restores layout, strips and name, and redo and a second undo follow",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_held_controls.py",
+   "topic": "held controls (the base chase, a turn row's clutch): one step per hold, the ledger undone with its base, what ends a hold, the chase on its own deck",
+   "tests": [
+    {
+     "name": "test_one_hold_is_one_step_however_still_it_goes",
+     "outcomes": [
+      "undo.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_one_hold_is_one_undo_step_however_still_it_goes"
+     ],
+     "asserts": "a hold quiet well past the settle time is one step, a second hold a second, and undo and redo walk the bases",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_hold_that_moved_nothing_costs_no_step_and_no_dirty_dot",
+     "outcomes": [
+      "undo.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_a_hold_that_moved_nothing_costs_no_step_and_no_dirty_dot"
+     ],
+     "asserts": "a hold with the source at rest leaves no step and the dirty flag as it was",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_undo_under_a_hold_ends_it",
+     "outcomes": [
+      "undo.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_an_undo_under_the_verb_ends_it"
+     ],
+     "asserts": "an undo during a hold lets the hold go, keeps the redo, and the source moving on opens no step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_action_under_a_hold_ends_it_and_is_its_own_step",
+     "outcomes": [
+      "undo.14",
+      "undo.7"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_an_action_under_the_verb_ends_it_and_is_its_own_step"
+     ],
+     "asserts": "an action pushed under a hold ends it, the hold and the action are a step each, and later source moves write nothing",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_held_step_opens_no_latch_and_a_refused_press_does_not_end_it",
+     "outcomes": [
+      "undo.14",
+      "undo.19"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_hand.py::test_a_held_step_is_still_not_opened_by_a_hand",
+      "tests/test_undo_latch.py::test_a_held_step_opens_nothing_and_a_refusal_does_not_end_it"
+     ],
+     "asserts": "on a latched deck a hold, and a hand write during it, open nothing; a refused press leaves the hold going and let_close leaves the deck latched",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_knob_then_its_undo_on_a_commit_counts_nothing_twice",
+     "outcomes": [
+      "undo.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_a_knob_then_its_undo_on_a_commit_counts_nothing_twice"
+     ],
+     "asserts": "after a committed hold, a knob turn undone and redone shows the value back with the base and its ledger",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_second_hold_undone_keeps_the_first_holds_ledger",
+     "outcomes": [
+      "undo.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_a_second_hold_undone_keeps_the_first_holds_ledger"
+     ],
+     "asserts": "undoing the second of two holds gives base and shown value from before it with the first commit intact",
+     "tier": "fast"
+    },
+    {
+     "name": "test_undo_and_redo_under_a_live_push_show_what_stood_each_side",
+     "outcomes": [
+      "undo.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_undo_and_redo_with_a_live_push_show_what_stood_each_side"
+     ],
+     "asserts": "with a steady push, undo gives the old base plus the push and redo the commit, not counted twice",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_chase_through_the_real_router_commits_with_no_jump",
+     "outcomes": [
+      "undo.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_the_real_router_commits_and_nothing_jumps"
+     ],
+     "asserts": "through the real router and frame loop the press, hold and release leave the shown value unchanged and the route depth as it was",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_lane_gone_nan_commits_nothing_again",
+     "outcomes": [
+      "undo.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_a_lane_gone_nan_does_not_commit_again_through_the_router"
+     ],
+     "asserts": "a lane dropping to NaN and back under the chase leaves the shown value and the committed base unchanged",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_route_made_after_the_last_one_went_rides_in_full",
+     "outcomes": [
+      "undo.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_a_row_made_after_the_last_one_went_rides_in_full"
+     ],
+     "asserts": "removing the route after a commit empties the ledger and a new route rides in full over the committed base",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_commit_lights_the_dirty_dot_and_a_save_holds_it",
+     "outcomes": [
+      "undo.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_base_chase.py::test_a_commit_lights_the_dirty_dot_and_a_save_holds_it"
+     ],
+     "asserts": "an offset alone lights no dot, a committed hold does, and the snapshot holds the committed value",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_chase_on_deck_2_holds_its_one_step_on_deck_2s_stack",
+     "outcomes": [
+      "undo.14",
+      "undo.17",
+      "undo.18"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_base_chase.py::test_a_chase_on_deck_2_keeps_its_step_there_and_writes_nothing_on_deck_1",
+      "tests/test_base_chase.py::test_deck_2s_control_uses_deck_2s_undo",
+      "tests/test_undo_stacks.py::test_the_chase_and_a_turn_stay_on_the_decks_stack"
+     ],
+     "asserts": "watching finds deck 2's own Undo, a chase on deck 2 holds one step open there until release, and deck 1's stack and bases are untouched",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_stacks.py",
+   "topic": "one stack per deck and one for the meta controller: what each watches, Cmd+Z on the panel's deck, loads on the other deck, the meta controller's rows and players",
+   "tests": [
+    {
+     "name": "test_there_are_three_stacks_and_they_watch_apart",
+     "outcomes": [
+      "undo.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_there_are_three_stacks_and_they_watch_apart"
+     ],
+     "asserts": "each deck's stack watches only its patch's params and the meta stack the rest, with no overlap and nothing dropped",
+     "tier": "fast"
+    },
+    {
+     "name": "test_cmd_z_takes_back_only_the_panels_decks_edit",
+     "outcomes": [
+      "undo.17"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_stacks.py::test_undo_is_per_deck",
+      "tests/test_undo_stacks.py::test_edit_undo_follows_the_panels_deck_and_a_stack_stays_with_its_deck"
+     ],
+     "asserts": "edits on two decks are one step each on their own stacks, and edit.undo with the panel on each deck takes back only that deck's base",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_meta_param_gesture_is_one_step_on_the_meta_stack_only",
+     "outcomes": [
+      "undo.1",
+      "undo.17",
+      "undo.11"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_stacks.py::test_a_meta_knob_is_one_step_on_the_meta_stack",
+      "tests/test_undo.py::test_meta_params_are_covered"
+     ],
+     "asserts": "twenty writes of a meta param, and edits of hands.smooth and master.gain, are one step each on the meta stack and none on a deck's, undone and redone",
+     "tier": "fast"
+    },
+    {
+     "name": "test_undo_in_a_meta_section_never_moves_a_deck",
+     "outcomes": [
+      "undo.17",
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_undo_in_a_meta_section_never_moves_a_deck"
+     ],
+     "asserts": "inside a meta section undo takes back the meta edit after a latched refusal and no deck's bases or stacks move, for either deck",
+     "tier": "fast"
+    },
+    {
+     "name": "test_pointing_the_panel_at_deck_2_installs_deck_2s_stack",
+     "outcomes": [
+      "undo.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_meta_controller.py::test_pointing_the_panel_at_deck_2_sends_every_panel_handle_there"
+     ],
+     "asserts": "with the panel on deck 2 every panel handle follows and the installed undo is deck 2's while the desk stays",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_edit_off_air_comes_back_on_its_deck_and_on_air_never_moves",
+     "outcomes": [
+      "undo.17",
+      "undo.18"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_on_off_air.py::test_edits_off_air_come_back_one_step_at_a_time_and_on_air_never_moves"
+     ],
+     "asserts": "an edit on deck 2 with the panel there goes back by Cmd+Z while deck 1's state is unchanged",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_bus_cut_off_air_is_undone_on_its_deck",
+     "outcomes": [
+      "undo.6",
+      "undo.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_on_off_air.py::test_a_bus_cut_off_air_is_on_that_deck_and_its_undo_puts_it_back"
+     ],
+     "asserts": "a load-flagged push then a bus cut on deck 2 is undone through the panel's stack and deck 1's bus is untouched",
+     "tier": "fast"
+    },
+    {
+     "name": "test_in_a_playlist_section_cmd_z_says_nothing_is_on_a_stack",
+     "outcomes": [
+      "undo.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_over_a_playlist_s_section_nothing_moves_the_focus"
+     ],
+     "asserts": "inside a playlist section Cmd+Z says nothing is on a stack and moves no focus",
+     "tier": "fast"
+    },
+    {
+     "name": "test_with_nothing_installed_undo_does_nothing",
+     "outcomes": [
+      "undo.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_uninstalling_lets_go_of_the_focus"
+     ],
+     "asserts": "with nothing installed here() is None and undo does nothing, and reinstalling a stack latches it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file",
+     "outcomes": [
+      "undo.22"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file"
+     ],
+     "asserts": "adding a meta row is a meta step; undo and redo carry it across both decks' tables and bindings.json, with no deck step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_players_step_the_controller_refuses_is_said_and_stays",
+     "outcomes": [
+      "undo.22"
+     ],
+     "how": "new",
+     "asserts": "a players step undone after its controller is unplugged is refused in words and stays on the stack, and over the player screen only a player's move is taken back",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_where_you_are.py",
+   "topic": "which stack Cmd+Z reaches, chosen by the section or param under the mouse",
+   "tests": [
+    {
+     "name": "test_cmd_z_reaches_the_stack_of_the_section_or_param_under_the_mouse",
+     "outcomes": [
+      "undo.17"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_stacks.py::test_where_you_are_is_the_section_under_the_mouse",
+      "tests/test_undo_stacks.py::test_the_focus_never_says_where_you_are",
+      "tests/test_undo_stacks.py::test_a_param_under_the_mouse_says_by_its_own_layer_in_a_mixed_section",
+      "tests/test_undo_stacks.py::test_a_meta_param_in_a_decks_section_takes_the_meta_stack",
+      "tests/test_undo_stacks.py::test_a_param_undo_does_not_watch_leaves_it_to_the_section",
+      "tests/test_undo_stacks.py::test_the_canvas_is_the_panels_deck_whatever_has_the_focus",
+      "tests/test_undo_stacks.py::test_a_selected_meta_node_s_param_takes_the_meta_stack"
+     ],
+     "asserts": "parametrized over mouse positions (meta section, other section, chip, off the panel, canvas, a mixed section's meta and deck params, desk.slew in SYSTEM, an alias param, a selected meta node's param): here() is the meta stack exactly where a meta section or meta param is under the mouse and the panel's deck otherwise",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_meta_section_named_is_a_real_panel_section",
+     "outcomes": [
+      "undo.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_the_meta_sections_are_named_and_exist"
+     ],
+     "asserts": "every name in META_SECTIONS is a section the panel draws",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_latch.py",
+   "topic": "the latch: focus coming to a stack shuts it, the first landing push opens it, what is and is not a focus event",
+   "tests": [
+    {
+     "name": "test_coming_to_a_deck_latches_it_and_a_push_opens_it_all_the_way_down",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_coming_to_a_deck_latches_it_and_a_push_opens_it_all_the_way_down"
+     ],
+     "asserts": "after away and back Cmd+Z refuses and moves nothing, a small change opens it and two presses reach the older step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_redo_on_a_latched_stack_is_refused_and_keeps_the_redo",
+     "outcomes": [
+      "undo.19",
+      "undo.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_redo_is_refused_on_a_latched_stack_and_a_new_push_clears_it_as_ever"
+     ],
+     "asserts": "Shift+Cmd+Z on a latched stack refuses and keeps the redo, and a new change then clears it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_redo_straight_after_an_undo_is_not_refused",
+     "outcomes": [
+      "undo.19",
+      "undo.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_redo_straight_after_an_undo_with_no_focus_change_is_as_it_was"
+     ],
+     "asserts": "a redo right after an undo with no focus change restores the value",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_change_out_of_focus_opens_nothing",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_change_out_of_focus_opens_nothing"
+     ],
+     "asserts": "a change on deck 2 while the panel is on deck 1 leaves deck 2 latched when the panel comes",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_step_still_open_when_focus_comes_opens_nothing",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_step_still_open_when_focus_comes_opens_nothing"
+     ],
+     "asserts": "a step still open when the panel arrives does not open the latch and Cmd+Z refuses",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_refused_press_does_not_cut_a_gesture_in_two",
+     "outcomes": [
+      "undo.19",
+      "undo.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_refusal_does_not_cut_a_gesture_in_two"
+     ],
+     "asserts": "a refused press leaves the open step open so the gesture stays one step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_step_that_closes_empty_opens_nothing",
+     "outcomes": [
+      "undo.19",
+      "undo.8"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_latch.py::test_a_load_of_the_look_already_there_opens_nothing_for_a_press_inside_the_settle",
+      "tests/test_undo_latch.py::test_a_knob_turned_and_brought_back_inside_the_settle_opens_nothing"
+     ],
+     "asserts": "parametrized over a load of the look already there and a knob turned and brought back: a press inside the settle refuses, the step closes empty, the older step is not popped and the latch stays shut",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_step_that_will_land_goes_back_at_the_press",
+     "outcomes": [
+      "undo.19",
+      "undo.21"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_step_that_will_land_still_goes_back_at_the_press"
+     ],
+     "asserts": "on a latched stack a real change inside the settle is the opening push and Cmd+Z takes it back",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_meta_stack_latches_by_the_same_rule",
+     "outcomes": [
+      "undo.19",
+      "undo.22"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_meta_is_one_rule_with_the_decks"
+     ],
+     "asserts": "a press in a meta section latches the meta stack, a change opens it down to the old step, and going back latches the deck",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_mouse_passing_over_is_no_focus_event",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_latch.py::test_the_mouse_passing_over_is_no_focus_event",
+      "tests/test_undo_latch.py::test_a_change_from_a_popup_is_the_persons_wherever_the_mouse_is"
+     ],
+     "asserts": "a meta change with the mouse wandering across sections and back, with no press and whether or not the mouse came back in time, stays taken back by Cmd+Z on its own stack",
+     "tier": "fast"
+    },
+    {
+     "name": "test_moving_the_panel_with_the_mouse_in_a_meta_section_leaves_meta_as_it_was",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_moving_the_panel_with_the_mouse_in_a_meta_section_leaves_meta_as_it_was"
+     ],
+     "asserts": "pointing the panel elsewhere with the mouse in a meta section leaves meta open and latches the deck on return",
+     "tier": "fast"
+    },
+    {
+     "name": "test_pointing_the_panel_at_its_own_deck_latches_nothing",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_pointing_the_panel_at_the_deck_it_is_on_moves_nothing"
+     ],
+     "asserts": "pointing the panel at the deck it is already on leaves the latch as it was",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_controllers_change_opens_only_the_stack_in_focus_and_moves_no_focus",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_controllers_change_opens_the_stack_in_focus_and_moves_no_focus"
+     ],
+     "asserts": "a controller change opens the stack in focus, opens nothing elsewhere and never moves focus",
+     "tier": "fast"
+    },
+    {
+     "name": "test_riding_a_meta_fader_while_crossing_a_section_opens_nothing",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_riding_a_meta_fader_then_crossing_a_section_opens_nothing"
+     ],
+     "asserts": "a controller riding a meta fader while the mouse crosses a section leaves the deck open and the meta stack out of reach",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_show_load_opens_the_deck_where_you_are_and_leaves_meta_shut",
+     "outcomes": [
+      "undo.19",
+      "undo.6"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_show_load_is_a_push_where_you_are_and_no_door_past_the_rule"
+     ],
+     "asserts": "a show load opens the deck stack and leaves the meta stack shut, and the show is not rewound",
+     "tier": "fast"
+    },
+    {
+     "name": "test_clear_leaves_the_latch_as_it_was",
+     "outcomes": [
+      "undo.27",
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_clear_is_no_push_and_no_focus_event"
+     ],
+     "asserts": "clear leaves the latch shut or open as it was",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_latch_by_hand.py",
+   "topic": "the person's own change: typing and keys in a field, a controller ridden while a field is live, every typing writer",
+   "tests": [
+    {
+     "name": "test_a_controller_ridden_with_a_field_live_moves_no_focus",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_hand.py::test_a_controller_with_the_cursor_in_a_field_leaves_focus_and_the_meta_stack",
+      "tests/test_undo_hand.py::test_a_controller_with_the_cursor_in_a_field_leaves_a_deck_latched"
+     ],
+     "asserts": "parametrized over meta or a deck in focus: with a find field live, a controller ride on the other stack moves no focus and the stack in focus stays latched",
+     "tier": "fast"
+    },
+    {
+     "name": "test_keys_in_a_field_during_a_controller_ride_are_no_hand",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_hand.py::test_a_modifier_held_in_a_field_is_no_hand",
+      "tests/test_undo_hand.py::test_a_key_landing_on_a_controllers_frame_is_no_hand"
+     ],
+     "asserts": "parametrized over a held Super, a held Shift and typed characters in a live field while a controller rides: no hand is raised and focus stays on the deck",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_value_typed_into_a_slider_commits_at_enter_or_tab_and_takes_focus",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_hand.py::test_a_value_typed_into_a_slider_is_the_persons_own_change",
+      "tests/test_undo_hand.py::test_a_slider_field_writes_at_enter_and_the_keys_before_it_move_nothing",
+      "tests/test_undo_hand.py::test_tab_out_of_a_slider_field"
+     ],
+     "asserts": "parametrized over a deck and a meta param and over Enter and Tab: keys before the commit write and move nothing, the commit writes, takes focus to the param's stack and opens it, and Cmd+Z takes the value back",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_typed_writer_reports_the_hand_before_it_writes",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_hand.py::test_a_fader_typed_reports_too",
+      "tests/test_undo_hand.py::test_a_raw_slider_typed_reports_before_its_caller_writes",
+      "tests/test_undo_hand.py::test_a_macro_label_typed_counts"
+     ],
+     "asserts": "parametrized over the strip fader, a raw slider with no Param and a macro label on the real macros panel: the typed commit takes focus to the deck and opens it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_rename_that_pushes_in_the_draw_takes_focus_and_steps_on_the_deck",
+     "outcomes": [
+      "undo.19",
+      "undo.6"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_hand.py::test_a_name_field_reports_before_its_commit_runs",
+      "tests/test_undo_hand.py::test_the_real_group_rename_takes_the_focus"
+     ],
+     "asserts": "parametrized over a name field and the real group rename: the commit pushing during the draw sees the hand, takes focus from another stack, opens the latch and its step is on the deck stack",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_typed_commit_inside_a_controllers_open_step_still_counts",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_hand.py::test_a_typed_commit_joining_a_controllers_open_step_still_counts"
+     ],
+     "asserts": "a typed commit joining a controller's open step takes focus and Cmd+Z takes the value back",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_save_as_by_enter_moves_nothing",
+     "outcomes": [
+      "undo.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_hand.py::test_a_save_as_by_enter_moves_nothing_it_never_did"
+     ],
+     "asserts": "a save-as by Enter writes a file, adds no step and leaves focus where it was",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_on_air.py",
+   "topic": "the room: on-air changes and loads on the other deck latch the panel's stack in place, and the words promise Cmd+Z only where it is true",
+   "tests": [
+    {
+     "name": "test_a_load_landing_on_the_other_deck_latches_the_room",
+     "outcomes": [
+      "undo.20"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_latch.py::test_a_mis_pressed_pad_then_cmd_z_takes_nothing_from_the_room",
+      "tests/test_undo_latch.py::test_copy_on_air_then_cmd_z_takes_nothing_from_the_room"
+     ],
+     "asserts": "parametrized over a pad load and copy_on_air with the panel on air: the panel's deck latches in place, Cmd+Z refuses, and a touch then two presses take back the older edit",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_pad_load_then_the_panel_arriving_is_still_latched",
+     "outcomes": [
+      "undo.19",
+      "undo.20"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_pad_then_the_panel_on_that_deck_is_still_latched"
+     ],
+     "asserts": "a pad load on deck 2 then the panel arriving still refuses, and a touch then two presses take the load back",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_real_load_open_at_the_press_shuts_the_room",
+     "outcomes": [
+      "undo.20"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_real_load_with_cmd_z_inside_the_settle_takes_nothing_from_the_room"
+     ],
+     "asserts": "a real load still open at the press shuts the room and a touch afterwards opens it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_copy_onto_an_empty_deck_latches_the_room",
+     "outcomes": [
+      "undo.20"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_copy_onto_an_empty_deck_latches_the_room_though_its_step_is_cleared"
+     ],
+     "asserts": "copying onto an empty deck clears its step yet the room is latched and Cmd+Z refuses",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_failed_load_shuts_nothing",
+     "outcomes": [
+      "undo.20"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_failed_load_shuts_nothing"
+     ],
+     "asserts": "a load that changes nothing on the other deck leaves the room's Cmd+Z intact, settled or not",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_pad_of_the_look_already_there_shuts_nothing",
+     "outcomes": [
+      "undo.20"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_pad_of_the_look_already_there_shuts_nothing"
+     ],
+     "asserts": "a pad loading the look already on the other deck closes empty and leaves the room's Cmd+Z intact, settled or not",
+     "tier": "slow"
+    },
+    {
+     "name": "test_a_pad_leaves_a_meta_stack_in_focus_alone",
+     "outcomes": [
+      "undo.20"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_a_pad_leaves_a_meta_stack_in_focus_alone"
+     ],
+     "asserts": "a pad load while focus is on the meta stack leaves Cmd+Z taking the meta nudge back",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_fade_on_or_off_air_latches_the_panels_deck",
+     "outcomes": [
+      "undo.20"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_latch.py::test_a_fade_latches_the_panels_deck",
+      "tests/test_undo_latch.py::test_a_fade_off_air_latches_it_too_and_leaves_meta_alone"
+     ],
+     "asserts": "parametrized over a fade bringing the panel's deck on air and one taking it off: the deck latches, a later knob opens it, and a meta stack in focus is left as it was",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_load_road_shuts_the_room_only_on_air_and_only_when_it_changes_something",
+     "outcomes": [
+      "undo.20",
+      "undo.18"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_latch.py::test_one_check_on_the_road_every_load_takes"
+     ],
+     "asserts": "a load-flagged push onto the other deck shuts the room only with the panel on air and only when it changes something",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_status_promises_cmd_z_only_where_the_press_takes_the_load_back",
+     "outcomes": [
+      "undo.21",
+      "undo.19"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_undo_latch.py::test_a_pad_with_the_panel_on_that_deck_is_a_push_where_you_are",
+      "tests/test_undo_latch.py::test_the_words_promise_cmd_z_only_where_a_load_is_a_push",
+      "tests/test_undo_latch.py::test_a_pad_with_focus_on_meta_names_no_cmd_z"
+     ],
+     "asserts": "parametrized over a pad with the panel on the loaded deck, a pad of the look already there on a latched stack and a pad with focus on meta: the status names Cmd+Z exactly when the press then takes the load back",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_status.py",
+   "topic": "what the footer shows after an undo or redo",
+   "tests": [
+    {
+     "name": "test_the_footer_shows_whichever_stack_spoke_last",
+     "outcomes": [
+      "undo.26"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_the_footer_says_whichever_stack_spoke_last"
+     ],
+     "asserts": "Panel._message shows the newest status among the deck's and meta stacks",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_footer_follows_the_panels_deck",
+     "outcomes": [
+      "undo.17",
+      "undo.26"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_the_footer_follows_the_panels_deck"
+     ],
+     "asserts": "after moving the panel to deck 2 its stack's words reach the footer and deck 1's do not",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/undo/test_safety_net.py",
+   "topic": "the safety net never breaks a frame or a load; a leaf module that survives a hot reload",
+   "tests": [
+    {
+     "name": "test_the_frame_ticks_every_stack_and_one_raising_stops_none",
+     "outcomes": [
+      "undo.1",
+      "undo.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_the_frame_ticks_all_three"
+     ],
+     "asserts": "app.frame ticks every stack in place and a stack that raises does not stop the others",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_where_that_raises_counts_as_outside_a_meta_section",
+     "outcomes": [
+      "undo.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo_stacks.py::test_a_where_that_raises_is_not_inside_a_meta_section"
+     ],
+     "asserts": "a raising where() leaves here() on the deck's stack and undo says nothing yet without raising",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_exception_inside_the_module_calls_is_printed_said_and_the_caller_goes_on",
+     "outcomes": [
+      "undo.23"
+     ],
+     "how": "new",
+     "asserts": "parametrized over push, push_on, push_meta, keep_open, let_close, undo and redo with a stack whose registry raises: each call returns, the error is on stderr and the status line, and a following load and frame complete",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_hot_reload_keeps_the_stacks_focus_and_watching",
+     "outcomes": [
+      "undo.28"
+     ],
+     "how": "new",
+     "asserts": "after importlib.reload(undo) the installed stacks, meta stack, focus, on-air deck and watching map are the same, and an Undo built before the reload still ticks, undoes and redoes",
+     "tier": "fast"
+    },
+    {
+     "name": "test_undo_imports_nothing_from_the_package",
+     "outcomes": [
+      "undo.29"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_undo.py::test_undo_imports_nothing_from_the_package"
+     ],
+     "asserts": "undo.py's AST has no hyperspace import and no call of modulate or feed, and the module functions are no-ops uninstalled",
+     "tier": "fast"
+    }
+   ]
+  }
+ ],
+ "gaps": []
+}

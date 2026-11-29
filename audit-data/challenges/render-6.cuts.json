@@ -1,0 +1,283 @@
+{
+ "unit": "render-6",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_lookback_migration.py::test_it_runs_once",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_the_ladder_runs_it_last",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_an_old_look_back_file_loads_migrated_with_no_unknown_id",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_an_old_echo_pin_file_loads_migrated",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_every_saved_look_migrates_to_no_look_back",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_an_old_look_back_file_opens_with_its_group",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_smooth_count_is_continuous_where_the_whole_count_steps",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_periodicity_stops_the_inside_early_and_agrees_with_the_oracle",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_cardioid_test_never_calls_an_outside_point_inside",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_binomial_expansion_is_the_difference_of_powers",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_expansion_keeps_a_tiny_delta_that_subtraction_loses_in_float32",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_rebase_rule",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_without_the_rebase_a_reference_that_escapes_early_glitches",
+   "overturn": true,
+   "why": "No kept test would fail without the rebase: float64 views, the 1e6 twin and the deep Julia view all count the same with rebasing off. Only this early-escaping-reference case does (mismatch 0.05 with, 0.18 without).",
+   "break": "A refactor of perturbed_counts (and the shader's matching rebase) drops or never triggers the rebase. A deep view centred on a point that escapes early then shows glitched blocks, and every other kept test still passes.",
+   "outcomes": [
+    "render.27"
+   ]
+  },
+  {
+   "id": "tests/test_mandel.py::test_float32_perturbation_beats_float32_direct_deep_in",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_tile_is_flagged_by_its_border_alone",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_tile_cut_short_at_the_edge_reads_its_own_last_row_and_column",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_border_mask_is_where_the_rule_reads",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_filling_the_mandelbrot_set_by_tiles_changes_almost_nothing",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_where_the_skip_may_run",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_tier_switches_past_ten_thousand",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_reference_is_kept_until_a_term_changes_or_it_leaves_the_view",
+   "overturn": true,
+   "why": "It is the only test that checks a change to any term (c, power, iters, slice, z0) makes the reference stale. The kept reference test only pans, and the kept drive tests run at zoom 300 or less, in the direct tier.",
+   "break": "A refactor drops a term from terms_key, or stale() stops comparing it. A c, z0 or power change deep in (perturbation tier) then keeps the old reference orbit, and the picture turns to blocky noise. No kept test sees it.",
+   "outcomes": [
+    "render.27"
+   ]
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_zoom_reads_in_figures_and_a_power_of_ten",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_skip_fills_whole_tiles_and_moves_almost_nothing",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_reference_is_made_again_only_when_it_must_be",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_every_size_is_a_choice_of_lines",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_rig_bench_runs_and_prints_a_line_a_size",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_shader_reads_no_clock",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_rebase_from_a_start_off_zero_keeps_a_tiny_delta",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_reload_of_the_module_drops_the_old_objects",
+   "overturn": true,
+   "why": "covered_by is the on_reload path, not the module-reload path. This one drives the tick's stale-class check, which has lines no other test reaches.",
+   "break": "A change removes or breaks the class check in chain.tick. After mandel.py is edited live, the old Gl instance and its GL objects stay in use, so the edit never takes effect or old objects meet new code and raise every frame. The fx on_reload test still passes.",
+   "outcomes": [
+    "render.27"
+   ]
+  },
+  {
+   "id": "tests/test_mandel.py::test_it_says_it_is_a_generator_and_an_ordinary_effect_does_not",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_with_nothing_wired_in_and_switched_off_it_draws_nothing",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_coloured_inside_under_perturbation_is_the_float64_oracle",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_settling_is_the_multiplier_not_the_tolerance",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_shader_holds_the_settle_constants",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_packed_border_slots_are_a_tiles_border",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_skip_with_the_packed_pass_flags_what_the_rule_flags",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_skip_rests_where_few_tiles_are_flagged_and_looks_again",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_context_with_no_queries_keeps_the_skip_on",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_on_the_gpu_the_skip_turns_itself_off_and_the_picture_stays",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_dive_wakes_a_resting_skip_at_once",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mandel.py::test_every_gate_on_a_chain_shares_one_query_pool",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mask_is_never_read_for_a_hue",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_dangling_matte_is_not_built_so_no_thumbnail_makes_it",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mask_the_frame_did_not_ask_for_is_not_made_for_its_thumbnail",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_hot_reload_makes_the_mask_pass_again",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_mirror_from_before_the_room_is_given_one_never_declared_twice",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_migrate_library.py::test_the_real_picture_check_passes_an_old_loadable",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_no_patch_reaches_the_other_deck",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_on_air_keeps_its_frame_while_the_other_deck_is_edited",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_a_bus_cable_cut_off_air_stays_off_the_picture_on_air",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_a_graph_edit_off_air_leaves_the_wiring_on_air",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_a_blank_graph_off_air_leaves_on_air_whole_and_a_fade_into_it_is_black",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_on_gl_each_deck_makes_its_own_thumbnails",
+   "overturn": false,
+   "why": "no break found: the subject is dead, a private detail, or its covered_by test holds the same outcome"
+  }
+ ]
+}

@@ -1,0 +1,171 @@
+{
+ "unit": "render-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_blocks_patch.py::test_every_blocks_look_is_the_patch_up_to_rounding",
+   "overturn": false,
+   "why": "cut stands: pins that the Blocks file equals a test-built primitive patch within rounding (6 s); a convenience-equals-patch rule, with saved looks held by the gol"
+  },
+  {
+   "id": "tests/test_camera.py::test_project_is_still_the_oracle",
+   "overturn": false,
+   "why": "cut stands: asserts project equals project_h on one shape; the same equality is checked for every shape in the core test"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_default_eye_is_the_old_divide",
+   "overturn": false,
+   "why": "cut stands: pins the default eye constants, which the project_h parity test breaks on if they move"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_eye_sees_its_field_of_view_across_the_shorter_side",
+   "overturn": false,
+   "why": "cut stands: landscape and portrait field of view is covered by the parity test over portrait and square sizes"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_scene_target_carries_a_depth_attachment",
+   "overturn": false,
+   "why": "cut stands: checks SceneTarget's depth texture and resolve fbo wiring, which the spec calls internal to the scene pass"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_shape_through_the_eye_draws_without_error",
+   "overturn": false,
+   "why": "cut stands: asserts np.isfinite on a uint8-derived int array, which cannot fail; only the GL error check can"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_snub_icosidodecadodecahedron_is_sized_by_the_plastic_number",
+   "overturn": false,
+   "why": "cut stands: edge length at unit circumradius follows from the uniformity the other test checks, so it adds only a constant"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_compound_shares_its_corners",
+   "overturn": false,
+   "why": "cut stands: vertex counts and unit radius of the compounds are held by the counts and well-formed tests"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_scene_layer_dots_only_its_shapes_corners",
+   "overturn": false,
+   "why": "cut stands: pins the private _build_scene/_scene_style p_alpha array layout"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_flow_capsules_are_the_marks_bars_lifted",
+   "overturn": false,
+   "why": "cut stands: pins one shape builder's relation to another (outline and depth equal the bar width), a builder parameter the spec calls free"
+  },
+  {
+   "id": "tests/test_cover_into_a_cut.py::test_the_migrated_acid_scene_is_drawn",
+   "overturn": false,
+   "why": "cut stands: no such function exists in test_cover_into_a_cut.py any more (the file ends at line 83); the unit entry is stale"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_takes_the_lane_modifiers_knobs",
+   "overturn": false,
+   "why": "cut stands: checks that the effect's param list equals modifiers.PARAMS, an internal sameness of two tables"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_the_smooth_ramp_is_plan_87s_and_the_default",
+   "overturn": false,
+   "why": "cut stands: the smooth ramp against smoothstep is the widest-ramp case of the oracle test"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_read_and_trail_take_a_stack_and_no_picture",
+   "overturn": false,
+   "why": "cut stands: checks fx.ports_of tables for two files, the port declarations rather than a picture"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_file_that_reads_a_stack_has_no_hook",
+   "overturn": false,
+   "why": "cut stands: pins a parse-time SpecError for a header combination"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_stack_port_takes_only_a_stack",
+   "overturn": false,
+   "why": "cut stands: pins parse errors for two header spellings of the stack port"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_only_a_stack_reader_declares_the_stack",
+   "overturn": false,
+   "why": "cut stands: checks that u_stack is in the generated source text of two files only"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_stack_budget_survives_a_hot_reload_of_its_module",
+   "overturn": false,
+   "why": "cut stands: reload scaffolding for the module's byte count, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_dream.py::test_hotreload_order",
+   "overturn": false,
+   "why": "cut stands: pins the order of the MODULES list for reload, dev scaffolding"
+  },
+  {
+   "id": "tests/test_dream.py::test_guard_step",
+   "overturn": false,
+   "why": "cut stands: the stability clamp's arithmetic is the same one the worker-level test drives through submit"
+  },
+  {
+   "id": "tests/test_dream.py::test_the_ceiling_is_the_ungated_rule_only_where_the_gate_covers_everything",
+   "overturn": false,
+   "why": "cut stands: pins the UNGATED_RATIO and STABLE_RATIO constants, dream torch internals the spec leaves out"
+  },
+  {
+   "id": "tests/test_dream.py::test_hold_blends_the_newest_picture_in_rgba",
+   "overturn": false,
+   "why": "cut stands: checks Hold's blend arithmetic inside the worker, part of the dream's look that the spec leaves to the owner's eye"
+  },
+  {
+   "id": "tests/test_dream.py::test_stability_clamp_shows",
+   "overturn": false,
+   "why": "cut stands: drives the worker's step clamp and its status text, dream torch internals the spec leaves out"
+  },
+  {
+   "id": "tests/test_dream.py::test_fallback_copy_path",
+   "overturn": false,
+   "why": "cut stands: pins the staging copy path and its three-slot rotation, an internal buffer choice"
+  },
+  {
+   "id": "tests/test_dream.py::test_alias_copy_path_is_the_tensor",
+   "overturn": false,
+   "why": "cut stands: pins the MPS host-alias storage, skipped off the Mac, an internal copy path"
+  },
+  {
+   "id": "tests/test_dream.py::test_every_layer_has_a_trunk",
+   "overturn": false,
+   "why": "cut stands: a LAYERS name without a trunk would fail the all-layers step test"
+  },
+  {
+   "id": "tests/test_dream.py::test_cuts_end_on_the_named_layer",
+   "overturn": false,
+   "why": "cut stands: checks torchvision layer indices of the cut stacks (6 s), torch internals"
+  },
+  {
+   "id": "tests/test_dream.py::test_every_layer_dreams_at_the_smallest_size",
+   "overturn": false,
+   "why": "cut stands: runs dream_step on random weights per layer, listed by the spec as torch internals"
+  },
+  {
+   "id": "tests/test_dream.py::test_a_layer_change_reads_no_weights_twice",
+   "overturn": false,
+   "why": "cut stands: counts load_stack calls and the identity of cached modules, an internal cache"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_dream_is_a_hooked_effect_file_making_its_dreamed_picture",
+   "overturn": false,
+   "why": "cut stands: pins the dream file's param keys, labels and defaults, its parse-level declaration"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_params_hand_the_worker_its_knobs_by_name",
+   "overturn": false,
+   "why": "cut stands: the knobs by name is asserted again through a real submit"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_node_says_what_its_hook_said",
+   "overturn": false,
+   "why": "cut stands: the hook's NO_WORKER words are asserted through fx.said in the pass-through test"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_lookback_pages_slot_keeps_its_index_and_shows_fx",
+   "overturn": false,
+   "why": "cut stands: checks the retired LOOKBACK page's slot in PAGE_KEYS, a UI step of a plan, covered by the pane section tests"
+  }
+ ]
+}

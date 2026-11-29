@@ -1,0 +1,775 @@
+{
+ "unit": "graph-5",
+ "area": "graph",
+ "tests": [
+  {
+   "id": "tests/test_graph_legible.py::test_every_node_starts_collapsed_with_at_most_five_lines",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_apc40_to_one_shader_is_one_bundle_while_collapsed",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_bundle_splits_into_its_cables_when_both_ends_expand",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_bundles_hover_and_side_pane_list_its_rows",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_drag_onto_a_collapsed_node_offers_its_ports_and_lands_through_edit",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_deleting_a_bundle_is_refused_in_words",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_tidy_collapses_all_relays_and_says_what_it_did",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_t_tidies_the_graph",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_zero_fits_every_node_into_view",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_t_has_no_row_so_it_changes_nothing_on_the_output",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the T and 0 keys are absent from the keymap, a canvas key choice"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_row_learned_onto_t_keeps_it",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_beside_shows_on_a_narrow_page_selected_or_not",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_selection_never_resizes_the_canvas",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_right_click_on_the_details_opens_no_graph_menu",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_routing_no_longer_draws_routes_or_modifiers_but_their_functions_stay",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_smoothed_energy_times_band_patch_from_graph_alone",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_route_a_lane_here_selects_the_new_route_on_graph",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_dormant_bundle_draws_faint_and_a_live_one_moves_without_a_rebuild",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_bundles_menu_and_a_nodes_learn_menu_draw",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_page_draws_in_every_state",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_selecting_an_effect_node_sets_the_shared_selection",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_media_nodes_params_are_rows_in_the_side_panel",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_side_panel_row_edits_through_the_param",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_big_node_folds_its_groups",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_channel_side_pane_shows_its_sound",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_faces_pattern_side_pane_shows_every_shader_input",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_faces_pattern_group_starts_open_with_nothing_routed",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_every_nodes_side_panel_draws",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_every_node_has_a_label_and_a_hover",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_home_page_maps_each_node_kind",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_open_on_page_switches_page_and_selects",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_switch_block_picks_an_input_with_one_click",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_resize_nodes_params_are_rows_in_the_side_panel",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_side_column_width_is_clamped_and_this_macs",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins details-column clamp numbers and ui.json width memory, page layout"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_side_column_takes_its_width_from_this_mac_and_a_drag",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_pins_hit_target_is_finger_sized_at_any_zoom",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins pin hit-rect arithmetic of the page"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_page_sets_each_stubs_hit_rect_outward_at_a_zoomed_out_canvas",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_the_hands_node_draws_the_hands_page_as_its_selection",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_undo_over_the_hands_mirror_button_goes_by_the_hands_stack",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_legible.py::test_a_picture_nodes_side_pane_has_no_not_live_readings",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch (seed/party), removed by the corpus cut; it is page UI, not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_masks_is_a_leaf",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "graph.py not importing masks is held by the graph import test; masks.py own import list is an internal choice",
+   "covered_by": "tests/test_graph.py::test_graph_imports_only_the_render_stack_and_names_no_write"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_cover_scale_is_the_media_cover",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares two helper functions to each other, pinning an internal reuse"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_matte_node_says_what_it_is",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts class constants and table entries (KIND, INPUTS, WIRED_MAKES), not a drawn outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_entry_round_trips",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1",
+    "graph.2"
+   ],
+   "why": "writes and re-reads matte entries (instance 1 and 2) to the same JSON and refuses instance 0 and an unknown key with GraphError"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_must_be_declared",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3"
+   ],
+   "why": "wires to an undeclared matte give notes saying to add {\"kind\": \"matte\"}; also covers the cut twin"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_mask_goes_where_a_picture_is_taken",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.4"
+   ],
+   "why": "a matte wired into ten picture ports (output, hands-less effect, composite, switch, faces, delay, resize, cut image) reads with no notes"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_picture_into_a_mask_port_names_the_matte",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.4"
+   ],
+   "why": "a picture into cut.mask is refused with the exact words naming a matte, and stands through a matte"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_mask_is_still_no_geometry_and_no_depth",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.4",
+    "graph.24"
+   ],
+   "why": "a matte into scene.geometry and output.depth is refused in words"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_scene_cover_is_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.4"
+   ],
+   "why": "scene.cover goes straight into cut.mask with no MaskPicture, and into a picture port is still refused"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_is_built_only_when_reached_and_fed",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.7",
+    "graph.14"
+   ],
+   "why": "an unreached matte is not built, and one with no input is not built and is reported dormant as fed by nothing"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_mask_into_picture_ports_is_read_through_one_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.4",
+    "graph.19"
+   ],
+   "why": "a matte feeding two picture ports shares one MaskPicture while a cut mask port takes the matte itself, in build order"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_canvas_knows_the_matte",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins graphview label, hover and picker tables for the matte"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_declare_mattes_comes_and_goes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins matte param count 16, defaults, group order and registry internals"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_registry_writes_the_view_states_mattes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the registry aliases view.mattes, an internal wiring"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_fixture_saves_and_loads_as_seven",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.1"
+   ],
+   "rewrite": "drop the literal \"hyperspace.loadable/13\" and the /7 fixture-schema asserts; keep loading mask-as-picture, saving, reloading and comparing the GraphSpec, matte nodes and matte values",
+   "why": "round-trips a matte fixture, but its name and asserts pin the /7 fixture schema and a saved schema literal"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_luma_passes_the_bright_half",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "renders a matte by luma and checks the bright half is white and the dark half black"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_alpha_passes_the_opaque_half",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "renders a matte by alpha and checks only the opaque half passes in both orientations"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_chroma_passes_the_keyed_hue",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "renders a matte by chroma and checks the keyed hue passes and a grey keys nothing"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_key_moves_where_a_pixel_passes",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "moves key on a black-to-white ramp and checks the passing fraction of the one-channel mask follows it"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_soft_widens_the_edge_and_invert_flips",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "soft adds mid-grey edge pixels in the mask and invert gives exactly 255 minus it"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_feather_widens_the_edge_in_one_channel",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "feather blurs the edge in a one-channel texture at the maker size and the blur texture is one channel too"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_promotion_is_at_the_consumers_size_by_cover",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.4",
+    "graph.19"
+   ],
+   "why": "a 64x36 matte into a 160x90 and a 64x64 window is made once and shown fitted by cover, opaque black elsewhere"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_promote_pass_fits_by_cover",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the same fit by cover is proved through the built graph in the promotion test",
+   "covered_by": "tests/test_graph_masks.py::test_the_promotion_is_at_the_consumers_size_by_cover"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_an_asymmetric_picture_lands_the_right_way_up",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "a top-left bright still gives a matte white top-left only, on the window and in the mask texture"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_reading_nothing_makes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19",
+    "graph.20"
+   ],
+   "why": "a matte over an empty channel says no mask, makes no mask texture and draws black"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_into_a_cuts_mask_draws",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only asserts the cut node reads the matte as its mask, which the cut test does and it checks no pixels",
+   "covered_by": "tests/test_graph_cut.py::test_a_cut_takes_the_mask_itself_and_its_picture"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_an_own_sized_mask_cuts_where_its_picture_shows_it",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "a cut by a 64x36 mask over a 160x90 picture keeps the picture exactly where the promoted mask on another output is white"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_cut_pass_cuts",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "the cut pass leaves the picture where the mask passes and transparent black elsewhere, with amount and invert"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_cut_pass_fits_its_mask_by_cover",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "a 16x4 mask over an 8x8 picture is fitted by cover so a cropped-off passing quarter cuts everything"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_cut_pass_reads_its_picture_byte_for_byte",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "a full-passing mask returns a varied half-float picture exactly, into an offset rect"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_reload_drops_the_mask_passes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks Renderer.on_reload clears a private cache of compiled passes"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_every_library_loadable_migrates_without_a_note",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "runs over the shipped presets and their factory sources, which the corpus cut removed; the library no longer has them"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_no_library_loadable_routes_an_effect_it_leaves_out",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "runs over the shipped presets and their factory sources, which the corpus cut removed; the library no longer has them"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_mandala_keeps_kaleido_first",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "runs over the shipped presets and their factory sources, which the corpus cut removed; the library no longer has them"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_an_off_effect_left_out_says_so_when_something_drives_it",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_faces_aimed_effects_become_the_faces_run",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_run_is_sorted_and_an_instance_is_declared",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_wired_effect_is_not_given_to_the_run",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_section_with_a_frame_run_is_unchanged",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_view_media_and_backdrop_channel_become_wires",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_route_onto_view_media_becomes_a_switch",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_route_onto_only_the_backdrop_takes_the_first_switch",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_the_migrated_runs_are_the_old_stacks",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "runs over the shipped presets and their factory sources, which the corpus cut removed; the library no longer has them"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_branch_saves_as_v6_and_reloads",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_v6_is_refused_by_the_ladder_below",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_an_empty_run_is_written_as_frame_to_fx",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_driven_effect_on_at_mix_zero_stays_in_the_run",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_legacy_shortened_placement_migrates_to_an_explicit_after",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_every_section_loads_as_a_wired_frame",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "runs over the shipped presets and their factory sources, which the corpus cut removed; the library no longer has them"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_old_ids_are_renamed_on_load",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_plan_33_run_becomes_wires_to_all_outputs",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_backdrop_history_and_holds_become_the_capture_wire",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_a_driven_backdrop_history_is_dropped_with_a_note",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a pre-/7 step of the one-way migration ladder (to_free, migrate, placements), which the graph spec lists as not an outcome and the library part covers only from /11"
+  },
+  {
+   "id": "tests/test_graph_migrate.py::test_no_library_loadable_drives_backdrop_history",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "runs over the shipped presets and their factory sources, which the corpus cut removed; the library no longer has them"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_on_by_default_the_drawn_set_is_the_sections_and_what_it_reaches",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_off_is_todays_canvas_and_the_view_is_untouched",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_state_survives_a_loadable_load",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_hiding_lays_nothing_out",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_default_is_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the page constant PATCH_ONLY is True, a drawing default of the canvas"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_a_routed_lfo_is_drawn_and_an_unrouted_one_is_hidden",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_what_feeds_the_section_is_drawn_to_full_depth_downstream_one_hop",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_the_channels_are_always_in_the_loadable_only_view",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_picking_a_channel_selects_it_and_makes_nothing",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_a_picker_added_node_is_drawn_before_it_has_a_cable",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_patch_only.py::test_the_outputs_stay_drawn_with_nothing_wired_into_them",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws the GRAPH page over the party-trip corpus patch that the corpus cut removed, and the canvas filter is not a graph.py outcome"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_both_keys_at_once_are_refused",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_an_unknown_placement_is_a_note_and_the_default",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_the_section_round_trips_with_its_placements",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_no_corpus_loadable_places_an_effect_and_the_default_graph_is_identical",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_a_placed_effect_is_not_in_the_chain_run",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_after_scene_and_into_the_history_in_the_graph",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_a_placement_with_nothing_to_sit_on_is_said_and_wired_nowhere",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_the_words_say_the_placements",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_after_hands_folds_the_hands_layer_and_not_the_shape",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_into_output_2_folds_one_output_only",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_after_scene_feeds_the_history_the_folded_picture",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_a_presenter_lays_the_folded_hands_and_shows_the_folded_frame",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_a_placed_effect_alone_bends_no_pipeline",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  },
+  {
+   "id": "tests/test_graph_placement.py::test_into_a_through_output_folds_its_chain_every_frame",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks D1 after/into placements, read only to be migrated into wires; no /7 frame builds them (spec lists the fold paths as not outcomes)"
+  }
+ ],
+ "spec_missing": []
+}

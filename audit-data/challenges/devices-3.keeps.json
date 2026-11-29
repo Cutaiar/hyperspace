@@ -1,0 +1,529 @@
+{
+ "unit": "devices-3",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_hand_names.py::test_a_named_hand_route_follows_its_axis_whatever_the_dofs_order",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hand_names.py::test_a_name_the_meta_lacks_leaves_the_row_dormant",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hand_names.py::test_a_numeric_hand_route_still_reads",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hand_names.py::test_a_named_gate_opens_on_its_pinch",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_neutral_palm_reads_zero_rotation",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_rotations_are_mirrored_between_hands",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_fingers_up_is_positive_pitch",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_linear_shape_is_the_identity",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_centred_dead_zone_is_flat_at_neutral_and_keeps_the_throw",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_unipolar_dead_zone_sits_at_the_bottom",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_curve_is_symmetric_and_monotonic_about_centre",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_attack_and_decay_are_separate_time_constants",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_spring_settles_in_time_and_bounce_overshoots",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_spring_is_stable_on_a_long_frame",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_follower_catches_a_returning_hand_instead_of_jumping",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_quantize_holds_at_a_step_boundary",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_encodings",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_default_layout_left_then_right",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_bad_layouts_are_refused",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_conflicts_name_clashing_outputs",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_setup_is_registry_params_that_round_trip",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_entering_sends_presence_then_the_axes",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_still_hand_sends_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_leaving_springs_to_rest_and_hold_stays",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_rate_limit_caps_messages_and_the_last_value_lands",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_output_kinds_reach_the_port",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_low_confidence_counts_as_absent",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_calibration_sweep_sets_and_saves_ranges",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_learn_takes_the_axis_that_moved_as_a_push_about_the_base",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_learn_passes_the_axiss_centredness_and_the_meta_depth",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_learn_depth_changes_only_the_next_learn",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_panel_edit_moves_the_return_value_under_a_hand",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_hand_leaving_the_box_releases_its_position_row",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_returning_hand_glides_its_row_back_on_through_the_catch",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_tracker_going_dark_feeds_none_and_releases_every_row",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_return_spring_never_completes_a_learn",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_hold_shapes_the_daw_output_but_never_latches_a_row",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_hand_learn_needs_no_midi_adapter",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_held_learn_is_not_fired_again_by_the_hands",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_hand_lanes_modulate",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_pinch_ratios_are_palm_relative",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_pinch_gate_needs_the_wider_gap_to_let_go",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_pinch_gate_debounces_a_single_noisy_frame",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_pinches_drive_lanes_and_notes",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_hand_that_leaves_releases_its_pinches",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_pinch_gates_can_be_turned_off",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_bad_pinch_notes_are_refused",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_pinch_gates_the_axis_so_one_move_means_two_things",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_an_ungated_row_is_untouched_by_the_switches",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_gate_whose_source_is_dark_holds_the_row_shut",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_learning_while_pinched_gates_the_row_on_that_pinch",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_hand_learn_writes_the_axis_by_name_on_any_dofs",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_learning_with_an_open_hand_leaves_the_row_ungated",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_learning_hand_chooses_its_own_thumb",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_adapter_publishes_its_switches_as_gates",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_layout_is_one_object_published_once_and_rests_on_change",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_lost_daw_port_is_looked_for_again_and_the_daw_resynced",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_daw_port_that_stays_missing_is_looked_for_less_often",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_virtual_port_is_made_again_when_it_fails",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_hands_daw_sink_sends_what_the_instrument_made_and_no_port_is_opened",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_no_box_is_todays_presence",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_hand_outside_the_box_reads_absent_everywhere",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_hand_outside_the_box_releases_its_rows_and_the_base_returns",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_boxs_edge_has_hysteresis",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_hand_re_entering_the_box_is_caught_not_jumped",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_an_open_coordinate_bounds_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_sweep_sets_the_box_with_its_margin_and_a_symmetric_x",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_coordinate_not_swept_is_left_open",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_box_is_not_applied_during_a_sweep",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_palm_is_sampled_whatever_the_dofs",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_reset_ranges_opens_the_box",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_first_rewrite_of_an_old_file_keeps_a_backup",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_backup_that_cannot_be_made_never_stops_the_save",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_malformed_box_opens_and_says_so",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_box_round_trips_through_the_file",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_two_still_hands_held_apart_are_not_a_sweep",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_dip_in_confidence_does_not_evict_a_hand_in_the_edge_band",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_save_that_fails_does_not_copy_the_old_file_again",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_frame_without_a_whole_palm_is_no_sample",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_hand_learn_listens_to_one_hand",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_the_hands_never_complete_a_desk_learn",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands.py::test_a_rearm_starts_a_fresh_baseline",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_boundary.py::test_the_instrument_imports_nothing_from_the_host",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_boundary.py::test_the_panel_is_the_only_piece_that_knows_the_host",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_boundary.py::test_the_instrument_runs_with_no_host_at_all",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_smooth_starts_on_the_reading_slews_and_forgets_on_none",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_a_flick_spikes_to_its_strength_holds_its_peak_and_decays",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_an_open_hand_is_uncurled_and_a_fist_is_curled",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_spread_is_the_fan_and_a_fist_does_not_fan",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_twist_reads_level_for_mirror_hands_and_up_for_a_clockwise_wheel",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_gap_is_the_palms_distance",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_the_new_lanes_follow_the_switches_and_no_older_lane_moves",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_the_hands_scheme_is_published_like_the_hand_one",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_every_new_source_moves_its_param_through_a_scratch_library",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_the_routing_page_offers_the_new_sources_by_name",
+   "overturn": true,
+   "why": "the routing page's source labels ('hand R curl ind') and describe text are display strings owned by the routing part; devices.29 only needs the lanes published, which the scheme and lane tests hold",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_the_twelve_axes_presence_and_pinches_are_where_they_were",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_a_palm_only_source_reads_nan_curls_but_still_has_energy",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_dance.py::test_a_frame_that_measures_no_speed_lets_the_energy_fall",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_a_fist_reads_1_an_open_hand_0_and_the_thumb_is_left_out",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_the_grab_is_a_schmitt_trigger_with_a_debounce",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_the_grab_lane_closes_with_a_fist_and_holds_through_noise",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_a_palm_only_source_never_grabs",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_the_shape_follows_the_hand_only_while_it_is_closed",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hands_grab.py::test_the_routing_page_offers_the_grab_as_a_gate",
+   "overturn": true,
+   "why": "it pins ui_routing label strings ('L grab') and the 'while R grab' description; the grab being published as a gate lane is already proved by the adapter publish test",
+   "reason": "duplicate",
+   "covered_by": "tests/test_hands.py::test_the_adapter_publishes_its_switches_as_gates"
+  }
+ ]
+}

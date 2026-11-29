@@ -1,0 +1,961 @@
+{
+ "unit": "graph-4",
+ "area": "graph",
+ "tests": [
+  {
+   "id": "tests/test_graph_groups.py::test_the_schema_is_eight_and_the_key_absent_is_no_groups",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "asserts the /8 schema constant and VERSIONS membership; the library is /13 and saves write the newest only"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_one_rule_reads_a_group_number_for_the_load_and_for_group",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins that two modules share one helper object and that a retired private name is absent; the never-reused-number outcome is proved by the group-number test",
+   "covered_by": "tests/test_graph_groups.py::test_a_groups_number_is_never_handed_out_twice"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_loadable_with_groups_round_trips_through_document_and_load_doc",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.4"
+   ],
+   "rewrite": "build the patch with tests/built.py (the corpus party-noita is gone); assert groups survive document -> dumps -> load_doc and a second dumps is identical; drop the key-order, one-group-a-line and literal /13 asserts",
+   "why": "round-trips a grouped patch through save and load and compares the text, but loads the deleted corpus patch and pins layout details"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_fixture_twin_resaves_byte_for_byte",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "loops over the deleted corpus and the look-back/dream migration notes of plans 90 H2/H3; the grouped resave-identical claim is the round-trip test",
+   "covered_by": "tests/test_graph_groups.py::test_a_loadable_with_groups_round_trips_through_document_and_load_doc"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_member_the_graph_lacks_is_dropped_with_a_note",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.4"
+   ],
+   "rewrite": "write the grouped doc over a built.py patch; assert the missing, repeated and non-group entries are dropped with a note each and the valid groups stand, without comparing whole note sentences",
+   "why": "a load drops group members and entries the patch lacks and says so, but pins exact sentences and uses the deleted corpus"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_with_no_bank_the_held_voices_are_the_ones_the_registry_holds",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls private _held_canvas and bank_ids to pin which voice ids a bare router holds; no outcome of a real app depends on it"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_signature_changes_when_a_group_is_made_and_a_save_drops_a_deleted_member",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3",
+    "new.4"
+   ],
+   "rewrite": "on a built.py patch assert a group lights the dirty dot and removing it clears it, and a save writes no group whose member is gone; drop the literal schema string",
+   "why": "a group dirties the patch and a save drops a dead member and its empty group, but loads the corpus patch"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_grouped_loadable_builds_the_graph_of_its_ungrouped_twin",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.1",
+    "new.5"
+   ],
+   "rewrite": "for a few built.py patches load the grouped twin and assert the section and G.signature of its built graph equal the ungrouped one; drop the hard-coded NO_RUN corpus set",
+   "why": "proves the renderer never sees groups by comparing section and signature of grouped and ungrouped loads, but is a loop over the deleted corpus"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_graph_and_render_never_hear_the_word",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "greps the source text of graph.py and render.py for strings; passes or fails on spelling, not on any outcome"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_folded_group_hides_its_members_and_inside_cables_and_reends_the_rest",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.5",
+    "new.2"
+   ],
+   "rewrite": "on a built.py patch with three chained effects assert folded hides the members and their inside cables, every crossing cable is drawn at the group, and open draws everything; drop the port-name and pin-id checks",
+   "why": "checks that a folded group hides members and inside cables and reends the crossing ones, but over party-noita and with internal pin ids"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_meta_node_is_never_a_member_and_loadable_only_keeps_the_group",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "assert a device and the analyzer are refused as members and a saved entry naming one keeps the group without it; do not compare the full note sentence",
+   "why": "a group refuses the controller node and analyzer in words, over party-noita and an exact note string"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_group_holds_a_hands_layer_alone_and_the_save_refuses_it_in_words",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6",
+    "new.2"
+   ],
+   "rewrite": "on a built.py patch group a hands layer, assert save as patch is refused with a non-empty reason, no file written and the group unchanged",
+   "why": "group holds a layer the patch cannot carry and the save refuses with nothing written; needs the deleted corpus and pins the sentence"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_group_from_a_selection_refuses_a_group_and_keeps_the_rest",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "assert a group id in the selection is left out with a note, a node moved from another group leaves it, and a new group id is one past the highest held; use built.py",
+   "why": "Group refuses another group, moves a member between groups and numbers the next group, but over party-noita"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_right_click_menus_offer_group_with_two_nodes_selected",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "select two nodes, open the picker menu, choose the group entry and assert the group lands; assert the group menu offers open and ungroup without the full label list",
+   "why": "the menu path to Group and to open works, but the exact label list pins copy"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_box_select_across_an_open_group_leaves_its_title_out_of_group",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "select the open group title with two members and Group them; assert members group and no refusal about a group is said",
+   "why": "Group after a box-select across an open group ignores the title, over party-noita"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_ungroup_leaves_every_node_and_cable_where_it_was",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "on a built.py patch assert ungroup keeps the section, rows and layout identical and ungrouping an unknown id is refused",
+   "why": "ungroup changes only the group list, compared against the section, rows, layout and cable count before and after"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_group_made_then_undone_is_gone_and_the_signature_is_back",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2",
+    "new.3"
+   ],
+   "rewrite": "keep the group, undo, redo asserts on a built.py patch; drop the step-label string",
+   "why": "one Group is one undo step: undo restores groups and signature, redo restores the group"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_rename_open_and_fold_are_each_one_step",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "keep the blank-name refusal and the one-step-each undo of rename and open on a built.py patch; drop the step labels",
+   "why": "rename and open each push one undo step that restores the old state, and a blank name is refused"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_drag_of_the_title_moves_every_member_in_one_step",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same outcome as the folded-node drag (every member moves by the delta in one undo step); the folded group is the default state and the better case",
+   "covered_by": "tests/test_graph_groups.py::test_a_drag_of_the_folded_node_moves_every_member"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_drag_of_the_folded_node_moves_every_member",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "built.py patch; drag the folded node and assert every member layout moved by the delta in one undo step and undo takes it back; drop step labels",
+   "why": "drags a folded group and checks each member layout moved by the exact delta in one undo step"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_member_dragged_out_leaves_the_group",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "built.py patch; drag one and then two members out of an open group and assert they leave in one undo step that undo reverses, and a nudge inside keeps them; drop said strings",
+   "why": "dragging a member far outside its open group removes it from the group with its position written and one step"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_two_members_dragged_out_together_leave_in_one_step",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same leave-the-group drag as the single member test with two members; fold the one-step assert into that rewrite",
+   "covered_by": "tests/test_graph_groups.py::test_a_member_dragged_out_leaves_the_group"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_last_member_leaving_takes_the_group",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "assert the group is gone and the layout written; drop the exact said sentence",
+   "why": "last member leaving removes the group, but asserts the exact said sentence"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_groups_number_is_never_handed_out_twice",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "built.py patch; keep ungroup-then-group, undo, and reload-from-file floor asserts; drop the SAVE_SCHEMA and group_high attribute",
+   "why": "a group number is never reused across ungroup, undo and reload, over party-noita"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_member_deleted_leaves_its_group_in_the_same_operation",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "built.py patch with a modifier; delete a node, a modifier and a last member and assert the group list is right at once and undo puts the member back",
+   "why": "deleting a render node or modifier removes it from its group at once and undo restores it"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_groups_keep_their_invariants_over_the_corpus",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3",
+    "new.2"
+   ],
+   "rewrite": "run the same random group, ungroup and delete property over a few built.py patches (modulated, plain) instead of the 25 deleted corpus files",
+   "why": "property test over group edits: no dangling member, no repeated id, round-trip through save and load"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_refused_load_leaves_the_loaded_loadables_groups_whole",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "built.py patch with groups then a load refused for a bad value; assert groups and the number floor are as before",
+   "why": "a refused load leaves the loaded patch groups and floor whole"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_every_road_that_removes_a_node_settles_its_group",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "built.py patch; remove a modifier through ROUTING, the table, the LFO page and the sequencer page and assert each leaves the group at once",
+   "why": "four removal roads each leave the group at once"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_undoing_a_load_keeps_the_floor_under_the_groups_numbers",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "built.py patches; keep the load then undo then group sequence; drop group_high",
+   "why": "undoing a load restores groups and the next group number is not a reused one"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_members_removal_from_routing_undone_puts_it_back_in_its_group",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the undo that puts a removed modifier back in its group is already asserted through the page delete and the routing road in the other two settle tests",
+   "covered_by": "tests/test_graph_groups.py::test_a_member_deleted_leaves_its_group_in_the_same_operation"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_group_node_side_pane_hover_and_status_draw",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins side-pane words, the tip lines and a chip monkeypatch (waits-for text for a lost apc40); status wording is free to change"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_folded_groups_last_picture_outlet_is_on_the_want_list",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.5"
+   ],
+   "rewrite": "assert the folded group thumbnail is wanted for its last picture member and a hidden member is not, on a built.py patch",
+   "why": "thumbnails wanted only for what is drawn: asserts the folded group asks for its last member and not a hidden one"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_drag_onto_a_group_pin_lands_on_its_member",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts real_pin returns the internal \"rin:warp/image\" id string; a private pin-id mapping"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_drop_on_a_folded_groups_stub_is_refused_in_words",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "assert a drop on a folded stub is refused with a non-empty reason and offers no choices; do not compare the sentence",
+   "why": "refusing a cable let go on a folded stub in words with no choices offered"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_deleting_a_group_node_is_refused_in_words",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "delete a group node through the canvas and assert it is rejected, a note is set and the group stays; keep the editor stubbing minimal",
+   "why": "deleting a group node is refused with a note and the group stays, but stubs half the node-editor API"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_one_selector_two_rules_the_save_and_the_canvas",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6",
+    "new.2"
+   ],
+   "rewrite": "drop every inspect.getsource assert; keep the patches.groupable versus patches.select behaviour: the canvas holds a node the save refuses",
+   "why": "half of the body greps function source text; the other half proves the canvas may hold what a save refuses"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_spawn_lands_through_the_doors_as_one_step_and_one_undo_takes_it_all",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "build the host with built.py; keep the one-step landing, no file written and undo restoring signature, layout, groups and rows; drop the open-pin names and exact layout numbers",
+   "why": "spawning a saved patch is one undo step through the ordinary doors with no file written and one undo takes it all"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_spawn_with_a_voice_and_a_subscriber_is_one_step_through_the_banks",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "built.py host; keep the lfo.5 rename, route and macro subscriber landing and one undo removing them",
+   "why": "spawn lands a voice by the bank and a macro subscriber in one step and undo removes them"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_spawn_with_no_conflict_lands_at_once",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "assert no sheet is asked and the group lands; drop the waits-for sentence asserts",
+   "why": "a spawn with no conflict lands with no sheet"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_landing_refused_after_its_dry_run_leaves_no_undo_step",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "replaces private graphview._land with a stub that refuses and asserts the stack length; it pins the push-then-pop mechanism through a mock"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_source_conflict_the_table_refuses_leaves_the_hosts_rows_whole",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "drive the answer through the public spawn and sheet and assert the host row stays with a note, instead of calling private _spawn_rows with a SimpleNamespace",
+   "why": "host row stays when the referee refuses the patch row; today it calls private _spawn_rows and asserts a sentence prefix"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_spawn_whose_devices_are_all_there_says_no_wait",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the absence of the waits-for words in a status string; status wording is free to change"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_row_the_sheet_kept_for_the_loadable_waits_for_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a status sentence suffix and the absence of a device name in it"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_splice_on_a_cable_lands_the_patch_in_the_run_in_one_step",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "built.py host; keep the splice landing, the two-inlet refusal and undo; drop the step label and run_of helper",
+   "why": "dropped on a cable the patch is spliced into the run in one step and a two-inlet patch is refused"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_splice_that_raises_the_sheet_lands_the_splice_with_its_answers",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "built.py host; assert the sheet lands nothing, then keep-all plus spawn lands the splice with the host row kept in one step",
+   "why": "splice with a conflicting row asks first and lands with the answers in one step"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_wire_as_saved_wires_the_free_ports_and_refuses_a_taken_one",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "built.py host; assert the free port is wired and the taken one refused in one undo step, then the freed port wires; drop the said sentences",
+   "why": "wire as saved lands only free ports"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_wire_as_saved_refuses_a_node_the_loadable_lacks",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6"
+   ],
+   "why": "a port whose was names a missing node is refused by wire_as_saved with no landing and no undo step, on a stubbed graph"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_second_spawn_takes_the_next_ids_and_its_kept_rows_are_said",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "built.py host; keep the .2 ids and kept_by_host rows; drop the words and tip text asserts",
+   "why": "a second spawn takes .2 ids everywhere and keeps the host row, over party-trip"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_save_as_patch_writes_that_file_and_nothing_else",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "built.py host; keep one new file, update writes the same text, a refused group writes nothing; drop the said sentences",
+   "why": "save as patch writes only its own file and refuses a group the patch cannot hold"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_save_as_patch_never_replaces_another_patch_of_that_name",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6"
+   ],
+   "rewrite": "built.py host; keep the refusal naming an existing patch and the update of the group own patch",
+   "why": "a save never replaces another patch of that name"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_browser_lists_each_patch_with_its_boundary_in_words",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches imgui.selectable and the chip to read menu ids and asserts boundary words; a menu label and copy check"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_spawn_menu_open_two_frames_lists_the_patches_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts calls to library list and path_of per frame: a polling-cost pin of the implementation"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_dragged_patch_lights_a_cable_it_can_splice_into_and_lands_on_release",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "replaces cable_near and spawn with stubs, then asserts the stub was called with the arguments the test set"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_polygon_is_the_four_fingertips_in_pixels_round_their_centre",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21"
+   ],
+   "why": "hand_polygon on synthetic poses gives the four fingertips in pixels ordered round their centre"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_polygon_is_seen_through_the_layers_eye_or_the_scenes",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21"
+   ],
+   "why": "eye 0 projects through the layer camera and 1 through the scene, with the scene as fallback"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_both_hands_are_needed_and_the_mask_fades_with_the_fainter",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21"
+   ],
+   "why": "one hand, no hands, a palm-only skeleton and a faded hand give no polygon and the strength is the fainter hand"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_a_fingertip_behind_the_eye_makes_no_polygon",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21"
+   ],
+   "why": "a fingertip with w <= 0 gives no polygon and the behind reason"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_a_hand_mask_reads_round_trips_and_takes_only_hands",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1",
+    "graph.4",
+    "graph.24"
+   ],
+   "why": "reads a handmask node, writes it back equal, refuses a non-hands wire and refuses a picture into a mask port"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_graph_builds_the_hand_mask_on_its_hands_node",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21",
+    "graph.11"
+   ],
+   "why": "build_graph from the wires gives a HandMaskNode fed by the Hands node, ordered after it, and the cut reads it as its mask"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_declare_handmasks_comes_and_goes",
+   "verdict": "keep",
+   "outcomes": [
+    "new.8"
+   ],
+   "why": "declare_handmasks adds the four params per node with their ranges, modulatable, and a second declare drops the missing node"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_canvas_knows_the_hand_mask",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts four canvas tables (LABELS, PICKER_GROUP, FRAME_CLASS, drop_refusal) and the stand-in said text"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_mask_passes_inside_the_fingertips_polygon",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21"
+   ],
+   "why": "renders the mask and checks pixels well inside the fingertip polygon pass and those well outside do not"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_grow_and_invert_move_the_edge",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21"
+   ],
+   "why": "grow widens, negative grow narrows and invert gives the complement, by pixel counts in the rendered mask"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_one_hand_makes_a_mask_that_passes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21"
+   ],
+   "why": "with one hand the rendered mask is all zero and the node says the one-hand reason"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_hand_mask_cuts_a_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21",
+    "graph.19"
+   ],
+   "why": "a cut keyed by the hand mask is the scene inside the polygon and ground outside, against the uncut render"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_polygon_pass_fills_a_polygon",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.21"
+   ],
+   "why": "the polygon mask pass fills a rectangle, shows half coverage on a half-pixel edge, feathers, and an empty invert fills all"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_a_closed_menu_builds_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "spies on ui.chip labels to pin which chips a closed menu draws; an internal drawing choice"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_every_verb_is_in_a_menu_under_its_own_id",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins imgui id strings of chips once the head menu is open"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_the_chip_says_what_is_on_without_opening",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the chip words canvas_words returns per toggle; label copy"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_a_mark_lights_the_chip",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "spies on lit_chip to assert a flag; chip lit state is a drawing detail"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_the_mouse_toggles_and_jumps_in_two_clicks",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "clicks the canvas chip, toggles patch only, keeps the menu open for cost, closes on Escape and jumps to an area with the areas menu"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_every_head_chip_is_inside_the_page",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "at four page widths every head chip rectangle lies inside the window clip with every mark lit and a device missing"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_a_warning_is_drawn_whole_inside_the_page",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a short and a very long note at two widths is drawn wholly between 0 and the page width"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_a_message_moves_no_node",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "setting a note or said text does not move the canvas origin at three widths"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_no_node_draws_a_widget_until_the_pointer_is_on_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which node draws a + button when hovered through monkeypatched internals; a hover-look choice"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_a_press_the_frame_the_pointer_arrives_works_and_the_open_node_says_it_is_open",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.9"
+   ],
+   "rewrite": "press + on a node in the same frame the pointer arrives and assert the node is open (real ports shown); drop the words-on-node check",
+   "why": "the + press registers the frame the pointer arrives and opens the node, protecting the collapse/expand outcome"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_an_open_nodes_folds_are_words_until_it_is_live_and_take_the_same_room",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins whether fold words or widgets draw and equal node size; layout choice of the hot rule"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_a_press_keeps_its_button_while_the_pointer_wanders",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the hot_held bookkeeping while the pointer moves; implementation of the hover rule"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_the_keys_bring_every_nodes_widgets",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts which nodes draw buttons under keyboard navigation; a drawing choice"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_a_first_frame_with_the_button_held_draws",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private hot_held key is an empty set after a hot-reload first frame"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_a_picture_nodes_hover_is_its_summary_its_size_and_its_gpu_time",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts tooltip text lines of a hovered picture node (size, gpu ms, summary); hover wording is free to change"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_page_finds_the_gpu_time_by_the_render_nodes_name",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts tooltip text lines of a hovered picture node (size, gpu ms, summary); hover wording is free to change"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_a_switch_and_an_unreached_node_say_so_on_hover",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts tooltip text lines of a hovered picture node (size, gpu ms, summary); hover wording is free to change"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_tint_switch_is_off_by_default_and_on_the_head_last",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the head chip order and default of the tint switch; cosmetic canvas state"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_tint_switch_reaches_neither_the_loadable_nor_the_show",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "page-state-only cosmetic switch; asserts no tint text in saved docs for a feature no outcome names"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_lit_a_picture_cable_takes_its_makers_hue_and_off_it_is_red_again",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "cosmetic cable tint through a stub PreviewTextures hue dict"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_tint_always_leaves_a_red",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the hue-mapping numbers of a cosmetic tint function"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_dominant_hue_is_a_chroma_weighted_mean",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the mean formula of the cosmetic tint hue read"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_hues_are_read_a_frame_late_one_a_frame_each_once_a_second_only_while_asked",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives fake textures to pin the hue read schedule of the cosmetic tint"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_a_real_thumbnails_hue_is_its_pictures_a_frame_later_without_a_texture_read",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "GL check of the cosmetic tint hue read path"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_page_draws_with_the_switch_lit_and_a_thumbnail_hovered",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts tooltip text lines of a hovered picture node (size, gpu ms, summary); hover wording is free to change"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_a_menu_over_the_canvas_swallows_the_hover_words_under_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches the node editor hover answers to check a tooltip is suppressed under a menu; polish"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_graph_section_reads_and_writes_itself_plainly",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "asserts the pre-/7 unwired vocabulary (history node, into, Wiring fields, default graph); the wired frame is what saves write"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_section_this_build_cannot_read_says_why",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.2"
+   ],
+   "rewrite": "keep only the wired-frame cases (unknown kind, two hands of one instance, laid on a non-layer hands, laid value, instance 0, not an object, not a list); drop the history, into and draw legacy cases",
+   "why": "refusals of unreadable sections raise GraphError with a reason, but half of the 18 cases are pre-/7 words"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_kind_table_is_the_one_place_a_new_node_kind_is_named",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches NODE_KINDS to add a kind; pins the extension seam, not an outcome"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_wiring_holds_the_hands_nodes_and_one_makes_the_layer",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "constructs the unwired Wiring fields (hands, extra, draw) which are pre-/7 vocabulary kept for the migration"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_two_hands_nodes_one_in_the_scene_one_over_the_glass",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the full ordered list of private node names and inputs of a graph built from an unwired Wiring"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_one_hands_node_feeding_a_scene_and_a_layer_is_timed_by_its_scene",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts Graph.timed name lists and Hands.TIMED, which the spec names as not outcomes"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_wiring_in_words",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.30"
+   ],
+   "rewrite": "read wired sections directly and assert OUTPUT words say over, through, depth-aware, added and in-the-scene; drop the \"graph: default\" case and the legacy wiring_of helpers",
+   "why": "the words of hands_words and graph_words come from the wires, but are checked via unwired wirings and exact strings"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_output_pages_shows_line_says_the_wiring",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.30"
+   ],
+   "rewrite": "build wired frames and assert the output line names what each output shows and why one is black; compare key words not full sentences",
+   "why": "output_shows words for what an output shows, but over legacy wirings and full strings"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_an_effect_file_whose_name_would_read_as_an_instance_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "new.7",
+    "new.10"
+   ],
+   "why": "a file named acid.2 or 2 is refused with an instance reason and a rescan keeps the instance as the instance"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_purely_decimal_param_key_is_refused_at_the_source",
+   "verdict": "keep",
+   "outcomes": [
+    "new.7"
+   ],
+   "why": "a param key u_2 is refused at parse and instance_of_name reads only real instance numbers"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_second_acid_is_its_own_params_clock_and_place_in_the_chain",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.7",
+    "new.10"
+   ],
+   "rewrite": "drop the legacy wiring_for(wired=False) run line; keep own ids, own values, doubled phase at double speed, a re-declare keeping the second and going back to one dropping it",
+   "why": "second acid has its own params and clock via set_instances, apart from one legacy-wiring assert"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_no_corpus_source_carries_a_graph_and_each_loadable_loads_as_before",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "loops the deleted corpus and its factory sources to check the /7 migration frame and look-back/dream retirement"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_proof_loadable_loads_its_graph_from_a_scratch_library",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "loads the hands-lines fixture and asserts its look-back migrated to public parts (plan 90 H2) and the old default frame"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_an_unknown_node_kind_is_a_note_and_the_default_graph",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.2",
+    "new.4"
+   ],
+   "why": "a section with an unknown kind lands black with a note, values still land and a save keeps the section as the file had it"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_loadable_says_two_acids_in_data_and_carries_the_seconds_values",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.4",
+    "new.7"
+   ],
+   "rewrite": "keep the two-acid load, run order and save round trip; drop the fx.acid.2.order id and the preset/7 Stray7 case",
+   "why": "a patch with a second acid carries fx.acid.2 values through load and save, with legacy order and /7 strays"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_second_hands_node_gets_its_own_look_and_the_rooms_mirror",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.7"
+   ],
+   "rewrite": "build the patch with built.py instead of party-tumble; keep ghost.2.alpha as a patch param, the mirror following ghost.mirror and the param dropping with the node",
+   "why": "second hands node look param and shared mirror"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_load_refused_for_a_value_puts_the_graph_back",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a value refused after the graph landed puts the old graph back, which the sorted-against-the-graph test asserts for a raise as well and the groups refused-load test for a value",
+   "covered_by": "tests/test_graph_json.py::test_an_instance_id_is_sorted_against_the_graph_the_load_lands"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_an_instance_id_is_sorted_against_the_graph_the_load_lands",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3",
+    "new.4"
+   ],
+   "rewrite": "drop the preset/7 Plain and Newer legacy files; keep unknown instance ids said and a raise after the graph landed restoring the old graph and values",
+   "why": "a stray instance id is unknown and a late raise puts the old graph back, partly via /7 files"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_second_hands_nodes_settings_survive_reopening_the_show",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "an old /2 show session and graphmigrate.ten hand-over of ghost.2 look to patches; a retired schema step"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_undoing_a_load_puts_the_graph_back_before_the_values",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "use built.py patches and wired sections; assert undo drops the second-acid params and wiring and redo restores them",
+   "why": "undo of a load removes and redo restores the graph and instance values, but asserts through the _old/_bare legacy converters"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_two_acids_run_in_one_chain_on_one_program",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.10"
+   ],
+   "rewrite": "wire acid into acid.2 in a wired section and assert one chain run, one compiled program and that acid.2 own twist changes the frame; drop wired_wiring(wiring_of(fx))",
+   "why": "two instances of one effect run as two passes of one program with their own knobs"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_second_hands_node_is_its_own_ghost_on_the_glass",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.23",
+    "graph.24"
+   ],
+   "rewrite": "use a wired section with a second hands node and layer; keep the pixel equality against a one-hands reference at alpha 0.25 and release on removal; drop the timed assert",
+   "why": "the glass shows the second hands layer at its own opacity, built from an unwired Wiring"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_hands_as_lines_draw_their_edges",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.23"
+   ],
+   "rewrite": "use a wired section with draw lines; keep the lines-versus-solid pixel comparison and wireframe reset",
+   "why": "hands drawn as lines differ from solid in the same place, built from unwired Wiring"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_new_ends_round_trip",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "round-trips pre-/7 ends (frame, fx.image, backdrop.image) that a wired frame refuses in words"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "GRAPH's head stays usable at every page width: its chips and warnings are drawn inside the page, its menus open by click and run their verb, and a message moves no node",
+   "severity": 2,
+   "why": "the slim head replaced a row that ran its last chips past a narrow page's edge; no panel outcome says the head fits"
+  },
+  {
+   "outcome": "Group, Ungroup, rename, open and fold, a drag of a group or of a member out of it each edit the loaded patch's groups and layout as one undo step; a group refuses a device, the analyzer, another group and a node the patch lacks, and a group node cannot be deleted or dropped on, said in words with nothing changed",
+   "severity": 2,
+   "why": "a canvas feature of the loaded patch (panel.15 names only part of it) and nothing in the graph spec covers it"
+  },
+  {
+   "outcome": "A group's membership stays right through every road: its number is never handed out twice, a member deleted by the canvas, the page, ROUTING, the LFO or sequencer page leaves its group at once, a refused load leaves groups and the number floor whole, and undoing a load or a delete puts members and floor back",
+   "severity": 2,
+   "why": "a stale member or a reused number makes the page's state meet a stranger and a save write a dangling id (library.22, library.3)"
+  },
+  {
+   "outcome": "A patch with groups saves and loads the same text: groups round-trip, a member the graph lacks or a malformed entry is dropped with a note, a group lights the dirty dot, and a save never writes a dead member",
+   "severity": 2,
+   "why": "saved groups are in the file format and a load that drops or invents members changes what the owner sees (library.1, library.4)"
+  },
+  {
+   "outcome": "A folded group hides its members and the cables inside it and draws every crossing cable at the group; open, everything is drawn as if there were no group; the renderer never sees groups (the built graph and its signature equal the ungrouped twin's); thumbnails are wanted only for what is drawn",
+   "severity": 2,
+   "why": "the one sanctioned exception to the no-hidden-edge rule must hide only what it says (panel.11)"
+  },
+  {
+   "outcome": "A saved patch spawns onto the canvas as one undo step through the ordinary doors, writing no file, asking one sheet for conflicts, splicing onto a cable, wiring as saved only free ports; save as patch writes that one file, never replaces another patch and refuses in words a group a patch cannot hold",
+   "severity": 3,
+   "why": "panel.14 names this and no graph outcome does; a spawn that lands twice or overwrites a file damages the library"
+  },
+  {
+   "outcome": "The instance naming rule holds as a saved format: a second instance of an effect or a hands node has its own fx.<file>.<n>.* or ghost.<n>.* params, values and clock, an effect file or param key that would read as an instance is refused, and a patch carries and reloads them",
+   "severity": 2,
+   "why": "registry.20 outcome seen from the graph section and the load"
+  },
+  {
+   "outcome": "A hand mask's four params (eye, grow, feather, invert) are declared per hand mask node, in the patch group, modulatable and ranged, and dropped with the node",
+   "severity": 2,
+   "why": "registry.21's list names the hand mask but the param ranges are asserted only here"
+  },
+  {
+   "outcome": "A press on a node's + the frame the pointer arrives opens the node and shows its real ports",
+   "severity": 2,
+   "why": "panel.16: the expand widget only draws on hover, so a first-frame press lost would make a node impossible to open"
+  },
+  {
+   "outcome": "Two instances of one effect run as two passes of one compiled program with their own knobs and clock, the chain runs once, and the second instance's knob changes the frame",
+   "severity": 2,
+   "why": "render.22/24 seen through the graph's wires"
+  }
+ ]
+}

@@ -1,0 +1,689 @@
+{
+ "unit": "media-3",
+ "area": "media",
+ "tests": [
+  {
+   "id": "tests/test_media_transport.py::test_loops_names",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the LOOPS tuple equals its own literal; the loop behaviours are tested by test_loop_modes"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_native_rate_advances",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "rate 1 advancing one second in 60 frames is the same path as the rate-2 case",
+   "covered_by": "tests/test_media_transport.py::test_double_and_reverse"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_double_and_reverse",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "rate 2 and rate -1 advance the playhead by the expected seconds"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_rate_zero_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "after playing, rate 0 for 60 frames leaves the playhead where it was"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_pos_latch_scrubs_then_plays_on",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "pos move jumps to pos*duration, next step plays on, and pos at rest keeps advancing"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_lfo_on_pos_drives_playhead",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "a moving pos each frame puts the playhead at pos*duration"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_jog_spins_and_coasts",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "jog pushes speed above 4 and it coasts back to rate 1"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_rate_change_is_immediate",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "speed equals the new rate on the step it changes, no lag"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_loop_modes",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "loop wraps, pingpong reflects and reverses, once parks at the end"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_pingpong_reverse_off_the_start",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "reverse in pingpong bounces off the start and turns direction"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_zero_duration_is_zero",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "a clip of unknown length reads 0 in loop and pingpong whatever pos and jog"
+  },
+  {
+   "id": "tests/test_media_transport.py::test_leaving_pingpong_plays_forward",
+   "verdict": "keep",
+   "outcomes": [
+    "media.8"
+   ],
+   "why": "switching from pingpong to loop or once while reflected plays forward again"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_rate_1_is_every_sample_once_in_order_and_on_the_transport",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "at rate 1 the ramp output steps by 1 per sample and the head sits on the transport"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_rate_1_with_the_clocks_out_of_phase_repeats_and_skips_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "callbacks and steps out of phase still give consecutive samples"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_slower_audio_clock_is_held_in_sync_by_a_bend_too_small_to_hear",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "a 0.1% clock difference is slewed with no cut and bounded error"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_any_rate_reads_that_many_samples_a_sample",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "forward and reverse rates read rate samples per sample, tape-like"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_rate_change_glides_inside_one_block",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25",
+    "media.26"
+   ],
+   "why": "a rate change ramps the read step smoothly across one block"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_reverse_through_zero_speed_is_a_turn_not_a_click",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "rate flipping to -1 turns with no step over 1.5 samples and then goes back"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_rate_past_what_a_block_may_read_is_clamped",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24"
+   ],
+   "why": "an absurd velocity does not make the callback read past its buffer or error"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_block_of_another_size_is_warmed_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private _src buffer identity and _mix length; the outcome is only that no error occurs"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_rate_0_is_silence_after_one_block_fading_and_reads_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "rate 0 fades over one block then is exact zeros with no track reads"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_play_after_a_hold_starts_on_the_transport_and_fades_in",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25",
+    "media.26"
+   ],
+   "why": "resuming from rate 0 starts at the transport position fading in"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_jogs_dying_coast_fades_out_with_the_speed",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "a jog coast to rest fades the level to zero and ends silent"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_far_scrub_is_a_crossfade_within_one_block_then_on_the_transport",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "a 10 s jump is cut with an exact one-block crossfade then plays on the transport"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_scrub_at_rate_0_lands_silent",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "a jump at rate 0 is silent and the head moves to the new place"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_drag_of_pos_reads_at_the_speed_of_the_drag",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25",
+    "media.9"
+   ],
+   "why": "a pos drag reads at the drag speed and goes silent at rest"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_small_error_slews_without_a_click_and_closes",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "a 100 ms error is closed by a pitch bend with no jump"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_clocks_jitter_is_no_error_at_any_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "jittered frame times at rates up to 15.9 never bend speed or fade"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_after_a_slew_rate_1_comes_back_to_whole_samples",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "after a slew settles, rate 1 reads whole samples again in order"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_slew_against_a_slow_transport_never_stops_the_tape",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "a large error at rate 0.1 never drives the head speed to a stop"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_inside_the_dead_band_the_head_is_left_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "an error inside the dead band leaves the head at speed 1"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_stuck_frame_thread_is_ridden_through_then_faded_not_free_run",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "with no frame steps the head rides then fades to silence and resumes on the transport"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_loop_wrap_reads_straight_through_the_seam_in_order",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "a loop wrap goes last sample to first with one seam and no gap"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_reverse_reads_back_through_the_seam",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "reverse reading wraps from the start to the end of the loop once"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_error_is_measured_the_short_way_round_the_loop",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "transport wrapped before the head gives no cut and no trim"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_loop_shorter_than_a_fast_block_goes_round_more_than_once",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24",
+    "media.26"
+   ],
+   "why": "a 50 ms loop at rate 4 stays in range with no errors"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_once_clip_parked_at_its_end_fades_and_stays_silent",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25",
+    "media.9"
+   ],
+   "why": "a once clip parked at its end gives zeros and no playing voice"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_short_clip_needs_no_prefetch_a_whole_track_wraps_on_what_it_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21",
+    "media.26"
+   ],
+   "why": "a real Soundtrack held whole wraps over the seam at full level"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_long_tracks_wrap_fades_out_and_back_when_the_window_arrives",
+   "verdict": "keep",
+   "outcomes": [
+    "media.21",
+    "media.26"
+   ],
+   "why": "outside the held window the mix is zeros and fades back in when it arrives"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_once_clip_running_out_of_track_fades_while_it_has_samples",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "a once clip ending the track fades with no hard step"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_pingpong_bounce_at_the_track_end_has_no_step",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "a pingpong bounce at the track end has no click"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_track_far_shorter_than_its_loop_fades_out_and_back",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "a track 0.2 s short of the loop fades out, stays zero and comes back with no step"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_head_leaving_its_window_fades_before_the_edge",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a track ending before the head reaches it fading to zero with no step is the same behaviour as the far-shorter case",
+   "covered_by": "tests/test_media_varispeed.py::test_a_track_far_shorter_than_its_loop_fades_out_and_back"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_few_ms_short_of_the_loop_is_bridged_at_full_level",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "a track 5 ms short is bridged by a line with no dip and stays on time"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_track_past_the_picture_is_cut_at_the_pictures_end",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "a track longer than the picture is cut at the picture end"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_track_too_short_to_bridge_is_not_bridged",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the exact single-sample read at ends_at-1 is absent, a bridge implementation choice; fade behaviour is in the far-shorter test"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_gain_move_glides_across_a_block",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "a gain change ramps inside a block with no step in level"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_voice_turned_off_fades_in_one_block_and_is_let_go",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "a voice gone from the feed fades over one block then is released"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_voice_that_cannot_be_read_is_let_go_and_keeps_counting_no_more",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24"
+   ],
+   "why": "a raising read counts one error, silences that voice and does not repeat"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_with_no_stream_a_voice_gone_is_let_go_at_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private _live and _heads are emptied; no spec outcome names this release"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_voice_with_nothing_to_hear_yet_reads_nothing_and_keeps_up",
+   "verdict": "keep",
+   "outcomes": [
+    "media.26"
+   ],
+   "why": "a track starting far ahead is never read and the head stays on the transport"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_new_voice_fades_in_and_two_transports_on_one_track_read_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25"
+   ],
+   "why": "two transports on one track get separate heads 4 s apart"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_callback_allocates_nothing_once_warm",
+   "verdict": "keep",
+   "outcomes": [
+    "media.24"
+   ],
+   "why": "tracemalloc shows each callback peak under 2 samples a block with a real Soundtrack"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_mix_still_lands_in_the_analyzers_ring_as_it_is_heard",
+   "verdict": "keep",
+   "outcomes": [
+    "media.27"
+   ],
+   "why": "the ring gets the block that was output and zeros on a hold"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_through_the_channels_a_voice_is_its_transport_a_hold_included",
+   "verdict": "keep",
+   "outcomes": [
+    "media.22"
+   ],
+   "why": "a channel with play audio hands the mixer a voice carrying its transport, speed and wrap"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_live_mixer_from_before_v4_learns_it_on_a_hot_reload",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "hot reload of the mixer; the test also deletes a list of private fields by name, and the reload outcome is held by the mixer reload test",
+   "covered_by": "tests/test_media_mixer.py::test_a_reload_of_the_module_keeps_the_stream_and_reaches_the_new_callback"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_a_real_clip_at_rate_2_is_an_octave_up_and_backwards_is_the_same_tone",
+   "verdict": "keep",
+   "outcomes": [
+    "media.25",
+    "media.21"
+   ],
+   "why": "a real clip through adapter, channel and callback has measured pitch at rate 2 and -1"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_transport_says_how_it_is_really_moving",
+   "verdict": "keep",
+   "outcomes": [
+    "media.9"
+   ],
+   "why": "velocity and wrap for loop, once at both ends, pingpong reflection and zero duration"
+  },
+  {
+   "id": "tests/test_media_varispeed.py::test_the_transport_tells_a_drag_from_a_jump",
+   "verdict": "keep",
+   "outcomes": [
+    "media.9"
+   ],
+   "why": "a small pos move gives drag velocity 2 and a far or zero-time move gives the rate"
+  },
+  {
+   "id": "tests/test_media_video.py::test_duration_and_fps",
+   "verdict": "keep",
+   "outcomes": [
+    "media.18"
+   ],
+   "why": "a real video opens ready with timed, duration 3 s and 30 fps"
+  },
+  {
+   "id": "tests/test_media_video.py::test_want_decodes_that_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "media.18"
+   ],
+   "why": "want(1.5) publishes frame 45 with the expected pixel value"
+  },
+  {
+   "id": "tests/test_media_video.py::test_backward_seek",
+   "verdict": "keep",
+   "outcomes": [
+    "media.18"
+   ],
+   "why": "seeking forward and then back decodes the right frame each time"
+  },
+  {
+   "id": "tests/test_media_video.py::test_sequential_forward",
+   "verdict": "keep",
+   "outcomes": [
+    "media.18"
+   ],
+   "why": "forward steps within a second and a longer jump land on the right frames"
+  },
+  {
+   "id": "tests/test_media_video.py::test_gif_is_timed",
+   "verdict": "keep",
+   "outcomes": [
+    "media.18",
+    "media.1"
+   ],
+   "why": "a gif opens ready, timed with duration and a frame"
+  },
+  {
+   "id": "tests/test_media_video.py::test_proxy_made_once_and_used",
+   "verdict": "keep",
+   "outcomes": [
+    "media.18",
+    "media.20"
+   ],
+   "why": "a proxy is made once, reused on reopen as a .mov and decodes the right frame"
+  },
+  {
+   "id": "tests/test_media_video.py::test_proxy_shape",
+   "verdict": "keep",
+   "outcomes": [
+    "media.20"
+   ],
+   "why": "the proxy is mjpeg at the clip rate no larger than 1280x720 with no temp left"
+  },
+  {
+   "id": "tests/test_media_video.py::test_long_clip_gets_no_proxy",
+   "verdict": "keep",
+   "outcomes": [
+    "media.18",
+    "media.20"
+   ],
+   "why": "a probed clip over 600 s queues no proxy"
+  },
+  {
+   "id": "tests/test_media_video.py::test_close_joins_thread",
+   "verdict": "keep",
+   "outcomes": [
+    "media.19"
+   ],
+   "why": "after close no media-video thread is alive"
+  },
+  {
+   "id": "tests/test_media_video.py::test_open_is_idempotent",
+   "verdict": "keep",
+   "outcomes": [
+    "media.19"
+   ],
+   "why": "a second open starts no second decode thread"
+  },
+  {
+   "id": "tests/test_media_video.py::test_status_frozen_after_close",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "closes right after open and checks the status string is unchanged 0.2 s later; no spec outcome says status freezes after close"
+  },
+  {
+   "id": "tests/test_media_video.py::test_truncated_file_is_error",
+   "verdict": "keep",
+   "outcomes": [
+    "media.18"
+   ],
+   "why": "a truncated file gives an error status and no frame"
+  },
+  {
+   "id": "tests/test_media_video.py::test_adapter_routes_video",
+   "verdict": "keep",
+   "outcomes": [
+    "media.1"
+   ],
+   "why": "open_source of a video file gives a VideoSource"
+  },
+  {
+   "id": "tests/test_media_video.py::test_close_during_long_decode_is_quick",
+   "verdict": "keep",
+   "outcomes": [
+    "media.19"
+   ],
+   "why": "close in the middle of a long forward decode returns in under 0.2 s"
+  },
+  {
+   "id": "tests/test_media_video.py::test_cancel_all_stops_a_running_proxy",
+   "verdict": "keep",
+   "outcomes": [
+    "media.20",
+    "media.13"
+   ],
+   "why": "a queued proxy is not requeued, cancel_all stops it fast and leaves no temp file"
+  },
+  {
+   "id": "tests/test_media_video.py::test_make_proxy_cancelled_returns_none",
+   "verdict": "keep",
+   "outcomes": [
+    "media.20"
+   ],
+   "why": "a cancelled make_proxy returns None and writes nothing"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_two_decks_channels_read_through_one_set_of_sources",
+   "verdict": "rewrite",
+   "outcomes": [
+    "media.12",
+    "media.11"
+   ],
+   "rewrite": "drop the MediaState-alias assert (not an outcome); assert that two Channels over one MediaSources share the mixer and resolver but have separate channel state",
+   "why": "shared sources and own channels are protected, but it also pins the retired alias MediaState is Channels"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_media_state_from_before_the_split_finds_its_sources",
+   "verdict": "keep",
+   "outcomes": [
+    "media.45"
+   ],
+   "why": "a Channels made before the sources field existed moves its resolver onto sources on first read"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_default_name_carries_the_mac",
+   "verdict": "keep",
+   "outcomes": [
+    "media.42"
+   ],
+   "why": "default NDI name is the host name without .local plus out n"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_an_ask_opens_then_closes_a_sender_and_its_tap",
+   "verdict": "keep",
+   "outcomes": [
+    "media.42"
+   ],
+   "why": "an ask is carried out on the next frame, opening then closing sender and tap"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_turning_ndi_off_keeps_a_syphon_publisher_and_the_tap",
+   "verdict": "keep",
+   "outcomes": [
+    "media.42",
+    "media.41"
+   ],
+   "why": "turning NDI off closes only the NDI sender and keeps the syphon publisher and tap"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_on_again_keeps_the_configs_name",
+   "verdict": "keep",
+   "outcomes": [
+    "media.42"
+   ],
+   "why": "asking NDI on for a slot with a configured name keeps that name"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_a_publish_only_output_is_configs_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "media.42"
+   ],
+   "why": "an output with no window cannot be asked and the saved choice does not apply"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_the_choice_is_this_macs_file_and_wins_at_launch",
+   "verdict": "keep",
+   "outcomes": [
+    "media.42"
+   ],
+   "why": "choices are written to this Mac's file and applied over config at the next launch"
+  },
+  {
+   "id": "tests/test_ndi_loop.py::test_a_missing_or_bad_file_is_no_choice",
+   "verdict": "keep",
+   "outcomes": [
+    "media.42"
+   ],
+   "why": "a missing, corrupt or no folder gives no choices"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_road_follows_the_air_when_it_moves",
+   "verdict": "keep",
+   "outcomes": [
+    "media.12"
+   ],
+   "why": "only the on-air deck's channel is heard and it swaps when the real fader passes the middle"
+  }
+ ],
+ "spec_missing": []
+}

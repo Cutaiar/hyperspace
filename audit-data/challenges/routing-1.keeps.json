@@ -1,0 +1,371 @@
+{
+ "unit": "routing-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_base_chase.py::test_a_pad_button_learned_on_it_is_held_and_a_lost_pad_lets_go",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_button_and_a_pad_button_hold_it_together",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_lost_pad_leaves_a_toggle_it_did_not_hold",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_row_that_could_latch_it_is_refused",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_desk_row_on_an_invariant_control_is_dropped_with_a_note",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_a_desk_fallen_back_to_generic_mode_is_put_back",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_the_solo_row_steps_the_transfer_and_its_led_echoes_the_press",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_qualified_source_is_its_roles_and_adds_no_colon",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_an_unqualified_row_is_the_first_midi_roles",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_qualified_midi_row_wants_its_role_not_the_primary",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_dial_route_pushes_its_param_from_the_base",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_d_pad_and_the_cluster_are_two_namespaces",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_owners_bindings_move_at_the_first_launch_with_a_backup",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_skip_holds_a_layout_row_off_too",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_layout_rows_momentary_press_holds_until_the_release",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_hidden_table_row_on_the_same_param_lets_nothing_go",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_hold_to_save_is_in_the_edges_layout_once_and_only_when_held",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_chase_is_the_real_param_held_across_frames_and_let_go_when_the_pad_goes",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_second_pads_layout_is_under_its_own_role",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_the_refusal_is_the_layer_over_every_param",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_no_patch_row_reaches_one_by_any_door",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_the_meta_rows_road_stays_open",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_new_base_subscriber_runs_from_where_the_param_sits_to_the_end_of_its_fader",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_macros.py::test_base_subscribers_of_opposite_polarity_move_opposite_ways",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_performer_on_a_macro_moves_only_its_depth_subscribers",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_macros.py::test_scale_on_a_macro_migrates_to_a_depth_subscriber",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_scale_on_a_patch_param_is_refused_with_a_note",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_base_subscriber_on_a_meta_param_is_dropped_with_a_note",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_depth_range_crossing_zero_flips_the_route",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_depth_subscriber_follows_its_route_when_the_row_moves",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_through_is_an_attribute_until_it_has_a_pointer_then_refuses_a_write",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_pad_moved_mid_press_lets_go_on_the_deck_it_left_and_not_on_the_new",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_two_decks_tables_hold_the_meta_rows_by_reference",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_the_meta_table_reads_and_writes_the_file",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_five_with_a_foreign_prefix_are_refused_at_the_doors",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_loadables_rows_are_refused_at_the_one_door",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_every_factory_row_on_a_meta_param_is_the_meta_controllers",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_loadables_row_moved_or_woken_onto_a_meta_param_is_refused",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_pad_button_still_fires_a_meta_trigger",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_dormant_row_does_no_work_and_a_live_one_keeps_its_feel",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_macro_base_and_depth_subscribers_on_a_meta_param_are_dropped",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_order_puts_dependencies_first_and_keeps_insertion_order_for_ties",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_cycles_finds_every_loop_and_none_through_a_delay",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_route_a_macro_sub_and_a_scale_are_the_edges_the_design_names",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_modgraph_is_a_leaf",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_param_the_pass_lands_is_applied_once_a_frame",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_modifier_node_runs_in_order_and_its_params_land_first",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_loop_through_a_delay_runs_exactly_one_frame_late",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_loop_of_modifiers_alone_keeps_its_last_input_off_with_a_note",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_loop_through_a_scale_or_a_macro_depth_sub_is_cut",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_curve_is_linear_at_zero_bends_both_ways_and_inverts",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_scale_multiplies_offsets_and_clamps_unless_told_not_to",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_smooth_follows_with_its_attack_and_release",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_smooth_with_spring_on_overshoots_and_settles",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_combine_mul_and_cross",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_threshold_fires_once_on_the_rising_edge_and_holds",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_delay_is_one_frame_late",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_the_entry_round_trips_and_names_its_enums_and_toggles",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_the_mod_group_is_patch_and_its_params_come_and_go",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_modifier_publishes_a_lane_a_route_can_source",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_threshold_lane_is_a_trigger_and_a_gate",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_modifier_reads_another_the_same_frame_whatever_its_id",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_modifiers_param_is_modulatable_by_a_route",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_modifiers_live_in_the_loadable_and_never_in_bindings_json",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_route_onto_a_missing_modifier_is_dropped_with_a_note",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_modifier_whose_input_the_meta_lacks_is_dormant",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_an_older_loadable_without_the_key_loads_as_before",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_bad_modifier_entry_is_a_note_and_the_rest_load",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_adding_and_editing_a_modifier_are_undo_steps",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_learn_takes_a_mod_lane_as_a_continuous_source",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_the_routing_page_builds_the_smoothed_energy_times_band_patch",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_non_finite_output_drops_the_memory_and_the_next_reading_starts_afresh",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_picking_an_input_replaces_the_modifier_whole_as_one_undo_step",
+   "overturn": false,
+   "why": "body protects the named routing outcome; not a duplicate of a sibling (checked against the tree at 8f8e2aa, which the unit ids match)"
+  }
+ ]
+}

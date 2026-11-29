@@ -1,0 +1,436 @@
+{
+ "unit": "devices-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_row_on_it_is_held_not_latched",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_closed_lets_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_lost_leaves_what_another_desk_holds",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_row_changed_under_its_button_still_releases",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_cable_pulled_mid_hold_lets_it_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_reconnect_lets_it_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_fourteen_bit_round_trip",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_quantize_clamps_and_rounds",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_lane_value_mapping_is_routing_dot_py_s",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_idle_lanes_go_silent_and_a_change_goes_out",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_rate_limit_holds_the_latest_value",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_param_lanes_carry_the_effective_norm",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_cc14_encoding_out",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_slots_past_the_room_are_dropped",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_no_analyzer_sends_zeros_once",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_bands_added_at_runtime_get_lanes",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_bad_config_is_refused",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_pairs_land_in_either_order_and_msb_alone",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_both_forms_land_on_the_same_lane",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_ext_route_modulates_a_param_end_to_end",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_lost_input_lets_the_rows_go",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_reconnect_resends_every_lane",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_ports_open_each_side_by_its_own_name",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_a_dead_port_drops_both_and_retries_later",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_bridge.py::test_a_port_that_stays_missing_is_looked_for_at_one_pace",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_camera.py::test_units_round_trip_through_hands_json",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_camera.py::test_an_older_or_bad_units_entry_is_from_the_box",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_2_file_is_kept_beside_itself_before_the_first_save",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_point_cloud_is_a_read_only_gpu_ready_buffer_with_its_bounds",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_clouds.py::test_the_cloud_file_round_trips_ragged_frames_and_refuses_a_bad_one",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_cloud_entry_publishes_the_recording_at_its_own_rate",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_cloud_entry_can_set_its_rate_and_stop_at_the_end",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_cloud_is_on_the_registry_not_the_router",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_missing_recording_is_an_error_line_and_comes_up_when_it_appears",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_bad_rate_is_an_error_line",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_shift_latches_the_layer_and_lights_its_led",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_loadable_load_drops_to_the_loadable_layer",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_shift_release_never_reevaluates_a_held_button",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_layer_switch_rebases_the_knobs_and_leaves_the_faders_to_pick_up",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_loadable_load_clears_the_faders_catch",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_the_crossfader_keeps_its_hold_across_a_loadable_load",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_control_that_loses_its_row_goes_dark",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_an_unmapped_control_is_dark_and_does_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_invariant_controls_mean_one_thing_on_both_layers",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_undoing_a_desk_row_redraws_and_keeps_the_layer_and_the_faders_catch",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_the_clip_stop_row_is_free",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_layer_switch_leaves_a_glide_to_finish",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_loadable_load_stops_a_glide_on_a_patch_param_and_not_on_the_dim",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_fader_picks_up_its_own_param_across_the_latch",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_power_up_forgets_where_a_fader_was_on_every_layer",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_track_fader_is_learnable_on_the_loadable_layer",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_quant_sent_on_a_banked_channel_still_steps_the_bank",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_a_learn_on_a_toggle_button_is_no_sign_of_generic_mode",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_a_revealing_press_is_finished_so_the_next_press_is_no_second_sign",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_save_button_is_track_eights_clip_stop_invariant_and_lit_while_held",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_reconnect_lets_go_of_a_save_whose_release_was_lost",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_save_held_and_an_empty_pad_tapped_saves_into_that_slot",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_save_held_and_a_filled_pad_tapped_saves_a_new_loadable_and_keeps_the_old",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_save_tap_does_not_load_or_start_a_hold",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_hold_on_an_empty_pad_still_saves_and_a_filled_one_only_loads",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_render_toggles_are_invariant_and_their_leds_show_the_live_state",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_every_load_relights_the_whole_desk",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_load_lets_go_of_every_fader_the_loadable_binds",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_desk_log_keeps_the_last_twenty_presses",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_two_desks_open_each_with_its_profile_and_its_own_rows",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_generic_desk_maps_on_the_desks_learn_with_no_code",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_learn_for_the_second_desk_takes_its_fader_and_not_the_apc40",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_the_latch_is_per_role",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_missing_desk_is_lost_its_rows_wait_and_it_comes_up_with_its_feedback",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_the_pad_runs_on_the_registry_rows_axes_and_its_camera_job",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_the_hands_run_on_the_registry_through_hands_device",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_schemes_wants_and_row_schemes_come_from_the_registry",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_pre_run_bindings_json_and_every_loadable_load_quietly_with_two_desks",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_pre_run_bindings_json_means_the_first_pad_with_two_pads_listed",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_shift_on_the_apc40_leaves_the_second_desks_caught_rows_caught",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_the_desk_whose_profile_wrote_the_table_owns_the_unqualified_rows",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_hand_rows_on_a_meta_without_hands_want_leap_not_in_this_meta",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_listed_hands_device_is_off_or_lost_or_connected",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_only_the_loadables_rows_count_and_never_a_builtin_scheme",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_wants_for_keeps_the_rows_that_land_on_the_ids_and_want_words_say_them",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_the_hook_fires_once_per_change_with_the_count_and_never_when_steady",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_two_devices_changing_in_one_frame_tell_the_listeners_once",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_an_error_is_no_coming_or_going_but_a_failed_open_that_succeeds_is",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_broken_hook_is_a_note_never_the_frames_end",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_midi_device_coming_back_fires_the_listeners_once_and_the_hook_once",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_device_added_to_config_says_it_through_apply",
+   "overturn": false,
+   "why": "body protects the named outcome; not duplicated by a sibling"
+  }
+ ]
+}

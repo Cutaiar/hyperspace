@@ -1,0 +1,965 @@
+{
+ "unit": "contracts-1",
+ "area": "contracts",
+ "tests": [
+  {
+   "id": "tests/test_black_is_clear.py::test_every_key_pass_shares_one_ramp",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the key ramp constant appears in two shader strings and a tuple of names, an internal layout choice"
+  },
+  {
+   "id": "tests/test_blocks_patch.py::test_the_saved_looks_are_found",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts only that a glob helper returns at least five files, a sanity guard for its sibling tests"
+  },
+  {
+   "id": "tests/test_camera.py::test_there_are_three_golden_views",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts a helper list of golden view sizes, protects no outcome"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_pan_range_keeps_a_routed_pan_as_far_as_it_was",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in tests/test_camera.py (removed with the corpus cut)"
+  },
+  {
+   "id": "tests/test_catalog.py::test_every_solid_has_a_count_and_every_count_a_solid",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares two internal tables of the catalog module"
+  },
+  {
+   "id": "tests/test_catalog.py::test_flow_bars_are_the_svgs_paths",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the geometry of a logo mark to a fixture SVG, not an outcome of the app"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_every_test_file_lands_in_exactly_one_shard",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.10"
+   ],
+   "why": "runs ci_shard over the real test files and checks every file is in exactly one non-empty shard"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_same_files_and_timings_give_the_same_shards",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.10"
+   ],
+   "why": "shards the real files reversed and in order and asserts the shards are equal"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_a_file_the_timings_dont_name_counts_as_their_median",
+   "verdict": "rewrite",
+   "outcomes": [
+    "contracts.10"
+   ],
+   "rewrite": "compare the shards as sets of files per shard, not their internal order, which is not an outcome",
+   "why": "a file with no timing is costed at the median, but the assert compares exact lists including in-shard order"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_committed_timings_split_four_ways_within_a_tenth",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "depends on the measured ci_durations.json figures, which age by design; the four-shard count is free to change"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_an_index_outside_the_count_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.10"
+   ],
+   "why": "shard(4,4) must raise ValueError"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_tests_yml_runs_every_shard_and_the_ratchet_once",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.9"
+   ],
+   "why": "reads tests.yml: the matrix covers every shard, shards deselect the ratchet test and a job runs it once"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_required_check_tests_waits_for_every_job_and_passes_only_with_them",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.9"
+   ],
+   "why": "parses tests.yml so the job named tests needs every other job, runs always and fails unless each succeeded"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_every_sweep_names_a_test_that_exists",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.7"
+   ],
+   "why": "parses each sweep key and asserts that function exists in its file"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_sweeps_yml_is_triggered_by_every_file_with_a_sweep_in_it",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.8"
+   ],
+   "why": "compares sweeps.yml PR paths with the files of the conftest sweep keys exactly"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_no_sweep_is_in_the_fast_tier",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.7"
+   ],
+   "why": "asserts the fast marker expression excludes sweep and is the one in pyproject"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_longest_tests_go_first_and_the_rest_keep_their_order",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.11"
+   ],
+   "why": "runs conftest collection reordering with stubbed timings and checks slow tests lead, others keep order"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_a_sweep_is_marked_sweep",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.7"
+   ],
+   "why": "runs the collection hook on a sweep key and checks the sweep marker is applied"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_committed_timings_load",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the committed timings file is non-empty and every entry is at least SLOW_S; no outcome is named"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_durations_reads_junit_into_files_and_slow_tests",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.11"
+   ],
+   "why": "feeds a JUnit report to durations and checks per-file seconds and node ids including a class prefix"
+  },
+  {
+   "id": "tests/test_cloud_test_patch.py::test_the_readme_copies_into_the_library_the_config_names",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts one file landed after a first copy, which the never-overwritten test also does before its stronger checks",
+   "covered_by": "tests/test_copy_patches.py::test_a_patch_the_library_has_is_never_overwritten"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_no_library_set_copies_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.25"
+   ],
+   "why": "runs the README copy with no library path and asserts a nonzero exit, the message and no json written"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_library_folder_that_is_not_there_is_not_created",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.25"
+   ],
+   "why": "a mistyped drive folder must be refused and not created"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_the_machine_home_is_never_the_library",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.25"
+   ],
+   "why": "path \".\" as the library is refused and nothing is written"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_patch_the_library_has_is_never_overwritten",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.25"
+   ],
+   "why": "a second copy keeps an edited patch byte for byte and copies the rest"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_library_not_yet_moved_gets_the_set_in_presets",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.25"
+   ],
+   "why": "copies into the old presets folder where the library reads and not into loadable"
+  },
+  {
+   "id": "tests/test_core.py::test_the_plane_table_names_its_own_axes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks a table spells its own names and equals another module table, an internal consistency choice"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_stack_type_is_one_word_in_both_modules",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts two modules hold equal constants"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_the_offer_covers_no_control",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks one layout rectangle constant does not overlap APC40 control rectangles, a panel layout choice with no contracts outcome"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_the_template_code_is_gone",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "only checks retired names are absent via hasattr"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_cable_words_still_read_the_port_name_first",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts identity and equality of constants across modules; its docstring names a behaviour it never checks"
+  },
+  {
+   "id": "tests/test_distort_presets.py::test_there_are_twenty_three_and_each_wires_what_it_turns_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the count 23 and the content shape of shipped preset files"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_no_number_or_letter_is_taken_twice",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "scans the real register and hand-check docs for duplicated row, section, group and check numbers with a floor so the pattern cannot go blind"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_clean_union_with_one_number_twice_is_caught",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "feeds seven duplicate shapes to the detector and requires the duplicate to be named"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_steps_and_prose_are_not_taken_for_checks",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a regex helper on one sample string"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_every_section_keeps_its_text",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "asserts no heading in the register lacks text and no two verdicts sit under one heading"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_every_row_has_a_section_and_every_section_a_row",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "matches register rows to sections both ways"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_row_has_the_tables_cells",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "every register row has four cells"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_rows_check_cell_agrees_with_its_section",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "check cell of each row must agree with its section Judge it numbers"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_no_decision_is_there_twice",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "DECISIONS.md must hold no row twice"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_every_decisions_row_has_its_tables_cells",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "every DECISIONS.md table row has its table cell count"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_every_check_sits_in_a_group",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "no check outside a lettered group and no group without one"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_what_a_scrambled_merge_leaves_is_caught",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "feeds merge-scramble samples to the detectors and requires them to name the damage"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_range_heading_covers_its_rows_and_a_code_pipe_is_no_cell",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the helper behaviour for range headings and a GitHub pipe quirk"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_check_cell_that_disagrees_is_caught",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "checks the cell-vs-section detector on short, dash, prose and agreeing cases"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_doubled_decision_is_caught_and_a_header_is_not",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": "shows a doubled decision row is named and a repeated header is not"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_gitattributes_still_names_the_tails",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.18"
+   ],
+   "why": ".gitattributes must name exactly the four tails as merge=union and each file must exist"
+  },
+  {
+   "id": "tests/test_faces_map.py::test_every_mode_has_a_line_and_a_ranked_list_of_other_modes",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the file tests/test_faces_map.py no longer exists"
+  },
+  {
+   "id": "tests/test_faces_map.py::test_nearest_kept_answers_for_any_subset",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the file tests/test_faces_map.py no longer exists"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_it_says_if_it_cant_tell",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "the migrate tool says it cannot tell when ps fails so it can refuse"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_app_is_seen_by_its_command_line",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "with a ps stub the tool reads an app command line as open and its absence as closed"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_suite_never_sees_an_app_another_test_opened",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guards a CI race with a conftest ps stub; no spec outcome and the stub is a harness choice"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_a_probe_that_exits_zero_is_available",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.5"
+   ],
+   "why": "a zero-exit child is available, the child gets the glfw.init code, the AppKit args and the cap"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_init_saying_no_is_no_display_with_its_stderr",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.5"
+   ],
+   "why": "init saying no skips with a no-display reason and the stderr"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_any_other_exit_is_a_failed_probe_with_its_stderr",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.5"
+   ],
+   "why": "any other exit is a failed probe with the stderr"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_a_probe_that_times_out_names_the_alert_and_the_guide",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.5"
+   ],
+   "why": "a timeout gives the stuck reason naming the cap and the guide"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_the_answer_is_cached",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.5"
+   ],
+   "why": "two reason calls run the child once"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_require_skips_with_the_reason_and_passes_when_available",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.5"
+   ],
+   "why": "require skips with the reason and passes when available"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_a_child_stuck_in_init_is_a_skip_reason_not_a_hang",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.5"
+   ],
+   "why": "a real sleeping child ends at the cap and gives the STUCK reason within seconds"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_a_child_that_ignores_sigterm_is_killed_after_a_second",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.5"
+   ],
+   "why": "a real child ignoring SIGTERM is killed and TimeoutExpired is raised in 1.3-5 s"
+  },
+  {
+   "id": "tests/test_golden.py::test_geometry_traces_present",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "counts trace files recorded by plan 00 from the retired HTML app; nothing compares them with the app"
+  },
+  {
+   "id": "tests/test_golden.py::test_geometry_trace_consistent",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a recorded trace file against itself (plan-00 exit check), not against the app"
+  },
+  {
+   "id": "tests/test_golden.py::test_audio_manifest",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the recorded audio manifest is well formed (plan-00 exit check); it never runs the chain"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_the_history_wiring_is_recorded_for_every_loadable_with_the_look_back_on",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in tests/test_golden_frames.py"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_renaming_moved_no_golden",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in tests/test_golden_frames.py"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_golden_belongs_to_one_of_the_tools_jobs",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "matches manifest entries to the recording tool job ids and skips when no manifest exists"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_a_save_reaches_every_live_object_of_the_real_app",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "runs the real app with a driver that marks a module saved, then checks no error, a reload line and frames after it"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_every_class_in_a_hot_module_can_be_re_classed_after_a_reload",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "imports every module in a subprocess and asserts none refuses re-classing, with a floor of 300 classes checked"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_the_rule_imports_in_the_lists_order",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the order the guard imports modules in, with a stub importer"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_the_rule_skips_only_a_missing_third_party_package",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "only a third-party ModuleNotFoundError skips; cycles and others raise, so the guard cannot go blind"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_the_rule_sees_what_it_should",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "runs the refusal rule on fifteen class shapes and checks each is refused or allowed as stated"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_the_decks_views_hold_their_fields_on_a_cold_base",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts which base class DeckLibrary inherits and that it has no __slots__, a structure the real re-class test already proves works",
+   "covered_by": "tests/test_hot_reload_app.py::test_every_class_in_a_hot_module_can_be_re_classed_after_a_reload"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_every_module_imports_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "imports each package module first in a cold process and asserts none fails, with a floor of 100 modules"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_no_saved_look_names_hue_cycle",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in tests/test_hue_turn.py"
+  },
+  {
+   "id": "tests/test_kinetic_presets.py::test_there_are_six",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the number of shipped kinetic patch files"
+  },
+  {
+   "id": "tests/test_kinetic_presets.py::test_only_comet_turns_the_grip_on",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which shipped patch has grip.on, a content choice"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_the_graph_and_fx_name_the_ports_alike",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts two modules hold equal PORT_NAMES"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_no_group_is_in_two_parts_and_every_part_is_in_one_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "no group appears in two parts and the parts are exactly the patch and meta layers"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_every_group_the_source_declares_is_in_a_part",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "a group declared in the source with no part fails by name"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_every_module_is_on_the_wall",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "a module with no side on the wall fails"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_no_module_is_on_two_sides",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "sides being disjoint is implied by every_module_is_on_the_wall using one _home lookup per module",
+   "covered_by": "tests/test_layer_boundary.py::test_every_module_is_on_the_wall"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_patch_module_reaches_the_meta_controller_only_through_the_surface",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "the actual crossings equal the listed SURFACE both ways"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_patch_module_takes_only_the_listed_meta_names_from_a_module_of_both",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "the meta names a patch module takes from a both-layer module equal the listed names"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_patch_module_holds_no_other_handle_on_the_meta_controller",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "the attribute handles a patch module holds on meta equal the listed set"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_gemini_6_picks_the_versioned_library",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.24"
+   ],
+   "why": "imports the vendored setup.py by path with setuptools and picks the versioned library"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_highest_version_wins",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.24"
+   ],
+   "why": "the highest numbered library is chosen over lower ones"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_gemini_5_only",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "finds one versioned dylib, which highest_version_wins already covers",
+   "covered_by": "tests/test_leapc_build.py::test_highest_version_wins"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_only_the_unversioned_library",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "finds the one unversioned dylib, the plain-name case of the version pattern tests",
+   "covered_by": "tests/test_leapc_build.py::test_gemini_6_picks_the_versioned_library"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_none_found_says_where_and_what",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.24"
+   ],
+   "why": "a missing library names the directory, the patterns and both env vars"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_override_wins",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.24"
+   ],
+   "why": "LEAPC_LIB_OVERRIDE beats the search"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_missing_override_raises",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.24"
+   ],
+   "why": "an override pointing at nothing raises naming the variable"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_linux_and_windows_names",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "file names for platforms the rig never builds on (the rig is a Mac)"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_unversioned_symlink_is_staged_under_its_real_name",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.24"
+   ],
+   "why": "a symlinked unversioned library stages under its versioned name"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_cleanup_removes_stale_build_and_staged_libraries",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.24"
+   ],
+   "why": "stale build and staged libraries are removed and the init file stays"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_second_process_cannot_have_it_and_gives_up_in_bounded_time",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "a real second process holds the flock; acquire gives up in bounded time and gets it once free"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_waiter_gets_it_when_the_holder_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "a waiter gets the lock after the holder releases it"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_dead_holder_leaves_it_free",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "a killed holder process leaves the lock free"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_waiter_of_the_holders_own_run_waits_until_it_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "another run gives up at wait_s naming the holder run, the same run waits on past both bounds"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_an_own_run_id_whose_pid_is_gone_is_a_holder_that_names_none",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "an own-run id with a dead pid is waited for run_wait_s and then a skip reason"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_each_holder_is_counted_on_its_own",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "scripts the holder() reader to pin per-holder bookkeeping inside wait_for"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_holder_that_names_no_run_is_waited_for_run_wait_s_and_said",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "a holder naming no run is waited for run_wait_s, not wait_s"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_holder_writes_run_and_pid_and_a_release_clears_them",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the lock file payload format, which the spec lists as read by nobody but the lock"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_held_releases_when_the_block_raises",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the lock-free-after-a-raise outcome is shown end to end by the fixture test",
+   "covered_by": "tests/test_live_lock.py::test_the_fixture_holds_it_for_a_live_test_and_lets_go_when_it_raises"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_two_workers_of_one_load_run_take_turns_and_neither_skips",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "an inner xdist run with two live tests shows no overlap and no skip"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_live_test_on_a_module_scoped_fixture_is_an_error_by_name",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "an inner pytest run (serial and xdist) errors the wide-fixture live test by name and runs the rest"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_deselected_live_test_on_a_module_fixture_costs_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins that a deselected test is not inspected, an inner-run counting detail"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_live_test_that_will_not_run_takes_no_turn",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "with another run holding the lock a skipif test skips at once and a wide-fixture test errors without waiting"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_the_fixture_holds_it_for_a_live_test_and_lets_go_when_it_raises",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "an inner run where a live test fails still passes the next live tests"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_the_fixture_skips_a_live_test_another_run_holds_it_for",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "an inner run behind another run holder skips with the reason naming the holder"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_lock_file_that_cannot_be_opened_is_a_skip_reason",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "a PermissionError on open gives a why_not reason, not an exception"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_flock_error_closes_the_file_and_is_a_skip_reason",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "an flock OSError gives a reason and closes the opened file"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_skip_inside_the_block_chains_no_lock_error",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the skip exception has no __context__, a cosmetic traceback property"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_the_lock_file_is_the_accounts_own",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.4"
+   ],
+   "why": "the lock path name carries the uid"
+  },
+  {
+   "id": "tests/test_macro_candidates.py::test_there_are_candidates",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks four file stems exist"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_no_shipped_patch_saves_a_layout_with_a_mask_node",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "a row 777 measure scanning test fixtures for a layout with a matte or segment node"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_matte_from_appends_peak",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a constant tuple and an enum value"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_key_and_matte_share_one_measure_and_one_ramp",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "greps shader source strings for shared text"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_a_narrow_ramp_has_a_coverage_at_its_level",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "renders the key pass with a softness too small to move the edge and checks finite coverage values at three levels"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_main_points_every_holder_and_moves_none",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts substrings of app.main source text, so any equivalent refactor breaks it"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_force_by_a_bare_stem_is_refused_when_two_folders_hold_it",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.25"
+   ],
+   "why": "migrate_library --force with an ambiguous bare stem forces none and says so, while a folder-qualified stem forces that one"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_tool_has_no_default_path",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.25"
+   ],
+   "why": "migrate_library main with no argument exits and with a missing path returns 2"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_nothing_drops_a_node_onto_a_node_mode_cable",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts one constant is not in a tuple"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_every_model_is_in_the_table_above",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares key sets of two internal tables"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_sheet_says_what_the_keys_do",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks wording of cheat sheet rows"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_raising_tick_costs_the_frame_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "inspects the AST of app.frame for a Try node instead of raising in a tick"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_leftover_words_are_gone",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "asserts retired words are absent from two docstrings"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_a_real_hot_reload_keeps_every_node_on_the_one_mirror",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "reproduces the state of an app running from before plan LY1 after a hot reload"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_hold_times_agree",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts two modules hold equal HOLD_S constants"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_scheme_is_stated_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts two modules hold equal PAIR_SCHEME constants"
+  },
+  {
+   "id": "tests/test_palette.py::test_no_corpus_file_names_the_palette",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in tests/test_palette.py"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The migrate_library tool refuses to rewrite the owner library while the app is open, and also when it cannot tell whether it is open.",
+   "severity": 2,
+   "why": "format_lane tests hold the open-app check that stops a migration rewriting files a running app also writes"
+  },
+  {
+   "outcome": "Hot reload of the real app leaves no live object on an old class: every class in a hot module can be re-classed after a reload (no added slots over a hot class) and a save reaches every target.",
+   "severity": 2,
+   "why": "the hot-reload tests are CI only guard of this; it is not an outcome in the contracts spec (host area names it)"
+  },
+  {
+   "outcome": "Every package module imports alone in a cold process, so no import cycle depends on the app order.",
+   "severity": 2,
+   "why": "a cycle breaks hot-reload reports and any tool importing one module; no contracts outcome names it"
+  },
+  {
+   "outcome": "The keyed-channel ramp gives a finite coverage even when softness is too small to move the edge in float32.",
+   "severity": 2,
+   "why": "the narrow-ramp render test guards a 0/0 on a keyed channel, an outcome of the media area and not of contracts"
+  }
+ ]
+}

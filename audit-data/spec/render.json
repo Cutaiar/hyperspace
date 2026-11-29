@@ -1,0 +1,360 @@
+{
+ "area": "render",
+ "summary": "The render stack turns the live objects the registry writes (ViewState, FxState, GhostState, the world) into pictures, through the passes the graph's nodes call: the shapes and fractals in one camera, the faces' patterns, the effect files and their Python halves, delays and their stacks, the mask passes, the segment and dream workers, the ghost hands and the per-output compose, dim, mix and presenters. It reads parameters and never writes one, and a failure costs only its own part of the frame.",
+ "outcomes": [
+  {
+   "id": "render.1",
+   "outcome": "Every fixture loadable patch, in every output state with hands present, draws its recorded golden frame byte for byte on the gate Mac's renderer; render_offscreen pins pattern time so a frame drawn twice is the same picture.",
+   "breaks_as": "a refactor of the passes silently moves the projected picture of every saved look, and nothing notices until the show",
+   "severity": 3,
+   "where": "render.Renderer.draw_outputs, render.render_offscreen, tools/golden_frames.py"
+  },
+  {
+   "id": "render.2",
+   "outcome": "A failure costs only its own part: a raising face pass leaves Renderer.face_error and the frame as with no face effect; a raising hands pass or hand leaves Ghost.error and every output still drawn and dimmed; a raising view records View.error; a raising presenter, publisher, swatch, thumbnail, preview or GPU timer never stops the frame.",
+   "breaks_as": "one bad shader edit or a dropped Leap frame blacks out the projector mid-show",
+   "severity": 3,
+   "where": "render.Renderer._draw_frame, render.Renderer._hands_failed, render.Renderer._face_picture, render.PassTimer, render._pub_failed, previews.EffectPreviews.make, ghost.Ghost"
+  },
+  {
+   "id": "render.3",
+   "outcome": "The render target is bound again on every exit of draw_outputs, a raise included, with its rect and blending, so the next frame draws into the screen's target and not a leftover offscreen framebuffer.",
+   "breaks_as": "the window freezes on a stale picture while every later frame draws into an invisible framebuffer",
+   "severity": 3,
+   "where": "render.Renderer.draw_outputs, stack.copy_layer, outputs.CanvasTap.end, outputs.CanvasTap.abort"
+  },
+  {
+   "id": "render.4",
+   "outcome": "A shader edit that fails to compile (patterns.glsl, _common.glsl, an effect file, the wire and ghost programs) keeps the last good program drawing and says why; a broken _common.glsl falls back to FALLBACK, which equals the shipped file; a fix saved later lands without a restart.",
+   "breaks_as": "saving a typo in a shader during the show turns the faces or an effect black, or crashes the app",
+   "severity": 3,
+   "where": "render.Renderer._build_face_program, render.Renderer._maybe_reload_patterns, render.Renderer._build_wire_programs, fx.FxState.load, fx.FxChain._program, fx.FxChain.error, glsl.common, glsl.FALLBACK, ghost.Ghost.on_reload"
+  },
+  {
+   "id": "render.5",
+   "outcome": "geometry.SHAPES is append-only: a shape keeps its index and its vertex construction order, so a saved view.shape and the golden traces name the same shape drawn the same way.",
+   "breaks_as": "a saved look opens on a different shape, or the shape's colours and edges scramble because vertex order moved",
+   "severity": 3,
+   "where": "geometry.SHAPES, geometry.geom, geometry._build_*"
+  },
+  {
+   "id": "render.6",
+   "outcome": "A shape is honestly 4D or 3D: a 3D shape sits at w = 0 and its W angles are dropped only where it is drawn (view_angles through shape_world), so W-plane routes and the integrator keep writing their params and turn nothing; a 4D shape takes the view's angles as they are, and every 4D shape keeps VOLUME_FLOOR through each W plane.",
+   "breaks_as": "the bass, driving a W plane, wobbles a 3D solid; or a 4D shape collapses flat mid-turn",
+   "severity": 2,
+   "where": "geometry.view_angles, geometry.is_3d, geometry.shape_world, geometry.shape_view, geometry.VOLUME_FLOOR, geometry.Shape.dims"
+  },
+  {
+   "id": "render.7",
+   "outcome": "One camera: the shape goes to 3D on the CPU (rot.*, the 4D divide, the yaw/pitch turntable) and to the clip through the eye (eye.* or a scene's EyeState) after camera.zoom / camera.pan in world units and the world's offset; at the default eye, zoom 1, pan 0 every vertex lands within 1e-4 px of the project_h oracle, and an identity offset is the matrix of before, byte for byte.",
+   "breaks_as": "the shape and the ghost hands drift apart on screen, or a saved framing (zoom, pan, eye) opens framed differently",
+   "severity": 2,
+   "where": "geometry.world_points, geometry.model_matrix, geometry.eye_matrix, geometry.eye_project, geometry.project_h, geometry.PAN_REF_PX, render.Renderer._camera_uniforms"
+  },
+  {
+   "id": "render.8",
+   "outcome": "A 3D shape's depth cue (line fade, width, draw order) reads its depth toward the camera and a 4D shape's reads w, never spread over less than DEPTH_FLOOR, so a plane figure facing the eye draws at full weight.",
+   "breaks_as": "a flat figure facing the camera draws at its dimmest, or a 3D solid's far side is not faded",
+   "severity": 2,
+   "where": "geometry.view_depth, geometry.turned_depth, render.DEPTH_FLOOR, render.Renderer.draw_scene"
+  },
+  {
+   "id": "render.9",
+   "outcome": "The view's 3D switch never jumps: on the frame view.three_d changes, ViewState.integrate folds the 4D pose into body and sets held, and while held the W planes stop; integrate is the one direct writer of ang (ang += rate · dt) and the renderer reads held and body and writes neither.",
+   "breaks_as": "toggling 3D at the show snaps the shape to another pose",
+   "severity": 2,
+   "where": "view.ViewState.integrate, view.ViewState.held, view.ViewState.body"
+  },
+  {
+   "id": "render.10",
+   "outcome": "A fractal re-roots as the zoom passes a level and the picture does not move: a re-root moves no point in the world, the zoom stays under Z_IN however far in, all the way out is the whole shape centred with an empty path, and any other shape's view is left alone.",
+   "breaks_as": "zooming into the Menger sponge jumps at each level, runs out of float precision into noise, or a non-fractal shape is moved by the re-root",
+   "severity": 2,
+   "where": "fractal.step, fractal.walk, fractal.Dive, view.ViewState.reroot, view.ViewState.dive"
+  },
+  {
+   "id": "render.11",
+   "outcome": "A fractal's cells are drawn where the walk places them on both paths: the GPU places every corner where fractal.Walk.place does within float32, the cull reads the world's offset (a turned or moved fractal is culled where it is drawn), and the sorted CPU path is the default with additive only by view.frac_additive.",
+   "breaks_as": "the GPU path draws cells in the wrong place or culls cells that are on screen, leaving holes",
+   "severity": 2,
+   "where": "fractal_gl.CellDraw, fractal_gl.FRAC_PLACE, fractal.instances, fractal.Walk.place, render.Renderer._draw_cells, shapeframe.provider"
+  },
+  {
+   "id": "render.12",
+   "outcome": "A saved dive (Dive.to_json) read back with Dive.from_json is the same dive, validated whole: a malformed one is refused, never half-applied; crossing inside and outside (wants_inside, go_inside, go_outside) redraws nothing.",
+   "breaks_as": "a loadable patch saved inside a fractal opens at another depth, or a bad dive key crashes the load",
+   "severity": 2,
+   "where": "fractal.Dive.to_json, fractal.Dive.from_json, fractal.wants_inside, fractal.go_inside, fractal.go_outside, fractal.fold_flight"
+  },
+  {
+   "id": "render.13",
+   "outcome": "shapeframe gives every non-fractal shape exactly what the scene pass computed before (cached geometry turned by shape_world; a scene's layers at their spins), so draw_scene asks no shape what it is and view.frac_additive leaves a fixed shape alone.",
+   "breaks_as": "a polytope or a scene draws differently after a change meant only for fractals",
+   "severity": 2,
+   "where": "shapeframe.frame, shapeframe.Fixed, shapeframe.Scene, shapeframe.Fractal, shapeframe.drawn_offset"
+  },
+  {
+   "id": "render.14",
+   "outcome": "The scene pass draws the solid geometry first, then the see-through shape painter-sorted and depth-tested against it, its visible surface (alpha over DEPTH_ALPHA) written to depth after its colour; lines and points are quads with a real depth whose width follows depth and brightness, in world or screen space by view.screen_strokes, each at view.lines_alpha / points_alpha.",
+   "breaks_as": "the hands show through the shape that is in front of them, or the strokes change weight when they should not",
+   "severity": 2,
+   "where": "render.Renderer.draw_scene, render.Renderer._depth_pass, render.LINE_VS, render.POINT_VS, render.DEPTH_ALPHA"
+  },
+  {
+   "id": "render.15",
+   "outcome": "The squared-alpha cut-through blend is taken only when the window is see-through (bg_alpha < 1); a scene cleared to a zero ground for a composite or a backdrop always takes the separate blend, so its picture is honest premultiplied data.",
+   "breaks_as": "a translucent face laid over a bright backdrop goes dark or washed out",
+   "severity": 2,
+   "where": "render.Renderer.draw_scene, render.Renderer.clear_scene, render.Renderer._scene_ground"
+  },
+  {
+   "id": "render.16",
+   "outcome": "Each scene is its own camera onto one world: its own target, cover and eye (ScenePass, EyeState); a shape two scenes see is posed once a frame (pose_shape) and drawn through each eye (draw_posed), and a deleted scene's pass is let go.",
+   "breaks_as": "a second camera shows the first camera's angle, or the shape's spin is stepped twice a frame",
+   "severity": 2,
+   "where": "render.Renderer.pose_shape, render.Renderer.draw_posed, render.Renderer.scene_pass, render.Renderer.scene_pass_of, render.Renderer.drop_scene_passes, render.ScenePass, view.EyeState"
+  },
+  {
+   "id": "render.17",
+   "outcome": "The copies of the shape are laid out by view.inst_layout (GRID, HEX, RING and the 3D lattices) as one vec4 a copy, copies a cell apart never touching and a copy given a whole cell never cut by the screen edge; a flat layout or one copy with Fit off is the field as before, byte for byte; view.instances 0 draws nothing but the ground, effects, hands and dim still run.",
+   "breaks_as": "a grid of copies overlaps or is clipped, or turning instances to 0 blacks out the hands too",
+   "severity": 2,
+   "where": "field.field, field.lattice, field.inst_positions, field.fit_dims, field.takes_offset, render.Renderer._field, render.Renderer._legacy_field, render.Renderer._copies_of"
+  },
+  {
+   "id": "render.18",
+   "outcome": "With nothing but the plain pattern wired into shape.faces no face-picture pass runs and the frame is bit-identical; with another picture wired in, the faces show it from a 1024² face picture made before the scene pass, so the scene texture (and what records it) carries it.",
+   "breaks_as": "wiring nothing into the faces costs a pass or changes the picture; a wired picture on the faces is missing from a delay's trail",
+   "severity": 2,
+   "where": "render.Renderer._face_picture, render.Renderer._pattern_into, render.Renderer._pattern_picture, render.FaceTarget, render.Renderer._face_media"
+  },
+  {
+   "id": "render.19",
+   "outcome": "The eight pattern inputs keep their order and meaning (SCALE, GLOW, WARP, SPEED, COLOUR, SHARP, HUE, SPREAD) and the modes are appended, never inserted, because a loadable patch holds the mode as an index; patterns.glsl reads the inputs only through accessors held to patterns.py.",
+   "breaks_as": "a saved look opens on a different face pattern, or a route on GLOW moves the warp",
+   "severity": 2,
+   "where": "patterns.INPUTS, patterns.MODES, patterns.effect, shaders/patterns.glsl"
+  },
+  {
+   "id": "render.20",
+   "outcome": "SPEED is integrated into the patterns' clock (u_ptime), so a moving SPEED changes how fast a pattern goes and never jumps its phase; METER and PULSE alone read the bands handed over as Renderer.bands (u_levels), never a param.",
+   "breaks_as": "an LFO on SPEED makes the faces stutter and jump; the meter pattern shows nothing while the music plays",
+   "severity": 2,
+   "where": "render.Renderer._pattern_clock, render._speed, render.Renderer.bands, render.Renderer._face_uniforms"
+  },
+  {
+   "id": "render.21",
+   "outcome": "The FACES page's swatches draw only while a page calls want_swatches (and SWATCH_HOLD frames after), one mode a frame, inside their own guard, and the frame's pixels are the same with or without them.",
+   "breaks_as": "an idle panel costs the projector frame time, or opening FACES changes what the projector shows",
+   "severity": 1,
+   "where": "render.Renderer.want_swatches, render.Renderer._swatch_step, render.Renderer.swatch, render.Renderer.pattern_tile"
+  },
+  {
+   "id": "render.22",
+   "outcome": "An effect is one GLSL file: its @param uniforms become fx.<file>.<key> params (instances fx.<file>.<n>.<key>), its @clock lines are phases the host integrates and binds, its @takes / @makes lines its ports; a file added, edited or removed while the app runs is picked up on poll and re-declared, values kept for what still exists, and a bad header keeps the last good spec with the error said.",
+   "breaks_as": "a new effect file never appears, an edit loses the effect's knob settings, or a broken header removes the effect and its routes from the show",
+   "severity": 3,
+   "where": "fx.parse, fx.EffectSpec, fx.FxState.load, fx.FxState.poll, fx.FxState._adopt, fx.declare, fx.ports, fx.ports_of, fx.instance_of_name, fx.param_of"
+  },
+  {
+   "id": "render.23",
+   "outcome": "An effect that is off (fx.on, its own on, mix 0) is bit-identical to no effect; one that is on runs its pass over its input into the pool texture or its consumer, every uniform set, its blend (mix, add, screen, multiply) and mix applied, and a held picture is never the texture its consumer paints into.",
+   "breaks_as": "switching an effect off still changes the picture, or an effect reads and writes the same texture and smears",
+   "severity": 2,
+   "where": "fx.FxState.live, fx.FxChain.run_one, fx.FxChain.pool, fx.FxChain.fit_pool, fx.FxChain._uniforms"
+  },
+  {
+   "id": "render.24",
+   "outcome": "The effects' clocks advance once a frame however many chains or instances run (advance_to clamps dt to 0…0.25 s), every effect's clock moving on or off; no shipped shader multiplies time by a param: a rate is a @clock whose phase is integrated and wrapped.",
+   "breaks_as": "a speed knob nudged hours into a set throws the warp across whole screens, or two outputs make the effect run at double speed",
+   "severity": 2,
+   "where": "fx.FxState.advance, fx.FxState.advance_to, fx.ClockSpec, fx.clock_rate, fx._check_clocks, shaders/fx/*.glsl"
+  },
+  {
+   "id": "render.25",
+   "outcome": "An effect's speed is on the signed exponential taper and its amount-type params on the zero-safe log taper, with readouts to match; retaper_of says what a route's depth onto one was measured against, so an old route lands as it did.",
+   "breaks_as": "the speed knob has no usable slow range, or an older patch's route onto an amount moves it far too much",
+   "severity": 2,
+   "where": "fx.T_SPEED, fx.amount_taper, fx.retaper_of, fx.fmt_speed, fx.fmt_amount"
+  },
+  {
+   "id": "render.26",
+   "outcome": "A field wired into a knob makes it value + depth × field per pixel through a generated accessor (clamped to the knob's range, wrapped for wrap), up to KNOB_UNITS knobs; with none wired the program is the file's string for string; a choice, a count, a @clock's rate and a hooked file's knobs refuse a field in words. A field maker writes raw float32 (FIELD_TAIL) and shows grey into a picture.",
+   "breaks_as": "wiring a field into a knob blows the value out of range, or every effect's picture moves although no field is wired",
+   "severity": 2,
+   "where": "fx.field_knobs, fx.knob_refusal, fx.knob_declarations, fx.with_knob_fields, fx.fragment_source, fx.FIELD_TAIL, fx.FxChain.show_field, fx.FxChain.field_range"
+  },
+  {
+   "id": "render.27",
+   "outcome": "An effect file's Python half (@hook, HOOKS: mandel, dream) runs that file's pass and drives and declares no param; its GL objects live on the chain, so a hot reload keeps them; the Mandelbrot's float64 reference orbit and perturbation match the numpy oracles, its drives move the picture by the same amount on screen at any depth, and it renders at its Size and upscales.",
+   "breaks_as": "the Mandelbrot turns to blocky noise at deep zoom, a pan knob crawls at depth, or a reload loses its state",
+   "severity": 2,
+   "where": "fx.HOOKS, fx.hook_of, mandel.run, mandel.advance, mandel.reference_orbit, mandel.perturbed_counts, mandel.escape_counts, mandel.render_size, fx.FxChain.upscale"
+  },
+  {
+   "id": "render.28",
+   "outcome": "A delay's pair is kept by name across graph rebuilds (an edit elsewhere does not cut the feedback), emptied by a loadable patch load (no trail of the old look), turned once a frame before the graph runs, and released SIZED_KEEP_FRAMES after its delay leaves the graph; pools and frame textures no node used are released the same way.",
+   "breaks_as": "a feedback trail cuts out whenever any node is edited, an old look's trail ghosts into the new one, or GPU memory grows through the set",
+   "severity": 2,
+   "where": "render.Renderer.delay_pair, render.DelayPair, render.Renderer._turn_delays, render.Renderer.reset_delays, render.Renderer._prune_sized, render.Renderer.release_sized"
+  },
+  {
+   "id": "render.29",
+   "outcome": "A delay's stack keeps its last Depth pictures in a half-float texture array, each with its age on the stack's clock; a reader never sees this frame; the stack is made on a reader's ask, grows never shrinks, is released when unasked, is emptied on a load, and each deck's stacks stay within BUDGET (1 GiB): past it a delay keeps the frames that fit and says so, never none.",
+   "breaks_as": "a Trail shows the current frame doubled, a deep Read stalls the GPU on memory, or a stack past budget makes the trail vanish",
+   "severity": 2,
+   "where": "stack.DelayStack, stack.held, stack.copy_layer, stack.BUDGET, render.Renderer.delay_stack, render.Renderer._turn_stack, fx.FxChain._bind_stack"
+  },
+  {
+   "id": "render.30",
+   "outcome": "The mask passes do what the mask wire means: a matte from luma, alpha or chroma with key, soft and invert, then a separable feather; the promotion white where it passes and black elsewhere, fitted by cover (cover_scale equals media_tex's cover); a cut leaves premultiplied transparent black where the mask fails; every pass that samples a mask flips for a rows-top-first maker; the readback is a trilinear downsample turned to rows top first.",
+   "breaks_as": "a matte or a person cut sits upside down or offset from the picture, or a cut leaves a grey halo",
+   "severity": 2,
+   "where": "masks.MaskPasses.matte, masks.MaskPasses.feather, masks.MaskPasses.promote, masks.MaskPasses.fit, masks.MaskPasses.cut, masks.MaskPasses.readback, masks.MaskPasses.polygon, masks.MaskPasses.key, masks.cover_scale"
+  },
+  {
+   "id": "render.31",
+   "outcome": "A segment worker never blocks the frame: submit copies and returns (latest wins, a waiting one dropped), wants tells the frame thread to skip a readback, latest is a lock-free read, an error is kept and said and never raised, a missing library is a worker that makes nothing and says why, and close joins within its timeout (Renderer.close: all workers against one 1 s deadline at quit and restart); each Vision job frees its memory.",
+   "breaks_as": "the projector stutters or freezes while the person matte computes, quitting hangs, or memory climbs by gigabytes over a set",
+   "severity": 3,
+   "where": "segment.SegmentWorker, segment.make_worker, segment.pick_backend, segment.VisionBackend, segment.TorchBackend, render.Renderer.segmenter, render.Renderer._tend_segments, render.Renderer.close"
+  },
+  {
+   "id": "render.32",
+   "outcome": "The dream never blocks the frame: the worker's submit never waits; the dream effect reads back only when the worker is ready and at most once a frame, pulls the newest result (one of another size skipped), shows its input until a result lands, and only the first instance that runs holds the one worker (another passes through, said); the worker can be lent to the deck going on air.",
+   "breaks_as": "turning the dream on drops the frame rate to a crawl, or the dream shows a stretched stale picture",
+   "severity": 3,
+   "where": "dream.DreamWorker.submit, dream.DreamWorker.ready, dream.DreamWorker.lend, dreamhook.run, dreamhook.tick, dreamhook.params_of, fx.FxChain.said"
+  },
+  {
+   "id": "render.33",
+   "outcome": "An old file's look-back per-frame units (dream.decay, dream.every, read as 60 Hz frames) convert to seconds on load before the ladder makes the look-back public parts.",
+   "breaks_as": "an older look-back opens with its trail decaying at the wrong speed",
+   "severity": 2,
+   "where": "lookback.migrate_values, lookback.migrate_row"
+  },
+  {
+   "id": "render.34",
+   "outcome": "The ghost hands are drawn in the shape's camera: the Leap calibration (hands.json's units, fitted to the meta controller's reference eye, kept until box, basis or units change) through the eye, so a hand in front of the shape is in front of it; through another scene's eye by Settled.through; settled once a frame.",
+   "breaks_as": "the hands float off to one side of the shape, or a second camera shows the hands from the first camera's angle",
+   "severity": 2,
+   "where": "ghost.calibration, ghost.shared_camera, ghost.through_eye, ghost.Ghost.settle, ghost.Ghost.calibrated, ghost.Settled.through"
+  },
+  {
+   "id": "render.35",
+   "outcome": "Each hands style (HANDS, JOINTS, PALMS, CAGE, MARIONETTE, the rigged meshes and BONES) draws from the same tracking data under any material, the guide and tethers stay plain and unbent in their own readout layer; with ghost off or no hand visible nothing is drawn and no GL state is touched; a second hands node is its own Ghost and every node follows the room's one ghost.mirror.",
+   "breaks_as": "a style draws nothing or a stray hand, the guide's labels get warped by an effect, or mirroring one hands node leaves the other unmirrored",
+   "severity": 2,
+   "where": "ghost.STYLES, ghost.style_parts, ghost.Geometry.draw, ghost.Ghost.layer, ghost.Ghost.readout, ghost.Ghost.composite, ghost.RoomSetting, ghost.register, ghost.prefix, render.Renderer.ghost_of"
+  },
+  {
+   "id": "render.36",
+   "outcome": "A rigged hand model is read from its .glb with no glTF library and skinned to the tracked joints by one recipe per bone, loaded once a run and kept across a hot reload; a model that will not load leaves that hand drawn as the default.",
+   "breaks_as": "the MESH style shows a crumpled or mirrored hand, or picking it crashes the frame",
+   "severity": 2,
+   "where": "handmesh.read_glb, handmesh.load, handmesh.bone_matrices, handmesh.chirality, ghost.mesh_model"
+  },
+  {
+   "id": "render.37",
+   "outcome": "Each output gets its picture: an output of another shape shows the whole frame letterboxed (fit), the frame's size is output 1's under the render cap and never grown (capped), each later output is presented in its own window's context by wrapping the renderer's textures by GL name, and an Offscreen makes its new texture before letting the old go.",
+   "breaks_as": "the projector shows a cropped or stretched frame, a second screen stays black, or a resize leaves a dead texture on screen",
+   "severity": 3,
+   "where": "outputs.fit, outputs.capped, outputs.Presenter.present, outputs.Handoff, outputs.Offscreen.fit, outputs.Root, render.Renderer._compose, render.Renderer._show"
+  },
+  {
+   "id": "render.38",
+   "outcome": "An output's last steps are in order: its picture, the hands, the guide, the other deck's mix (mix_pass, linear at the crossfade), its flips inside its fit rect, then the dim, Renderer.dim × the output's own — blending only, not run at 1, scaling alpha too only on a see-through ground.",
+   "breaks_as": "the dim leaves the hands at full brightness, the fade to the other deck is not linear, or a flipped glass shows unflipped text",
+   "severity": 2,
+   "where": "render.Renderer._compose, render.Renderer.dim_pass, render.Renderer.mix_pass, render.Renderer.lay, outputs.Presenter._mix, outputs.Switches"
+  },
+  {
+   "id": "render.39",
+   "outcome": "An output's switches (output.N.scene, .hands, .flip_x, .flip_y, and .dim with two or more outputs or a launch dim) are rig settings: never persisted, not modulatable, taken from the config at every launch and ⌘R, read every frame without rebuilding the graph; overlay switches on only when the config allows it, and the window system is touched only in Output.apply.",
+   "breaks_as": "a loadable patch load flips the projector mirror or mutes a window, or overlay mode turns on on a rig whose window cannot be transparent",
+   "severity": 2,
+   "where": "overlay.register_switches, overlay.Output.apply, overlay.Output.allowed, overlay.Output.bg_alpha, overlay.Output.max_frame"
+  },
+  {
+   "id": "render.40",
+   "outcome": "GRAPH's node pictures cost the frame only what the page asks: a thumbnail is copied only for nodes wanted on screen, at THUMB_HZ each spread over frames by beat, unwired effects at most UNWIRED_PER_FRAME a frame, dropped a second after they stop being wanted, dimmed then black when a node made nothing; while they are made the GPU timer is muted and the frame's stats restored.",
+   "breaks_as": "with GRAPH open the projector frame rate drops, or SYSTEM's per-node GPU times include the thumbnails",
+   "severity": 1,
+   "where": "render.Renderer._thumbnails, render.thumb_source, render.unwired_through, render.Renderer._unwired_budget, outputs.PreviewTextures, outputs.Preview"
+  },
+  {
+   "id": "render.41",
+   "outcome": "The GRAPH canvas tap never shows a torn or freed picture: a frame holding a texture's lease keeps it from any later grab or resize, a lease dropped on any thread is handed back and counted on the frame thread, and a failed grab leaves the last frame standing.",
+   "breaks_as": "a channel showing panel:graph flickers garbage or crashes when the canvas is resized",
+   "severity": 2,
+   "where": "outputs.CanvasTap, outputs.Lease, outputs.fit_size"
+  },
+  {
+   "id": "render.42",
+   "outcome": "The effect picker's previews are made lazily at the renderer's frame end, at most PASSES_PER_FRAME passes a frame, on a chain and FxState of their own, made again when a file's program changes, and never raise; they read the show's effect files and write nothing of the show's and reach no output.",
+   "breaks_as": "opening the picker drops frames or changes an effect's knobs on the live show",
+   "severity": 1,
+   "where": "previews.EffectPreviews.make, previews.EffectPreviews.want, previews.preview_values, previews.families, previews.matches, render.Renderer.effect_previews"
+  },
+  {
+   "id": "render.43",
+   "outcome": "A second renderer (deck 2) shares the first's context and its one wall clock; copy on air takes the patterns' and effects' running clocks; a deck off air lets its frame-sized targets go and keeps its delays and stacks.",
+   "breaks_as": "the off-air deck's effects run on another clock and jump when taken on air, or GPU memory doubles for an idle deck",
+   "severity": 2,
+   "where": "render.Renderer.sibling, render.Renderer.now, render.Renderer.take_running, render.Renderer.release_sized"
+  },
+  {
+   "id": "render.44",
+   "outcome": "The render stack reads parameters and never writes one: render.py and fx.py import no params, routing, library, preset/loadable, undo or control; outputs.py imports moderngl and glsl only; masks.py moderngl, numpy and glsl only; handmesh numpy only; segment.py is imported only inside Renderer.segmenter with Vision and torch inside its backend; dream.py alone imports torch at its top and is reached only through the app's dream gate; view.py and field.py hold no GL, so the registry and the library can hold a ViewState without moderngl; glsl's shared helpers are defined once in _common.glsl.",
+   "breaks_as": "a later agent writes a param from a render pass, imports torch on app start, or makes the registry need a GL context, and nothing stops them",
+   "severity": 1,
+   "where": "render.py, fx.py, outputs.py, masks.py, handmesh.py, segment.py, dream.py, view.py, field.py, glsl.common, shaders/_common.glsl"
+  }
+ ],
+ "not_outcomes": [
+  {
+   "what": "the exact GLSL source strings of the passes (MATTE_FS, CUT_FS, LINE_VS, SHOW_FS …)",
+   "why": "what they draw is held by the golden frames and the pass outcomes; their text is free to change"
+  },
+  {
+   "what": "the order of private GL calls inside a pass, and which texture unit a private pass binds",
+   "why": "no one sees it; only the picture and the bound target on exit matter"
+  },
+  {
+   "what": "the tooltips and labels of output.N.* switches and effect readout wording beyond the speed/amount formats",
+   "why": "words nobody depends on; the panel can reword them"
+  },
+  {
+   "what": "getattr fallbacks for a renderer from before a hot reload (_pass_timer, _thumbs, _media_textures made on first use)",
+   "why": "internal reload scaffolding; the outcome is that a reload keeps the frame drawing"
+  },
+  {
+   "what": "PassTimer's LAG and median window, and gpu_made's bookkeeping",
+   "why": "diagnostic numbers on SYSTEM; only 'the timer never costs a frame' is relied on"
+  },
+  {
+   "what": "the dream worker's torch internals (dream_step, dream_octave, alias_view, probe_alias, the layer list)",
+   "why": "the look is the owner's to judge by eye; only never-blocking and the hand-off are depended on"
+  },
+  {
+   "what": "ghost's guide and tether layout pixel positions and font choice",
+   "why": "a readout drawn for the performer; no saved look or control depends on exact placement"
+  },
+  {
+   "what": "previews' atlas layout (cell_rect, cell_uv, loop_t) and family ordering details",
+   "why": "picker presentation, not a show behaviour"
+  },
+  {
+   "what": "geometry's individual shape builders' parameters (the Möbius width, Klein sampling)",
+   "why": "each shape's drawing is pinned whole by the golden traces and append-only rule, not per constant"
+  },
+  {
+   "what": "dominant_hue's exact numbers",
+   "why": "only leans a cable's red by at most 20 degrees, off by default"
+  },
+  {
+   "what": "the CoverTarget's internal resolve and the SceneTarget MSAA renderbuffer details",
+   "why": "internal to the scene pass; the picture and depth-aware compositing outcomes cover them"
+  }
+ ]
+}

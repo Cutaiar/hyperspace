@@ -1,0 +1,109 @@
+{
+ "unit": "panel-3",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_node_desk.py::test_a_learned_device_knob_takes_the_freedom_whatever_its_channel_says",
+   "overturn": false,
+   "why": "same shape as the D5 case (cc:0:Dn preset row on a param, cc:*:Dn not filled); covered_by asserts it and the kept param"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_an_adapter_from_before_a_hot_reload_holds_a_shorter_tuple",
+   "overturn": false,
+   "why": "dev hot-reload quirk of MidiIO._seen; no show-day flow reaches it"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_the_desks_map_moves_when_the_rows_do",
+   "overturn": false,
+   "why": "the covered_by test makes the same ui_desk._key and lit()['K1'] assertions and more"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_enter_goes_through_the_meta_controllers_door",
+   "overturn": false,
+   "why": "only spies on meta.point; the enter test proves the pointer moves to the deck"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_the_referee_refuses_a_lanes_row_with_no_performer_op",
+   "overturn": false,
+   "why": "wording of Bindings.refusal; the fill/hold rule over every shape (kept) proves the outcome"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_row_takes_the_profiles_whole_feedback_as_a_learn_does",
+   "overturn": false,
+   "why": "feedback_from internals; the kept knob test asserts the ring goes out and pad rows' lights are covered by pad tests"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_disabled_invariant_row_gives_its_knob_to_the_fill",
+   "overturn": true,
+   "why": "the awkward-table 'disabled invariant' case skips disabled rows in the check loop and only asserts rows are consistent, so it never asserts K1 is filled",
+   "break": "above_layers/the fill starts counting a disabled invariant row as holding its knob: K1 is left empty and the first param is pushed down or into fit.over. The awkward-table test still passes because every remaining row dispatches correctly and every param is filled/kept/over; this test's rows()[0] is K1 -> params[0] assertion fails.",
+   "outcomes": [
+    "panel.38"
+   ]
+  },
+  {
+   "id": "tests/test_node_desk.py::test_an_any_channel_row_keeps_all_eight_faders",
+   "overturn": false,
+   "why": "'any-channel invariant' and 'any-channel mapping' awkward cases assert dispatch reaches the added row on every channel and no node row steals it"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_above_layers_is_what_dispatch_answers_first",
+   "overturn": false,
+   "why": "internal helper; wrong answers show in the awkward-table dispatch checks"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_narrower_list_gives_above_layers_the_same_answer",
+   "overturn": false,
+   "why": "pool argument is an optimisation; wrong results would show in the awkward-table test"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_pads_route_stays_and_its_param_never_rests",
+   "overturn": false,
+   "why": "covered_by asserts the axis param is in fit.kept, and the every-shape rule test ties axis:LX fill to node_holds"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_nothing_changes_for_a_table_with_nothing_pointed",
+   "overturn": false,
+   "why": "second half compares a call to itself; node_held()==empty with nothing pointed is covered by the rest/leave and does-not-act-here tests"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_chase_held_into_a_visit_keeps_its_ledger_too",
+   "overturn": true,
+   "why": "the kept committed-chase tests release the chase verb before entering; this one holds the verb across enter and releases it while the route rests, a different path",
+   "break": "base_chase(False) released while node mode holds the param (or enter during a held chase) drops or mis-commits the chase offset, so the param jumps on leave. Kept tests commit before entering and never release in-visit, so none catches it; this one fails on the eff_norm == shown assertion after leave.",
+   "outcomes": [
+    "panel.39"
+   ]
+  },
+  {
+   "id": "tests/test_node_desk.py::test_with_nothing_committed_a_visit_is_the_route_off_and_back",
+   "overturn": false,
+   "why": "covered_by proves the route rests and rides again via _rides; the extra base/rides eff_norm equality adds no new failure mode"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_key_moves_when_the_pointing_and_the_deck_do",
+   "overturn": false,
+   "why": "spec rules out graphview.key tuple contents; test_a_route_at_rest_says_so_and_comes_back (kept) still asserts the key changes on enter"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_node_mode_cable_with_no_row_is_passed_over_by_a_group",
+   "overturn": false,
+   "why": "ref=None is set by hand; build always supplies ref, nothing else makes node_mode_cable"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_panel_asks_once_a_selection_not_once_a_frame",
+   "overturn": false,
+   "why": "counts param_ids scans, a caching optimisation"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_frame_reads_who_holds_what_the_same_however_many_routes",
+   "overturn": false,
+   "why": "counts holding() calls, a performance property"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_desk_asks_once_a_draw_not_once_a_control",
+   "overturn": false,
+   "why": "counts per-draw queries, a performance property"
+  }
+ ]
+}

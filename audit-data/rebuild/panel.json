@@ -1,0 +1,3375 @@
+{
+ "area": "panel",
+ "files": [
+  {
+   "path": "tests/panel/test_widgets_write_the_base.py",
+   "topic": "every widget writes the param base; a modulated one shows base, ghost and base -> effective",
+   "tests": [
+    {
+     "name": "test_a_modulated_widget_keeps_its_base_and_draws_the_effective_as_a_ghost",
+     "outcomes": [
+      "panel.1"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a fader, toggle, enum, compact slider, table fader, pad axis, faces input, macro and a live route row: under a performer the base stays put, the effective is drawn as a ghost, the ghost goes when nothing holds the param, and none is drawn on a meta param",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_shell.py::test_modulated_params_draw_a_ghost",
+      "tests/test_ui_shell.py::test_ghost_on_a_compact_slider_and_a_fader_in_a_table",
+      "tests/test_ui_routing.py::test_routing_page_live_lane_draws_ghost_and_bar",
+      "tests/test_control_widgets.py::test_the_pad_shows_a_lane_riding_it",
+      "tests/test_ui_patterns.py::test_a_driven_input_reads_base_against_effective",
+      "tests/test_ui_routing.py::test_the_scale_choices_leave_out_the_macros_and_a_macro_shows_its_owner"
+     ]
+    },
+    {
+     "name": "test_the_modulated_readout_is_base_then_effective_and_names_the_performer",
+     "outcomes": [
+      "panel.1",
+      "panel.4",
+      "panel.22"
+     ],
+     "how": "rewrite",
+     "asserts": "the readout is the base and the effective value computed independently of _mod_text, kept inside its column, and the performer is named when a route owns the param; no sentence pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_shell.py::test_tooltip_names_the_performer",
+      "tests/test_control_widgets.py::test_a_ridden_knobs_readout_stays_in_its_column"
+     ]
+    },
+    {
+     "name": "test_a_drag_or_double_click_on_the_kits_knobs_faders_and_pad_writes_their_base",
+     "outcomes": [
+      "panel.1"
+     ],
+     "how": "merge",
+     "asserts": "driven by mouse: a bipolar fader rests at its detent and a drag near centre lands on 0, a double click held into a drag starts from the detent, a knob moves only its param and centres on double click, a pad drag sets both axes",
+     "tier": "fast",
+     "from": [
+      "tests/test_control_widgets.py::test_a_bipolar_fader_rests_centred_and_a_drag_near_centre_lands_on_zero",
+      "tests/test_control_widgets.py::test_a_double_click_held_into_a_drag_moves_from_the_detent",
+      "tests/test_control_widgets.py::test_a_knob_turns_one_axis_and_a_double_click_centres_it",
+      "tests/test_control_widgets.py::test_a_drag_on_the_pad_sets_both_params"
+     ]
+    },
+    {
+     "name": "test_a_camera_slider_press_drag_or_typed_value_writes_its_base",
+     "outcomes": [
+      "panel.1"
+     ],
+     "how": "merge",
+     "asserts": "a drag raises each camera slider base, a press lands where the thumb is drawn (a log slider at its geometric middle), ctrl-click types the value itself, and Reset view returns the defaults",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_camera.py::test_a_drag_moves_each_slider",
+      "tests/test_ui_camera.py::test_a_log_slider_pressed_at_its_middle_reads_its_geometric_middle",
+      "tests/test_ui_camera.py::test_a_slider_press_lands_where_the_thumb_is_drawn",
+      "tests/test_ui_camera.py::test_ctrl_click_types_a_value_not_a_fraction",
+      "tests/test_ui_camera.py::test_reset_view_is_the_kit_button_and_resets"
+     ]
+    },
+    {
+     "name": "test_every_taper_round_trips_a_fader_position",
+     "outcomes": [
+      "panel.1"
+     ],
+     "how": "as-is",
+     "asserts": "unmap(map(p)) == p over every taper's whole throw",
+     "tier": "fast",
+     "from": [
+      "tests/test_control.py::test_taper_round_trip"
+     ]
+    },
+    {
+     "name": "test_a_click_on_a_section_control_in_the_pane_writes_the_base",
+     "outcomes": [
+      "panel.1",
+      "panel.23"
+     ],
+     "how": "merge",
+     "asserts": "a click on view.faces in the pane flips its base and a combo pick on SYSTEM writes desk.pad.feel, as on their pages",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_a_click_in_a_section_moves_the_param_as_on_its_page",
+      "tests/test_dial.py::test_the_stick_feel_is_picked_on_system"
+     ]
+    },
+    {
+     "name": "test_the_view_sections_instance_controls_answer_mouse_and_keys_by_param_id",
+     "outcomes": [
+      "panel.1",
+      "panel.23"
+     ],
+     "how": "as-is",
+     "asserts": "the panel driver finds the VIEW instance count, fit, layout and depth by ##<param id> and each mouse or key edit lands on the view",
+     "tier": "slow",
+     "from": [
+      "tests/test_ui_driver.py::test_the_instance_controls_answer_the_mouse_and_the_keys"
+     ]
+    },
+    {
+     "name": "test_the_faces_page_chips_write_the_pattern_base_as_one_step",
+     "outcomes": [
+      "panel.1"
+     ],
+     "how": "merge",
+     "asserts": "a mode chip, prev/next (wrapping), the faces-off mend chip, neutral and all-neutral each write the param base; all-neutral is one undo step",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_patterns.py::test_a_chip_click_shows_that_mode_and_its_about",
+      "tests/test_ui_patterns.py::test_faces_off_says_so_and_mends",
+      "tests/test_ui_patterns.py::test_neutral_puts_one_input_back_and_all_neutral_every_one",
+      "tests/test_ui_patterns.py::test_prev_and_next_step_round_the_modes"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_fine_drag.py",
+   "topic": "Shift for a tenth as far, no jump, one undo step, FINE in the tooltip",
+   "tests": [
+    {
+     "name": "test_a_shift_drag_moves_any_continuous_slider_a_tenth_as_far",
+     "outcomes": [
+      "panel.3"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over a float slider, a tapered fader (in whole detents), a camera slider, a macro subscriber from/to, a route depth/rest, a log feel slider along its curve and GRAPH's backdrop alpha with no param: the same drag with Shift moves ui.FINE as far",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_fine.py::test_a_shift_drag_moves_a_float_slider_a_tenth_as_far",
+      "tests/test_ui_fine.py::test_a_shift_drag_moves_a_tapered_fader_a_tenth_as_far",
+      "tests/test_ui_camera.py::test_a_shift_drag_moves_a_tenth_as_far",
+      "tests/test_ui_fine.py::test_a_shift_drag_moves_a_macro_subscribers_from_and_to_a_tenth_as_far",
+      "tests/test_ui_fine.py::test_a_shift_drag_moves_a_routes_depth_and_rest_a_tenth_as_far",
+      "tests/test_ui_fine.py::test_a_shift_drag_moves_graphs_backdrop_a_tenth_as_far",
+      "tests/test_ui_fine.py::test_a_shift_drag_on_a_routes_feel_follows_a_log_slider_along_its_curve"
+     ]
+    },
+    {
+     "name": "test_pressing_or_letting_go_of_shift_never_jumps_the_value",
+     "outcomes": [
+      "panel.3"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: a Shift press far from the grab, on a log slider, on an auto rest, between detents or on an out-of-range depth writes nothing until the mouse moves; Shift joining mid-drag never steps back and leaving returns to coarse with no jump, on a slider and on the pad",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_fine.py::test_a_shift_press_does_not_jump_to_the_mouse",
+      "tests/test_ui_fine.py::test_a_shift_press_leaves_an_auto_rest_auto_until_the_mouse_moves",
+      "tests/test_ui_fine.py::test_a_shift_press_on_a_log_slider_writes_nothing",
+      "tests/test_ui_fine.py::test_a_tapered_slider_keeps_a_base_between_detents_on_a_shift_press",
+      "tests/test_ui_fine.py::test_letting_shift_go_mid_drag_returns_to_coarse_without_a_jump",
+      "tests/test_ui_fine.py::test_shift_joining_mid_drag_does_not_step_back",
+      "tests/test_control_widgets.py::test_letting_go_of_shift_mid_drag_does_not_jump_the_pad",
+      "tests/test_ui_fine.py::test_a_depth_a_file_left_out_of_range_comes_in_without_a_jump"
+     ]
+    },
+    {
+     "name": "test_a_slow_fine_drag_adds_up_and_carries_to_the_end",
+     "outcomes": [
+      "panel.3"
+     ],
+     "how": "merge",
+     "asserts": "a 2 px a frame Shift drag on a tapered knob accumulates across detents, and a raw slider keeps one shape through the whole drag",
+     "tier": "fast",
+     "from": [
+      "tests/test_control_widgets.py::test_a_slow_fine_drag_on_a_tapered_knob_adds_up",
+      "tests/test_ui_fine.py::test_a_slider_keeps_its_shape_through_a_drag"
+     ]
+    },
+    {
+     "name": "test_a_fine_drag_is_one_undo_step",
+     "outcomes": [
+      "panel.3"
+     ],
+     "how": "as-is",
+     "asserts": "a Shift drag leaves exactly one undo step that undoes and redoes",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_fine.py::test_a_fine_drag_is_one_undo_step"
+     ]
+    },
+    {
+     "name": "test_integers_enums_and_toggles_ignore_shift",
+     "outcomes": [
+      "panel.3"
+     ],
+     "how": "as-is",
+     "asserts": "a toggle and an integer slider behave as without Shift",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_fine.py::test_a_toggle_and_an_integer_slider_are_untouched_by_shift"
+     ]
+    },
+    {
+     "name": "test_the_tooltip_says_fine_only_while_shift_is_held_over_a_continuous_slider",
+     "outcomes": [
+      "panel.3"
+     ],
+     "how": "merge",
+     "asserts": "FINE shows while Shift is held over a float or raw slider, even off the track mid-drag, never over an integer",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_fine.py::test_the_raw_tooltip_says_fine_while_shift_is_held",
+      "tests/test_ui_fine.py::test_the_tooltip_says_fine_while_shift_is_held"
+     ]
+    },
+    {
+     "name": "test_the_readout_and_fill_follow_the_value_through_a_fine_drag",
+     "outcomes": [
+      "panel.3"
+     ],
+     "how": "rewrite",
+     "asserts": "during a Shift drag the printed readout and the fill fraction equal the route depth's value, on either renderer, without reading private _track",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_fine.py::test_the_readout_and_the_fill_are_the_values_through_a_fine_drag"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_param_menu.py",
+   "topic": "the right-click menu: id, performers, Learn, Unbind, Route a lane here",
+   "tests": [
+    {
+     "name": "test_right_clicking_a_widget_or_its_label_opens_that_params_own_menu",
+     "outcomes": [
+      "panel.4",
+      "panel.22"
+     ],
+     "how": "rewrite",
+     "asserts": "parametrized over a camera slider and its label, a row label, a fader label, a half cell, a field row, a rate cell and each meter: a real right-click opens ##ctx.<that param id> and sets nothing; a left click on a meter still selects it",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_camera.py::test_a_right_click_opens_the_params_menu",
+      "tests/test_ui_shell.py::test_a_rows_label_opens_its_params_menu",
+      "tests/test_ui_shell.py::test_the_field_row_and_the_rate_cells_keep_their_menus",
+      "tests/test_ui_shell.py::test_every_meter_has_the_band_select_menu"
+     ]
+    },
+    {
+     "name": "test_learn_items_are_offered_only_where_they_can_act",
+     "outcomes": [
+      "panel.4"
+     ],
+     "how": "merge",
+     "asserts": "Learn desk and hand are offered only with a tracker and on a modulatable param, none on a path, and arm the learn; each player's controllers are listed by name with a disconnected pad drawn but not armable",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_shell.py::test_the_menu_offers_learn_desk_and_learn_hand",
+      "tests/test_midi14.py::test_the_learn_menu_lists_each_players_controllers"
+     ]
+    },
+    {
+     "name": "test_unbind_removes_exactly_what_is_bound",
+     "outcomes": [
+      "panel.4"
+     ],
+     "how": "rewrite",
+     "asserts": "with no MIDI adapter each bound row has a line and Unbind removes exactly the desk, route or both rows; a meta-only param offers no Unbind and a route on it unbinds without touching the meta rows",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_shell.py::test_the_menu_lists_and_unbinds_with_no_midi_adapter",
+      "tests/test_ui_shell.py::test_unbind_is_not_offered_on_a_meta_only_param"
+     ]
+    },
+    {
+     "name": "test_route_a_lane_here_lands_a_lane_push_and_is_withheld_on_a_meta_param",
+     "outcomes": [
+      "panel.4",
+      "panel.7",
+      "panel.8"
+     ],
+     "how": "merge",
+     "asserts": "Route a lane here lands a push at LANE_DEPTH equal to a GRAPH cable's row on a patch param, and on a meta param is replaced by a note",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_routing.py::test_route_a_lane_here_lands_at_lane_depth",
+      "tests/test_meta_rule.py::test_route_a_lane_here_says_why_on_a_meta_param"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_replace_keep_modal.py",
+   "topic": "the Replace / Keep and pair questions: always drawn, held learn, withdrawn when stale",
+   "tests": [
+    {
+     "name": "test_replace_swaps_the_owner_through_the_table_and_keep_leaves_it",
+     "outcomes": [
+      "panel.5",
+      "panel.7"
+     ],
+     "how": "merge",
+     "asserts": "an owned target asks without changing the table; Replace swaps the owner through the table, Keep leaves it, a held learn answers through Learn, the modal draws with the panel hidden and closes when withdrawn, and waking onto a taken target raises Owned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_routing.py::test_the_replace_prompt_swaps_the_owner_or_leaves_the_table",
+      "tests/test_ui_routing.py::test_the_routing_page_shows_the_referees_refusals"
+     ]
+    },
+    {
+     "name": "test_a_pair_onto_a_mapped_pole_asks_on_every_road_and_moves_nothing_until_answered",
+     "outcomes": [
+      "panel.5"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over the four roads: with a pole mapped each returns a PairAsk and leaves the table and bindings file untouched; with the poles free each lands at once",
+     "tier": "fast",
+     "from": [
+      "tests/test_pair_consent.py::test_each_road_asks_when_a_pole_is_mapped_and_nothing_moves",
+      "tests/test_pair_consent.py::test_each_road_lands_at_once_when_the_poles_are_free"
+     ]
+    },
+    {
+     "name": "test_each_answer_to_the_pair_question_does_what_it_says",
+     "outcomes": [
+      "panel.5",
+      "panel.8"
+     ],
+     "how": "merge",
+     "asserts": "parametrized: keep both lands the pair and leaves the hat rows; take over removes the hat rows but leaves the same pair elsewhere and replaces an lfo owner in one answer; cancel lands nothing; an unknown answer raises; Enter answers nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_pair_consent.py::test_keep_both_lands_it_and_leaves_the_poles_rows",
+      "tests/test_pair_consent.py::test_take_over_leaves_the_same_pair_elsewhere",
+      "tests/test_pair_consent.py::test_cancel_lands_nothing",
+      "tests/test_pair_consent.py::test_an_unknown_answer_is_no_keep_both",
+      "tests/test_pair_consent.py::test_enter_answers_nothing",
+      "tests/test_pair_consent.py::test_a_taken_target_is_one_question_and_one_answer"
+     ]
+    },
+    {
+     "name": "test_a_pair_question_is_asked_only_when_a_pole_is_taken",
+     "outcomes": [
+      "panel.5",
+      "panel.7"
+     ],
+     "how": "merge",
+     "asserts": "a disabled route moved onto a pair, and a cable from a pair already on another param, land with no question",
+     "tier": "fast",
+     "from": [
+      "tests/test_pair_consent.py::test_a_switched_off_route_moved_onto_a_pair_asks_nothing",
+      "tests/test_pair_consent.py::test_the_same_pair_on_another_param_is_one_lane_and_asks_nothing"
+     ]
+    },
+    {
+     "name": "test_a_question_made_stale_closes_the_modal_and_lands_nothing",
+     "outcomes": [
+      "panel.5"
+     ],
+     "how": "rewrite",
+     "asserts": "a patch loaded, the poles emptied or the routes replaced under an open question make it stale: the modal closes, no question stays up and an answer lands nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_pair_consent.py::test_a_patch_loaded_under_the_question_withdraws_it",
+      "tests/test_pair_consent.py::test_poles_emptied_under_the_question_withdraw_it",
+      "tests/test_pair_consent.py::test_routes_replaced_under_the_modal_withdraw_it_in_plain_words"
+     ]
+    },
+    {
+     "name": "test_every_road_puts_its_question_in_the_panel_modal_and_learn_holds",
+     "outcomes": [
+      "panel.5"
+     ],
+     "how": "merge",
+     "asserts": "ROUTING add, GRAPH's settle and a pair Learn raise the panel modal, Learn holds while it is up, the modal survives frames until answered, and cancel clears it",
+     "tier": "fast",
+     "from": [
+      "tests/test_pair_consent.py::test_routings_add_asks_and_the_modal_holds_it_until_answered",
+      "tests/test_pair_consent.py::test_the_graph_page_puts_its_question_in_the_modal",
+      "tests/test_pair_consent.py::test_the_learn_road_comes_up_in_the_panels_modal"
+     ]
+    },
+    {
+     "name": "test_the_spawn_conflict_sheet_is_drawn_first_and_asks_per_row",
+     "outcomes": [
+      "panel.5",
+      "panel.14"
+     ],
+     "how": "rewrite",
+     "asserts": "rebuilt on tests/built.py patches: a spawn onto a colliding param raises a sheet preselected to the patch per row, and with a Replace question also up the sheet is drawn first",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_routing.py::test_the_conflict_sheet_asks_per_row_preselected_to_the_patch",
+      "tests/test_ui_routing.py::test_the_sheet_is_drawn_ahead_of_a_replace_question_up_with_it"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_click_to_map.py",
+   "topic": "picking a desk control on screen and mapping it onto a param",
+   "tests": [
+    {
+     "name": "test_a_picked_desk_control_maps_onto_the_param_clicked_next",
+     "outcomes": [
+      "panel.6"
+     ],
+     "how": "merge",
+     "asserts": "real clicks map a picked control onto a widget or its label in one undo step, refuse a path, and the picking click maps nothing; a click on D5 completes an armed desk learn, invariant or global ones refused",
+     "tier": "slow",
+     "from": [
+      "tests/test_ui_shell.py::test_a_click_on_a_param_maps_the_picked_control",
+      "tests/test_ui_desk.py::test_a_click_completes_an_armed_desk_learn"
+     ]
+    },
+    {
+     "name": "test_a_pick_lets_go_on_a_second_click_its_footer_or_after_pick_s",
+     "outcomes": [
+      "panel.6"
+     ],
+     "how": "rewrite",
+     "asserts": "a second click or a click on the ground lets go with no table change, a pick shows on the footer on every page and expires after PICK_S, and a click on the footer line lets go; no sentences pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_desk.py::test_a_click_picks_and_a_second_click_lets_go",
+      "tests/test_ui_desk.py::test_a_pick_lets_go_by_itself",
+      "tests/test_ui_shell.py::test_the_footer_says_what_is_picked_and_a_click_lets_go"
+     ]
+    },
+    {
+     "name": "test_while_picked_every_page_but_routing_is_dimmed",
+     "outcomes": [
+      "panel.6"
+     ],
+     "how": "as-is",
+     "asserts": "a picked mappable control draws every page but ROUTING inside begin_disabled, never when invariant, on the global layer or armed",
+     "tier": "slow",
+     "from": [
+      "tests/test_ui_shell.py::test_a_picked_control_dims_every_page_but_routing"
+     ]
+    },
+    {
+     "name": "test_a_control_or_param_no_desk_control_can_go_on_is_no_target",
+     "outcomes": [
+      "panel.6"
+     ],
+     "how": "merge",
+     "asserts": "an invariant control or one with the global layer up gets no offer, the Fine cell neither picks nor learns, and SHIFT's and SAVE's params are not desk targets",
+     "tier": "fast",
+     "from": [
+      "tests/test_desk_coverage.py::test_no_offer_for_a_control_that_cannot_be_mapped",
+      "tests/test_ui_desk.py::test_fine_is_not_picked_or_learned_from_the_diagram",
+      "tests/test_ui_routing.py::test_neither_shift_nor_save_is_a_desk_target"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_routing_and_graph.py",
+   "topic": "ROUTING and GRAPH as two views of one table",
+   "tests": [
+    {
+     "name": "test_a_route_added_on_routing_is_a_cable_on_graph_next_frame",
+     "outcomes": [
+      "panel.7"
+     ],
+     "how": "as-is",
+     "asserts": "a route added through ROUTING's door is a cable on GRAPH next frame and gone when removed from the table",
+     "tier": "fast",
+     "from": [
+      "tests/test_graphview.py::test_the_routing_page_and_the_graph_page_show_one_table"
+     ]
+    },
+    {
+     "name": "test_a_cable_from_a_pad_pair_lands_the_row_learn_would",
+     "outcomes": [
+      "panel.7"
+     ],
+     "how": "merge",
+     "asserts": "the device node shows pair pins; a pair cable onto mod makes a push with the default feel and onto an integer param a step row, never a position row",
+     "tier": "fast",
+     "from": [
+      "tests/test_paired_axes.py::test_a_cable_from_a_pair_onto_a_stepped_param_is_a_step_row",
+      "tests/test_paired_axes.py::test_the_graphs_device_node_draws_the_pairs_and_a_cable_makes_a_route"
+     ]
+    },
+    {
+     "name": "test_each_routing_edit_is_one_undo_step",
+     "outcomes": [
+      "panel.7"
+     ],
+     "how": "as-is",
+     "asserts": "a route delete, desk row delete, subscriber delete and Replace are each one undo step restored by undo; Keep pushes none",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_routing.py::test_a_route_delete_and_a_replace_are_undo_steps"
+     ]
+    },
+    {
+     "name": "test_routing_offers_every_source_and_only_patch_params_as_bases",
+     "outcomes": [
+      "panel.7"
+     ],
+     "how": "merge",
+     "asserts": "the source combo offers lane, each LFO, hand and ext and a row's unfed scheme still shows; the macro base picker offers only persisted patch params, no meta, alias or macro",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_lfo.py::test_the_lfos_are_offered_as_routing_sources",
+      "tests/test_ui_routing.py::test_the_base_picker_offers_patch_params_only"
+     ]
+    },
+    {
+     "name": "test_a_routes_source_moved_onto_a_pair_asks_only_when_taken",
+     "outcomes": [
+      "panel.5",
+      "panel.7"
+     ],
+     "how": "merge",
+     "asserts": "moving a route's source onto a free pair lands with no question; onto a mapped pair it asks and take over lands it",
+     "tier": "fast",
+     "from": [
+      "tests/test_pair_consent.py::test_routings_source_combo_asks",
+      "tests/test_pair_consent.py::test_routings_source_combo_lands_on_a_free_pair"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_graph_refusals.py",
+   "topic": "GRAPH edits that cannot be made are refused in words and change nothing",
+   "tests": [
+    {
+     "name": "test_no_door_lands_a_row_on_a_meta_param",
+     "outcomes": [
+      "panel.8",
+      "panel.11"
+     ],
+     "how": "rewrite",
+     "asserts": "parametrized over a mod and base cable, a route end moved, add_route, route_from_items, the ROUTING and desk pickers: a meta param is refused with a reason and nothing lands, a patch param is allowed; the built view has no mod stub for tempo.bpm but still draws the meta row",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_rule.py::test_a_graph_cable_onto_a_meta_param_is_refused_in_words",
+      "tests/test_meta_rule.py::test_a_route_end_moved_onto_a_meta_param_is_refused",
+      "tests/test_meta_rule.py::test_add_route_says_why_and_lands_nothing",
+      "tests/test_meta_rule.py::test_route_from_offers_no_lfo_or_envelope_or_macro_on_a_meta_param",
+      "tests/test_meta_rule.py::test_routing_and_the_desk_combo_offer_no_meta_param",
+      "tests/test_meta_rule.py::test_the_graph_lists_no_mod_port_for_a_meta_param_but_a_meta_row_stands"
+     ]
+    },
+    {
+     "name": "test_a_drag_from_an_invariant_control_is_refused_and_learn_stays_armed",
+     "outcomes": [
+      "panel.8"
+     ],
+     "how": "rewrite",
+     "asserts": "a drag from an invariant control is refused and Learn on it ends refused with the learn still armed; no sentence matched",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_rule.py::test_a_drag_from_an_invariant_control_says_invariant_not_the_rule"
+     ]
+    },
+    {
+     "name": "test_a_bundle_or_node_mode_cable_cannot_be_deleted_as_a_cable",
+     "outcomes": [
+      "panel.8",
+      "panel.16"
+     ],
+     "how": "merge",
+     "asserts": "deleting a node-mode bundle or cable is refused with a note and removes nothing; a saved bundle's delete is refused with expand words",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_a_bundle_says_leave_not_expand",
+      "tests/test_nodemode.py::test_a_node_mode_cable_cannot_be_deleted_as_a_cable"
+     ]
+    },
+    {
+     "name": "test_a_performer_alone_on_the_target_is_the_referees_question",
+     "outcomes": [
+      "panel.8"
+     ],
+     "how": "as-is",
+     "asserts": "a cable onto a target held by one performer gives the referee's Ask, not a pair question",
+     "tier": "fast",
+     "from": [
+      "tests/test_pair_consent.py::test_a_performer_on_the_target_alone_is_the_referees_question"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_picture_graph_edits.py",
+   "topic": "a picture-graph edit lands only if the section reads clean, as one undo step",
+   "tests": [
+    {
+     "name": "test_keying_a_node_is_one_undo_step_that_saves_and_reloads",
+     "outcomes": [
+      "panel.9",
+      "panel.20",
+      "panel.28"
+     ],
+     "how": "merge",
+     "asserts": "the node menu keys a picture node (absent on a shape) in one step with its knobs on the selection, saved and reloaded, un-keyed again, and a non-picture node refused",
+     "tier": "fast",
+     "from": [
+      "tests/test_black_is_clear.py::test_the_node_menu_has_black_is_clear_on_a_picture_node",
+      "tests/test_black_is_clear.py::test_the_node_menu_keys_a_node_in_one_undo_step",
+      "tests/test_black_is_clear.py::test_the_selection_shows_a_keyed_nodes_knobs"
+     ]
+    },
+    {
+     "name": "test_keying_on_the_media_page_by_the_mouse_fits_at_three_widths",
+     "outcomes": [
+      "panel.9",
+      "panel.22"
+     ],
+     "how": "as-is",
+     "asserts": "driven by control id at three widths: a click keys the node, knobs appear inside the pane, a typed level lands, a second click un-keys",
+     "tier": "slow",
+     "from": [
+      "tests/test_black_is_clear.py::test_black_is_clear_on_the_media_page_by_the_mouse"
+     ]
+    },
+    {
+     "name": "test_a_knob_field_is_wired_with_its_depth_as_one_undo_step",
+     "outcomes": [
+      "panel.8",
+      "panel.9"
+     ],
+     "how": "as-is",
+     "asserts": "a field wired onto a knob row sets a depth as one undo step saved as the wire's depth; a field onto a choice is refused in words",
+     "tier": "fast",
+     "from": [
+      "tests/test_knob_fields.py::test_a_knobs_field_is_wired_on_its_row_and_its_depth_set_and_saved"
+     ]
+    },
+    {
+     "name": "test_cutting_a_bus_cable_is_one_undo_step_saved_and_rejoinable",
+     "outcomes": [
+      "panel.9",
+      "panel.10"
+     ],
+     "how": "rewrite",
+     "asserts": "on a tests/built.py patch: a bus cut is one step whose undo restores BusCuts(), the port reads empty, the cut is saved and read back, and a drag rejoins it",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan36_bus.py::test_an_undo_puts_a_cut_bus_cable_back",
+      "tests/test_plan36_bus.py::test_cutting_a_bus_cable_persists_in_the_loadable_and_empties_the_port"
+     ]
+    },
+    {
+     "name": "test_hands_through_writes_only_its_wires_and_refuses_in_words",
+     "outcomes": [
+      "panel.9",
+      "panel.10",
+      "panel.32"
+     ],
+     "how": "rewrite",
+     "asserts": "on a built patch: on writes only the picture and ground hands wires (guide bus kept), off restores the section exactly, one step each, and a window with no picture or its own hands is refused with nothing changed",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan36_bus.py::test_through_refuses_a_window_with_no_picture_or_its_own_hands",
+      "tests/test_plan36_bus.py::test_through_writes_only_the_wires_it_names",
+      "tests/test_ui_output.py::test_through_writes_the_wiring"
+     ]
+    },
+    {
+     "name": "test_picking_an_outputs_picture_wires_it_and_already_so_pushes_nothing",
+     "outcomes": [
+      "panel.9",
+      "panel.32"
+     ],
+     "how": "rewrite",
+     "asserts": "a channel with a source is offered and an empty one not; picking a channel, nothing or as-All-outputs wires it in one step that undoes, and re-picking says already so and pushes nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_output.py::test_picking_a_picture_wires_the_output",
+      "tests/test_ui_output.py::test_output_offers_a_channel_with_a_source_and_picking_wires_it"
+     ]
+    },
+    {
+     "name": "test_entries_added_on_graph_round_trip_through_a_save",
+     "outcomes": [
+      "panel.9"
+     ],
+     "how": "rewrite",
+     "asserts": "matte, cut and segments added on GRAPH save and reload equal with their values; no schema constant pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan39_graph.py::test_each_entry_round_trips_through_a_seven_save_with_its_values"
+     ]
+    },
+    {
+     "name": "test_an_edit_that_would_loop_or_mismatch_a_port_is_refused_and_changes_nothing",
+     "outcomes": [
+      "panel.9"
+     ],
+     "how": "new",
+     "asserts": "a wire that would close a loop and one into a port of the wrong type are refused on the head and the drag, the section, undo stack and dirty dot unchanged",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_wires_and_deletes.py",
+   "topic": "one wire per port; what a delete takes and what it keeps",
+   "tests": [
+    {
+     "name": "test_a_wire_into_a_port_replaces_only_that_ports_wire",
+     "outcomes": [
+      "panel.9",
+      "panel.10"
+     ],
+     "how": "rewrite",
+     "asserts": "on a built patch, a drag from the bus pin replaces the one wire into that port, and other ports or an effect on the cable are refused in words",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan36_bus.py::test_a_drag_from_the_bus_takes_the_port_and_only_into_the_same_port"
+     ]
+    },
+    {
+     "name": "test_deleting_a_window_cuts_its_bus_cables_and_shows_its_ground",
+     "outcomes": [
+      "panel.10"
+     ],
+     "how": "rewrite",
+     "asserts": "on a built patch, deleting a window cuts all and only its drawn bus cables in one step, the port reads All outputs' again and AS_ALL rejoins the picture",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan36_bus.py::test_deleting_a_window_cuts_only_the_bus_cables_drawn",
+      "tests/test_plan36_bus.py::test_deleting_a_window_takes_its_bus_cables_too"
+     ]
+    },
+    {
+     "name": "test_deleting_a_node_closes_the_chain_over_it_and_keeps_what_others_name",
+     "outcomes": [
+      "panel.10"
+     ],
+     "how": "merge",
+     "asserts": "deleting To field keeps Wave in the declared nodes; dropping a node from a chain bypasses it keeping the knob cable's depth, and a picture-fed field cable is dropped so the delete lands",
+     "tier": "fast",
+     "from": [
+      "tests/test_knob_fields.py::test_deleting_a_converter_keeps_the_effect_its_cable_alone_named",
+      "tests/test_knob_fields.py::test_deleting_a_field_node_before_a_knob_keeps_the_depth_or_lets_go"
+     ]
+    },
+    {
+     "name": "test_the_camera_is_never_deleted",
+     "outcomes": [
+      "panel.10"
+     ],
+     "how": "rewrite",
+     "asserts": "deleting render:camera is refused with the camera-kept words and nothing is removed",
+     "tier": "fast",
+     "from": [
+      "tests/test_one_camera.py::test_the_camera_node_is_the_looks"
+     ]
+    },
+    {
+     "name": "test_a_cloud_is_added_named_wired_unwired_and_deleted",
+     "outcomes": [
+      "panel.10",
+      "panel.13"
+     ],
+     "how": "rewrite",
+     "asserts": "on a built patch, the picker adds numbered clouds, names a device, wires, unwires and deletes one with its params going",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan36_edges.py::test_a_cloud_is_added_named_wired_unwired_and_deleted_on_graph"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_canvas.py",
+   "topic": "the canvas is the whole graph; collapsed nodes and bundles",
+   "tests": [
+    {
+     "name": "test_every_wire_of_the_section_is_a_cable_on_the_canvas",
+     "outcomes": [
+      "panel.11"
+     ],
+     "how": "merge",
+     "asserts": "each wire of a built section, bus, depth and cloud wires included, is one cable of its port type; every segment instance draws its pins and cables; an effect onto a depth cable is refused",
+     "tier": "fast",
+     "from": [
+      "tests/test_graphview.py::test_the_render_graphs_edges_are_image_cables_including_a_placed_effect",
+      "tests/test_plan36_edges.py::test_the_canvas_draws_the_clouds_wire_as_any_wire",
+      "tests/test_plan36_edges.py::test_the_canvas_draws_the_depth_cables",
+      "tests/test_plan39_graph.py::test_every_segment_instance_draws_its_pins_and_their_cables"
+     ]
+    },
+    {
+     "name": "test_an_unreached_node_is_drawn_faint_never_hidden",
+     "outcomes": [
+      "panel.11"
+     ],
+     "how": "merge",
+     "asserts": "an effect wired from a channel into nothing is drawn faint with its cable, and a field wired only into a knob is not unreached and groups with the effect in the FX pane",
+     "tier": "fast",
+     "from": [
+      "tests/test_graphview.py::test_an_unreached_branch_is_drawn_faint_from_the_spec",
+      "tests/test_knob_fields.py::test_a_field_wired_only_into_a_knob_reaches_on_graph_and_the_fx_pane"
+     ]
+    },
+    {
+     "name": "test_the_media_area_draws_one_node_per_channel_and_only_what_is_filled_or_wired",
+     "outcomes": [
+      "panel.11"
+     ],
+     "how": "rewrite",
+     "asserts": "one node per channel, a wire from channel.a drawn from that node, an idle channel only when empty and unwired, the backdrop only when wired; no area titles or wording pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_graphview.py::test_graph_has_media_area",
+      "tests/test_graphview.py::test_the_media_area_draws_on_the_page"
+     ]
+    },
+    {
+     "name": "test_every_param_is_a_port_on_exactly_one_node",
+     "outcomes": [
+      "panel.11",
+      "panel.13",
+      "panel.17",
+      "panel.20"
+     ],
+     "how": "rewrite",
+     "asserts": "every param is a port with base and mod pins on exactly one node, its owner's; pattern.mod.k sit on the pattern node, a numbered backdrop's alpha on its own node, the new nodes in their areas",
+     "tier": "fast",
+     "from": [
+      "tests/test_graphview.py::test_params_group_under_the_render_node_that_owns_them",
+      "tests/test_graphview.py::test_the_faces_patterns_eight_inputs_are_the_pattern_nodes",
+      "tests/test_graphview.py::test_the_new_nodes_sit_in_their_areas",
+      "tests/test_backdrops_numbered.py::test_a_backdrops_alpha_is_on_its_node"
+     ]
+    },
+    {
+     "name": "test_a_connected_kinect_is_drawn_with_no_cable",
+     "outcomes": [
+      "panel.11"
+     ],
+     "how": "as-is",
+     "asserts": "a connected kinect device is on the canvas under patch only though no cable reaches it",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kinect.py::test_a_kinects_node_is_drawn_under_patch_only_though_no_cable_reaches_it"
+     ]
+    },
+    {
+     "name": "test_collapsed_ends_bundle_their_cables_and_expanding_shows_each",
+     "outcomes": [
+      "panel.16",
+      "panel.20",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "with an end collapsed the value cables between two nodes are one bundle (node-mode cables in their own bundle), expanded ends draw one cable per row, and a saved bundle in the pane says expand",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_an_expanded_end_draws_each_cable_and_a_folded_view_keeps_them_apart",
+      "tests/test_node_mode_graph.py::test_node_mode_never_bundles_with_saved_rows",
+      "tests/test_node_mode_graph.py::test_a_saved_bundle_in_the_pane_still_says_expand"
+     ]
+    },
+    {
+     "name": "test_every_node_starts_collapsed_and_the_state_is_saved_nowhere",
+     "outcomes": [
+      "panel.16"
+     ],
+     "how": "new",
+     "asserts": "a freshly loaded patch draws every node collapsed to its title and at most five lines; expand all shows the real ports; saving writes no collapse state",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_add_and_drop_nodes.py",
+   "topic": "the picker, starters, numbering, splicing onto a cable, LFO and envelope banks",
+   "tests": [
+    {
+     "name": "test_a_node_dropped_on_a_cable_is_spliced_into_it",
+     "outcomes": [
+      "panel.12"
+     ],
+     "how": "rewrite",
+     "asserts": "an effect dropped through Edit.place_node onto a cable is spliced in with its slots kept, read from the landed section; the drop reach is never under NEAR screen px",
+     "tier": "fast",
+     "from": [
+      "tests/test_effect_slots.py::test_dropping_a_first_instance_effect_on_a_cable_keeps_its_slots",
+      "tests/test_graphview.py::test_a_drops_reach_is_never_under_near_screen_px"
+     ]
+    },
+    {
+     "name": "test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_over",
+     "outcomes": [
+      "panel.12"
+     ],
+     "how": "new",
+     "asserts": "dropping a two-inlet node on a cable asks which inlet and lands nothing until answered; a source dropped on a cable takes it over and says what it leaves",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_picker_numbers_each_new_node_past_the_highest",
+     "outcomes": [
+      "panel.13"
+     ],
+     "how": "merge",
+     "asserts": "a matte, cut or segment adds unwired in one step each, the next is .2 (or past the highest declared), a second cut-out takes All outputs' port, and a wire naming an undeclared instance never lands",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan39_graph.py::test_a_new_one_is_past_the_highest_instance_declared",
+      "tests/test_plan39_graph.py::test_each_adds_unwired_one_undo_step_and_a_second_is_the_next",
+      "tests/test_plan39_graph.py::test_a_second_cut_out_is_refused_nothing"
+     ]
+    },
+    {
+     "name": "test_a_starter_lands_its_group_wired_and_visible",
+     "outcomes": [
+      "panel.13"
+     ],
+     "how": "merge",
+     "asserts": "the cut-out starter lands its wires and entries in one step beside the scene chain, or with a scene on a blank section, with no read-back notes",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan39_graph.py::test_the_cut_out_on_a_blank_loadable_lays_the_scene_too",
+      "tests/test_plan39_graph.py::test_the_cut_out_on_the_scene_chain"
+     ]
+    },
+    {
+     "name": "test_the_picker_offers_every_effect_file_and_each_cloud_device",
+     "outcomes": [
+      "panel.13"
+     ],
+     "how": "merge",
+     "asserts": "an effect file without a spec still gets a tile, edges is listed, added and grouped in fx, and cloud_devices is the renderer's cloud-capable roles",
+     "tier": "fast",
+     "from": [
+      "tests/test_effect_picker.py::test_a_file_with_no_spec_still_gets_a_tile",
+      "tests/test_plan39_graph.py::test_edges_is_an_effect_file_like_any",
+      "tests/test_cloud_migration.py::test_the_device_menu_lists_the_renderers_clouds"
+     ]
+    },
+    {
+     "name": "test_an_lfo_or_envelope_added_or_removed_is_one_undo_step_through_its_bank",
+     "outcomes": [
+      "panel.13"
+     ],
+     "how": "merge",
+     "asserts": "adding or removing an LFO or extra envelope is one step whose undo and redo restore ids and params, and a lane takes an envelope above 16 through bind_lane",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_lfo.py::test_add_and_remove_through_the_chips_are_undoable",
+      "tests/test_ui_seq.py::test_adding_and_removing_an_extra_env_is_undoable",
+      "tests/test_plan31_review.py::test_a_lane_takes_an_envelope_id_above_16"
+     ]
+    },
+    {
+     "name": "test_a_full_bank_refuses_another_lfo_or_envelope",
+     "outcomes": [
+      "panel.13"
+     ],
+     "how": "rewrite",
+     "asserts": "at the cap add_lfo, add_env, add_refusal and Edit.add_voice refuse and the bank is unchanged; with room they allow it; no tooltip text pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_lfo.py::test_add_is_refused_at_the_cap",
+      "tests/test_ui_seq.py::test_add_is_refused_at_the_cap",
+      "tests/test_plan31_review.py::test_the_tooltips_and_the_graph_picker_say_the_banks_reason"
+     ]
+    },
+    {
+     "name": "test_lane_envelopes_are_never_removed",
+     "outcomes": [
+      "panel.13"
+     ],
+     "how": "as-is",
+     "asserts": "lane envelopes 1-5 and a missing one are never removed and push no step",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_seq.py::test_removing_a_lane_envelope_is_refused"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_spawn_and_take_over.py",
+   "topic": "spawning a saved patch; host ports; the take-over chip; saving a group as a patch",
+   "tests": [
+    {
+     "name": "test_a_take_over_press_cuts_only_taken_ports_and_says_each_cut",
+     "outcomes": [
+      "panel.10",
+      "panel.14"
+     ],
+     "how": "merge",
+     "asserts": "one press cuts every taken port it can in one push and says the cuts, the cut source keeps its entry, a second outlet on one port is refused, a missing-node pin stays refused, and a member's other pin stays open",
+     "tier": "fast",
+     "from": [
+      "tests/test_wire_take_over.py::test_two_cuts_are_one_press_and_both_said",
+      "tests/test_wire_take_over.py::test_a_source_a_cut_mentions_last_keeps_its_entry",
+      "tests/test_wire_take_over.py::test_two_outlets_on_one_taken_port_cut_one_cable_and_the_second_is_refused",
+      "tests/test_wire_take_over.py::test_a_pin_refused_for_another_reason_stays_refused_beside_a_take_over",
+      "tests/test_wire_take_over.py::test_a_member_feeding_another_port_leaves_its_other_pin_open"
+     ]
+    },
+    {
+     "name": "test_the_plain_press_never_cuts",
+     "outcomes": [
+      "panel.14"
+     ],
+     "how": "merge",
+     "asserts": "the plain press refuses a taken port whatever feeds it, lands a free one as one step, offers no chip with nothing taken or for a pin refused otherwise, and the meta bus cable is no cut",
+     "tier": "fast",
+     "from": [
+      "tests/test_wire_take_over.py::test_the_plain_chip_never_cuts_whatever_feeds_the_port",
+      "tests/test_wire_take_over.py::test_no_chip_with_nothing_taken_or_nothing_open",
+      "tests/test_wire_take_over.py::test_no_chip_for_a_pin_refused_for_another_reason",
+      "tests/test_wire_take_over.py::test_the_meta_bus_cable_is_not_a_cut"
+     ]
+    },
+    {
+     "name": "test_scene_geometry_takes_several_wires_and_offers_no_take_over",
+     "outcomes": [
+      "panel.10",
+      "panel.14"
+     ],
+     "how": "merge",
+     "asserts": "an outlet into scene.geometry adds beside the existing wires in draw order and the take-over cuts only the output's cable",
+     "tier": "fast",
+     "from": [
+      "tests/test_wire_take_over.py::test_scene_geometry_has_nothing_to_cut_and_keeps_its_draw_order",
+      "tests/test_wire_take_over.py::test_an_outlet_into_scene_geometry_is_the_plain_chips"
+     ]
+    },
+    {
+     "name": "test_a_cut_the_read_would_refuse_or_a_stale_plan_lands_nothing",
+     "outcomes": [
+      "panel.9",
+      "panel.14"
+     ],
+     "how": "merge",
+     "asserts": "a cut that would close a loop is not offered, and a press after the group lost its ports refuses in words and pushes nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_wire_take_over.py::test_a_cut_cannot_take_a_port_the_read_would_refuse",
+      "tests/test_wire_take_over.py::test_a_press_once_the_plan_is_gone_refuses"
+     ]
+    },
+    {
+     "name": "test_a_saved_groups_stack_inlet_stays_open_and_lists",
+     "outcomes": [
+      "panel.14"
+     ],
+     "how": "merge",
+     "asserts": "open_ports keeps a saved group's stack inlet for a spawn's pin and a patch saved with one lists without raising",
+     "tier": "fast",
+     "from": [
+      "tests/test_delay_stack.py::test_a_saved_stack_inlet_has_words_in_the_patch_list",
+      "tests/test_delay_stack.py::test_a_stack_inlet_of_a_saved_group_stays_open"
+     ]
+    },
+    {
+     "name": "test_spawning_a_patch_is_one_undo_step_and_writes_no_file",
+     "outcomes": [
+      "panel.14"
+     ],
+     "how": "new",
+     "asserts": "spawning a saved patch onto the canvas pushes one undo step, lights the dot, lands its host ports as open pins or by saved wire on free ports only, and writes no file",
+     "tier": "fast"
+    },
+    {
+     "name": "test_saving_a_group_as_a_patch_never_writes_over_a_name_or_carries_what_it_cannot",
+     "outcomes": [
+      "panel.14"
+     ],
+     "how": "new",
+     "asserts": "save as patch writes only <library>/patches/<slug>.json, refuses a taken name and a group holding what a patch cannot carry, writing nothing",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_groups.py",
+   "topic": "group, ungroup, rename, open/close, move",
+   "tests": [
+    {
+     "name": "test_each_group_edit_is_one_undo_step_on_the_loaded_patch",
+     "outcomes": [
+      "panel.15"
+     ],
+     "how": "new",
+     "asserts": "group, ungroup, rename, open/close and move each change the loaded patch's groups and layout as one undo step that undoes",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_group_refuses_render_kinds_devices_and_another_group",
+     "outcomes": [
+      "panel.15"
+     ],
+     "how": "new",
+     "asserts": "grouping a rig render kind, a device, the analyzer, the sequencer, a node the patch lacks or another group is refused in words and nothing changes",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_layout_and_keys.py",
+   "topic": "positions, Turbo Tidy, framing, slings; GRAPH's own keys",
+   "tests": [
+    {
+     "name": "test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing",
+     "outcomes": [
+      "panel.17"
+     ],
+     "how": "rewrite",
+     "asserts": "a saved position is never moved by layout and the auto layout leaves no two boxes overlapping, an expanded node and a thumbnail counted, without pinning ROW_H multiples",
+     "tier": "fast",
+     "from": [
+      "tests/test_mask_thumbnails.py::test_a_taller_mask_node_keeps_a_saved_position_and_the_auto_layout_clears_it",
+      "tests/test_graphview.py::test_an_expanded_node_pushes_its_column_down"
+     ]
+    },
+    {
+     "name": "test_undoing_a_load_puts_the_earlier_layout_back",
+     "outcomes": [
+      "panel.17"
+     ],
+     "how": "as-is",
+     "asserts": "loads patches with and without a layout and a show, undoes, and the layout and dirty state come back",
+     "tier": "slow",
+     "from": [
+      "tests/test_graphview.py::test_undoing_a_load_puts_the_earlier_layout_back"
+     ]
+    },
+    {
+     "name": "test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was",
+     "outcomes": [
+      "panel.17"
+     ],
+     "how": "as-is",
+     "asserts": "the analyzer node's position saved in the show's layout reloads in place with the saved keys unchanged",
+     "tier": "fast",
+     "from": [
+      "tests/test_person_words_saved.py::test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was"
+     ]
+    },
+    {
+     "name": "test_saved_positions_are_read_in_the_scale_they_were_written_in",
+     "outcomes": [
+      "panel.17"
+     ],
+     "how": "as-is",
+     "asserts": "SCALE stays the unit saved layouts are written in",
+     "tier": "fast",
+     "from": [
+      "tests/test_graphview.py::test_scale_is_what_saved_layouts_are_in"
+     ]
+    },
+    {
+     "name": "test_a_cable_that_runs_back_is_drawn_as_a_sling",
+     "outcomes": [
+      "panel.17"
+     ],
+     "how": "as-is",
+     "asserts": "a promoted mask into a switch left of it is listed by graphview.returns as running back",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan39_graph.py::test_a_promoted_mask_into_a_switch_left_of_it_runs_back_by_design"
+     ]
+    },
+    {
+     "name": "test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place",
+     "outcomes": [
+      "panel.17"
+     ],
+     "how": "new",
+     "asserts": "T collapses every node, forgets positions and lays the graph left to right with no cable across a node or back across areas, zoom and place unchanged; 0 frames every node no closer than the start zoom",
+     "tier": "fast"
+    },
+    {
+     "name": "test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row",
+     "outcomes": [
+      "panel.18"
+     ],
+     "how": "new",
+     "asserts": "T and 0 do nothing while typing, with a modifier, an active control or a popup, or with a table row on that key; Delete takes the selection only with the canvas focused",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_thumbnails.py",
+   "topic": "pictures on GRAPH: wanted only when drawn and on screen; no output pixel moved",
+   "tests": [
+    {
+     "name": "test_only_drawn_on_screen_picture_nodes_want_a_thumbnail",
+     "outcomes": [
+      "panel.19"
+     ],
+     "how": "rewrite",
+     "asserts": "on a built patch, drawn picture nodes (collapsed or not, a segment's mask included) want a thumbnail, none off screen or hidden; on_screen is true for any overlap, false for touching",
+     "tier": "fast",
+     "from": [
+      "tests/test_thumbnails.py::test_the_page_wants_the_picture_nodes_it_draws_on_screen",
+      "tests/test_thumbnails.py::test_the_page_draws_a_thumbnail_on_every_picture_node_collapsed_or_not",
+      "tests/test_mask_thumbnails.py::test_the_page_wants_a_segments_mask_under_its_render_nodes_name",
+      "tests/test_thumbnails.py::test_on_screen_is_any_overlap"
+     ]
+    },
+    {
+     "name": "test_a_pin_shows_its_own_picture",
+     "outcomes": [
+      "panel.11",
+      "panel.19"
+     ],
+     "how": "merge",
+     "asserts": "a segment's fg and bg pins are pictures and its mask, scene and depth pins not; a folded group draws its last outlet's own picture",
+     "tier": "fast",
+     "from": [
+      "tests/test_mask_thumbnails.py::test_a_segment_pin_is_its_own_picture_and_any_other_pin_is_not",
+      "tests/test_mask_thumbnails.py::test_a_groups_fg_outlet_shows_the_foreground_not_the_matte"
+     ]
+    },
+    {
+     "name": "test_drawing_swatches_moves_no_output_pixel",
+     "outcomes": [
+      "panel.19"
+     ],
+     "how": "as-is",
+     "asserts": "real GL: FACES swatches draw only while the page asks and the output frame is pixel-identical",
+     "tier": "slow",
+     "from": [
+      "tests/test_ui_patterns.py::test_swatches_draw_only_while_the_page_asks_and_leave_the_frame_as_it_was"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_selection.py",
+   "topic": "GRAPH's selection: published, drivable, shown in the side pane",
+   "tests": [
+    {
+     "name": "test_select_graph_node_publishes_the_selection_and_the_pane_shows_it",
+     "outcomes": [
+      "panel.20",
+      "panel.21"
+     ],
+     "how": "rewrite",
+     "asserts": "select_graph_node or a canvas click publishes graph_selected and brings the selection view (nothing selected says so); graph_selected follows the canvas with a section focused, and selecting by code does not move the view",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_a_selection_shows_in_the_selection_view",
+      "tests/test_ui_pane.py::test_a_click_on_a_node_shows_the_selection",
+      "tests/test_ui_pane.py::test_the_pane_is_on_with_nothing_selected_and_says_so",
+      "tests/test_ui_pane.py::test_the_rail_is_gone_and_graph_is_live_on_every_frame",
+      "tests/test_ui_pane.py::test_selecting_a_node_by_code_does_not_move_the_view"
+     ]
+    },
+    {
+     "name": "test_open_on_shows_the_nodes_section_and_back_returns",
+     "outcomes": [
+      "panel.20",
+      "panel.21"
+     ],
+     "how": "as-is",
+     "asserts": "the open on chip shows the node's section and the back chip returns to the selection",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_open_on_shows_the_nodes_section_and_its_back_chip_returns"
+     ]
+    },
+    {
+     "name": "test_a_selected_effects_key_toggles_are_checkboxes",
+     "outcomes": [
+      "panel.20"
+     ],
+     "how": "rewrite",
+     "asserts": "drawing a keyed effect's selection in the real rig shows keep and invert as checkbox controls",
+     "tier": "fast",
+     "from": [
+      "tests/test_black_is_clear.py::test_an_effects_key_toggles_are_checkboxes"
+     ]
+    },
+    {
+     "name": "test_a_selected_pad_node_sets_its_dial_readings",
+     "outcomes": [
+      "panel.20"
+     ],
+     "how": "as-is",
+     "asserts": "the pad node's enum rows set the dial readings when a choice is picked",
+     "tier": "fast",
+     "from": [
+      "tests/test_dial.py::test_picking_a_reading_on_the_pad_node_sets_it"
+     ]
+    },
+    {
+     "name": "test_only_an_enabled_kinect_node_reaches_the_kinect_pane",
+     "outcomes": [
+      "panel.20",
+      "panel.34"
+     ],
+     "how": "merge",
+     "asserts": "only a kinect device node reaches ui_kinect.body; other device and render nodes, and a disabled kinect entry, draw the generic pane without raising",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kinect.py::test_other_devices_panes_are_as_they_were",
+      "tests/test_ui_kinect.py::test_a_disabled_kinect_entry_stays_on_the_generic_pane"
+     ]
+    },
+    {
+     "name": "test_every_attribute_app_frame_reads_is_a_real_panels",
+     "outcomes": [
+      "panel.20"
+     ],
+     "how": "rewrite",
+     "asserts": "every h.panel.<name> that app.frame reads exists on a real Panel",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_shell.py::test_every_panel_attribute_the_frame_reads_is_a_real_panels"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_side_pane.py",
+   "topic": "one view at a time, PAGE_KEYS, walking views, reaching every view by mouse",
+   "tests": [
+    {
+     "name": "test_the_pane_shows_one_view_at_a_time_owned_by_ui_page",
+     "outcomes": [
+      "panel.21",
+      "panel.35"
+     ],
+     "how": "merge",
+     "asserts": "setting ui.page shows each section alone and graph as the selection, a chip sets ui.page and Panel.page, a key row pressed again brings the section back, every page draws headless, and ui.page is UI state, not saved or modulatable",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_a_walk_through_the_views_shows_one_at_a_time",
+      "tests/test_ui_pane.py::test_a_chip_moves_the_one_owner_of_the_view",
+      "tests/test_ui_pane.py::test_setting_the_same_slot_again_brings_the_section_back",
+      "tests/test_control.py::test_panel_draws_headless",
+      "tests/test_ui_shell.py::test_page_param_is_ui_state_not_a_loadable"
+     ]
+    },
+    {
+     "name": "test_page_keys_are_append_only_so_saved_indices_keep_their_slot",
+     "outcomes": [
+      "panel.21"
+     ],
+     "how": "merge",
+     "asserts": "PAGE_KEYS keeps each saved index on its section (players at 16, a retired slot on its successor), every slot but graph is a section, and every view maps through PAGE_KEYS",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_ui_page_on_fx_shows_the_fx_section_and_every_slot_keeps_its_index",
+      "tests/test_ui_pane.py::test_every_page_slot_but_graph_and_playlist_is_a_section",
+      "tests/test_ui_players.py::test_players_is_a_section_at_the_end_of_the_page_keys",
+      "tests/test_ui_pane.py::test_every_view_has_a_chip_or_a_menu_row_and_one_route_each"
+     ]
+    },
+    {
+     "name": "test_every_view_is_reachable_by_the_mouse",
+     "outcomes": [
+      "panel.21"
+     ],
+     "how": "merge",
+     "asserts": "each view comes up by its chip or the sections menu alone; players has a chip",
+     "tier": "slow",
+     "from": [
+      "tests/test_ui_pane.py::test_every_view_comes_up_by_the_mouse_alone",
+      "tests/test_ui_players.py::test_the_section_has_a_chip_of_its_own"
+     ]
+    },
+    {
+     "name": "test_cmd_brackets_walk_back_and_forth_through_every_view_shown",
+     "outcomes": [
+      "panel.21"
+     ],
+     "how": "as-is",
+     "asserts": "Cmd-[ and Cmd-] step through every view shown, re-selecting nodes",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_cmd_brackets_walk_back_and_forth_through_every_view"
+     ]
+    },
+    {
+     "name": "test_a_section_shown_by_a_click_has_its_controls_found_by_id",
+     "outcomes": [
+      "panel.21",
+      "panel.23"
+     ],
+     "how": "as-is",
+     "asserts": "after a chip click the section's control is found by its page id inside the pane",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_each_section_shown_by_a_click_has_its_controls_found_by_id"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_pane_fit.py",
+   "topic": "every section stays inside the pane at every width from SIDE_MIN",
+   "tests": [
+    {
+     "name": "test_every_section_stays_inside_the_pane_at_every_layout",
+     "outcomes": [
+      "panel.22"
+     ],
+     "how": "merge",
+     "asserts": "each section at three layouts has its chip in the pane and no control past the right edge, the fractal and the grip section with every control shown included",
+     "tier": "slow",
+     "from": [
+      "tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane",
+      "tests/test_ui_pane.py::test_the_fractal_section_draws_its_controls_inside_the_pane",
+      "tests/test_ui_pane.py::test_the_grip_section_open_whole_stays_inside_the_pane"
+     ]
+    },
+    {
+     "name": "test_the_page_never_scrolls_and_the_canvas_keeps_its_width",
+     "outcomes": [
+      "panel.22"
+     ],
+     "how": "as-is",
+     "asserts": "four frames: the canvas size is the same each frame and the window never shows a scrollbar",
+     "tier": "fast",
+     "from": [
+      "tests/test_graphview.py::test_the_page_has_no_scrollbar_and_the_canvas_keeps_its_width"
+     ]
+    },
+    {
+     "name": "test_long_text_stays_inside_the_pane",
+     "outcomes": [
+      "panel.22",
+      "panel.32",
+      "panel.34"
+     ],
+     "how": "rewrite",
+     "asserts": "parametrized over ROUTING headings, the show line, four outputs with long errors, the video-sound lines and a dead Kinect's long words: drawn at SIDE_W and SIDE_MIN nothing passes the right edge; no fitted text or row count pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_person_words.py::test_routings_headings_stay_inside_the_pane",
+      "tests/test_person_words.py::test_the_show_line_is_whole_at_the_panes_first_width_and_cut_with_care_at_its_narrowest",
+      "tests/test_ui_shell.py::test_the_output_body_with_four_outputs_and_overlays_rows_stays_inside",
+      "tests/test_video_sound_path.py::test_the_line_stands_under_the_toggle_and_fits_the_pane",
+      "tests/test_video_sound_path.py::test_the_silent_line_says_on_air_and_stays_inside_the_pane",
+      "tests/test_ui_kinect.py::test_long_words_and_a_dead_sensor_still_fit"
+     ]
+    },
+    {
+     "name": "test_tags_and_chips_never_touch_or_overlap",
+     "outcomes": [
+      "panel.22",
+      "panel.28"
+     ],
+     "how": "rewrite",
+     "asserts": "band tags read at six and never touch at sixteen, the module strips, the show row, ghost controls and player tokens overlap nothing and pass no edge at three widths; no line counts pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_every_tag_shows_at_six_bands_and_none_touch_at_the_most",
+      "tests/test_ui_pane.py::test_tags_shown_keeps_the_first_and_never_a_touching_pair",
+      "tests/test_ui_loadable.py::test_a_module_strip_does_not_overlap",
+      "tests/test_ui_loadable.py::test_the_shows_row_is_never_covered",
+      "tests/test_ui_shell.py::test_the_ghost_controls_never_overlap_or_run_off_the_page",
+      "tests/test_ui_players.py::test_tokens_do_not_overlap"
+     ]
+    },
+    {
+     "name": "test_the_kinect_players_and_camera_sections_fit_side_min",
+     "outcomes": [
+      "panel.22",
+      "panel.34"
+     ],
+     "how": "merge",
+     "asserts": "every Kinect, players and camera control and the radar have a rect inside the pane at SIDE_MIN and SIDE_W, across scales and seat counts",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kinect.py::test_every_control_is_in_the_pane_with_an_id_and_none_passes_its_edge",
+      "tests/test_ui_kinect.py::test_the_radar_is_drawn_inside_the_pane_and_asks_for_nothing_even_unlit",
+      "tests/test_ui_players.py::test_nothing_passes_the_edge_at_any_width",
+      "tests/test_ui_players.py::test_the_section_fits_the_pane",
+      "tests/test_ui_camera.py::test_the_section_fits_the_narrowest_pane"
+     ]
+    },
+    {
+     "name": "test_the_playlist_popup_stays_on_screen_and_a_click_hits_its_row",
+     "outcomes": [
+      "panel.22"
+     ],
+     "how": "merge",
+     "asserts": "with forty entries the popup ends on screen with the row on air in view, the wheel scrolls to the last, and a click on the 35th row removes that entry alone",
+     "tier": "fast",
+     "from": [
+      "tests/test_save_live.py::test_a_click_on_a_row_far_down_lands_on_that_row",
+      "tests/test_save_live.py::test_forty_entries_stay_on_screen_and_the_playing_row_is_in_view",
+      "tests/test_save_live.py::test_the_list_scrolls_under_the_wheel_and_follows_the_look_on_air"
+     ]
+    },
+    {
+     "name": "test_sixteen_lfos_scroll_so_every_strip_is_reachable",
+     "outcomes": [
+      "panel.22"
+     ],
+     "how": "as-is",
+     "asserts": "with 16 LFOs the page scrolls and the selection stays",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_lfo.py::test_sixteen_lfos_scroll_and_one_is_open"
+     ]
+    },
+    {
+     "name": "test_the_narrow_band_holds_the_chips_and_one_view",
+     "outcomes": [
+      "panel.21",
+      "panel.22"
+     ],
+     "how": "as-is",
+     "asserts": "on the narrow page chips sit inside the band, a section grows it and the selection chip restores it",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_the_narrow_band_holds_the_chips_and_one_view"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_widget_ids_and_kit.py",
+   "topic": "imgui ids, ##<param id>, and HYPERSPACE_KIT=0",
+   "tests": [
+    {
+     "name": "test_no_two_widgets_on_a_view_share_an_id",
+     "outcomes": [
+      "panel.22",
+      "panel.23",
+      "panel.40"
+     ],
+     "how": "rewrite",
+     "asserts": "recording every resolved widget and popup id per view, ROUTING, SEQ with 40 cells and the LFO page at 4, 7, 16 and gapped banks: no id appears twice",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_one_body_at_a_time_draws_with_no_conflicting_ids",
+      "tests/test_ui_routing.py::test_the_routing_page_has_no_conflicting_ids",
+      "tests/test_ui_seq.py::test_no_conflicting_ids",
+      "tests/test_ui_lfo.py::test_the_page_draws_n_strips_and_gaps",
+      "tests/test_ui_lfo.py::test_the_two_nudge_chips_have_a_popup_each"
+     ]
+    },
+    {
+     "name": "test_a_param_widget_keeps_its_label_and_param_id",
+     "outcomes": [
+      "panel.23"
+     ],
+     "how": "as-is",
+     "asserts": "for each faces mode the eight rows draw ##<param id> sliders and neutral ids with their label",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_patterns.py::test_the_eight_rows_are_named_and_say_what_each_does_in_this_mode"
+     ]
+    },
+    {
+     "name": "test_without_the_kit_sections_draw_stock_imgui_with_the_same_ids",
+     "outcomes": [
+      "panel.24"
+     ],
+     "how": "merge",
+     "asserts": "with HYPERSPACE_KIT=0 a packed pad draws its sliders and the camera section its stock slider, with the same ids",
+     "tier": "fast",
+     "from": [
+      "tests/test_control_widgets.py::test_without_the_kit_a_packed_pad_is_its_sliders",
+      "tests/test_ui_camera.py::test_without_the_kit_the_section_is_drawn_as_before"
+     ]
+    },
+    {
+     "name": "test_a_menu_described_once_draws_the_same_rows_on_either_renderer",
+     "outcomes": [
+      "panel.24"
+     ],
+     "how": "new",
+     "asserts": "one ui_menu.Menu drawn with the kit and without gives the same row ids and runs the same action after the draw",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_undo_under_the_mouse.py",
+   "topic": "Cmd-Z goes to the stack of what is under the mouse",
+   "tests": [
+    {
+     "name": "test_cmd_z_over_the_players_board_is_the_meta_stack",
+     "outcomes": [
+      "panel.25",
+      "panel.33"
+     ],
+     "how": "merge",
+     "asserts": "over the board (small or large) undo.here() is the meta stack, the first undo takes nothing back, and a move or controller change is one step undo and redo restore with the file",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_cmd_z_over_the_board_is_the_meta_stack_s_and_the_latch_holds",
+      "tests/test_ui_players.py::test_cmd_z_over_the_board_takes_a_duty_back",
+      "tests/test_ui_players.py::test_cmd_z_over_the_large_board_takes_a_controller_back"
+     ]
+    },
+    {
+     "name": "test_off_the_board_cmd_z_is_the_decks_stack",
+     "outcomes": [
+      "panel.25"
+     ],
+     "how": "merge",
+     "asserts": "off the board undo.here() is the deck's stack; with no stack installed it says nothing where a stack refuses",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_off_the_board_a_deck_s_section_keeps_its_own_stack",
+      "tests/test_ui_players.py::test_no_stack_installed_says_nothing_of_where_no_stack_answers"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_decks.py",
+   "topic": "the panel shows its own deck and says which; red off air",
+   "tests": [
+    {
+     "name": "test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air",
+     "outcomes": [
+      "panel.26",
+      "panel.31"
+     ],
+     "how": "merge",
+     "asserts": "the on-air inset and red frame draw only off air, the GRAPH head keeps the deck clause with node rows up, and the pad window asks about the deck it draws",
+     "tier": "fast",
+     "from": [
+      "tests/test_on_off_air.py::test_the_on_air_inset_and_red_frame_draw_only_off_air",
+      "tests/test_node_mode_graph.py::test_the_head_keeps_the_decks_clause_with_node_mode_up",
+      "tests/test_node_mode_pad.py::test_the_window_asks_about_the_deck_it_draws"
+     ]
+    },
+    {
+     "name": "test_moving_the_panels_deck_pointer_moves_everything_it_reads",
+     "outcomes": [
+      "panel.26"
+     ],
+     "how": "new",
+     "asserts": "pointing the panel at the other deck makes the next frame read that deck's registry, view, router, learn, undo and banks",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_load_and_save_as.py",
+   "topic": "GRAPH's deck row: load..., save as, save as name, save to location",
+   "tests": [
+    {
+     "name": "test_a_picked_patch_loads_off_air_by_the_pads_road",
+     "outcomes": [
+      "panel.27"
+     ],
+     "how": "merge",
+     "asserts": "the dialog opens on the deck patch's folder, a pick loads by its listed name on the deck off air keeping the panel's deck, refused between the fader's ends or with no deck off air, and a file outside the library refused",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_browse.py::test_a_picked_file_loads_by_its_listed_name_and_a_stranger_is_refused",
+      "tests/test_ui_browse.py::test_load_named_goes_by_the_pads_road",
+      "tests/test_ui_browse.py::test_with_a_meta_controller_a_pick_lands_off_air",
+      "tests/test_ui_browse.py::test_the_dialog_opens_on_the_folder_of_the_decks_patch"
+     ]
+    },
+    {
+     "name": "test_save_as_writes_a_new_patch_beside_the_loaded_one",
+     "outcomes": [
+      "panel.27"
+     ],
+     "how": "merge",
+     "asserts": "one click writes exactly one new file in the loaded patch's folder that loads back equal, a second click never overwrites, with nothing loaded it saves at the library top, and the dialog opens on the loaded folder",
+     "tier": "fast",
+     "from": [
+      "tests/test_save_live.py::test_one_click_saves_a_new_patch_in_its_folder_that_loads_back_equal",
+      "tests/test_save_live.py::test_a_second_click_never_overwrites",
+      "tests/test_save_live.py::test_with_nothing_loaded_it_saves_at_the_top_named_as_the_pads_hold_names",
+      "tests/test_save_live.py::test_the_save_dialog_opens_on_the_loaded_patchs_folder"
+     ]
+    },
+    {
+     "name": "test_save_as_name_and_to_location_never_write_over_a_file",
+     "outcomes": [
+      "panel.27"
+     ],
+     "how": "rewrite",
+     "asserts": "the more arrow offers by-name and at-location; a typed name lands in the loaded folder, a taken name is refused with the box open, a location outside the library or over a file writes nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_save_live.py::test_save_as_name_refuses_a_taken_name_and_stays_open",
+      "tests/test_save_live.py::test_save_as_name_types_a_name_into_the_loaded_patchs_folder",
+      "tests/test_save_live.py::test_save_to_location_names_from_the_folder_and_file_picked",
+      "tests/test_save_live.py::test_save_to_location_refuses_outside_the_library_and_over_a_file",
+      "tests/test_save_live.py::test_the_more_arrow_sits_on_the_chip_and_opens_two_ways_to_save"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_patch_strip.py",
+   "topic": "the dirty dot, save, New, the patches fold; edits write no file",
+   "tests": [
+    {
+     "name": "test_the_dirty_dot_follows_edits_undo_save_and_load",
+     "outcomes": [
+      "panel.28"
+     ],
+     "how": "rewrite",
+     "asserts": "on a built patch an edit lights the dot within the poll interval with lib.is_dirty agreeing, writing the old value back clears it, save is solid while dirty and writes the loaded file, and save and load leave it clean",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kept.py::test_the_footers_dot_follows_an_edit_an_undo_a_save_and_a_load",
+      "tests/test_ui_shell.py::test_dirty_dots_follow_the_poll_cadence",
+      "tests/test_ui_routing.py::test_the_head_has_the_same_dot_and_label"
+     ]
+    },
+    {
+     "name": "test_edits_change_the_live_table_and_write_no_patch_file",
+     "outcomes": [
+      "panel.28"
+     ],
+     "how": "rewrite",
+     "asserts": "a ROUTING edit dirties the loaded patch with the file bytes unchanged, and an output mute toggles without dirtying or changing the graph section",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_routing.py::test_the_routing_page_is_one_page_over_the_loaded_loadable",
+      "tests/test_ui_output.py::test_the_mutes_are_not_the_loadable"
+     ]
+    },
+    {
+     "name": "test_new_then_save_never_writes_over_untitled",
+     "outcomes": [
+      "panel.28"
+     ],
+     "how": "merge",
+     "asserts": "the new chip starts the blank patch and save begins naming, leaving an existing untitled file's bytes",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_loadable.py::test_new_then_save_never_writes_over_a_loadable_named_untitled",
+      "tests/test_ui_loadable.py::test_the_strip_has_a_new_chip"
+     ]
+    },
+    {
+     "name": "test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing",
+     "outcomes": [
+      "panel.28"
+     ],
+     "how": "as-is",
+     "asserts": "lists library patches, x trashes one, rename moves the file, a pick loads nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_loadable.py::test_the_patches_fold_lists_patches_with_rename_and_cross_and_no_pick"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_media_page.py",
+   "topic": "MEDIA: bins, tabs, the live picture, NDI, the banner, the library view",
+   "tests": [
+    {
+     "name": "test_a_bin_edit_assigns_empties_cues_and_is_one_undo_step",
+     "outcomes": [
+      "panel.28"
+     ],
+     "how": "merge",
+     "asserts": "a library pick then a cell click assigns, right-click empties, a click with no pick cues through media.a.slot, dropped files fill the next empty cells (overflowing to the next channel), each edit one named undo step",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_media.py::test_assign_from_library",
+      "tests/test_ui_media.py::test_dropped_files_fill_the_selected_channels_next_empty_cells_and_cue_the_last",
+      "tests/test_ui_media.py::test_a_full_channel_overflows_into_the_next",
+      "tests/test_ui_media.py::test_a_bin_edit_is_one_undo_step"
+     ]
+    },
+    {
+     "name": "test_the_tabs_list_their_own_sources",
+     "outcomes": [
+      "panel.28"
+     ],
+     "how": "as-is",
+     "asserts": "items() lists shared, this-Mac and live feeds per tab and search narrows",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_media.py::test_live_feeds_and_this_mac_are_their_own_tabs"
+     ]
+    },
+    {
+     "name": "test_the_page_never_opens_a_source_and_shows_the_renderers_picture",
+     "outcomes": [
+      "panel.32"
+     ],
+     "how": "merge",
+     "asserts": "opener, feeds, frame and poll are never called while the page draws and is clicked; the picture is the renderer's media_shown",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_media.py::test_page_never_opens_sources",
+      "tests/test_ui_media.py::test_the_live_picture_is_the_renderers_never_the_pages"
+     ]
+    },
+    {
+     "name": "test_find_ndi_and_send_ask_only_when_clicked",
+     "outcomes": [
+      "panel.32"
+     ],
+     "how": "rewrite",
+     "asserts": "drawing asks nothing; a Send chip sets that output's ndi ask alone; Find NDI adds the ndi entry once or reuses one under another role and turns it on here",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_media.py::test_the_live_tab_draws_find_ndi_and_send_output_chips",
+      "tests/test_ndi_loop.py::test_find_ndi_adds_the_entry_once_and_turns_it_on_here",
+      "tests/test_ndi_loop.py::test_find_ndi_uses_an_entry_already_listed_under_another_role"
+     ]
+    },
+    {
+     "name": "test_the_banner_lists_each_missing_source_once_capped",
+     "outcomes": [
+      "panel.32"
+     ],
+     "how": "as-is",
+     "asserts": "unresolved bin ids are listed once each, capped with an and N more line",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_media.py::test_banner_lists_missing"
+     ]
+    },
+    {
+     "name": "test_the_library_decodes_and_draws_only_rows_in_view",
+     "outcomes": [
+      "panel.19"
+     ],
+     "how": "merge",
+     "asserts": "a thumbnail decodes once per id and mtime off the UI thread, and 2000 items scrolled draw, ask and decode only visible rows",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_media.py::test_a_big_library_costs_what_is_in_view",
+      "tests/test_ui_media.py::test_a_thumbnail_is_decoded_once_off_the_ui_thread"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_ui_json.py",
+   "topic": "<machine>/ui.json: read leniently, written atomically",
+   "tests": [
+    {
+     "name": "test_a_bad_ui_json_reads_as_empty_and_a_failed_write_costs_only_the_memory",
+     "outcomes": [
+      "panel.29"
+     ],
+     "how": "as-is",
+     "asserts": "missing and non-object ui.json read as empty and an unwritable path does not raise",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_a_bad_ui_json_costs_only_the_memory"
+     ]
+    },
+    {
+     "name": "test_the_grip_writes_its_width_keeping_the_other_keys",
+     "outcomes": [
+      "panel.22",
+      "panel.29"
+     ],
+     "how": "merge",
+     "asserts": "dragging the grip resizes and persists side_w with the other keys kept, the pane has no scroll range, and a view click writes nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pane.py::test_the_pane_never_scrolls_and_the_grip_still_drags",
+      "tests/test_ui_pane.py::test_the_view_writes_nothing_and_an_old_fold_file_is_left_alone"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_control_window.py",
+   "topic": "CONTROLS pinned in the window beside the desk and pad; the imgui renderer",
+   "tests": [
+    {
+     "name": "test_controls_fills_the_window_or_sits_right_of_the_column",
+     "outcomes": [
+      "panel.21",
+      "panel.30",
+      "panel.31"
+     ],
+     "how": "rewrite",
+     "asserts": "a fresh Panel opens on graph filling the window; with the column up the panel is never under PANEL_W and the column at most half, the desk never under MIN_W, panel_rect inside the window at every combination; no 4:3 constants pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_shell.py::test_the_panel_opens_on_graph_filling_the_window",
+      "tests/test_ui_desk.py::test_the_desk_takes_the_room_it_has",
+      "tests/test_ui_desk.py::test_the_panel_opens_beside_a_four_by_three_desk",
+      "tests/test_ui_pad.py::test_the_panel_stays_in_a_window_too_narrow_for_it_and_the_column",
+      "tests/test_ui_pad.py::test_the_pad_takes_the_top_of_the_desks_column"
+     ]
+    },
+    {
+     "name": "test_closing_the_desk_or_pad_brings_a_hidden_panel_back",
+     "outcomes": [
+      "panel.30"
+     ],
+     "how": "merge",
+     "asserts": "the desk's or pad's close chip brings back a hidden panel unless the desk fills the window",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_desk.py::test_the_close_chip_closes_the_desk_and_never_leaves_the_window_empty",
+      "tests/test_ui_pad.py::test_the_pads_x_closes_it_and_never_leaves_the_window_empty"
+     ]
+    },
+    {
+     "name": "test_the_desk_sits_under_the_pad",
+     "outcomes": [
+      "panel.30",
+      "panel.31"
+     ],
+     "how": "as-is",
+     "asserts": "with both up the desk room starts below the pad window and inside the display",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pad.py::test_the_desk_moves_under_the_pad"
+     ]
+    },
+    {
+     "name": "test_the_renderer_draws_in_cpp_or_as_it_did",
+     "outcomes": [
+      "panel.43"
+     ],
+     "how": "as-is",
+     "asserts": "native draws through the C++ backend and scales clip rects to framebuffer pixels; otherwise the Python renderer draws",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_on_change.py::test_the_renderer_draws_in_cpp_or_as_it_did"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_on_screen_desk.py",
+   "topic": "the APC40 drawn from the live table",
+   "tests": [
+    {
+     "name": "test_the_desk_lights_the_live_layers_rows_and_follows_an_edit",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "rewrite",
+     "asserts": "on a built patch the lit set is the layer's rows plus invariants on both layers, removing, binding or disabling a row changes it at once with no MIDI adapter, and a retargeted row redraws while a fader keeps its pickup catch",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_desk.py::test_the_diagram_lights_the_loaded_loadables_desk_and_the_invariant_controls",
+      "tests/test_ui_desk.py::test_the_diagram_follows_an_edit_and_needs_no_midi_device",
+      "tests/test_ui_desk.py::test_the_cached_map_follows_a_row_on_send_b_switched_off",
+      "tests/test_desk.py::test_a_desk_edit_on_the_page_redraws_and_keeps_the_faders_catch"
+     ]
+    },
+    {
+     "name": "test_each_desk_control_has_one_unique_glyph_and_one_cell",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "rewrite",
+     "asserts": "LAYOUT has one entry per protocol control, no cells overlap, glyphs are unique and resolve on any channel, and every row of DEFAULT_MAP, the factory desk, the meta table and built patches has one",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_desk.py::test_one_layout_entry_per_protocol_control",
+      "tests/test_ui_desk.py::test_no_two_layout_entries_overlap",
+      "tests/test_ui_desk.py::test_glyphs_are_unique_and_short",
+      "tests/test_ui_desk.py::test_every_midi_row_shipped_has_a_glyph",
+      "tests/test_ui_desk.py::test_the_glyph_resolves_a_row_on_any_channel"
+     ]
+    },
+    {
+     "name": "test_a_controls_label_says_what_it_does",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "rewrite",
+     "asserts": "text() names enum, step and missing-param controls; empty bank slots have no label and filled ones their patch name; no colours or tooltips pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_desk.py::test_a_controls_text",
+      "tests/test_ui_desk.py::test_a_filled_pad_is_amber_and_an_empty_one_has_no_label"
+     ]
+    },
+    {
+     "name": "test_the_big_desk_labels_lit_controls_and_the_small_draws_glyphs",
+     "outcomes": [
+      "panel.30",
+      "panel.31"
+     ],
+     "how": "rewrite",
+     "asserts": "on a built patch, a big desk labels every lit control and none dark with no scroll; a narrow one draws glyphs only left of the panel",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_desk.py::test_the_big_desk_labels_every_lit_control_and_never_scrolls",
+      "tests/test_ui_desk.py::test_the_small_desk_draws_glyphs_only"
+     ]
+    },
+    {
+     "name": "test_send_b_draws_as_fine_unless_a_row_takes_it",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "merge",
+     "asserts": "SEND B draws as Fine lit while held, and a table row on it is drawn instead unless disabled",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_desk.py::test_send_b_is_drawn_as_fine_and_lit_while_held",
+      "tests/test_ui_desk.py::test_a_row_on_send_b_takes_the_button_as_the_adapter_says"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_on_screen_pad.py",
+   "topic": "the gamepad drawn from the live table; its four views",
+   "tests": [
+    {
+     "name": "test_the_pad_lights_each_rows_control_and_stops_at_once_when_disabled",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "rewrite",
+     "asserts": "every factory pad row lands on a control, touch and motion rows light the touchpad and tilt, and a disabled or re-pointed row stops lighting on the next read",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pad.py::test_a_disabled_row_does_not_light",
+      "tests/test_ui_pad.py::test_a_disabled_or_replaced_row_stops_showing_at_once",
+      "tests/test_ui_pad.py::test_every_factory_pad_row_lands_on_a_control",
+      "tests/test_ui_pad.py::test_touch_and_motion_rows_light_the_touchpad_and_the_tilt"
+     ]
+    },
+    {
+     "name": "test_a_free_control_shows_the_apps_built_in_job_in_grey",
+     "outcomes": [
+      "panel.31",
+      "panel.39"
+     ],
+     "how": "rewrite",
+     "asserts": "a free axis or quiet stick shows its built-in job and a route takes the words over; a sleeping pad still shows its model's rows; the window's rows equal what the router would do per control; the stick-quiet check matches the device",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pad.py::test_a_free_axis_says_what_the_app_does_with_it",
+      "tests/test_joycon_v0.py::test_a_joycons_stick_with_the_totem_off_says_what_it_does_and_no_dial",
+      "tests/test_joycon_v0.py::test_a_sleeping_pad_is_labelled_with_what_it_will_do",
+      "tests/test_joycon_v0.py::test_the_pad_window_says_the_layout_and_leaves_the_edge_its_table",
+      "tests/test_node_mode_pad.py::test_a_joycons_window_says_the_row_and_the_device_agrees"
+     ]
+    },
+    {
+     "name": "test_a_pair_lights_both_its_poles",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "merge",
+     "asserts": "a pair row, saved or node-mode, appears for both hat:N and hat:S",
+     "tier": "fast",
+     "from": [
+      "tests/test_paired_axes.py::test_the_pad_window_lights_both_poles",
+      "tests/test_node_mode_pad.py::test_a_pair_lights_both_its_poles_in_the_window"
+     ]
+    },
+    {
+     "name": "test_the_lanes_view_shows_routed_lanes_and_pairs",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "merge",
+     "asserts": "a routed stick direction shows in Lanes with its value, an unrouted one not, and the pairs group shows its up value and rest",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pad.py::test_a_routed_dial_lane_shows_in_lanes",
+      "tests/test_paired_axes.py::test_the_lanes_view_has_a_pairs_group"
+     ]
+    },
+    {
+     "name": "test_a_dialed_stick_is_labelled_and_an_absent_pad_rests",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "rewrite",
+     "asserts": "a dialed stick's label differs from the built-in job while the other keeps it, a second pad's dial leaves the primary alone, and an unplugged or other-deck pad reads zero through the public readout",
+     "tier": "fast",
+     "from": [
+      "tests/test_dial.py::test_the_pad_picture_shows_a_dialed_stick",
+      "tests/test_dial.py::test_a_second_pads_dial_route_leaves_the_primarys_stick_alone",
+      "tests/test_dial.py::test_an_unplugged_pad_draws_no_sectors_and_is_never_asked"
+     ]
+    },
+    {
+     "name": "test_each_pad_model_has_its_own_layout_one_entry_per_control",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "rewrite",
+     "asserts": "every button, hat and axis is on the layout once with a name, and each model's extras sit inside the design space without overlap; no glyph characters pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pad.py::test_one_layout_entry_per_control_the_pad_sends",
+      "tests/test_ui_pad.py::test_the_edge_draws_its_own_face_and_its_extras_without_overlap"
+     ]
+    },
+    {
+     "name": "test_every_view_draws_every_pad_in_the_same_room_and_never_scrolls",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "merge",
+     "asserts": "each of the four views with no pad, Xbox and Edge draws in one room with no scroll, picked by ui.pad_view stepping round; big labels lit controls, small glyphs only",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pad.py::test_every_view_draws_every_pad_and_never_scrolls",
+      "tests/test_ui_pad.py::test_the_big_pad_names_every_lit_control_and_never_scrolls",
+      "tests/test_ui_pad.py::test_the_small_pad_draws_glyphs_only",
+      "tests/test_ui_pad.py::test_the_header_steps_through_the_views"
+     ]
+    },
+    {
+     "name": "test_the_switch_draws_or_hides_the_pad",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "as-is",
+     "asserts": "ui.pad_diagram off draws no pad window and the desk keeps the column",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pad.py::test_the_switch_draws_it_and_hides_it"
+     ]
+    },
+    {
+     "name": "test_where_nanovg_cannot_draw_the_room_says_why",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "as-is",
+     "asserts": "without GL Faithful and Cockpit say why and Map and Lanes still work",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_pad.py::test_where_nanovg_cannot_draw_the_room_says_why"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_outputs_and_system.py",
+   "topic": "OUTPUT and SYSTEM say what is shown, what is black, every device and alert",
+   "tests": [
+    {
+     "name": "test_the_output_section_says_what_each_output_shows_and_why_black",
+     "outcomes": [
+      "panel.32"
+     ],
+     "how": "rewrite",
+     "asserts": "each output's line names its source and why it is black by reason code, and black_outputs answers fresh over dim, scene, master, bus cuts and wiring; no sentences or call counts pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_shell.py::test_the_output_page_says_what_each_output_shows",
+      "tests/test_ui_kept.py::test_why_an_output_is_black_follows_everything_it_is_made_of"
+     ]
+    },
+    {
+     "name": "test_the_footer_names_a_black_output_and_a_dim",
+     "outcomes": [
+      "panel.32"
+     ],
+     "how": "rewrite",
+     "asserts": "the footer names black outputs (not for a master dim) and shows the dim readout on every page while dimmed, nothing at full",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_shell.py::test_the_footer_names_a_black_output",
+      "tests/test_ui_shell.py::test_the_dim_is_first_on_output_and_the_footer_says_so_while_dimmed"
+     ]
+    },
+    {
+     "name": "test_system_lists_one_line_per_device_and_every_alert",
+     "outcomes": [
+      "panel.32"
+     ],
+     "how": "rewrite",
+     "asserts": "one line per device in list order (an error one in the warning colour), the config error, notes, dream reason, stall log and library path or missing library show only while true, and render errors stay in the banner with the panel hidden until dismissed",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_shell.py::test_system_page_shows_one_line_per_device",
+      "tests/test_ui_shell.py::test_system_page_shows_a_config_error_and_notes",
+      "tests/test_ui_shell.py::test_system_page_shows_the_dream_error_and_the_stall_log",
+      "tests/test_shared_library.py::test_the_system_page_says_where_the_library_is",
+      "tests/test_ui_shell.py::test_a_render_error_and_the_dream_error_show_in_the_red_banner"
+     ]
+    },
+    {
+     "name": "test_a_missing_device_is_said_on_output_the_graph_head_and_system",
+     "outcomes": [
+      "panel.32"
+     ],
+     "how": "rewrite",
+     "asserts": "a patch wiring a window or device the rig lacks gets a chip on OUTPUT, the GRAPH head and SYSTEM, and nothing otherwise",
+     "tier": "fast",
+     "from": [
+      "tests/test_device_wants.py::test_a_window_the_meta_lacks_is_said_on_output_and_the_graph_head",
+      "tests/test_device_wants.py::test_the_chip_draws_on_the_graph_head_the_loadable_strip_and_system"
+     ]
+    },
+    {
+     "name": "test_the_video_sound_line_shows_only_while_true",
+     "outcomes": [
+      "panel.32"
+     ],
+     "how": "as-is",
+     "asserts": "the video-sound line is drawn only while listening to the mix and the toggle stands in every state",
+     "tier": "fast",
+     "from": [
+      "tests/test_video_sound_path.py::test_the_line_is_there_only_while_it_is_true"
+     ]
+    },
+    {
+     "name": "test_the_footer_shows_each_library_line_once_per_saying",
+     "outcomes": [
+      "panel.32"
+     ],
+     "how": "merge",
+     "asserts": "a line said twice shows twice, one assigned every frame is not shown again, and it clears on time",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_loadable.py::test_a_line_assigned_every_frame_does_not_pin_the_footer",
+      "tests/test_ui_loadable.py::test_a_line_said_twice_shows_twice"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_players_board.py",
+   "topic": "the players board: mouse-only moves through the meta controller, the tray, keys",
+   "tests": [
+    {
+     "name": "test_a_token_dragged_or_clicked_across_changes_duty_as_one_said_step",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "rewrite",
+     "asserts": "drag or click-pick then lane moves the player's duty and its controllers' decks, writes the file, is undoable and said (footer and line agree, non-empty), from the small or large board and for an empty seat",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_dragging_a_token_across_changes_duty_and_says_so",
+      "tests/test_ui_players.py::test_a_click_on_the_token_then_the_lane_changes_duty",
+      "tests/test_ui_players.py::test_the_footer_chip_opens_it_large_and_it_moves_people_too",
+      "tests/test_ui_players.py::test_an_empty_seat_takes_a_duty_and_says_it_holds_nothing"
+     ]
+    },
+    {
+     "name": "test_a_controller_dragged_or_clicked_onto_a_token_registers_it",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "rewrite",
+     "asserts": "register runs through the meta controller with deck, on_players and controllers_of updated, clicking another controller of the same player only re-picks",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_dragging_a_controller_to_a_token_registers_it",
+      "tests/test_ui_players.py::test_a_controller_clicked_then_a_token_registers_it",
+      "tests/test_ui_players.py::test_a_click_on_the_targets_controller_gives_the_picked_one",
+      "tests/test_ui_players.py::test_a_click_on_the_same_players_other_controller_picks_that_one"
+     ]
+    },
+    {
+     "name": "test_a_drop_or_click_on_nothing_moves_nobody",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "merge",
+     "asserts": "a lane click with no pick, a drop outside any lane or in the token's own lane, a stray click after a move and a controller dragged to a lane move no duty and write no file",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_a_click_on_a_lane_with_nobody_picked_moves_nobody_and_says_how",
+      "tests/test_ui_players.py::test_a_drag_dropped_on_nothing_adopts_nothing",
+      "tests/test_ui_players.py::test_a_drop_on_nothing_moves_nobody",
+      "tests/test_ui_players.py::test_a_stray_click_on_a_lane_after_a_move_moves_nobody",
+      "tests/test_ui_players.py::test_a_token_dropped_in_its_own_lane_is_no_move",
+      "tests/test_ui_players.py::test_a_press_on_a_controller_is_not_a_press_on_its_token"
+     ]
+    },
+    {
+     "name": "test_a_drag_dies_with_its_board_or_esc",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "merge",
+     "asserts": "hiding or closing the board mid-drag, or Esc, drops the drag and the release moves nobody; the next drag works",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_a_drag_whose_board_went_away_never_lands",
+      "tests/test_ui_players.py::test_a_large_boards_drag_does_not_outlive_it_while_the_pane_draws",
+      "tests/test_ui_players.py::test_esc_drops_a_carried_token_and_the_release_moves_nobody"
+     ]
+    },
+    {
+     "name": "test_the_tray_lists_only_what_no_entry_reads",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "merge",
+     "asserts": "a pad or MIDI port no entry reads is loose and drawn, one an entry names, waits for or Hyperspace's own is not, a second APC40 or two pads of one model are seats of their own, and nothing is adopted by itself",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_the_tray_shows_a_pad_no_entry_reads",
+      "tests/test_ui_players.py::test_a_midi_port_nobody_lists_waits_in_the_tray_and_adopts_nothing_by_itself",
+      "tests/test_ui_players.py::test_a_pad_an_entry_is_off_for_or_waits_for_is_not_loose",
+      "tests/test_ui_players.py::test_a_port_an_entry_names_or_our_own_is_not_loose",
+      "tests/test_ui_players.py::test_a_desk_like_another_is_still_loose_and_gets_a_port_of_its_own",
+      "tests/test_ui_players.py::test_two_pads_of_one_model_loose_are_two_seats_one_drag_each"
+     ]
+    },
+    {
+     "name": "test_adopting_from_the_tray_writes_one_entry_and_one_undo_step",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "merge",
+     "asserts": "a drag or click from the tray onto a player writes one entry at the end of the shared list by its model (an APC40 as apc40) with the player qualifier, leaves the tray, and pushes its own undo step",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_dragging_from_the_tray_adopts_it_for_that_player",
+      "tests/test_ui_players.py::test_a_tray_item_clicked_then_a_token_adopts_it",
+      "tests/test_ui_players.py::test_a_pad_from_the_tray_is_adopted_by_its_model_and_named_for_rows",
+      "tests/test_ui_players.py::test_an_apc40_with_no_entry_is_drawn_as_itself_and_is_apc40",
+      "tests/test_ui_players.py::test_the_same_cell_clicked_again_is_no_second_seat",
+      "tests/test_ui_players.py::test_an_earlier_moves_undo_leaves_an_adopted_controller_with_its_holder"
+     ]
+    },
+    {
+     "name": "test_the_board_survives_midi_library_and_entry_failures",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "merge",
+     "asserts": "a failing MIDI look is said and pads still found, MIDI off never looks, a missing library lands the adopt for this run only, and a bad entry leaves the list empty, none raising",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_a_tray_that_cannot_look_for_midi_says_why_and_still_finds_pads",
+      "tests/test_ui_players.py::test_midi_off_on_this_mac_is_no_look",
+      "tests/test_ui_players.py::test_why_there_is_no_midi_is_said_on_the_board_not_a_crash",
+      "tests/test_ui_players.py::test_the_board_says_the_library_is_not_there_and_an_adopt_still_lands_this_run",
+      "tests/test_ui_players.py::test_a_bad_entry_in_the_walk_doesnt_reach_the_board"
+     ]
+    },
+    {
+     "name": "test_a_write_that_failed_or_a_controller_unplugged_is_said",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "merge",
+     "asserts": "a move or undo whose file write fails still lands and is a warning, and an undo of an unplugged controller is refused in words until it is back",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_a_file_that_did_not_follow_the_undo_is_a_warning_on_the_line",
+      "tests/test_ui_players.py::test_a_move_the_file_did_not_keep_says_so",
+      "tests/test_ui_players.py::test_a_controller_unplugged_since_stays_and_the_board_says_why"
+     ]
+    },
+    {
+     "name": "test_a_board_with_no_list_is_read_only",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "rewrite",
+     "asserts": "a tray drag on a board with no list leaves the player's controllers exactly as before",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_a_board_with_no_list_is_read_only_as_it_was"
+     ]
+    },
+    {
+     "name": "test_the_chip_turns_a_controller_on_or_off_on_this_mac_alone",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "as-is",
+     "asserts": "the chip writes this Mac's file and leaves the shared list unchanged",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_the_chip_turns_a_controller_on_or_off_on_this_mac_alone"
+     ]
+    },
+    {
+     "name": "test_the_o_key_opens_the_board_only_bare",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "merge",
+     "asserts": "bare O toggles the large board even with the panel folded, a modifier or a table row on O stands it down, and with no meta controller there is no board",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_the_key_opens_it_and_esc_closes_it_and_a_modifier_does_neither",
+      "tests/test_ui_players.py::test_it_opens_with_the_panel_folded",
+      "tests/test_ui_players.py::test_a_row_learned_onto_the_key_keeps_it",
+      "tests/test_ui_players.py::test_a_panel_with_no_meta_controller_draws_no_board"
+     ]
+    },
+    {
+     "name": "test_esc_goes_to_the_text_field_then_the_board_then_graph",
+     "outcomes": [
+      "panel.33"
+     ],
+     "how": "merge",
+     "asserts": "Esc closes an open text field first, then the board without reaching GRAPH, clears a pick, goes to GRAPH with no board, and a stale stamp from another context never takes GRAPH's Esc",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_esc_in_a_text_field_leaves_the_board_open",
+      "tests/test_ui_players.py::test_esc_closing_the_board_does_not_also_reach_graph",
+      "tests/test_ui_players.py::test_esc_with_a_board_on_screen_still_lets_go_of_the_pick",
+      "tests/test_ui_players.py::test_esc_with_no_board_on_screen_is_graphs",
+      "tests/test_ui_players.py::test_a_stamp_from_another_imgui_context_never_takes_graphs_esc"
+     ]
+    },
+    {
+     "name": "test_the_app_hands_the_panel_its_meta_controller",
+     "outcomes": [
+      "panel.25",
+      "panel.33"
+     ],
+     "how": "rewrite",
+     "asserts": "the panel the app builds has the app's meta controller and draws the board, asserted on the built objects rather than app.py's text",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_players.py::test_the_app_hands_the_panel_its_meta_controller"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_kinect_pane.py",
+   "topic": "a Kinect's pane asks through request and shows telemetry",
+   "tests": [
+    {
+     "name": "test_tilt_is_sent_on_release_and_go_and_level_each_once",
+     "outcomes": [
+      "panel.34"
+     ],
+     "how": "merge",
+     "asserts": "dragging tilt asks nothing until release, then one request; typed tilt, go and level each send one",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kinect.py::test_tilt_is_sent_on_release_and_never_while_dragging",
+      "tests/test_ui_kinect.py::test_go_and_level_are_the_other_deliberate_actions"
+     ]
+    },
+    {
+     "name": "test_every_control_asks_through_request_with_its_value",
+     "outcomes": [
+      "panel.34"
+     ],
+     "how": "merge",
+     "asserts": "ir, exposure, led, video, restart, reconnect and flicker go through request by value, auto exposure first asks to turn it off",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kinect.py::test_the_infrared_and_exposure_are_sent_on_release_by_value",
+      "tests/test_ui_kinect.py::test_the_led_video_and_streams_ask_for_what_was_picked",
+      "tests/test_ui_kinect.py::test_auto_exposure_starts_as_the_sensor_treats_it_on"
+     ]
+    },
+    {
+     "name": "test_drawing_asks_nothing_and_writes_no_param",
+     "outcomes": [
+      "panel.34"
+     ],
+     "how": "merge",
+     "asserts": "twenty frames of drawing ask and place nothing and write no param; the pane only tells the device it is watched",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kinect.py::test_nothing_is_asked_by_drawing",
+      "tests/test_ui_kinect.py::test_the_pane_tells_the_device_it_is_looked_at"
+     ]
+    },
+    {
+     "name": "test_a_control_that_cannot_act_asks_nothing",
+     "outcomes": [
+      "panel.34"
+     ],
+     "how": "merge",
+     "asserts": "a control the device cannot use, every control with no sensor, and a setting a sink row drives ask nothing, with their reason shown; restart still asks",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kinect.py::test_a_control_the_device_cannot_use_is_disabled_with_its_word",
+      "tests/test_ui_kinect.py::test_no_sensor_says_so_on_every_control_and_asks_nothing",
+      "tests/test_ui_kinect.py::test_a_setting_a_sink_row_drives_is_the_routes_not_the_sliders"
+     ]
+    },
+    {
+     "name": "test_the_placement_is_this_run_only_and_says_so",
+     "outcomes": [
+      "panel.34"
+     ],
+     "how": "as-is",
+     "asserts": "far and mirror go through place, not request, with the not-saved line shown",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kinect.py::test_the_placement_is_this_run_only_and_says_so"
+     ]
+    },
+    {
+     "name": "test_the_telemetry_shows_the_snapshot",
+     "outcomes": [
+      "panel.34"
+     ],
+     "how": "rewrite",
+     "asserts": "the snapshot's model, nearest, median, point count and tilt appear in the drawn text; no separators pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_kinect.py::test_the_telemetry_reads_the_snapshot"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_analyzer.py",
+   "topic": "analyzer scenes, resets, bands, the band editor; the analyzer's name",
+   "tests": [
+    {
+     "name": "test_reset_goes_to_the_selected_scene",
+     "outcomes": [
+      "panel.35"
+     ],
+     "how": "as-is",
+     "asserts": "after select_scene(4) a band reset lands on that scene's trim",
+     "tier": "fast",
+     "from": [
+      "tests/test_control.py::test_reset_resolves_to_selected_scene"
+     ]
+    },
+    {
+     "name": "test_reset_all_is_undone_by_a_second_press_within_the_window",
+     "outcomes": [
+      "panel.35"
+     ],
+     "how": "merge",
+     "asserts": "a second press inside UNDO_S restores and disarms, after it lapses a press is a fresh reset, and a scene change drops the undo",
+     "tier": "fast",
+     "from": [
+      "tests/test_control.py::test_reset_all_undo_window",
+      "tests/test_control.py::test_undo_window_lapses",
+      "tests/test_control.py::test_scene_change_discards_undo"
+     ]
+    },
+    {
+     "name": "test_adding_or_removing_a_band_rebuilds_the_params_and_the_editor_follows",
+     "outcomes": [
+      "panel.35"
+     ],
+     "how": "merge",
+     "asserts": "band.add, remove and move change the band.* params and the editor draws at every count from one to N_MAX",
+     "tier": "slow",
+     "from": [
+      "tests/test_ui_bands.py::test_editor_add_remove_follow_the_registry",
+      "tests/test_ui_bands.py::test_editor_draws_at_every_band_count"
+     ]
+    },
+    {
+     "name": "test_the_band_editor_writes_only_through_band_f_and_q",
+     "outcomes": [
+      "panel.36"
+     ],
+     "how": "merge",
+     "asserts": "apply_fq writes band.<i>.f and .q through the registry clamped; an edge drag keeps the other edge and never flips; fit_box spans the box either way up, clamped",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_bands.py::test_apply_fq_writes_through_the_registry",
+      "tests/test_ui_bands.py::test_drag_edge_moves_one_edge_and_keeps_the_other",
+      "tests/test_ui_bands.py::test_fit_box_clamps_to_the_params_ranges",
+      "tests/test_ui_bands.py::test_fit_box_is_the_frequency_extent_either_way_up"
+     ]
+    },
+    {
+     "name": "test_the_band_group_is_called_the_analyzer_in_every_word",
+     "outcomes": [
+      "panel.42"
+     ],
+     "how": "new",
+     "asserts": "word, title and part say the analyzer for the band group and its key for any other, never raising on a hand-edited value; the saved keys are unchanged",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_node_mode_saved_form.py",
+   "topic": "node mode's saved form: lenient read, one entry each, written only when pointed",
+   "tests": [
+    {
+     "name": "test_a_bad_or_second_entry_is_noted_and_left_out",
+     "outcomes": [
+      "panel.37"
+     ],
+     "how": "merge",
+     "asserts": "six malformed entries each read to an empty NodeMode with one note, a second entry for a controller loses with a note, an unknown kind is kept",
+     "tier": "fast",
+     "from": [
+      "tests/test_nodemode.py::test_what_is_not_an_entry_is_said_and_left_out",
+      "tests/test_nodemode.py::test_a_second_entry_for_one_controller_loses_and_a_kind_unknown_here_is_kept"
+     ]
+    },
+    {
+     "name": "test_entries_are_one_per_player_and_controller_in_one_order",
+     "outcomes": [
+      "panel.37",
+      "panel.38",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "entries read in either order give one NodeMode; pointing and leaving keep one entry per controller; a second player's desk and a pad on another node get their own entries",
+     "tier": "fast",
+     "from": [
+      "tests/test_nodemode.py::test_the_entries_read_in_one_order_and_another_node_just_switches",
+      "tests/test_node_desk.py::test_a_held_desk_is_player_twos_on_its_own_address",
+      "tests/test_node_mode_pad.py::test_chosen_per_controller_a_desk_and_a_pad_on_two_nodes"
+     ]
+    },
+    {
+     "name": "test_the_file_differs_only_by_the_node_mode_key_while_pointed",
+     "outcomes": [
+      "panel.37",
+      "panel.39"
+     ],
+     "how": "as-is",
+     "asserts": "a save with node mode left is byte-identical, pointed differs only by node_mode, routes kept",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_the_saved_file_is_byte_identical_and_only_the_key_differs"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_node_mode_map.py",
+   "topic": "a controller's node-mode map is derived: what fills, what is kept, what is over, what is refused",
+   "tests": [
+    {
+     "name": "test_params_fill_the_freedoms_in_order_continuous_then_dropdowns",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "parametrized desk and pad: continuous params fill freedoms in order (knobs then faders), a desk's dropdowns after them picking a choice per stretch, a pad's on LB, RB then stick clicks, enums with one or callable choices left out, a filled fader picks up on crossing",
+     "tier": "fast",
+     "from": [
+      "tests/test_nodemode.py::test_the_params_fill_the_freedoms_in_order",
+      "tests/test_nodemode.py::test_a_desk_fills_continuous_params_then_dropdowns_and_a_pad_only_continuous",
+      "tests/test_node_desk.py::test_a_fader_filled_picks_up_and_a_full_desk_is_knobs_then_faders",
+      "tests/test_node_desk.py::test_a_knob_on_a_dropdown_picks_a_choice_per_stretch_and_its_ring_says_which",
+      "tests/test_node_mode_pad.py::test_a_pads_dropdowns_go_on_its_bumpers_then_its_stick_clicks",
+      "tests/test_node_mode_pad.py::test_when_the_pairs_hold_continuous_params_the_dropdowns_go_to_the_stick_clicks",
+      "tests/test_nodemode.py::test_a_node_of_only_dropdowns_lets_a_desk_and_a_pad_in",
+      "tests/test_nodemode.py::test_a_dropdown_with_one_choice_or_a_list_asked_each_time_is_not_filled"
+     ]
+    },
+    {
+     "name": "test_each_pad_model_fills_only_the_axes_it_has",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "each model fills its axes then free pairs in order with push depth, never a control its layout holds or a lone button, a Joy-Con cycling only buttons it has, the same each time",
+     "tier": "slow",
+     "from": [
+      "tests/test_node_mode_pad.py::test_each_model_fills_the_axes_it_has_in_order",
+      "tests/test_nodemode.py::test_one_file_fills_what_each_controller_has",
+      "tests/test_node_mode_pad.py::test_a_joycon_cycles_on_the_buttons_it_has",
+      "tests/test_node_mode_pad.py::test_no_model_fills_a_control_its_layout_holds_or_a_lone_button"
+     ]
+    },
+    {
+     "name": "test_a_mapping_already_on_the_nodes_params_stays",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "a patch or hand row on a node param lands it in kept and the rest fill what is left, never taking that row's knob or moving a continuous param off its knob",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_mapping_already_on_the_node_stays_and_the_rest_fill",
+      "tests/test_nodemode.py::test_a_mapping_on_the_node_stays_and_the_rest_fill_what_is_left",
+      "tests/test_node_mode_pad.py::test_a_mapping_on_the_nodes_param_keeps_it_out",
+      "tests/test_node_desk.py::test_a_saved_row_on_a_dropdown_moves_no_continuous_param_off_its_knob",
+      "tests/test_node_desk.py::test_a_knob_left_free_that_holds_a_dropdowns_row_stays_that_rows"
+     ]
+    },
+    {
+     "name": "test_a_control_a_row_reads_is_never_taken",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "a row elsewhere on a control takes it out of the fill however it spells the control; a pair takes both poles; a disabled row, a pair no pad has, or another player's row take nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_nodemode.py::test_a_row_elsewhere_takes_its_freedom_so_one_stick_never_moves_two_things",
+      "tests/test_node_mode_pad.py::test_a_row_on_the_pad_takes_its_control_wherever_it_aims",
+      "tests/test_node_mode_pad.py::test_a_row_is_read_however_it_spells_its_control",
+      "tests/test_node_mode_pad.py::test_a_switched_off_row_holds_nothing",
+      "tests/test_nodemode.py::test_a_pair_is_one_degree_of_freedom_and_a_row_on_it_takes_both_poles",
+      "tests/test_nodemode.py::test_a_pair_no_pad_can_have_takes_no_freedom",
+      "tests/test_nodemode.py::test_another_players_mapping_stays_and_takes_no_freedom_of_this_controller"
+     ]
+    },
+    {
+     "name": "test_gates_modifiers_and_dropdown_buttons_avoid_what_rows_read",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "a gate source or modifier input is no freedom, dropdowns avoid buttons rows read and GUIDE, and an edited gate or learned route moves the fill",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_pad.py::test_a_control_a_gate_or_a_modifier_reads_is_no_freedom",
+      "tests/test_node_mode_pad.py::test_no_dropdown_takes_a_button_a_row_reads_or_guide",
+      "tests/test_node_mode_pad.py::test_a_gate_edited_in_place_moves_the_fill",
+      "tests/test_node_mode_pad.py::test_a_learn_onto_a_filled_axis_lands_and_the_fill_moves_off_it"
+     ]
+    },
+    {
+     "name": "test_meta_params_aliases_and_reserved_controls_are_never_filled",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "over every pointable node no row is on a meta param, reserved, clip pad, master or crossfader controls dispatch as before, a non-modulatable param gets no pad row",
+     "tier": "slow",
+     "from": [
+      "tests/test_nodemode.py::test_a_meta_param_is_never_filled",
+      "tests/test_node_desk.py::test_no_meta_param_is_ever_a_row",
+      "tests/test_node_desk.py::test_node_mode_never_takes_a_clip_pad_master_the_crossfader_or_a_meta_control",
+      "tests/test_node_desk.py::test_a_reserved_control_is_no_freedom_whatever_the_profile_lists",
+      "tests/test_node_mode_pad.py::test_no_row_on_a_meta_param_and_a_param_no_route_can_move_is_left_out"
+     ]
+    },
+    {
+     "name": "test_what_does_not_fit_is_listed_not_paged",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "more params than freedoms give one row per freedom and the rest in fit.over, a leftover dropdown too",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_what_does_not_fit_is_listed_and_not_paged",
+      "tests/test_nodemode.py::test_a_node_that_does_not_fit_lists_what_is_over_and_does_not_page",
+      "tests/test_node_desk.py::test_a_node_whose_continuous_params_fill_the_desk_leaves_its_dropdown_over"
+     ]
+    },
+    {
+     "name": "test_the_pane_lists_the_map_the_kept_and_the_over",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "rewrite",
+     "asserts": "the pane lists each mapped control and its param, the kept param, all over params wrapped at any width, and an asleep line when the desk is elsewhere",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_the_words_are_the_map_then_the_kept_then_the_over",
+      "tests/test_node_mode_graph.py::test_what_did_not_fit_is_listed_whole_at_any_width"
+     ]
+    },
+    {
+     "name": "test_entering_on_no_node_or_nothing_fillable_is_refused",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "no node, no params, nothing fillable or an unknown desk shape is refused in words, changes no pointer, and draws no chip or a chip that does nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_nodemode.py::test_you_enter_with_a_node_selected_and_a_node_with_no_params_cannot",
+      "tests/test_node_desk.py::test_a_desk_of_no_known_shape_and_a_node_with_nothing_are_refused",
+      "tests/test_node_mode_pad.py::test_refusals_are_the_routes",
+      "tests/test_node_mode_graph.py::test_a_node_with_no_params_gets_no_point_chip",
+      "tests/test_node_mode_graph.py::test_a_bring_that_is_refused_says_so_and_a_grey_chip_does_nothing"
+     ]
+    },
+    {
+     "name": "test_only_a_players_first_desk_or_pad_enters",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "a player's second desk or pad is refused, a generic box or switched-off entry listed first is not the first desk, and another player's pad gets its own rows",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_players_second_desk_is_refused_in_words",
+      "tests/test_node_desk.py::test_a_generic_box_listed_above_the_apc40_is_not_its_players_first_desk",
+      "tests/test_node_desk.py::test_an_entry_switched_off_was_never_a_first_desk",
+      "tests/test_node_mode_pad.py::test_a_second_pad_of_a_player_is_refused_and_its_own_player_has_its_own_rows"
+     ]
+    },
+    {
+     "name": "test_every_filled_control_reaches_its_param_over_awkward_tables",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "over twelve awkward tables every filled control dispatches to its param alone and every param is filled, kept or over",
+     "tier": "slow",
+     "from": [
+      "tests/test_node_desk.py::test_every_filled_control_reaches_its_param_over_an_awkward_table",
+      "tests/test_node_desk.py::test_a_disabled_invariant_row_gives_its_knob_to_the_fill"
+     ]
+    },
+    {
+     "name": "test_a_modulators_route_does_not_block_a_fill_but_a_pads_does",
+     "outcomes": [
+      "panel.38",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "an lfo route's param fills while a pad axis route's is kept, and a non-performer op keeps its param out",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_route_from_a_modulator_does_not_keep_its_param_from_filling_but_a_pads_does",
+      "tests/test_node_desk.py::test_a_modulators_row_that_no_plan_can_rest_keeps_its_param"
+     ]
+    },
+    {
+     "name": "test_a_desk_filled_first_is_untouched_by_a_later_pad_or_a_nap",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "merge",
+     "asserts": "a pad pointed later, or a sleeping pad, leaves the desk's row objects identical",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_pad.py::test_a_desk_fills_first_and_a_pad_pointed_later_changes_nothing_of_its",
+      "tests/test_node_mode_pad.py::test_a_nap_moves_no_map_and_no_later_pads"
+     ]
+    },
+    {
+     "name": "test_the_chip_offers_point_move_bring_and_leave",
+     "outcomes": [
+      "panel.38"
+     ],
+     "how": "rewrite",
+     "asserts": "pressing the chip in each state does point, move, bring or leave",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_the_chip_says_point_move_bring_and_leave"
+     ]
+    },
+    {
+     "name": "test_the_eye_and_a_slot_effects_knobs_are_pointable_on_their_node",
+     "outcomes": [
+      "panel.38",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "eye.fov and distance are fillable on the scene node, and an effect with a slot gives rows and cables on its own one set of knobs",
+     "tier": "fast",
+     "from": [
+      "tests/test_graphview.py::test_the_eye_is_pointable_on_the_scene_as_it_was_on_the_camera_node",
+      "tests/test_node_mode_graph.py::test_node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_node_mode_rows.py",
+   "topic": "node mode's rows: only in the NodeDesk, shadowing and restoring, decks, modulators",
+   "tests": [
+    {
+     "name": "test_node_rows_are_never_in_the_table_the_file_or_routes",
+     "outcomes": [
+      "panel.37",
+      "panel.38",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "desk(), routes(), bindings and to_json() are unchanged by pointing (only node_mode saved), rows come from the saved state and leaving empties them",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_rows_are_not_in_the_table_the_file_or_the_routes",
+      "tests/test_node_mode_pad.py::test_the_rows_are_not_in_the_table_the_file_or_the_routes",
+      "tests/test_node_desk.py::test_rows_come_from_the_saved_state_and_nothing_else"
+     ]
+    },
+    {
+     "name": "test_a_shadowed_row_returns_when_node_mode_leaves",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "a filled knob dispatches to the node row and an unfilled one keeps its saved row, a saved fader picks up again on leave, rings restore, and under() agrees with dispatch for cc:* and role-spelled rows",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_row_shadowed_comes_back_and_a_control_not_filled_keeps_its_row",
+      "tests/test_node_desk.py::test_a_saved_fader_under_node_mode_does_not_jump_when_it_comes_back",
+      "tests/test_node_desk.py::test_leaving_restores_the_rings_of_the_layers",
+      "tests/test_node_desk.py::test_under_asks_what_dispatch_does_on_an_any_channel_row",
+      "tests/test_node_desk.py::test_under_reads_a_row_spelling_its_own_role"
+     ]
+    },
+    {
+     "name": "test_shift_keeps_the_global_layer_and_the_held_route",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "in node mode SHIFT dispatches the global layer untouched and the node rows return after; the held route stays held",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_shift_is_the_global_layer_as_it_was",
+      "tests/test_node_desk.py::test_shift_does_not_let_a_held_param_go"
+     ]
+    },
+    {
+     "name": "test_a_modulator_on_a_held_param_stands_down_and_rides_again",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "a lane, LFO or role-qualified route on a filled param stops with its row kept and rides on leave, undo or re-point, every built-in lane counting; a param over keeps its modulator; a load rests or frees them",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_filled_param_rests_its_modulators_and_they_come_back_on_leave",
+      "tests/test_node_mode_pad.py::test_a_modulators_route_rests_and_comes_back_on_leave",
+      "tests/test_node_desk.py::test_a_new_built_in_lane_counts_as_a_modulator_by_import",
+      "tests/test_node_desk.py::test_a_qualified_modulator_route_rests_as_a_plain_one_does",
+      "tests/test_node_desk.py::test_a_param_past_the_desk_keeps_its_modulators",
+      "tests/test_node_desk.py::test_undo_and_re_pointing_bring_them_back",
+      "tests/test_node_desk.py::test_a_load_rests_them_again_and_another_load_lets_go"
+     ]
+    },
+    {
+     "name": "test_what_fills_and_what_is_held_off_are_one_rule",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "as-is",
+     "asserts": "over every source and op a param is filled exactly when node_holds rests its row",
+     "tier": "slow",
+     "from": [
+      "tests/test_node_desk.py::test_what_fills_and_what_is_held_off_are_one_rule_over_every_shape"
+     ]
+    },
+    {
+     "name": "test_a_chase_through_node_mode_commits_without_a_jump",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "a committed or held chase keeps its look through enter and leave, a stick push under chase commits into the base, and a knob turned in a visit stays",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_chase_commit_comes_through_a_visit_with_nothing_turned",
+      "tests/test_node_desk.py::test_a_chase_held_into_a_visit_keeps_its_ledger_too",
+      "tests/test_node_mode_pad.py::test_a_chase_through_the_mode_commits_and_stays",
+      "tests/test_node_mode_pad.py::test_a_commit_then_a_leave_does_not_jump",
+      "tests/test_node_desk.py::test_a_knob_turned_in_a_visit_stays_where_it_was_left"
+     ]
+    },
+    {
+     "name": "test_a_desk_or_pad_on_the_other_deck_reaches_nothing_here",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "a desk or pad acting on the other deck, or unplugged, holds no route here, moves no param here and draws no dial face",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_desk_that_does_not_act_here_holds_nothing",
+      "tests/test_node_desk.py::test_a_patch_on_the_other_deck_reaches_no_knob_and_no_param",
+      "tests/test_node_mode_pad.py::test_a_pad_on_the_other_deck_runs_nothing_here_and_moves_nothing",
+      "tests/test_node_mode_pad.py::test_a_patch_on_the_other_deck_reaches_no_pad_here",
+      "tests/test_dial.py::test_a_pad_on_the_other_deck_moves_no_face_here"
+     ]
+    },
+    {
+     "name": "test_enter_moves_the_pointer_and_is_one_undo_step",
+     "outcomes": [
+      "panel.38",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "enter on a deck moves the pointer there and saves the pointing in one step (none if already saved), two enters then undo restore the first, the pad's enter leaves the desk's entry",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_enter_is_an_edit_of_the_patch_looked_at_and_brings_the_desk",
+      "tests/test_node_desk.py::test_entering_where_it_is_already_saved_brings_the_desk_and_edits_nothing",
+      "tests/test_node_desk.py::test_re_pointing_is_one_undo_step_and_the_rows_follow",
+      "tests/test_node_mode_pad.py::test_a_chip_per_controller_and_entering_is_one_undo_step",
+      "tests/test_node_mode_pad.py::test_enter_brings_the_pad_and_a_load_moves_no_pointer"
+     ]
+    },
+    {
+     "name": "test_a_load_moves_no_pointer_and_copy_on_air_carries_it",
+     "outcomes": [
+      "panel.37",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "a load keeps the pointer with rows waiting on the other deck, each deck takes its own patch's pointing, and copy_on_air carries it",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_load_moves_no_pointer",
+      "tests/test_node_desk.py::test_a_copy_on_air_carries_the_pointing_and_its_rows_wait",
+      "tests/test_node_desk.py::test_two_patches_point_the_desk_each_on_its_own_deck"
+     ]
+    },
+    {
+     "name": "test_a_knob_or_stick_drives_its_filled_param_and_releases_to_base",
+     "outcomes": [
+      "panel.38",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "a CC moves the param to 1.0 with the ring at 127, a stick push follows and returns on release, a stick at rest moves nothing on entry, a trigger takes the whole throw",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_knob_moves_the_nodes_param_and_its_ring_says_so",
+      "tests/test_node_mode_pad.py::test_a_stick_pushes_and_the_look_comes_back_on_release",
+      "tests/test_node_mode_pad.py::test_a_stick_at_rest_moves_nothing_when_the_mode_goes_up",
+      "tests/test_node_mode_pad.py::test_a_trigger_takes_the_whole_throw"
+     ]
+    },
+    {
+     "name": "test_learn_on_a_filled_control_lands_and_says_under_node_mode",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "a filled knob is not invariant, a Learn on it writes the table row, says under node mode and dispatches after leave; a pair's consent never asks about a node row",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_an_armed_learn_lands_on_a_filled_knob_and_says_it_is_under",
+      "tests/test_node_desk.py::test_a_learn_is_not_invariant_on_a_filled_knob",
+      "tests/test_node_desk.py::test_a_pairs_consent_does_not_ask_about_a_derived_row"
+     ]
+    },
+    {
+     "name": "test_a_route_deleted_in_a_visit_clears_the_trim",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "as-is",
+     "asserts": "deleting the held route during a visit clears the param's trim",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_a_route_deleted_in_a_visit_is_a_row_lost"
+     ]
+    },
+    {
+     "name": "test_fine_scales_a_node_mode_knob_without_a_jump",
+     "outcomes": [
+      "panel.3",
+      "panel.39"
+     ],
+     "how": "as-is",
+     "asserts": "FINE held scales a node-mode knob to a tenth and on release the ring re-bases with no jump",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_fine_and_node_mode_on_the_same_knob"
+     ]
+    },
+    {
+     "name": "test_node_rows_survive_a_device_reapply",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "rewrite",
+     "asserts": "a device re-apply and its listeners leave the node desk object and its rows intact; no AST walk of app.main",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_install_is_once_in_main_and_no_device_listener_replaces_it"
+     ]
+    },
+    {
+     "name": "test_the_sequencer_page_and_node_mode_stand_together",
+     "outcomes": [
+      "panel.39",
+      "panel.40"
+     ],
+     "how": "as-is",
+     "asserts": "with the seq page up the page's pad row and the node's knob row are both active",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_desk.py::test_the_seq_page_and_node_mode_stand_together"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_node_mode_on_graph.py",
+   "topic": "node mode's rows drawn on GRAPH as their own cables",
+   "tests": [
+    {
+     "name": "test_one_node_mode_cable_per_row_on_the_pointed_nodes_ports",
+     "outcomes": [
+      "panel.8",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "one cable per row on the pointed node's base pins from the desk or pad, none when nothing points, none duplicated as a route, a pin made for a param with none, and a drag onto it refused",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_a_cable_for_every_row_that_acts_and_none_when_nothing_points",
+      "tests/test_node_mode_pad.py::test_a_cable_for_every_row_landing_as_a_route_does",
+      "tests/test_node_mode_graph.py::test_a_node_whose_params_sit_elsewhere_gets_its_cables_on_itself",
+      "tests/test_node_mode_graph.py::test_a_param_with_no_port_of_its_own_gets_one"
+     ]
+    },
+    {
+     "name": "test_a_node_mode_cable_is_its_own_kind_and_dormant_away",
+     "outcomes": [
+      "panel.31",
+      "panel.39"
+     ],
+     "how": "rewrite",
+     "asserts": "kind NODE_MODE, live here; dormant and off when the desk or pad is on the other deck until enter brings it; node_row_away follows the pointer; no label text or palette pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_nodemode.py::test_a_node_mode_cable_is_its_own_kind_drawn_and_labelled",
+      "tests/test_node_mode_graph.py::test_a_cable_on_the_other_deck_is_faint_and_says_so",
+      "tests/test_node_mode_pad.py::test_the_cable_is_dormant_with_the_pad_on_the_other_deck",
+      "tests/test_node_mode_graph.py::test_the_desks_colour_is_the_cables_and_faint_when_the_desk_is_elsewhere"
+     ]
+    },
+    {
+     "name": "test_a_node_mode_cable_reads_its_params_value",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "the cable's live value is the param's effective norm, following a stick push, None and dormant when the pad is lost",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_a_cable_reads_its_param_and_stays_lit_with_no_lane",
+      "tests/test_node_mode_pad.py::test_a_pads_wire_follows_its_stick_and_sleeps_with_it"
+     ]
+    },
+    {
+     "name": "test_a_held_or_shadowed_route_is_drawn_off_and_comes_back",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "a held route is off with the holds label and normal after leave, a loop-cut or disabled route promised nothing, a saved row under a filled control faint",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_a_route_at_rest_says_so_and_comes_back",
+      "tests/test_node_mode_graph.py::test_a_route_a_loop_will_cut_is_promised_nothing",
+      "tests/test_node_mode_graph.py::test_a_switched_off_route_is_promised_nothing",
+      "tests/test_node_mode_graph.py::test_a_saved_row_under_a_filled_control_is_drawn_faint_and_says_so"
+     ]
+    },
+    {
+     "name": "test_a_folded_group_gives_node_mode_cables_boundary_pins",
+     "outcomes": [
+      "panel.11",
+      "panel.39"
+     ],
+     "how": "as-is",
+     "asserts": "a folded group records ends and an in-pin per node-mode cable",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_a_folded_group_gives_each_node_mode_cable_its_boundary_pin"
+     ]
+    },
+    {
+     "name": "test_a_selected_node_mode_cable_or_bundle_offers_leave",
+     "outcomes": [
+      "panel.20",
+      "panel.39"
+     ],
+     "how": "merge",
+     "asserts": "selecting either says node mode and its leave chip ends node mode",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_a_selected_bundle_says_leave_and_offers_it",
+      "tests/test_node_mode_graph.py::test_a_selected_cable_says_node_mode_in_words_and_offers_leave"
+     ]
+    },
+    {
+     "name": "test_the_pane_counts_this_desks_resting_routes",
+     "outcomes": [
+      "panel.39"
+     ],
+     "how": "as-is",
+     "asserts": "the resting count covers this desk's held routes only",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_the_pane_counts_this_desks_routes_that_come_back"
+     ]
+    },
+    {
+     "name": "test_the_on_screen_desk_shows_the_node_row",
+     "outcomes": [
+      "panel.31"
+     ],
+     "how": "as-is",
+     "asserts": "pointed, K1 lights as the node row with its param's label and is not mappable",
+     "tier": "fast",
+     "from": [
+      "tests/test_node_mode_graph.py::test_the_on_screen_desk_shows_the_row_and_rebuilds_on_a_change"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_sequencer_page.py",
+   "topic": "the APC40 sequencer page and the on-screen SEQ grid",
+   "tests": [
+    {
+     "name": "test_send_a_enters_only_with_the_sequencer_and_follows_the_desk",
+     "outcomes": [
+      "panel.40"
+     ],
+     "how": "merge",
+     "asserts": "SEND A does nothing with no sequencer, else shows the page with steps green and lane 1 selected, a second press leaves, and the page goes with the desk across decks",
+     "tier": "fast",
+     "from": [
+      "tests/test_seq_page.py::test_send_a_does_nothing_until_the_sequencer_is_there",
+      "tests/test_seq_page.py::test_send_a_enters_and_the_grid_redraws_from_the_steps",
+      "tests/test_meta_controller.py::test_the_sequencer_page_goes_with_the_desk"
+     ]
+    },
+    {
+     "name": "test_a_pad_toggles_its_step_and_clip_stop_sets_the_length",
+     "outcomes": [
+      "panel.40"
+     ],
+     "how": "merge",
+     "asserts": "a pad toggles its step and loads no slot, a load leaves the page up, clip stop k sets the length with columns past it inert, and neither track 8's stop nor a held bank pad saves",
+     "tier": "fast",
+     "from": [
+      "tests/test_seq_page.py::test_a_pad_toggles_a_step_and_loads_no_loadable",
+      "tests/test_seq_page.py::test_clip_stop_sets_the_length_and_clip_stop_8_does_not_save",
+      "tests/test_seq_page.py::test_a_bank_pad_held_across_send_a_never_saves"
+     ]
+    },
+    {
+     "name": "test_a_scene_selects_then_mutes_and_leaves_render_toggles",
+     "outcomes": [
+      "panel.40"
+     ],
+     "how": "merge",
+     "asserts": "scene 1 selects then mutes, view.points untouched until the page is left, and SHIFT moves the knobs not the grid",
+     "tier": "fast",
+     "from": [
+      "tests/test_seq_page.py::test_scene_1_selects_then_mutes_and_leaves_the_render_toggles",
+      "tests/test_seq_page.py::test_the_render_toggle_comes_back_on_leaving",
+      "tests/test_seq_page.py::test_shift_inside_the_page_moves_the_knobs_not_the_grid"
+     ]
+    },
+    {
+     "name": "test_the_lights_follow_one_rule_and_send_only_the_diff",
+     "outcomes": [
+      "panel.40"
+     ],
+     "how": "merge",
+     "asserts": "green on, red muted, yellow under the playhead on the desk and the SEQ grid alike; only changed notes are sent and a power cycle resends",
+     "tier": "fast",
+     "from": [
+      "tests/test_seq_page.py::test_an_advancing_playhead_sends_only_the_diff",
+      "tests/test_seq_page.py::test_a_power_cycle_with_the_page_up_resends_the_page",
+      "tests/test_ui_seq.py::test_the_cells_use_the_apc_palette",
+      "tests/test_ui_seq.py::test_the_playhead_column_follows_the_sequencer"
+     ]
+    },
+    {
+     "name": "test_learn_never_takes_a_page_control_and_leaving_restores_all",
+     "outcomes": [
+      "panel.40"
+     ],
+     "how": "merge",
+     "asserts": "no page row reaches Learn, the table or the file, and leaving restores every light, SAVE and bank load",
+     "tier": "fast",
+     "from": [
+      "tests/test_seq_page.py::test_learn_never_takes_a_page_control",
+      "tests/test_seq_page.py::test_leaving_restores_the_bank_the_toggles_and_save"
+     ]
+    },
+    {
+     "name": "test_the_on_screen_grid_writes_steps_as_ordinary_params",
+     "outcomes": [
+      "panel.40"
+     ],
+     "how": "merge",
+     "asserts": "a real click toggles a cell as one undo step, a column past the length takes none, a step number sets the length",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_seq.py::test_a_click_toggles_a_step_and_is_undoable",
+      "tests/test_ui_seq.py::test_a_mouse_click_on_a_cell_toggles_it"
+     ]
+    },
+    {
+     "name": "test_the_on_screen_desk_shows_the_page",
+     "outcomes": [
+      "panel.31",
+      "panel.40"
+     ],
+     "how": "as-is",
+     "asserts": "the desk diagram shows the page's rows and header while up and the layer after",
+     "tier": "fast",
+     "from": [
+      "tests/test_seq_page.py::test_the_on_screen_desk_shows_the_page"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_sinks_and_sources.py",
+   "topic": "Learn sink, FACES + source, ROUTING add",
+   "tests": [
+    {
+     "name": "test_the_faces_source_chip_adds_a_push_through_the_table",
+     "outcomes": [
+      "panel.41"
+     ],
+     "how": "rewrite",
+     "asserts": "an undriven input's + source adds a push through add_route to the convention source and stays; a routed input shows its driver chip opening ROUTING; a global-layer row shows a chip and offers nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_patterns.py::test_an_undriven_input_offers_the_conventions_source_and_stays_here",
+      "tests/test_ui_patterns.py::test_a_routed_input_shows_its_source_and_a_click_opens_routing",
+      "tests/test_ui_patterns.py::test_a_meta_control_on_an_input_is_named_and_nothing_is_offered"
+     ]
+    },
+    {
+     "name": "test_routing_add_lands_a_lane_push_and_delete_removes_only_it",
+     "outcomes": [
+      "panel.41"
+     ],
+     "how": "as-is",
+     "asserts": "add_route lands a lane push with the default feel on the selected lane and remove deletes only it",
+     "tier": "fast",
+     "from": [
+      "tests/test_ui_routing.py::test_routing_add_and_delete"
+     ]
+    },
+    {
+     "name": "test_learn_sink_writes_a_session_row_with_no_question_undo_or_dirt",
+     "outcomes": [
+      "panel.41"
+     ],
+     "how": "new",
+     "asserts": "Learn sink on a param writes a session row in bindings.json at once, asks nothing, pushes no undo step and leaves the dot dark",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/panel/test_import_walls.py",
+   "topic": "what the panel may import and call",
+   "tests": [
+    {
+     "name": "test_graphview_imports_no_imgui",
+     "outcomes": [
+      "panel.2"
+     ],
+     "how": "as-is",
+     "asserts": "graphview.py has no import naming imgui",
+     "tier": "fast",
+     "from": [
+      "tests/test_graphview.py::test_graphview_imports_no_imgui"
+     ]
+    },
+    {
+     "name": "test_the_panel_never_modulates_and_only_ui_modules_import_ui",
+     "outcomes": [
+      "panel.2",
+      "panel.42"
+     ],
+     "how": "new",
+     "asserts": "no panel module calls Param.modulate or writes an offset; only app, hands/panel.py and ui* import ui*; ui_diagram and groupwords import nothing of the package; dkit/dev is never imported",
+     "tier": "fast"
+    }
+   ]
+  }
+ ],
+ "gaps": []
+}

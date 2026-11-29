@@ -1,0 +1,867 @@
+{
+ "unit": "graph-1",
+ "area": "graph",
+ "tests": [
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_second_backdrop_is_declared_by_its_entry",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1"
+   ],
+   "why": "reads a backdrop.2 entry, writes it back as the same entry and checks the wire naming it is accepted"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_wire_to_an_undeclared_backdrop_is_refused_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3"
+   ],
+   "why": "a wire to backdrop.2 with no node is dropped with a note naming the entry to add (the full sentence should be loosened)"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_backdrops_instance_is_a_whole_number_from_1",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.2"
+   ],
+   "why": "instance 0, -1, True and the string \"2\" each raise GraphError from read_graph"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_two_backdrops_build_side_by_side_each_its_own_composite",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private node attributes (under_alpha_of, alpha_of, node names) of the built graph; the pixel tests prove each backdrop draws on its own"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_the_alpha_resolver_reads_the_view_field_or_the_backdrops_state",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls the internal alpha_of helper with a stub view; no outcome of the app depends on its shape"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_every_backdrop_reads_a_keyed_channel_as_the_first_does",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts keyed/keeps_alpha/alpha_of attributes of built nodes; the same outcome is proved in pixels",
+   "covered_by": "tests/test_backdrops_numbered.py::test_a_keyed_channel_under_a_later_backdrop_draws_as_under_the_first"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_keyed_channel_under_a_later_backdrop_draws_as_under_the_first",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.22",
+    "new.1"
+   ],
+   "why": "draws a keyed black-and-white channel under backdrop and backdrop.2 over blue and compares the pictures and the blue share"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_two_backdrops_on_one_channel_keep_their_own_alphas",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "draws two backdrops of one channel at alphas 0.75 and 0.25 and checks output 2 shows backdrop.2 at its own 0.25 (pixel value 64)"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_section_says_which_nodes_are_keyed",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.22",
+    "graph.2"
+   ],
+   "why": "keys are read sorted and once, written last only when present, round-trip, and a non-list is refused"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_screen_is_appended_to_the_blends",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the BLENDS tuple order and blend_words strings; the screen lay itself is held by the pixel test of the lay"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_node_is_read_through_its_key_by_every_consumer",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.22"
+   ],
+   "why": "keying the scene builds one KeyNode after it that the consumer reads, and no key builds none"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_channel_is_keyed_in_its_own_fit_pass",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private MediaNode.keyed attribute; the keyed channel oracle test draws the real pass"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_channel_straight_into_the_backdrop_is_keyed_too",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts media.alpha_of/keyed/keeps_alpha attributes; the pixel test of a keyed channel under a backdrop covers the outcome",
+   "covered_by": "tests/test_backdrops_numbered.py::test_a_keyed_channel_under_a_later_backdrop_draws_as_under_the_first"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_effect_keeps_its_aux",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.22"
+   ],
+   "why": "a keyed Blend still has its aux input built from the channel, keyed or not"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_chain_still_mutes_its_hands",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.10",
+    "graph.22"
+   ],
+   "why": "for four keyings of composite and layer, the composite's hands mute still names output 1"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_picture_through_a_switch_keeps_its_alpha",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts keeps_alpha on the built MediaNode; the pixel test of a pick over a keyed under holds the behaviour"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_backdrop_lays_its_scene_with_coverage",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts only the private keeps_alpha flag on the Composite, same footprint as the straight-into-backdrop test",
+   "covered_by": "tests/test_backdrops_numbered.py::test_a_keyed_channel_under_a_later_backdrop_draws_as_under_the_first"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_keyed_walk_through_switches_asks_each_switch_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches the private _Build.laid_over and counts calls, a build-cost guard on a helper's call count"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_an_opaque_pick_over_a_keyed_under_covers_its_holes",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.22",
+    "graph.12"
+   ],
+   "why": "draws a switch picking red over a keyed channel over blue and asserts over 95 percent red pixels"
+  },
+  {
+   "id": "tests/test_blocks_patch.py::test_a_saved_blocks_look_draws_the_same_as_its_patch",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "holds the Blocks shader file equal to a five-node patch built in a test helper; an effect-file equivalence, not an outcome of the graph"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_an_old_show_draws_its_cloud_as_the_same_look_written_in_13",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the function is no longer in the file (it is 100 lines now); it was the /12 to /13 migration draw"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_a_wired_cloud_is_the_scenes_first_geometry_and_none_changes_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts node names, TIMED/SOLID/source attributes and the timed list built from a migrated wiring; the draw tests hold what a cloud does"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_a_cloud_naming_no_device_or_one_not_listed_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.27"
+   ],
+   "why": "cloud_said returns the no-device, not-listed and waiting words for the three cases"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_node_draws_the_fixtures_points_where_the_shared_camera_puts_them",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.27"
+   ],
+   "why": "draws the recorded cloud and checks each pixel under a point against the CPU projection and colour, and the far ground black"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_a_missing_cloud_draws_nothing_and_raises_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.27",
+    "graph.26"
+   ],
+   "why": "a missing file, an unlisted role and a registry whose clouds raises all draw the frame with no cloud, byte for byte"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_buffer_is_uploaded_only_when_the_frame_id_moves",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "reads the private _cloud_gl slot upload counter; a GPU-cost detail"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_a_point_in_front_of_the_shape_hides_it_and_one_behind_is_hidden",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.23",
+    "graph.27"
+   ],
+   "why": "points nearer than the shape show over its strokes and points behind it are covered, checked pixel by pixel"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_per_node_timer_names_the_cloud",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks Graph.timed and gpu_ms line names, labels of the SYSTEM page"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_a_hot_reload_rebuilds_the_clouds_program_and_the_picture_is_the_same",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private _cloud_gl is dropped and remade on on_reload; the picture equality is the only outcome and the draw tests hold it"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_cloud_is_posed_as_the_shape_is",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.27"
+   ],
+   "why": "draws the cloud with yaw, pitch and pan and matches the lit pixels to the CPU projection of the posed points"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_cloud_is_copied_as_the_shape_is",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.27"
+   ],
+   "why": "two copies draw the points twice about each row's centre and zero copies draw nothing"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_fit_frames_the_whole_cloud",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.27"
+   ],
+   "why": "every point of the fitted cloud is on screen, the fit copy smaller than a shape-sized one",
+   "rewrite": "assert on the drawn picture that every fitted point lands on screen, not on the private _copies_of rows"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_stack_port_takes_a_delay_and_nothing_else_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.4"
+   ],
+   "why": "a colour wired into read.stack is refused with words naming a stack and a delay, and the delay wiring has no notes"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_keyed_delay_still_hands_its_stack_to_a_reader",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.22",
+    "graph.17"
+   ],
+   "why": "with the delay keyed, Read at 1 still shows the colour two frames back"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_reader_fits_a_stack_of_another_shape_by_cover",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.17"
+   ],
+   "why": "a square stack read into a wide frame matches the delay's own picture column for column and the ramp is not flat"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_two_migrated_copies_build_the_frame_the_slots_build",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the retired copy node migrated to slots by slots_of_copies; the migration ladder belongs to the library part"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_corpus_loadable_has_every_state_recorded_and_nothing_else",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file; the corpus and its recorded states were cut"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_golden_frame_is_drawn_byte_for_byte",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "tests/golden/frames/frames.json no longer exists, so the only case is 'unrecorded' and the test skips every run"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_loadable_resaved_as_seven_draws_its_goldens",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file; it re-saved the removed corpus as /7"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_pipelines_are_gone",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks that retired names are absent from graph and outputs"
+  },
+  {
+   "id": "tests/test_graph.py::test_no_loadable_draws_the_factory_frame",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "compares the retired factory frame to its migration words; the only live line (no wiring builds just output.1) is held elsewhere"
+  },
+  {
+   "id": "tests/test_graph.py::test_graph_imports_only_the_render_stack_and_names_no_write",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.31"
+   ],
+   "why": "parses graph.py and fails on banned imports or methods named apply, modulate, snapshot, set_value"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_default_graph_for_one_default_view_is_todays_frame_in_order",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "pins every node name and input of the retired look-back default built from an unwired Wiring()"
+  },
+  {
+   "id": "tests/test_graph.py::test_a_through_output_is_a_composite_and_its_end",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.10",
+    "graph.7"
+   ],
+   "why": "asserts the through outputs' composite names, inputs and mute_hands, and nothing wired builds only output.1",
+   "rewrite": "drop the look-back names; assert per-window mute_hands and that an empty wired frame builds only the outputs"
+  },
+  {
+   "id": "tests/test_graph.py::test_graph_key_is_the_views_count_and_nothing_else",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.10",
+    "graph.9"
+   ],
+   "why": "graph_key is the window count whatever mutes, size, flips and presenter say"
+  },
+  {
+   "id": "tests/test_graph.py::test_ports_are_typed_and_the_graph_checks_its_wiring",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.11",
+    "graph.4"
+   ],
+   "why": "wrong port types, unknown ports, a missing dependency and a second node of one name raise"
+  },
+  {
+   "id": "tests/test_graph.py::test_order_puts_dependencies_first_and_ties_in_insertion_order",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.11"
+   ],
+   "why": "builds a small graph and checks the order puts dependencies first and keeps insertion order for ties"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_wiring_is_checked_and_its_default_is_todays_frame",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the unwired Wiring() defaults and its legacy fields, which only serve the migration"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_hands_in_the_scene_are_its_first_geometry_and_a_glass_still_gets_the_layer",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "built from the legacy Wiring(hands='scene') words and a Shows helper; a wired section no longer says it this way"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_history_is_wired_to_the_scene_or_the_scene_with_the_hands",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests the retired Wiring.history look-back field"
+  },
+  {
+   "id": "tests/test_graph.py::test_depth_aware_wiring_hands_each_composite_and_output_the_scenes_depth",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "uses the legacy Wiring(blend='depth') field; depth ports are held on wired sections elsewhere"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_graph_is_built_once_per_set_of_switches_and_reused",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.10"
+   ],
+   "why": "reuses the graph across frames and a mute, rebuilds on a new wiring, but also checks A0-era OldTimer and a renderer from before the graph",
+   "rewrite": "keep the mute-does-not-rebuild and new-wiring-rebuilds assertions; drop the OldTimer and deleted-_graph cases"
+  },
+  {
+   "id": "tests/test_graph.py::test_a_through_window_runs_its_chain_as_wired",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.25",
+    "graph.15"
+   ],
+   "why": "a through output draws its slot chain once whether or not a hand shows, with one direct end"
+  },
+  {
+   "id": "tests/test_graph.py::test_the_timer_lists_the_graphs_nodes_and_drops_a_node_that_left",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins Graph.timed and gpu_ms line names, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_graph.py::test_a_made_image_paints_itself_one_to_one",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls the base Node.paint directly with a hand-built Frame; internal"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_every_node_has_one_area_and_the_three_concerns_are_separate",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_scene_picture_into_a_switch_runs_back_by_design",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the editor layout's returns for a cable; canvas layout is not a graph outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_auto_layout_stacks_each_area_and_keeps_saved_positions",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_tidy_relays_into_areas_and_says_so",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_an_idle_macro_is_not_drawn_and_a_connected_one_is",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_idle_macros_line_expands_to_show_them_and_the_picker_still_offers_them",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_idle_rule_per_kind",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the editor's is_idle rule per node kind"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_an_off_effect_with_no_cable_is_idle_and_a_through_wire_spans_it",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_shader_chain_runs_left_to_right_and_never_wraps",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_cable_past_a_column_is_given_room_there",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks canvas lane placement"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_flow_uncrosses_two_cables",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks canvas column ordering"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_modulation_has_its_own_depth",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_area_chips_and_a_title_click_frame_an_area",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_area_titles_draw",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_no_cable_runs_backwards_across_areas",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_node_is_laid_where_its_consumers_are",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks which editor area a node is laid in"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_areas_run_by_primitive",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_blank_loadable_draws_only_the_outputs",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_page_draws_with_the_areas_in_every_state",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_resize_sits_by_what_it_is_made_of",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_insert_effect_lands_where_the_cable_was_clicked",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_backdrop_is_letterboxed_and_fixed_to_the_page",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the editor's backdrop rectangle arithmetic"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_preview_is_copied_only_on_a_frame_after_the_page_asked",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the Preview handshake object, not a graph outcome"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_two_fingers_pan_and_cmd_keeps_the_zoom",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the canvas scroll and pan constants"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_panned_canvas_moves_every_node_and_saves_where_they_lie",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_pinch_zooms_by_just_what_the_fingers_spread",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the pinch to wheel conversion"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_pinch_over_the_canvas_is_the_editors_wheel_and_pans_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives imgui wheel input for a pinch"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_fractional_pan_moves_nothing_it_saves",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_esc_closes_the_details",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_delete_or_backspace_deletes_the_selected_node",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_backspace_off_the_canvas_deletes_nothing",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_backspace_with_a_popup_open_deletes_nothing",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_panel_publishes_the_selected_node",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_deleting_the_published_node_clears_it",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_loadable_landing_without_the_node_lets_it_go",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_sling_goes_round_the_short_way_and_clears_every_node",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the canvas sling curve geometry"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_only_a_cable_whose_end_is_left_of_its_start_runs_back",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a one-line canvas predicate"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_the_page_draws_a_cable_that_runs_back_between_sling_pins",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_graph_areas.py (the file is 414 lines and does not define it)"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_turbo_tidys_flames_rise_while_hovered_and_die_down_after",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests a decorative flame animation on a button"
+  },
+  {
+   "id": "tests/test_graph_areas.py::test_a_drop_onto_a_cable_finds_a_sling_where_it_is_drawn",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins canvas hit-testing of a drawn sling"
+  },
+  {
+   "id": "tests/test_graph_copy_paste.py::test_copy_then_paste_adds_a_slot_to_the_effect_and_selects_it",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "stubs the chord, selection, add_render and select_node, so it only proves that the key handler calls its own stub"
+  },
+  {
+   "id": "tests/test_graph_copy_paste.py::test_copying_what_has_no_copies_says_so",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a UI note constant through the same stubbed key handler"
+  },
+  {
+   "id": "tests/test_graph_copy_paste.py::test_paste_with_nothing_copied_says_so",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a UI note constant through the same stubbed key handler"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_cut_node_says_what_it_is",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts class constants, port tables and name-kind mapping of CutNode"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_cut_entry_round_trips",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1",
+    "graph.2"
+   ],
+   "why": "a cut entry is read, written back unchanged and an instance of 0 or a stray key is refused"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_cut_must_be_declared",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same undeclared-numbered-node rule and footprint as the matte case",
+   "covered_by": "tests/test_graph_masks.py::test_a_matte_must_be_declared"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_picture_into_the_cut_mask_names_the_matte",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same picture-into-mask refusal as the masks file's identical footprint test",
+   "covered_by": "tests/test_graph_masks.py::test_a_picture_into_a_mask_port_names_the_matte"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_cut_is_a_picture_wherever_one_is_taken",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.4"
+   ],
+   "why": "a cut's output is accepted at every picture port and a mask wired into cut.2.mask is refused naming a matte"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_cut_takes_the_mask_itself_and_its_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "the built cut reads the matte as its mask and the channel as its image, with the matte first in order"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_cut_fed_no_picture_is_not_built_and_one_with_no_mask_is",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19",
+    "graph.14"
+   ],
+   "why": "a cut with no picture is not built and is reported dormant, one with a picture and no mask is built with mask None"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_cut_is_transparent_to_laid_over_ness",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private scene.ground and Effect.laid_over flags; the pixel test of the scene under a cut holds the outcome"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_mask_whose_rows_are_top_first_is_flagged",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls mask_of on stub node classes; the flip is held by the pass-level flip test"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_canvas_knows_the_cut",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts graphview label, hover and picker tables for cut"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_declare_cuts_comes_and_goes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the registry's cut knob ids, ranges and groups, an internal params table"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_registry_writes_the_view_states_cuts",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks that a registry knob writes view.cuts, an internal wiring of params"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_fixture_saves_and_loads_as_seven",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.1"
+   ],
+   "why": "loads cut-out, saves, loads again and compares the GraphSpec and cut values, but also asserts the /7 source and /13 schema strings",
+   "rewrite": "assert the reloaded spec and cut values equal the first; drop the schema-string checks"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_new_loadable_holds_no_cut_values",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks a new patch saves no cut.* values, a params and library bookkeeping rule"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_hole_is_transparent_before_any_composite",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "the cut's own texture is (0,0,0,0) where the mask fails and the picture where it passes"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_under_shows_through_the_hole",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19",
+    "graph.24"
+   ],
+   "why": "a cut laid over blue shows blue at the hole and the picture where the mask passes"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_under_shows_where_a_laid_over_scene_draws_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19",
+    "graph.24"
+   ],
+   "why": "a cut scene over blue shows blue both where the mask passes and where it is cut"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_amount_a_half_dims_the_cut_part_by_half",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "amount 0.5 halves colour and alpha of the cut part alone and on a composite"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_invert_keeps_the_hole_and_cuts_the_rest",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "invert makes the passing side transparent and the other side the picture"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_amount_zero_leaves_the_picture_whole",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "amount 0 leaves every pixel the picture's colour with alpha 255"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_no_mask_is_the_picture_untouched",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "a cut with no mask draws byte for byte the same as the picture wired straight and makes no texture"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_mask_making_nothing_is_the_picture_untouched",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "a cut fed by a matte of an empty channel draws the picture byte for byte and makes no texture"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_mask_of_an_asymmetric_picture_lands_on_the_right_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "a mask bright in the top-left quarter keeps the picture top-left only, alpha checked at four points"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_the_flip_reads_a_rows_top_first_mask_the_right_way_up",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "a top-rows mask passes the top half when flipped and the bottom when not, read from the cut pass alpha"
+  },
+  {
+   "id": "tests/test_graph_cut.py::test_a_cut_of_an_own_sized_picture_is_made_at_its_size",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19",
+    "graph.18"
+   ],
+   "why": "a cut of a resize's 64x36 picture is made at 64x36 and the right half is kept in the window"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "Numbered backdrops (backdrop.N) each draw as the first does at their own alpha, and a keyed channel under any of them draws keyed",
+   "severity": 2,
+   "why": "the backdrop pixel tests guard a real review bug where a later backdrop shared the first's alpha"
+  },
+  {
+   "outcome": "A cut's amount scales the cut part toward nothing and invert keeps the hole and cuts the rest",
+   "severity": 2,
+   "why": "amount and invert are the cut node's two knobs; graph.19 names only the mask and the no-mask case"
+  }
+ ]
+}

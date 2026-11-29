@@ -1,0 +1,947 @@
+{
+ "area": "registry",
+ "files": [
+  {
+   "path": "tests/registry/test_tapers.py",
+   "topic": "tapers: the position <-> value map every fader and saved depth is measured along",
+   "tests": [
+    {
+     "name": "test_every_taper_round_trips_on_every_detent",
+     "outcomes": [
+      "registry.1"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over the taper shapes and over every continuous param of a built registry: unmap(map(p)) == p on every detent, map strictly increasing, and position/norm round-trip over the whole throw",
+     "tier": "fast",
+     "from": [
+      "tests/test_retaper.py::test_the_new_tapers_round_trip_on_every_detent",
+      "tests/test_params.py::test_every_continuous_param_round_trips_norm"
+     ]
+    },
+    {
+     "name": "test_a_shipped_knob_default_sits_one_detent_from_its_neighbour",
+     "outcomes": [
+      "registry.1",
+      "registry.9"
+     ],
+     "how": "as-is",
+     "asserts": "every shipped fx knob default, stepped one detent, lands on the neighbouring detent and not past it",
+     "tier": "fast",
+     "from": [
+      "tests/test_step_continuity.py::test_a_knob_at_its_top_is_measured_one_detent_down"
+     ]
+    },
+    {
+     "name": "test_the_signed_taper_has_its_stop_in_the_middle_and_any_speed_lands_off_it",
+     "outcomes": [
+      "registry.2"
+     ],
+     "how": "as-is",
+     "asserts": "exp_signed's stop is the middle position, 0 lands on it and the smallest non-zero value lands at least one step out on its side",
+     "tier": "fast",
+     "from": [
+      "tests/test_retaper.py::test_the_speed_taper_is_signed_with_the_stop_in_the_middle"
+     ]
+    },
+    {
+     "name": "test_the_amount_taper_is_hard_off_at_zero_and_any_amount_is_on",
+     "outcomes": [
+      "registry.2"
+     ],
+     "how": "as-is",
+     "asserts": "exp_amount is exactly off at position 0, any positive amount lands at least one step up, and the top reaches hi",
+     "tier": "fast",
+     "from": [
+      "tests/test_retaper.py::test_the_amount_taper_is_off_at_zero_and_reaches_hi"
+     ]
+    },
+    {
+     "name": "test_the_other_shapes_keep_their_ends",
+     "outcomes": [
+      "registry.2"
+     ],
+     "how": "new",
+     "asserts": "exp_zero is hard off at 0 with any positive value one step up, exp_pure never reaches 0, lin_db's bottom position is -inf, a float exp_signed position crosses the stop without a jump, and T_DYN spans 0.06x to 4x",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_count_taper_reaches_every_whole_count",
+     "outcomes": [
+      "registry.2",
+      "registry.8",
+      "registry.14"
+     ],
+     "how": "rewrite",
+     "asserts": "the instances count taper reaches every whole count up to its linear part, an integer under modulation lands whole, and zero survives a snapshot; no readout strings or tip text",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_instances_read_nothing_drawn_at_zero"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_base_and_landing.py",
+   "topic": "base and effective: modulate, apply, let go, folding object writes, non-finite values, detents vs modulation, discrete hysteresis",
+   "tests": [
+    {
+     "name": "test_a_non_finite_offset_is_dropped_and_named_and_the_base_stands",
+     "outcomes": [
+      "registry.3"
+     ],
+     "how": "as-is",
+     "asserts": "clamp lands NaN low and inf at the ends; NaN/inf offsets on continuous, enum and integer params do not raise in apply, are listed on reg.nonfinite, leave the value at the base, and the next clean frame is clean",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_a_non_finite_offset_never_poisons_a_base"
+     ]
+    },
+    {
+     "name": "test_offsets_sum_on_the_base_and_letting_go_writes_the_base_back",
+     "outcomes": [
+      "registry.4",
+      "registry.14"
+     ],
+     "how": "merge",
+     "asserts": "the first modulate adopts the object's value, apply lands base + summed offsets clamped, a snapshot under modulation holds the base, and the first frame with no source writes the base back and the param is unmodulated",
+     "tier": "fast",
+     "from": [
+      "tests/test_modulation.py::test_modulation_rides_on_the_base_and_lets_go_cleanly",
+      "tests/test_modulation.py::test_snapshot_saves_the_base_not_the_modulated_value"
+     ]
+    },
+    {
+     "name": "test_every_setter_writes_the_base_and_every_reader_shows_it_under_a_source",
+     "outcomes": [
+      "registry.5"
+     ],
+     "how": "as-is",
+     "asserts": "under modulation set, set_norm and step move the base, and norm, position, text and base read the base, not the effective value",
+     "tier": "fast",
+     "from": [
+      "tests/test_modulation.py::test_setting_a_modulated_param_moves_its_base"
+     ]
+    },
+    {
+     "name": "test_a_write_to_the_object_behind_a_modulated_param_folds_into_the_base",
+     "outcomes": [
+      "registry.6"
+     ],
+     "how": "as-is",
+     "asserts": "a raw write to the live object of a modulated param moves the base by the same delta at the next apply",
+     "tier": "fast",
+     "from": [
+      "tests/test_modulation.py::test_a_direct_object_write_is_adopted_into_the_base"
+     ]
+    },
+    {
+     "name": "test_follow_moves_object_and_base_once_and_makes_no_undo_step",
+     "outcomes": [
+      "registry.6",
+      "registry.25"
+     ],
+     "how": "new",
+     "asserts": "Param.follow on a modulated and an unmodulated param moves object and base together by the delta exactly once (no double adoption at the next apply), marks a write, and a run of follows opens no undo step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_user_setters_snap_to_detents_and_modulation_does_not",
+     "outcomes": [
+      "registry.7"
+     ],
+     "how": "merge",
+     "asserts": "set_norm and set_value land on a taper detent and clamp, while tiny modulation offsets give distinct landed values between detents",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_tapered_param_quantizes_to_the_taper",
+      "tests/test_modulation.py::test_modulation_is_float_mapped_not_detented"
+     ]
+    },
+    {
+     "name": "test_restore_lands_a_saved_continuous_value_raw",
+     "outcomes": [
+      "registry.7"
+     ],
+     "how": "new",
+     "asserts": "Registry.restore of a sub-detent continuous value lands it exactly, not on the nearest detent, and a sub-detent base survives a modulated frame",
+     "tier": "fast"
+    },
+    {
+     "name": "test_discrete_targets_follow_a_lane_with_hysteresis",
+     "outcomes": [
+      "registry.8"
+     ],
+     "how": "merge",
+     "asserts": "an enum and integer move only past midpoint plus MOD_DEADBAND, a toggle goes on at 0.6 and off below 0.4, and a trigger fires once per rising edge past 0.6 and re-arms only below 0.4",
+     "tier": "fast",
+     "from": [
+      "tests/test_modulation.py::test_discrete_targets_move_with_hysteresis",
+      "tests/test_modulation.py::test_trigger_fires_once_per_rising_edge"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_kinds_and_steps.py",
+   "topic": "each kind's normalised interface: norm, step, wrap and clamp, nudge and scale, the has-predicate walk",
+   "tests": [
+    {
+     "name": "test_each_range_clamps_or_wraps_by_its_kind",
+     "outcomes": [
+      "registry.9",
+      "registry.10"
+     ],
+     "how": "merge",
+     "asserts": "integer and log ranges clamp, a wrap range (yaw, pitch, phases) wraps on step, set_value, nudge and modulation across the seam",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_raw_ranges_clamp_int_and_log",
+      "tests/test_params.py::test_pitch_wraps_over_the_top_as_yaw_does",
+      "tests/test_modulation.py::test_wrap_params_modulate_around_the_circle"
+     ]
+    },
+    {
+     "name": "test_enum_toggle_and_trigger_norms_and_steps",
+     "outcomes": [
+      "registry.9"
+     ],
+     "how": "merge",
+     "asserts": "an enum's norm spans its choices, step clamps and cycle wraps; a toggle flips on step; a trigger fires at set_norm >= 0.5",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_enum_norm_and_stepping",
+      "tests/test_params.py::test_toggles_and_triggers"
+     ]
+    },
+    {
+     "name": "test_a_text_param_is_inert_on_every_numeric_surface",
+     "outcomes": [
+      "registry.9",
+      "registry.12"
+     ],
+     "how": "as-is",
+     "asserts": "a text param has no number: norm, step, toggle and modulate leave it alone",
+     "tier": "fast",
+     "from": [
+      "tests/test_modulation.py::test_text_param_is_inert_on_every_numeric_surface"
+     ]
+    },
+    {
+     "name": "test_nudge_and_scale_move_the_base_and_return_what_they_applied",
+     "outcomes": [
+      "registry.10",
+      "registry.5"
+     ],
+     "how": "merge",
+     "asserts": "nudge wraps or clamps and returns the applied delta (less at a stop), scale returns the applied ratio and moves nothing at 0, both refuse non-continuous params, and both write the base under modulation",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_nudge_and_scale_move_the_base_without_a_detent",
+      "tests/test_params.py::test_nudge_and_scale_under_modulation_move_the_base"
+     ]
+    },
+    {
+     "name": "test_a_has_enum_steps_and_cycles_only_onto_filled_choices",
+     "outcomes": [
+      "registry.11"
+     ],
+     "how": "rewrite",
+     "asserts": "preset.select.has reads the live bank and is the only enum with one, and step/cycle skip empty pads, a step past the last filled stays, nothing filled moves nothing, and a cycle back from -1 reaches the last filled; no exact id list or tip words",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_the_bank_adds_no_params"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_flags_and_layers.py",
+   "topic": "what a param is for: flags, the patch / shared-meta / per-deck-meta layer rule",
+   "tests": [
+    {
+     "name": "test_the_flags_say_what_a_param_is_for",
+     "outcomes": [
+      "registry.12"
+     ],
+     "how": "merge",
+     "asserts": "an alias neither persists nor modulates, a trigger never persists, and modulate on a non-modulatable param changes nothing at apply",
+     "tier": "fast",
+     "from": [
+      "tests/test_modulation.py::test_flags_say_what_a_param_is_for",
+      "tests/test_modulation.py::test_unmodulatable_params_ignore_sources"
+     ]
+    },
+    {
+     "name": "test_no_meta_param_is_modulatable_whatever_its_declaration_says",
+     "outcomes": [
+      "registry.12"
+     ],
+     "how": "merge",
+     "asserts": "over the whole panel registry no meta-part param is modulatable, and declaring modulatable=True on a meta id is overridden",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_rule.py::test_no_meta_param_says_a_lane_may_drive_it",
+      "tests/test_meta_rule.py::test_a_declaration_cannot_say_otherwise"
+     ]
+    },
+    {
+     "name": "test_every_param_of_the_app_is_in_exactly_one_layer",
+     "outcomes": [
+      "registry.13",
+      "registry.12",
+      "registry.22"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over the app's two decks and the panel registry: every param, every persisted one included, is in exactly one of patch, shared meta and per-deck meta, with the dial readings per deck",
+     "tier": "fast",
+     "from": [
+      "tests/test_layer_boundary.py::test_every_param_of_the_app_is_in_exactly_one_layer",
+      "tests/test_layer_boundary.py::test_every_param_of_the_panels_registry_is_in_exactly_one_layer",
+      "tests/test_params.py::test_every_persisted_group_is_patch_or_meta"
+     ]
+    },
+    {
+     "name": "test_part_of_id_agrees_with_part_of_and_classes_unknown_ids",
+     "outcomes": [
+      "registry.13"
+     ],
+     "how": "merge",
+     "asserts": "part_of_id by id alone equals part_of on every declared param, an id this build lacks is classed by its group prefix, and a group-less param is in no part",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_rule.py::test_the_id_and_the_param_say_the_same_of_every_param",
+      "tests/test_layer_boundary.py::test_an_id_this_build_lacks_is_still_classed",
+      "tests/test_meta_line.py::test_a_param_with_no_group_is_unclassified"
+     ]
+    },
+    {
+     "name": "test_the_per_deck_groups_are_meta",
+     "outcomes": [
+      "registry.13",
+      "registry.14"
+     ],
+     "how": "merge",
+     "asserts": "preset, deck, totem and poi params are the per-deck meta layer and is_meta_id, none is persisted, watched by undo or in a snapshot; no pinned preset count",
+     "tier": "fast",
+     "from": [
+      "tests/test_layer_boundary.py::test_the_sweep_names_what_was_in_neither",
+      "tests/test_layer_boundary.py::test_none_is_saved_and_no_stack_watches_one"
+     ]
+    },
+    {
+     "name": "test_a_layout_row_on_a_meta_param_is_a_persons_and_no_patch_route_reaches_it",
+     "outcomes": [
+      "registry.13"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over the controller layouts: a row onto a meta param is a meta row, the same param on a patch route is refused, and a push route on a pair is the patch's",
+     "tier": "fast",
+     "from": [
+      "tests/test_joycon_v0.py::test_a_models_rows_are_a_persons_and_no_patch_may_reach_their_meta_params",
+      "tests/test_paired_axes.py::test_a_step_row_is_the_tables_and_a_route_is_the_loadables"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_snapshot_and_restore.py",
+   "topic": "what a patch holds: snapshot by group, ids and part, restore, and the saved units marker",
+   "tests": [
+    {
+     "name": "test_snapshot_and_restore_round_trip_and_name_the_unknown_ids",
+     "outcomes": [
+      "registry.14"
+     ],
+     "how": "as-is",
+     "asserts": "snapshot omits non-persisted ids, restore lands every named value by kind, leaves the others and returns the ids it lacks",
+     "tier": "fast",
+     "from": [
+      "tests/test_modulation.py::test_snapshot_and_restore_round_trip_through_the_registry"
+     ]
+    },
+    {
+     "name": "test_snapshot_by_part_partitions_the_whole_and_the_meta_flag_keeps_files_whole",
+     "outcomes": [
+      "registry.14",
+      "registry.13"
+     ],
+     "how": "merge",
+     "asserts": "the part snapshots partition the full snapshot, group/id/part filters combine, an unknown part is refused, and meta ids stay persisted in the shared_meta snapshot",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_snapshot_by_part",
+      "tests/test_meta_rule.py::test_the_flag_changes_nothing_a_file_holds"
+     ]
+    },
+    {
+     "name": "test_a_marked_document_passes_as_the_same_object_and_an_unmarked_one_is_converted_on_a_copy",
+     "outcomes": [
+      "registry.27"
+     ],
+     "how": "merge",
+     "asserts": "pan_world and retaper_depths return a marked document as the same object unchanged, every save writes params.UNITS, and an unmarked document is converted on a copy leaving the caller's untouched; no converted numbers pinned",
+     "tier": "fast",
+     "from": [
+      "tests/test_retaper.py::test_a_marked_document_is_left_alone_and_the_marker_is_what_a_save_writes",
+      "tests/test_camera.py::test_pan_world_leaves_a_marked_or_panless_document_alone"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_shared_meta.py",
+   "topic": "the meta controller: one set of params shared by reference, once-a-frame landing, the lead, the dial readings",
+   "tests": [
+    {
+     "name": "test_every_deck_holds_the_same_shared_param_objects",
+     "outcomes": [
+      "registry.15"
+     ],
+     "how": "merge",
+     "asserts": "two decks hold the very same shared Param objects in order, a shared param declared on a deck goes to the meta registry once and appears on both, one removed there leaves both, and per-deck meta params are distinct per deck",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_two_decks_hold_the_meta_params_by_reference",
+      "tests/test_layer_boundary.py::test_they_stay_one_object_per_deck_and_a_shared_param_stays_one"
+     ]
+    },
+    {
+     "name": "test_the_meta_registry_refuses_a_patch_or_per_deck_param_and_a_duplicate",
+     "outcomes": [
+      "registry.15",
+      "registry.13"
+     ],
+     "how": "merge",
+     "asserts": "MetaRegistry.add raises on a per-deck or patch param, part_of names each param's part, and a duplicate shared id on any deck raises; no private _part asserts",
+     "tier": "fast",
+     "from": [
+      "tests/test_layer_boundary.py::test_the_shared_registry_refuses_one",
+      "tests/test_meta_line.py::test_a_part_is_cached_on_the_param_and_a_duplicate_is_refused_once"
+     ]
+    },
+    {
+     "name": "test_a_decks_remove_of_a_shared_param_warns_and_keeps_it",
+     "outcomes": [
+      "registry.15"
+     ],
+     "how": "as-is",
+     "asserts": "a deck's remove of a shared param warns and keeps it on every deck, the meta registry's remove drops it from all",
+     "tier": "fast",
+     "from": [
+      "tests/test_one_mirror.py::test_a_decks_registry_cannot_drop_a_shared_param"
+     ]
+    },
+    {
+     "name": "test_the_shared_mirror_reaches_every_live_deck_including_a_rebuilt_one",
+     "outcomes": [
+      "registry.15"
+     ],
+     "how": "rewrite",
+     "asserts": "setting ghost.mirror once reaches every live deck's state including a deck rebuilt after it; no RoomSetting.states count or gc",
+     "tier": "slow",
+     "from": [
+      "tests/test_meta_line.py::test_the_mirror_is_the_rooms_one_setting_and_a_rebuilt_deck_lets_its_old_state_go"
+     ]
+    },
+    {
+     "name": "test_the_lead_is_the_first_follower_until_named_and_must_follow",
+     "outcomes": [
+      "registry.16"
+     ],
+     "how": "as-is",
+     "asserts": "on_air_reg is the first follower by default, can be named, and naming a non-follower raises",
+     "tier": "fast",
+     "from": [
+      "tests/test_meta_line.py::test_the_lead_is_named_and_no_stranger_can_be"
+     ]
+    },
+    {
+     "name": "test_a_param_landed_by_the_modulation_pass_is_not_landed_again",
+     "outcomes": [
+      "registry.16"
+     ],
+     "how": "new",
+     "asserts": "after begin_frame, a param landed under the mark by the modulation pass is skipped by Registry.apply (offset not doubled, toggle not flipped twice, base not restored twice), every other modulated param lands, and only the lead deck lands the shared params",
+     "tier": "fast"
+    },
+    {
+     "name": "test_each_deck_has_its_own_dial_readings_and_swap_trades_them",
+     "outcomes": [
+      "registry.22",
+      "registry.25"
+     ],
+     "how": "merge",
+     "asserts": "pad.dial.left/right are patch params in the patch snapshot, start at the launch readings, pad.dial.swap trades them on the pad's deck only, and a swap is one undo step on its own deck and none on the other",
+     "tier": "fast",
+     "from": [
+      "tests/test_dial.py::test_the_readings_are_the_patchs_and_swap",
+      "tests/test_dial.py::test_the_moved_row_stands_and_swaps_only_the_deck_the_pad_is_on",
+      "tests/test_dial.py::test_a_reading_is_one_undo_step_on_its_own_deck"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_base_chase.py",
+   "topic": "the base chase (deck.chase) and taking another deck's running state",
+   "tests": [
+    {
+     "name": "test_what_shows_goes_into_the_base_and_letting_go_jumps_nothing",
+     "outcomes": [
+      "registry.18"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over plain, wrap, log and tapered params: under the hold nothing shown differs from an unheld twin, each landing commits what shows into the base, and a release of a swinging source jumps no more than the source moved",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_what_shows_goes_into_the_base_and_stays",
+      "tests/test_base_chase.py::test_while_held_it_shows_what_it_would_have_shown",
+      "tests/test_base_chase.py::test_no_jump_at_any_release_of_a_swinging_source"
+     ]
+    },
+    {
+     "name": "test_after_the_release_a_source_going_home_or_leaving_moves_nothing",
+     "outcomes": [
+      "registry.18"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over offset sign: after release a source going home or leaving moves nothing, a push further moves on from where the look stands, and once home it rides in full on the new base",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_a_source_going_home_after_the_release_moves_nothing",
+      "tests/test_base_chase.py::test_the_source_leaving_keeps_the_commit",
+      "tests/test_base_chase.py::test_a_source_pushing_further_moves_on_from_where_the_look_stands",
+      "tests/test_base_chase.py::test_a_negative_offset_is_the_same_rule"
+     ]
+    },
+    {
+     "name": "test_a_source_flickering_under_the_hold_commits_once",
+     "outcomes": [
+      "registry.18"
+     ],
+     "how": "as-is",
+     "asserts": "a source dropping out and back under the hold adds nothing however often",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_a_source_flickering_under_the_verb_commits_once"
+     ]
+    },
+    {
+     "name": "test_a_push_past_a_range_end_keeps_its_cut_off_part_on_the_offset_side",
+     "outcomes": [
+      "registry.18"
+     ],
+     "how": "as-is",
+     "asserts": "a push clamped at a range end keeps the cut-off part on the offset's side so the way back is not eaten",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_a_range_end_does_not_eat_the_way_back"
+     ]
+    },
+    {
+     "name": "test_a_position_row_is_left_out_of_the_ledger",
+     "outcomes": [
+      "registry.18"
+     ],
+     "how": "merge",
+     "asserts": "a fader row lands what it says and its last value stays, and a push beside it is committed once",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_a_fader_row_lands_what_it_says_and_its_last_value_stays",
+      "tests/test_base_chase.py::test_a_push_beside_a_fader_row_is_not_counted_twice"
+     ]
+    },
+    {
+     "name": "test_a_knob_turned_under_the_hold_moves_the_base_and_the_look",
+     "outcomes": [
+      "registry.18",
+      "registry.5"
+     ],
+     "how": "as-is",
+     "asserts": "set under the hold moves both the base and what shows",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_a_knob_turned_under_the_verb_moves_the_base_and_the_look"
+     ]
+    },
+    {
+     "name": "test_the_hold_reaches_continuous_modulatable_patch_params_and_new_ones",
+     "outcomes": [
+      "registry.18"
+     ],
+     "how": "merge",
+     "asserts": "chase_reaches is true for continuous modulatable patch params and false for macros and meta params, and a patch param declared while held joins the hold",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_the_verb_reaches_continuous_modulatable_look_params",
+      "tests/test_base_chase.py::test_a_param_declared_under_the_verb_is_reached"
+     ]
+    },
+    {
+     "name": "test_one_deck_chasing_leaves_the_other_deck_and_the_shared_params_alone",
+     "outcomes": [
+      "registry.18",
+      "registry.15"
+     ],
+     "how": "as-is",
+     "asserts": "deck A's chase commits nothing on deck B or on a shared meta param",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_two_decks_chase_alone_and_leave_the_meta_alone"
+     ]
+    },
+    {
+     "name": "test_one_hold_is_one_undo_step_and_a_restore_brings_its_ledger",
+     "outcomes": [
+      "registry.18"
+     ],
+     "how": "merge",
+     "asserts": "a hold is one undo step whose closing ends the verb, an action open at the press is not pinned, a load empties the ledger and an undo restore puts its trims back",
+     "tier": "fast",
+     "from": [
+      "tests/test_base_chase.py::test_an_action_open_at_the_press_is_not_pinned",
+      "tests/test_base_chase.py::test_a_restore_brings_the_ledger_of_the_base_it_brings"
+     ]
+    },
+    {
+     "name": "test_take_running_makes_the_next_landing_here_equal_the_next_landing_there",
+     "outcomes": [
+      "registry.19",
+      "registry.25"
+     ],
+     "how": "new",
+     "asserts": "after take_running from a modulated, chasing, toggling deck, the next apply on both decks lands equal values for every patch param of the same id, shared params and missing ids are untouched, and a write is marked",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_node_params.py",
+   "topic": "params declared from a patch graph's nodes and the instance naming rule",
+   "tests": [
+    {
+     "name": "test_the_first_instance_keeps_its_id_and_extras_carry_a_number",
+     "outcomes": [
+      "registry.20"
+     ],
+     "how": "merge",
+     "asserts": "instance_id keeps the plain id for n=1, puts n>=2 right after the prefix and refuses n<1; instance_of reads it back, and every registered node param reads as instance 1 of its own id",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_the_first_instance_keeps_todays_id_and_extras_carry_a_marker",
+      "tests/test_params.py::test_every_node_param_today_reads_as_its_first_instance"
+     ]
+    },
+    {
+     "name": "test_node_mode_rows_take_only_their_own_instances_params",
+     "outcomes": [
+      "registry.20"
+     ],
+     "how": "as-is",
+     "asserts": "node mode rows for one backdrop never take another instance's params",
+     "tier": "fast",
+     "from": [
+      "tests/test_backdrops_numbered.py::test_node_mode_lists_only_its_own_backdrops_params"
+     ]
+    },
+    {
+     "name": "test_declare_adds_a_nodes_params_once_keeps_them_and_drops_the_gone",
+     "outcomes": [
+      "registry.21",
+      "registry.20"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over declare_backdrops, declare_keys, declare_mattes and declare_clouds: declaring adds the node's params once at build defaults writing its state, re-declaring keeps changed values, a node no longer named loses its params and state, the came/went ids are returned, and is_*_id recognises exactly them",
+     "tier": "fast",
+     "from": [
+      "tests/test_backdrops_numbered.py::test_declare_backdrops_comes_and_goes_and_keeps_the_first",
+      "tests/test_black_is_clear.py::test_the_knobs_are_declared_while_a_node_is_keyed",
+      "tests/test_matte_peak.py::test_matte_takes_the_keys_ramps",
+      "tests/test_cloud_node.py::test_the_cloud_params_are_numbered_and_default_to_a_cloud_at_the_shapes_size"
+     ]
+    },
+    {
+     "name": "test_every_modulatable_node_param_is_a_port_of_its_node",
+     "outcomes": [
+      "registry.21"
+     ],
+     "how": "as-is",
+     "asserts": "every modulatable param a node declares appears as a port of that node in the graph view",
+     "tier": "fast",
+     "from": [
+      "tests/test_plan39_graph.py::test_each_node_s_params_are_its_ports"
+     ]
+    },
+    {
+     "name": "test_the_cloud_test_patch_opens_with_its_clouds_declared",
+     "outcomes": [
+      "registry.21"
+     ],
+     "how": "as-is",
+     "asserts": "the shipped cloud-test patch loads with no note, its clouds declared, wired and their values landed",
+     "tier": "fast",
+     "from": [
+      "tests/test_cloud_test_patch.py::test_it_opens_with_no_note_and_its_clouds_as_the_readme_says"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_surface.py",
+   "topic": "the declared surface: build_registry's stable ids, live getters, aliases, the bank, add and remove",
+   "tests": [
+    {
+     "name": "test_ids_are_unique_and_stable_and_every_layout_row_names_one",
+     "outcomes": [
+      "registry.23"
+     ],
+     "how": "merge",
+     "asserts": "the stable ids saved files name exist, a duplicate id raises, and every controller layout row targets an id the real registry declares",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_ids_are_unique_and_stable",
+      "tests/test_joycon_v0.py::test_every_layout_row_names_a_param_a_real_registry_has"
+     ]
+    },
+    {
+     "name": "test_declared_params_start_at_the_undriven_look_and_write_their_objects",
+     "outcomes": [
+      "registry.23"
+     ],
+     "how": "merge",
+     "asserts": "rot, pattern and pan params start at their undriven defaults and write the view, scene and band params write the live control and chain, and the palette mode is an enum writing the fx state",
+     "tier": "fast",
+     "from": [
+      "tests/test_modulation.py::test_new_params_exist_and_default_to_the_undriven_look",
+      "tests/test_params.py::test_scene_and_band_params_route_through_control",
+      "tests/test_palette.py::test_mode_is_a_discrete_choice"
+     ]
+    },
+    {
+     "name": "test_getters_read_the_live_object_after_a_chain_swap",
+     "outcomes": [
+      "registry.23"
+     ],
+     "how": "as-is",
+     "asserts": "after the audio chain is replaced, reading and setting a band param reaches the new chain",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_params_survive_a_chain_swap"
+     ]
+    },
+    {
+     "name": "test_the_macros_are_persisted_attenuators_from_0_to_1_starting_at_1",
+     "outcomes": [
+      "registry.23",
+      "registry.14"
+     ],
+     "how": "as-is",
+     "asserts": "every macro clamps to 0..1, starts at 1 and round-trips through snapshot",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_macro_knobs_are_persisted_attenuators_with_no_object"
+     ]
+    },
+    {
+     "name": "test_a_layout_change_is_one_undo_step_and_a_patch_without_it_loads_grid",
+     "outcomes": [
+      "registry.23",
+      "registry.25"
+     ],
+     "how": "rewrite",
+     "asserts": "changing the instance layout is one undo step and loading a patch that does not name it lands GRID; no label, declaration order or corpus greps",
+     "tier": "slow",
+     "from": [
+      "tests/test_params.py::test_inst_layout_is_declared"
+     ]
+    },
+    {
+     "name": "test_the_bank_params_and_the_list_triggers_walk_what_they_should",
+     "outcomes": [
+      "registry.23",
+      "registry.11"
+     ],
+     "how": "merge",
+     "asserts": "preset.select/load/save/next/prev act through the patch library, preset.next walks filled slots, preset.list.next/prev walk the library list wrapping, start at an end from nothing loaded, and a bad file raises nothing",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_loadable_bank_params",
+      "tests/test_params.py::test_the_list_triggers_walk_the_drop_downs_list_not_the_bank",
+      "tests/test_params.py::test_the_list_walk_from_nothing_loaded_and_a_bad_file"
+     ]
+    },
+    {
+     "name": "test_an_alias_resolves_to_the_param_it_stands_for_now",
+     "outcomes": [
+      "registry.24"
+     ],
+     "how": "as-is",
+     "asserts": "band.sel resolves to the selected band's param and follows a change of selection",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_selected_band_alias_follows_selection"
+     ]
+    },
+    {
+     "name": "test_removing_a_param_drops_it_and_hands_its_object_the_base",
+     "outcomes": [
+      "registry.17"
+     ],
+     "how": "merge",
+     "asserts": "remove and remove_prefix drop params and move the serial, group() stays true after them, and removing a modulated param writes its base back to the object",
+     "tier": "fast",
+     "from": [
+      "tests/test_modulation.py::test_remove_and_remove_prefix",
+      "tests/test_modulation.py::test_removing_a_modulated_param_hands_back_its_base"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_writes.py",
+   "topic": "telling undo there was a write: marks on every base road, Observed settings",
+   "tests": [
+    {
+     "name": "test_an_idle_or_performer_only_frame_takes_no_fingerprint",
+     "outcomes": [
+      "registry.25",
+      "registry.4"
+     ],
+     "how": "merge",
+     "asserts": "idle ticks and offset-only landings leave the write serial unchanged; adopting a base and letting go each mark once and make no undo step",
+     "tier": "fast",
+     "from": [
+      "tests/test_writes.py::test_an_idle_frame_takes_no_fingerprint",
+      "tests/test_writes.py::test_a_performer_marks_only_as_it_takes_and_lets_go",
+      "tests/test_writes.py::test_a_step_under_a_performer_marks_only_as_it_is_taken"
+     ]
+    },
+    {
+     "name": "test_every_road_of_a_write_is_looked_at_the_frame_it_lands",
+     "outcomes": [
+      "registry.25"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over set, nudge, follow, a cell attribute, row edits, declare and a second param sharing a cell: each write is fingerprinted the frame it lands and not again, unmarking row objects are read every frame, and a discarded fingerprint takes no mark; no private _polled list",
+     "tier": "fast",
+     "from": [
+      "tests/test_writes.py::test_every_road_of_a_write_is_looked_at_the_frame_it_lands",
+      "tests/test_writes.py::test_a_cell_two_params_write_is_polled",
+      "tests/test_writes.py::test_rows_that_do_not_mark_are_read_every_frame",
+      "tests/test_writes.py::test_a_fingerprint_thrown_away_takes_no_mark_with_it"
+     ]
+    },
+    {
+     "name": "test_a_write_under_a_performer_marks_when_the_base_takes_it",
+     "outcomes": [
+      "registry.25",
+      "registry.6"
+     ],
+     "how": "as-is",
+     "asserts": "a write behind a modulated param is folded at apply, marks then, and opens one undo step",
+     "tier": "fast",
+     "from": [
+      "tests/test_writes.py::test_a_write_under_a_performer_marks_when_the_base_takes_it"
+     ]
+    },
+    {
+     "name": "test_a_param_declared_again_under_its_id_is_looked_at",
+     "outcomes": [
+      "registry.25"
+     ],
+     "how": "rewrite",
+     "asserts": "redeclaring a param over a new cell makes the next tick look and a later undo restore the new base; no rig._fp or _params",
+     "tier": "fast",
+     "from": [
+      "tests/test_writes.py::test_a_param_declared_again_under_its_id_is_looked_at"
+     ]
+    },
+    {
+     "name": "test_an_observed_attribute_marks_only_on_a_real_change",
+     "outcomes": [
+      "registry.26"
+     ],
+     "how": "merge",
+     "asserts": "assigning an unequal cell attribute on an Observed marks and becomes one undo step; an equal value, an unread attribute and construction do not mark",
+     "tier": "fast",
+     "from": [
+      "tests/test_writes.py::test_an_edit_round_param_is_a_step",
+      "tests/test_writes.py::test_the_same_value_again_and_an_unread_attribute_mark_nothing"
+     ]
+    },
+    {
+     "name": "test_every_mutation_of_an_observed_dict_or_list_marks",
+     "outcomes": [
+      "registry.26"
+     ],
+     "how": "merge",
+     "asserts": "parametrized over every mutating method of dict and list: each raises the serial on the Observed class, and every non-read builtin method is overridden",
+     "tier": "fast",
+     "from": [
+      "tests/test_writes.py::test_an_observed_dict_marks_every_change",
+      "tests/test_writes.py::test_an_observed_list_marks_every_change",
+      "tests/test_writes.py::test_every_way_of_writing_a_mutable_builtin_marks"
+     ]
+    },
+    {
+     "name": "test_cell_and_key_puts_carry_a_cell_only_when_observable_and_do_not_mark",
+     "outcomes": [
+      "registry.26"
+     ],
+     "how": "merge",
+     "asserts": "getter on a property or plain object has no .cell and its put still coerces; a key() put writes the dict without marking, leaving the mark to Param.set",
+     "tier": "fast",
+     "from": [
+      "tests/test_writes.py::test_a_property_and_a_plain_object_are_no_cell",
+      "tests/test_writes.py::test_a_dicts_put_is_no_mark"
+     ]
+    },
+    {
+     "name": "test_the_settings_behind_params_mark_by_every_road",
+     "outcomes": [
+      "registry.26"
+     ],
+     "how": "merge",
+     "asserts": "sequencer step, lane, gate and toggle writes and hands axis/settings writes by attribute, param and mirror all mark; sequencer run state does not",
+     "tier": "fast",
+     "from": [
+      "tests/test_writes.py::test_the_sequencers_steps_and_lanes_mark",
+      "tests/test_writes.py::test_the_hands_settings_mark_by_every_road"
+     ]
+    },
+    {
+     "name": "test_a_reload_keeps_the_serial_the_cells_and_live_objects_marking",
+     "outcomes": [
+      "registry.26"
+     ],
+     "how": "merge",
+     "asserts": "reloading writes.py keeps the serial (never back) and the known cell names, and a live sequencer object still marks after its module reloads",
+     "tier": "fast",
+     "from": [
+      "tests/test_writes.py::test_a_reload_keeps_the_count_and_the_cells",
+      "tests/test_writes.py::test_a_live_settings_object_marks_after_a_reload_of_its_module"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "tests/registry/test_import_walls.py",
+   "topic": "the import walls ARCHITECTURE names",
+   "tests": [
+    {
+     "name": "test_the_leaves_import_nothing_and_params_no_adapter",
+     "outcomes": [
+      "registry.28"
+     ],
+     "how": "rewrite",
+     "asserts": "in a fresh interpreter tapers and writes import nothing from the package, and importing params loads none of hyperspace.midi, bridge or dream",
+     "tier": "fast",
+     "from": [
+      "tests/test_params.py::test_core_does_not_import_the_midi_adapter"
+     ]
+    }
+   ]
+  }
+ ],
+ "gaps": []
+}

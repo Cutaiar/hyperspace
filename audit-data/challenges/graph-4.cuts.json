@@ -1,0 +1,246 @@
+{
+ "unit": "graph-4",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_groups.py::test_the_schema_is_eight_and_the_key_absent_is_no_groups",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (history); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_one_rule_reads_a_group_number_for_the_load_and_for_group",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_fixture_twin_resaves_byte_for_byte",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (duplicate); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_with_no_bank_the_held_voices_are_the_ones_the_registry_holds",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_graph_and_render_never_hear_the_word",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_drag_of_the_title_moves_every_member_in_one_step",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (duplicate); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_two_members_dragged_out_together_leave_in_one_step",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (duplicate); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_members_removal_from_routing_undone_puts_it_back_in_its_group",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (duplicate); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_group_node_side_pane_hover_and_status_draw",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_drag_onto_a_group_pin_lands_on_its_member",
+   "overturn": false,
+   "why": "a plausible break exists (real_pin or a head verb lost) but no graph spec outcome names it; it belongs to the panel part's group and head outcomes, so it stays cut here"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_landing_refused_after_its_dry_run_leaves_no_undo_step",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_spawn_whose_devices_are_all_there_says_no_wait",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_row_the_sheet_kept_for_the_loadable_waits_for_nothing",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_browser_lists_each_patch_with_its_boundary_in_words",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_the_spawn_menu_open_two_frames_lists_the_patches_once",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_groups.py::test_a_dragged_patch_lights_a_cable_it_can_splice_into_and_lands_on_release",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (insolvent); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_handmask.py::test_the_canvas_knows_the_hand_mask",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_a_closed_menu_builds_nothing",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_every_verb_is_in_a_menu_under_its_own_id",
+   "overturn": false,
+   "why": "a plausible break exists (real_pin or a head verb lost) but no graph spec outcome names it; it belongs to the panel part's group and head outcomes, so it stays cut here"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_the_chip_says_what_is_on_without_opening",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_head.py::test_a_mark_lights_the_chip",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_no_node_draws_a_widget_until_the_pointer_is_on_it",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_an_open_nodes_folds_are_words_until_it_is_live_and_take_the_same_room",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_a_press_keeps_its_button_while_the_pointer_wanders",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_the_keys_bring_every_nodes_widgets",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hot.py::test_a_first_frame_with_the_button_held_draws",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_a_picture_nodes_hover_is_its_summary_its_size_and_its_gpu_time",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_page_finds_the_gpu_time_by_the_render_nodes_name",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_a_switch_and_an_unreached_node_say_so_on_hover",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_tint_switch_is_off_by_default_and_on_the_head_last",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_tint_switch_reaches_neither_the_loadable_nor_the_show",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_lit_a_picture_cable_takes_its_makers_hue_and_off_it_is_red_again",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_tint_always_leaves_a_red",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_dominant_hue_is_a_chroma_weighted_mean",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_hues_are_read_a_frame_late_one_a_frame_each_once_a_second_only_while_asked",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_a_real_thumbnails_hue_is_its_pictures_a_frame_later_without_a_texture_read",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_the_page_draws_with_the_switch_lit_and_a_thumbnail_hovered",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_hover.py::test_a_menu_over_the_canvas_swallows_the_hover_words_under_it",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_graph_section_reads_and_writes_itself_plainly",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (history); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_kind_table_is_the_one_place_a_new_node_kind_is_named",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_wiring_holds_the_hands_nodes_and_one_makes_the_layer",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (history); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_two_hands_nodes_one_in_the_scene_one_over_the_glass",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_one_hands_node_feeding_a_scene_and_a_layer_is_timed_by_its_scene",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (detail); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_no_corpus_source_carries_a_graph_and_each_loadable_loads_as_before",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (history); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_proof_loadable_loads_its_graph_from_a_scratch_library",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (history); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_load_refused_for_a_value_puts_the_graph_back",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (duplicate); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_a_second_hands_nodes_settings_survive_reopening_the_show",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (history); no concrete break named that a kept test would miss"
+  },
+  {
+   "id": "tests/test_graph_json.py::test_the_new_ends_round_trip",
+   "overturn": false,
+   "why": "no spec outcome depends on what it pins (history); no concrete break named that a kept test would miss"
+  }
+ ]
+}

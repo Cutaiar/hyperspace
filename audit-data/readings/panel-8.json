@@ -1,0 +1,928 @@
+{
+ "unit": "panel-8",
+ "area": "panel",
+ "tests": [
+  {
+   "id": "tests/test_ui_players.py::test_dragging_a_token_across_changes_duty_and_says_so",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.33"
+   ],
+   "rewrite": "keep the duty, deck, file and undo-able move asserts; assert that the footer and the line say the same non-empty thing, not the exact sentence",
+   "why": "drags a token to the other lane through the real mouse and checks duty, pointer deck, saved file, but also pins the full wording of the line"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_click_on_the_token_then_the_lane_changes_duty",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "click-pick then click-lane moves the player and its controllers' decks, and a bare click on a token moves nobody"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_click_on_a_lane_with_nobody_picked_moves_nobody_and_says_how",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "a lane click with no pick leaves every duty as it was"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_drop_on_nothing_moves_nobody",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "a drop outside any lane changes no duty, writes no file and clears the drag"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_drag_whose_board_went_away_never_lands",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "hides the board mid-drag, releases unseen, and checks nobody moves and no file is written"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_token_dropped_in_its_own_lane_is_no_move",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "a drop in the token's own lane writes no file and says nothing"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_an_empty_seat_takes_a_duty_and_says_it_holds_nothing",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.33"
+   ],
+   "rewrite": "assert the empty seat's duty changed and a non-empty line was said; drop the exact sentence",
+   "why": "an empty seat moved by drag is a real case but the test pins the exact wording"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_dragging_a_controller_to_a_token_registers_it",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.33"
+   ],
+   "rewrite": "keep the register, deck, on_players and controllers_of asserts; drop the exact sentence",
+   "why": "drags a controller onto another player's token and checks it was registered through the meta controller, but pins the exact words"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_controller_clicked_then_a_token_registers_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "click-pick a controller then a token registers it to that player and clears the pick"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_press_on_a_controller_is_not_a_press_on_its_token",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "dragging a controller to a lane moves no duty of its player"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_words_when_a_pad_is_given_away",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts substrings of give_words, a wording helper; the spec says exact wording of notes is not an outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_token_shows_each_controller_as_itself_and_whether_it_is_there",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "ui_players.held reports on/lost/off/gone state and glyph per controller from the real registry"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_every_pad_has_its_own_glyph",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the model-to-glyph table, a picture choice"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_every_glyph_draws_in_every_state",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "only asserts that the pane was drawn with every glyph; no outcome, a picture smoke"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_tray_shows_a_pad_no_entry_reads",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a hub pad that no entry reads and nobody holds is the one loose item and its tray cell is drawn"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_footer_says_who_is_where_and_the_pane_chip_does_not",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the summary string and a tooltip prefix on the chip"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_nothing_passes_the_edge_at_any_width",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "lay_out keeps every card, cell, lane and tray inside its parent and the width across widths, scales and seat counts"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_tokens_do_not_overlap",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "no two token rects overlap at 240 px"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_at_the_narrowest_two_tokens_sit_side_by_side",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the exact arrangement of tokens at 178 px, layout tuning; same footprint as test_tokens_do_not_overlap"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_section_fits_the_pane",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "every players.* control's right edge stays inside the pane at SIDE_MIN and SIDE_W"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_band_under_the_canvas_draws_it",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts one lane id appears in rects, which every rig test and the fits-the-pane test already require",
+   "covered_by": "tests/test_ui_players.py::test_the_section_fits_the_pane"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_footer_chip_opens_it_large_and_it_moves_people_too",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "the large board opens from its chip and a drag on it moves a player"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_section_chip_opens_it_large",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts only that the large flag is set by a chip click, the first half of the footer chip test",
+   "covered_by": "tests/test_ui_players.py::test_the_footer_chip_opens_it_large_and_it_moves_people_too"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_key_opens_it_and_esc_closes_it_and_a_modifier_does_neither",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "bare O toggles the large board, Esc closes it and a modified O does neither"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_key_has_no_row_so_it_changes_nothing_on_the_output",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "checks the factory keymap has no row on O, a constant the next test proves behaviourally by learning a row onto it",
+   "covered_by": "tests/test_ui_players.py::test_a_row_learned_onto_the_key_keeps_it"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_row_learned_onto_the_key_keeps_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "with a table row on the key, pressing it does not open the board"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_in_a_text_field_leaves_the_board_open",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "Esc closes only the open text field first and the board on the next press"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_closing_the_board_does_not_also_reach_graph",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "the board takes Esc for its frame and GRAPH's escaped() is told no"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_drops_a_carried_token_and_the_release_moves_nobody",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33",
+    "new.2"
+   ],
+   "why": "Esc during a drag cancels it and the release moves nobody, then the next drag works"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_with_no_board_on_screen_is_graphs",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "with the board off screen the pick goes and GRAPH gets Esc"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_stamp_from_another_imgui_context_never_takes_graphs_esc",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a stale Esc stamp from another context must not swallow GRAPH's Esc, with no meta controller"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_esc_with_a_board_on_screen_still_lets_go_of_the_pick",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "Esc clears a picked token while the board is up"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_stray_click_on_a_lane_after_a_move_moves_nobody",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "after a click move, a further lane click does not move the player back"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_large_boards_drag_does_not_outlive_it_while_the_pane_draws",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "closing the large board drops its drag and the later release moves nobody"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_click_on_the_targets_controller_gives_the_picked_one",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "a click on a cell of the target player gives the picked controller to that player"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_click_on_the_same_players_other_controller_picks_that_one",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "a click on another controller of the same player changes the pick and moves nothing"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_move_the_file_did_not_keep_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "a move whose file cannot be written still lands and is said as a warning"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_pad_an_entry_is_off_for_or_waits_for_is_not_loose",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a pad spoken for by an off list entry is not loose while its twin is"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_an_entry_that_is_off_still_draws_as_itself",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins private _glyph_key and _state_of for glyph picture choices"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_no_stack_installed_says_nothing_of_where_no_stack_answers",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.25"
+   ],
+   "why": "with no stack, undo says nothing where a stack is refused and says NOTHING_HERE only in the no-stack section"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_cmd_z_over_the_board_is_the_meta_stack_s_and_the_latch_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.25"
+   ],
+   "why": "over the board undo.here() is the meta stack and the first undo takes nothing back"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_cmd_z_over_the_board_takes_a_duty_back",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.25",
+    "panel.33"
+   ],
+   "why": "a board move is one step on the meta stack, undo and redo restore the duty and the file"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_cmd_z_over_the_large_board_takes_a_controller_back",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.25",
+    "panel.33"
+   ],
+   "why": "undo over the large board takes a controller move back and tells the list on the tick"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_controller_unplugged_since_stays_and_the_board_says_why",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "an undo of a controller that was unplugged is refused in words and works once it is back"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_file_that_did_not_follow_the_undo_is_a_warning_on_the_line",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "an undo whose file write fails is flagged as a warning"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_what_the_stack_says_elsewhere_stays_off_the_line",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which stack messages reach the board's said line"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_no_promise_of_cmd_z_when_it_would_not_answer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts only that the cmd-z hint is absent from a wording line"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_off_the_board_a_deck_s_section_keeps_its_own_stack",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.25"
+   ],
+   "why": "off the board undo.here() goes back to the deck's stack"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_it_opens_with_the_panel_folded",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "the O key opens the large board even with the panel folded"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_panel_with_no_meta_controller_draws_no_board",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "a panel with no meta controller draws no board and the O key does nothing"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_players_is_a_section_at_the_end_of_the_page_keys",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "players keeps slot 16 after system so saved page indices still name the same section"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_section_has_a_chip_of_its_own",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21"
+   ],
+   "why": "players is in the pane's TABS, so the mouse reaches it"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_pads_lights_show_its_player",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests PadDevice.identity in devices, not a panel outcome"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_app_hands_the_panel_its_meta_controller",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "searches app.py's source text for a string, so it passes while the wiring is wrong"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_midi_port_nobody_lists_waits_in_the_tray_and_adopts_nothing_by_itself",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an unlisted MIDI port is in the tray and nothing is written to the shared list"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_dragging_from_the_tray_adopts_it_for_that_player",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "panel.33"
+   ],
+   "why": "a tray drag writes a new entry at the end of the shared list, registers it to the player and gives it its own undo step"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_drag_dropped_on_nothing_adopts_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a tray drag dropped nowhere writes nothing"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_tray_item_clicked_then_a_token_adopts_it",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "click a tray item then a token adopts it for that player"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_pad_from_the_tray_is_adopted_by_its_model_and_named_for_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an adopted pad is written by its model and gets the player qualifier"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_port_an_entry_names_or_our_own_is_not_loose",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "ports an entry names or Hyperspace's own are not loose"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_an_apc40_with_no_entry_is_drawn_as_itself_and_is_apc40",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an unlisted APC40 is adopted with the apc40 profile and role"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_midi_off_on_this_mac_is_no_look",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "with MIDI off on this Mac the tray never looks at ports"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_tray_looks_once_a_second_however_often_the_board_is_drawn",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts port_names calls, a polling-rate optimisation"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_why_there_is_no_midi_is_said_on_the_board_not_a_crash",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a MIDI failure is kept as the board's reason and not raised"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_board_with_no_list_is_read_only_as_it_was",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1"
+   ],
+   "rewrite": "assert that the tray drag on a board with no list leaves the player's controllers exactly as before; the current or-assert can pass either way",
+   "why": "the final assertion `not controllers_of(2) or 'dualsense' not in ...` is nearly vacuous"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_board_says_the_library_is_not_there_and_an_adopt_still_lands_this_run",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "with the library missing an adopt lands for this run, is flagged and writes no folder"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_same_cell_clicked_again_is_no_second_seat",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an adopted pad leaves the tray and is on the list once"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_two_pads_of_one_model_loose_are_two_seats_one_drag_each",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "two pads of one model are two adopts with their own roles"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_desk_like_another_is_still_loose_and_gets_a_port_of_its_own",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a second APC40 port is loose and adopted as apc40-2 with its own port"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_tray_says_two_desks_of_one_name_show_as_one",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "asserts a substring of the TWINS_TIP constant"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_the_chip_turns_a_controller_on_or_off_on_this_mac_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "the chip turns a controller on in this Mac's file and leaves the shared list unchanged"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_an_earlier_moves_undo_leaves_an_adopted_controller_with_its_holder",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.33"
+   ],
+   "why": "an adopt pushes exactly one meta undo step of its own"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_tray_that_cannot_look_for_midi_says_why_and_still_finds_pads",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a failing MIDI look is said and pads are still found"
+  },
+  {
+   "id": "tests/test_ui_players.py::test_a_bad_entry_in_the_walk_doesnt_reach_the_board",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "an exception building an entry leaves the loose list empty rather than raising"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_routing_page_draws_routes",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks 12 legacy6 rows and that the retired routing-preset strip is absent; no outcome, no assert on drawing"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_routing_page_live_lane_draws_ghost_and_bar",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a live lane gives its route row a ghost hairline and none when audio is off"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_routing_add_and_delete",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.41"
+   ],
+   "why": "add_route lands a lane push with the default feel on the selected lane and remove deletes only it"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_route_a_lane_here_lands_at_lane_depth",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.4",
+    "panel.7"
+   ],
+   "why": "Route a lane here is a push at LANE_DEPTH, equal to a GRAPH cable's row"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_routing_page_edits_change_the_loadable_not_bindings_json",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "corpus patch BIG BLUE WAVE was deleted from the suite in #533; the test no longer exists. Its outcome (panel.28) is carried by the rewrite of test_the_routing_page_is_one_page_over_the_loaded_loadable"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_shows_the_referees_refusals",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5",
+    "panel.7"
+   ],
+   "why": "an owned target asks Replace / Keep without changing the table, Keep leaves it and waking onto a taken target raises Owned"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_replace_prompt_swaps_the_owner_or_leaves_the_table",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.5"
+   ],
+   "why": "Replace swaps the owner through the table, Keep leaves it, held learn answers through Learn, the modal draws with the panel hidden and closes when withdrawn"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_conflict_sheet_asks_per_row_preselected_to_the_patch",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.5",
+    "panel.14"
+   ],
+   "rewrite": "already deleted from the file by #533 because it loaded the TRIP corpus patch; rebuild with tests/built.py patches: spawn onto a colliding param, the sheet preselects the patch, hands learn nothing, Spawn lands one undo step and Cancel lands nothing",
+   "why": "protects the spawn conflict sheet but its fixture patches no longer exist"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_sheet_is_drawn_ahead_of_a_replace_question_up_with_it",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.5"
+   ],
+   "rewrite": "already deleted by #533 (TRIP corpus patch); rebuild on a built patch: with the sheet and a Replace question both up, the modal draws the sheet first and the question after",
+   "why": "protects the sheet-before-question order but its fixture patch no longer exists"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_scale_choices_leave_out_the_macros_and_a_macro_shows_its_owner",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a modulated macro's slider reads base -> effective and draws a ghost, scale choices omit macros"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_has_no_conflicting_ids",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "every widget on ROUTING and on the route rows has its own imgui id"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_is_one_page_over_the_loaded_loadable",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.28"
+   ],
+   "rewrite": "keep the unchanged-file-bytes, dirty-after-edit and layer asserts; drop the dozens of exact text and preview strings",
+   "why": "an edit on the page dirties the loaded patch and writes no file, but most of the body pins drawn text"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_route_a_lane_here_jumps_to_the_page",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "sets ui.page itself then asserts panel.page equals it"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_old_routing_presets_step_load_save_as_presets",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "the routing-preset kind is gone (plan 13 WP5) and it used the deleted house presets; already removed by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_base_picker_offers_patch_params_only",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.7"
+   ],
+   "why": "the macro base picker offers only persisted patch params, no meta, alias or macro"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_heads_name_field_draws",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "the head's name field with the deleted TRIP patch; already removed by #533, and save-as is covered by library tests"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_route_delete_and_a_replace_are_undo_steps",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.7"
+   ],
+   "why": "a route delete, desk row delete, subscriber delete and Replace are each one undo step restored by undo, Keep none"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_filter_matches_glyph_param_and_source",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "the ROUTING filter matcher is in no spec outcome, and the test loaded the deleted TRIP patch; already removed by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_filtered_page_draws_only_matching_lines_and_keeps_its_ids",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "filtered drawing counts on the deleted TRIP patch and pins text; already removed by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_filter_is_ui_state",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "filter as page state, in no spec outcome and used the deleted TRIP patch; already removed by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_typing_in_the_filter_is_imguis_keyboard_not_the_apps",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the app side is proven by the app boundary test; the filter half is in no outcome",
+   "covered_by": "tests/test_app_boundary.py::test_keys_fire_on_the_edge_from_either_window_unless_imgui_is_typing"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_line_in_use_is_not_filtered_away_under_the_hand",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "filter hold behaviour, no spec outcome; already removed by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_goto_scrolls_the_rows_child_to_the_controls_line",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "scroll position of the ROUTING child, a view detail on the deleted TRIP patch; already removed by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_desk_click_clears_a_filter_that_has_the_keyboard",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "filter clearing on a desk click, no spec outcome; already removed by #533"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_head_has_the_same_dot_and_label",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.28"
+   ],
+   "rewrite": "already removed by #533 (BIG BLUE WAVE); rebuild on a built patch: the dot lights on an edit, save is solid while dirty and writes the loaded patch's own file",
+   "why": "protects the strip dot and save of panel.28 but its corpus patch is gone"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_a_routes_own_feel_draws_its_line_with_its_own_ids",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks slider labels of a route's feel line, a layout of a row; ids are covered by test_the_routing_page_has_no_conflicting_ids"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_system_page_shows_the_sticks_feel",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "which rows the pad's feel mode shows, no spec outcome"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_neither_shift_nor_save_is_a_desk_target",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.6"
+   ],
+   "why": "SHIFT's and SAVE's params are not desk targets, so a learned key cannot latch them"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_lists_the_sink_rows_with_the_others",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins drawn sink-row text and the filter count"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_page_builds_its_source_list_once_a_draw",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts calls of a private helper, a frame-cost optimisation"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_dark_controls_are_worked_out_again_only_when_the_table_changes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the cache of the dark-controls scan by call count"
+  },
+  {
+   "id": "tests/test_ui_routing.py::test_the_routing_head_names_a_loop_the_patch_keeps_off",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the loop note's exact text on ROUTING's head"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_page_is_in_pages_after_lfo",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins PAGE_KEYS adjacency and hotreload order, internal sequencing"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_page_draws_with_the_default_bank",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "draws frames with no assert beyond the default envelope ids"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_transport_draws_length_swing_and_gate",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the draw order of the half faders"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_page_says_so_without_a_sequencer",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "draws two frames with no assert"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_no_conflicting_ids",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22",
+    "panel.40"
+   ],
+   "why": "the SEQ page's widgets have unique imgui ids with extra envelopes and 40 cells"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_a_click_toggles_a_step_and_is_undoable",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "toggle_step writes the step param and undo and redo move it back"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_a_mouse_click_on_a_cell_toggles_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "a real imgui click toggles a cell, a column past the length takes none and a step number sets the length"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_columns_past_length_are_inert",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "toggle_step refuses columns past the length and a lit one stays lit with no playhead"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_playhead_column_follows_the_sequencer",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "cell_state gives yellow under the playhead, red for muted and follows the engine's playhead"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_lane_selection_opens_its_envelope",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins open_env and open_strip helper choices"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_adding_and_removing_an_extra_env_is_undoable",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "an added or removed extra envelope is one undo step through the bank and params follow"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_removing_a_lane_envelope_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "lane envelopes 1-5 and a missing one are never removed and push no step"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_add_is_refused_at_the_cap",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "add_env returns None at the envelope cap"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_shape_follows_the_knobs",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the drawn envelope segment helpers"
+  },
+  {
+   "id": "tests/test_ui_seq.py::test_the_cells_use_the_apc_palette",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "the grid's green and yellow equal the desk's LED colours and muted is red"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The players board's tray lists a pad or MIDI port no entry reads, and adopts it only by a drag or click onto a player: one new entry at the end of the shared device list, registered to that player as one meta undo step; nothing is written by looking, with MIDI off on this Mac, with no list, or on a drop on nothing, and a failing look is said, not raised.",
+   "severity": 2,
+   "why": "an adopt rewrites the device list both Macs share; a stray write or a crash in the walk hurts the show"
+  },
+  {
+   "outcome": "The players board's own key (O) opens and closes the large board only bare and stands down for any table row on that key, and Esc goes to the open text field first, then the board, then the carried token or pick, and reaches GRAPH only when the board took nothing.",
+   "severity": 2,
+   "why": "a key with a row would open the board and change the look in one press; a lost or swallowed Esc leaves GRAPH or the board stuck"
+  }
+ ]
+}

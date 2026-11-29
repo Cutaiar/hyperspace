@@ -1,0 +1,109 @@
+{
+ "unit": "media-2",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_media_live.py::test_the_live_kinds_are_registry_kinds_that_feed_nothing",
+   "overturn": true,
+   "why": "the only test that the three live kinds are in devices.kinds() and that [[devices]] kind=ndi/camera reads as a device entry; every other live test builds the kind class directly or a FakeKind",
+   "break": "someone drops \"ndi\"/\"syphon\"/\"camera\" from devices.kinds() (or a config read change rejects them); a [[devices]] kind = \"ndi\" entry is then an unknown kind, no scan ever runs, and the owner's NDI/Syphon/camera feeds never appear, while the loopback and fake-kind tests still pass",
+   "outcomes": [
+    "media.33"
+   ]
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_build_registry_takes_a_media_state",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_loadable_without_media_keeps_every_value_in_six",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_a_row_on_a_media_param_survives_the_save",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_v2_and_v4_both_load",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bmp_file_dropped_with_note",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_loadable.py::test_bmp_alpha_is_an_alias_of_media_alpha",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_callback_reads_into_its_own_buffers",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_an_underflow_is_counted",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_the_closer_gets_what_the_mixer_left_of_the_budget",
+   "overturn": true,
+   "why": "the covered_by test closes with nothing pending on the closer, so it never sees the closer's share of the budget; test_close_with_a_hung_source in test_media_channels has a fast mixer so it cannot tell remaining budget from full budget",
+   "break": "Channels.close passes the full budget to drain instead of what the mixer left (budget minus elapsed); a slow stream abort plus a hung source close then takes about twice CLOSE_BUDGET_S and Quit overruns its bound, with every kept close test still green",
+   "outcomes": [
+    "media.13"
+   ]
+  },
+  {
+   "id": "tests/test_media_mixer.py::test_a_mixer_of_another_class_is_left_as_it_is",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_source_imports_nothing_from_the_host",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_panel.py::test_the_app_builds_the_source_on_the_canvas_tap",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_render.py::test_no_backdrop_graph_unchanged",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_backdrop_wiring_is_checked",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_render.py::test_backdrop_history_toggle",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_render.py::test_backdrop_needs_the_channels",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_render.py::test_the_graph_is_rebuilt_only_when_the_backdrop_changes",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  },
+  {
+   "id": "tests/test_media_render.py::test_an_effect_after_the_scene_sits_after_the_backdrop_too",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test would not catch; the cut reason holds"
+  }
+ ]
+}

@@ -1,0 +1,141 @@
+{
+ "unit": "host-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_app_boundary.py::test_the_pad_gate_is_open_by_default",
+   "overturn": false,
+   "why": "test_config.py:301 pins the same default pad entry, and the devices part owns the registry opening it."
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_frame_feeds_the_shared_sources_not_the_router",
+   "overturn": false,
+   "why": "it pins which object the feed slot is handed. The frame-order test keeps the outcome, and the adapters' own publish tests prove the lanes land. Pure wiring identity."
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_main_hands_the_router_its_lfos",
+   "overturn": false,
+   "why": "the kept test_undo::test_undo_of_a_slider_does_not_rerun_a_load asserts osc.x moves after frames on a rig built through Deck.build. That only happens if Deck.build called router.use_lfos, so a dropped call is caught."
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_main_hands_the_router_its_envelopes_and_sequencer",
+   "overturn": true,
+   "why": "the break is real and uncaught",
+   "break": "A refactor of Deck.build drops or misplaces router.use_bank(envs, clock) / router.use_sequencer(seq, envs). Every envelope stays at rest and the step sequencer never fires, with the frame order unchanged and the stub frame tests green. No kept test builds a rig through Deck.build and steps an envelope or the sequencer (test_plan31_wiring and test_modbank wire their own Router by hand; the only kept check through boot is the LFO one in test_undo). The cut should be a rewrite that builds a Deck and shows an envelope or the sequencer stepping in router.modulate, not a source-text check.",
+   "outcomes": [
+    "host.42",
+    "host.1"
+   ]
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_routed_right_stick_leaves_the_w_rates_alone",
+   "overturn": false,
+   "why": "the cut holds: pad camera-job rule driven by a stub's claimed__returns; belongs to the devices part, not a host outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_sticks_camera_job_reads_through_the_pads_feel",
+   "overturn": false,
+   "why": "the cut holds: pad feel lanes through a stub's felt__returns; pad internals, not a host outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_library_never_imports_config",
+   "overturn": false,
+   "why": "an architectural wall with no host outcome. The library part's behavioral tests prove the library root and the unread-config case (library.12 and library.13)."
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_render_window_is_transparent_only_when_the_config_asks",
+   "overturn": false,
+   "why": "the cut holds: overlay window hints are not a spec outcome and test_hotplug already checks output 1's alpha hint"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_config_defaults_shut_overlay",
+   "overturn": false,
+   "why": "the cut holds: asserts the DEFAULTS constant is False and that _overlay_allowed of that same dict is False"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_later_output_is_the_configs_and_never_overlay",
+   "overturn": false,
+   "why": "the cut holds: pins _later_output's field mapping and overlay refusal on a Slot, an internal choice with no spec outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_resolver_stamp_moves_when_a_download_lands",
+   "overturn": false,
+   "why": "the channels re-ask the resolver's status every second, and a file that is fetching is never opened, so a stamp that ignores status loses nothing the media tests do not catch."
+  },
+  {
+   "id": "tests/test_app_relative.py::test_orbit_under_a_performer_moves_the_base_by_its_delta",
+   "overturn": false,
+   "why": "the cut holds: only drives Param.nudge under modulate/apply, which is params code, not an app function"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_zoom_under_a_performer_scales_the_base_by_its_factor",
+   "overturn": false,
+   "why": "the cut holds: only drives Param.scale under modulate/apply, the params part's behavior"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_deck_built_the_old_way_and_the_new_way_reach_the_same_state",
+   "overturn": false,
+   "why": "the cut holds: compares Deck.build to a copy of the pre-D1 boot at 749be48, a plan's refactor proof (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck.py::test_one_sources_fed_once_drives_two_routers_as_one_router_did",
+   "overturn": false,
+   "why": "the cut holds: shared Sources driving a second deck's router is what the beside test also proves over the same corpus walk (absent from the current file)"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_deck_holds_the_meta_boot_hands_out",
+   "overturn": false,
+   "why": "the cut holds: asserts identity between the test helper boot's handles and Deck attributes"
+  },
+  {
+   "id": "tests/test_deck.py::test_two_registries_share_no_frame_state",
+   "overturn": false,
+   "why": "the cut holds: pins Registry class-level default attributes for a pre-reload registry, a params-part internal"
+  },
+  {
+   "id": "tests/test_deck.py::test_main_builds_its_deck_once_and_the_frame_order_is_unchanged",
+   "overturn": false,
+   "why": "the cut holds: repeats ORDER as a literal list and adds AST and source-text checks of main"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_build_keeps_mains_order",
+   "overturn": false,
+   "why": "the cut holds: string-indexes Deck.build's source lines; a correct reorder or refactor that keeps outcomes breaks it"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_panel_hook_gets_what_the_outputs_hook_returned",
+   "overturn": false,
+   "why": "the cut holds: pins hook argument plumbing between Deck.build and main (DeckHooksMade is listed not an outcome)"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_hooks_hand_their_objects_on_and_into_the_record",
+   "overturn": false,
+   "why": "the cut holds: pins the made record's fields and hook handoff, plumbing the spec excludes"
+  },
+  {
+   "id": "tests/test_deck.py::test_mains_hooks_name_a_missing_dependency",
+   "overturn": false,
+   "why": "the cut holds: asserts two message strings exist in app.main's source text and runs nothing"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_main_moves_nothing_and_calls_no_verb",
+   "overturn": false,
+   "why": "the cut holds: checks main's source has no meta verbs, plan D5c's neutral wiring before D5d wired them, plus source strings"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_poi_guide_is_on_the_picture_of_the_deck_its_pad_is_on",
+   "overturn": false,
+   "why": "the cut holds: tests poi.guides over a state object, the poi part's rule rather than a host outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_main_puts_the_meta_wires_on_both_renderers",
+   "overturn": false,
+   "why": "the cut holds: asserts three source substrings of app.main and runs nothing"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_system_names_the_deck_off_air_and_says_when_the_backdrop_draws_it",
+   "overturn": false,
+   "why": "the cut holds: checks the SYSTEM page's exact wording strings, which the spec excludes"
+  }
+ ]
+}

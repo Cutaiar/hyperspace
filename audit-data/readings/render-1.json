@@ -1,0 +1,939 @@
+{
+ "unit": "render-1",
+ "area": "render",
+ "tests": [
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_second_backdrop_draws_as_the_first_at_its_own_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "renders backdrop and backdrop.2 at three alphas and requires identical pixels"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_channel_matches_its_oracle",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "runs the real fit pass with each key setting and compares to a numpy oracle within 1.5 levels, with and without fader alpha"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_channel_nothing_keys_is_the_pass_from_before_byte_for_byte",
+   "verdict": "keep",
+   "outcomes": [
+    "render.1"
+   ],
+   "why": "unkeyed channel fit equals a frozen copy of the earlier pass byte for byte in every fit and alpha, so saved looks and goldens do not move"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_any_picture_keyed_matches_its_oracle",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "MaskPasses.key on a premultiplied picture for seven key settings against a numpy oracle"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_feather_blurs_the_alpha_alone_and_only_when_asked",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "feather 0 gives a hard edge and keeps colour, feather above 0 softens only the alpha for a picture and a channel"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_feather_does_not_eat_a_channels_edge_at_the_letterbox",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "a letterboxed channel keeps full alpha inside its picture under a wide feather"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_effect_lets_the_scene_through_its_black",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "draws a keyed test card over the scene and requires more shape pixels showing than unkeyed"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_screen_lay_is_premultiplied_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "Renderer.lay with screen blend compared to src+dst(1-src) on both see-through and opaque grounds"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_a_keyed_picture_keeps_its_alpha_through_an_effect",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30",
+    "render.23"
+   ],
+   "why": "keyed card through Fade over a red channel shows red only when keyed"
+  },
+  {
+   "id": "tests/test_blocks_patch.py::test_every_blocks_look_is_the_patch_up_to_rounding",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins that the Blocks file equals a test-built primitive patch within rounding (6 s); a convenience-equals-patch rule, with saved looks held by the goldens and the sibling trip/wave patch tests the same shape"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h",
+   "verdict": "keep",
+   "outcomes": [
+    "render.7"
+   ],
+   "why": "every vertex of every shape at three golden views and five sizes lands within 1e-6 px (f64) and 0.005 px (f32) of project_h"
+  },
+  {
+   "id": "tests/test_camera.py::test_project_is_still_the_oracle",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts project equals project_h on one shape; the same equality is checked for every shape in the core test",
+   "covered_by": "tests/test_core.py::test_project_is_project_h_without_the_divisor"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_default_eye_is_the_old_divide",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "pins the default eye constants, which the project_h parity test breaks on if they move",
+   "covered_by": "tests/test_camera.py::test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_eye_sees_its_field_of_view_across_the_shorter_side",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "landscape and portrait field of view is covered by the parity test over portrait and square sizes",
+   "covered_by": "tests/test_camera.py::test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h"
+  },
+  {
+   "id": "tests/test_camera.py::test_zoom_scales_the_shape_about_the_world_origin_and_pan_moves_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.7"
+   ],
+   "why": "eye_project places the origin at the pan and a vertex zoom times out, and zoom acts in the world not on the picture"
+  },
+  {
+   "id": "tests/test_camera.py::test_each_point_is_drawn_where_project_h_puts_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.7",
+    "render.14"
+   ],
+   "why": "draws the five-cell's points and checks the lit pixel under each, then again panned and zoomed against eye_project"
+  },
+  {
+   "id": "tests/test_camera.py::test_strokes_keep_their_weight_whatever_the_zoom",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.14"
+   ],
+   "rewrite": "render at two zooms with screen_strokes on and compare stroke weight in the picture, not the private _lbuf/_pbuf/_ibuf/_scene_mats buffers",
+   "why": "the claim is real but it reads private vertex buffers, the model matrix and u_wscale uniforms"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_shapes_depth_is_its_nearest_visible_surface",
+   "verdict": "keep",
+   "outcomes": [
+    "render.14"
+   ],
+   "why": "colour is identical with and without a depth attachment, depth is written where strokes pass DEPTH_ALPHA and not for a faint shape"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_scene_target_carries_a_depth_attachment",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks SceneTarget's depth texture and resolve fbo wiring, which the spec calls internal to the scene pass"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_shape_through_the_eye_draws_without_error",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "asserts np.isfinite on a uint8-derived int array, which cannot fail; only the GL error check can"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_shared_camera_frames_the_padded_box_like_the_ghost_camera",
+   "verdict": "keep",
+   "outcomes": [
+    "render.34"
+   ],
+   "why": "shared_camera frames the padded box at the picture centre with the box touching the edge, the same world at any aspect, eye above and behind"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_calibration_in_mm_puts_the_hands_at_that_scale",
+   "verdict": "keep",
+   "outcomes": [
+    "render.34"
+   ],
+   "why": "a point mm to the right lands where the shape's unit point does through the shared camera"
+  },
+  {
+   "id": "tests/test_camera.py::test_ghost_mirror_flips_the_hands_in_the_shared_camera_too",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "mirrored basis gives the negated x and same y in the shared camera"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_catalog_is_appended_after_the_klein_bottle",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "Klein bottle stays at 25 and Tetrahedron at 26, and every scene comes after the shapes it names"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_shortlisted_polytope_has_the_counts_plan_22_measured",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "each 4D polytope keeps its vertex, edge and face counts and face sizes"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_menu_holds_every_shape_once_by_kind",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "every shape index appears exactly once in the menu, in its dimension section and family"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_solid_has_its_textbook_counts",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "every catalog solid has its V, E, F counts"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_catalog_shape_is_well_formed",
+   "verdict": "keep",
+   "outcomes": [
+    "render.6",
+    "render.5"
+   ],
+   "why": "3D shapes stay at w=0, vertices reach radius 1, edges distinct, faces valid, UVs in range"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_platonic_solid_is_regular",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "one edge length, one face size and corners on the sphere for each Platonic solid"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_star_is_closed_like_a_sphere",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "each star's every edge is on two faces and V-E+F=2"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_kepler_star_is_spikes_on_its_buried_core",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "the Kepler stars have the right number of points and valleys at their two radii"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_snub_icosidodecadodecahedron_is_uniform",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "corners on the sphere, one edge length, same six faces at every corner, each edge on two faces"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_snub_icosidodecadodecahedron_is_sized_by_the_plastic_number",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "edge length at unit circumradius follows from the uniformity the other test checks, so it adds only a constant",
+   "covered_by": "tests/test_catalog.py::test_the_snub_icosidodecadodecahedron_is_uniform"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_pentagram_face_is_filled_once",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "the triangles of each pentagram face sum to the star's area and the crossings are face points only"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_compound_shares_its_corners",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "vertex counts and unit radius of the compounds are held by the counts and well-formed tests",
+   "covered_by": "tests/test_catalog.py::test_a_solid_has_its_textbook_counts"
+  },
+  {
+   "id": "tests/test_catalog.py::test_dual_compounds_cross_at_their_edges_midpoints",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "each edge midpoint of a dual compound is shared by exactly one edge of the other solid"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_hopf_fibration_lies_on_the_3_sphere_in_linked_great_circles",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "Hopf points lie on the unit 3-sphere and each 36-point fibre spans a plane through the origin"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_scene_is_its_layers_in_order",
+   "verdict": "keep",
+   "outcomes": [
+    "render.13"
+   ],
+   "why": "a scene's vertices are its layers' shapes scaled in order, with faces only from the layers that draw them"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_scene_layer_dots_only_its_shapes_corners",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the private _build_scene/_scene_style p_alpha array layout"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_scene_turns_each_layer_at_its_own_angles",
+   "verdict": "keep",
+   "outcomes": [
+    "render.13",
+    "render.6"
+   ],
+   "why": "shape_view of a scene equals project_h of each layer at its view_angles times its spin, with the 3D depth cue for 3D layers"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_star_pokes_through_the_tesseract",
+   "verdict": "keep",
+   "outcomes": [
+    "render.13"
+   ],
+   "why": "at rest the star's tips reach past the tesseract's inner cube and the glome stays outside both"
+  },
+  {
+   "id": "tests/test_catalog.py::test_a_shape_that_is_not_a_scene_is_drawn_as_before",
+   "verdict": "keep",
+   "outcomes": [
+    "render.13",
+    "render.8"
+   ],
+   "why": "shape_view on a single shape is bit-identical to project_h at view_angles with the 3D depth cue swapped in"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_flow_mark_is_five_stadia_as_the_svg_draws_them",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "the flow mark's five bars match the SVG fixture's widths, pitch and heights"
+  },
+  {
+   "id": "tests/test_catalog.py::test_the_flow_capsules_are_the_marks_bars_lifted",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one shape builder's relation to another (outline and depth equal the bar width), a builder parameter the spec calls free"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_a_clouds_copies_integrate_their_rate_as_the_shapes",
+   "verdict": "keep",
+   "outcomes": [
+    "render.17"
+   ],
+   "why": "a cloud's inst_phase advances by rate times dt and seed_phases scales it, as the shape's copies do"
+  },
+  {
+   "id": "tests/test_core.py::test_construction_exact",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5"
+   ],
+   "why": "vertices and edges of each golden-traced shape equal the recorded trace to 1e-12"
+  },
+  {
+   "id": "tests/test_core.py::test_projection_matches",
+   "verdict": "keep",
+   "outcomes": [
+    "render.5",
+    "render.7"
+   ],
+   "why": "project of each shape at each traced view equals the recorded pixels and depth"
+  },
+  {
+   "id": "tests/test_core.py::test_project_is_project_h_without_the_divisor",
+   "verdict": "keep",
+   "outcomes": [
+    "render.7"
+   ],
+   "why": "project and project_h are bit-equal on every shape and the clip w is positive"
+  },
+  {
+   "id": "tests/test_cover_into_a_cut.py::test_a_cut_by_the_cover_leaves_the_frame_drawn",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "draws a cut by scene.cover added over the scene and requires it no darker and lit as before"
+  },
+  {
+   "id": "tests/test_cover_into_a_cut.py::test_a_trail_cut_by_the_cover_under_an_effect_is_drawn",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30",
+    "render.29"
+   ],
+   "why": "a delay's trail cut by the cover and added under Plasma draws at least half the lit area"
+  },
+  {
+   "id": "tests/test_cover_into_a_cut.py::test_the_migrated_acid_scene_is_drawn",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no such function exists in test_cover_into_a_cut.py any more (the file ends at line 83); the unit entry is stale"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_at_shape_0_leaves_the_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "Curve at shape 0 returns the ramp picture unchanged"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_is_the_old_contrast_at_shape_log4",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "Curve at shape log4(c) equals pow(c, c) within one level at four contrasts"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_inverted_is_bright_for_dark_within_its_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "inverted Curve gives 255 minus the grey ramp"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_takes_the_lane_modifiers_knobs",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks that the effect's param list equals modifiers.PARAMS, an internal sameness of two tables"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_the_linear_ramp_makes_brightness_the_coverage",
+   "verdict": "keep",
+   "outcomes": [
+    "render.30"
+   ],
+   "why": "key with ramp linear, level 0, soft 1 gives alpha equal to the pixel's peak and colour kept"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_the_smooth_ramp_is_plan_87s_and_the_default",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the smooth ramp against smoothstep is the widest-ramp case of the oracle test",
+   "covered_by": "tests/test_black_is_clear.py::test_any_picture_keyed_matches_its_oracle"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_keeps_black_black_and_premultiplied_colour_within_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "Curve at shape -1 keeps exact black and keeps premultiplied colour within its alpha"
+  },
+  {
+   "id": "tests/test_curve_and_ramp.py::test_curve_at_shape_0_leaves_a_kept_glow_as_it_is",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a neutral Curve passes colour above alpha through and a bent one keeps the glow"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_read_and_trail_take_a_stack_and_no_picture",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks fx.ports_of tables for two files, the port declarations rather than a picture"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_file_that_reads_a_stack_has_no_hook",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a parse-time SpecError for a header combination"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_stack_port_takes_only_a_stack",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins parse errors for two header spellings of the stack port"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_only_a_stack_reader_declares_the_stack",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks that u_stack is in the generated source text of two files only"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_read_shows_the_frame_at_frames_back",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "Read at 0, 1, 2 shows the frame drawn at+1 frames earlier, never this frame"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_delays_own_picture_is_still_last_frames",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29",
+    "render.28"
+   ],
+   "why": "the delay's own output stays last frame's picture while a reader is wired"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_read_past_what_it_keeps_is_its_oldest",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "Read beyond Depth shows the oldest kept frame"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_fraction_blends_the_two_frames_either_side_unless_nearest",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "a fractional At blends two frames or takes the nearest by the Between choice"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_stack_keeps_the_pictures_the_delay_takes_at_its_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "a delay taking every second frame keeps those, so one step back is two frames"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_trail_lays_the_kept_frames_by_age",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "added Trail sums three red frames to clamped red"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_trail_over_is_the_newest_where_it_covers",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "over-laid Trail shows the newest opaque frame"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_reader_with_no_delay_wired_shows_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29",
+    "render.2"
+   ],
+   "why": "a Read with no delay draws black and raises no GL error"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_depth_driven_down_keeps_what_the_stack_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "lowering Depth keeps the texture and its entries and reads the newest Depth; raising it past its room remakes it"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_slit_scan_example_shows_two_moments_across_the_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "a Line field on Read's At makes the left and right of the frame show different frames"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_load_gives_back_a_stacks_room",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29",
+    "render.28"
+   ],
+   "why": "reset_delays empties a deep stack so the next look's depth is not budgeted against it"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_each_deck_has_its_own_budget_so_one_never_starves_the_other",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29",
+    "render.43"
+   ],
+   "why": "with two sibling decks each keeps up to its own BUDGET and the second deck still shows frames"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_trail_over_takes_a_keyed_scenes_clear_black_as_clear",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29",
+    "render.30"
+   ],
+   "why": "keyed black recorded into the stack does not cover older red copies in Trail over"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_stack_budget_survives_a_hot_reload_of_its_module",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "reload scaffolding for the module's byte count, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_depth_past_the_budget_keeps_what_fits_and_never_blanks",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "past BUDGET the stack keeps the frames that fit, still shows, and says 'keeps 3 of 8'"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_an_opacity_at_zero_takes_its_layer_away_and_one_changes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "render.14"
+   ],
+   "why": "lines_alpha and points_alpha 1 change nothing, 0 equals drawing without that layer, 0.5 dims it"
+  },
+  {
+   "id": "tests/test_dream.py::test_core_does_not_import_the_worker",
+   "verdict": "keep",
+   "outcomes": [
+    "render.44"
+   ],
+   "why": "importing core modules leaves hyperspace.dream out of sys.modules and no other module imports torch at its top"
+  },
+  {
+   "id": "tests/test_dream.py::test_dream_is_on_by_default",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.44"
+   ],
+   "rewrite": "assert only that [dream] enabled defaults true and a file can turn it off; drop the pinned device, precision and weights_dir dict",
+   "why": "pins the whole private defaults dict as well as the on-by-default decision"
+  },
+  {
+   "id": "tests/test_dream.py::test_open_dream_off_imports_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "render.44"
+   ],
+   "why": "app._open_dream returns (None, '') when off or unset and does not import hyperspace.dream"
+  },
+  {
+   "id": "tests/test_dream.py::test_hotreload_order",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the order of the MODULES list for reload, dev scaffolding"
+  },
+  {
+   "id": "tests/test_dream.py::test_guard_step",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the stability clamp's arithmetic is the same one the worker-level test drives through submit",
+   "covered_by": "tests/test_dream.py::test_stability_clamp_shows"
+  },
+  {
+   "id": "tests/test_dream.py::test_the_ceiling_is_the_ungated_rule_only_where_the_gate_covers_everything",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the UNGATED_RATIO and STABLE_RATIO constants, dream torch internals the spec leaves out"
+  },
+  {
+   "id": "tests/test_dream.py::test_source_conformance",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "a real DreamWorker satisfies the dreamhook.Source contract"
+  },
+  {
+   "id": "tests/test_dream.py::test_ready_says_whether_a_job_is_waiting",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "ready is true when idle, false after submit, true again after lend"
+  },
+  {
+   "id": "tests/test_dream.py::test_round_trip_is_rgba_as_it_came_in",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "submit returns in under 5 ms, latest gives the answered index and an RGBA picture with the clear ground clear"
+  },
+  {
+   "id": "tests/test_dream.py::test_hold_blends_the_newest_picture_in_rgba",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks Hold's blend arithmetic inside the worker, part of the dream's look that the spec leaves to the owner's eye"
+  },
+  {
+   "id": "tests/test_dream.py::test_latest_wins_under_a_slow_worker",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "twelve submits to a slow worker never wait, are dropped to latest, and the newest is answered"
+  },
+  {
+   "id": "tests/test_dream.py::test_stability_clamp_shows",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives the worker's step clamp and its status text, dream torch internals the spec leaves out"
+  },
+  {
+   "id": "tests/test_dream.py::test_nan_resets_the_buffer",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32",
+    "render.2"
+   ],
+   "why": "a NaN answer resets the buffer once and later pictures are finite"
+  },
+  {
+   "id": "tests/test_dream.py::test_fallback_copy_path",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the staging copy path and its three-slot rotation, an internal buffer choice"
+  },
+  {
+   "id": "tests/test_dream.py::test_alias_copy_path_is_the_tensor",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the MPS host-alias storage, skipped off the Mac, an internal copy path"
+  },
+  {
+   "id": "tests/test_dream.py::test_resize_rebuilds",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "a picture of another size rebuilds the worker's buffer and answers at the new size"
+  },
+  {
+   "id": "tests/test_dream.py::test_missing_net_means_no_dream",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32",
+    "render.2"
+   ],
+   "why": "with no weights the worker publishes nothing, says why, is not retried each frame and stays alive"
+  },
+  {
+   "id": "tests/test_dream.py::test_every_layer_has_a_trunk",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a LAYERS name without a trunk would fail the all-layers step test",
+   "covered_by": "tests/test_dream.py::test_every_layer_dreams_at_the_smallest_size"
+  },
+  {
+   "id": "tests/test_dream.py::test_cuts_end_on_the_named_layer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks torchvision layer indices of the cut stacks (6 s), torch internals"
+  },
+  {
+   "id": "tests/test_dream.py::test_every_layer_dreams_at_the_smallest_size",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "runs dream_step on random weights per layer, listed by the spec as torch internals"
+  },
+  {
+   "id": "tests/test_dream.py::test_a_layer_change_reads_no_weights_twice",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts load_stack calls and the identity of cached modules, an internal cache"
+  },
+  {
+   "id": "tests/test_dream.py::test_end_to_end_offscreen",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "renderer, dream effect and real worker on a rotating shape: the worker keeps up and the picture differs from undreamed"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_dream_is_a_hooked_effect_file_making_its_dreamed_picture",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the dream file's param keys, labels and defaults, its parse-level declaration"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_layer_list_is_the_old_one_in_its_stored_order",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "the first six LAYERS names keep their positions so a saved layer index opens the same layer"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_params_hand_the_worker_its_knobs_by_name",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the knobs by name is asserted again through a real submit",
+   "covered_by": "tests/test_dream_effect.py::test_its_knobs_go_with_each_submit"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_with_no_worker_the_picture_passes_through_said",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "with no worker the red picture is untouched and fx.said holds NO_WORKER"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_worker_dreams_the_picture_and_its_answer_is_shown",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "the first frame passes, the next shows the worker's inverted answer, submitted at the input's size with the layer and Hold params"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_its_knobs_go_with_each_submit",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "the dream's knob values are handed to submit by name with each picture"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_it_submits_only_when_the_worker_is_free",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "no jobs are submitted while ready is false, one when it turns true"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_off_it_submits_nothing_and_passes_through",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23",
+    "render.32"
+   ],
+   "why": "an off dream submits nothing and shows its input"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_mix_lays_the_dreamed_picture_back_on_its_input",
+   "verdict": "keep",
+   "outcomes": [
+    "render.23"
+   ],
+   "why": "mix 0.5 gives the half of red and its cyan answer, grey 128"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_after_a_resize_it_dreams_at_the_resized_size",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "behind a resize node the job is submitted at the resize's width, not the frame's"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_one_live_dream_a_second_passes_through_said",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "with two dreams on only one submits a frame and the other says 'one live dream'"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_node_says_what_its_hook_said",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the hook's NO_WORKER words are asserted through fx.said in the pass-through test",
+   "covered_by": "tests/test_dream_effect.py::test_with_no_worker_the_picture_passes_through_said"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_a_deck_dreams_when_its_graph_holds_a_dream_on",
+   "verdict": "keep",
+   "outcomes": [
+    "render.32"
+   ],
+   "why": "deck.dreams is true while a dream node is wired and on and false when off, including an output.all wire"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_the_lookback_pages_slot_keeps_its_index_and_shows_fx",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the retired LOOKBACK page's slot in PAGE_KEYS, a UI step of a plan, covered by the pane section tests",
+   "covered_by": "tests/test_ui_pane.py::test_every_page_slot_but_graph_and_playlist_is_a_section"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_a_migrated_dream_with_no_worker_leaves_its_picture_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "an old dream node migrated to its chain draws its input unchanged with no worker, dim or bright"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_a_migrated_dream_switched_off_by_its_row_leaves_its_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "a migrated dream turned off by its toggle route draws its input"
+  },
+  {
+   "id": "tests/test_dream_effect.py::test_a_migrated_dream_lays_its_answer_over_where_it_is_lit",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "a migrated dream with a white worker answer lays it over its source, brighter by 40 levels"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A numbered backdrop (backdrop.2 ...) draws exactly as the first backdrop does at its own alpha",
+   "severity": 2,
+   "why": "a second backdrop must not take the first's alpha or path; no render outcome names numbered backdrops"
+  },
+  {
+   "outcome": "The shape menu lists every shape once, by dimension and family, so every shape can be picked",
+   "severity": 1,
+   "why": "a shape added without a family would be missing from the picker"
+  },
+  {
+   "outcome": "The dream's layer list is append-only: a saved layer index opens the same layer",
+   "severity": 2,
+   "why": "loadable patches hold the layer as an index, as the pattern modes do (render.19)"
+  },
+  {
+   "outcome": "An old file's dream node migrates to its public chain and draws its picture as before (off, no worker, or answered)",
+   "severity": 2,
+   "why": "the migration ladder still opens /12 files with a dream node"
+  },
+  {
+   "outcome": "The shipped Curve effect remaps brightness as documented: shape 0 is identity, exponent 4^shape, invert, black stays black, kept glow is not cut to alpha",
+   "severity": 1,
+   "why": "a shipped effect's pass has outcomes the spec does not list by file"
+  }
+ ]
+}

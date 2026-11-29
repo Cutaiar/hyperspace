@@ -1,0 +1,21 @@
+{"unit":"registry-1","lens":"cuts","verdicts":[
+{"id":"tests/test_base_chase.py::test_a_negative_offset_is_the_same_rule","overturn":true,"why":"_came_home has a separate negative-trim branch; the kept going-home tests only push positive offsets, and the swinging-source test only bounds the jump above, so a source going home on the negative side is proved by this test alone","break":"Edit _came_home so the trim<0 branch never lets the trim rise (e.g. return trim unconditionally). After a chase release on a negative push, the source going home then moves the look by the full amount, which the look-stands guarantee forbids. The kept positive tests and the swing test (jump <= source movement) still pass.","outcomes":["registry.18"]},
+{"id":"tests/test_base_chase.py::test_a_source_flickering_after_the_release_stays_put","overturn":false,"why":"same ledger rule as the source leaving: apply with no call, then land lower; covered_by proves it"},
+{"id":"tests/test_base_chase.py::test_an_untouched_path_lands_as_it_did","overturn":false,"why":"base + offset landing and let-go restore with no chase are proved by test_modulation_rides_on_the_base_and_lets_go_cleanly; the private trim asserts are internal"},
+{"id":"tests/test_camera.py::test_every_corpus_pan_lands_inside_the_new_range","overturn":false,"why":"one-way migration of old px corpus; the marked pass-through is kept via the rewrite"},
+{"id":"tests/test_dial.py::test_the_params_restate_the_pads_readings","overturn":false,"why":"compares module constants; dial readings behaviour is kept in the other dial tests"},
+{"id":"tests/test_hue_turn.py::test_an_old_speed_depth_is_retapered_as_hue_cycles","overturn":false,"why":"old-file depth conversion, a one-way migration the spec excludes"},
+{"id":"tests/test_joycon_v0.py::test_the_old_rows_on_those_controls_are_not_heard","overturn":false,"why":"retired rows; the live meta-row refusal is kept elsewhere"},
+{"id":"tests/test_layer_boundary.py::test_the_test_fails_on_neither_and_on_both","overturn":false,"why":"tests a helper defined in the test file; the real sweeps use it and the app code is not exercised"},
+{"id":"tests/test_on_off_air.py::test_the_output_controls","overturn":false,"why":"asserts retired controls are gone, not a registry outcome"},
+{"id":"tests/test_on_off_air.py::test_no_tip_still_names_the_hold","overturn":false,"why":"tip wording, excluded by the spec"},
+{"id":"tests/test_params.py::test_the_3d_switch_takes_the_fourth_dimension_out_of_the_view","overturn":false,"why":"asserts ViewState integrate/reset effects, the view's outcome not the registry's; toggle norm is covered by test_toggles_and_triggers"},
+{"id":"tests/test_params.py::test_scene_names_match_loadables","overturn":false,"why":"compares a constant with the list built from it"},
+{"id":"tests/test_retaper.py::test_a_migrated_push_reaches_the_same_real_value_at_full_depth","overturn":false,"why":"exact converted numbers of an unmarked document, excluded as a one-way migration"},
+{"id":"tests/test_retaper.py::test_a_migrated_position_lands_the_same_real_value_at_full_throw","overturn":false,"why":"one-way migration numbers"},
+{"id":"tests/test_retaper.py::test_the_conversion_reads_a_missing_value_as_one_and_a_missing_base_as_the_default","overturn":false,"why":"one-way migration numbers"},
+{"id":"tests/test_retaper.py::test_only_rows_onto_retapered_params_move_and_a_macros_base_sub_moves_as_a_position","overturn":false,"why":"one-way migration numbers"},
+{"id":"tests/test_retaper.py::test_an_overshooting_push_keeps_its_sign_and_its_overshoot","overturn":false,"why":"one-way migration numbers"},
+{"id":"tests/test_stroke_space.py::test_the_default_is_world_space_a_loadable_patch_switch","overturn":false,"why":"one param's flags and default; its save and load round trip is proved by the sibling test in the same file and the part rule by the layer sweeps"},
+{"id":"tests/test_video_sound_path.py::test_the_hover_says_it_before_the_press_and_only_what_the_road_holds","overturn":false,"why":"tooltip wording, excluded by the spec"}
+]}

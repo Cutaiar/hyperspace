@@ -1,0 +1,669 @@
+{
+ "unit": "panel-1",
+ "area": "panel",
+ "tests": [
+  {
+   "id": "tests/test_aux_ports.py::test_the_aux_port_only_where_the_file_reads_it_or_a_wire_goes_in",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_aux_ports.py::test_with_no_effect_state_to_ask_every_port_is_drawn",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts only the fallback of aux_shown for a bare object() stand-in, a private choice no outcome depends on"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_backdrops_alpha_is_on_its_node",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the graphview.OWNERS rule function for two ids, an internal table"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_the_picker_adds_the_next_backdrop_and_its_alpha_lands",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_deleted_second_backdrop_joins_its_scene_on",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_backdrops_numbered.py::test_a_second_backdrop_goes_onto_a_cable_from_the_cable_menu",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_which_nodes_can_be_keyed",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins graphview.keyable's list of kinds, which the node-menu test already shows for scene vs shape"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_selection_shows_a_keyed_nodes_knobs",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.9",
+    "panel.20"
+   ],
+   "why": "keys a scene and an effect through the real edit and checks the selected nodes' ports carry the key knobs"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_an_effects_key_toggles_are_checkboxes",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.20"
+   ],
+   "rewrite": "draw a keyed effect's selection in the real rig and assert keep and invert are checkbox controls, not a SimpleNamespace panel with monkeypatched imgui calling private _key_rows",
+   "why": "protects toggles not drawn as sliders but through a stand-in panel and private helper"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_node_menu_keys_a_node_in_one_undo_step",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.9",
+    "panel.28"
+   ],
+   "why": "set_key adds keys and knobs in one pushed step, saves and reloads them, un-keys, and refuses a non-picture node"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_the_node_menu_has_black_is_clear_on_a_picture_node",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.9"
+   ],
+   "why": "picks the menu row on a real panel, checks the scene is keyed and the row checked, and absent on a shape"
+  },
+  {
+   "id": "tests/test_black_is_clear.py::test_black_is_clear_on_the_media_page_by_the_mouse",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.9",
+    "panel.22"
+   ],
+   "why": "drives MEDIA by control id at three widths: click keys the node, knobs appear inside the pane, a typed level lands, second click un-keys"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_the_device_menu_lists_the_renderers_clouds",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "cloud_devices returns the renderer's cloud-capable roles, the list the picker offers for naming a cloud's device"
+  },
+  {
+   "id": "tests/test_control.py::test_taper_round_trip",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "every taper's unmap(map(p)) equals p over the whole throw, so a fader position survives save and reload"
+  },
+  {
+   "id": "tests/test_control.py::test_trim_taper_off_notch",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins exact dB values of T_TRIM (-60, 12, unity) which are tuning"
+  },
+  {
+   "id": "tests/test_control.py::test_depth_taper_default",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins one tuned taper value (position 100 is 2.6)"
+  },
+  {
+   "id": "tests/test_control.py::test_formatters",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts exact readout strings of fmt_db and fmt_time, wording"
+  },
+  {
+   "id": "tests/test_control.py::test_reset_resolves_to_selected_scene",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.35"
+   ],
+   "why": "after select_scene(4) a band reset lands on that scene's trim, not on defaults"
+  },
+  {
+   "id": "tests/test_control.py::test_reset_all_undo_window",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.35"
+   ],
+   "why": "Reset all then a second press inside the window restores the prior value and disarms"
+  },
+  {
+   "id": "tests/test_control.py::test_undo_window_lapses",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.35"
+   ],
+   "why": "after UNDO_S the undo is lapsed and a second press is a fresh reset"
+  },
+  {
+   "id": "tests/test_control.py::test_scene_change_discards_undo",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.35"
+   ],
+   "why": "a scene change drops the armed Reset all undo"
+  },
+  {
+   "id": "tests/test_control.py::test_shaper_change_resets_scratch",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks set_shaper clears the chain's private scratch dict st, an internal of the analyzer chain"
+  },
+  {
+   "id": "tests/test_control.py::test_scene_count_and_order",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins SCENES length 11 and two names, which breaks when a scene is added"
+  },
+  {
+   "id": "tests/test_control.py::test_panel_draws_headless",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.21",
+    "panel.35"
+   ],
+   "why": "draws every page twice on a real Panel and adds and removes bands checking the chain count"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_pair_and_volume_lines_name_the_files_own_params",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the effect-file parser for @pair and @volume lines, an fx-spec detail rather than a panel outcome"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_bad_pad_line_says_why",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins parser error wording across seven malformed lines"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_param_line_may_say_its_polarity",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests parsing of a polarity word in an effect file, a parser detail"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_the_four_files_carry_their_pads_and_no_param_moved",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which shipped effects declare which pads, a content table that breaks when an effect is edited"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_polarity_is_inferred_from_the_range_and_the_default",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a heuristic over 13 tuning cases; the driven fader tests show the resting behaviour"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_ticks_one_a_step_while_they_fit",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins tick count of a decoration function"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_ticks_thin_and_never_crowd",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins tick gap of 6 px, a decoration tuning"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_ticks_thinned_count",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a tick count at one width, decoration tuning"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_shapes_of_the_effects_params",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts shape_of's private fields (origin, detent, notches) for named effects"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_bipolar_fader_rests_centred_and_a_drag_near_centre_lands_on_zero",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "drives a fader by mouse: rests at detent, a drag near centre snaps to 0, a typed value is kept"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_stepped_fader_draws_its_ticks",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "spies on ui_fields.ticks to check a decoration was asked for 15 ticks"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_drag_on_the_pad_sets_both_params",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a mouse drag and a corner click on the XY pad set both axes' params while each keeps its own knob"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_knob_turns_one_axis_and_a_double_click_centres_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "dragging a knob moves only its param and a double click centres it"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_the_pad_shows_a_lane_riding_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a modulated axis keeps its base and the pad and knob draw the effective value as a ghost"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_the_strip_draws_no_slider_for_a_padded_param",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a knob rect is 2*KNOB_R wide, a pixel size"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_slow_fine_drag_on_a_tapered_knob_adds_up",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.3"
+   ],
+   "why": "a Shift drag of 2 px a frame accumulates across detents instead of rounding to nothing"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_letting_go_of_shift_mid_drag_does_not_jump_the_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.3"
+   ],
+   "why": "releasing Shift mid-drag leaves the pad value where it was"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_pad_over_keys_the_strip_packs_is_still_a_pad",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the row grouping output of ui_fx.pad_rows, a layout helper"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_ridden_knobs_readout_stays_in_its_column",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1",
+    "panel.22"
+   ],
+   "why": "a ridden knob draws base -> effective as two lines kept inside its column"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_a_double_click_held_into_a_drag_moves_from_the_detent",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a double click held into a drag starts from the detent, not the old value"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_without_the_kit_a_packed_pad_is_its_sliders",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.24"
+   ],
+   "why": "with the kit off a packed pad draws its sliders with the same ids and no pad"
+  },
+  {
+   "id": "tests/test_control_widgets.py::test_points_plane_sets_its_x_and_y",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same pad drag as the Prism test on another effect, plus a pad-table pin",
+   "covered_by": "tests/test_control_widgets.py::test_a_drag_on_the_pad_sets_both_params"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_stack_inlet_of_a_saved_group_stays_open",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "open_ports keeps a saved group's stack inlet so a spawn's pin can reconnect it"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_a_saved_stack_inlet_has_words_in_the_patch_list",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.14"
+   ],
+   "why": "a patch saved with a stack inlet lists without raising"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_desk_edit_on_the_page_redraws_and_keeps_the_faders_catch",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "retargeting a desk row on ROUTING redraws the knob's light while a fader keeps its pickup catch"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_a_picked_control_is_offered_this_loadables_params_and_a_click_maps_it",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_no_offer_for_a_control_that_cannot_be_mapped",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.6"
+   ],
+   "why": "a picked invariant control or one with the global layer up gets no offer, a patch-layer one does"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_the_diagram_says_what_the_band_rows_and_the_corner_do",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins exact label strings of the desk diagram"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_the_chip_and_the_system_lines",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the sentences of missing_chip and wanted_lines"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_the_chip_draws_on_the_graph_head_the_loadable_strip_and_system",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.32"
+   ],
+   "rewrite": "assert the missing-device chip and a SYSTEM line appear when a wanted device is lacking and not otherwise, without exact sentences",
+   "why": "real-panel draw is right but asserts literal wording and spies ui.chip"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_the_wants_are_asked_once_a_frame_for_every_place_that_shows_them",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts calls of devices.wants, a caching optimisation"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_window_the_meta_lacks_is_said_on_output_and_the_graph_head",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.32"
+   ],
+   "why": "a patch wiring a window the rig lacks is said on OUTPUT and the GRAPH head, and nothing is said otherwise"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_pad_nodes_details_draw_both_clocks",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_pad_on_the_other_deck_moves_no_face_here",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a pad that reads another deck draws zero dial faces on this deck's panel"
+  },
+  {
+   "id": "tests/test_dial.py::test_picking_a_reading_on_the_pad_node_sets_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.20"
+   ],
+   "why": "the pad node's enum rows set the dial readings when a choice is picked"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_stick_feel_is_picked_on_system",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a combo pick on SYSTEM writes the desk.pad.feel enum"
+  },
+  {
+   "id": "tests/test_dial.py::test_the_pad_picture_shows_a_dialed_stick",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "assert a dialed stick's label differs from the built-in job and the other stick keeps it, without the literal 'Left dial \u00b7 petal' strings and private _says_of",
+   "why": "correct outcome but pins wording and private helpers"
+  },
+  {
+   "id": "tests/test_dial.py::test_an_unplugged_pad_draws_no_sectors_and_is_never_asked",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "assert through the pad's public readout that an unplugged or other-deck pad rests at zero, not by spying ui_pad._well",
+   "why": "protects the rest state but spies a private draw function"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_second_pads_dial_route_leaves_the_primarys_stick_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "a dial row on pad 2 does not mark the primary pad's stick as dialed"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_menus_have_one_effects_row_in_place_of_the_submenu",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_a_tile_adds_what_the_menus_row_added",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_insert_on_a_cable_splices_what_the_menus_row_spliced",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_search_keeps_the_tiles_whose_label_or_tip_answer",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_enter_takes_the_first_tile_the_search_leaves",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_hovering_a_tile_says_its_tip_and_asks_for_its_loop",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_canvas_under_it_is_swallowed",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_picker_is_never_saved",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_the_tiles_are_big_and_fit_the_window",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins tile size constants and column counts, view state the spec excludes"
+  },
+  {
+   "id": "tests/test_effect_picker.py::test_a_file_with_no_spec_still_gets_a_tile",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "an effect file without a spec still gets a picker tile named after it"
+  },
+  {
+   "id": "tests/test_effect_slots.py::test_dropping_a_first_instance_effect_on_a_cable_keeps_its_slots",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.12"
+   ],
+   "rewrite": "drop the effect through Edit.place_node on a cable and read the landed section instead of calling private graphview._onto",
+   "why": "right outcome, private entry point"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_the_gpu_lines_on_the_system_page",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the wording of Panel.gpu_lines through a stand-in renderer"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_new_node_starts_at_its_time_not_from_zero",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the numerics of the cost-chip easing, a diagnostic's tuning"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_step_settles_in_about_a_second",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the numerics of the cost-chip easing, a diagnostic's tuning"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_easing_does_not_depend_on_the_frame_rate",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the numerics of the cost-chip easing, a diagnostic's tuning"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_node_that_made_nothing_drops_out_and_comes_back_at_its_time",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the numerics of the cost-chip easing, a diagnostic's tuning"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_no_time_passed_moves_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the numerics of the cost-chip easing, a diagnostic's tuning"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_ranked_within_the_frame_by_share_of_the_costliest",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ranking, colours, wording or pixel geometry of the GPU cost chip, no spec outcome"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_tie_is_ranked_by_name_so_it_never_swaps",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ranking, colours, wording or pixel geometry of the GPU cost chip, no spec outcome"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_nothing_to_rank_and_nothing_costing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ranking, colours, wording or pixel geometry of the GPU cost chip, no spec outcome"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_ramp_runs_black_to_white_always_brighter",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ranking, colours, wording or pixel geometry of the GPU cost chip, no spec outcome"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_head_line_is_the_total_and_the_three_costliest",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ranking, colours, wording or pixel geometry of the GPU cost chip, no spec outcome"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_badge_says_its_rank_for_the_top_three_and_nothing_for_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ranking, colours, wording or pixel geometry of the GPU cost chip, no spec outcome"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_each_kind_of_node_gets_its_mark",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ranking, colours, wording or pixel geometry of the GPU cost chip, no spec outcome"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_pass_under_a_name_of_its_own_is_its_owners",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ranking, colours, wording or pixel geometry of the GPU cost chip, no spec outcome"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_chip_is_off_by_default_and_last_on_the_head",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_chip_stays_inside_a_narrow_page",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_off_it_asks_nothing_and_draws_nothing_extra",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_lit_it_asks_the_renderer_and_marks_the_render_nodes",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_deck_switch_starts_the_easing_again",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_chip_reaches_neither_the_loadable_nor_the_show",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in the file (the corpus cut #533 removed it)"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_badge_sits_on_its_nodes_top_edge_not_across_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins ranking, colours, wording or pixel geometry of the GPU cost chip, no spec outcome"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "Every taper's unmap(map(p)) returns p over its whole throw, so a fader position round-trips unchanged",
+   "severity": 2,
+   "why": "a broken taper shifts every saved or typed fader value"
+  },
+  {
+   "outcome": "A desk row edited on ROUTING redraws the APC40's lights but re-bases no fader, which keeps its pickup catch",
+   "severity": 2,
+   "why": "losing the catch makes a fader jump the look mid-show"
+  }
+ ]
+}

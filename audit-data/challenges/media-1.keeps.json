@@ -1,0 +1,510 @@
+{
+ "unit": "media-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_media_audio.py::test_the_track_is_decoded_whole_as_stereo_float32_at_48k",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_sines_frequency_is_recovered_in_each_channel",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_an_aac_track_in_an_mp4_decodes_the_same",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_file_whose_timeline_starts_late_is_held_from_its_first_sample",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_window_into_a_late_file_is_cut_in_transport_time",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_track_that_starts_after_the_video_keeps_its_tail",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_pts_gap_is_silence_and_the_rest_keeps_its_time",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_read_is_zeros_outside_what_is_held_and_never_raises",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_read_into_the_readers_own_buffer",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_file_without_audio_is_silence_with_no_note",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_nothing_is_read_until_something_asks_for_sound",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_enable_on_a_closed_source_starts_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_enable_before_open_decodes_at_open",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_window_policy",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_two_hour_file_holds_one_window_not_the_film",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_clip_of_unknown_length_holds_only_what_is_there",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_status_is_fetching_while_the_transport_is_outside_the_window",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_whole_track_at_its_end_is_ready",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_whole_track_that_fails_or_is_empty_retries_on_the_next_move",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_an_abandoned_decode_publishes_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_window_follows_the_transport",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_far_scrub_abandons_the_window_being_decoded",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_a_window_that_fails_keeps_the_old_one_and_the_next_move_retries",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_an_empty_window_is_not_held",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_opening_never_blocks_the_caller",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_close_joins_the_audio_thread_too",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_close_is_quick_mid_decode",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_an_abandoned_thread_never_resumes_beside_a_new_one",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_audio.py::test_the_soundtrack_reads_the_original_not_the_proxy",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_shape",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_slot_switches_source",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_rapid_switching_balances",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_slow_close_never_holds_the_frame_thread",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_close_with_a_hung_source_returns_within_two_seconds",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_empty_entry_and_missing_are_black",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_missing_file_appears_and_a_present_one_goes",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_transport_drives_want",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_duration_known_late_starts_at_pos",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_live_freeze_at_rate_zero",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_gl_poll_is_read_when_a_source_has_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_missing_lists_local_ids",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_close_closes_all",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_source_that_raises_on_open_is_an_error_not_a_crash",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_bins_json_round_trip_and_bad_ids",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_file_still_downloading_is_black_until_it_lands",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_video_stuck_opening_never_jams_the_closer",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_a_frozen_live_channel_says_frozen",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_assign_stores_the_shared_twin",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_channels.py::test_assign_leaves_an_untwinned_id_alone",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_frame_is_read_only_rgba",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_texture_frame",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_to_rgba_float",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_fit_within_caps_and_keeps_aspect",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_latest_never_torn",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_parse_ids",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_still_decodes_on_the_pool",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_huge_still_is_capped",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_heic_opens",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_bad_file_is_an_error",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_missing_path_is_missing_source",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_open_source_picks_still_and_unsupported",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_a_fetching_file_opens_as_black_fetching",
+   "overturn": true,
+   "why": "it calls the real adapters.open_source with a fetching resolver and asserts a black fetching source; the channel test does the same through adapters.open_source and also proves nothing opens and it opens once ready.",
+   "reason": "duplicate",
+   "covered_by": "tests/test_media_channels.py::test_a_file_still_downloading_is_black_until_it_lands"
+  },
+  {
+   "id": "tests/test_media_core.py::test_pool_workers_are_daemons",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_core.py::test_the_exit_shares_one_deadline",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_aux_refusal_is_a_note",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_an_aux_wire_leaves_the_effect_in_its_run",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_faces_show_channel",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_unwired_aux_reads_black",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_aux_wired_from_channel",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_displace_moves_pixels",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_blend_modes_with_an_aux",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_faces_aux.py::test_old_effects_still_compile",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_scan_lists_shared_and_local",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_dropped_file_appears_within_a_scan",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_removed_file_is_missing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_junk_does_not_stop_the_scan",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_slow_read_is_fetching",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_dataless_flag_is_fetching",
+   "overturn": true,
+   "why": "same SF_DATALESS stat patch on a file, asserting status fetching; the covered_by test does that and also checks no path and the move to ready.",
+   "reason": "duplicate",
+   "covered_by": "tests/test_media_folder.py::test_a_file_still_downloading_is_not_opened_until_it_is_ready"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_thumb_keyed_by_mtime",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_add_file_and_copy_to_shared",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_no_library_means_no_shared",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_stop_joins_the_timer_promptly",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_blocked_read_does_not_stall_the_scan",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_dataless_file_wakes_once",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_added_file_is_listed_and_goes_missing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_replaced_file_gets_a_new_mtime",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_unseen_id_makes_no_disk_access",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_video_thumb",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_a_file_still_downloading_is_not_opened_until_it_is_ready",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_thumbnails_have_their_own_worker_and_a_short_queue",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_thumbnail_makes_go_on_the_thumbnail_worker",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_local_id_reads_through_its_shared_twin",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_file_id_reads_through_its_shared_twin",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_own_file_wins_over_the_twin",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_an_ambiguous_name_has_no_twin",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_a_shared_id_never_falls_back",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_no_shared_folder_means_no_twin",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_prefer_shared_is_the_id_a_save_stores",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_a_patch_naming_local_opens_from_the_shared_folder_and_the_banner_stays_quiet",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_media_folder.py::test_a_patch_naming_a_local_file_nobody_has_is_still_named_by_the_banner",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  }
+ ]
+}

@@ -1,0 +1,285 @@
+{
+ "unit": "contracts-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_black_is_clear.py::test_every_key_pass_shares_one_ramp",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_blocks_patch.py::test_the_saved_looks_are_found",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_camera.py::test_there_are_three_golden_views",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_camera.py::test_the_pan_range_keeps_a_routed_pan_as_far_as_it_was",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_catalog.py::test_every_solid_has_a_count_and_every_count_a_solid",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_catalog.py::test_flow_bars_are_the_svgs_paths",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_committed_timings_split_four_ways_within_a_tenth",
+   "overturn": false,
+   "why": "depends on aging measured timings; greedy longest-first is caught by the rewritten median test's exact grouping"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_committed_timings_load",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_cloud_test_patch.py::test_the_readme_copies_into_the_library_the_config_names",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_core.py::test_the_plane_table_names_its_own_axes",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_delay_stack.py::test_the_stack_type_is_one_word_in_both_modules",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_the_offer_covers_no_control",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_desk_templates.py::test_the_template_code_is_gone",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_cable_words_still_read_the_port_name_first",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_distort_presets.py::test_there_are_twenty_three_and_each_wires_what_it_turns_on",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_steps_and_prose_are_not_taken_for_checks",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_range_heading_covers_its_rows_and_a_code_pipe_is_no_cell",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_faces_map.py::test_every_mode_has_a_line_and_a_ranked_list_of_other_modes",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_faces_map.py::test_nearest_kept_answers_for_any_subset",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_suite_never_sees_an_app_another_test_opened",
+   "overturn": false,
+   "why": "harness stub with no contracts outcome naming process lists; no spec outcome is hurt"
+  },
+  {
+   "id": "tests/test_golden.py::test_geometry_traces_present",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_golden.py::test_geometry_trace_consistent",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_golden.py::test_audio_manifest",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_the_history_wiring_is_recorded_for_every_loadable_with_the_look_back_on",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_renaming_moved_no_golden",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_every_golden_belongs_to_one_of_the_tools_jobs",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_the_rule_imports_in_the_lists_order",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_the_decks_views_hold_their_fields_on_a_cold_base",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_no_saved_look_names_hue_cycle",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_kinetic_presets.py::test_there_are_six",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_kinetic_presets.py::test_only_comet_turns_the_grip_on",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_the_graph_and_fx_name_the_ports_alike",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_no_module_is_on_two_sides",
+   "overturn": false,
+   "why": "a module listed on two sides would surface as a spurious crossing in the SURFACE tests; not a silent pass"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_gemini_5_only",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_only_the_unversioned_library",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_linux_and_windows_names",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_each_holder_is_counted_on_its_own",
+   "overturn": true,
+   "why": "wait_for counts time per holder; no kept test changes holder mid-wait (kept ones use one fixed holder)",
+   "break": "wait_for is simplified to one elapsed counter instead of per-holder. A run that waited behind a holder naming no run, or a queue of other runs' holders, then meets a new holder and skips its live tests at once instead of waiting WAIT_S for that holder. Every kept lock test uses a single fixed holder, so all still pass.",
+   "outcomes": [
+    "contracts.4"
+   ]
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_holder_writes_run_and_pid_and_a_release_clears_them",
+   "overturn": false,
+   "why": "payload format is a not_outcome; the own-run test asserts holder() == run:pid after acquire"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_held_releases_when_the_block_raises",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_deselected_live_test_on_a_module_fixture_costs_nothing",
+   "overturn": false,
+   "why": "inner-run counting detail; no outcome says a deselected test is skipped silently"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_skip_inside_the_block_chains_no_lock_error",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_macro_candidates.py::test_there_are_candidates",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_no_shipped_patch_saves_a_layout_with_a_mask_node",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_matte_from_appends_peak",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_key_and_matte_share_one_measure_and_one_ramp",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_main_points_every_holder_and_moves_none",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_nothing_drops_a_node_onto_a_node_mode_cable",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_every_model_is_in_the_table_above",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_sheet_says_what_the_keys_do",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_raising_tick_costs_the_frame_nothing",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_leftover_words_are_gone",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_a_real_hot_reload_keeps_every_node_on_the_one_mirror",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_hold_times_agree",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_scheme_is_stated_once",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  },
+  {
+   "id": "tests/test_palette.py::test_no_corpus_file_names_the_palette",
+   "overturn": false,
+   "why": "reader's cut reason holds; no spec outcome breaks that a kept test would not catch"
+  }
+ ]
+}

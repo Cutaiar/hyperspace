@@ -1,0 +1,351 @@
+{
+ "unit": "render-6",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_lookback_migration.py::test_the_trail_is_public_parts",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_gap_of_none_is_every_frame_and_contrast_brings_a_curve",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_defaults_are_the_old_look_backs",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_only_what_is_wired_is_cut",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_echo_pins_are_reads_and_a_deeper_one_a_second_delay",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_second_look_back_has_its_own_parts_and_knobs",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_new_parts_take_the_next_free_instance",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_rows_retarget_with_their_ranges",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_macro_on_darken_is_copied_and_turned_over",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_patch_with_no_look_back_drops_its_retired_knobs_only",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_patch_naming_none_is_handed_back",
+   "overturn": false,
+   "why": "clumsy but protects the outcome; the stated rewrite fixes it"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_fragment_retires_its_look_back_and_its_ports",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_the_parts_draw_whatever_the_master_switch_said",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_look_back_lands_folded_in_one_group_of_its_parts",
+   "overturn": false,
+   "why": "clumsy but protects the outcome; the stated rewrite fixes it"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_keeps_none_of_the_dreams_values",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_look_back_into_a_look_back_takes_the_first_ones_parts",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_the_master_switch_keeps_wire_declared_and_default_mix_effects_as_they_drew",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_migration.py::test_a_malformed_fragment_migrates_and_is_refused_by_check",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_lookback_parts_exact.py::test_the_migrated_trail_is_the_old_pass",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_oracle_counts_known_points",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_smooth_count_holds_for_every_power",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_reference_orbit_is_the_iteration_and_ends_past_the_bail",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_perturbation_in_float64_is_the_oracle",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_render_size_keeps_the_aspect_and_never_upscales_past_the_output",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_pan_moves_the_picture_the_same_on_screen_at_any_depth",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_dive_doubles_and_every_drive_moves_by_the_view",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_drive_at_rest_writes_nothing_and_a_term_stays_in_range",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_drives_run_only_while_the_effect_draws",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_file_declares_its_hook_and_a_wrong_hook_is_refused",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_direct_tier_is_its_float32_twin",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_perturbation_tier_deep_in_is_its_float32_twin_and_near_the_oracle",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_how_it_computes_never_changes_what_it_shows",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_size_renders_at_its_lines_and_upscales",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_inside_black_coloured_and_the_ramp",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_drive_moves_the_picture_through_the_pass",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_picture_is_the_same_a_second_and_two_hours_in",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_drive_held_an_hour_moves_by_the_view_and_no_more",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_step_of_a_drive_moves_nothing_until_the_next_frame",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_new_reference_redraws_the_same_picture",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_deep_periodicity_compares_parts_and_finds_no_false_inside",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_deep_julia_view_off_zero_is_its_oracle",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_deleted_instance_frees_its_gl_objects",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_reload_of_fx_drops_them_too",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_with_nothing_wired_in_it_draws_the_whole_frame",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_gpu_coloured_inside_is_its_float32_twin_deep_in",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_coloured_inside_in_the_direct_tier_is_the_oracle",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_c_on_a_julia_slice_is_slowed_to_what_the_picture_takes",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_measured_scale_follows_the_picture_across_views",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_an_unused_term_and_pan_keep_their_rates_and_the_rate_never_jumps",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_the_binomial_without_an_array_is_the_difference_for_every_power",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_drive_after_rest_measures_where_the_terms_are_now",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_z0_at_zero_on_the_mandelbrot_slice_does_not_lurch",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_a_render_too_wide_for_the_packed_pass_runs_without_the_skip",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mandel.py::test_switched_off_after_drawing_unwired_it_leaves_the_ground",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mattes_thumbnail_is_what_its_promotion_shows_the_right_way_up",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_picture_after_a_mask_is_still_in_colour",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mask_nothing_pulled_is_not_made_for_its_thumbnail",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_mask_a_pictures_repaint_made_shows_whatever_the_order",
+   "overturn": false,
+   "why": "clumsy but protects the outcome; the stated rewrite fixes it"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_failing_flip_read_costs_one_thumbnail_not_the_frames_end",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_peak_passes_a_saturated_colour_luma_does_not",
+   "overturn": false,
+   "why": "clumsy but protects the outcome; the stated rewrite fixes it"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_linear_peak_at_an_eighth_is_four_times_the_peak",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_linear_is_a_straight_line_smooth_is_not",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_a_saved_matte_draws_as_it_did",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_a_narrow_smooth_matte_keeps_its_edges",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_modulation.py::test_rate_multiplies_the_integrator",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_preview_size_keeps_the_aspect_under_both_caps",
+   "overturn": false,
+   "why": "body checked: it asserts the named outcome's observable result, not an internal value"
+  }
+ ]
+}

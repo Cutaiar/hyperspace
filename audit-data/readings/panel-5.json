@@ -1,0 +1,965 @@
+{
+ "unit": "panel-5",
+ "area": "panel",
+ "tests": [
+  {
+   "id": "tests/test_plan36_bus.py::test_cutting_a_bus_cable_persists_in_the_loadable_and_empties_the_port",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.9",
+    "panel.10"
+   ],
+   "rewrite": "build the patch with tests/built.py instead of the cut factory party-trip preset; keep the cut, undo step, save and reload and rejoin asserts",
+   "why": "cuts a bus cable on GRAPH, checks one undo step, the port empty, the cut saved under bus and read back, and a drag rejoining it, but loads the cut party-trip preset"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_a_drag_from_the_bus_takes_the_port_and_only_into_the_same_port",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.9",
+    "panel.10"
+   ],
+   "rewrite": "build the patch with tests/built.py instead of the cut factory party-trip preset",
+   "why": "a drag from the bus pin replaces the one wire into that port, other ports and an effect on the cable are refused in words, but it starts from party-trip"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_deleting_a_window_takes_its_bus_cables_too",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.10"
+   ],
+   "rewrite": "build the patch with tests/built.py instead of the cut factory party-trip preset",
+   "why": "deleting window 2 cuts all its bus cables in one step so it shows its ground, and AS_ALL rejoins the picture; the fixture is party-trip"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_an_undo_puts_a_cut_bus_cable_back",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.9"
+   ],
+   "why": "cuts a bus cable through the undo-wired rig and checks one stack step whose undo restores BusCuts()"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_deleting_a_window_cuts_only_the_bus_cables_drawn",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.10"
+   ],
+   "rewrite": "build the patch with tests/built.py instead of the cut factory party-trip preset",
+   "why": "after a own wire into a window port, deleting the window cuts only the bus cables actually drawn and the port reads All outputs' again; fixture is party-trip"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_through_refuses_a_window_with_no_picture_or_its_own_hands",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.9"
+   ],
+   "rewrite": "build the patch with tests/built.py instead of the cut factory party-trip preset",
+   "why": "set_through refuses in words with no picture or an own hands wire and the section is unchanged, off puts back what on took; fixture is party-trip"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_through_writes_only_the_wires_it_names",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.9",
+    "panel.10"
+   ],
+   "rewrite": "build the patch with tests/built.py instead of the cut factory party-trip preset",
+   "why": "set_through writes only the picture and ground hands wires and leaves the guide bus cable, off restores the section exactly; fixture is party-trip"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_faces_pattern_cable",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts one migrated cable is drawn with its ref and IMAGE type, the same shape of check as the hands cable and the cloud cable",
+   "covered_by": "tests/test_plan36_edges.py::test_the_canvas_draws_the_clouds_wire_as_any_wire"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_hands_cable",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "identical footprint to the faces cable test: one migrated wire drawn with its GEOMETRY type",
+   "covered_by": "tests/test_plan36_edges.py::test_the_canvas_draws_the_clouds_wire_as_any_wire"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_clouds_wire_as_any_wire",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.11"
+   ],
+   "why": "builds a spec wiring a cloud into the scene and asserts its cable and node are on the canvas with the wire as ref"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_a_cloud_is_added_named_wired_unwired_and_deleted_on_graph",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.13",
+    "panel.10"
+   ],
+   "rewrite": "build the patch with tests/built.py instead of the cut factory party-trip preset",
+   "why": "picker adds numbered clouds, names a device, wires, unwires and deletes with its params going, but starts from party-trip"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_depth_cables",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.11"
+   ],
+   "why": "asserts the scene depth cables and the bus depth cable are drawn on the canvas and an effect is refused onto a depth cable"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_each_adds_unwired_one_undo_step_and_a_second_is_the_next",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "adding a matte, cut or segment adds an unwired entry, one undo step each, and the second is numbered .2 with no notes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_new_one_is_past_the_highest_instance_declared",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "with segment.2 declared the next add is segment.3 and a wire naming an undeclared segment never lands"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_the_cut_out_on_the_scene_chain",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "the cut-out starter lands its four wires and two entries beside the scene chain as one undo step with no notes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_the_cut_out_on_a_blank_loadable_lays_the_scene_too",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "on a blank section the cut-out starter wires the whole group including a scene, with no read-back notes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_second_cut_out_is_refused_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "a second cut-out lands as segment.2 and composite.2 and takes All outputs' port from the first, two undo steps, no notes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_the_cut_out_from_the_picker_lands_at_the_point",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts chain_layout's coordinates for the placed nodes, a layout tuning not an outcome"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_the_scene_chain_names_what_it_replaced",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the exact said sentence for what the scene chain replaced; wording is not an outcome"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_promoted_mask_cable_is_purple_into_a_red_port",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the cable and port colour types MASK and IMAGE, a palette choice"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_promoted_mask_into_a_switch_left_of_it_runs_back_by_design",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts graphview.returns lists a cable id in a collapsed layout, an internal of the sling drawing"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_segment_s_mask_pin_is_purple_its_pictures_red",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts pin cable colour types on a segment, a palette choice"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_every_segment_instance_draws_its_pins_and_their_cables",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.11"
+   ],
+   "why": "a wired segment.2 draws its three out pins and its cables, never invisible"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_an_unwired_matte_cut_and_segment_say_so",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts constants of node summary wording for unwired nodes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_wired_but_unreached_they_say_their_source",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts exact summary sentences for unreached nodes"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_a_built_node_says_its_own_words",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the first summary line is the node's own said string, a display detail"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_each_entry_round_trips_through_a_seven_save_with_its_values",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.9"
+   ],
+   "rewrite": "drop the schema == 'hyperspace.loadable/13' assert; keep the save, boot and compare of spec and values",
+   "why": "adds matte, cut and segments on GRAPH, saves and reloads them equal with their values, but pins the schema constant"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_edges_is_an_effect_file_like_any",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.13"
+   ],
+   "why": "the picker lists the edges effect, adds it and the fx section groups it, using the live ui_fx"
+  },
+  {
+   "id": "tests/test_save_live.py::test_one_click_saves_a_new_patch_in_its_folder_that_loads_back_equal",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "clicks save as, finds exactly one new file in the loaded patch's folder, and loads it back with equal values"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_second_click_never_overwrites",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "two saves give moo 2 and moo 3 and leave moo.json unchanged"
+  },
+  {
+   "id": "tests/test_save_live.py::test_with_nothing_loaded_it_saves_at_the_top_named_as_the_pads_hold_names",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "with nothing loaded save_as writes a new file at the library top"
+  },
+  {
+   "id": "tests/test_save_live.py::test_nothing_saved_shows_no_name",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "patches fire to a no-op and checks the chip label stays 'save as', a chip-label detail"
+  },
+  {
+   "id": "tests/test_save_live.py::test_the_more_arrow_sits_on_the_chip_and_opens_two_ways_to_save",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.27"
+   ],
+   "rewrite": "drop the pixel adjacency of the arrow and chip; assert the arrow opens by-name and at-location items",
+   "why": "checks the arrow touches the chip within 2 px, then that the menu offers both ways"
+  },
+  {
+   "id": "tests/test_save_live.py::test_save_as_name_types_a_name_into_the_loaded_patchs_folder",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "types a name into the by-name box and checks the file lands in the loaded patch's folder and loads back equal"
+  },
+  {
+   "id": "tests/test_save_live.py::test_save_as_name_refuses_a_taken_name_and_stays_open",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "a taken name is refused with a warning, the box stays open and the old file is unchanged"
+  },
+  {
+   "id": "tests/test_save_live.py::test_save_to_location_names_from_the_folder_and_file_picked",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "save_name maps picked paths to library names or None outside it and save_at saves into a new folder"
+  },
+  {
+   "id": "tests/test_save_live.py::test_save_to_location_refuses_outside_the_library_and_over_a_file",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "save_at outside the library or over an existing file returns None with a warning and writes nothing"
+  },
+  {
+   "id": "tests/test_save_live.py::test_the_save_dialog_opens_on_the_loaded_patchs_folder",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "the stubbed native dialog is asked at the loaded patch's folder and its answer saves there"
+  },
+  {
+   "id": "tests/test_save_live.py::test_one_press_still_saves_beside_the_arrow",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "clicks the chip and checks moo 2 is current, which the one-click test proves along with the file and reload",
+   "covered_by": "tests/test_save_live.py::test_one_click_saves_a_new_patch_in_its_folder_that_loads_back_equal"
+  },
+  {
+   "id": "tests/test_save_live.py::test_forty_entries_stay_on_screen_and_the_playing_row_is_in_view",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "with forty entries the popup ends on screen and the row on air is inside the entries box"
+  },
+  {
+   "id": "tests/test_save_live.py::test_the_list_scrolls_under_the_wheel_and_follows_the_look_on_air",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "the wheel scrolls to the last entry and the list follows the look on air once"
+  },
+  {
+   "id": "tests/test_save_live.py::test_a_click_on_a_row_far_down_lands_on_that_row",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "clicking the 35th row's remove button removes that entry and no other"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_send_a_enters_and_the_grid_redraws_from_the_steps",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "SEND A shows the page with step pads green, lane 1 selected and a second press leaves it"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_send_a_does_nothing_until_the_sequencer_is_there",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "SEND A with no sequencer registered leaves no page"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_a_pad_toggles_a_step_and_loads_no_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "a pad toggles its step without loading a slot, row 5 is a lane, a load leaves the page up"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_clip_stop_sets_the_length_and_clip_stop_8_does_not_save",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "clip stop k sets the length, a column past it is inert, and track 8's stop does not save"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_scene_1_selects_then_mutes_and_leaves_the_render_toggles",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "scene 1 selects then mutes the lane, lights follow, and view.points is untouched"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_an_advancing_playhead_sends_only_the_diff",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "the playhead column is yellow and only changed notes are sent as it moves"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_leaving_restores_the_bank_the_toggles_and_save",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "leaving the page restores every light, SAVE and the bank load"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_the_render_toggle_comes_back_on_leaving",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "a scene button leaves view.points alone on the page and toggles it again once left"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_a_bank_pad_held_across_send_a_never_saves",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "an empty bank pad held across SEND A saves nothing and sets no step"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_shift_inside_the_page_moves_the_knobs_not_the_grid",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "SHIFT inside the page switches the knob layer and leaves the grid and scene selection alone"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_learn_never_takes_a_page_control",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "a learn armed while the page is up does not take a page pad and no page row reaches the table or file"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_a_power_cycle_with_the_page_up_resends_the_page",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40"
+   ],
+   "why": "re-entering the device resends the page's lights"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_older_files_get_send_a_unless_it_is_taken",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests the plan-31 top-up of older bindings files, a migration step; bindings loading is the routing part's"
+  },
+  {
+   "id": "tests/test_seq_page.py::test_the_on_screen_desk_shows_the_page",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40",
+    "panel.31"
+   ],
+   "why": "the desk diagram shows the page's rows and header while it is up and the layer after"
+  },
+  {
+   "id": "tests/test_shape_wire.py::test_wire_px_is_the_box_in_framebuffer_px",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a pixel-scaling helper's arithmetic"
+  },
+  {
+   "id": "tests/test_shape_wire.py::test_only_the_shape_nodes_details_ask_for_the_wireframe",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a stub renderer's want_wire call for the shape node, a cost detail with no spec outcome"
+  },
+  {
+   "id": "tests/test_shared_library.py::test_the_system_page_says_where_the_library_is",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.32"
+   ],
+   "rewrite": "assert the library path is listed and a missing library is flagged; do not pin the sentences",
+   "why": "compares Panel.library_lines to exact strings for ok and missing library"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_learn_with_no_registry_offers_no_sink",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts sink_items is empty for a Learn over an empty registry, a trivial edge"
+  },
+  {
+   "id": "tests/test_thumb_card.py::test_the_chip_switches_an_effects_thumbnail_and_no_other_nodes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a debugging chip for test-card thumbnails that no spec outcome names"
+  },
+  {
+   "id": "tests/test_thumb_card.py::test_the_chip_sits_in_the_thumbnails_top_right_corner",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts chip rectangle geometry"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_the_page_wants_the_picture_nodes_it_draws_on_screen",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.19"
+   ],
+   "rewrite": "build the patch with tests/built.py instead of the cut factory party-trip preset (it seeds the cut corpus party-trip)",
+   "why": "only drawn, on-screen nodes are wanted, none off screen or preset-hidden"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_on_screen_is_any_overlap",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.19"
+   ],
+   "why": "asserts on_screen is true for any overlap and false for touching or outside rects"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_the_page_draws_a_thumbnail_on_every_picture_node_collapsed_or_not",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.19"
+   ],
+   "rewrite": "build the patch with tests/built.py instead of the cut factory party-trip preset; drop the monkeypatching of _body_of and text_disabled",
+   "why": "drawn picture nodes ask for a thumbnail collapsed or expanded, but via party-trip and spies"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_the_system_page_says_the_thumbnails",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the exact diagnostic line of thumbnail counts"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_fit_box_is_the_frequency_extent_either_way_up",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.36"
+   ],
+   "why": "fit_box gives f and q whose edges are the box's, either way up"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_fit_box_clamps_to_the_params_ranges",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.36"
+   ],
+   "why": "fit_box clamps q and f to the param ranges"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_drag_edge_moves_one_edge_and_keeps_the_other",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.36"
+   ],
+   "why": "drag_edge moves one edge and keeps the other, never flipping"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_band_under_picks_the_narrowest",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a hit test helper choosing among overlapping bands; not a spec outcome"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_pooled_keeps_peaks_and_turns_the_map",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "the spectrogram's 2x2 max-pool is a listed non-outcome"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_history_fills_from_a_fed_analyser",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks the analyzer's history ring, the heat map's picture, not a panel outcome"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_apply_fq_writes_through_the_registry",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.36"
+   ],
+   "why": "apply_fq writes band.<i>.f and .q through the registry and clamps"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_a_handle_moves_the_bands_centre",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "apply_fq of f alone setting base and spec is already the second assert of apply_fq's test",
+   "covered_by": "tests/test_ui_bands.py::test_apply_fq_writes_through_the_registry"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_editor_draws_at_every_band_count",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.35"
+   ],
+   "why": "removes to one band and adds to N_MAX drawing a frame at each count"
+  },
+  {
+   "id": "tests/test_ui_bands.py::test_editor_add_remove_follow_the_registry",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.35"
+   ],
+   "why": "band.add and band.remove change the params and the editor keeps drawing, with a move"
+  },
+  {
+   "id": "tests/test_ui_browse.py::test_a_picked_file_loads_by_its_listed_name_and_a_stranger_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "a picked patch loads by listed name and a file outside the library is refused in words"
+  },
+  {
+   "id": "tests/test_ui_browse.py::test_the_dialog_opens_on_the_folder_of_the_decks_patch",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "start_dir is the loaded patch's folder, else the library's"
+  },
+  {
+   "id": "tests/test_ui_browse.py::test_with_a_meta_controller_a_pick_lands_off_air",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "a pick goes to the deck off air and keeps the panel's deck, refused with no deck off air"
+  },
+  {
+   "id": "tests/test_ui_browse.py::test_load_named_goes_by_the_pads_road",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.27"
+   ],
+   "why": "load_named loads on the row_load deck and refuses in words between the fader's ends"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_the_section_is_the_kit",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the kit's pixel row heights and a button size token"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_without_the_kit_the_section_is_drawn_as_before",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.24"
+   ],
+   "why": "with HYPERSPACE_KIT=0 the section draws its stock slider at the stock height"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_log_slider_pressed_at_its_middle_reads_its_geometric_middle",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a press at a log slider's middle writes the geometric middle to the view"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_slider_press_lands_where_the_thumb_is_drawn",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a press on the track leaves the slider's value where its thumb is drawn"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_ctrl_click_types_a_value_not_a_fraction",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "ctrl-click and typing sets the value itself on camera.zoom and yaw"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_drag_moves_each_slider",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "a mouse drag raises each camera slider's base"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_shift_drag_moves_a_tenth_as_far",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.3"
+   ],
+   "why": "the same 100 px drag with Shift moves the value ui.FINE as far"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_reset_view_is_the_kit_button_and_resets",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1"
+   ],
+   "why": "clicking Reset view returns zoom and yaw to their defaults"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_right_click_opens_the_params_menu",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.4"
+   ],
+   "why": "right-click on the slider and on its label opens the menu for that param"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_learns_frame_hangs_off_the_kit_slider",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "spies Panel._learn_frame's item rect against a drawn rect, a draw-order detail"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_the_section_fits_the_narrowest_pane",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.22"
+   ],
+   "why": "at SIDE_MIN no camera control passes the pane's right edge"
+  },
+  {
+   "id": "tests/test_ui_camera.py::test_a_rows_label_stays_in_its_column",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "spies fit_micro and asserts an ellipsis and a pixel width, a styling detail"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_one_layout_entry_per_protocol_control",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "LAYOUT has exactly one entry per protocol control source with Akai names"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_no_two_layout_entries_overlap",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "no two control cells overlap, so a click hits one control"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_glyphs_are_unique_and_short",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "assert only that glyphs are unique; drop the K/D/S/B/G naming scheme and length",
+   "why": "unique glyphs are needed for lookup, but the body also pins the whole naming scheme"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_glyph_resolves_a_row_on_any_channel",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "glyph() maps a source on any channel or wildcard to its control, None for unknown"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_every_midi_row_shipped_has_a_glyph",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "drop the tests/corpus loadables, which are cut; check DEFAULT_MAP, the factory desk and meta table and built patches",
+   "why": "every shipped row resolves to a glyph, but reads the deleted corpus"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_diagram_lights_the_loaded_loadables_desk_and_the_invariant_controls",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "load a patch from tests/built.py instead of corpus TRIP",
+   "why": "the lit set is the layer's rows plus invariants on both layers, but loads corpus TRIP"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_diagram_follows_an_edit_and_needs_no_midi_device",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "removing and binding a row changes the lit map at once with no MIDI adapter"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_hover_names_glyph_param_layer_and_akais_name",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the hover tooltip strings"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_diagram_draws_on_both_layers_and_hides",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts diagram calls and pins two widget ids, an internal of the draw"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_close_chip_closes_the_desk_and_never_leaves_the_window_empty",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.30"
+   ],
+   "why": "closing the desk brings back a hidden panel so the window is never empty"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_desk_does_not_jump_when_the_sheet_comes_up",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins window rect stability in pixels when the cheat sheet opens"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_routing_rows_print_the_glyph",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "spies imgui.text for glyph strings on the ROUTING rows, a display detail"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_desk_takes_the_room_it_has",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.30"
+   ],
+   "why": "room() puts the desk left of the panel, fills the window with the panel hidden and never goes under MIN_W"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_big_desk_labels_every_lit_control_and_never_scrolls",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "load a built patch instead of corpus TRIP; assert labels for lit controls, none for dark, no scroll, not draw-list text",
+   "why": "labels each lit control once the unit is big, but via corpus TRIP and draw-list spying"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_small_desk_draws_glyphs_only",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31",
+    "panel.30"
+   ],
+   "rewrite": "load a built patch instead of corpus TRIP",
+   "why": "a narrow window draws glyphs only left of the panel and hides to a big desk, but loads TRIP"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_controls_text",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "keep the text() cases for enum, step, missing param; drop wrap, ellipsis, label_px and hover strings",
+   "why": "text() names what a control does, but the body also pins the font wrap and tooltip strings"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_filled_pad_is_amber_and_an_empty_one_has_no_label",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31"
+   ],
+   "rewrite": "assert empty slots have no label and filled slots show their patch names; drop amber and green colour values and the TRIP corpus",
+   "why": "empty bank pad no label and filled shows name, but pins palette colours and hover text"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_click_picks_and_a_second_click_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.6"
+   ],
+   "why": "a click picks a control, the second and a click on the ground let go, no table change or undo step"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_click_completes_an_armed_desk_learn",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.6"
+   ],
+   "why": "a click on D5 completes an armed desk learn as one undo step and invariant or global ones are refused"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_pick_lets_go_by_itself",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.6"
+   ],
+   "why": "a pick lets go after PICK_S with no click and the footer counts down"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_panel_opens_beside_a_four_by_three_desk",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.30"
+   ],
+   "rewrite": "assert panel_w never under PANEL_W and the column at most half the window; drop the 4:3 constants",
+   "why": "panel_w sizes the column, but the body pins tuned 4:3 ratios"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_pad_alone_takes_only_its_own_width",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the pad column's pixel width relation, layout tuning"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_send_b_is_drawn_as_fine_and_lit_while_held",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "the SEND B cell draws as Fine and lights while the param is held"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_fine_is_not_picked_or_learned_from_the_diagram",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.6"
+   ],
+   "why": "clicking the Fine cell neither picks nor completes a learn"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_row_on_send_b_takes_the_button_as_the_adapter_says",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "a table row on SEND B is drawn instead of Fine and a disabled one gives way"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_a_second_desks_row_on_the_same_note_leaves_fine_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "a row qualified for another desk leaves SEND B as Fine"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_the_cached_map_follows_a_row_on_send_b_switched_off",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "cache follows a table change, which the diagram-follows-an-edit test proves for bind and remove",
+   "covered_by": "tests/test_ui_desk.py::test_the_diagram_follows_an_edit_and_needs_no_midi_device"
+  },
+  {
+   "id": "tests/test_ui_desk.py::test_desk_fine_stands_beside_desk_save_with_no_desk_attached",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares the registered attributes of two params, a registration detail"
+  },
+  {
+   "id": "tests/test_ui_driver.py::test_the_instance_controls_answer_the_mouse_and_the_keys",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.1",
+    "panel.23"
+   ],
+   "why": "drives the VIEW section's instance count, fit, layout and depth by param id and checks the view"
+  },
+  {
+   "id": "tests/test_ui_driver.py::test_a_value_is_typed_in_under_either_modifier",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "tests that tests/ui_driver's Ctrl is the key imgui reads as Ctrl; the subject is the test driver"
+  },
+  {
+   "id": "tests/test_ui_driver.py::test_a_control_not_drawn_is_named_in_the_error",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "asserts the test driver's KeyError message"
+  },
+  {
+   "id": "tests/test_ui_driver.py::test_a_control_that_went_away_is_not_found_where_it_was",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "asserts the test driver's rect registry forgets a control"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The playlist popup's entry list stays on screen at forty entries, scrolls under the wheel, follows the look on air once, and a click on any row acts on that row",
+   "severity": 2,
+   "why": "a long playlist whose rows cannot be reached or seen would strand the owner mid-show; ui_playlist is live and no panel outcome names it"
+  }
+ ]
+}

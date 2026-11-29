@@ -1,0 +1,205 @@
+{
+ "unit": "host-2",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_beside_leaves_the_library_the_strip_and_undo_with_the_first",
+   "overturn": false,
+   "why": "cut stands: dead; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_crossfader_is_the_decks_and_master_the_dim",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_deck_schemes_are_the_banks_and_the_modifiers",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_scheme_no_layer_holds_falls_through_to_the_sources",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_deck_schemes_rests_reach_the_feel_and_the_row",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_with_no_frame_begun_a_read_is_a_fresh_read",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_media_side_polls_the_decks_off_air_on_one_read",
+   "overturn": true,
+   "why": "covered_by asserts only the poll order and heard flags. It stubs begin_frame as a no-op, so it does not prove the once-a-frame frame start, which this test pins as log[0]=='begin'.",
+   "break": "MediaIO.poll stops calling state.sources.begin_frame() (or calls it after the polls). Every deck then re-polls each feed on every read, or never sees a new frame, so a camera or Syphon feed is read twice a frame. The crossfade test stubs begin_frame as a no-op and the kept channel test calls src.begin_frame() itself, so no kept test notices.",
+   "outcomes": [
+    "host.46"
+   ]
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_one_dream_worker_is_lent_for_the_fade_and_back",
+   "overturn": false,
+   "why": "cut stands: duplicate; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_no_worker_is_nothing_to_lend",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_the_system_page_shows_a_second_gpu_block_and_nothing_else_of_deck_2",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_half_white_over_black_reads_half_within_one_step",
+   "overturn": false,
+   "why": "cut stands: duplicate; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_deck_2_at_xfade_1_is_deck_1_on_the_same_loadable_byte_for_byte",
+   "overturn": false,
+   "why": "cut stands: dead; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_deck_2_on_another_loadable_moves_nothing_of_the_on_air_deck",
+   "overturn": false,
+   "why": "cut stands: dead; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_fade_after_the_rest_draws_again",
+   "overturn": false,
+   "why": "cut stands: dead; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_deck_2_draws_at_the_windows_sample_count",
+   "overturn": false,
+   "why": "cut stands: dead; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_a_raise_in_a_real_deck_2_leaves_the_frame_the_on_air_decks",
+   "overturn": false,
+   "why": "cut stands: dead; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_fade.py::test_main_builds_deck_2_beside_the_first_and_points_nothing_at_it",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_onto_a_meta_param_says_it_is_dormant_off_air_and_on_air_it_is_not",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_of_a_controller_on_the_other_deck_says_so",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_qualified_with_a_player_reads_its_own_scheme",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_qualified_with_the_primarys_own_role_reads_the_bare_scheme",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_row_off_or_with_no_target_does_not_say_it_twice",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_real_router_answers_the_line",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_desk_says_which_deck_it_plays_while_the_panel_is_on_the_other",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_desk_unplugged_plays_nothing_though_its_pointer_stands",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_desks_line_needs_a_desk",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_desk_on_the_deck_off_air_with_the_panel_there_is_red_and_quiet",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_narrow_header_drops_the_clause_first_and_keeps_the_name",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_pick_with_the_header_to_itself_still_says_the_deck",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_no_table_still_says_the_deck",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_deck_is_said_over_the_strip_and_costs_the_name_nothing",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_strips_hover_says_the_deck",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_one_deck_number_everywhere",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_system_names_each_gpu_block_by_its_deck_whichever_the_panel_is_on",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_sheet_has_no_pad_b_on_the_list_and_says_where_a_pad_loads",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_every_load_from_a_row_says_off_air",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_homes_tip_promises_no_undo_the_latch_can_refuse",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_a_person_s_control_is_not_called_tuning",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  },
+  {
+   "id": "tests/test_deck_words.py::test_the_line_is_drawn_under_the_row",
+   "overturn": false,
+   "why": "cut stands: detail; no spec outcome lost (dead functions are absent from the file; detail/duplicate cases are covered or presentation-only; e.g. lend with no worker is run by the kept draw tests, which use dream=None)"
+  }
+ ]
+}

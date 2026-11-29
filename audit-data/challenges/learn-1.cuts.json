@@ -1,0 +1,106 @@
+{
+ "unit": "learn-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_base_chase.py::test_a_knob_is_refused_in_words",
+   "overturn": false,
+   "why": "stands: same refusal of a desk learn on deck.chase and the same untouched pad:VIEW row; the CC variant takes the same learn_control refusal as the note"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_the_offer_reads_routes_and_macros_as_routed",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_pad_learn_on_a_load_still_lands_and_loads_off_air",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_desk_learn_on_the_class_is_refused_and_says_where_the_road_is",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_neither_the_menu_nor_hover_to_map_offers_the_class",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_bare_arm_still_waits_for_a_pad_button",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_the_tuned_meta_params_refuse_without_the_road_words",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_knob_learn_writes_a_desk_row_into_the_loaded_loadable",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_knob_learn_replaces_an_any_channel_row_on_the_same_knob",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_hand_learn_writes_a_route_into_the_loaded_loadable",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_learn.py::test_learn_refuses_the_global_layer_and_invariant_controls",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_learn.py::test_unbind_removes_the_loadables_desk_rows_and_every_route",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_learn.py::test_pick_then_param_maps_through_the_learn",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_learn_keeps_the_rules_words_and_not_the_flags",
+   "overturn": false,
+   "why": "stands: meta params are modulatable=False (params.py post_init), so a flag-before-rule reorder would drop WORDS and fail the kept hand/stick test"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_keep_both_on_a_route_is_one_step_on_the_decks_stack",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_meta_row_taken_over_comes_back_on_the_meta_stack_and_in_its_file",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_button_learn_replaces_a_pair_row_on_its_pole",
+   "overturn": false,
+   "why": "stands: outcome held by covered_by or by other tests"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_learn_sharing_a_pole_leaves_the_other_moving",
+   "overturn": false,
+   "why": "stands: outcome held by covered_by or by other tests"
+  },
+  {
+   "id": "tests/test_person_words.py::test_every_door_says_a_blocked_control_in_one_set_of_words",
+   "overturn": false,
+   "why": "stands: the exact blocked_words sentences are asserted via learn_control/mappable in test_learn.py:833-863 and test_ui_routing; _table_name is a private helper"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_click_to_map_offers_a_migrated_tracers_trail_knobs",
+   "overturn": false,
+   "why": "stands: test no longer exists in the file"
+  }
+ ]
+}

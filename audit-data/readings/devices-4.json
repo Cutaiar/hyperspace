@@ -1,0 +1,746 @@
+{
+ "unit": "devices-4",
+ "area": "devices",
+ "tests": [
+  {
+   "id": "tests/test_hands_leap.py::test_the_source_connects_on_a_thread_and_sets_the_tracking_mode",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "fake SDK connects on a thread and the source reports connected and on"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_an_unknown_mode_falls_back_to_desktop",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which tracking-mode name an unknown setting maps to"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_refused_connection_reports_and_stays_off",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "a refusing service leaves the source off with its error in the status and no hands"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_device_and_a_frame_make_hands_that_go_stale",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "a frame gives left/right features and they read absent after STALE_S without a frame"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_two_hands_of_one_side_keep_the_more_confident",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the skeleton test asserts the same more-confident choice for features and skeleton",
+   "covered_by": "tests/test_hands_leap.py::test_the_skeleton_is_the_more_confident_hand_of_a_side"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_losing_the_service_or_the_camera_and_errors_show_in_the_status",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the exact status wording strings"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_tracking_frame_after_a_bad_status_puts_the_hands_back_on_the_router",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "after an SDK error a tracking frame makes the source live again and HandsIO feeds the router hands (real rig failure)"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_tracking_frame_yields_a_complete_skeleton_per_side_that_goes_stale",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29",
+    "devices.32"
+   ],
+   "why": "skeleton per side shares the palm with the features, is plain floats and goes stale"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_the_skeleton_is_the_more_confident_hand_of_a_side",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "two same-side hands keep the more confident one in both skeleton and features"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_palm_only_hand_has_a_skeleton_with_no_digits",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the shape of a degenerate skeleton and the PALM_W constant"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_skeleton_that_cannot_be_read_never_costs_the_features",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29",
+    "devices.1"
+   ],
+   "why": "a hand with a missing joint still feeds its features and only drops the skeleton"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_hands_io_keeps_the_skeletons_of_the_hands_present_only",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "HandsIO keeps skeletons only for hands above the confidence floor and clears them when stale"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_source_without_skeletons_leaves_none",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "covers a duck-typed source lacking skeletons(), a test-injection shape"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_close_disconnects_and_swallows_a_failure",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.5"
+   ],
+   "why": "close disconnects and a raising disconnect does not propagate"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_hands_io_builds_the_real_source_by_default_and_closes_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29",
+    "devices.31"
+   ],
+   "why": "HandsIO builds the Leap source from its mode, opens no port, tolerates an empty frame and closes the source"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_open_out_prefers_an_existing_port_else_makes_a_virtual_one",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "the out port joins an existing port by name else makes a virtual one, and a retry joins existing only"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_open_out_reports_a_refusing_backend",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11",
+    "devices.13"
+   ],
+   "why": "a backend that raises comes back as an error line instead of an exception"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_failed_open_is_said_once_and_retried",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11",
+    "devices.31"
+   ],
+   "why": "HandsIO opens no port, a failed OutPort open is said once on stderr and retried on the schedule"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_default_calibration_puts_the_hands_where_the_ghost_camera_did",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "compares the shared camera to the retired ghost camera within a pixel margin and pins the calibration signature"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_ghost_settles_its_hands_once_through_the_shared_camera",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "re-derives the expected matrix from the same shared_camera function and ends on a weak either-or fade assert"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_hands_in_the_scene_are_solid_and_in_front_of_or_behind_the_shape",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "renders hands in the scene: in front they hide the shape exactly, behind the shape lies over them, and they are solid"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_scene_holds_the_hands_so_the_effects_bend_them_and_the_history_keeps_them",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "in-scene hands change the history and are bent by an effect rather than laid over after"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_a_glass_without_the_scene_still_gets_the_hands_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a scene-off glass shows the hands layer identical to the default graph's"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_guide_never_rides_the_scene",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "scene texture is identical with the guide on or off while the output differs by the readout"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_a_raising_hand_in_the_scene_costs_the_scene_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a raising hand draw leaves the picture equal to the no-hands render and records the error"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_a_depth_aware_layer_goes_behind_the_shape",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "depth blend equals plain over in front of the shape and shows the picture beneath where the shape is nearer"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_scenes_depth_resolves_out_of_the_multisampled_target",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a depth-reading node gets a resolved depth from a 4x MSAA scene with shape nearer than the far plane"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_presenter_carries_the_hands_the_readout_and_the_dim_in_every_wiring",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.2"
+   ],
+   "rewrite": "keep the byte-equal presenter vs target pictures per wiring and drop the asserts on handoff attribute names",
+   "why": "the presenter picture matching the target is the outcome but the handoff field asserts pin internals"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_a_second_hands_node_on_a_presenter_glass_matches_the_target",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "a second hands node on the glass shows the same bytes on a presenter output as on a target view"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_mirror_and_an_output_flip_each_flip_the_hands_once",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "mask overlap shows ghost.mirror and output flip each flip the hands once and cancel together"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_hands_have_their_own_line_when_the_scene_draws_them",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the names and order of the GPU timing readout lines"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_closed_hand_turns_the_camera_one_for_one_and_it_stays",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a played fist tape turns camera.yaw 30 degrees one for one into the base and it stays after opening"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_an_open_hand_moves_freely_and_closing_continues_with_no_jump",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "an open hand moves nothing and closing elsewhere continues from the camera's yaw with 1 degree steps"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_fist_closing_at_an_angle_does_not_slam_the_camera_there",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "closing a fist at 120 degrees leaves the yaw at 0 every frame"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_turning_while_open_moves_nothing",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "open-hand-moves-nothing is asserted by the angle test and the open stretch of the free-move test",
+   "covered_by": "tests/test_hands_orbit.py::test_a_fist_closing_at_an_angle_does_not_slam_the_camera_there"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_grab_debounce_is_the_clutchs_edge",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29",
+    "new.3"
+   ],
+   "why": "the clutch acts from the grab lane's debounced close, and the first acting frame only reads"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_palm_crossing_the_seam_is_one_turn_with_no_sweep",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a palm crossing +-180 steps under 1 degree a frame and ends at 20"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_seam_is_the_shortest_way_at_any_depth",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "at depth +-0.5 the seam crossing is still the short way, which depth 1 on a wrapping target would hide"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_camera_crossing_its_own_seam_wraps",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "camera yaw starting at 175 turns across the seam to 195 wrapped into range"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_whole_turns_keep_adding_up",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "two palm turns of 720 degrees add up with no drift across both seams"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_lost_hand_is_an_opened_clutch_and_returns_with_no_jump",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3",
+    "devices.29"
+   ],
+   "why": "a hand lost mid-clutch holds the camera and returns elsewhere with no jump"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_lost_for_one_frame_holds_too",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a shorter variant of the lost-hand test asserting only the same bounded steps",
+   "covered_by": "tests/test_hands_orbit.py::test_a_lost_hand_is_an_opened_clutch_and_returns_with_no_jump"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_the_box_keeps_out_moves_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29",
+    "new.3"
+   ],
+   "why": "a hand outside the calibrated box reads absent and the fist moves no yaw"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_passing_just_outside_the_cone_does_not_sweep_the_camera",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29",
+    "new.3"
+   ],
+   "why": "a palm near the pole makes the lane NaN and the camera moves under 45 degrees rather than sweeping"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_that_went_blind_starts_afresh_on_leaving",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives R.Palm directly and asserts private _near and _blind state"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_twist_inside_the_cone_is_no_step_on_the_way_out",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29",
+    "new.3"
+   ],
+   "why": "a twist at the pole is not turned into a camera step when the hand comes back out"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_small_step_out_of_the_cone_does_not_restart",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives R.Palm directly and asserts its pole flag and degree dict"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_depth_is_signed_and_scales_the_turn",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "depth 1, -1 and 0.5 turn the yaw 30, -30 and 15 degrees"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_yaw_and_pitch_turn_together",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "pitch is the same turn row on another wrapping param, covered by the signed depth test",
+   "covered_by": "tests/test_hands_orbit.py::test_the_depth_is_signed_and_scales_the_turn"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_row_with_no_gate_is_dormant_and_says_so",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "assert only that a gateless turn row moves nothing and is shown dormant; do not pin the exact describe wording",
+   "why": "dormancy is the outcome but the endswith string pins phrasing"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_source_that_is_no_circle_is_dormant",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "x, yaw and gap lanes as turn sources move nothing"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_clamped_target_stops_at_its_end",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a turn onto view.bright adds up and clamps at 1"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_target_that_cannot_turn_is_dormant",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "keep the unchanged enum value assert and drop the router.__dict__ _turns lookup",
+   "why": "the private _turns dict is bookkeeping"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_feel_on_the_row_is_not_read",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "keep the seam step and final yaw asserts and drop the _movers private dict check",
+   "why": "the feel being ignored shows in the turn, not in _movers"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_it_is_a_performer_and_the_referee_keeps_one",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts TURN_OP constants in MOD_OPS and is_performer, the table's own bookkeeping"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_it_is_the_loadables_row_never_the_meta",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.6",
+    "new.3"
+   ],
+   "rewrite": "keep the not-meta, JSON round trip and no turn in the meta dump asserts; drop the describe wording",
+   "why": "the persistence asserts matter, the describe string is phrasing"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_disabled_row_turns_nothing_and_a_new_one_starts_afresh",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "after disabling, also re-add a row and show a closing fist starts afresh with no jump, as the name says",
+   "why": "the body only checks the disabled half of its name"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_no_turn_row_leaves_the_pass_as_it_was",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a private _turns key is absent from the router"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_room_lane_on_a_wrapping_target_lands_the_clutched_turn",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "row_for lands a turn at depth 1 with no feel gated by the same hand's grab unless a gate is named"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_room_lane_on_a_clamped_target_stays_the_fader",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "a room lane on a clamped target lands the position fader at 1 with no gate"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_op_chip_goes_between_position_and_turn_from_a_room_lane",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the ROUTING op chip's cycle order and label text"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_flipping_to_turn_lands_as_a_wire_does",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "flipping a row to turn takes the grab gate and drops the feel, and back clears them unless the gate was chosen"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_chip_always_moves_a_room_row_on_a_clamped_target",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the chip's push/position cycle on a clamped target"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_pass_with_no_dt_runs_a_closure_through_its_grace",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a private _turn_held dict and the None-dt default of modulate"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_to_the_other_hand_takes_its_clutch",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "re-pointing a turn row to the left hand's lane moves its clutch to the left grab"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_keeps_a_gate_someone_picked",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "a chosen pinch gate stays when the row is re-pointed"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_onto_a_clamped_target_lands_the_fader",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "re-pointing a turn row to a clamped target lands the position fader with no gate"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_to_a_source_that_is_no_circle_lands_its_row",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "re-pointing to a linear lane lands the row row_for would, not a turn"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_a_plain_row_keeps_what_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "re-pointing a plain push row keeps its op and depth"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_moving_a_room_row_onto_a_wrapping_target_lands_the_orbit",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "re-pointing a room-lane row onto camera.pitch lands a turn gated by grab"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_cable_moved_on_the_graph_lands_as_a_wire_does",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "a GRAPH cable move refuses an unknown param untouched and lands the position fader on view.bright"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_one_clutch_closure_is_one_undo_step",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5",
+    "new.3"
+   ],
+   "why": "two closures give two orbit steps and undo and redo restore 30, 0 and 30 degrees"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_still_fist_past_the_settle_time_is_still_one_step",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a fist held still past SETTLE_S keeps one step open"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_two_rows_turning_together_are_one_step",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "yaw and pitch rows turning together make one orbit step"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_closure_that_moved_nothing_leaves_no_step",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a closure that moved nothing leaves no step and drops the held step"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_lost_past_the_grace_closes_the_step",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a hand lost longer than the grace ends the step and the next closure is a second one"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_twenty_dropouts_are_still_one_step",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.5"
+   ],
+   "rewrite": "keep the single-orbit-step assert and drop the keep_open spy and its call count",
+   "why": "one step is the outcome, the number of keep_open calls is internal"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_an_undo_with_the_fist_still_closed_stops_the_turn_until_it_opens",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3",
+    "new.5"
+   ],
+   "why": "after an undo with the fist closed the camera stays put until the fist opens, then the next closure turns from there"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_dropout_with_the_fist_closed_is_not_letting_go_of_the_cut",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a one-frame dropout with the fist still closed keeps the turn cut after undo"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_cut_clears_after_the_same_grace_with_the_hand_gone",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.3"
+   ],
+   "rewrite": "keep the final yaw assert and drop the router.__dict__ _turn_cut emptiness check",
+   "why": "the next closure turning is the observable proof the cut cleared"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_cut_is_each_rows_own",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "after an undo the re-closed yaw row turns again while the never-let-go pitch row stays cut"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_load_with_the_fist_closed_cuts_the_new_loadables_row_only_until_it_opens",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a patch load under a closed fist cuts the turn until the fist opens and the next closure turns 10"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_deck_that_is_not_installed_has_its_own_step_and_cut",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3",
+    "new.5"
+   ],
+   "why": "deck B's undo is found by its registry so its step and cut hold while another deck is installed"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_watching_knows_no_stand_in_and_finds_the_installed_one",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests undo.watching's handling of stand-ins and pre-reload Undo objects"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_another_decks_turn_keeps_no_step_on_this_undo",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "a turn on another deck adds no step to this deck's undo"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_save_has_the_row_and_the_turned_camera",
+   "verdict": "keep",
+   "outcomes": [
+    "new.6",
+    "new.3"
+   ],
+   "why": "save writes /13 with the turned camera value and the turn row, and a reload restores both"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_what_an_older_build_does_with_the_row",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "simulates an older build by patching MOD_OPS and pins the note text, outside the no-old-schema rule"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_an_orbit_moves_the_deck_it_is_on_and_no_other",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a turn writes the base of its own deck and the deck beside it is untouched with no undo step"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_an_orbit_starting_under_a_held_chase_leaves_the_verb_on",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5"
+   ],
+   "why": "an orbit under a held base chase stays inside the chase's step and the fist ends no verb"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_chase_pressed_during_an_orbit_cuts_the_turn_and_the_fist_opening_leaves_the_verb",
+   "verdict": "keep",
+   "outcomes": [
+    "new.5",
+    "new.3"
+   ],
+   "why": "pressing the chase mid-orbit closes the orbit step and cuts the turn, and the fist opening leaves the chase on"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The hands' mirror setting (about the box centre) and an output's flip each flip the in-scene hands exactly once, so both together put them back",
+   "severity": 2,
+   "why": "test_the_mirror_and_an_output_flip_each_flip_the_hands_once guards a visible placement of the hands that no graph or render outcome states"
+  },
+  {
+   "outcome": "Hands drawn in the scene or as a layer composite as wired: solid and depth-tested in the scene, a depth-aware layer behind a nearer shape, a presenter output equal to the target, a raising hand costing only itself",
+   "severity": 2,
+   "why": "the hands node tests guard the pictures in graph.23-26, which belong to the graph part"
+  },
+  {
+   "outcome": "A turn row on a hand's room lane, clutched by its grab, turns a wrapping camera param the shortest way with no jump on re-close or return, is dormant when ungated or on a linear source or enum, cuts after an undo or load until the hand is idle, and acts on its own deck",
+   "severity": 2,
+   "why": "routing.3 states it outside devices; the orbit tests drive it from a played hand tape"
+  },
+  {
+   "outcome": "A room lane learned, flipped or re-pointed lands as a turn gated by the same hand's grab on a wrapping target, else as the position fader, keeping a gate someone picked",
+   "severity": 2,
+   "why": "learn.10 and learn.11 state it outside devices"
+  },
+  {
+   "outcome": "One clutch closure of a turn row is exactly one undo step, however still or dropped-out, and a base chase keeps its own step",
+   "severity": 2,
+   "why": "undo.14 states it outside devices"
+  },
+  {
+   "outcome": "A saved patch carries the turn row and the turned camera value and reloads them",
+   "severity": 2,
+   "why": "the loadable schema belongs to the library part"
+  }
+ ]
+}

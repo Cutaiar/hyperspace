@@ -1,0 +1,326 @@
+{
+ "unit": "render-5",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_fx_prismatic.py::test_prism_with_no_split_is_the_picture_it_was_given",
+   "overturn": false,
+   "why": "identity at rest (new.1): amount 0 and tilt 0 over three colours; a weight-normalisation error tints every frame"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_the_slick_with_nothing_turned_up_is_the_picture_it_was_given",
+   "overturn": false,
+   "why": "identity at rest for oilslick; no sibling"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grain_with_nothing_turned_up_is_the_picture_it_was_given",
+   "overturn": false,
+   "why": "byte-exact identity at rest for grain"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_bloom_spills_nothing_that_is_under_the_threshold",
+   "overturn": false,
+   "why": "bloom idle leaves the picture and empty stays empty, so a feedback loop through it is stable"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_bloom_only_ever_adds_light",
+   "overturn": false,
+   "why": "the add-blend invariant: bloom never darkens; no sibling"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_mix_zero_is_the_picture",
+   "overturn": false,
+   "why": "testcard at mix 0 leaves the picture"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_position_0_is_the_input_byte_for_byte",
+   "overturn": false,
+   "why": "byte-exact identity at position 0 across four mode settings"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_a_pixel_no_paste_covers_is_the_input_byte_for_byte",
+   "overturn": false,
+   "why": "byte-exact identity where no paste covers; feedback loops add up a step per pass otherwise"
+  },
+  {
+   "id": "tests/test_geometry.py::test_face_counts",
+   "overturn": false,
+   "why": "face extraction depends on vertex and edge construction; a change that scrambles a shape's construction moves its count; no sibling asserts counts"
+  },
+  {
+   "id": "tests/test_geometry.py::test_face_counts_heavy",
+   "overturn": false,
+   "why": "same check for the 120-cell, 600-cell and Clifford torus, kept slow"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_params_are_the_looks_but_the_mirror_off_by_default_and_learnable",
+   "overturn": false,
+   "why": "checks ghost.* persist as patch parts and ghost.mirror as shared_meta: a saved hands look and the room-wide mirror depend on it; no sibling checks it"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_box_is_the_calibrated_ranges_else_the_defaults",
+   "overturn": false,
+   "why": "box_of per axis from calibrated ranges else defaults decides what the camera frames; only test of the calibrated and missing-axis branches"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_camera_frames_the_interaction_box_when_one_is_set",
+   "overturn": false,
+   "why": "the set-box, open-coordinate and no-source branches of box_of are not reached by any sibling; the frame check at the end repeats the fits test but the head is unique"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_hand_outside_the_box_fades_out",
+   "overturn": false,
+   "why": "drives io.outside through the real HandsIO; the box-exit fade is a different trigger from the leaves test and nothing else reaches it"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_camera_fits_the_padded_box_in_frame",
+   "overturn": false,
+   "why": "parametrised over modes and aspects, so a camera change that clips a hand in one mode fails here only"
+  },
+  {
+   "id": "tests/test_ghost.py::test_desktop_keeps_left_on_the_left_and_mirror_flips_it",
+   "overturn": false,
+   "why": "a flipped basis puts the left hand on the right of the screen; no other test reads screen x of a hand"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_hand_that_leaves_fades_out_where_it_was_and_comes_back_up",
+   "overturn": false,
+   "why": "the pure fade proof; holding the last skeleton while fading is not asserted elsewhere"
+  },
+  {
+   "id": "tests/test_ghost.py::test_off_or_no_tracker_shows_nothing_and_forgets",
+   "overturn": false,
+   "why": "poses None for off, no source and no hand, and state cleared on off: the 'nothing is drawn' half of render.35"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_lights_what_the_table_routes",
+   "overturn": false,
+   "why": "routes real bindings and asserts lit versus dark gauges; guide telling the truth about the routing, no sibling"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_tether_names_what_its_mark_drives_from_a_fixed_anchor",
+   "overturn": false,
+   "why": "asserts the label text from the real routing table (not pixel layout); no sibling"
+  },
+  {
+   "id": "tests/test_ghost.py::test_on_draws_both_hands_and_off_is_the_old_frame_exactly",
+   "overturn": false,
+   "why": "off and on-with-no-hand frames equal the no-tracker frame bytewise and on draws a hand per side; the draw-and-nothing-touched core of render.35"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_shader_the_driver_refuses_leaves_the_frame_and_says_why",
+   "overturn": false,
+   "why": "the only test of the ghost program failing to compile, keeping the frame and recovering on reload (render.4, render.2)"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_target_alpha_is_untouched",
+   "overturn": false,
+   "why": "alpha equal to the no-hands frame at two opacities; a composite blend change that punches alpha is caught only here and by golden frames"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_draws_beside_and_on_the_hand_and_keeps_the_alpha",
+   "overturn": false,
+   "why": "guide on screen in two placements with alpha kept; the readout tests work on layers, not the composited frame"
+  },
+  {
+   "id": "tests/test_ghost.py::test_tethers_draw_only_when_toggled_and_keep_the_alpha",
+   "overturn": false,
+   "why": "only test of tethers drawing at both edges only when toggled and none without the guide"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_failed_label_build_writes_no_param",
+   "overturn": false,
+   "why": "the only test of a failing label build or font leaving the param and the frame intact (render.2); the once-only count is a clumsy extra, not a cut"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_failed_target_build_is_all_or_nothing",
+   "overturn": false,
+   "why": "frame equals the no-hands frame, resources released and later frames recover; private-field asserts are clumsy but the failure outcome is real"
+  },
+  {
+   "id": "tests/test_ghost.py::test_an_open_hand_and_a_fist_differ",
+   "overturn": false,
+   "why": "checks tracked finger shape reaches pixels on one side only"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_effects_never_touch_the_hands",
+   "overturn": false,
+   "why": "hand pixels equal with FX on and off while the rest changes, and the history texture holds no hand; no sibling"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_see_through_ground_gains_the_hands_coverage",
+   "overturn": false,
+   "why": "on a see-through ground the hands must show: alpha 255 under them; only test of that branch"
+  },
+  {
+   "id": "tests/test_ghost.py::test_one_layer_composites_onto_many_targets_as_draw_does",
+   "overturn": false,
+   "why": "the per-output compose path must give draw's bytes, and no hand composites nothing; render.38 depends on it"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_readout_layer_is_the_guide_apart_from_the_hands",
+   "overturn": false,
+   "why": "asserts the readout split keeps the hands layer identical and the guide colours; style-never-draws-guide does not check the readout colours or palm hiding"
+  },
+  {
+   "id": "tests/test_ghost.py::test_every_style_draws_from_the_same_poses",
+   "overturn": false,
+   "why": "pure no-GL proof that every named style yields finite parts for a pose and a junk index falls back to HANDS; clumsy (looks) but a keep"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_style_never_draws_the_guide",
+   "overturn": false,
+   "why": "every style's hands layer equals the no-guide layer: the plain-readout rule across all styles on pixels"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_palm_only_hand_draws_in_every_style",
+   "overturn": false,
+   "why": "digitless tracking must still draw in every style on both sides without error"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_is_drawn_plain_under_every_material",
+   "overturn": false,
+   "why": "rewrite is sound: today it proves the plain guide through a spy on Geometry.draw; no other test covers guide-under-material"
+  },
+  {
+   "id": "tests/test_ghost.py::test_glass_leaves_the_scene_visible_through_the_hand",
+   "overturn": false,
+   "why": "GLASS depth writes a subset of PLAIN's with holes: the scene shows through; read from the depth texture, no sibling"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutral",
+   "overturn": false,
+   "why": "owner decision (new.3) on the first hands a performer sees; no sibling"
+  },
+  {
+   "id": "tests/test_golden.py::test_the_engineering_table_matches_the_code",
+   "overturn": false,
+   "why": "rewrite is sound: only golden traces cover 18 shapes, this is the sole guard of index/name/V/E for all 110; the doc parse and ==110 are the flaws"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_no_timer_queries_means_a_note_and_the_same_pixels",
+   "overturn": false,
+   "why": "query raising turns timer off with a note and identical frames (render.2)"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_a_query_that_fails_mid_run_turns_timing_off_not_the_frame",
+   "overturn": false,
+   "why": "mid-run query failure must not change or stop the frame (render.2); a different branch from the no-queries test"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_outputs_are_the_same_bytes_asked_or_not",
+   "overturn": false,
+   "why": "asking for gpu cost must not change pixels (render.2); no sibling compares watched and unwatched frames"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_frame_whose_picks_cannot_be_read_marks_nothing_made",
+   "overturn": false,
+   "why": "gpu_made must swallow a failing pulled(); no kept test makes it raise, so a removed guard stops the frame while the chip is on"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_every_shipped_model_loads_on_both_sides",
+   "overturn": false,
+   "why": "every shipped glb loads on both sides with sane weights, bones and hand size: a bad asset or loader change fails here"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_spread_fingers_leave_the_palm_alone",
+   "overturn": false,
+   "why": "palm scale uniform under spread; the 'spread ballooned the hand' bug is not seen by the joint-position tests"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_the_hand_drawn_is_the_poses_own_handedness",
+   "overturn": false,
+   "why": "chirality follows joints so a mirrored stage draws the right model"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_a_mirrored_model_is_the_other_hand",
+   "overturn": false,
+   "why": "mirrored webxr model flips x, reverses winding and skins to identity; no sibling"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_a_palm_only_pose_has_no_model",
+   "overturn": false,
+   "why": "digitless pose has no mesh model and falls to a palm sphere"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_junk_is_not_a_glb",
+   "overturn": false,
+   "why": "read_glb raising ValueError is the contract the loader's except relies on to draw the default hand"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_handmesh_is_a_leaf",
+   "overturn": false,
+   "why": "render.44 import rule for handmesh; no other test walks this module's imports"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_the_mesh_styles_draw",
+   "overturn": false,
+   "why": "each rigged style puts pixels down on the GPU path and differs; style-never-draws-guide only compares bytes, so a mesh style drawing nothing would pass there"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_every_tracked_joint_lands_where_it_is_tracked",
+   "overturn": false,
+   "why": "exact skinning on a real hand, 1e-6, all models and sides: the render.36 recipe"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_no_digit_drifts_a_finger_width_off",
+   "overturn": false,
+   "why": "bound across grips, spread and roll on synthetic hands; the exact test uses one reference hand so does not cover those poses"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_every_material_draws_the_same_bones_differently",
+   "overturn": false,
+   "why": "each material draws a hand and differs: render.35 'under any material'"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_every_knob_takes_a_field_or_says_why_not",
+   "overturn": false,
+   "why": "walks every shipped file: a new knob that neither takes a field port nor refuses with its reason fails here"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_no_knob_wired_is_the_files_program_string_for_string",
+   "overturn": false,
+   "why": "the string-for-string rule of render.26 across all files"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_every_file_compiles_with_all_its_knobs_wired",
+   "overturn": false,
+   "why": "only test that every shipped file compiles with knobs wired"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_field_varies_a_knob_per_pixel",
+   "overturn": false,
+   "why": "pixel-level proof of value + depth x field per half frame and zero-field equals unwired"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_knob_stays_in_its_range_or_wraps",
+   "overturn": false,
+   "why": "clamp and wrap of render.26; no sibling"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_refused_knob_is_left_out_of_the_pass",
+   "overturn": false,
+   "why": "a field handed to a choice knob changes nothing"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_field_on_a_knob_moves_the_picture_in_all_outputs_run",
+   "overturn": false,
+   "why": "through the renderer's real graph run; depth 0 equals none and depth moves the picture"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_depth_changed_alone_reaches_the_picture",
+   "overturn": false,
+   "why": "stale cached graph on a depth-only change is a real past bug and only this test draws it"
+  },
+  {
+   "id": "tests/test_lookback.py::test_cut_through_never_cuts_an_opaque_ground",
+   "overturn": false,
+   "why": "render.15 on an opaque ground"
+  },
+  {
+   "id": "tests/test_lookback.py::test_cut_through_still_cuts_in_overlay_mode",
+   "overturn": false,
+   "why": "render.15 see-through branch; the opaque test alone cannot tell if the blend is skipped always"
+  }
+ ]
+}

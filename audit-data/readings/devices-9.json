@@ -1,0 +1,925 @@
+{
+ "unit": "devices-9",
+ "area": "devices",
+ "tests": [
+  {
+   "id": "tests/test_poi.py::test_the_tables_agree_with_the_app",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts three module constants equal each other (HAT_DOWN, RESET_BUTTON, SKIP), a pinned internal choice"
+  },
+  {
+   "id": "tests/test_poi.py::test_off_by_default_and_never_saved",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "off poi leaves a set pan untouched, state not driving, and its params are unsaved and unmodulatable"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_config_gives_the_dials_their_start_clamped",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks private state attributes take config values and clamp to RANGES, a tuning table"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_still_pad_hangs_the_shape_under_the_handle_and_it_does_not_creep",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "still pad: pan.x 0, pan.y at length plus sag, zoom 1, and the weight does not move over ten seconds"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_longer_string_hangs_lower_a_softer_or_heavier_one_stretches_further",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "compares the hang depth across length, spring and weight dials, behaviour in direction not constants"
+  },
+  {
+   "id": "tests/test_poi.py::test_circling_the_wrist_swings_the_weight_round_and_the_string_holds_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "circling gyro swings the weight out to the string length, bounded by MAX_STRETCH, with a wide pan.x swing"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_slack_string_never_pushes_and_without_gravity_the_weight_floats",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the physics model of the weight by writing state.ball and ball_v directly with gravity and drag zero"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_air_takes_the_swing_out_and_a_heavy_weight_keeps_it_longer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the drag/weight physics by setting state.ball directly and comparing two private ball x values"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_hands_push_moves_the_handle_and_none_with_the_hand_at_zero",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "a shove moves the weight with hand=1 and leaves wrist and weight untouched with hand=0"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_hand_carried_a_metre_stays_there_and_a_resets_it_home",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "a carried metre moves the wrist that far, it stays, follows back, and A resets the hand home"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_still_pad_with_a_leaking_tilt_does_not_drift_away",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "a still pad with a few degrees of tilt leakage keeps the wrist within 0.05 over ten seconds"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_hand_and_the_weight_are_held_on_the_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "shoves right, down and toward the eye stop the wrist and pan at the box edge and the zoom within an octave"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_home_off_centre_is_held_to_the_same_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "a knob-set pan home off centre still holds the shape to the screen box"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_box_is_what_the_eye_sees_and_the_default_is_a_16_by_9_output",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "box_for follows the eye's frustum for several output sizes and the default is the 16:9 box"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_string_swings_on_past_the_edge_at_ordinary_dials",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "with the shape held at the wall the weight still hangs per the length and spring dials"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_hard_swing_over_3_g_is_a_reading_not_a_still_pad",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a plan-finding about the internal still counter and VALID_G via state.still and wrist_v"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_reading_with_no_gravity_is_not_still_and_a_stalled_pad_is",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private state.still counter only, no app-visible result"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_pad_resting_off_1_g_settles_on_what_it_reads_and_a_second_does_too",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.42"
+   ],
+   "rewrite": "assert only the observable: a pad resting at 0.93/1.07/1.15 g leaves the wrist and pan at home; drop the g_mag internals",
+   "why": "protects no phantom push for a pad off 1 g but half its asserts are the private g_mag"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_wrong_1_g_at_settling_cannot_lock_a_pad_out_of_still",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private state.still and wrist_v after a wrong first sample, an internal settling choice"
+  },
+  {
+   "id": "tests/test_poi.py::test_settling_mid_swing_takes_no_1_g_from_the_swing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private g_mag, g_seed and poi._push, internal calibration bookkeeping"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_steady_lift_walks_the_1_g_no_further_than_the_limit",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private g_mag against the G_MAG_LEARN_G tuning constant"
+  },
+  {
+   "id": "tests/test_poi.py::test_waiting_for_gravity_writes_the_shape_on_the_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "after reset with only invalid readings the pan stays within the box"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_hands_depth_wall_is_even_toward_and_away_from_the_eye",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "the depth wall is symmetric so the zoom at +hz and -hz are reciprocal, within an octave each way"
+  },
+  {
+   "id": "tests/test_poi.py::test_with_depth_off_no_wall_stands_along_depth",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "calls private poi._bound on hand-set state; the depth switch is covered through zoom elsewhere",
+   "covered_by": "tests/test_poi.py::test_depth_toward_the_eye_grows_the_shape_and_the_switch_turns_it_off"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_smooth_carry_lands_past_its_zero_crossing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins STILL_S timing with rel=0.2 on a computed travel, tuning of the stillness heuristic"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_steady_push_outlasts_half_a_second_then_reads_as_a_wrong_attitude",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts 0.5 < zeroed < 1.0, pinning a tuning window of the stillness heuristic"
+  },
+  {
+   "id": "tests/test_poi.py::test_sensor_samples_with_no_gravity_in_them_push_nothing_and_settle_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "zero accelerometer samples move nothing and settle nothing, and a mid-run glitch is ignored"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_still_pad_whose_attitude_is_off_recovers_soon_and_the_hand_holds",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same outcome as the leaking tilt test (hand holds with a tilted still pad) plus private still and att",
+   "covered_by": "tests/test_poi.py::test_a_still_pad_with_a_leaking_tilt_does_not_drift_away"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_one_g_this_pad_reads_is_learned_so_its_calibration_is_no_push",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts private g_mag and poi._push, the same learned-1g internals"
+  },
+  {
+   "id": "tests/test_poi.py::test_no_pull_home_the_hand_at_the_wall_stays_until_a",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the hand staying and A resetting is proven by the carried-a-metre test",
+   "covered_by": "tests/test_poi.py::test_a_hand_carried_a_metre_stays_there_and_a_resets_it_home"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_stalled_pad_pushes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "repeating the same reading with no new report does not keep integrating its accel"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_poi_and_the_totem_each_get_every_degree",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41",
+    "devices.42"
+   ],
+   "why": "Motion hands the same accumulated turn to the totem and the poi, each once"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_stiffest_string_on_the_lightest_weight_stays_finite_under_a_violent_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "violent 2000 deg/s input keeps ball, velocity and pan finite and the string within MAX_STRETCH"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_swing_does_not_depend_on_the_frame_rate",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "30 and 120 fps tracks end with the weight within 0.15 of each other"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_handles_tilt_settles_on_gravity_however_it_started",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private state.att attitude matrix against gravity"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_start_takes_the_pads_tilt_from_gravity",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the private helper from_gravity as a matrix"
+  },
+  {
+   "id": "tests/test_poi.py::test_home_is_kept_anyone_elses_write_is_the_new_home_and_off_puts_it_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "another write on pan becomes home and switching off restores the bases to home"
+  },
+  {
+   "id": "tests/test_poi.py::test_depth_toward_the_eye_grows_the_shape_and_the_switch_turns_it_off",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "weight toward the eye zooms by DEPTH_OCTAVES and poi.depth off returns zoom to 1"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_resets_the_weight_to_hang_still_and_the_wrist_home",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "A or D-pad down puts the wrist home and the weight hanging nearly still under the tip"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_pad_device_steps_it_only_while_on_and_holds_its_reset_off_the_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42",
+    "devices.25"
+   ],
+   "why": "through PadDevice.act the poi runs only while on, holds its reset off the rows, and off restores pan"
+  },
+  {
+   "id": "tests/test_poi.py::test_while_the_poi_swings_the_totems_tilt_pan_steps_aside_and_its_turn_still_turns",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41",
+    "devices.42"
+   ],
+   "why": "with both on, the totem pan output is 0, its phase still turns, and the pan is the poi's"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_reset_that_fires_both_leaves_the_pan_at_the_poi_hanging_from_zero",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41",
+    "devices.42"
+   ],
+   "why": "one reset press with both on leaves the pan home at 0 with the weight hanging under it"
+  },
+  {
+   "id": "tests/test_poi.py::test_real_bytes_a_still_joycon_hangs_the_shape_still",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "a recorded still Joy-Con decoded through nintendo keeps the shape hung and still"
+  },
+  {
+   "id": "tests/test_poi.py::test_one_duck_typed_rule_finds_the_state_so_a_hot_reload_still_drives",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "builds a reloaded dataclass to test the hot-reload shim, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_poi.py::test_learn_ignores_the_reset_while_the_poi_will_take_the_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26"
+   ],
+   "why": "PadDevice._totem_skip holds the poi's reset off Learn when it will drive the pad and not when another pad drives"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_scalar_poi_in_the_config_is_no_table",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "three asserts on the private configured() helper's shape handling"
+  },
+  {
+   "id": "tests/test_poi.py::test_fast_swings_with_no_travel_leave_the_hand_where_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "a hard turn in place gathers no travel and a still pad afterwards does not creep"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_nothing_shows_with_the_poi_off_the_guide_off_or_no_home_yet",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "guide rows are None with poi off, guide off or no home, and present when hanging"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_weight_sits_on_the_shape_and_the_string_runs_tip_to_weight",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "weight marker sits on the shape's centre and handle and string tubes join wrist, tip and weight"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_handle_follows_the_pan_home_and_the_marker_grows_with_the_depth_zoom",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "the handle sphere follows the home pan and the weight marker scales with depth zoom"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_string_is_bright_taut_and_dim_slack",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "the string colour is TAUT when hanging and SLACK with the weight inside its reach"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_renderer_lays_the_guide_over_the_output_where_the_weight_and_tip_are",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "real GL render shows the marker at the projected weight and tip, nothing elsewhere, and nothing with the poi off"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_an_outputs_hands_switch_mutes_the_guide",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "the output with hands switch off renders the same as with no poi source"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_tip_projects_inside_the_picture_at_rest",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "only checks projected points fall in a W by H picture, weak and implied by the render and box tests"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_renderer_tells_the_poi_what_the_frame_shows_whether_or_not_the_guide_draws",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "Renderer._poi_layer sets the poi's box from the frame size and eye with the guide off"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_tape_is_the_two_windows_at_the_joycons_rate",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "sanity-checks a fixture file's own header and note labels, it cannot fail on any app change"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_probe_replays_its_own_tape_on_this_poi",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests tools/poi_probe.py's command line output, a developer tool outside the spec"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_series_prints_every_frame_between_two_times",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's --series print format"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_tape_with_no_calibration_beside_it_reads_nominal",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's replay stderr message"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_real_pickup_and_a_real_hold_keep_the_shape_and_the_hand_on_the_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "every frame of the owner's real tape keeps wrist, pan and zoom inside the box and finite"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_with_the_output_a_small_square_the_tape_stays_on_that_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "with a small square output box the real tape's pan stays within that box"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_pad_going_still_stops_the_hand_within_a_second",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.42"
+   ],
+   "why": "on the real tape the pad going still zeroes the hand velocity by 34.75 s"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_no_pull_home_what_the_hold_gathered_stays",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "hand stays with no pull home is proven synthetically by the carried-a-metre test",
+   "covered_by": "tests/test_poi.py::test_a_hand_carried_a_metre_stays_there_and_a_resets_it_home"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_real_pickup_lands_near_home_and_leaves_a_quiet_hand",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "loose bounds (<2.0, <0.5) already implied by the on-screen real-tape test",
+   "covered_by": "tests/test_poi_real.py::test_a_real_pickup_and_a_real_hold_keep_the_shape_and_the_hand_on_the_screen"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_dead_still_hold_ends_with_the_attitude_right_and_the_hand_at_rest",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the probe's private err and still numbers at the end of the tape"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_with_the_hand_dial_at_zero_the_wrist_stays_home",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "hand=0 leaving the wrist home is already proven in test_poi",
+   "covered_by": "tests/test_poi.py::test_the_hands_push_moves_the_handle_and_none_with_the_hand_at_zero"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_button_on_the_tape_resets_as_the_app_does",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "A resetting the hand is proven by the synthetic reset tests; this infers it from the tool's travel numbers",
+   "covered_by": "tests/test_poi.py::test_a_resets_the_weight_to_hang_still_and_the_wrist_home"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_frames_before_the_pad_reports_settle_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives the probe tool's Rig with a stand-in reader, not the app's PadDevice"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_pad_lost_comes_back_with_a_new_motion_and_the_hand_home",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's Rig loss handling with a stand-in reader"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_replay_treats_a_pause_past_stale_as_the_reader_does",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's replay stale-gap handling"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_d_pad_down_resets_on_its_edge_only",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "drives the probe tool's Rig; the D-pad reset is covered in test_poi's reset tests",
+   "covered_by": "tests/test_poi.py::test_a_resets_the_weight_to_hang_still_and_the_wrist_home"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_zero_reading_first_leaves_the_table_its_worst_numbers",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's printed table NaN handling"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_an_edge_tape_reads_through_its_own_codec",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's replay on a second tape"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_tape_that_decodes_to_nothing_exits_non_zero",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's exit message"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_two_notes_of_one_word_are_two_rows",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's note row grouping"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_killed_recording_replays_up_to_where_it_stopped",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's tolerance of a cut tape file"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_file_that_is_no_pad_tape_is_refused_in_words",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's error wording"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_named_findings_file_must_be_there_and_hold_flash",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's findings-file error wording"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_live_reads_a_reader_as_the_app_does_and_keeps_the_tape",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the probe tool's live mode on a stand-in reader"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_real_reader_has_what_live_asks_of_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks hasattr of names the probe tool wants on HidPad, only tool plumbing"
+  },
+  {
+   "id": "tests/test_sinks.py::test_rows_deleted_on_routing_never_come_back_the_translation_is_marked",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.10"
+   ],
+   "why": "after deleting sink rows, a reload, apply and relaunch seed nothing; an old file with rows gains the mark"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_param_routed_to_the_bridge_sends_its_effective_value_after_apply",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "through the registry slots the bridge sends the effective (not base) norm, only on change"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_bridge_publishes_its_ext_labels_and_rests",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.12"
+   ],
+   "rewrite": "keep the ext labels, rests and sink ports checks; drop the hasattr(ui_routing,'N_EXT') retired-name absence check",
+   "why": "protects ext labels/rests but also checks a retired name is gone"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_system_line_of_a_sink_says_what_it_sends",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the exact text prefix of a SYSTEM line, which the spec marks as wording"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_midi_out_sink_sends_its_rows_and_carries_nothing_it_was_not_given",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "a midi-out sink sends a cc14 pair of the effective value for its routed row and status connected"
+  },
+  {
+   "id": "tests/test_sinks.py::test_a_midi_out_entry_with_no_port_is_an_error_line",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "a midi-out entry with no port opens as an error status line"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_hands_daw_sink_on_the_registry_sends_what_handsio_sent",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11",
+    "devices.31"
+   ],
+   "why": "the hands-daw sink port receives exactly the messages HandsIO.poll made, in order, with HandsIO holding no port"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_tables_agree_with_the_app",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "a right-hand turn about each body axis rotates the 3-space part as rotate4 composes it, so the shape turns the right way"
+  },
+  {
+   "id": "tests/test_totem.py::test_three_planes_out_of_six_one_per_axis_whatever_the_latches",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "live_planes gives three distinct planes, one per axis, for every latch combination"
+  },
+  {
+   "id": "tests/test_totem.py::test_off_by_default_and_never_saved",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "off totem leaves a set phase alone, no driving, and totem params unsaved and unmodulatable"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_buttons_latch_on_the_press",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "X/Y/B flip the axis into W once per press and the readout follows"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_constant_turn_integrates_and_a_flip_carries_on_in_w",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "a constant gyro integrates into one plane and a B flip carries the turn on in ZW"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_still_pad_does_not_drift_and_the_totem_holds_the_spin",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "a still pad's gyro noise does not move any phase over 2 s"
+  },
+  {
+   "id": "tests/test_totem.py::test_taking_over_adopts_the_phases_so_nothing_jumps",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "turning on keeps pre-set phases unchanged"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_tilt_pans_and_levelling_brings_it_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "tilt nudges camera.pan, levelling returns it, and someone else's pan stays under it"
+  },
+  {
+   "id": "tests/test_totem.py::test_reset_zeroes_the_pose_and_re_references_where_the_pad_is",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "A or D-pad down zeroes phases and camera and re-references the tilt"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_pad_device_steps_it_only_while_on_and_holds_its_buttons_off_the_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41",
+    "devices.25"
+   ],
+   "why": "PadDevice.act steps the totem only while on and passes skip to the router only then"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_router_skips_the_rows_it_is_told_to",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "Router.pad with skip leaves the totem's A row unfired and fires another row"
+  },
+  {
+   "id": "tests/test_totem.py::test_real_bytes_a_still_joycon_holds_and_a_turn_right_turns_the_shape_right",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "recorded Joy-Con windows hold still, turn right in the XZ plane, and pan with tilt"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_hot_reload_of_totem_py_leaves_the_pad_device_driving",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the hot-reload isinstance shim, listed in the spec as not an outcome"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_deck_lists_the_totem_state_for_a_hot_reload_to_re_class",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks Deck.targets lists the state for hot reload, a dev shim"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_stalled_report_adds_no_turn_and_two_reports_in_a_frame_both_count",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "frames without a new report add no turn and two reports in one frame both count"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_joycon_whose_reports_stall_holds_its_motion_where_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41",
+    "devices.23"
+   ],
+   "why": "through the real Joy-Con reader and Pad, repeated frames on one report turn nothing and two reports turn double"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_pad_gone_quiet_lets_the_totem_go_and_the_header_says_no_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "a held pad keeps the totem until LOST_S, then another pad takes over and the header says no pad"
+  },
+  {
+   "id": "tests/test_totem.py::test_on_off_on_while_tilted_leaves_the_pan_at_zero",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "off removes the added pan, on again re-references so the pan is zero until levelled"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_totem_reset_is_the_camera_reset_and_a_re_reference",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "totem.reset gives the same camera and phase state as camera.reset and clears its ref"
+  },
+  {
+   "id": "tests/test_totem.py::test_learn_ignores_the_totems_buttons_while_it_reads_that_pad",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.26"
+   ],
+   "why": "while the totem reads the pad its buttons and D-pad down learn nothing, another button does, and A learns when off"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_hold_begun_before_the_skip_does_not_fire_when_the_skip_ends",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "a hold begun before the skip does not fire when the skip ends, a fresh press holds as ever"
+  },
+  {
+   "id": "tests/test_totem.py::test_config_reads_the_totem_section_through_config_load",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the configured_on helper's reading of a scalar versus a table in config"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_totem_names_the_pad_by_its_device_role",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the driving role name and the note string prefix"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_tape_takes_its_turn_across_the_loops_seam",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23"
+   ],
+   "why": "a looping pad tape delivers every report's turn, including round the loop seam, and nothing when none is new"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_one_report_tape_takes_its_report_once_a_loop",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the same once-per-loop turn counting as the seam test, on a degenerate one-report tape",
+   "covered_by": "tests/test_totem.py::test_a_tape_takes_its_turn_across_the_loops_seam"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_1000_hz_burst_through_a_slow_frame_loses_no_turn_and_decodes_once",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.41"
+   ],
+   "why": "120 reports in one slow frame all add to the turn and the frame decodes at most once"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_reply_as_the_newest_report_adds_no_second_turn",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.41"
+   ],
+   "why": "a SPI reply as newest report adds no turn and does not double the full report before it"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_dead_band_is_per_report_and_a_gap_is_capped",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the hid.Turn dead band and REPORT_DT_MAX tuning on a private class"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_stall_lets_the_energy_and_yaw_ease_home",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.27"
+   ],
+   "why": "with no reports the motion lanes' energy and yaw ease toward rest and no turn is added"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_pad_gone_quiet_gives_the_pan_back_with_no_pad_taking_over",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "after LOST_S with no live pad the totem lets go and the pan it added is given back"
+  },
+  {
+   "id": "tests/test_totem.py::test_learn_on_the_frame_the_totem_takes_the_pad_lands_none_of_its_buttons",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.26"
+   ],
+   "rewrite": "in the dead-pad half, actually call dead.learn(learn) and assert it learns the button (True, got == ['pad:S']); the unused learn object is dead code",
+   "why": "first half proves no learn before act takes the pad but the second half never calls learn"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_same_pad_back_after_lost_s_takes_over_afresh",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "the same pad returning after LOST_S adopts the integrator's phase and re-references its tilt"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_pan_given_back_is_what_was_applied_at_the_ranges_edge",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "at the pan range's edge off gives back only the part actually applied"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_joycon_burst_after_a_pause_integrates_the_whole_turn",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.23",
+    "devices.41"
+   ],
+   "why": "20 buffered reports after a 300 ms pause integrate the whole 20-report turn from their own clock"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_reset_zeroes_a_modulated_phases_base",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41"
+   ],
+   "why": "reset zeroes a modulated phase's base and the next step keeps it at 0"
+  },
+  {
+   "id": "tests/test_totem.py::test_will_drive_and_step_agree_on_a_driven_pad_that_lost_its_sensors",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks two private predicates agree on the driving bookkeeping"
+  },
+  {
+   "id": "tests/test_totem.py::test_one_rule_finds_the_totem_state",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests state_of's duck-typed lookup, the hot-reload shim"
+  },
+  {
+   "id": "tests/test_totem.py::test_learn_unarmed_never_asks_the_totem",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a monkeypatched will_drive is not called, a call-order detail"
+  }
+ ],
+ "spec_missing": []
+}

@@ -1,0 +1,803 @@
+{
+ "area": "world",
+ "files": [
+  {
+   "path": "tests/world/test_poses.py",
+   "topic": "pose and quaternion maths: compose, invert, apply, the 3D/4D turns and the quaternion helpers",
+   "tests": [
+    {
+     "name": "test_a_pair_of_equal_quaternions_is_the_3d_turn_and_keeps_w",
+     "outcomes": [
+      "world.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_a_pair_of_equal_quaternions_is_the_3d_turn_and_keeps_w"
+     ],
+     "asserts": "turn3 matches a textbook rotation, keeps w and reports is_3d; a general pair does not",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_4d_turn_is_orthonormal_and_agrees_with_ql_v_qr_bar",
+     "outcomes": [
+      "world.3",
+      "world.4"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_world.py::test_the_4x4_turn_is_orthonormal_with_determinant_one",
+      "tests/test_world.py::test_the_matrix_and_ql_v_qr_bar_agree_on_random_points"
+     ],
+     "asserts": "on the same random poses rotation4 is orthonormal with determinant 1 and rotation4/apply equal the Hamilton product ql v conj(qr)",
+     "tier": "fast"
+    },
+    {
+     "name": "test_compose_and_inverse_round_trip",
+     "outcomes": [
+      "world.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_compose_and_inverse_round_trip"
+     ],
+     "asserts": "compose equals applying in sequence and the inverse undoes apply",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_3d_model_matrix_is_the_pose_on_x_y_z",
+     "outcomes": [
+      "world.1",
+      "world.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_the_3d_model_matrix_is_the_pose_on_x_y_z"
+     ],
+     "asserts": "model3 applied to homogeneous points equals pose.apply on x, y, z",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_rotation_matrix_and_its_quaternion_round_trip",
+     "outcomes": [
+      "world.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_a_rotation_matrix_and_its_quaternion_agree"
+     ],
+     "asserts": "random proper rotations round-trip through quat_of and rot3 up to sign",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_drawing.py",
+   "topic": "what the renderer draws: home from the camera, home composed with offset, and no offset is the old picture byte for byte",
+   "tests": [
+    {
+     "name": "test_the_shapes_home_is_read_from_zoom_and_pan_with_y_up",
+     "outcomes": [
+      "world.5"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_the_frame_sets_the_shapes_home_from_the_params"
+     ],
+     "asserts": "home scale and position come from camera.zoom and camera.pan with pan y flipped, matching model_matrix",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_pose_drawn_is_home_then_offset",
+     "outcomes": [
+      "world.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_the_pose_drawn_is_home_then_offset"
+     ],
+     "asserts": "w.pose equals model_matrix(home) times the offset's model3",
+     "tier": "fast"
+    },
+    {
+     "name": "test_no_offset_is_the_old_model_matrix_exactly",
+     "outcomes": [
+      "world.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_no_offset_is_the_old_model_matrix_exactly"
+     ],
+     "asserts": "model_matrix equals the pre-world zoom/pan matrix exactly and a default world reports no offset matrix",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_turned_offset_turns_each_vertex_about_the_shapes_own_centre",
+     "outcomes": [
+      "world.3",
+      "world.1"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_world.py::test_a_known_offset_moves_each_vertex_by_exactly_that",
+      "tests/test_grip.py::test_a_turned_offset_turns_a_3d_shapes_depth_cue_and_leaves_a_4d_shapes_w"
+     ],
+     "asserts": "with one turned offset, eye_project vertices match a CPU turn about the shape's centre, turned_depth turns a 3D shape's depth cue by it and leaves a 4D shape's w untouched",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_default_world_draws_every_frame_byte_for_byte_as_none",
+     "outcomes": [
+      "world.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_the_default_world_draws_every_frame_byte_for_byte_as_none"
+     ],
+     "asserts": "parametrized over three views, a frame rendered with World.default() is byte-identical to one rendered with no world",
+     "tier": "slow"
+    },
+    {
+     "name": "test_an_offset_moved_in_x_and_y_is_a_pan",
+     "outcomes": [
+      "world.1",
+      "world.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_an_offset_moved_in_x_and_y_is_a_pan"
+     ],
+     "asserts": "an x/y offset renders byte-identical to the equivalent pan and differs from no offset",
+     "tier": "slow"
+    },
+    {
+     "name": "test_an_offset_turn_and_z_reach_the_frame_and_the_cull",
+     "outcomes": [
+      "world.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_an_offset_turn_and_z_reach_the_frame_and_the_cull"
+     ],
+     "asserts": "the scene model matrix is home times offset, the frame changes, and a turned field of instances is still drawn",
+     "tier": "slow"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_objects_and_registries.py",
+   "topic": "what the world holds: the default objects, the registries' rules, the hot-reload targets and the import boundary",
+   "tests": [
+    {
+     "name": "test_the_default_world_is_the_shape_and_two_puppeted_hands_with_no_bodies",
+     "outcomes": [
+      "world.2"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_the_default_world_is_the_shape_and_two_puppeted_hands_with_no_bodies"
+     ],
+     "asserts": "default objects and kinds, a puppet per hand side, empty body and joint registries and identity offsets",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_registry_refuses_an_unknown_object_a_duplicate_id_or_a_bad_kind",
+     "outcomes": [
+      "world.6"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_a_registry_takes_only_a_registered_object"
+     ],
+     "asserts": "a body or puppet for an unknown id, a duplicate add and a bad kind are each refused",
+     "tier": "fast"
+    },
+    {
+     "name": "test_removing_an_object_clears_every_registry_and_a_bodyless_object_stays_still",
+     "outcomes": [
+      "world.6",
+      "world.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_no_body_means_not_moved_and_removing_an_object_clears_every_registry"
+     ],
+     "asserts": "only bodied objects move on a step, an object without a body stays drawn and still, and remove clears it from every registry",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_hot_reload_reclasses_the_live_world",
+     "outcomes": [
+      "world.18",
+      "world.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_a_hot_reload_reclasses_the_live_world"
+     ],
+     "asserts": "in a subprocess, reloading world.py re-classes every object, pose, body, joint and puppet in World.targets and world.reset runs the new reset",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_world_and_the_grip_import_only_what_they_may",
+     "outcomes": [
+      "world.20"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_world.py::test_the_world_imports_nothing_from_the_package",
+      "tests/test_grip.py::test_the_grip_imports_only_the_world"
+     ],
+     "asserts": "parametrized over world.py and grip.py: world.py has no relative or hyperspace import, grip.py's relative imports are exactly world and writes",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_fractal_crossing.py",
+   "topic": "crossing into a fractal and back out without moving what is drawn",
+   "tests": [
+    {
+     "name": "test_crossing_into_a_fractal_and_back_moves_nothing_drawn_and_keeps_hold",
+     "outcomes": [
+      "world.19"
+     ],
+     "how": "new",
+     "from": [],
+     "asserts": "to_space on a moving, held shape leaves w.pose unchanged, makes home and offset identity, unboxes the body with even inertia and keeps the joint on the same point; to_object back with the offset again leaves the drawn pose unchanged",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_hands.py",
+   "topic": "the hands: palms seen by the tracker become hand objects with home, presence, velocity and spin",
+   "tests": [
+    {
+     "name": "test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm",
+     "outcomes": [
+      "world.7"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_a_tape_puts_each_hand_object_where_the_ghost_puts_its_palm"
+     ],
+     "asserts": "parametrized over mirror: each hand object's position and axes equal the ghost palm's, absent while unseen",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_lost_hand_stays_where_it_was_and_reappears_with_zero_velocity",
+     "outcomes": [
+      "world.7"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_a_lost_hand_stays_registered_where_it_was_and_writes_nothing"
+     ],
+     "asserts": "velocity is the frame difference, a lost palm marks the hand absent keeping its last home, and it reappears with zero velocity",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_palms_spin_is_read_frame_to_frame_the_short_way",
+     "outcomes": [
+      "world.7"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_world.py::test_a_puppet_reads_its_spin_from_frame_to_frame",
+      "tests/test_world.py::test_a_palm_turning_across_the_quaternion_sign_reads_its_small_spin"
+     ],
+     "asserts": "parametrized: a 0.05 rad turn a frame reads as 3 rad/s, and a 1 degree turn across a quat_of sign flip reads as 60 deg/s, not a whole turn",
+     "tier": "fast"
+    },
+    {
+     "name": "test_no_tracker_reads_no_palm",
+     "outcomes": [
+      "world.7"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_no_tracker_reads_no_palm"
+     ],
+     "asserts": "palms_in_world is {} for no ghost and for a ghost seeing no hands",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_physics_step.py",
+   "topic": "the fixed physics step and a free body: frame-rate independence, coasting under drag, the spin ceiling and the non-finite guard",
+   "tests": [
+    {
+     "name": "test_the_step_is_the_pois",
+     "outcomes": [
+      "world.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_the_step_is_the_pois"
+     ],
+     "asserts": "world STEP_S and MAX_STEPS equal poi's",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_same_second_at_any_frame_rate_lands_in_the_same_place",
+     "outcomes": [
+      "world.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_the_same_second_at_any_frame_rate_lands_in_the_same_place"
+     ],
+     "asserts": "one second stepped at 30, 60 and 144 fps ends at the same position",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_stall_runs_at_most_max_steps_and_drops_the_rest",
+     "outcomes": [
+      "world.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_a_stall_drops_the_rest"
+     ],
+     "asserts": "a 5 s frame runs MAX_STEPS and carries less than one step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_let_go_shape_coasts_down_at_the_drags_closed_form_rate_at_any_frame_rate",
+     "outcomes": [
+      "world.9",
+      "world.24"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_world.py::test_a_free_body_under_drag_decays_at_the_closed_form_rate",
+      "tests/test_grip.py::test_a_release_coasts_down_at_the_drags_closed_form_rate"
+     ],
+     "asserts": "parametrized over 30, 60, 144 fps: a free body's velocity, spin, distance and turn angle follow the closed-form decay, once with the drag set on the body and once through grip.drag on a released shape",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_turning_body_keeps_unit_quaternions",
+     "outcomes": [
+      "world.9",
+      "world.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_a_turning_body_keeps_unit_quaternions"
+     ],
+     "asserts": "600 frames of spin leave ql unit and equal to qr",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_angular_speed_is_held_under_its_ceiling",
+     "outcomes": [
+      "world.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_angular_speed_is_held_under_its_ceiling"
+     ],
+     "asserts": "a skater quadrupling its spin keeps the spin norm at or under MAX_SPIN",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_nan_puts_the_body_home_and_says_so_once",
+     "outcomes": [
+      "world.16"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_nan_puts_the_body_home_and_says_so_once"
+     ],
+     "asserts": "two NaN velocities put the object home and still and print one stderr note",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_rigid_body.py",
+   "topic": "the rigid body: angular momentum, precession, and inertia shaped by two hands with the skater",
+   "tests": [
+    {
+     "name": "test_a_symmetric_body_precesses_at_the_analytic_rate",
+     "outcomes": [
+      "world.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_symmetric_body_precesses_at_the_analytic_rate"
+     ],
+     "asserts": "for three symmetric inertias the fitted body-frame precession rate is (I3-I1)/I1*w3",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_even_inertia_gives_no_gyroscopic_term",
+     "outcomes": [
+      "world.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_an_even_inertia_gives_no_gyroscopic_term"
+     ],
+     "asserts": "spin is unchanged over 120 frames with an even inertia",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_angular_momentum_of_a_free_uneven_body_is_kept",
+     "outcomes": [
+      "world.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_angular_momentum_of_a_free_uneven_body_is_kept"
+     ],
+     "asserts": "world-frame angular momentum is conserved while omega changes for a three-inertia body",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_palms_line_shapes_the_inertia_within_its_clamp",
+     "outcomes": [
+      "world.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_palms_vector_shapes_the_inertia_and_its_ratio_is_clamped"
+     ],
+     "asserts": "shaped_inertia along and across the palm line, clamped at 4 and 0.25, identity for a zero vector",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_inertia_shaped_in_the_room_locks_into_the_body_when_its_clutch_opens",
+     "outcomes": [
+      "world.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_inertia_shaped_in_the_room_locks_into_the_body_when_its_clutch_opens"
+     ],
+     "asserts": "an inertia shaped in the room frame is held unchanged once the shaping clutch opens",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_skater_keeps_angular_momentum_and_off_it_keeps_the_spin",
+     "outcomes": [
+      "world.14"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_grip.py::test_the_skater_keeps_angular_momentum_so_halving_the_inertia_doubles_the_spin",
+      "tests/test_grip.py::test_the_skater_off_keeps_the_spin_and_only_the_inertia_changes"
+     ],
+     "asserts": "parametrized over skater on/off with the inertia halved: on, the spin doubles and angular momentum is kept; off, the spin is unchanged",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_large_inertia_change_is_spread_over_several_frames",
+     "outcomes": [
+      "world.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_large_inertia_change_is_spread_over_several_frames"
+     ],
+     "asserts": "a 1 to 4 inertia change moves only slightly on the first frame and arrives within a second",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_holding.py",
+   "topic": "holding the shape: the clutch captures without a jump, the weld, the springs below coupling 1, and letting go",
+   "tests": [
+    {
+     "name": "test_closing_the_clutch_at_any_pose_moves_nothing_on_that_frame",
+     "outcomes": [
+      "world.10"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_closing_the_clutch_at_any_pose_moves_nothing_on_that_frame"
+     ],
+     "asserts": "at random poses and three couplings, the drawn pose is unchanged on the frame the clutch closes and a capture exists",
+     "tier": "fast"
+    },
+    {
+     "name": "test_welded_the_shape_follows_the_hand_with_the_hands_velocity",
+     "outcomes": [
+      "world.10",
+      "world.11"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_grip.py::test_welded_the_shape_is_the_hands_pose_times_the_captured_one_every_frame",
+      "tests/test_grip.py::test_welded_the_velocities_are_the_hands_so_a_let_go_flies_on"
+     ],
+     "asserts": "one welded hold of a moving hand: every frame the shape is hand home times the captured pose with the hand's velocity, and after release it flies on at that velocity",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_turning_hand_swings_the_shape_round_it",
+     "outcomes": [
+      "world.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_turning_hand_swings_the_shape_round_it"
+     ],
+     "asserts": "the welded body's velocity is omega cross r and its spin the hand's",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_lost_hand_lets_go_and_the_body_keeps_its_velocity",
+     "outcomes": [
+      "world.10"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_lost_hand_opens_the_clutch_and_the_body_keeps_its_velocity"
+     ],
+     "asserts": "dropping the palm releases the joint and the body keeps its velocity",
+     "tier": "fast"
+    },
+    {
+     "name": "test_changing_hands_lets_go",
+     "outcomes": [
+      "world.10",
+      "world.24"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_changing_hands_lets_go"
+     ],
+     "asserts": "changing grip.hand while held makes a new joint on the other hand with no capture",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_tape_held_by_its_grab_welds_the_shape_to_the_palm",
+     "outcomes": [
+      "world.10",
+      "world.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_tape_held_by_its_grab_welds_the_shape_to_the_palm"
+     ],
+     "asserts": "end to end through a tape, ghost calibration and the grab gate, the shape is palm times captured pose while held",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_coupling_sets_a_frequency_falling_to_a_floor_and_damping_with_it",
+     "outcomes": [
+      "world.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_coupling_sets_a_frequency_falling_to_a_floor_and_damping_with_it"
+     ],
+     "asserts": "spring_of gives SPRING_HZ at its end, a log-linear frequency and damping rising toward 1",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_step_of_the_hand_settles_as_the_springs_frequency_and_damping_say",
+     "outcomes": [
+      "world.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_step_of_the_hand_settles_as_the_springs_frequency_and_damping_say"
+     ],
+     "asserts": "the loose spring's response to a hand step matches the closed-form second-order response and settling",
+     "tier": "slow"
+    },
+    {
+     "name": "test_the_rotation_spring_settles_through_a_90_degree_pitch",
+     "outcomes": [
+      "world.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_rotation_spring_acts_on_the_angular_velocity_without_gimbal_trouble"
+     ],
+     "asserts": "turning the hand through a 90 degree pitch, the loose spring settles on the target pose",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_box.py",
+   "topic": "the box: a shape's drawn centre stays whole on screen while its physics runs on",
+   "tests": [
+    {
+     "name": "test_a_thrown_shape_is_held_to_the_box_while_its_physics_runs_on",
+     "outcomes": [
+      "world.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_thrown_shape_is_held_to_the_box_while_its_physics_runs_on"
+     ],
+     "asserts": "the drawn centre stops at the inset edge while the body's place runs on, and a grab recaptures what is drawn",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_parked_shape_stays_whole_inside_the_box",
+     "outcomes": [
+      "world.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_parked_shape_stays_whole_inside_the_box"
+     ],
+     "asserts": "flung into a corner at zoom 0.5, the centre is held at the box minus the shape's radius",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_home_outside_the_box_is_not_pulled_in",
+     "outcomes": [
+      "world.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_a_home_outside_the_box_is_not_pulled_in"
+     ],
+     "asserts": "a shape homed at x=3 outside the box stays at 3",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_home_and_reset.py",
+   "topic": "going home: the homing spring, the grip off, a new look, and world.reset",
+   "tests": [
+    {
+     "name": "test_off_the_grip_springs_the_shape_home_then_leaves_the_registries",
+     "outcomes": [
+      "world.15",
+      "world.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_off_the_grip_springs_the_shape_home_then_leaves_the_registries"
+     ],
+     "asserts": "turning the grip off on a thrown shape springs it home to an exact identity offset, then its body and joint leave the registries",
+     "tier": "fast"
+    },
+    {
+     "name": "test_off_from_home_and_still_steps_nothing",
+     "outcomes": [
+      "world.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_off_from_home_and_still_steps_nothing"
+     ],
+     "asserts": "grip off at home registers no body and keeps the identity offset",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_new_look_sends_the_shape_home_unless_a_clutch_takes_it",
+     "outcomes": [
+      "world.22"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_grip.py::test_a_new_look_with_the_grip_on_starts_with_the_shape_at_home",
+      "tests/test_grip.py::test_a_deck_switch_is_a_new_look_too"
+     ],
+     "asserts": "parametrized over a grip.on write and a switch to another deck's GripState: a thrown shape's joint is homing, it arrives home, and a grab mid-way takes it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_reset_puts_every_offset_home_stills_every_body_and_lets_go",
+     "outcomes": [
+      "world.17",
+      "world.1"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_world.py::test_reset_puts_every_offset_back_to_the_identity_and_stills_every_body",
+      "tests/test_grip.py::test_world_reset_lets_go_and_evens_the_inertia"
+     ],
+     "asserts": "one held, spinning shape with uneven inertia: after reset its offset is identity, no offset matrix is reported, spin is zero, inertia even and the joint let go",
+     "tier": "fast"
+    },
+    {
+     "name": "test_world_reset_is_one_shared_meta_trigger",
+     "outcomes": [
+      "world.17"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_world.py::test_world_reset_is_a_shared_meta_trigger"
+     ],
+     "asserts": "registering twice leaves one shared_meta world.reset that puts the offset back when fired",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/world/test_grip_params_and_lanes.py",
+   "topic": "the grip on a deck: its params, how the host sets it on the world, its clutch addresses and the grip:* lanes",
+   "tests": [
+    {
+     "name": "test_the_grip_params_are_a_patchs_own_registered_once_and_off",
+     "outcomes": [
+      "world.21"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_grip.py::test_the_grip_params_are_a_patchs_own_saved_with_it",
+      "tests/test_grip.py::test_headless_make_app_has_the_grip"
+     ],
+     "asserts": "the nine grip ids are in the grip patch group, persisted, modulatable and bound to the deck's GripState, registered once, off by default, also on the headless make_app registry",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_clutches_default_to_the_grabs_and_follow_the_hand",
+     "outcomes": [
+      "world.24"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_clutches_default_to_the_grabs_and_follow_the_hand"
+     ],
+     "asserts": "clutch_of and shape_clutch_of default to the chosen hand's grabs, swap with the hand, and take stripped explicit overrides",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_host_sets_the_grip_onto_the_world_before_its_frame",
+     "outcomes": [
+      "world.24"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_host_sets_the_grip_onto_the_world_before_its_frame"
+     ],
+     "asserts": "app._step_world with a router gives the shape a closed joint and a boxed body",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_clutch_address_is_closed_only_by_a_live_lane_at_half_or_more",
+     "outcomes": [
+      "world.27"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_grip.py::test_a_gate_reads_closed_at_half_and_open_when_away_or_unknown",
+      "tests/test_grip.py::test_a_pad_button_is_no_lane_so_it_never_closes_a_clutch"
+     ],
+     "asserts": "parametrized: 0.5 reads closed; NaN, an unknown lane, no router, no feed and a pad: address read open, and the tip does not offer pad:",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_grip_lanes_say_held_flying_and_the_shapes_own_speed",
+     "outcomes": [
+      "world.25"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_grip_lanes_say_held_flying_and_the_shapes_own_speed"
+     ],
+     "asserts": "lanes are None while off; held, flying, speed and spin take their values through a hold, a throw and a landing",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_grip_lanes_reach_a_router_by_name_and_gate_a_row",
+     "outcomes": [
+      "world.26",
+      "world.27"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_grip.py::test_the_grip_lanes_reach_a_router_by_name_and_gate_a_row"
+     ],
+     "asserts": "published to a real Router, grip:held closes a gate, the gates equal GATES, and an off grip unfeeds",
+     "tier": "fast"
+    }
+   ]
+  }
+ ],
+ "gaps": []
+}

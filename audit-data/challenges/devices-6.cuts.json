@@ -1,0 +1,180 @@
+{
+ "unit": "devices-6",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_idle_lights.py::test_a_frame_sends_only_the_lights_that_changed_and_no_faster_than_fps",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_end_now_darkens_without_asking_the_desk_to_redraw",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_light_maps_brightness_to_its_levels",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_parse_never",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_desk_made_before_idle_lights_reads_none",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_lone_cc_32_to_63_with_no_msb_heard_is_its_own_control",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_reloop_is_not_on_the_flx4",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_a_touch_ends_it_even_with_no_idle_delay",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_pattern_is_looked_up_by_name_each_frame",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_idle_lights.py::test_the_desk_hands_its_animator_and_watch_to_the_hot_reloader",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_stick_lanes_are_the_left_sticks_and_its_dials",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_one_jolt_is_a_shake_as_ever",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_real_rest_turns_nothing",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_an_even_turn_under_the_ceiling_is_the_trade_off_and_its_back_drift_is_bounded",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_only_a_joycons_reader_learns_an_offset",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_feel_plot_reads_the_pad_and_not_the_quiet_feed",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect.py::test_a_stream_that_starts_silent_is_started_again",
+   "overturn": true,
+   "why": "the cut calls it detail, but a colour stream that comes up mute (a real 2026-11-24 bug) is the 'silent ... tried again' clause of devices.35 at stream level; no kept test restarts a quiet stream (the silent-sensor test is sensor-level, the colour-picture test only checks the last picture is dropped).",
+   "break": "A change to Sensor.read stops restarting a video stream that never sent a frame (or drops the start call, or swallows a failed start). Depth keeps flowing so the sensor looks alive, but the colour or infrared picture never arrives and no Fault is raised; no kept test notices.",
+   "outcomes": [
+    "devices.35"
+   ]
+  },
+  {
+   "id": "tests/test_kinect.py::test_the_kind_the_graph_and_the_media_ids_know_it",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_counts_go_on_across_a_reconnect",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_sensor_with_no_requests_is_said_not_crashed",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_model_is_read_from_the_cameras_bcd_device",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_an_entry_can_leave_the_motor_alone",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_model_whose_motor_stays_closed_is_said",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_infrared_brightness_is_clamped_and_read_back",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_a_stream_restart_stops_and_starts_each_and_is_counted",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_silent_stream_restart_is_counted_and_a_silent_colour_still_let_go",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_radar_profile_is_the_nearest_millimetres_a_column_in_the_band_round_the_axis",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_profile_is_cheap",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_control.py::test_the_radar_is_made_on_the_devices_thread_only_while_watched_and_published",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_preset.py::test_every_look_is_wired_and_every_effect_it_turns_on",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_kinect_preset.py::test_the_readme_copies_into_the_library_the_config_names",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_saved_row_on_a_totem_or_a_poi_drops_with_a_note_and_presses_nothing",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_host_takes_its_flat_fields_and_reads_through_once_pointed",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_the_bridge_reads_through_its_pointer",
+   "overturn": false,
+   "why": "cut stands: detail, duplicate or out-of-spec readout; no spec outcome is hurt without a kept test also failing"
+  }
+ ]
+}

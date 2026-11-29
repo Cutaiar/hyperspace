@@ -1,0 +1,324 @@
+{
+ "unit": "render-5",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_fx_prismatic.py::test_prism_declares_its_params",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: pins exact ranges, defaults and label of prism.glsl, which a correct edit of the file's tuning would change"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_oilslick_declares_its_params_and_integrates_its_drift",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: pins every oilslick param range and its clock rate string; the integrated-clock rule itself is held for all shaders by the clock outcome tes"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grain_declares_its_params",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: a table of grain's param ranges and defaults"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_palette_is_still_the_last_order_of_the_three_added_here",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: guards a plan-era ordering rule (palette is highest @order) between four named files, not an app outcome"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_prism_splits_a_white_line_red_outward_and_blue_inward",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: asserts the colour look of one effect's fringe, which the spec leaves to the eye"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_prisms_rim_decides_where_the_split_happens",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: measures chroma sums for one knob of one effect: a look, not an outcome"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_prisms_fringe_only_takes_the_colour_further_out",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: compares chroma totals for the Fringe knob of prism: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_prisms_tilt_splits_with_no_amount_at_all",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: asserts Tilt makes colour on a white line: one effect's knob behaviour"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_the_slick_leaves_black_black",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: an effect-specific look invariant of oilslick with glow and ground off"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_the_slick_tints_a_white_frame_in_more_than_one_hue",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: checks that the oilslick tints in more than one hue: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_the_slicks_glow_reaches_past_the_line_and_ground_covers_the_frame",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: measures halo reach and ground coverage of one effect: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grain_stays_off_the_see_through_parts_until_ground",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: one effect's alpha handling under its Ground knob"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_tone_keeps_black_and_white_and_works_the_midtones",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: grain's Tone look on white and grey frames"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_colour_decides_whether_the_three_channels_share_their_noise",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: grain's Colour knob chroma thresholds: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_steps_are_the_gaps_so_every_value_of_the_knob_means_something",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: counts unique levels for grain's Steps knob; the semantics of one knob"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_steps_crush_the_levels_and_the_dither_breaks_the_bands",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: grain Steps levels count already asserted for steps=4 by the parametrised steps test"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_grains_shutter_stops_with_the_speed",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: grain's own speed-to-phase behaviour; the clock rule is held by the clock tests"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_bloom_declares_its_params",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: a table of bloom's param ranges plus a no-u_phase text check"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_blooms_radius_is_how_far_the_light_reaches",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: measures bloom halo reach in pixels: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_blooms_falloff_decides_how_much_of_the_halo_is_out_at_the_edge",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: bloom Falloff's light share in the outer band: a look"
+  },
+  {
+   "id": "tests/test_fx_prismatic.py::test_blooms_knee_brings_the_spill_in_over_a_range",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: compares mean brightness at two Knee values: a look"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_it_declares_a_still_generator",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: pins testcard's label, param keys and order against palette"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_it_is_the_same_card_whatever_comes_in_and_opaque",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: testcard generator output independence from input: one effect's look"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_the_grid_runs_through_the_centre_at_its_spacing",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: grid line spacing and symmetry of the test card: a look"
+  },
+  {
+   "id": "tests/test_fx_testcard.py::test_the_circle_and_the_bars_are_where_they_say",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: circle radius and bar colours of the test card: a look"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_a_relief_profile_is_the_tubes_cross_section",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: compares tube shading to a numpy re-derivation of the shader's profile, on a source-patched copy of the file"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_rim_darkens_the_tube_evenly",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: one profile's shade on a source-patched shader"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_flat_leaves_the_copies_as_they_are",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: the flat profile's light on a source-patched shader"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_the_solved_paste_is_the_one_marching_finds",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: compares the shader to a slower variant made by textual swaps of its source; breaks on any rewrite of those lines"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_the_solved_nearest_point_is_the_one_marching_finds",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: same source-swap oracle for the nearest-point search"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_no_path_is_culled_that_a_pixel_shows",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: removes culling lines by text swap; pins internal shader structure"
+  },
+  {
+   "id": "tests/test_fx_wavetable.py::test_a_small_step_of_a_knob_moves_a_little",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: pop-free sweep of two knobs of one effect: a look the spec leaves to the eye"
+  },
+  {
+   "id": "tests/test_geometry.py::test_warm_order_puts_the_startup_shape_first",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: asserts the order the startup warmer visits shapes, a performance detail"
+  },
+  {
+   "id": "tests/test_geometry.py::test_warm_all_fills_every_shapes_caches",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: asserts the private cache dicts are full after the startup warm"
+  },
+  {
+   "id": "tests/test_geometry.py::test_a_frame_and_the_warmer_build_a_shape_once",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: thread-timing check on a monkeypatched private builder that a shape is built once"
+  },
+  {
+   "id": "tests/test_geometry.py::test_vectorised_edges_match_the_pair_walk",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: compares the numpy edge code to a frozen copy of the older nested loops it replaced"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_hand_the_setup_has_no_axis_for_is_still_in_frame",
+   "overturn": true,
+   "why": "the kept box test only has whole axes missing (z) or both sides present; the one-side-missing case (right.x only, left default kept) is asserted nowhere else",
+   "break": "box_of is edited to take only the calibrated axes it finds and drop the default for a side the setup has no axis for; with a right-only setup the box x becomes (10,150), the left hand is outside it and fades out, while the kept test (left x calibrated, z wholly absent) still passes",
+   "outcomes": [
+    "render.35"
+   ]
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_pose_carries_the_skeleton_through_the_basis",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: pins exact tube, sphere and triangle counts of the capsule parts"
+  },
+  {
+   "id": "tests/test_ghost.py::test_one_axis_moved_moves_its_ball_only",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: guide ball layout, which the spec names as not an outcome"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_rings_put_the_dot_where_the_hand_points",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: guide ring geometry: placement of dots, not an outcome"
+  },
+  {
+   "id": "tests/test_ghost.py::test_routed_axes_keep_their_colour_and_the_rest_go_grey_and_small",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: guide colours, sizes and line widths of routed axes: layout the spec excludes"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_arcs_span_the_reach_and_no_more",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: guide arc angles and radii: layout detail"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_takes_every_feature_from_the_frame_and_the_pinches",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: guide row contents for features and pinch sphere colours: layout detail"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_grab_ring_closes_with_the_hand",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: guide grab ring width ratio: layout detail"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_labels_stack_at_the_hands_edge_in_frame_without_crossing",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: tether label pixel layout, which the spec excludes"
+  },
+  {
+   "id": "tests/test_ghost.py::test_one_reload_round_rebuilds_the_ghost_once",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: counts calls of private Ghost._build across reload hooks; the outcome that a fix lands is held by the refused-shader test"
+  },
+  {
+   "id": "tests/test_ghost.py::test_a_hand_that_leaves_fades_out_on_screen",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: pixel-level restatement of the fade outcome the pure test proves with the skeleton and fade values"
+  },
+  {
+   "id": "tests/test_ghost.py::test_hands_is_the_old_geometry_byte_for_byte",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: compares HANDS to a frozen copy of the parent commit's draw code in the test file"
+  },
+  {
+   "id": "tests/test_ghost.py::test_the_guide_on_the_hand_reads_the_same_in_every_style_but_hands",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: guide readout occlusion bytes across styles: layout detail, with the outcome held by the style-never-draws-guide test"
+  },
+  {
+   "id": "tests/test_golden_frames.py::test_each_node_has_a_rolling_median_in_ms",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: pins the timer's median window, LAG and the graph's timed list; the spec says only that the timer never costs a frame"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_unasked_the_renderer_says_nothing_more",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: asserts private stats keys are absent unless watched: gpu_made bookkeeping"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_asked_it_says_what_each_node_made_for_one_frame",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: asserts the gpu_ran, gpu_free and gpu_built stats sets, which the spec calls diagnostic bookkeeping"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_a_listed_node_that_asked_for_no_query_made_nothing",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: asserts the gpu_made bookkeeping for a segment node, a diagnostic"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_timer_notes_every_name_that_asks_only_while_watched",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: asserts the private watch set on PassTimer"
+  },
+  {
+   "id": "tests/test_gpu_cost.py::test_the_renderer_names_each_passes_owner",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: asserts the gpu_owner stats mapping of delay writes, a diagnostic"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_the_rest_pose_skins_to_itself",
+   "overturn": true,
+   "why": "the joint-landing tests compare joint positions only and skip the PALM bone; they cannot see a bone twisted about its own axis or a palm matrix that is not identity at rest",
+   "break": "bone_matrices builds each bone's frame with a different up vector (or the palm matrix gains a scale) so joint positions still land within 1e-6 but the skinned mesh is twisted or resized even for a hand equal to the model's own rest pose; only the rest-pose identity check fails",
+   "outcomes": [
+    "render.36"
+   ]
+  },
+  {
+   "id": "tests/test_handmesh.py::test_each_finger_follows_the_tracked_bones",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: bone direction and length follow from joints landing on the tracked ones, which the exact real-hand test asserts at 1e-6"
+  },
+  {
+   "id": "tests/test_handmesh.py::test_on_a_real_hands_joints_the_fingertips_land",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: the 10 mm fingertip check is weaker than the exact 1e-6 joint check on the same reference hand"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_the_patch_draws_hue_cycle",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: proves a one-off migration of the retired Hue cycle effect against its retired shader kept as a fixture"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_knob_named_as_a_port_is_refused",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: one parse error for a param named like a port, a parser guard"
+  },
+  {
+   "id": "tests/test_lookback.py::test_every_corpus_loadable_renders_opaque_in_window_mode",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: restates the opaque-ground alpha rule over loadables, which the direct opaque-ground test proves and the golden frames hold"
+  },
+  {
+   "id": "tests/test_lookback.py::test_every_layer_has_its_words",
+   "overturn": false,
+   "why": "no spec outcome is hurt that a kept test misses: pins the lengths and punctuation of the dream layer menu's help text"
+  }
+ ]
+}

@@ -1,0 +1,891 @@
+{
+ "unit": "routing-1",
+ "area": "routing",
+ "tests": [
+  {
+   "id": "tests/test_base_chase.py::test_a_pad_button_learned_on_it_is_held_and_a_lost_pad_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "learns a pad button, holds it across frames and checks release, skip and a lost pad all let go of the momentary row"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_button_and_a_pad_button_hold_it_together",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a desk press and a pad press of one momentary param hold it together, and a lost desk lets go only of its own press"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_lost_pad_leaves_a_toggle_it_did_not_hold",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a lost pad lets go only of what its own press held; a toggle set elsewhere stays"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_row_that_could_latch_it_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.25"
+   ],
+   "why": "latch_refusal, bind and a file load all refuse a toggle/set row on the held-only param"
+  },
+  {
+   "id": "tests/test_calm_lanes.py::test_a_hot_push_is_held_to_the_cap_and_sprung",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests tools/calm_lanes.py, a one-time rewrite of the owner's library (2026-11-02); no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_calm_lanes.py::test_a_calm_push_keeps_its_depth_and_a_fader_becomes_a_push",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests tools/calm_lanes.py, a one-time rewrite of the owner's library (2026-11-02); no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_calm_lanes.py::test_feels_the_owner_tuned_are_kept_and_the_old_bouncy_default_is_not",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests tools/calm_lanes.py, a one-time rewrite of the owner's library (2026-11-02); no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_calm_lanes.py::test_only_lane_rows_move_and_a_second_run_changes_nothing",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests tools/calm_lanes.py, a one-time rewrite of the owner's library (2026-11-02); no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_calm_lanes.py::test_the_run_writes_as_the_app_writes_and_backs_up_first",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests tools/calm_lanes.py, a one-time rewrite of the owner's library (2026-11-02); no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_calm_lanes.py::test_a_push_at_or_under_the_cap_is_not_capped",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests tools/calm_lanes.py, a one-time rewrite of the owner's library (2026-11-02); no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_desk_row_on_an_invariant_control_is_dropped_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.25"
+   ],
+   "why": "set_desk drops rows on invariant controls and non-desk sources with notes, forces the layer and leaves the factory row"
+  },
+  {
+   "id": "tests/test_desk.py::test_the_default_map_is_sorted_as_plan_13_says",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "compares the default map to a frozen plan-13 113-row list and plan numbers; a plan's intermediate step"
+  },
+  {
+   "id": "tests/test_desk.py::test_an_old_bindings_file_is_sorted_in_memory_and_its_loadable_rows_carried",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "loads a schema-2 bindings file that no Mac still holds; routing is at bindings/4"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_the_loadable_layer_is_the_three_strips_and_the_maps_loadable_controls",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the glyph list of a reporting tool's layer, no outcome of the router or desk"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_the_faders_are_the_loadables_and_the_audio_strip_is_shifts",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which factory rows sit on the fader strip, a map layout choice"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_an_older_meta_file_moves_the_fader_rows_to_shift_once",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "migrates a pre-plan-24 bindings.json one time; the owner's file has long since moved"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_lines_and_points_opacity_are_patch_params_at_one",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the defaults and range of two view params, not a routing outcome"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_the_owners_file_holds_the_factory_meta_rows_and_nothing_else",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a frozen copy of the owner's 2026-10-16 file against the factory map"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_in_alternate_mode_the_activator_is_one_press_a_flip",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "baseline of the simulated desk in alternate mode, an adapter detail"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_a_desk_fallen_back_to_generic_mode_is_put_back",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a power-cycled APC40 in Generic mode is detected from its messages and put back so each press is one flip"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_the_solo_row_steps_the_transfer_and_its_led_echoes_the_press",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.22",
+    "routing.27"
+   ],
+   "why": "a toggle row on an enum steps it per press and the LED lights while held and darkens at release"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_the_re_entry_is_rate_limited",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the rate limit of the mode re-entry, an internal tuning"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_a_device_knob_on_a_track_channel_tells_too",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "one more trigger of the same generic-mode detection already proven by the put-back test",
+   "covered_by": "tests/test_desk_findings.py::test_a_desk_fallen_back_to_generic_mode_is_put_back"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_save_not_added_is_said",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "a plan-24 migration saying SAVE was not added to an old file"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_meta_file_gains_the_toggles_and_the_save_once",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "migrates a pre-plan-24 bindings.json by adding rows once"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_qualified_source_is_its_roles_and_adds_no_colon",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.29",
+    "routing.24"
+   ],
+   "rewrite": "keep the scheme/device/overlap assertions (two desks' same numbers are two controls) but drop the describe() string",
+   "why": "qualified source parsing is the grammar rows and dispatch rely on, but it also asserts an exact describe string"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_an_unqualified_row_is_the_first_midi_roles",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.24",
+    "routing.29"
+   ],
+   "why": "dispatch per device role: unqualified rows belong to the first role, qualified rows only to their own"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_row_words_say_a_control_as_a_person_does",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins exact row_words strings, which the spec says are the panel's words and not an outcome"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_qualified_midi_row_wants_its_role_not_the_primary",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "wants names the qualified desk's own role as missing while the unqualified row wants the primary"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_dial_route_pushes_its_param_from_the_base",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.1"
+   ],
+   "why": "a push route on a dial lane leaves the base at rest and adds depth x deflection when the stick moves"
+  },
+  {
+   "id": "tests/test_dial.py::test_a_row_learned_on_the_old_ids_moves_with_a_backup",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "moves a row from the plan-28 id desk.pad.dial.swap to pad.dial.swap, a retired name"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_nsew_is_one_idempotent_word_map",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "pad-word renaming is proved end to end on the owner's bindings by the first-launch test",
+   "covered_by": "tests/test_format_lane.py::test_the_owners_bindings_move_at_the_first_launch_with_a_backup"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_d_pad_and_the_cluster_are_two_namespaces",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "pair_poles gives hat sources for the D-pad pair and pad sources for the cluster pair"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_eleven_moves_a_pair_routes_poles",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the graph schema /10 to /11 step; the library is past it"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_owners_bindings_move_at_the_first_launch_with_a_backup",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.19",
+    "routing.18"
+   ],
+   "why": "a bindings/3 file loads, is backed up as .bak-v3, rewritten once at bindings/4 with new pad words and a second load is quiet"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_factory_names_no_alias_and_no_old_pad_word",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks retired alias and old pad words are absent from the factory file"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_sl_and_sr_step_the_shape_in_both_modes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the Joy-Con model's layout rows, a device-profile choice"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_skip_holds_a_layout_row_off_too",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "Router.pad(skip=) holds a pad button's row off"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_sticks_click_resets_the_view_and_the_totem_keeps_the_rotation",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins what the Joy-Con's stick click does in its layout"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_shoulder_holds_the_chase_on_both_joycons",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the model's layout tuple contains the chase row; the held behaviour is proved by the chase test",
+   "covered_by": "tests/test_joycon_v0.py::test_the_chase_is_the_real_param_held_across_frames_and_let_go_when_the_pad_goes"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_layout_rows_momentary_press_holds_until_the_release",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a momentary row holds across frames, lets go on release and when the pad is gone"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_hidden_table_row_on_the_same_param_lets_nothing_go",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a second momentary row on the same param does not end the first's press"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_hold_to_save_is_in_the_edges_layout_once_and_only_when_held",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a hold row fires once after HOLD_S and a brush fires nothing"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_an_edge_on_any_table_saves_and_no_other_pad_gets_it_from_the_layout",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which models carry the save layout row; the hold behaviour is proved by the previous test",
+   "covered_by": "tests/test_joycon_v0.py::test_hold_to_save_is_in_the_edges_layout_once_and_only_when_held"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_the_chase_is_the_real_param_held_across_frames_and_let_go_when_the_pad_goes",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a shoulder holds deck.chase across frames, lets go on release and on pad_lost"
+  },
+  {
+   "id": "tests/test_joycon_v0.py::test_a_second_pads_layout_is_under_its_own_role",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23"
+   ],
+   "why": "a second pad's layout rows carry its role and hold the chase under that role"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_the_refusal_is_the_layer_over_every_param",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "over every param of a deck, meta_refusal fires exactly when the param is meta"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_no_patch_row_reaches_one_by_any_door",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "add, bind, set_desk and base_refusal all refuse patch rows on each per-deck meta param"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_the_meta_rows_road_stays_open",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "meta controller rows on per-deck meta params are accepted by add"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_every_factory_row_on_the_class_is_the_meta_controllers",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a subset of the factory-rows-on-a-meta-param check",
+   "covered_by": "tests/test_meta_rule.py::test_every_factory_row_on_a_meta_param_is_the_meta_controllers"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_new_base_subscriber_runs_from_where_the_param_sits_to_the_end_of_its_fader",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.26"
+   ],
+   "why": "base_sub starts at the param's position and moving the macro moves the param along it"
+  },
+  {
+   "id": "tests/test_macros.py::test_base_subscribers_of_opposite_polarity_move_opposite_ways",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.26"
+   ],
+   "why": "base subscribers follow the macro base along their fader, with no detent snapping, and keep a hand-moved base until the macro moves"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_performer_on_a_macro_moves_only_its_depth_subscribers",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.5",
+    "routing.26"
+   ],
+   "why": "a hand on a macro deepens its depth subscriber's route the same frame and leaves base subscribers to the knob"
+  },
+  {
+   "id": "tests/test_macros.py::test_scale_on_a_macro_migrates_to_a_depth_subscriber",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.5"
+   ],
+   "why": "scale: macro.N becomes a depth subscriber with the same effective depth and is not doubled"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_scale_on_a_meta_param_is_left_alone",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the kept master.gain scale is also asserted in the patch-param scale test, plus a corpus-count check",
+   "covered_by": "tests/test_macros.py::test_a_scale_on_a_patch_param_is_refused_with_a_note"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_scale_on_a_patch_param_is_refused_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.5"
+   ],
+   "why": "a scale on a patch param is dropped with a note in the table and a load; macro and master.gain scales are kept or migrated"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_base_subscriber_on_a_meta_param_is_dropped_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "a load drops macro base subscribers on meta, alias and session params and depth subscribers on meta routes, writing none"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_depth_range_crossing_zero_flips_the_route",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.5"
+   ],
+   "why": "a depth subscriber ranging -1 to 1 flips the route across zero"
+  },
+  {
+   "id": "tests/test_macros.py::test_a_depth_subscriber_follows_its_route_when_the_row_moves",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.5"
+   ],
+   "why": "retargeting a route carries its depth subscriber and removing the row drops it"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_through_is_an_attribute_until_it_has_a_pointer_then_refuses_a_write",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.35"
+   ],
+   "why": "a holder with a pointer reads through it and raises on assignment"
+  },
+  {
+   "id": "tests/test_meta_controller.py::test_a_pad_moved_mid_press_lets_go_on_the_deck_it_left_and_not_on_the_new",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.23",
+    "routing.35"
+   ],
+   "why": "moving a pad's pointer mid-press releases the held row on the old deck and the new deck's release does nothing"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_two_decks_tables_hold_the_meta_rows_by_reference",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.17"
+   ],
+   "why": "a meta row learned on one deck's table is the other's at once, with the latch and slew shared and the file written once"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_the_meta_table_reads_and_writes_the_file",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.17"
+   ],
+   "rewrite": "assert only that write puts no performer rows in bindings.json and a reload gives the meta rows back; drop the hasattr and META_TABLE_ATTRS checks",
+   "why": "the real assertion is that the file holds no push/position rows, wrapped in structural asserts"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_table_given_a_new_meta_keeps_its_own_meta_rows",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the Bindings constructor's seeding of a meta table, an internal wiring choice"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_a_second_table_shares_the_meta_rows_it_brings_and_refuses_another_file",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "sharing a meta row across decks is proved by the by-reference test; the refusals are constructor details",
+   "covered_by": "tests/test_meta_line.py::test_two_decks_tables_hold_the_meta_rows_by_reference"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_five_with_a_foreign_prefix_are_refused_at_the_doors",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "add and set_desk refuse edit.undo, app.restart, seq.page and the others as meta params"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_meta_controllers_own_rows_are_not_a_loadables",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the same four-row set is covered by the broader meta-rows test",
+   "covered_by": "tests/test_layer_boundary.py::test_the_meta_rows_road_stays_open"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_loadables_rows_are_refused_at_the_one_door",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "every op of a patch row on master.gain is refused in words by add"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_every_factory_row_on_a_meta_param_is_the_meta_controllers",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16",
+    "routing.38"
+   ],
+   "why": "every factory row on a meta param passes as a meta row and the factory patch layer holds none"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_loadables_row_moved_or_woken_onto_a_meta_param_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "move_route, replace_owner and bind refuse a meta target and leave the row where it was"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_no_corpus_file_holds_a_row_on_a_meta_param",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "scans the shipped test corpus with a one-time cleanup tool"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_party_tumble_keeps_its_other_rows_and_its_scale",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks a corpus file after a one-time removal of one row"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_pad_button_still_fires_a_meta_trigger",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.22"
+   ],
+   "why": "act fires a trigger param from a pad row whatever its modulatable flag"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_dormant_row_does_no_work_and_a_live_one_keeps_its_feel",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.6"
+   ],
+   "rewrite": "assert that a route on master.gain moves nothing and leaves no follower observable through its output, not the private _movers dict",
+   "why": "proves a route on a meta param keeps no follower but reads the private _movers cache"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_macro_base_and_depth_subscribers_on_a_meta_param_are_dropped",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.16"
+   ],
+   "why": "set_macros drops base and depth subscribers on a meta param with notes and keeps the patch one"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_tool_lists_every_row_that_would_drop_and_writes_nothing",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests tools/meta_routes.py, a one-time report for the owner's library"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_malformed_row_names_its_file_and_the_report_goes_on",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "tests the same one-time report tool's malformed-row handling"
+  },
+  {
+   "id": "tests/test_midi14.py::test_abs14_is_a_known_op_and_reads_as_14_bit",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts ABS_OPS membership and an exact describe string; the 14-bit landing is proved by the wire tests"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_order_puts_dependencies_first_and_keeps_insertion_order_for_ties",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.7"
+   ],
+   "why": "order puts dependencies first, keeps ties in insertion order and ignores disabled edges"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_cycles_finds_every_loop_and_none_through_a_delay",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.8",
+    "routing.9"
+   ],
+   "rewrite": "assert the loops found as sets of nodes, not listing order, and the delay and disabled-cable exemptions",
+   "why": "finds loops and exempts delays correctly but pins cycles() listing order, which the spec says is not an outcome"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_route_a_macro_sub_and_a_scale_are_the_edges_the_design_names",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.7",
+    "routing.10"
+   ],
+   "rewrite": "assert the resulting dependency order (lfo depth before lfo before fx.mix, scale before its push) and that the plan is cached, not the exact node kinds and edge tuples",
+   "why": "pins the full internal graph's node kinds and edge tuples instead of the ordering they produce"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_modgraph_is_a_leaf",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.41"
+   ],
+   "why": "parses modgraph.py's imports and allows only motion and tapers"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_param_the_pass_lands_is_applied_once_a_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.7"
+   ],
+   "why": "a param read in the pass lands once and is not applied twice in reg.apply, while an unread one lands in reg.apply"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_modifier_node_runs_in_order_and_its_params_land_first",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.7",
+    "routing.11"
+   ],
+   "why": "a route on a modifier's param lands before the modifier steps, the same frame, and a delay holds one frame"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_loop_through_a_delay_runs_exactly_one_frame_late",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.9"
+   ],
+   "why": "a feedback loop through a delay raises no note and runs exactly one frame late with the rest first"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_loop_of_modifiers_alone_keeps_its_last_input_off_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.8"
+   ],
+   "why": "a loop of modifiers keeps the last input off and dormant, a route loop is cut, with notes and no hang"
+  },
+  {
+   "id": "tests/test_modgraph.py::test_a_loop_through_a_scale_or_a_macro_depth_sub_is_cut",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.8"
+   ],
+   "why": "a loop through a scale or macro depth subscriber is cut at the later row in table order"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_the_kinds_their_inputs_and_their_params",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the KINDS tuple and each kind's param key lists, an internal catalogue"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_curve_is_linear_at_zero_bends_both_ways_and_inverts",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.11"
+   ],
+   "why": "curve shape 0 is linear, shape bends by 4^shape and invert flips"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_scale_multiplies_offsets_and_clamps_unless_told_not_to",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.11"
+   ],
+   "why": "scale multiplies, offsets and clamps to 0..1 unless clamp is off"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_smooth_follows_with_its_attack_and_release",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.11"
+   ],
+   "why": "smooth rises at the attack constant and falls at the release one, and a zero attack arrives at once"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_smooth_with_spring_on_overshoots_and_settles",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.11"
+   ],
+   "why": "smooth with spring overshoots the reading and settles on it"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_combine_mul_and_cross",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.11"
+   ],
+   "why": "combine adds, multiplies, takes min and max and crossfades by balance"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_threshold_fires_once_on_the_rising_edge_and_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.11"
+   ],
+   "why": "threshold fires on the rising edge, holds, and refires only after falling under off"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_delay_is_one_frame_late",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.11",
+    "routing.9"
+   ],
+   "why": "a delay outputs the previous frame's input"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_the_entry_round_trips_and_names_its_enums_and_toggles",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.13"
+   ],
+   "why": "a modifier entry loads, saves and reloads to the same JSON, and a bad enum is refused"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_ids_follow_the_naming_rule",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "next_id one past the highest is also proved through add_modifier after a removal; the rest are helper functions",
+   "covered_by": "tests/test_modifiers.py::test_the_mod_group_is_patch_and_its_params_come_and_go"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_the_mod_group_is_patch_and_its_params_come_and_go",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.13",
+    "routing.12"
+   ],
+   "why": "modifier params are declared and removed with the modifiers, are patch params and the next id is one past the highest"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_modifier_publishes_a_lane_a_route_can_source",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.12"
+   ],
+   "why": "a modifier publishes mod:<n>, a route follows it, a missing input makes the lane NaN so the route lets go, and the scheme disappears with the last modifier"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_threshold_lane_is_a_trigger_and_a_gate",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.11",
+    "routing.4"
+   ],
+   "why": "a threshold lane is a trigger that opens a row's when gate"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_modifier_reads_another_the_same_frame_whatever_its_id",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.7"
+   ],
+   "why": "a modifier reads another's output the same frame whether its id is lower or higher"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_modifiers_param_is_modulatable_by_a_route",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.7",
+    "routing.13"
+   ],
+   "why": "a route drives a modifier's param while modifiers_doc keeps the base"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_modifiers_live_in_the_loadable_and_never_in_bindings_json",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.13",
+    "routing.17"
+   ],
+   "why": "modifiers load from, save to and dirty the loaded patch, are replaced on the next load, and never appear in bindings.json"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_route_onto_a_missing_modifier_is_dropped_with_a_note",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.13"
+   ],
+   "why": "a route on a modifier id the patch lacks is dropped with a note naming it and the file is left alone"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_modifier_whose_input_the_meta_lacks_is_dormant",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.12"
+   ],
+   "why": "a modifier whose input is never fed stays, publishes NaN and moves nothing without a note"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_an_older_loadable_without_the_key_loads_as_before",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.13"
+   ],
+   "rewrite": "build a patch with no modifiers key inline and assert it loads with no note and clears modifiers left by the previous patch, without relying on shipped corpus names",
+   "why": "the useful half is that a load replaces all modifiers; the rest depends on corpus files"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_bad_modifier_entry_is_a_note_and_the_rest_load",
+   "verdict": "keep",
+   "outcomes": [
+    "routing.13"
+   ],
+   "why": "an unreadable entry and a non-object are dropped with notes and the good modifier loads"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_adding_and_editing_a_modifier_are_undo_steps",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "adding and editing a modifier are two undo steps and undo restores the knob, the removal and redo"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_learn_takes_a_mod_lane_as_a_continuous_source",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "a learn for a continuous param takes a mod lane and a desk learn does not"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_the_routing_page_builds_the_smoothed_energy_times_band_patch",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.11",
+    "routing.12"
+   ],
+   "rewrite": "assert the smoothed-times-band arithmetic, the NaN dormancy when the hand leaves and that removing a modifier leaves its route dormant, without equality to a fixture file or the page's matches helper",
+   "why": "the end-to-end chain is worth keeping but it is tied to ui_routing helpers and a fixture file"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_the_modifiers_strip_draws_its_blocks_and_routing_points_to_graph",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "draws ROUTING's modifier strip, which the real page no longer draws; modifiers are edited on GRAPH"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_a_non_finite_output_drops_the_memory_and_the_next_reading_starts_afresh",
+   "verdict": "rewrite",
+   "outcomes": [
+    "routing.12"
+   ],
+   "rewrite": "assert only through the lane readings that the next finite reading is taken as it is, not through router._mod_states",
+   "why": "proves the NaN and fresh-start rule but peeks the private _mod_states dict"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_picking_an_input_replaces_the_modifier_whole_as_one_undo_step",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "picking a new input is one undo step that keeps the params and undo puts the old input back"
+  },
+  {
+   "id": "tests/test_modifiers.py::test_picking_the_input_a_modifier_already_reads_changes_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a no-op guard on repeated picks and bad indexes, no outcome of the show depends on it"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A power-cycled APC40 that fell back to Generic mode is detected from its messages and put back in Alternate mode so each press is one flip",
+   "severity": 2,
+   "why": "the owner's 2026-10-16 findings; exists in devices spec but not in routing's"
+  },
+  {
+   "outcome": "The loaded patch's wants name a qualified MIDI row's own role, not the primary desk",
+   "severity": 2,
+   "why": "covered by the devices part's wants outcome, absent from routing's spec"
+  },
+  {
+   "outcome": "A modifier's add, edit and input pick are undo steps that restore its params",
+   "severity": 2,
+   "why": "modifiers belong to routing but their undo is in the undo spec only"
+  },
+  {
+   "outcome": "A learn for a continuous param accepts a modifier lane as a source",
+   "severity": 2,
+   "why": "covered by the learn part's outcome, absent from routing's spec"
+  }
+ ]
+}

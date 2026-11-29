@@ -1,0 +1,296 @@
+{
+ "unit": "host-4",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_placement.py::test_first_launch_places_as_before",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_remembered_rect_is_restored",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_rect_on_a_screen_that_is_gone_falls_back",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_an_off_screen_rect_falls_back",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_config_monitor_beats_the_remembered_screen",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_remembered_rect_on_the_configured_screen_is_kept",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_config_monitor_that_is_not_there_is_a_note",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_remembered_size_is_clipped_to_its_screen",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_save_round_trips_and_render_is_a_list",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_none_keeps_the_old_entry",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_bad_file_is_ignored",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_bad_file_is_ignored_entry_by_entry",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_an_unwritable_home_costs_only_the_memory",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_screens_reads_the_work_areas_in_monitor_order",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_placement_imports_nothing_from_the_package",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_start_zoom_follows_the_display",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_window_zoom_reads_the_display_the_window_is_on",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_window_zoom_never_stops_a_launch",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_two_screens_of_one_name_are_two_screens_not_a_first_hit",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_the_ordinal_counts_across_the_desk_not_the_plug_order",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_the_dock_does_not_flip_stacked_twins",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_name_is_exact_and_whole",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_twin_alone_is_used_and_said_every_time",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_macs_own_numbers_do_not_count",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_an_ordinal_of_any_length_never_raises",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_every_label_finds_its_own_screen",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_bare_name_on_two_screens_says_so",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_settle_makes_names_indices_once_and_leaves_the_rest",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_settled_name_places_the_window_on_that_screen",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_the_first_signal_asks_the_loop_to_quit_and_arms_the_backstop",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_the_restore_disarms_the_backstop_and_gives_the_signals_back",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_a_deadline_someone_else_set_is_never_taken_over",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_a_second_ctrl_c_inside_the_grace_window_is_a_double_tap",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_a_ctrl_c_after_the_grace_window_leaves_at_once",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_sigterm_is_nobody_of_ours",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_only_the_page_windows_own_list_is_kept",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_scissor_moves_scales_and_clips_to_the_canvas",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_spans_cut_the_pane_decorations_out_of_a_command",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_projection_maps_the_canvas_rect_onto_clip_space",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_grab_takes_the_wish_and_draws_nothing_without_the_page",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_backend_still_has_what_draw_lists_reaches_for",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_failing_grab_is_the_taps_error_never_a_raise",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_canvas_is_replayed_into_the_tap_without_what_lies_over_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_frame_held_at_rate_0_keeps_its_pixels_beside_a_live_reader",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_minimised_window_grabs_nothing_through_the_real_backend",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_draw_that_fails_publishes_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_viewport_is_put_back_after_a_grab",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_stall_is_logged_once_with_every_thread",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_frame_that_blocks_is_caught_by_the_thread",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_sigusr1_dumps_on_demand",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_it_never_stops_the_show",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_raising_draw_is_logged_once_with_its_traceback_and_bannered",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_stranded_target_nonfinite_params_and_warnings_are_logged_once",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_render_window_that_stops_presenting_is_logged",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_the_backend_reads_the_window_state",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_stall_that_holds_the_gil_is_caught_by_the_c_backstop",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_one_dark_output_of_two_is_a_warning_not_a_stall",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_no_output_presenting_is_the_stall",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  }
+ ]
+}

@@ -1,0 +1,320 @@
+{
+ "unit": "graph-3",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_faces.py::test_the_faces_wires_are_the_wiring_now",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_faces.py::test_the_sizes_a_port_asks",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_faces.py::test_faces_unwired_draw_as_today",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_faces.py::test_a_branch_into_pattern_media_keeps_the_channels_aspect",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_faces.py::test_a_solid_draw_that_raises_leaves_no_face_layer_behind",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_far.py::test_zoomed_out_a_node_keeps_its_size_its_place_and_its_wired_pins",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_far.py::test_an_error_s_title_and_a_mask_s_words_stay",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_far.py::test_expanded_far_out_a_node_is_its_ports_size_at_once",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_far.py::test_off_the_canvas_a_node_keeps_its_cables_and_draws_no_body",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_far.py::test_a_pin_drawn_far_is_the_same_pin_to_the_editor",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_the_new_names_are_reserved_kinds",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_each_old_hidden_edge_loop_is_left_out_by_the_migration",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_the_later_wire_closing_a_sink_loop_is_the_one_refused",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_feedback.py::test_the_new_words_load_and_save_as_six",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fit.py::test_graph_opens_with_every_node_in_view_left_of_the_pane",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fit.py::test_a_load_brings_every_node_back_into_view",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fit.py::test_a_save_as_or_an_edit_leaves_the_view_as_it_is",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fit.py::test_a_fit_keeps_the_selection",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fit.py::test_tidy_leaves_the_canvas_where_it_is",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fit.py::test_off_in_the_rig_the_canvas_opens_as_measured",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fit.py::test_a_fit_keeps_a_selected_cable",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fixes_h2.py::test_a_delay_read_as_a_stack_is_marked_so_by_the_build",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fixes_h2.py::test_its_write_asks_for_the_stack_though_its_reader_is_not_drawn",
+   "overturn": true,
+   "why": "the only test of the delay write recording a stack whose reader is not drawn; test_delay_stack.py always draws the reader, and it builds the real graph so it also catches a lost read_as_stack marker (the sibling marker test stays cut)",
+   "break": "DelayWrite.run drops the read_as_stack/delay_stack ask (or _Build._stacks stops marking the delay) so a Trail/Read reader behind an unpicked switch or off output leaves the stack unrecorded; when the reader is drawn again the trail starts empty instead of holding the frames it should have kept. No kept test draws a stack reader undrawn.",
+   "outcomes": [
+    "graph.17"
+   ]
+  },
+  {
+   "id": "tests/test_graph_fixes_h2.py::test_a_wired_frame_saves_its_keys_on_one_line",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fixes_h2.py::test_a_deleted_node_leaves_the_keys",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fixes_h2.py::test_every_frame_size_reads_the_one_cover",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_fixes_h2.py::test_a_scene_with_no_shape_leaves_no_faces_for_the_cover",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_frame_wires_of_the_default_section",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_frame_wires_variants",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_the_wired_section_reads_as_a_wired_frame",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_output_wires_for_each_state",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_through_with_an_empty_run_writes_the_composite_alone",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_two_throughs_take_their_own_instances",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_the_wired_frame_builds_what_default_graph_builds",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_the_reference_is_recorded",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_scene_on_a_backdrop_is_drawn_see_through",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_slot_reads_its_effects_knobs",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_the_hands_guide_is_its_layers_own_while_the_layer_is_built",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_mute_ignores_its_port",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_mute_never_rebuilds",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_one_end_for_two_outputs_of_one_picture",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_slot_reads_its_effects_knobs_when_drawn",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_slot_chain_shows_as_wired",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_a_hands_mute_reaches_into_a_through_chain",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_the_signature_follows_every_picture_port",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_frame.py::test_the_proof_covers_one_window_and_the_clouds",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_the_run_is_read_from_frame_to_fx",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_the_faces_run_and_a_switch_ends_a_run",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_reserved_names_are_no_effect",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_the_wiring_holds_the_run_and_leaves_its_wires_out",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_every_schema_is_among_the_sources",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_every_old_loadable_saves_as_six_and_is_a_fixed_point",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_the_driven_channel_sources_keep_their_switches_through_six",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_a_moved_node_in_an_old_layout_saves_in_todays_ids",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_an_edited_frame_saves_as_six_as_edited",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_an_untouched_corpus_loadable_saves_as_its_load",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_a_driven_channel_choice_loads_as_a_switch_and_saves_as_six",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_an_effect_switched_on_in_no_run_adds_nothing_and_saves_as_six",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_only_wired_effects_have_nodes",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_the_owners_glimmer_with_no_output_is_unreached_and_not_drawn",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_wiring_its_output_then_draws_it",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  },
+  {
+   "id": "tests/test_graph_free.py::test_an_explicit_after_still_places_in_a_free_section",
+   "overturn": false,
+   "why": "no spec outcome breaks that a kept test would miss: dead, migration history, internal detail or covered elsewhere"
+  }
+ ]
+}

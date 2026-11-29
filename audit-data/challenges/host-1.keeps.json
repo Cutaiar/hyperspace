@@ -1,0 +1,503 @@
+{
+ "unit": "host-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_app_bands.py::test_the_bands_never_raise_whatever_the_audio_is",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_bands.py::test_the_renderer_gets_this_frames_lanes_after_the_step_and_before_the_draw",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_bands.py::test_a_raising_step_still_hands_over_the_bands_and_draws",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_shut_gate_opens_nothing",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_broken_adapter_is_a_note_not_a_crash",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_keys_fire_on_the_edge_from_either_window_unless_imgui_is_typing",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_keys_hold_time_reads_the_frames_clock",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_keys_read_the_modifiers_the_table_spells",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_mouse_orbits_pans_and_zooms_on_the_base",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_close_all_closes_every_adapter_then_stops_audio_and_survives_a_broken_one",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_frame_runs_in_the_documented_order",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_an_absent_pad_or_adapter_is_simply_skipped",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_raising_step_is_recorded_and_the_windows_still_draw",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_raising_world_step_is_recorded_and_the_windows_still_draw",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_raising_adapter_is_a_note_that_survives_the_frame",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_relative_writers_run_with_the_setters_and_move_the_base",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_cmd_brackets_go_back_and_forward_through_the_pages_visited",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_loop_keys_outside_the_table",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_host_close_list_is_every_adapter_in_shutdown_order",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_config_screen_that_cannot_be_used_is_minus_one_and_one_note",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_screens_by_name_survive_the_plug_order",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_output_1_named_only_in_the_list_is_resolved_and_said",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_later_output_whose_named_screen_is_absent_is_not_opened",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_windows_open_where_placement_says",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_exits_save_the_windowed_rects",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_both_exits_destroy_every_window_before_terminate",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_app_starts_with_knob_smoothing_at_80_ms_and_a_show_keeps_its_own",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_one_window_per_listed_output",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_later_output_whose_screen_is_absent_is_not_opened",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_exits_save_one_rect_per_output",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_root_window_is_hidden_and_shares_with_every_other",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_hot_reload_runs_with_the_render_context_current",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_only_the_first_output_waits_for_the_screen",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_output_1_failing_its_presenter_stops_the_launch",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_one_output_draws_the_view_renderer_draw_would",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_rendering_context_is_flushed_before_a_presenter",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_raising_presenter_does_not_stop_the_frame",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_later_output_whose_view_failed_says_so_and_holds",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_output_1_failing_its_present_reaches_the_red_banner",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_a_pending_gl_error_is_told_not_hidden_and_not_blamed_on_the_flush",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_every_output_is_applied_and_polled_for_keys",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_switches_are_registered_from_the_configs_launch_values",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_media_exit_joins_everything_within_two_seconds",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_boundary.py::test_the_graph_preview_rides_on_output_1_only_when_asked",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_ride_depth_under_a_performer_moves_the_base_in_octaves",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_ride_depth_without_a_performer_accumulates_sub_detent_moves",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_wheel_zoom_keeps_the_point_under_the_cursor",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_app_relative.py::test_wheel_zoom_pinned_at_a_stop_by_a_performer_moves_only_the_return_value",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_awake.py::test_caffeinate_holds_display_and_idle_sleep_tied_to_our_pid",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_awake.py::test_not_macos_or_no_caffeinate_is_a_note_never_a_raise",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_awake.py::test_keep_awake_is_on_by_default_and_the_config_can_turn_it_off",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_awake.py::test_the_real_caffeinate_asserts_no_display_sleep_and_lets_go",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_deck_beside_changes_nothing_on_air_and_lands_what_one_deck_lands",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead",
+   "covered_by": "tests/test_deck_fade.py::test_a_deck_beside_shares_the_meta_and_holds_its_own_look"
+  },
+  {
+   "id": "tests/test_deck.py::test_two_routers_with_different_modifiers_each_keep_their_own_mod_lanes",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_clock_other_than_the_shared_sources_is_refused_before_anything_registers",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck.py::test_every_swap_target_lives_in_a_watched_module",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_save_of_deck_py_re_classes_the_live_deck_and_back_fills_a_new_field",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck.py::test_the_band_hooks_are_the_meta_and_two_decks_leave_them_once",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome; rewrite stays a rewrite (source-text asserts to drop)"
+  },
+  {
+   "id": "tests/test_deck.py::test_a_renderer_and_a_stand_in_state_together_are_refused",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_at_0_exactly_today_and_on_air_is_the_side_the_fader_is_on",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_fader_sitting_at_the_middle_does_not_flap",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_crossing_moves_on_air_once_and_each_player_with_its_duty",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_keys_pointed_elsewhere_go_to_the_picture_at_a_crossing",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_held_chase_lets_go_on_the_deck_left_one_step_on_its_stack",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_no_meta_param_jumps_at_the_middle",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_only_the_deck_on_air_lands_the_meta_after_a_crossing",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_desk_fader_on_a_meta_param_reads_on_across_the_middle",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_timed_fade_runs_the_param_over_its_seconds_and_crosses_once",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_0_seconds_cuts_at_the_next_tick",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_hand_on_the_fader_ends_a_timed_fade_there",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_copy_then_every_patch_param_of_both_decks_equal_each_frame",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_carries_the_pose_and_the_phases_not_the_doc_s_folded_ones",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_after_a_chase_with_a_push_out_does_not_jump",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_onto_a_deck_that_had_another_row_there_keeps_the_ledger",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_copy_leaves_the_mirror",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_is_one_step_on_the_off_air_stack_and_its_undo_puts_the_look_back",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_copying_onto_an_empty_deck_leaves_no_undo_back_to_black",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_copy_of_unsaved_edits_is_dirty_and_a_clean_look_clean",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_nothing_of_a_copy_is_shared_after_it",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_frame_runs_the_deck_parked_list_it_is_handed",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_mixer_plays_the_deck_on_air",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_deck_leaving_the_air_lets_its_soundtrack_go_and_coming_back_asks_again",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_lend_goes_once_across_a_whole_fade_and_is_not_restarted_at_the_middle",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_fade_back_short_of_the_far_end_returns_the_worker_once",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_deck_with_no_dream_coming_in_leaves_the_worker_until_the_end",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_k_is_the_other_decks_share_and_0_at_either_end",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_save_lands_no_new_graph_so_it_asks_for_no_warm_draw",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_real_save_on_the_deck_off_air_keeps_its_spec",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_warm_asked_during_a_fade_or_for_a_deck_gone_on_air_draws_nothing",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_failed_warm_draw_is_said_and_outlasts_the_frames_at_0",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_backdrop_never_keeps_a_fades_texture_that_failed_or_went",
+   "overturn": false,
+   "why": "body exists and asserts the named outcome"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_copy_then_xfade_1_is_deck_1_at_0",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_mix_either_side_of_the_middle_is_one_picture",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_the_preview_road_draws_at_the_preview_size_and_reuses_a_fades_frame",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  },
+  {
+   "id": "tests/test_deck_crossfade.py::test_a_warm_draw_compiles_now_and_leaves_the_picture_as_it_was",
+   "overturn": true,
+   "why": "no such test in the current file: the corpus cut (1c89dd0, #533) removed it along with the corpus patches and golden frames it ran over; the reader judged a body from 93d7c47 that no longer exists",
+   "reason": "dead"
+  }
+ ]
+}

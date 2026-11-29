@@ -1,0 +1,935 @@
+{
+ "unit": "render-7",
+ "area": "render",
+ "tests": [
+  {
+   "id": "tests/test_one_camera.py::test_pose_angles_reads_back_any_turn",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "random rotations (and non-Euler SO(4) bodies) go through pose_angles and back to the same matrix, so a saved pose is exact"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_saved_pose_draws_the_same_shape_whichever_way_the_switch_stands",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "render.9"
+   ],
+   "why": "pose then set_pose draws the same shape for 3D and 4D shapes before and after the next integrate with the 3D switch either way"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_frame_save_load_another_and_load_back_puts_the_framing_and_the_turn_back",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_one_camera.py: the corpus cut (#533) removed it, along with the DIAL fixture it loaded"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_hands_calibration_is_the_meta_reference_eye",
+   "verdict": "keep",
+   "outcomes": [
+    "render.34",
+    "render.7"
+   ],
+   "why": "calibration takes no eye; a zoomed eye scales the hands' clip picture by the same tan-fov ratio as the shape's eye_matrix"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_ghost_fits_its_calibration_once_until_the_meta_changes",
+   "verdict": "keep",
+   "outcomes": [
+    "render.34"
+   ],
+   "why": "counts calibration fits: once for repeated calls, again only when basis, units or box change"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_tool_draws_the_old_file_with_the_show_open_as_its_nine",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in the file: it drew a migrate-tool /7 fixture through golden_frames, and the corpus cut and the migration tool's retirement took it out"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size",
+   "verdict": "keep",
+   "outcomes": [
+    "render.34"
+   ],
+   "why": "draws the eye at 47.6 then 60 degrees and checks shape and scene-hands spans shrink by the tan ratio while a hands layer is pixel-identical"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_layer_laid_depth_aware_is_in_the_world_through_the_loadables_eye",
+   "verdict": "keep",
+   "outcomes": [
+    "render.34",
+    "render.14"
+   ],
+   "why": "a depth-laid hands layer scales with the eye and is hidden behind the shape where the shape is nearer, matching the in-scene picture"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_one_picture_saves_one_pose_and_save_load_save_is_byte_stable",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_one_camera.py: removed with the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_loaded_pose_turns_on_as_the_saved_shape_did",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "for each plane, a pose past pi/2 saved through loadable.pose_angle and set back turns one integrate frame to the same picture as the unloaded shape"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_an_extra_node_on_a_bare_registry_declares_the_one_mirror_and_follows_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "a second ghost node adds no ghost.2.mirror param and both GhostStates follow the one ghost.mirror"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_on_a_glass_of_hands_alone_flip_x_puts_the_hands_where_a_second_mirror_did",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "compares output flip_x with the retired per-node second mirror (row 773 check 213); the output flip itself is held by test_outputs flip tests",
+   "covered_by": "tests/test_outputs.py::test_a_flipped_output_is_its_picture_mirrored_frame_hands_and_readout"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_where_the_glass_also_shows_the_picture_flip_x_is_not_a_second_mirror",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only asserts more than 5 percent of pixels differ from a mirrored-hands render; the flip is proven exactly by the mirrored-picture tests",
+   "covered_by": "tests/test_outputs.py::test_a_flipped_output_is_its_picture_mirrored_frame_hands_and_readout"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_pipelines_and_the_through_switch_are_gone",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "asserts retired names (route, PIPELINES, through) are absent from outputs; plan 35 step"
+  },
+  {
+   "id": "tests/test_outputs.py::test_capped_shrinks_to_the_box_keeping_the_aspect_and_never_grows",
+   "verdict": "keep",
+   "outcomes": [
+    "render.37"
+   ],
+   "why": "capped() shrinks to the box with aspect kept and never grows"
+  },
+  {
+   "id": "tests/test_outputs.py::test_fit",
+   "verdict": "keep",
+   "outcomes": [
+    "render.37"
+   ],
+   "why": "fit() letterboxes and pillarboxes inside the destination, with degenerate inputs"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_view_defaults_to_its_whole_size",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins View and Switches constructor defaults (rect, error, handoff), none an app outcome"
+  },
+  {
+   "id": "tests/test_outputs.py::test_outputs_imports_nothing_from_app_ui_or_params",
+   "verdict": "keep",
+   "outcomes": [
+    "render.44"
+   ],
+   "why": "parses outputs.py imports and bans app, ui, params, routing, library and others"
+  },
+  {
+   "id": "tests/test_outputs.py::test_one_default_output_is_todays_frame_byte_for_byte",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares against _parent_draw, a verbatim copy of a retired Renderer.draw kept in the test, and asserts r._frames and stats; the golden frames hold byte-for-byte pictures"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_frame_through_a_texture_is_the_same_bytes",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.37"
+   ],
+   "rewrite": "keep the byte equality of each output's copy with the direct frame (effects on and off, MSAA) and drop the stats['ends'] and stats['direct'] asserts",
+   "why": "each of two same-state outputs equals the direct frame, but it also pins private stats ends labels"
+  },
+  {
+   "id": "tests/test_outputs.py::test_two_outputs_with_the_same_switches_run_the_chain_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts Renderer.stats chain_runs, a private diagnostic; a correct pass refactor changes it with no picture change"
+  },
+  {
+   "id": "tests/test_outputs.py::test_outputs_that_differ_run_one_chain_per_distinct_input",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts stats chain_runs and ends counts per switch pair, internals of the graph run"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_four_scene_and_hands_states_show_their_pictures",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the four mute states are four of the eight in the eight-states test, which checks the same pictures plus the through states",
+   "covered_by": "tests/test_outputs.py::test_each_of_the_eight_states_shows_its_picture"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_history_is_written_once_a_frame_whatever_the_switches",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.28"
+   ],
+   "rewrite": "assert the delay's stack holds one new entry per frame across the switch combos instead of counting calls of DelayWrite.run by node name",
+   "why": "monkeypatches DelayWrite.run and the node name 'delay(write)'; the outcome (a delay is turned once a frame) is real"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_echoes_carry_on_with_the_scene_off_everywhere",
+   "verdict": "keep",
+   "outcomes": [
+    "render.24",
+    "render.28"
+   ],
+   "why": "with the scene off everywhere the delay history and effect phases equal those of a scene-on renderer and the next frame matches"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_history_holds_what_it_is_wired_to_and_the_default_graph_wires_it_as_today",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts r._graph.nodes['delay(write)'].inputs and the retired Wiring.history words; the delay-reads-this-frame rule is held elsewhere"
+  },
+  {
+   "id": "tests/test_outputs.py::test_each_output_dims_by_master_times_its_own",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "output pixels equal base times master times own dim, alpha stays 255, master at 1 leaves the output's dim alone"
+  },
+  {
+   "id": "tests/test_outputs.py::test_an_output_of_another_aspect_is_letterboxed_and_the_hands_stay_registered",
+   "verdict": "keep",
+   "outcomes": [
+    "render.37"
+   ],
+   "why": "a square output shows the frame box-filtered inside black bars and the hands land where the first output's do"
+  },
+  {
+   "id": "tests/test_outputs.py::test_an_opaque_grounds_alpha_is_untouched_in_every_state",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "alpha min is 255 for every output state, effect set and a dim on an opaque ground"
+  },
+  {
+   "id": "tests/test_outputs.py::test_overlay_adds_the_hands_coverage_before_or_after",
+   "verdict": "keep",
+   "outcomes": [
+    "render.15",
+    "render.38"
+   ],
+   "why": "on a see-through ground hands add coverage to alpha, premultiplied alpha stays at least colour, dim fades it"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_first_target_is_bound_after_a_view_raises",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2",
+    "render.3"
+   ],
+   "why": "a view whose target raises records View.error, other views are drawn and the first target stays bound with its rect and dim"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_raising_pipeline_leaves_its_views_on_the_ground_and_the_rest_drawn",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2",
+    "render.3"
+   ],
+   "why": "a raising effect pass records the view error, the output falls back to ground plus hands and the target is rebound"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_raising_hands_pass_costs_no_output_its_frame_or_its_dim",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2"
+   ],
+   "why": "Geometry.draw and Ghost.composite raising set Ghost.error and every output equals the no-hands frame, dim kept"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_presenter_handoff",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "re-implements the Handoff five steps in a stand-in presenter and checks Handoff fields; the real Presenter's picture is held byte for byte",
+   "covered_by": "tests/test_outputs.py::test_the_presenter_shows_what_a_target_view_shows"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_renderer_from_before_the_outputs_still_draws_and_reloads",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "deletes private _frames, _show_prog and stats to simulate a pre-plan-21 hot reload; reload scaffolding listed in not_outcomes"
+  },
+  {
+   "id": "tests/test_outputs.py::test_each_of_the_eight_states_shows_its_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38",
+    "render.35",
+    "render.37"
+   ],
+   "why": "eight scene, hands, through states on one frame give six distinct pictures, hands unbent over, bent through, black when off"
+  },
+  {
+   "id": "tests/test_outputs.py::test_two_pipelines_show_the_same_echoes",
+   "verdict": "keep",
+   "outcomes": [
+    "render.29"
+   ],
+   "why": "outputs with hands over and through composite the delay's history as it was before this frame's write, same away from the hands"
+  },
+  {
+   "id": "tests/test_outputs.py::test_through_bends_the_hands_with_the_shape",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the eight-states test already shows s2 and s6 differ from s1 and s5 where the hands are, bent by the effects",
+   "covered_by": "tests/test_outputs.py::test_each_of_the_eight_states_shows_its_picture"
+  },
+  {
+   "id": "tests/test_outputs.py::test_through_with_no_effect_on_is_hands_over",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.23"
+   ],
+   "rewrite": "keep a==b and c==d (no effect on: through equals over); drop the stats['ends'] label list and chain_runs asserts",
+   "why": "effect off is no effect so through equals over is the outcome; the ends list pins private labels"
+  },
+  {
+   "id": "tests/test_outputs.py::test_through_with_no_hand_showing_draws_the_same",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.35"
+   ],
+   "rewrite": "keep a==b and ghost.readout is None for ghost off, no hand and hands muted; drop the stats['ends'] label lists",
+   "why": "no hand visible draws nothing extra, but the test also pins ends labels like shown(warp.slot.2)"
+  },
+  {
+   "id": "tests/test_outputs.py::test_four_outputs_need_at_most_three_chain_runs",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts chain_runs == 3 and the ends label list, a private counter"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_guide_is_never_distorted",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "with hands through effects the guide readout pixels equal the over output and today's frame, and no readout is drawn when not needed"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_raising_hands_composite_into_the_chain_still_runs_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2"
+   ],
+   "why": "Ghost._lay raising into the chain input gives the scene through the effects without hands, dimmed, with Ghost.error set"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_presenter_handoff_carries_the_readout",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts Handoff.readout and hands identity; the presenter test with guide=1 proves the readout reaches the presented picture byte for byte",
+   "covered_by": "tests/test_outputs.py::test_the_presenter_shows_what_a_target_view_shows"
+  },
+  {
+   "id": "tests/test_outputs.py::test_every_style_behaves_as_the_hands_in_every_state",
+   "verdict": "keep",
+   "outcomes": [
+    "render.35"
+   ],
+   "why": "for each of eight hand styles the eight states hold: 3=4, 7=8, six pictures, bent through effects, guide readout unbent"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_presenter_shows_what_a_target_view_shows",
+   "verdict": "keep",
+   "outcomes": [
+    "render.37"
+   ],
+   "why": "a real Presenter's picture equals the target view's byte for byte for every switch state, letterboxed shapes and guide"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_presenter_rebuilds_after_a_reload_in_its_own_context",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts Presenter._prog and _ext identity across on_reload, private reload scaffolding"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_capped_frame_is_drawn_smaller_and_shown_whole_on_output_one",
+   "verdict": "keep",
+   "outcomes": [
+    "render.37"
+   ],
+   "why": "a 2x framebuffer under a W by H cap draws the scene at W by H and shows it whole, box-filtered equal to the uncapped frame"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_flipped_output_is_its_picture_mirrored_frame_hands_and_readout",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "flip_x, flip_y and both give the exact mirror of the plain picture and leave output 2 untouched"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_flipped_letterboxed_output_mirrors_inside_the_bars",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "bars equal the unflipped output and the fit rect is mirrored"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_presenter_output_flips_like_a_target_view",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38",
+    "render.37"
+   ],
+   "why": "a Presenter output with flip flags equals the flipped target view and the mirror of the plain one"
+  },
+  {
+   "id": "tests/test_outputs.py::test_hands_through_an_effect_on_a_flipped_output_flip_once",
+   "verdict": "keep",
+   "outcomes": [
+    "render.38"
+   ],
+   "why": "hands through an effect on a flipped output equal the unflipped picture mirrored once"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_flips_come_from_the_config_never_a_loadable",
+   "verdict": "keep",
+   "outcomes": [
+    "render.39"
+   ],
+   "why": "config.load and app._slots set flip_x and flip_y per screen, and a non-boolean value is off with a note"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_mouse_is_mirrored_on_a_flipped_output_one",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "app.flipped mirrors mouse x or y inside the frame for flipped output one only"
+  },
+  {
+   "id": "tests/test_overlay.py::test_params_registered",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins param kinds, enum names and group of output.* in the registry"
+  },
+  {
+   "id": "tests/test_overlay.py::test_meta_settings_never_persist_or_modulate",
+   "verdict": "keep",
+   "outcomes": [
+    "render.39"
+   ],
+   "why": "output.monitor, fullscreen, overlay and passthrough are neither persisted nor modulatable and the output snapshot holds only bg and alpha"
+  },
+  {
+   "id": "tests/test_overlay.py::test_dim_is_a_meta_setting_that_starts_bright",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.39",
+    "render.38"
+   ],
+   "rewrite": "keep: dim starts at 1, is not persisted, not modulatable, shared_meta, moves Output.dim, clamps, and apply pushes nothing for it; drop the exact fmt strings (99%, 1%, black)",
+   "why": "outcome real but it also pins readout wording"
+  },
+  {
+   "id": "tests/test_overlay.py::test_legacy_overlay_ids_are_views",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the retired overlay.* alias ids kept for old bindings"
+  },
+  {
+   "id": "tests/test_overlay.py::test_nothing_happens_until_apply",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "never asserts the state before apply; it calls apply first and then compares the exact call list"
+  },
+  {
+   "id": "tests/test_overlay.py::test_fullscreen_is_a_borderless_cover_never_a_mode_switch",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "fullscreen covers the monitor rect with floating borderless window and leaving restores the saved rect with no mode switch"
+  },
+  {
+   "id": "tests/test_overlay.py::test_the_cover_follows_its_screen_to_a_new_resolution",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a quiet apply sends nothing and a monitor resolution change moves the cover rect once"
+  },
+  {
+   "id": "tests/test_overlay.py::test_overlay_covers_floats_and_clears",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "overlay covers the screen, floats above spaces and sets bg_alpha 0"
+  },
+  {
+   "id": "tests/test_overlay.py::test_leave_restores_everything",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "turning overlay off restores window flags, saved rect, mode and bg_alpha 1"
+  },
+  {
+   "id": "tests/test_overlay.py::test_overlay_wins_and_mode_changes_go_through_the_plain_window",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "overlay over fullscreen leaves fullscreen first and the original window rect survives the round trip"
+  },
+  {
+   "id": "tests/test_overlay.py::test_passthrough_defaults_on_but_only_applies_in_overlay",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "MOUSE_PASSTHROUGH is set only in overlay and cleared on leaving"
+  },
+  {
+   "id": "tests/test_overlay.py::test_bg_and_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "ground and opacity take effect only in overlay and a quiet apply sends nothing"
+  },
+  {
+   "id": "tests/test_overlay.py::test_monitor_switch_while_on",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "changing the monitor while fullscreen or overlay moves the cover and leaving restores the window rect"
+  },
+  {
+   "id": "tests/test_overlay.py::test_monitor_chosen_beforehand_is_the_target",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a monitor set before overlay being the target is the same road as test_monitor_switch_while_on's overlay then monitor steps",
+   "covered_by": "tests/test_overlay.py::test_monitor_switch_while_on"
+  },
+  {
+   "id": "tests/test_overlay.py::test_follow_window_is_the_first_choice_and_reads_back_as_itself",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "monitor -1 follows the screen the window is on and reads back as 'follow window'"
+  },
+  {
+   "id": "tests/test_overlay.py::test_no_monitors_means_nothing_to_cover",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "with no monitors fullscreen leaves the window rect and says no error"
+  },
+  {
+   "id": "tests/test_overlay.py::test_backend_error_is_reported_not_raised",
+   "verdict": "keep",
+   "outcomes": [
+    "render.2"
+   ],
+   "why": "a raising window backend sets Output.error and apply does not raise"
+  },
+  {
+   "id": "tests/test_overlay.py::test_windowed_rect_is_the_saved_rect_while_fullscreen_or_overlay",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "windowed_rect returns the plain window's rect while covering any screen and moves nothing"
+  },
+  {
+   "id": "tests/test_overlay.py::test_headless_output_has_no_window_to_push_to",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a headless Output toggled on reads its flags and monitor names; the cover and gate behaviour is held by the backend tests"
+  },
+  {
+   "id": "tests/test_overlay.py::test_overlay_is_shut_by_default",
+   "verdict": "keep",
+   "outcomes": [
+    "render.39"
+   ],
+   "why": "Output(None, None).allowed is False"
+  },
+  {
+   "id": "tests/test_overlay.py::test_overlay_refuses_every_road_while_the_config_shuts_it",
+   "verdict": "keep",
+   "outcomes": [
+    "render.39"
+   ],
+   "why": "APC40 MASTER, panel toggle, alias and loadable restore leave overlay off and the window plain"
+  },
+  {
+   "id": "tests/test_overlay.py::test_the_ground_and_opacity_do_nothing_while_shut",
+   "verdict": "keep",
+   "outcomes": [
+    "render.39"
+   ],
+   "why": "with overlay shut bg_alpha stays 1 and only opacity 1.0 is pushed"
+  },
+  {
+   "id": "tests/test_overlay.py::test_fullscreen_still_works_while_overlay_is_shut",
+   "verdict": "keep",
+   "outcomes": [
+    "render.39"
+   ],
+   "why": "fullscreen covers the screen with an opaque ground while overlay is not allowed"
+  },
+  {
+   "id": "tests/test_overlay.py::test_the_output_switches_are_meta_settings",
+   "verdict": "keep",
+   "outcomes": [
+    "render.39"
+   ],
+   "why": "register_switches ids per outputs that opened, shared_meta, unpersisted, unmodulatable, unwatched by undo, writing the slot Switches and seeded from them"
+  },
+  {
+   "id": "tests/test_overlay.py::test_one_output_has_no_dim_of_its_own",
+   "verdict": "keep",
+   "outcomes": [
+    "render.39"
+   ],
+   "why": "one output has no output.1.dim unless its launch dim is set"
+  },
+  {
+   "id": "tests/test_overlay.py::test_output_switches_are_picture_and_hands",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks the retired .through is absent and the tip wording; the id list repeats the other register_switches tests"
+  },
+  {
+   "id": "tests/test_overlay.py::test_the_render_cap_is_an_output_param_1080p_by_default",
+   "verdict": "keep",
+   "outcomes": [
+    "render.37"
+   ],
+   "why": "output.render defaults to 1080p, maps to max_frame and full is no cap"
+  },
+  {
+   "id": "tests/test_overlay.py::test_the_config_reads_the_render_cap_and_says_a_bad_one",
+   "verdict": "keep",
+   "outcomes": [
+    "render.37"
+   ],
+   "why": "config.load reads render, defaults 1080p and a bad value falls back with a note"
+  },
+  {
+   "id": "tests/test_palette.py::test_the_defaults_are_the_whole_cylinder_and_the_identity",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4",
+    "render.23"
+   ],
+   "why": "palette defaults are off, mix 0 and on at mix 1 the rainbow comes through unchanged within 1.5/255"
+  },
+  {
+   "id": "tests/test_palette.py::test_a_red_slice_gives_only_reds",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "every output pixel hue lies in 350 to 10 with sat and val ranges mapped end to end"
+  },
+  {
+   "id": "tests/test_palette.py::test_a_yellow_slice_spans_its_arc",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same arc-membership and end-to-end claim as the red slice on another arc",
+   "covered_by": "tests/test_palette.py::test_a_red_slice_gives_only_reds"
+  },
+  {
+   "id": "tests/test_palette.py::test_a_slice_through_red_wraps",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "from greater than to wraps through 360 and nothing lands on the far side"
+  },
+  {
+   "id": "tests/test_palette.py::test_one_hue_and_a_wide_slice",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "from==to and a 0-270 arc repeat the arc-membership assertion of the red and wrap slices",
+   "covered_by": "tests/test_palette.py::test_a_red_slice_gives_only_reds"
+  },
+  {
+   "id": "tests/test_palette.py::test_an_inverted_val_range_turns_dark_to_bright",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "val_from 1 to val_to 0.2 anticorrelates output brightness with input and makes black bright"
+  },
+  {
+   "id": "tests/test_palette.py::test_the_gradient_mode_is_still_there",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "mode 1 gives a grey ramp that differs from the input"
+  },
+  {
+   "id": "tests/test_palette.py::test_the_choice_form_is_parsed_and_refused_when_bad",
+   "verdict": "keep",
+   "outcomes": [
+    "render.22"
+   ],
+   "why": "@param choice parses names, default and range and five bad forms raise SpecError with a reason, and a renamed choice changes the signature"
+  },
+  {
+   "id": "tests/test_palette.py::test_the_turn_moves_the_whole_slice_and_keeps_its_width",
+   "verdict": "keep",
+   "outcomes": [
+    "new.4"
+   ],
+   "why": "hue_turn shifts both slice ends through a full turn and the arc stays 60 degrees wide"
+  },
+  {
+   "id": "tests/test_palette.py::test_the_shader_file_is_the_one_parsed",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "copies the shipped fx dir and checks palette parses with no errors; the palette file test checks the same plus its params",
+   "covered_by": "tests/test_fx_palette.py::test_the_file_declares_the_params_and_defaults_to_nothing"
+  },
+  {
+   "id": "tests/test_patterns.py::test_every_mode_says_what_each_of_the_eight_inputs_does",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks every mode has eight non-empty description strings and a lowercase name"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_inputs_have_short_distinct_capital_names_and_say_what_they_mean",
+   "verdict": "rewrite",
+   "outcomes": [
+    "render.19"
+   ],
+   "rewrite": "assert only the eight names in order SCALE..SPREAD and INDEX positions; drop the 'under 8 characters' and '1 as designed' wording checks",
+   "why": "the order and names are the outcome but the meaning text is wording"
+  },
+  {
+   "id": "tests/test_patterns.py::test_only_flat_ignores_an_input",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins patterns.ignores(), a table of which inputs a mode reads; the pixel tests show the effect"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_registry_labels_and_tips_come_from_the_table",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks pattern.mod labels and tip strings against the table, wording"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_factory_routes_put_lane_i_on_input_i",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "legacy6_routes maps lane i to pattern.mod.i so the input order SUB to AIR meets SCALE to SHARP"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_factory_depth_reads_on_loud_music_and_never_pins_an_input",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tunes the PATTERN_DEPTH constant against hand-chosen thresholds"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_shader_names_each_input_at_its_index",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "patterns.glsl header and m_ accessor each read u_mod at the table's index"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_modes_read_the_inputs_only_by_name",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "u_mod[ appears only in the eight m_ accessors"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_shader_has_a_case_for_every_mode_in_the_table",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "the shader's mode == N cases are exactly the table's mode indices"
+  },
+  {
+   "id": "tests/test_patterns.py::test_no_variable_shadows_a_function_of_the_shaders",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4"
+   ],
+   "why": "no local in _common.glsl or patterns.glsl shares a function's name, which a stricter Apple compiler refuses"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_face_shaders_pass_the_reference_compiler",
+   "verdict": "keep",
+   "outcomes": [
+    "render.4"
+   ],
+   "why": "runs tools/check_glsl.py over the shaders with glslangValidator at #version 330"
+  },
+  {
+   "id": "tests/test_patterns.py::test_every_input_moves_every_mode_from_1_to_2_6",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "for each mode and input moving 1.0 to 2.6 changes the face by a measurable mean difference"
+  },
+  {
+   "id": "tests/test_patterns.py::test_flat_reads_no_input",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "flat mode is plain faces; asserting inputs do nothing there pins an unused-mode table"
+  },
+  {
+   "id": "tests/test_patterns.py::test_glow_brightens_every_mode_steadily",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "mean face brightness rises strictly with GLOW at 0, 0.5, 1, 1.8, 2.6 in each mode"
+  },
+  {
+   "id": "tests/test_patterns.py::test_colour_at_0_is_grey_on_every_mode",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "COLOUR 0 gives channel spread of at most 2 and a lit picture in each mode"
+  },
+  {
+   "id": "tests/test_patterns.py::test_spread_at_0_plays_every_face_in_unison",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "SPREAD 0 makes faces 1, 5 and 719 equal face 0 in each mode"
+  },
+  {
+   "id": "tests/test_patterns.py::test_speed_at_0_is_frozen",
+   "verdict": "keep",
+   "outcomes": [
+    "render.20",
+    "render.19"
+   ],
+   "why": "SPEED 0 gives equal tiles at t=1 and t=9 for each mode"
+  },
+  {
+   "id": "tests/test_patterns.py::test_hue_turns_the_palette_and_keeps_the_shape",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "HUE 1.0 to 1.5 changes colour but luma correlation stays above 0.8"
+  },
+  {
+   "id": "tests/test_patterns.py::test_moving_speed_changes_the_rate_and_never_jumps_the_clock",
+   "verdict": "keep",
+   "outcomes": [
+    "render.20"
+   ],
+   "why": "_pattern_clock keeps the same value where SPEED changed, doubles the rate, freezes at 0 and re-anchors on a clock run back"
+  },
+  {
+   "id": "tests/test_patterns.py::test_only_meter_and_pulse_read_the_bands_and_they_show_them",
+   "verdict": "keep",
+   "outcomes": [
+    "render.20"
+   ],
+   "why": "changing Renderer.bands moves only METER and PULSE tiles and METER's SUB wedge lights at twelve o'clock"
+  },
+  {
+   "id": "tests/test_patterns.py::test_new_modes_are_appended_so_loadable_indices_keep_their_patterns",
+   "verdict": "keep",
+   "outcomes": [
+    "render.19"
+   ],
+   "why": "patterns.NAMES keeps the first twelve names in order and the appended ones after"
+  },
+  {
+   "id": "tests/test_patterns.py::test_every_phrase_fits_a_faces_row",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "limits phrase lengths to 72 and 29 characters for a panel row"
+  },
+  {
+   "id": "tests/test_patterns.py::test_pulses_hats_still_sparkle_hours_into_a_set",
+   "verdict": "keep",
+   "outcomes": [
+    "render.20"
+   ],
+   "why": "PULSE hats stay lit within a factor two of the start at three hours, as the sparkle step is wrapped"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_a_cut_cable_draws_what_a_ground_wire_draws_and_rebuilds",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_plan36_bus.py: removed with the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_plain_faces_draw_no_pattern_and_the_wire_draws_it",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_plan36_edges.py: removed with the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_an_unwired_layer_draws_nothing_on_the_golden_meta",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in test_plan36_edges.py: removed with the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_the_apps_renderer_starts_on_the_empty_frame",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts Renderer(ctx).wiring is G.EMPTY, an initial internal value that a load replaces"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A saved pose round-trips: ViewState.pose folds body into six angles, set_pose lands them, and a loaded pose turns on as the saved shape did, for 3D and 4D shapes",
+   "severity": 2,
+   "why": "a loadable patch saved mid-turn would open at another angle or turn on a different branch; render.7 and render.9 name framing and the 3D switch but not the pose"
+  },
+  {
+   "outcome": "The mouse position is mirrored on a flipped output one (app.flipped)",
+   "severity": 1,
+   "why": "the cursor on a mirrored projector glass would be on the wrong side; no render outcome covers it"
+  },
+  {
+   "outcome": "The output window covers its screen: fullscreen is a borderless cover, overlay floats see-through, leaving restores the plain window rect, a monitor change moves the cover and a quiet frame sends nothing",
+   "severity": 2,
+   "why": "the projector window would land on the wrong screen or lose its rect; render.39 covers only the gate and the switches"
+  },
+  {
+   "outcome": "The palette effect compresses the colour cylinder into a hue arc, saturation and brightness range (a map, not a clamp), wraps through 360, turns with hue_turn, and the defaults are the identity",
+   "severity": 2,
+   "why": "palette is a shipped effect whose picture is its slice; render.22 and render.23 name only the effect framework"
+  }
+ ]
+}

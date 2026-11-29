@@ -1,0 +1,844 @@
+{
+ "unit": "devices-1",
+ "area": "devices",
+ "tests": [
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_row_on_it_is_held_not_latched",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "presses and releases a momentary desk row on the chase param and asserts chasing follows the button down and up"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_closed_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.5",
+    "devices.19"
+   ],
+   "why": "closes the desk with its button down and asserts the chase is released"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_cc_row_on_it_records_no_press_and_a_lost_desk_lets_go",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "sets the param by hand, calls private _let_go_held and asserts it is off, the same let-go the cable-pulled test proves through poll",
+   "covered_by": "tests/test_base_chase.py::test_a_cable_pulled_mid_hold_lets_it_go"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_lost_leaves_what_another_desk_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19",
+    "devices.14"
+   ],
+   "why": "loses or closes one desk and asserts a press recorded by the second desk still holds the chase until its own release"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_row_changed_under_its_button_still_releases",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15",
+    "devices.19"
+   ],
+   "why": "removes, retargets, disables or forgets the row under a held button and asserts the note-off still ends the chase"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_cable_pulled_mid_hold_lets_it_go",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19"
+   ],
+   "why": "drops the ports mid-hold and asserts the hold is let go once and a later hold works"
+  },
+  {
+   "id": "tests/test_base_chase.py::test_a_reconnect_lets_it_go",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19"
+   ],
+   "why": "calls the power-up entry with the chase on and asserts it is let go"
+  },
+  {
+   "id": "tests/test_bridge.py::test_fourteen_bit_round_trip",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.12"
+   ],
+   "why": "encodes every edge value in both encodings and decodes it back to the same 14-bit value"
+  },
+  {
+   "id": "tests/test_bridge.py::test_cc14_pair_is_msb_then_lsb_on_the_pair_channel",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "pins the CC pair bytes that test_cc14_encoding_out asserts through the whole Bridge",
+   "covered_by": "tests/test_bridge.py::test_cc14_encoding_out"
+  },
+  {
+   "id": "tests/test_bridge.py::test_pitch_lane_is_its_own_channel",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "pitch channel per lane is already asserted by the lane mapping and past-the-room tests through the Bridge",
+   "covered_by": "tests/test_bridge.py::test_lane_value_mapping_is_routing_dot_py_s"
+  },
+  {
+   "id": "tests/test_bridge.py::test_quantize_clamps_and_rounds",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.11"
+   ],
+   "rewrite": "keep the clamp to 0 and 14-bit full scale; drop the banker's-rounding midpoint assertion",
+   "why": "clamps over and under range, but also pins round-half-even at 0.5, an internal choice"
+  },
+  {
+   "id": "tests/test_bridge.py::test_capacity",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the room arithmetic is proven end to end by the dropped-slots test",
+   "covered_by": "tests/test_bridge.py::test_slots_past_the_room_are_dropped"
+  },
+  {
+   "id": "tests/test_bridge.py::test_lane_value_mapping_is_routing_dot_py_s",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "steps a bridge with lanes at ceiling and 1.0 and asserts the quantised value on each lane's channel"
+  },
+  {
+   "id": "tests/test_bridge.py::test_idle_lanes_go_silent_and_a_change_goes_out",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "steps 50 unchanged frames and asserts nothing is sent, then one changed lane sends one message"
+  },
+  {
+   "id": "tests/test_bridge.py::test_rate_limit_holds_the_latest_value",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "sweeps a lane at 1 kHz with rate 100 and asserts about 20 sends and that a blocked change goes out when the window ends"
+  },
+  {
+   "id": "tests/test_bridge.py::test_rate_zero_sends_every_frame_it_changes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "rate = 0 meaning unlimited is a config corner the spec does not state; the rate limit itself is held by the neighbouring test"
+  },
+  {
+   "id": "tests/test_bridge.py::test_param_lanes_carry_the_effective_norm",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "sends param lanes and asserts they carry eff_norm, following a modulation offset"
+  },
+  {
+   "id": "tests/test_bridge.py::test_cc14_encoding_out",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11",
+    "devices.12"
+   ],
+   "why": "sends a lane in cc14 and asserts the MSB and LSB controls and values on the pair channel"
+  },
+  {
+   "id": "tests/test_bridge.py::test_slots_past_the_room_are_dropped",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "narrows the room in both encodings and asserts only the lanes that fit are sent"
+  },
+  {
+   "id": "tests/test_bridge.py::test_no_analyzer_sends_zeros_once",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "steps with no analyzer and asserts every lane goes to zero once and not again"
+  },
+  {
+   "id": "tests/test_bridge.py::test_bands_added_at_runtime_get_lanes",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "adds a band after the first send and asserts a lane for it goes out"
+  },
+  {
+   "id": "tests/test_bridge.py::test_bad_config_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11",
+    "devices.1"
+   ],
+   "why": "asserts an unknown encoding and a cc base without room raise ValueError so the entry becomes an error line"
+  },
+  {
+   "id": "tests/test_bridge.py::test_pairs_land_in_either_order_and_msb_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.12"
+   ],
+   "why": "feeds an LSB then MSB, a lone MSB, a wrong channel and a stray CC and asserts the lane values and ignores"
+  },
+  {
+   "id": "tests/test_bridge.py::test_both_forms_land_on_the_same_lane",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.12"
+   ],
+   "why": "feeds pitch bend and both CC halves for lane 4 and asserts they land on one lane"
+  },
+  {
+   "id": "tests/test_bridge.py::test_ext_route_modulates_a_param_end_to_end",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.12"
+   ],
+   "why": "drives an ext route through the Router and asserts no source until the first message, held between messages, and the param offset"
+  },
+  {
+   "id": "tests/test_bridge.py::test_lost_input_lets_the_rows_go",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.12"
+   ],
+   "why": "drops the input port and asserts the router's ext feed becomes None"
+  },
+  {
+   "id": "tests/test_bridge.py::test_loopback_reconstructs_a_ramp_to_fourteen_bits",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "encode then decode agreement is already asserted for every edge value in both encodings by the round trip",
+   "covered_by": "tests/test_bridge.py::test_fourteen_bit_round_trip"
+  },
+  {
+   "id": "tests/test_bridge.py::test_reconnect_resends_every_lane",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.11"
+   ],
+   "why": "loses and regains the out port and asserts every lane is sent again"
+  },
+  {
+   "id": "tests/test_bridge.py::test_ports_open_each_side_by_its_own_name",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "opens in and out ports by their own names, with one side absent, and asserts none for missing names"
+  },
+  {
+   "id": "tests/test_bridge.py::test_a_dead_port_drops_both_and_retries_later",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "makes a send raise and asserts both ports drop with an error and a retry waits before looking again"
+  },
+  {
+   "id": "tests/test_bridge.py::test_a_port_that_stays_missing_is_looked_for_at_one_pace",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "polls a minute with the port absent and asserts looks at the steady reconnect pace and a late plug-in is found"
+  },
+  {
+   "id": "tests/test_bridge.py::test_bridge_is_off_by_default",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "reads the old [bridge] config table, which the spec says is translated away; the bridge is a [[devices]] entry now"
+  },
+  {
+   "id": "tests/test_bridge.py::test_core_does_not_import_the_bridge",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the core staying free of the bridge is held by the app boundary import test",
+   "covered_by": "tests/test_app_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported"
+  },
+  {
+   "id": "tests/test_camera.py::test_units_round_trip_through_hands_json",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.30"
+   ],
+   "why": "saves units to hands.json as /3 and reads them back equal, and an absent entry saves as the default"
+  },
+  {
+   "id": "tests/test_camera.py::test_an_older_or_bad_units_entry_is_from_the_box",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.30"
+   ],
+   "rewrite": "keep the bad units entry falling back to the box with a stderr line; drop the hands/2 file case",
+   "why": "half the test reads a hands/2 file as such, which the spec says is not supported; the bad-entry fallback is real"
+  },
+  {
+   "id": "tests/test_camera.py::test_a_2_file_is_kept_beside_itself_before_the_first_save",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.30"
+   ],
+   "why": "saves over a hands/2 file and asserts the copy beside it holds the old text and the file is now /3"
+  },
+  {
+   "id": "tests/test_cloud_migration.py::test_an_old_show_gets_a_cloud_node_and_wire_per_device_it_drew",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "loads a hand-built hyperspace.loadable/12 file to check the /12 to /13 migration; old-schema reading is not supported"
+  },
+  {
+   "id": "tests/test_cloud_node.py::test_the_listed_roles_are_the_cloud_devices_of_the_registry",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the graph.cloud_roles helper against namespace stubs and a raising iterable; the cloud node's behaviour is held by the graph tests"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_point_cloud_is_a_read_only_gpu_ready_buffer_with_its_bounds",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.34"
+   ],
+   "why": "builds a PointCloud and asserts float32 read-only points, bounds, copy of the caller's array and shape errors"
+  },
+  {
+   "id": "tests/test_clouds.py::test_the_cloud_file_round_trips_ragged_frames_and_refuses_a_bad_one",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.34"
+   ],
+   "why": "writes and reads a ragged-frame npz and asserts a missing or other version and bad offsets raise ValueError"
+  },
+  {
+   "id": "tests/test_clouds.py::test_the_fixture_is_what_the_committed_generator_writes",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "checks that a test fixture matches the tools script that made it; the subject lives only under tests and tools"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_cloud_entry_publishes_the_recording_at_its_own_rate",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.34"
+   ],
+   "rewrite": "keep the 12 fps frame sequence, looping and cloud:scan on the registry; drop the exact SYSTEM-line string",
+   "why": "plays two seconds at 60 Hz and asserts 25 frames at the file's rate, but also pins the whole device line text"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_cloud_entry_can_set_its_rate_and_stop_at_the_end",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.34"
+   ],
+   "why": "sets rate and loop = false and asserts the last frame is held"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_cloud_is_on_the_registry_not_the_router",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.34",
+    "devices.7"
+   ],
+   "why": "asserts no router feed or scheme and no wants for a cloud while rig.clouds holds cloud:scan"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_missing_recording_is_an_error_line_and_comes_up_when_it_appears",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.34",
+    "devices.2"
+   ],
+   "why": "opens with a missing file, asserts an error line said once, copies the file in and asserts it connects on the retry schedule"
+  },
+  {
+   "id": "tests/test_clouds.py::test_an_off_cloud_entry_opens_nothing",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a disabled entry becoming an off device is the generic rule proven for every kind",
+   "covered_by": "tests/test_devices.py::test_the_kinds_table_maps_each_kind_and_make_sorts_an_entry"
+  },
+  {
+   "id": "tests/test_clouds.py::test_a_bad_rate_is_an_error_line",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.34",
+    "devices.1"
+   ],
+   "rewrite": "assert the device reads an error status and publishes no cloud for each bad rate, not the exact message",
+   "why": "each bad rate yields an error line and no cloud, but the full message text is pinned"
+  },
+  {
+   "id": "tests/test_desk.py::test_shift_latches_the_layer_and_lights_its_led",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14",
+    "devices.18"
+   ],
+   "why": "presses SHIFT and asserts the layer latches, its LED follows, the release does nothing and the next press unlatches"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_loadable_load_drops_to_the_loadable_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14",
+    "devices.16"
+   ],
+   "why": "loads a desk while global and asserts the loadable layer is up and the new rows act while old ones are dark"
+  },
+  {
+   "id": "tests/test_desk.py::test_shift_release_never_reevaluates_a_held_button",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14"
+   ],
+   "why": "holds a momentary button across a SHIFT press and asserts the release goes to the row it pressed"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_layer_switch_rebases_the_knobs_and_leaves_the_faders_to_pick_up",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "switches layers and asserts knob rings re-based to the new layer's values while the invariant fader stays caught or waits for pickup"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_loadable_load_clears_the_faders_catch",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "moves a base under a caught fader, replaces the desk and asserts the catch is cleared, so a far move does nothing until the fader sweeps through"
+  },
+  {
+   "id": "tests/test_desk.py::test_the_crossfader_keeps_its_hold_across_a_loadable_load",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.16"
+   ],
+   "rewrite": "keep the held crossfader and MASTER surviving a load and the moved-param re-arming; trim the private _note_written call",
+   "why": "covers the load only clearing a catch when the param moved, but is a long test that reaches into a private writer hook"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_control_that_loses_its_row_goes_dark",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.18"
+   ],
+   "rewrite": "keep the dark LED and ring after a load and after the page removes the row; drop the deleted _shown hot-reload part",
+   "why": "covers a removed row going dark, but ends on a hot-reload shim check"
+  },
+  {
+   "id": "tests/test_desk.py::test_an_unmapped_control_is_dark_and_does_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14",
+    "devices.18"
+   ],
+   "why": "asserts unmapped knobs and pads are dark and inert on both layers with no fall-through"
+  },
+  {
+   "id": "tests/test_desk.py::test_invariant_controls_mean_one_thing_on_both_layers",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14"
+   ],
+   "why": "drives MASTER, the metronome and select on both layers and asserts one meaning and no layered row firing"
+  },
+  {
+   "id": "tests/test_desk.py::test_undoing_a_desk_row_redraws_and_keeps_the_layer_and_the_faders_catch",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16",
+    "devices.18"
+   ],
+   "why": "undoes a desk row under SHIFT and asserts redraw, layer and fader catch kept, while a real load drops the layer and clears the catch"
+  },
+  {
+   "id": "tests/test_desk.py::test_the_clip_stop_row_is_free",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.21"
+   ],
+   "why": "asserts only track 8's clip stop is the invariant SAVE row and the other seven have no row and are learnable"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_layer_switch_leaves_a_glide_to_finish",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17",
+    "devices.18"
+   ],
+   "why": "switches layers mid-glide and asserts the param still arrives and a redraw shows the glide's target"
+  },
+  {
+   "id": "tests/test_desk.py::test_a_loadable_load_stops_a_glide_on_a_patch_param_and_not_on_the_dim",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17",
+    "devices.16"
+   ],
+   "why": "loads mid-glide and asserts the patch param's glide ends at the load's value while the crossfader's glide arrives"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_fader_picks_up_its_own_param_across_the_latch",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "moves a fader on one layer, latches SHIFT and asserts the other param is not jumped until the fader reaches its value"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_power_up_forgets_where_a_fader_was_on_every_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "re-enters the desk and asserts a move made while unplugged is no crossing on a layered fader or MASTER"
+  },
+  {
+   "id": "tests/test_desk_faders.py::test_a_track_fader_is_learnable_on_the_loadable_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20",
+    "devices.16"
+   ],
+   "why": "arms a desk learn on S1 and asserts a patch-layer abs pickup row with no ring, offered only on that layer"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_quant_sent_on_a_banked_channel_still_steps_the_bank",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.21"
+   ],
+   "why": "sends QUANT on a Generic-mode track channel and asserts it steps the bank and re-sends the intro"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_a_learn_on_a_toggle_button_is_no_sign_of_generic_mode",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.21",
+    "devices.20"
+   ],
+   "why": "learns on a toggle and asserts the learned press and release re-send no intro"
+  },
+  {
+   "id": "tests/test_desk_findings.py::test_a_revealing_press_is_finished_so_the_next_press_is_no_second_sign",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.21"
+   ],
+   "why": "reveals Generic mode by a second note-on and asserts one re-entry, a dark echo and a quiet next press"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_save_button_is_track_eights_clip_stop_invariant_and_lit_while_held",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19",
+    "devices.21"
+   ],
+   "why": "asserts SAVE is one invariant momentary row lit while held and a press with no pad saves and loads nothing"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_reconnect_lets_go_of_a_save_whose_release_was_lost",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19"
+   ],
+   "why": "holds SAVE, power-ups the desk and asserts SAVE is let go so the next pad tap loads"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_reconnect_forgets_where_the_faders_were",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts the private _hw dict is emptied; the observable effect is proven by the power-up pickup test",
+   "covered_by": "tests/test_desk_faders.py::test_a_power_up_forgets_where_a_fader_was_on_every_layer"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_save_held_and_an_empty_pad_tapped_saves_into_that_slot",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19"
+   ],
+   "why": "holds SAVE and taps an empty pad and asserts the new patch is in the slot, loaded, blinking, then green"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_save_held_and_a_filled_pad_tapped_saves_a_new_loadable_and_keeps_the_old",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19"
+   ],
+   "why": "saves over filled slots and asserts a new patch, old files byte-identical and listed, trash untouched"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_two_handed_save_works_ten_times_in_a_row",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "repeats the empty and filled save paths ten times; the per-save assertions are the two single-save tests'",
+   "covered_by": "tests/test_desk_trust.py::test_save_held_and_a_filled_pad_tapped_saves_a_new_loadable_and_keeps_the_old"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_save_tap_does_not_load_or_start_a_hold",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19"
+   ],
+   "why": "taps pads under SAVE and asserts no hold starts, the slot is never loaded first and one patch is saved per tap"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_hold_on_an_empty_pad_still_saves_and_a_filled_one_only_loads",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19"
+   ],
+   "why": "holds an empty pad past HOLD_S and asserts a save, and a filled pad held only loads and writes nothing"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_render_toggles_are_invariant_and_their_leds_show_the_live_state",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14",
+    "devices.18",
+    "devices.21"
+   ],
+   "why": "presses scene toggles on both layers and asserts they flip, their LEDs show live state after panel moves and loads"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_every_load_relights_the_whole_desk",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.18"
+   ],
+   "why": "loads from each layer and asserts every drawn light is re-sent, every undrawn one dark and every ring set"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_a_load_lets_go_of_every_fader_the_loadable_binds",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "asserts a load re-arms pickup on a loadable-bound fader while the crossfader keeps its hold"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_desk_log_keeps_the_last_twenty_presses",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14"
+   ],
+   "why": "drives presses, holds and a save and asserts each event's control, what and layer and that only twenty remain"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_desk_log_lines_have_a_time_a_control_what_and_a_layer",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the line format and trimming are asserted on real presses by the log test",
+   "covered_by": "tests/test_desk_trust.py::test_the_desk_log_keeps_the_last_twenty_presses"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_the_system_page_helper_reads_the_log",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the ui.desk_log_lines helper including a popped desk_log for a hot-reloaded adapter, which the spec calls a shim"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_two_desks_open_each_with_its_profile_and_its_own_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.3",
+    "devices.8"
+   ],
+   "why": "opens an APC40 and a generic desk and asserts roles, qualifiers, power-up sysex, no output to the generic desk and its CC 14 doing nothing"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_generic_desk_maps_on_the_desks_learn_with_no_code",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20",
+    "devices.8"
+   ],
+   "why": "learns a knob and a note on the second desk and asserts qualified rows, soft pickup and the APC40's same CC not driving it"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_learn_for_the_second_desk_takes_its_fader_and_not_the_apc40",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "arms a learn for the second desk and asserts the APC40's CC does not complete it while its MSB and LSB land abs14"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_the_latch_is_per_role",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14",
+    "devices.8"
+   ],
+   "why": "latches SHIFT on the APC40 and asserts the second desk stays on its layer, learns, and releases on the layer its press used"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_missing_desk_is_lost_its_rows_wait_and_it_comes_up_with_its_feedback",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.2"
+   ],
+   "why": "starts with no ports, asserts lost with rows waiting, plugs in and asserts it connects on its own with intro and lights"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_the_pad_runs_on_the_registry_rows_axes_and_its_camera_job",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25",
+    "devices.6"
+   ],
+   "why": "asserts the pad feeds axis lanes, its stick orbits unless routed, a learning press only learns and a lost pad clears the feed"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_the_hands_run_on_the_registry_through_hands_device",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.6",
+    "devices.29"
+   ],
+   "rewrite": "keep the hand and hands feeds and labels after a frame; drop the check of the device's module name",
+   "why": "asserts the router gets hand and hands lanes, but also pins which module the device class lives in"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_schemes_wants_and_row_schemes_come_from_the_registry",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.7"
+   ],
+   "why": "asserts router schemes, learn wants and row schemes follow the listed devices in order, including a newly added device"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_pre_run_bindings_json_and_every_loadable_load_quietly_with_two_desks",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.8"
+   ],
+   "why": "loads the factory bindings file with two desks and a pad and asserts no notes or rewrite, and every library patch loads with no desk note or dirt"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_a_pre_run_bindings_json_means_the_first_pad_with_two_pads_listed",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.3",
+    "devices.8"
+   ],
+   "why": "lists two pads and asserts the factory pad rows fire only for the first, the second publishes under its qualifier and nothing is rewritten"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_shift_on_the_apc40_leaves_the_second_desks_caught_rows_caught",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.16"
+   ],
+   "rewrite": "assert the second desk's row stays caught and its desk is not redrawn when the APC40 latches; drop the private _seen check",
+   "why": "asserts the per-desk layer switch, but wraps io.redraw and reads the private _seen"
+  },
+  {
+   "id": "tests/test_device_inputs.py::test_the_desk_whose_profile_wrote_the_table_owns_the_unqualified_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.8"
+   ],
+   "why": "lists a generic box above the APC40 and asserts the APC40 still owns the bare rows and SHIFT, and a lone generic desk owns them"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_hand_rows_on_a_meta_without_hands_want_leap_not_in_this_meta",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.9"
+   ],
+   "why": "asserts hand rows with no hands entry yield a missing leap want with the rows in words, with or without a registry"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_listed_hands_device_is_off_or_lost_or_connected",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.9"
+   ],
+   "why": "asserts the want's state is off, lost or connected from the listed hands device"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_only_the_loadables_rows_count_and_never_a_builtin_scheme",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.9"
+   ],
+   "why": "asserts meta, disabled and built-in-scheme rows are not wanted and one knob on two params is one control"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_wants_for_keeps_the_rows_that_land_on_the_ids_and_want_words_say_them",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.9"
+   ],
+   "why": "asks wants for a node's param ids and asserts only rows landing on them are kept and the words list them"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_the_hook_fires_once_per_change_with_the_count_and_never_when_steady",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.9"
+   ],
+   "why": "asserts the launch says nothing, 100 steady frames fire nothing, and a connect and a loss say once with the control count"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_two_devices_changing_in_one_frame_tell_the_listeners_once",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.9"
+   ],
+   "why": "flips two devices in one frame and asserts both are said but the listeners are told once per poll"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_an_error_is_no_coming_or_going_but_a_failed_open_that_succeeds_is",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.9",
+    "devices.2"
+   ],
+   "why": "alternates a raising poll and asserts nothing said, and a failed open that later succeeds is said once as connected"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_broken_hook_is_a_note_never_the_frames_end",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.1",
+    "devices.9"
+   ],
+   "why": "makes the said hook raise and asserts a note is recorded and the poll goes on"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_midi_device_coming_back_fires_the_listeners_once_and_the_hook_once",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.9",
+    "devices.2"
+   ],
+   "why": "plugs the APC40 in over a fake bus and asserts the registry sees it connect, tells the listeners once and says it once with 26 controls"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_wants_builds_no_ports",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "patches MidiDevice.sources and DeviceRegistry.lines to raise so wants must not call them; an internal cost choice with the same result either way"
+  },
+  {
+   "id": "tests/test_device_wants.py::test_a_device_added_to_config_says_it_through_apply",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.4",
+    "devices.9"
+   ],
+   "why": "applies a list with a new off device and asserts it is said, and a removal says nothing"
+  }
+ ],
+ "spec_missing": []
+}

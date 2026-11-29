@@ -1,0 +1,402 @@
+{
+ "area": "host",
+ "summary": "The host is the one process around everything else: app.main builds the windows, the hidden root render context, both decks (deck.Deck.build) and the meta controller that owns them, the devices, media, dream worker and library, then runs app.frame, the one place the frame order exists, with every step guarded so a bad hot-reload save or device never stops the show. Around the loop it owns where windows open and which display shows what (placement, displays), what paces the loop (pacing), the crossfader, on-air and the deck off air's fade (deck), hot reload of every module but the cold core (hotreload, hot_slots), the stall log and render watch (watchdog), the quit, Ctrl-C and Cmd+R doors, the GRAPH canvas's draw-list replay (replay) and the headless rig the tools resave patches through (headless).",
+ "outcomes": [
+  {
+   "id": "host.1",
+   "outcome": "One frame runs in the order ARCHITECTURE section 2 states: the crossfader's tick, the clock and the reload poll, the key rows, the devices' poll (scene-setter slot) and the media poll, the macros' base subscribers, every undo stack's tick, the outputs' apply, the mouse, audio and the devices' feeds, the modulation pass and reg.apply, the decks off air's pass, the sinks, the integrator, the fractal crossing and re-root, the world's step, the bands handed over, then the render draw and the panel draw. So every base written this frame meets this frame's offsets in one apply, undo sees every base and no performer, and the sinks send effective values after apply.",
+   "breaks_as": "a knob or a route lands a frame late, the DAW receives last frame's value, undo records a performer's motion as an edit, or the room jumps a frame on every move",
+   "severity": 2,
+   "where": "app.frame"
+  },
+  {
+   "id": "host.2",
+   "outcome": "The crossfader is ticked first in the frame, so the deck that arrives on air this frame is the one whose registry, router, dim, bands, render cap and draw the rest of the frame uses; Host's flat handles (reg, view, router, lfos, renderer, deck) read through the on-air pointer and learn and undo through the panel's pointer.",
+   "breaks_as": "for one frame after a crossfade the room shows the old deck's picture with the new deck's controls, or the panel's Learn and undo act on the wrong deck",
+   "severity": 2,
+   "where": "app.frame, MetaController.tick, app.Host (Through handles)"
+  },
+  {
+   "id": "host.3",
+   "outcome": "Each guarded block of the frame (the crossfader, the devices, the media poll, the macros, each undo tick, the audio-to-sinks step, the integrator, the re-root, the world, the render draw, the panel draw) catches its own exception: the error is put on reloader.runtime_error and the control window's toast, the rest of the frame still runs and both windows still draw, and the next clean frame clears it. The integrator is guarded on its own, so the turn keeps moving through a step that raises every frame.",
+   "breaks_as": "one bad hot-reload save or one raising device freezes the projector, or kills the app mid-show",
+   "severity": 3,
+   "where": "app.frame, HotReloader.runtime_error, app._hot_error_toast"
+  },
+  {
+   "id": "host.4",
+   "outcome": "A deck off air runs its macros, its modulation pass and apply, its integrator and its re-root straight after the on-air deck's in the same frame, reading this frame's shared meta values; anything it raises is said once and costs the on-air deck nothing.",
+   "breaks_as": "the deck waiting off air shows a stale or frozen look when faded in, or a bug in the off-air look stops the room's picture",
+   "severity": 2,
+   "where": "app._off_air, app.frame (off_air_pass), app._reroot_off_air"
+  },
+  {
+   "id": "host.5",
+   "outcome": "Q quits and Esc never does; Cmd+R restarts and claims R's edge so the table's R (camera reset) does not also fire; Cmd+[ / Cmd+] step the side pane's history and claim the bracket keys from brightness. Keys count from any render window and from the control window only while imgui is not typing. Holding Up / Down rides view.depth4 on the keys' deck in the taper's log space, easing from a tap-sized nudge to full speed over 1.8 s of hold on the frame clock.",
+   "breaks_as": "a stray Esc ends the show, Cmd+R also resets the camera, typing a patch name in the panel fires key rows, or the 4D perspective keys jump or move the wrong deck",
+   "severity": 3,
+   "where": "app.frame (loop keys, UP/DOWN), app.Keys, app.LOOP_KEYS, app._ride_depth"
+  },
+  {
+   "id": "host.6",
+   "outcome": "The mouse orbits, pans and zooms only from output 1's window, as relative writes on the camera params' bases of the deck its pointer is on: a wheel zoom keeps the point under the cursor fixed using the effective zoom ratio (a performer pinning the zoom moves neither zoom nor pan on screen), inside a fractal it zooms about the middle, a flipped output mirrors the cursor first, and a window change ends a drag under way.",
+   "breaks_as": "dragging on the projector turns the wrong way on a mirrored output, the picture slides when zooming, or the mouse moves the deck off air",
+   "severity": 2,
+   "where": "app.Mouse.poll, Mouse.aim, Mouse.use, app._zoom_about, app.flipped, app._px_per_unit"
+  },
+  {
+   "id": "host.7",
+   "outcome": "Every way out (a window's close, Q, Ctrl-C, the smoke run's frame count) leaves by one door and runs one teardown: the windows' places saved, the display rows' local copy written, then close_all over the watchdog, keep-awake, panel, the media (first), the device registry (every device, last listed first), the dream worker, the publishers and segment workers, with the audio stream last, each best-effort under one shared exit deadline; then every window is destroyed one by one, the hidden root last, before glfw.terminate.",
+   "breaks_as": "quitting crashes with 'Python closed unexpectedly', leaves MIDI ports busy for the next launch, hangs on a stuck source, or forgets where the windows were",
+   "severity": 3,
+   "where": "app.main (teardown), app.close_all, app._close_each, app._destroy_windows, Host.adapters, MediaIO.close"
+  },
+  {
+   "id": "host.8",
+   "outcome": "Ctrl-C asks the loop to quit rather than unwinding the stack: the first SIGINT sets Quit.at and arms a 5 s kernel alarm (unless the caller already holds an interval timer), a second one 2 s or more later exits at once with code 130, one inside 2 s is ignored as a double tap; the handler is re-installed after startup and the previous SIGINT/SIGALRM handlers are put back after teardown. SIGTERM is left to the kernel.",
+   "breaks_as": "Ctrl-C leaves a traceback with windows, audio and devices open, a wedged teardown never exits, or a launcher's SIGTERM leaves a hung show running",
+   "severity": 3,
+   "where": "app._install_quit_signals, app._arm_hard_exit, app._restore_quit_signals, app.Quit, app._exit_now"
+  },
+  {
+   "id": "host.9",
+   "outcome": "Cmd+R (or app.restart from the panel) saves the windows' places, closes the same list a quit closes, shuts imgui, destroys every window, terminates GLFW and execs the same interpreter with the same arguments (so --laptop is kept), in the same terminal.",
+   "breaks_as": "Cmd+R leaves a dead window or a second process, the new image cannot open the MIDI ports, or a laptop launch restarts as the rig",
+   "severity": 3,
+   "where": "app._restart, app.frame (restart_requested), Host.restart"
+  },
+  {
+   "id": "host.10",
+   "outcome": "The Mac stays out of the screensaver and display sleep for the run (caffeinate -d -i -w <pid>) unless [output] keep_awake = false; it is ended at quit and before Cmd+R's exec, and a non-Mac or a missing caffeinate is a note, never a dead launch.",
+   "breaks_as": "the screensaver comes on over the projector mid-set, or a laptop without caffeinate cannot launch",
+   "severity": 3,
+   "where": "app.Awake, app._open_awake"
+  },
+  {
+   "id": "host.11",
+   "outcome": "Importing app imports no gated adapter: no midi, bridge, osc, pythonosc, torch, leap, hyperspace.segment, Vision, CoreML or torchvision, nor the media adapter libraries; the device registry is built only by _open_devices from config.toml's [[devices]] entries, the dream worker only by _open_dream behind [dream] enabled, and Host.adapters is exactly (media, devices, dream_io).",
+   "breaks_as": "a later agent imports an adapter at app's top and a Mac without that package cannot launch at all",
+   "severity": 1,
+   "where": "app (module imports), app._open_devices, app._open_dream, Host.adapters"
+  },
+  {
+   "id": "host.12",
+   "outcome": "placement, watchdog, pacing and hot_slots import nothing from the app or the render stack (placement and hot_slots nothing from the package; glfw is handed in); displays is imported only by app, hotplug and ui_displays and never by library.py; replay imports only outputs, imgui and GL.",
+   "breaks_as": "a later change makes placement import the renderer and the window code cannot be tested or reloaded without GL",
+   "severity": 1,
+   "where": "placement, watchdog, pacing, hot_slots, displays, replay (imports)"
+  },
+  {
+   "id": "host.13",
+   "outcome": "hotreload.MODULES lists every package module but the cold core (app, hotreload, hot_slots, offline, watchdog, segment), in dependency order with leaves first, so a reload rebinds every from-import to the fresh objects.",
+   "breaks_as": "a new module is silently never reloaded, or a reload leaves a downstream module bound to stale classes",
+   "severity": 1,
+   "where": "hotreload.MODULES"
+  },
+  {
+   "id": "host.14",
+   "outcome": "Saving a watched module while the app runs re-executes it and every module after it, then re-classes every live target in place (keeping GL buffers, streams and fader positions), backfills new dataclass fields from their defaults, and runs each target's on_reload with the render context current; the toast says what reloaded. A watched module never imported (an adapter whose device is off) is skipped. An Enum defined in a reloaded module keeps its identity (a member added or removed is a sticky restart note), and the library's watchers are polled on the same cadence, so a patch JSON saved in an editor lands live too.",
+   "breaks_as": "an edit to a renderer or panel method does not show until restart, a reload loses every knob position, every params.Kind comparison goes false after a reload, or a patch edited on disk shows nothing until relaunch",
+   "severity": 2,
+   "where": "HotReloader.poll, hotreload._backfill_dataclass, hotreload._keep_enums, HotReloader.restart, app.frame (render_current), app.main (watchers=[library])"
+  },
+  {
+   "id": "host.15",
+   "outcome": "A broken save never kills the app: a file that does not parse is refused before anything reloads, with file:line on the toast; an import error or a target that refuses (layout differs, a raising on_reload) is said on reloader.error naming each with a count, while every other target is still re-classed; the error is shown once, not on every poll, and the next save tries again.",
+   "breaks_as": "a typo in a saved module crashes the show, or one refusing object strands every other object on old code",
+   "severity": 3,
+   "where": "HotReloader.poll"
+  },
+  {
+   "id": "host.16",
+   "outcome": "The hot-reload target list covers every long-lived object, re-evaluated at each swap: both decks (Deck.targets: the deck first, its renderer parts, view, registry and every param, marks, undo, sources, router, loadable patches, learn, clock, every LFO, envelope and lane, totem, poi and grip state), the meta controller and its pointers and players, the fade and mix, the media channels and folder, the panel, the audio chain, every output, presenter and backend, the display list and hotplug, the root and pacer, the library, the devices and the world.",
+   "breaks_as": "an object left off the list keeps its old methods after a save, so a fix seems not to take, or an LFO added since launch never reloads",
+   "severity": 2,
+   "where": "Deck.targets, MetaController.targets, app.main (HotReloader targets)"
+  },
+  {
+   "id": "host.17",
+   "outcome": "A hot class adds nothing to the object layout over another hot class; the slots the deck's library views need stand on cold hot_slots.py classes, so a reload of library.py re-classes them.",
+   "breaks_as": "a later agent declares __slots__ on a hot subclass and every reload of library.py fails with 'object layout differs'",
+   "severity": 1,
+   "where": "hot_slots.DeckInstallSlots, hot_slots.DeckLibrarySlots"
+  },
+  {
+   "id": "host.18",
+   "outcome": "When no frame completes for 2 s the stall log (<home>/stall.log) gets one 'stall' entry with the wall time, the on-air loaded patch, how long it was stuck and every thread's stack, once per stall; a stall holding the GIL is still dumped by faulthandler's own timer, kill -USR1 dumps on demand, and the SYSTEM page counts the entries by kind and the raw dumps.",
+   "breaks_as": "a frozen show leaves nothing behind to say where it hung",
+   "severity": 2,
+   "where": "watchdog.Watchdog.check, Watchdog._arm, Watchdog.start, Watchdog.log, Watchdog.counts, Watchdog.status, app.main (pet)"
+  },
+  {
+   "id": "host.19",
+   "outcome": "A raising render draw, or output 1's present raising, is a 'render error' logged once per distinct error with its traceback and shown on the red banner until a draw succeeds, then a sticky summary until dismissed; no presented render frame for 2 s while the loop runs is a 'render stall' naming why (hidden, minimised, covered, no framebuffer); with several outputs one dark for 2 s or whose present raised is a warning naming it; a stranded framebuffer, a non-finite param (once per param) and GL out-of-memory are logged; a dismissed warning does not come back.",
+   "breaks_as": "the render window freezes on one frame while the panel goes on and nothing says so",
+   "severity": 2,
+   "where": "watchdog.RenderWatch (failed, drew, tick, stranded, nonfinite, gl_error, warn, output_failed, dismiss, alerts), app.frame, app._say_gl_error"
+  },
+  {
+   "id": "host.20",
+   "outcome": "The watchdog never stops the show: a log that will not open, a platform with no SIGUSR1, a write or read that fails is kept on error and the show goes on; it starts last, after startup, and is closed first at teardown so neither counts as a stall.",
+   "breaks_as": "a read-only home or a full disk stops the launch, or every quit writes a bogus stall entry",
+   "severity": 3,
+   "where": "watchdog.Watchdog.open/start/close/_run, watchdog.RenderWatch (guards), app.main"
+  },
+  {
+   "id": "host.21",
+   "outcome": "Each window opens where config.toml says (a screen index, or a screen name resolved once at launch), else at its remembered windows.json rect when enough of it (120 x 80 px) is on a connected screen and on the configured screen, else at its default spot (render top-left, controls flush right), clipped to the screen; an unplugged projector, a hand-edited entry or an off-screen rect falls back with a note, and a placement failure nobody foresaw opens default spots rather than stopping the launch.",
+   "breaks_as": "a window opens off every screen where nobody can reach it during a show, or a bad windows.json stops the launch",
+   "severity": 3,
+   "where": "placement.place, placement.usable, placement._fit, placement.default_rect, placement.read, placement.settle, app._windows"
+  },
+  {
+   "id": "host.22",
+   "outcome": "A screen name in the config is exact and whole with an ordinal across the desk: 'TV #2' is the second of the TVs left to right, 'TV' does not find 'TV Samsung', a Mac's ' (n)' is not counted, a twin alone or an ambiguous name is used with a note, and labels names every connected screen so match finds each by its own label; during a run a display keeps its number by its id as twins come and go.",
+   "breaks_as": "the projector output opens on the laptop screen because two monitors share a name, or swaps with its twin after a replug",
+   "severity": 2,
+   "where": "placement.match, placement.resolve, placement.labels, placement.memory, placement.differs, placement.arranged"
+  },
+  {
+   "id": "host.23",
+   "outcome": "windows.json is written on quit and Cmd+R only, atomically, holding each window's windowed rect (never a fullscreen or overlay cover) and its spot by display label; a minimised window or one not opened keeps its old entry, a failed write is said on stderr and never raised, one bad entry costs only that window, and --laptop neither reads nor writes it.",
+   "breaks_as": "the rig's window positions are lost after a laptop rehearsal, a crash mid-write leaves a corrupt file, or a fullscreen window comes back as a screen-sized window",
+   "severity": 2,
+   "where": "placement.save, placement.load, placement.spot, app._save_windows, app.main (save_windows)"
+  },
+  {
+   "id": "host.24",
+   "outcome": "A later output whose screen is not connected, or whose window or GL context will not open, is not opened and is said on SYSTEM, while the others open; a further display that will not build hands its output to the next; default spots of later outputs cascade so none sits exactly on another; output 1's own context failing stops the launch.",
+   "breaks_as": "an output for an unplugged projector lands as a window over the controls on the laptop, or one bad output stops the whole launch",
+   "severity": 2,
+   "where": "app._later_rect, app._open_presenters, app._open_also, app._promote, app._slots, app._take_rows"
+  },
+  {
+   "id": "host.25",
+   "outcome": "GRAPH's first zoom follows the display the control window opens on, by its height alone: 1.3 from 960 points, easing to 1 at 720, the square root of height over 1080 above that, at most 1.5, and 1.3 when the window system will not say.",
+   "breaks_as": "the node canvas opens unreadably small on the show's 1080p display, or the launch dies asking for the zoom",
+   "severity": 2,
+   "where": "placement.start_zoom, placement.window_zoom"
+  },
+  {
+   "id": "host.26",
+   "outcome": "The display rows say what each connected display shows: a display has one target (an output, the control window, or nothing), a target may go to several displays, the control window goes to one (choosing it on one display takes it from this Mac's others), an unknown target shows nothing with a note, and wanted turns the rows and the connected list into what should be open (each output's displays across the desk, the control's, outputs whose display is away) without opening anything; every output.N slot exists from launch.",
+   "breaks_as": "the projector shows the controls, two displays fight over the control window, or output params appear mid-run and break a wire",
+   "severity": 2,
+   "where": "displays.wanted, displays.DisplayList.set_target, DisplayList.set, displays.read_row, displays.normal, app._take_rows"
+  },
+  {
+   "id": "host.27",
+   "outcome": "displays.json in the shared library is merged row by row with the later 'at' winning (the file's on a tie), so both Macs converge in any order; nothing is written when the file already says it, rows are never removed, and a file that cannot be read (half synced, another schema) is never written over.",
+   "breaks_as": "one Mac's display setup wipes the other's, or the two Macs rewrite the file in turn forever",
+   "severity": 3,
+   "where": "displays.merged, displays._cycle, displays._parse, displays.DisplayList._landed"
+  },
+  {
+   "id": "host.28",
+   "outcome": "With the library folder not there at launch the show still starts on <home>/displays.last.json, nothing is created in the missing folder, the panel says so, and a change made meanwhile is kept and reaches the shared file when it is back with no restart; no disk is touched on the frame thread, a launch waits at most 3 s for the first read, and a quit writes this Mac's copy (saying so if it fails).",
+   "breaks_as": "Drive unmounted at the venue and the app hangs at launch or loses the display choices made that night",
+   "severity": 3,
+   "where": "displays.DisplayList.open/_open/look/close/_keep_copy, sharedfile.library_root"
+  },
+  {
+   "id": "host.29",
+   "outcome": "config.toml's [output] monitor, control_monitor, fullscreen and [[output.screens]] seed the rows once per Mac; after that config.toml is not read for this and a note says so; a config.toml that did not read seeds nothing and writes nothing, running on a default in memory; --laptop leaves the rows alone.",
+   "breaks_as": "a stale config.toml overrides the display choices made on the panel, or a broken config.toml writes bogus rows into the shared file",
+   "severity": 2,
+   "where": "displays.seed_rows, displays.DisplayList._open, displays._config_says, app.main (--laptop)"
+  },
+  {
+   "id": "host.30",
+   "outcome": "--laptop (or --single) launches for one screen: output 1 a plain window, later outputs not opened, both windows on the primary screen with the controls in front, windows.json and the display rows neither read nor written, publishing and output 1's switches standing.",
+   "breaks_as": "a rehearsal on the laptop moves the rig's saved window spots or tries to open the projector outputs",
+   "severity": 2,
+   "where": "app._args, app.main, config.laptop"
+  },
+  {
+   "id": "host.31",
+   "outcome": "The picture depends on no display: a hidden root window holds the render context, the frame is drawn there onto an explicitly bound offscreen target each frame, every window only presents it, and the root is destroyed last; output 1 with no display connected still draws and publishes.",
+   "breaks_as": "unplugging the projector takes the render context and the picture with it, or a stranded framebuffer freezes the output with no error",
+   "severity": 3,
+   "where": "app._root_window, app._draw_render, outputs.Root, app.main"
+  },
+  {
+   "id": "host.32",
+   "outcome": "A window swaps only a whole picture it was just given: a draw that raises, a view that caught an error, or a present that raises leaves that window on its last frame with the slot's error; a later output's or further display's failure is a warning naming it and the others still present; output 1's caught error or present failure is raised after the others presented, so it reaches the red banner; the root context is current again whatever happened.",
+   "breaks_as": "one output's failure blacks out every projector, or output 1 freezes with no banner",
+   "severity": 3,
+   "where": "app._draw_render, app._also_handoff, app._mix_viewport"
+  },
+  {
+   "id": "host.33",
+   "outcome": "The first live display window's swap paces the loop (swap interval 1) and every other window swaps without waiting; the handover runs between frames and never touches a window not in the list; under it a floor holds the loop to 240 Hz on average after a paced swap (a burst of 8 free, trusting no display's refresh) and to 60 Hz when nothing swapped or no display is connected, so a healthy loop is never slowed.",
+   "breaks_as": "the frame rate halves with two outputs, the loop spins at thousands of fps when the Mac locks, or a closed window crashes the handover",
+   "severity": 2,
+   "where": "pacing.Pacer.choose/swapped/end_frame, pacing.Floor.wait, app._draw_render"
+  },
+  {
+   "id": "host.34",
+   "outcome": "At output.xfade's on-air end the deck on air draws alone, the same bytes as with no second deck; above it the deck off air draws every output at that output's size and is mixed in before the dim; within 2/127 of an end counts as the end; a raise in the deck off air's draw, warm draw or preview is said on Fade.error / warm_error and costs the on-air picture nothing; its frame-sized targets are let go 120 frames after a fade.",
+   "breaks_as": "a fader resting at CC 1 ghosts the other deck into the room, or a broken off-air look takes the room's picture down",
+   "severity": 3,
+   "where": "deck.Fade.k/begin_frame/draw/warm/preview/close, deck.between_ends, deck.draw_size, deck.hand_over"
+  },
+  {
+   "id": "host.35",
+   "outcome": "While the panel is on the deck off air, GRAPH's backdrop is that deck's picture and the inset shows what is on air; a look that lands on the deck off air with a new graph is drawn once small at the next frame so its shaders compile before a fade, and a failure is said in the footer at once.",
+   "breaks_as": "the panel shows the room's picture while editing the deck off air, or the first frame of a fade stalls the room compiling shaders",
+   "severity": 2,
+   "where": "deck.Fade.ask_warm, Fade.warm, Fade.preview, app._draw_render (panel_deck, monitor)"
+  },
+  {
+   "id": "host.36",
+   "outcome": "There is one dream worker: at rest the on-air deck's; in a fade it is lent to the deck coming in once that deck's look has a dream on and its share reaches 0.05, until the fader reaches an end, so a jittering fader never wipes the on-air dream; a loadable patch that turns the dream on with no worker is a banner warning saying why.",
+   "breaks_as": "a fader nudge restarts the room's dream, or a patch's dream silently passes its picture through",
+   "severity": 2,
+   "where": "deck.Fade.lend, deck.dreams, app.main (dream_check)"
+  },
+  {
+   "id": "host.37",
+   "outcome": "On air follows the crossfader's side, crossing only 0.03 past the middle so a fader at the middle never flaps; going on air lets go of the left deck's base chase, puts every player where its duty says, takes the keys and the mouse to the deck now on air, leaves the panel where it was and latches the undo stack.",
+   "breaks_as": "the room flickers between decks with the fader at the middle, or after a crossfade the keys still drive the deck no one sees",
+   "severity": 3,
+   "where": "deck.MetaController.follow_fader, MetaController._go_on_air, deck.MIDDLE"
+  },
+  {
+   "id": "host.38",
+   "outcome": "A timed crossfade runs the fader from where it is to the off-air end over output.xfade_s (0 a cut); a hand moving the desk's fader 2.5/127 from its first message ends the fade there, smaller jitter is dropped, and asking again while one runs does nothing. output.xfade and output.xfade_s are the meta controller's: clamped, never saved, not modulatable.",
+   "breaks_as": "a timed fade fights the desk's fader, a double click turns the fade back, or a band on the fade cuts the room on every kick",
+   "severity": 2,
+   "where": "deck.MetaController.crossfade, MetaController.tick, MetaController.fader_touched, deck.register_xfade, deck.Mix, deck.TimedFade"
+  },
+  {
+   "id": "host.39",
+   "outcome": "A bank verb from any player's row or a key loads into the deck off air and never changes what is on air; it, and copy on air to off air, are refused in words while the fader is between its ends or a timed fade runs.",
+   "breaks_as": "pressing a bank pad mid-set swaps the look the room is watching",
+   "severity": 3,
+   "where": "deck.MetaController.row_load, MetaController.bars_load, MetaController.bars_copy, MetaController.loaded_words"
+  },
+  {
+   "id": "host.40",
+   "outcome": "Copy on air to off air puts the on-air look on the deck off air so the two run as one until touched: the document plus the running state it does not hold (the turn, the field's and media's phases, each param's running state and chase ledger, rows, bank voices and random streams, the sequencer's playhead, the renderer's clocks); the on-air deck is untouched; it is one undo step on the off-air deck's stack, none onto an empty deck, and returns the ids that deck lacks.",
+   "breaks_as": "after a copy the off-air deck jumps or restarts its LFOs when faded in, or the copy changes the room",
+   "severity": 2,
+   "where": "deck.MetaController.copy_on_air, deck._carry, deck._carry_bank, deck.SEQ_RUNNING"
+  },
+  {
+   "id": "host.41",
+   "outcome": "Every holder has its own pointer: a controller starts on the deck its player's duty says and keeps its pointer by name across an unplug; moving a player or registering a controller to one is one step on the meta stack and moves what it holds; the panel's move carries the library's verbs, Learn and the undo ⌘Z reaches; a deck that is not one of the two is refused; an undo of a move puts each controller back on the side it was on, and is refused in words while a controller it moves is unplugged.",
+   "breaks_as": "a pad mapped to the off-air deck drives the room after a replug, or an undo of a player move reopens a controller under a name nobody has",
+   "severity": 2,
+   "where": "deck.MetaController.pointer/point/point_panel/move_player/register/reseat/place_players/put_players/refuses_players/rename_controller, deck.MetaPlayers, deck.meta_stack"
+  },
+  {
+   "id": "host.42",
+   "outcome": "Deck.build is the one construction order for the app and the headless rig: every param a show may hold (hands, outputs, the fade, banks, grip, the desk with desk.slew at the 80 ms default) is declared before library.attach so 'default' includes it and a show's own value lands; the startup patch lands once everything exists; undo is built after it, so a launch starts with an empty stack. A deck beside the first shares the meta params, rows, sources and clock and attaches, loads and installs nothing; a different clock, or fx/ghost states given with a renderer, are refused.",
+   "breaks_as": "the app opens with the dirty dot lit or an undo step already on the stack, knob smoothing starts at 0, or deck 2 overwrites deck 1's show",
+   "severity": 2,
+   "where": "deck.Deck.build, deck.Deck.beside, app._desk_table, app.main"
+  },
+  {
+   "id": "host.43",
+   "outcome": "An undo step that restores the camera carries the fractal dive's framing and life with it, and only then: an undone pan inside a fractal takes its framing back, an unrelated edit leaves it alone, and across a load or another shape the camera goes back as it was.",
+   "breaks_as": "undoing a zoom inside a fractal lands in a different cell, or undoing a colour change jumps the dive",
+   "severity": 2,
+   "where": "deck.DiveFrame.take/continues/put, deck._unseen"
+  },
+  {
+   "id": "host.44",
+   "outcome": "Each frame, after the integrator: inside or outside a self-similar shape is decided and crossed without redrawing (the world's offset handed between object and space), the view is re-rooted only inside so an object is never re-rooted, another shape resets the dive; then the world steps with the shape's home from camera.zoom/pan as they landed (identity inside), the on-air deck's grip, and each palm placed through the ghost hands' calibration (a proper rotation, None for a palm with no frame); inside, the grip's flight is folded into the view.",
+   "breaks_as": "grabbing the fractal jumps the picture at the crossing, the hand puppets sit away from the drawn ghost hands, or switching decks leaves the old deck's grip on the shape",
+   "severity": 2,
+   "where": "app._space, app._crosses_out, app._reroot, app._fly, app._step_world, app.palm_in_world, app.palms_in_world"
+  },
+  {
+   "id": "host.45",
+   "outcome": "The renderer is handed the analyzer's lanes each frame as out / CEIL, a read-only input and never a param, () while the analyzer is off, and this never raises.",
+   "breaks_as": "METER and PULSE draw dark bars or the frame crashes when the analyzer is off",
+   "severity": 2,
+   "where": "app._bands"
+  },
+  {
+   "id": "host.46",
+   "outcome": "Media: every source is read once a frame whichever deck asks, the deck not heard is polled first so what it lets go is released before the on-air deck asks, the mixer plays only the deck on air, and the resolver answers panel:graph from the app's built-in before the devices' feeds, looking up only what scans already made.",
+   "breaks_as": "both decks open the same camera twice, deck 2's soundtrack plays in the room, or picking panel:graph shows nothing",
+   "severity": 2,
+   "where": "app.MediaIO.poll/seat/close, app.MediaResolver, app._open_media"
+  },
+  {
+   "id": "host.47",
+   "outcome": "The library the app opens is [library] path's as Library(path, machine=home); no path is the no-library state, and a config.toml that did not read opens the library this Mac's copy says it last was, never the home; the media folder follows the same root.",
+   "breaks_as": "a broken config.toml makes the app save the night's patches into the machine home, where the next good launch cannot see them",
+   "severity": 3,
+   "where": "app.main (sharedfile.library_root, Library, CONFIG_UNREAD, NO_LIBRARY), app._open_media"
+  },
+  {
+   "id": "host.48",
+   "outcome": "headless.make_app wires the registry, library, banks, grip, desk and LoadedPatch as the app does, and resave loads a file as a user's patch in a scratch library and returns the bytes the app's own save writes, writing nothing outside the scratch folder, putting HYPERSPACE_HOME back, and writing the spin's pose only where the file had one.",
+   "breaks_as": "migrate_library rewrites the owner's library with bytes the app would not write, or writes into the real library or ~/Hyperspace",
+   "severity": 2,
+   "where": "headless.make_app, headless.resave, headless.seed, tools/migrate_library.py"
+  },
+  {
+   "id": "host.49",
+   "outcome": "panel:graph's picture is the GRAPH page window's own draw list alone, projected so the canvas rect fills the tap and each command's scissor moved with it, with the side pane's ground, border and scrollbar cut out by the noted index span; the side pane, menus, popups, tooltips and the foreground and background lists are never in it.",
+   "breaks_as": "a channel showing the GRAPH canvas shows the details pane, a tooltip or a menu on the projector",
+   "severity": 2,
+   "where": "replay.keep, replay.canvas_lists, replay.spans, replay.scissor, replay.projection, replay.draw_lists"
+  },
+  {
+   "id": "host.50",
+   "outcome": "The canvas grab runs only on a frame the tap was wanted, GRAPH drew and the control window's framebuffer is not empty; a draw that fails is aborted (nothing published, the last frame stands) and is the tap's error, never the loop's; the viewport is put back. The backend's private names the replay uses are checked on import, so an imgui_bundle rename fails there naming them.",
+   "breaks_as": "minimising the control window or an imgui upgrade crashes the panel every frame, or publishes a half-drawn canvas",
+   "severity": 2,
+   "where": "replay.grab, replay.framebuffer_size, replay.check_backend, replay.missing_backend_names, app.main (replay.grab)"
+  }
+ ],
+ "not_outcomes": [
+  {
+   "what": "The exact wording of notes, banners, toasts, stall-log headlines and the control window's title",
+   "why": "the person needs that something is said and where; only the stall log's '=== <kind>' headers are read back, by counts()"
+  },
+  {
+   "what": "Which private helper app.main calls in what order beyond the frame order and the teardown order",
+   "why": "only the frame's documented order and the close order are depended on; the construction lines are pinned through Deck.build's outcomes"
+  },
+  {
+   "what": "Pacing and placement constants' exact values (CAP_HZ 240, BURST 8, LOOK_EVERY_S, MIN_SIZE, MARGIN, CASCADE 40, ZOOM_* knobs, LEND_AT, REST_FRAMES, WARM_SIZE, D4 rates)",
+   "why": "they are tuned by eye and measurement; tests should hold the behaviour they give (a healthy loop untouched, a window reachable), not the numbers"
+  },
+  {
+   "what": "headless.show_seed and the old-show eye/look/cuts backups it reads",
+   "why": "a /2 show migration; the owner's library has been migrated forward and no file that still exists needs it"
+  },
+  {
+   "what": "_hot_error_toast's position, colours and imgui flags",
+   "why": "presentation of the toast nobody depends on beyond it being there"
+  },
+  {
+   "what": "The HYPERSPACE_FRAMES smoke-run escape hatch counting exactly n frames",
+   "why": "a tool's convenience; what matters is that it leaves by the normal door, covered by the teardown outcome"
+  },
+  {
+   "what": "Watchdog thread name, PERIOD and POLL cadence, and the faulthandler re-arm interval's arithmetic",
+   "why": "internal timing; the outcome is that a stall is logged once within the limit"
+  },
+  {
+   "what": "MetaController.words / deck_name / control_title strings ('deck 1 · on air')",
+   "why": "wording; the panel saying which deck it is on is the panel part's"
+  },
+  {
+   "what": "displays worker internals: retry backoff doubling to 30 s, STALL_S, the tmp file names",
+   "why": "how the worker schedules its disk is private; the outcomes are convergence, never writing over an unread file, and no disk on the frame thread"
+  },
+  {
+   "what": "Deck's dataclass field order and DeckHooksMade's record",
+   "why": "plumbing for Deck.build's callers; the construction order outcome is what matters"
+  },
+  {
+   "what": "The module docstring's key list and cheat-sheet text in app.py",
+   "why": "the in-app cheat sheet (ui.CHEATSHEET) is the canonical list and is the panel part's"
+  }
+ ]
+}

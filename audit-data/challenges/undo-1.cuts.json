@@ -1,0 +1,121 @@
+{
+ "unit": "undo-1",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_base_chase.py::test_the_step_closes_on_the_undo_the_press_opened_it_on",
+   "overturn": false,
+   "why": "deck-2 test drives the same setter-closes-its-own-deck's-undo through the real param and asserts _kept on both stacks"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_chase_on_the_deck_off_air_works_and_stays_there",
+   "overturn": false,
+   "why": "cut stands: tests/test_base_chase.py::test_a_chase_on_deck_2_keeps_its_step_there_and_writes_nothing_on_deck_1 proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo.py::test_slew_max_stays_under_the_undo_settle_time",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo.py::test_the_slew_can_never_outlast_the_settle_time proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_cursor_left_in_a_text_field_is_no_hand",
+   "overturn": false,
+   "why": "cut stands: detail proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_after_that_ride_the_deck_you_were_on_still_answers",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_hand.py::test_a_controller_with_the_cursor_in_a_field_leaves_focus_and_the_meta_stack proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_controller_with_the_cursor_in_a_field_opens_the_stack_in_focus",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_latch.py::test_a_controllers_change_opens_the_stack_in_focus_and_moves_no_focus proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_scroll_in_a_field_is_no_hand",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_hand.py::test_a_modifier_held_in_a_field_is_no_hand proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_a_tapered_slider_typed_reports_too",
+   "overturn": false,
+   "why": "by_hand(True) is one line shared by every branch of the slider writer; the fader and typed-slider tests keep the typed-takes-focus outcome"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_the_mouse_and_a_live_item_still_count",
+   "overturn": false,
+   "why": "test_undo_stacks::test_the_panel_says_when_the_person_is_working_it proves a press is a hand through the real panel and its release frame"
+  },
+  {
+   "id": "tests/test_undo_hand.py::test_the_real_panel_a_slider_typed_takes_the_focus",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_hand.py::test_a_value_typed_into_a_slider_is_the_persons_own_change proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_launch_is_as_any_focus_event",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_latch.py::test_coming_to_a_deck_latches_it_and_a_push_opens_it_all_the_way_down proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_refusal_is_one_line_and_each_press_says_it_once",
+   "overturn": false,
+   "why": "cut stands: detail proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_the_same_inside_the_settle_time",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_latch.py::test_a_step_still_open_when_focus_comes_opens_nothing proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_the_mouse_passing_over_a_section_leaves_the_deck_open",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_latch.py::test_the_mouse_passing_over_is_no_focus_event proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_the_mouse_passing_then_a_press_is_where_the_latch_bites",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_latch.py::test_meta_is_one_rule_with_the_decks proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_finished_test_leaves_no_hand_and_no_load_behind",
+   "overturn": false,
+   "why": "cut stands: dead proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_show_loaded_then_crossing_a_section_opens_nothing",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_latch.py::test_a_show_load_is_a_push_where_you_are_and_no_door_past_the_rule proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_pad_whose_file_will_not_load_shuts_nothing",
+   "overturn": false,
+   "why": "the empty-step rule is the same code the failed-load test drives; the missing-file road pushes through the same push_on"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_real_load_latches_the_room_as_it_lands",
+   "overturn": false,
+   "why": "the mis-pressed pad test asserts the room latches after the pad lands and refuses the press"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_a_pad_with_the_mouse_over_a_section_still_shuts_the_room",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_latch.py::test_a_mis_pressed_pad_then_cmd_z_takes_nothing_from_the_room proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_away_and_back_with_the_mouse_in_a_meta_section_relatches_the_deck",
+   "overturn": false,
+   "why": "cut stands: tests/test_undo_latch.py::test_moving_the_panel_with_the_mouse_in_a_meta_section_leaves_meta_as_it_was proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_the_words_name_each_stack_from_birth",
+   "overturn": false,
+   "why": "cut stands: detail proves the outcome or the body pins a private detail"
+  },
+  {
+   "id": "tests/test_undo_latch.py::test_the_instances_own_undo_knows_no_latch",
+   "overturn": false,
+   "why": "only the module-level press reaches the latch; nothing in the app calls an instance's undo(), and a latch moved into Undo.undo would fail the many kept tests driving stacks directly"
+  }
+ ]
+}

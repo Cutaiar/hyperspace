@@ -1,0 +1,118 @@
+{
+ "unit": "host-4",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_placement.py::test_what_names_a_later_output_in_the_notes",
+   "overturn": false,
+   "why": "only the note's wording changes with `what`; the rect is the same as without it, and a note's text is not an outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_the_cap_stays_under_what_a_window_cannot_use",
+   "overturn": false,
+   "why": "a raised ZOOM_MAX fails the 1.5 cap row in test_start_zoom_follows_the_display"
+  },
+  {
+   "id": "tests/test_placement.py::test_window_zoom_survives_a_screen_lookup_that_fails",
+   "overturn": false,
+   "why": "screens() already tolerates a silent window system and on_screen is arithmetic; the Silent-window test holds the never-stops outcome"
+  },
+  {
+   "id": "tests/test_placement.py::test_screens_gives_each_its_frame_as_well_as_its_work_area",
+   "overturn": false,
+   "why": "the frame position is compared in the monitor-order test and drives the dock test"
+  },
+  {
+   "id": "tests/test_placement.py::test_an_ordinal_goes_before_a_screen_really_called_that",
+   "overturn": true,
+   "why": "its last case (a lone screen really called 'TV #2' beside a plain 'TV') is the only one that reaches match's fall-through from an out-of-range ordinal to the exact name; the label round-trip table has no such layout",
+   "break": "match is edited to return -1 (or the first of the family) when the ordinal exceeds the family instead of falling through to the exact-name step. Every kept test still passes (out-of-range 'MStar #3' still gives -1), but a config monitor naming a lone screen whose real name ends in ' #2' is no longer found and the window opens at the last position.",
+   "outcomes": [
+    "host.22"
+   ]
+  },
+  {
+   "id": "tests/test_placement.py::test_an_index_in_the_config_keeps_working",
+   "overturn": false,
+   "why": "place with an index is covered by the config-monitor tests, settle leaving an index alone by the settle test, and test_config covers numeric text being read"
+  },
+  {
+   "id": "tests/test_placement.py::test_what_is_a_name_and_what_is_not",
+   "overturn": false,
+   "why": "unit test of the private helper named"
+  },
+  {
+   "id": "tests/test_placement.py::test_before_the_window_system_a_name_is_kept_and_waits",
+   "overturn": false,
+   "why": "test_config's load test asserts a name stays 'MStar #2' through config.load, which is the outcome this pins"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_a_handler_someone_else_meant_to_install_is_left_alone",
+   "overturn": false,
+   "why": "spec only says the previous handlers are put back; restoring over a later handler breaks no stated outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_rule_costs_one_pass_over_the_lists",
+   "overturn": false,
+   "why": "pins an implementation cost, no outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_fit_size_caps_the_long_side_and_never_scales_up",
+   "overturn": false,
+   "why": "a sizing choice no spec outcome states"
+  },
+  {
+   "id": "tests/test_replay.py::test_fit_makes_the_new_texture_before_letting_the_old_one_go",
+   "overturn": false,
+   "why": "begin only fits a free slot, so releasing early cannot hurt the published or held frame"
+  },
+  {
+   "id": "tests/test_replay.py::test_an_empty_framebuffer_draws_nothing_and_publishes_nothing",
+   "overturn": false,
+   "why": "the minimised real-backend test covers the empty-framebuffer outcome; the rest is arithmetic"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_canvas_resize_leaves_a_held_frame_whole",
+   "overturn": true,
+   "why": "the kept held-frame test never changes the canvas size; this is the only test of a held frame surviving a resize, and the duplicate claim misses that",
+   "break": "the tap's resize is refactored to refit every slot to the new canvas size, or to reuse a leased slot, so a held frame's texture is released or resized in place. The held-at-rate-0 test never resizes and passes, but a channel frozen on panel:graph goes blank or the wrong size when the pane is dragged.",
+   "outcomes": [
+    "host.50"
+   ]
+  },
+  {
+   "id": "tests/test_replay.py::test_a_frame_dropped_on_another_thread_frees_its_texture_on_the_next_grab",
+   "overturn": false,
+   "why": "the rewrite of the held-frame test checks the pool shrinks after release, through the same lease __del__ path; the deque is internal bookkeeping"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_begin_that_fails_is_aborted_too",
+   "overturn": true,
+   "why": "the torn-draw test fails inside the draw, not inside begin; only this one drives the begin-failure arm of the abort",
+   "break": "grab is refactored so tap.begin sits outside the try that aborts, leaving only the draw inside it. A texture that cannot be made raises in begin, the outer except sets tap.error, but abort never runs. The control window's framebuffer stays bound to the tap and the next frames draw into it. The torn-draw test still passes.",
+   "outcomes": [
+    "host.50"
+   ]
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_render_on_two_displays_with_different_flips",
+   "overturn": false,
+   "why": "the function is gone; test_root_frame.py holds one other test, outside this unit"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_the_default_limit_is_two_seconds",
+   "overturn": false,
+   "why": "a changed LIMIT fails the 1.9 s and 2.1 s boundary in the stall test"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_no_line_until_the_log_has_entries",
+   "overturn": false,
+   "why": "an empty status on a fresh log is a cosmetic detail; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_pet_is_a_float_write",
+   "overturn": false,
+   "why": "asserts the private wd.last field; the stall test proves pet resets the clock"
+  }
+ ]
+}

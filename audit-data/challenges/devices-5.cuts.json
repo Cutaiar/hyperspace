@@ -1,0 +1,124 @@
+{
+ "unit": "devices-5",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_hands_room.py::test_a_level_palm_reads_level_on_every_lane",
+   "overturn": false,
+   "why": "No break named: level palm reads 0.5 on every lane is the zero-turn case of the per-lane test (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_tilted_mount_unlevelled_reads_the_tilt",
+   "overturn": false,
+   "why": "No break named: only asserts the wedge shows in pitch, the contrast the levelling test already depends on (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_tape_from_before_a_hot_reload_is_still_a_tape",
+   "overturn": false,
+   "why": "No break named: builds a pre-reload class copy of TapeSource; hot-reload shims are not an outcome (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_file_from_before_has_no_room_and_null_is_none",
+   "overturn": false,
+   "why": "No break named: mostly checks a hyperspace.hands/2 file reading as no room; old-schema reads are not an outcome (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_hands_page_draws_the_room_row_and_the_level_line",
+   "overturn": false,
+   "why": "No break named: patches imgui and _level with a wrapper and asserts only that the wrapper was called; no drawn output is checked (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_hot_reloaded_handsio_makes_its_room_state",
+   "overturn": false,
+   "why": "No break named: deletes private attributes to mimic a hot reload; hot-reload shims are not an outcome (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_learn_table_leaves_every_other_hand_lane_alone",
+   "overturn": false,
+   "why": "No break named: pins which source strings learn.whole_circle accepts; a membership list of a routing predicate (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_the_stale_time_and_the_palm_width_are_defined_once",
+   "overturn": false,
+   "why": "No break named: parses module source with ast to check where a constant is assigned (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_thinning_keeps_every_cue_its_own_first_frame",
+   "overturn": false,
+   "why": "No break named: tests a recording tool's _thinned helper in tools/, not an app outcome (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_the_recorded_tape_names_frames_it_holds",
+   "overturn": false,
+   "why": "No break named: checks fixture file consistency for cue bounds, not app behaviour (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_thinning_keeps_both_of_a_cues_bounds",
+   "overturn": false,
+   "why": "No break named: tests a recording tool's _thinned helper in tools/, not an app outcome (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_callback_only_raises_a_flag",
+   "overturn": false,
+   "why": "No break named: asserts the private changed flag; the never-in-poll rule is enforced by the stand-in create_window in every other test (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_twins_both_out_and_back_in_turn_keep_their_jobs_by_the_macs_id",
+   "overturn": true,
+   "why": "Not the same outcome: the kept either-twin test never has both twins away at once, so a pruned uid memory would still pass it (a returner takes the lowest free number, which is the same one). Only this test has both gone and the right one back first.",
+   "break": "A refactor of placement.labels/Hotplug drops each uid's remembered number once its display is gone. With both twins unplugged and the right one plugged back first, it takes TV #1 and the job of output 1 lands on the wrong monitor. The either-twin test still passes, because the left returns to the lowest free number anyway.",
+   "outcomes": [
+    "devices.40"
+   ]
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_broken_seen_costs_no_window",
+   "overturn": false,
+   "why": "No break named: corrupts the private seen table, an internal cache (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_stall_watch_with_windows_coming_and_going",
+   "overturn": true,
+   "why": "covered_by is a different scenario: test_watchdog never gives RenderWatch an empty or shrinking outputs list, and no kept test does.",
+   "break": "RenderWatch is changed so an empty outputs list (every display unplugged mid-show) reads as not presentable, or a closed window's dark record survives its return. Unplugging every display raises a false render stall banner, or the returning output is warned at once. test_one_dark_output and test_no_output_presenting both list two live outputs, so they pass.",
+   "outcomes": [
+    "devices.39"
+   ]
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_hold_can_be_tuned",
+   "overturn": false,
+   "why": "No break named: passes hold_s to the Hotplug constructor, a test injection; config test covers the real route (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_labels_with_nothing_held_are_the_arrangements",
+   "overturn": false,
+   "why": "No break named: asserts the private held dict contents and labels, already covered in test_placement (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_stand_in_with_no_id_goes_by_place",
+   "overturn": false,
+   "why": "No break named: asserts held stays empty for a stand-in lacking ids; internal bookkeeping (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_close_leaves_every_array_of_the_roots",
+   "overturn": false,
+   "why": "No break named: its own docstring says it cannot catch a wrong order on this Mac and the only assertion off darwin is that GL names still exist (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_flap_on_a_first_display_holds_the_frame_and_shows_it_on_the_other",
+   "overturn": false,
+   "why": "No break named: the function is no longer in tests/test_hotplug.py; commit 1c89dd0 removed it (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_flap_doesnt_resize_output_1s_frame",
+   "overturn": false,
+   "why": "No break named: the function is no longer in tests/test_hotplug.py; commit 1c89dd0 removed it (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_many_cycles_through_the_close_order_keep_the_picture",
+   "overturn": false,
+   "why": "No break named: the function is no longer in tests/test_hotplug.py; commit 1c89dd0 removed it (checked kept tests; the outcome it touches is held by a kept test or is not an app outcome)"
+  }
+ ]
+}

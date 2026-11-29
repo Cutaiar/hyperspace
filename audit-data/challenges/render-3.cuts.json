@@ -1,0 +1,91 @@
+{
+ "unit": "render-3",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_fractal_dive.py::test_a_dive_holding_a_point_never_lets_it_leave_the_middle",
+   "overturn": false,
+   "why": "only runs the non-default SETTLE_ON='point' alternative; the cell-mode dive test holds the shipped behaviour"
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_a_pan_made_inside_is_kept",
+   "overturn": false,
+   "why": "same framing-record path (fractal.py frame update) is exercised by the kept pan-during-a-dive test"
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_a_zoom_inside_is_about_the_middle",
+   "overturn": false,
+   "why": "needs the 'point' settle; zoom about the middle inside is held by the kept wheel-zoom and slowed-climb tests"
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_the_cpu_and_the_gpu_paths_draw_deep_in_a_dive",
+   "overturn": true,
+   "why": "the covering 300-level test only checks view state (zoom, pan, dive.z/w); it never calls fractal.frame or fractal.instances. No kept test draws a frame hundreds of levels down (the gpu tests dive at most 160 steps, about 22 halvings).",
+   "break": "A change to Walk/instances (path-cumulative transform, cull, float32 cast of the rows) that yields NaN/inf or zero cells once the path is hundreds of levels deep. The dive state stays finite and every kept test passes, but the picture goes empty or noisy deep in an endless dive.",
+   "outcomes": [
+    "render.10",
+    "render.11"
+   ]
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_either_settle_dives_without_a_jump",
+   "overturn": false,
+   "why": "the cell case is the same no-jump re-root the kept long-dive and grabbed-view tests prove; the point case is the unused alternative"
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_a_drawn_offset_keeps_the_middle_where_it_is_drawn",
+   "overturn": false,
+   "why": "depends on the 'point' settle and private fractal._middle; the room-placement centring is kept in the off-air room placement test"
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_the_deck_undo_drops_the_dive_reference_on_a_restore_from_another_dive",
+   "overturn": false,
+   "why": "asserts the private DiveFrame/seen field; the restored camera is held by the kept undo-a-load and camera-restore tests"
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_a_climb_on_air_and_off_air_ends_the_same",
+   "overturn": false,
+   "why": "go_outside's frame clear is masked by step's own clear (fractal.py ~508), which the kept off-air test proves; removing step's clear fails that test"
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_a_running_dive_makes_no_step",
+   "overturn": false,
+   "why": "a per-frame undo step while diving would break the n+2 count in the kept two-edits test"
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_a_crossing_out_goes_by_the_centred_pose",
+   "overturn": true,
+   "why": "the only test of an orbit frame at the top deciding the crossing by the centred pose; the monkeypatch is clumsy but the outcome (view stays inside the space) is real. The kept jump/grab tests never change yaw between steps, and the spin dive test is inside, not at the top.",
+   "break": "app._space passes the raw (uncentred) pan to fractal.wants_inside after an orbit. A shape that still overflows the box leaves the space and pops back to a bounded object, so the picture jumps; no kept test orbits at the top.",
+   "outcomes": [
+    "render.12",
+    "render.10"
+   ]
+  },
+  {
+   "id": "tests/test_fractal_grab.py::test_inside_the_flight_turns_and_moves_the_space",
+   "overturn": false,
+   "why": "identical coverage (same_as) to the room-placement flight test, which also folds a turn and move and checks the drawn points"
+  },
+  {
+   "id": "tests/test_fractal_grab.py::test_an_older_dive_class_still_steers_after_a_hot_reload",
+   "overturn": false,
+   "why": "hot-reload scaffolding, not an app outcome"
+  },
+  {
+   "id": "tests/test_fractal_grab.py::test_the_gpu_reads_the_same_reach",
+   "overturn": false,
+   "why": "asserts wk.cue equals a tuple built from the same fields; the real GPU placement is proved by the kept probe tests"
+  },
+  {
+   "id": "tests/test_fractal_dive.py::test_undoing_a_zoom_in_a_paused_dive_puts_the_cell_back",
+   "overturn": false,
+   "why": "function no longer exists in the file; paused-dive undo is held by test_undoing_a_pause_resumes_from_the_paused_view"
+  },
+  {
+   "id": "tests/test_fractal_gpu.py::test_the_instance_rows_of_a_known_dive",
+   "overturn": false,
+   "why": "row layout is an internal GPU feed format; the kept GPU probe tests consume fractal.instances rows and prove placement"
+  }
+ ]
+}

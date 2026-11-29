@@ -1,0 +1,509 @@
+{
+ "unit": "graph-7",
+ "area": "graph",
+ "tests": [
+  {
+   "id": "tests/test_graph_wires.py::test_a_wire_list_round_trips_and_d1_keys_read_as_wires",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_wire_into_an_output_overrides_its_switch_and_an_unnamed_output_keeps_them",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.8",
+    "graph.9"
+   ],
+   "rewrite": "split into: a wire into output.N image/hands is that window's port, an unnamed output reads the bus cable, a wire to a closed output.N is dormant in words, a load never writes a mute; drop the plan-36 placed/run/lookback asserts and the old switch-state (Shows) expectations",
+   "why": "asserts window ports and the dormant note but mixes them with placed=='wire', g.run and switch-state internals of the retired D1 frame"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_wire_of_the_wrong_type_or_into_a_missing_port_is_a_note_and_the_default",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.2",
+    "graph.3",
+    "graph.4",
+    "graph.5"
+   ],
+   "why": "table of refused wires each yielding one note and no wire, two-into-one refused, unreadable wires raise GraphError, and a load keeps the rest standing"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_cycle_of_wires_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.6"
+   ],
+   "why": "a two-node loop and a loop through the history are refused with the loop path in the notes and the rest of the wires stand"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_an_edit_lands_the_wire_through_the_loadable_and_says_its_refusals",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "graph.3"
+   ],
+   "why": "Edit.wire/unwire land in the loadable's section (one undo push, dirty, stub wiring) and a refused wire returns its note with nothing changed"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_dragging_an_image_cable_on_the_canvas_edits_the_spec_and_dirties_the_loadable",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_the_picker_adds_an_effect_instance_with_its_params",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_an_edit_is_one_undo_step",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a wire landed through Edit is one undo step and undo restores the renderer's wiring"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_hands_as_lines_through_the_acid_with_tracers_by_wires_alone",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_the_wire_built_check_sees_a_wired_composite",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "only checks the file-local helper _wire_built against composites it just built; no other test uses the helper, so it protects nothing about the app"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_no_corpus_loadable_places_an_effect",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_the_fixtures_load_clean_through_a_scratch_library",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_the_words_say_the_wires",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_wired_output_shows_its_picture_and_no_other_output_moves",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.8",
+    "graph.25"
+   ],
+   "why": "GL: history wired to output 2 shows the chain-less frame, output 1 equals the unwired render byte for byte, one chain run"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_hands_2_wired_to_the_glass_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.8",
+    "graph.24"
+   ],
+   "why": "GL: hands 2's layer wired to output 2's hands lays on only there, output 1 shows no layer"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_renderer_rebuilds_its_graph_when_an_edit_lands",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.10",
+    "new.1"
+   ],
+   "why": "an edit that changes the wiring builds a new graph and the same spec again does not"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_composite_wired_into_an_outputs_hands_is_laid_as_its_own_picture",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.24",
+    "graph.8"
+   ],
+   "why": "GL: a composite wired to output.2.hands is laid as its picture, matches output 1, and the presenter hand-off carries it"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_a_hands_wire_on_a_through_output_replaces_the_switch_hands",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.24",
+    "graph.8"
+   ],
+   "why": "GL: a hands wire into a through output replaces its switch hands, so both outputs match pixel for pixel and the chain runs once"
+  },
+  {
+   "id": "tests/test_graph_wires.py::test_an_aux_wire_leaves_a_placed_effect_where_it_sits",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks that an aux wire leaves a D1 placement alone, but a /7 frame has no placements (stub.wiring.placed == () is always true) and the rest is the migration's wires"
+  },
+  {
+   "id": "tests/test_hue_turn.py::test_a_slot_inherits_its_effects_field_when_the_effect_is_unfed_and_never_through_a_loop",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.15",
+    "graph.16"
+   ],
+   "why": "a slot reads its effect's knob field depth when the effect is unfed, and not when the slot feeds the field (loop, said)"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_field_into_a_knob_stands_and_keeps_its_depth",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.16",
+    "graph.1"
+   ],
+   "why": "a field wire with depth 0.25 is read with no note, written with depth only when not 1, and read back as written"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_knob_that_takes_no_field_says_why",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.16"
+   ],
+   "why": "a field into a choice, count or rate knob is refused with the reason in the note"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_depth_is_a_knobs_alone",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3"
+   ],
+   "why": "a depth on a picture wire is refused in a note"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_depth_that_is_no_number_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.2"
+   ],
+   "why": "a string, None, nan or bool depth raises GraphError naming the depth"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_picture_into_a_knob_names_to_field",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.4"
+   ],
+   "why": "a picture wired into a knob is refused and the note names To field"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_graph_draws_a_knobs_field_port_once_wired",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.16"
+   ],
+   "why": "the GRAPH view draws wave.amount's port only once a field is wired to it"
+  },
+  {
+   "id": "tests/test_knob_fields.py::test_a_slot_reads_its_effects_knob_fields",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "its one case (slot inherits the effect's knob field depth) is the first case of the hue-turn slot test, which adds the loop case",
+   "covered_by": "tests/test_hue_turn.py::test_a_slot_inherits_its_effects_field_when_the_effect_is_unfed_and_never_through_a_loop"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_matte_and_a_segment_are_mask_thumbnails_and_a_pin_is_no_node",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts entries of graphview.THUMBS and thumb_of, an internal table"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_segments_thumbnail_is_its_matte_in_grey_the_right_way_up",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19",
+    "graph.20"
+   ],
+   "why": "GL: a segment's thumbnail is grey and its worker's top rows land on top"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_motion_matte_is_grey_and_not_turned",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.19"
+   ],
+   "why": "GL: motion's matte is not flipped and its thumbnail matches its promoted picture"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_the_outputs_are_byte_identical_with_and_without_a_mask_thumbnail",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "GL: three frames of two outputs are byte for byte equal with and without mask thumbnails wanted"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_shown_mask_adds_no_readback_no_refit_and_no_second_feed",
+   "verdict": "keep",
+   "outcomes": [
+    "new.3"
+   ],
+   "why": "a wanted mask thumbnail costs no readback, no refit and the worker is fed once"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_the_system_lines_repainted_count_is_honest_for_a_mask",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches render.thumb_source to check a diagnostic counter on the SYSTEM page"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_refusal_is_in_the_nodes_words_and_clears_with_a_mask",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20"
+   ],
+   "why": "a segment says on its node why it makes no mask (mode, off, worker error) and clears when a mask lands"
+  },
+  {
+   "id": "tests/test_mask_thumbnails.py::test_a_segment_making_no_matte_has_no_thumbnail",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.20"
+   ],
+   "why": "an off segment makes no thumbnail and the worker is never fed"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_the_window_a_meta_lacks_is_asked_for",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.9"
+   ],
+   "why": "wanted_windows lists the outputs a section wires to (and a cut bus cable's) so a missing window is asked for"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_layer_is_in_the_world_only_when_laid_depth_aware",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "sets attributes of HandsLayer and reads its in_world property; same footprint as the sibling"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_fresh_hands_layer_has_its_downstream",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks constructor defaults of HandsLayer, a review-comment guard on an internal attribute"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_layer_behind_a_picture_is_found_through_every_pass",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.24"
+   ],
+   "why": "layers_behind walks through effect, resize, switch and delay write, so a depth-laid layer behind a pass is found; a cycle ends"
+  },
+  {
+   "id": "tests/test_person_words.py::test_a_clouds_wire_is_no_bus_cable",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches graphview's cuts, doc and land and compares an f-string it echoes; the only real checks are two wire predicates"
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_a_cloud_wire_is_saved_by_its_ends_never_by_a_cable_id",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "Wire.to_json and BusCuts.to_json by ends are asserted by the bus-cut round trip test",
+   "covered_by": "tests/test_plan36_bus.py::test_a_show_with_every_cable_standing_writes_no_meta"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_rewiring_output_1_changes_that_one_port_and_nothing_else",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_a_show_with_every_cable_standing_writes_no_meta",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.8"
+   ],
+   "why": "empty BusCuts write {}, cuts round-trip through to_json/read, unreadable entries are skipped"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.8"
+   ],
+   "why": "window_ports takes its own wire, else the bus cable, else nothing once cut"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_unwired_faces_are_plain_and_read_no_pattern",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_wired_faces_read_their_pattern_by_the_wire",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_unwired_a_mask_port_has_no_cover",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_wired_the_cover_is_the_scenes_faces_mask",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_canvas_draws_the_cover_cable_from_the_scenes_pin",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_unwired_a_layer_and_a_guide_are_empty",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_wired_a_layer_draws_its_hands_and_the_guide_splits_out_of_it",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_a_cloud_is_in_the_scene_where_it_is_wired_and_nowhere_else",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_unwired_a_depth_composite_and_an_output_test_no_depth",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_wired_the_scenes_depth_goes_to_a_composite_and_an_output",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_blend_is_each_composites_own_and_laid_the_layers",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_a_live_frame_refuses_a_look_back_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.28"
+   ],
+   "why": "a live frame refuses a look-back node and its wires with notes and the other wires stand"
+  },
+  {
+   "id": "tests/test_plan36_lookback_dream.py::test_the_seven_words_refuse_the_old_ports",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "refusing look-back wires (capture, echo) in words is the same rule the first test proves with the node and pin wires",
+   "covered_by": "tests/test_plan36_lookback_dream.py::test_a_live_frame_refuses_a_look_back_in_words"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_the_renderer_and_the_canvas_draw_nothing_unasked",
+   "verdict": "rewrite",
+   "outcomes": [
+    "graph.7"
+   ],
+   "rewrite": "assert build_graph(None) and build_graph(EMPTY) build only Output nodes and an unwired Wiring raises; drop the hasattr(G, 'wired') retired-name check and the migration's TODAY wires",
+   "why": "covers the empty frame and the unwired refusal but also pins a retired name's absence and the migration's frame"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_a_refused_wire_in_a_seven_is_dropped_with_a_note_not_defaulted",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.3"
+   ],
+   "why": "a load drops a wire to a missing port with a note, the port takes nothing and the save writes what runs"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_a_seven_frame_reads_no_placement",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.28"
+   ],
+   "why": "a live frame refuses an after/into placement with a note while placements=True still reads it"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_the_hands_entries_and_laid_are_always_written",
+   "verdict": "keep",
+   "outcomes": [
+    "graph.1"
+   ],
+   "why": "to_json writes the hands node and laid, over included, for hands 1 and declared hands"
+  },
+  {
+   "id": "tests/test_plan39_graph.py::test_segment_one_s_pins_are_drawn_once",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_the_look_sets_every_hands_node_and_leaves_the_rest",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_layer_that_reaches_an_output_is_left_as_it_is",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_a_layer_fed_by_another_hands_node_keeps_its_feed",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the tree (the corpus cut, #533, removed it with its fixtures); there is nothing left to keep"
+  },
+  {
+   "id": "tests/test_thumbnails.py::test_every_picture_kind_has_a_thumbnail_and_the_modulation_side_none",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts entries of the internal THUMBS table per node kind"
+  },
+  {
+   "id": "tests/test_wave_patch.py::test_a_saved_wave_look_draws_the_same_as_its_patch",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "each saved Wave look draws through the real renderer within a rounding bound of its patch of primitives"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "An edit on the GRAPH page (wire, unwire, drop node, set depth) lands through the loadable's graph section as one undo step, dirties the patch, gives the renderer the new wiring, and a refused wire changes nothing and says why.",
+   "severity": 2,
+   "why": "the node editor's edits are what the owner draws with, and no graph outcome covers how they land"
+  },
+  {
+   "outcome": "Wave (a convenience effect) draws every saved Wave look as its patch of field primitives does, within a stated rounding bound, so the file may stay for speed.",
+   "severity": 2,
+   "why": "an owner decision in DECISIONS.md (a convenience is a patch, proven) held by this test, not in any part's spec"
+  },
+  {
+   "outcome": "A GRAPH mask thumbnail is not part of a render: the outputs are byte for byte the same with it wanted or not, and it costs no readback, no refit and no second worker feed.",
+   "severity": 2,
+   "why": "the graph spec has no thumbnail outcome (panel and render specs own the page and the copy rate), yet a thumbnail that moved a pixel or fed the worker twice would harm the show"
+  }
+ ]
+}

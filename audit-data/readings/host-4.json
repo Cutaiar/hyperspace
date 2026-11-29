@@ -1,0 +1,612 @@
+{
+ "unit": "host-4",
+ "area": "host",
+ "tests": [
+  {
+   "id": "tests/test_placement.py::test_first_launch_places_as_before",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "no file, one screen: render and controls open at the default spots with no note"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_remembered_rect_is_restored",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "a saved rect on a connected screen is returned as is"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_rect_on_a_screen_that_is_gone_falls_back",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "saved on an unplugged projector: default spot on the primary and a note naming both"
+  },
+  {
+   "id": "tests/test_placement.py::test_an_off_screen_rect_falls_back",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "slivers, below and above the work area fall back with a note; just enough showing is kept"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_config_monitor_beats_the_remembered_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "config monitor=1 opens at the default spot there despite a remembered rect on screen 0"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_remembered_rect_on_the_configured_screen_is_kept",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "a remembered rect on the configured screen is kept"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_config_monitor_that_is_not_there_is_a_note",
+   "verdict": "rewrite",
+   "outcomes": [
+    "host.21"
+   ],
+   "rewrite": "assert the fallback rect and that a note is returned for a missing, non-numeric or odd monitor value, not the exact note wording",
+   "why": "covers the unplugged-projector fallback but compares full note strings, which are wording"
+  },
+  {
+   "id": "tests/test_placement.py::test_what_names_a_later_output_in_the_notes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "only checks that the note text contains the output's label and omits two phrases, which is wording"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_remembered_size_is_clipped_to_its_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "an oversized remembered rect is clipped to its screen, default control width is clipped, a rect the clip would push off-screen falls back"
+  },
+  {
+   "id": "tests/test_placement.py::test_save_round_trips_and_render_is_a_list",
+   "verdict": "keep",
+   "outcomes": [
+    "host.23"
+   ],
+   "why": "saves, reloads and re-places rects, leaves no tmp file, keeps the label per window"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_none_keeps_the_old_entry",
+   "verdict": "keep",
+   "outcomes": [
+    "host.23"
+   ],
+   "why": "a minimised or unrestorable window keeps its old entry; an empty slot is a first launch"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_bad_file_is_ignored",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21",
+    "host.23"
+   ],
+   "why": "six malformed or foreign-schema windows.json texts all load as empty"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_bad_file_is_ignored_entry_by_entry",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21",
+    "host.23"
+   ],
+   "why": "thirteen bad entries each cost only that window; the other keeps its rect"
+  },
+  {
+   "id": "tests/test_placement.py::test_an_unwritable_home_costs_only_the_memory",
+   "verdict": "keep",
+   "outcomes": [
+    "host.23"
+   ],
+   "why": "a failed save says so on stderr, raises nothing, creates no folder and leaves no tmp"
+  },
+  {
+   "id": "tests/test_placement.py::test_screens_reads_the_work_areas_in_monitor_order",
+   "verdict": "keep",
+   "outcomes": [
+    "host.21"
+   ],
+   "why": "screens() reads fake glfw monitors in order, tolerates a window system that won't say, and place with none returns the size"
+  },
+  {
+   "id": "tests/test_placement.py::test_placement_imports_nothing_from_the_package",
+   "verdict": "keep",
+   "outcomes": [
+    "host.12"
+   ],
+   "why": "AST walk asserts placement imports nothing from hyperspace, glfw, moderngl or imgui"
+  },
+  {
+   "id": "tests/test_placement.py::test_start_zoom_follows_the_display",
+   "verdict": "keep",
+   "outcomes": [
+    "host.25"
+   ],
+   "why": "table of display heights gives 1.3 from 960, easing to 1 at 720, sqrt rule above and the 1.5 cap"
+  },
+  {
+   "id": "tests/test_placement.py::test_the_cap_stays_under_what_a_window_cannot_use",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts ZOOM_READ < ZOOM_MAX < 1.89, the constants' own values; the cap's behaviour is in the 2700 case",
+   "covered_by": "tests/test_placement.py::test_start_zoom_follows_the_display"
+  },
+  {
+   "id": "tests/test_placement.py::test_window_zoom_reads_the_display_the_window_is_on",
+   "verdict": "keep",
+   "outcomes": [
+    "host.25"
+   ],
+   "why": "zoom follows the screen the window's position is on, across two fake screens"
+  },
+  {
+   "id": "tests/test_placement.py::test_window_zoom_never_stops_a_launch",
+   "verdict": "keep",
+   "outcomes": [
+    "host.25"
+   ],
+   "why": "a window system that raises or a window on no screen gives 1.3 instead of failing"
+  },
+  {
+   "id": "tests/test_placement.py::test_window_zoom_survives_a_screen_lookup_that_fails",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "monkeypatches the private on_screen to raise; the never-stops outcome is held by the Silent-window test",
+   "covered_by": "tests/test_placement.py::test_window_zoom_never_stops_a_launch"
+  },
+  {
+   "id": "tests/test_placement.py::test_two_screens_of_one_name_are_two_screens_not_a_first_hit",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "'MStar #1' and '#2' find the two twins, out-of-range ordinals find none"
+  },
+  {
+   "id": "tests/test_placement.py::test_the_ordinal_counts_across_the_desk_not_the_plug_order",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "ordinals follow left to right whatever order the window system lists twins; stacked go top to bottom"
+  },
+  {
+   "id": "tests/test_placement.py::test_the_dock_does_not_flip_stacked_twins",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "ordinal goes by the monitor frame so a dock narrowing a work area does not flip stacked twins"
+  },
+  {
+   "id": "tests/test_placement.py::test_screens_gives_each_its_frame_as_well_as_its_work_area",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the Screen tuple with frame position is already compared in the monitor-order test",
+   "covered_by": "tests/test_placement.py::test_screens_reads_the_work_areas_in_monitor_order"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_name_is_exact_and_whole",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "'TV' does not match 'TV Samsung', case and substring do not match, spaces are trimmed"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_twin_alone_is_used_and_said_every_time",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "a lone twin is used with a note every time; a missing ordinal is refused saying how many there are"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_macs_own_numbers_do_not_count",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "a Mac's ' (n)' is not counted, an exact name is used with a warning, a bare family is two screens"
+  },
+  {
+   "id": "tests/test_placement.py::test_an_ordinal_goes_before_a_screen_really_called_that",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "its cases (a screen really named 'TV #2') are in the labels round-trip table of the every-label test",
+   "covered_by": "tests/test_placement.py::test_every_label_finds_its_own_screen"
+  },
+  {
+   "id": "tests/test_placement.py::test_an_ordinal_of_any_length_never_raises",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "hostile ordinals (5000 digits, unicode digits, negative) match nothing and never raise at launch"
+  },
+  {
+   "id": "tests/test_placement.py::test_every_label_finds_its_own_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "for eleven screen layouts every label from labels() matches back to its own screen"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_bare_name_on_two_screens_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "a bare name on twins settles to the first screen with a note naming the ordinals"
+  },
+  {
+   "id": "tests/test_placement.py::test_settle_makes_names_indices_once_and_leaves_the_rest",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22"
+   ],
+   "why": "settle turns a name into an index once, unknown name becomes -1 with a note, indices untouched"
+  },
+  {
+   "id": "tests/test_placement.py::test_a_settled_name_places_the_window_on_that_screen",
+   "verdict": "keep",
+   "outcomes": [
+    "host.22",
+    "host.21"
+   ],
+   "why": "a settled 'MStar #2' opens the control window on that screen and the configured screen beats the remembered one"
+  },
+  {
+   "id": "tests/test_placement.py::test_an_index_in_the_config_keeps_working",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "place with monitor=1 is covered by the config-monitor test and settle leaving an index alone by the settle test; the rest is private read/named",
+   "covered_by": "tests/test_placement.py::test_a_config_monitor_beats_the_remembered_screen"
+  },
+  {
+   "id": "tests/test_placement.py::test_what_is_a_name_and_what_is_not",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "unit test of the private helper placement.named"
+  },
+  {
+   "id": "tests/test_placement.py::test_before_the_window_system_a_name_is_kept_and_waits",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the private kept and index helpers' return values that config.load uses"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_the_first_signal_asks_the_loop_to_quit_and_arms_the_backstop",
+   "verdict": "keep",
+   "outcomes": [
+    "host.8"
+   ],
+   "why": "first SIGINT sets Quit.at and arms a kernel alarm within QUIT_HARD_S without a Python SIGALRM handler"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_the_restore_disarms_the_backstop_and_gives_the_signals_back",
+   "verdict": "keep",
+   "outcomes": [
+    "host.8"
+   ],
+   "why": "restore cancels the alarm and puts SIGINT and SIGALRM handlers back"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_a_deadline_someone_else_set_is_never_taken_over",
+   "verdict": "keep",
+   "outcomes": [
+    "host.8"
+   ],
+   "why": "a caller's running interval timer is not armed over, not shortened by restore"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_a_handler_someone_else_meant_to_install_is_left_alone",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "a restore that leaves a handler installed over ours is not in the outcome, which only says the previous handlers are put back"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_a_second_ctrl_c_inside_the_grace_window_is_a_double_tap",
+   "verdict": "keep",
+   "outcomes": [
+    "host.8"
+   ],
+   "why": "a second SIGINT inside the grace window is ignored and does not force exit"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_a_ctrl_c_after_the_grace_window_leaves_at_once",
+   "verdict": "keep",
+   "outcomes": [
+    "host.8"
+   ],
+   "why": "a second SIGINT at the grace limit calls the hard exit"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_sigterm_is_nobody_of_ours",
+   "verdict": "keep",
+   "outcomes": [
+    "host.8"
+   ],
+   "why": "installing leaves SIGTERM's disposition untouched and a second install returns the same Quit"
+  },
+  {
+   "id": "tests/test_replay.py::test_only_the_page_windows_own_list_is_kept",
+   "verdict": "keep",
+   "outcomes": [
+    "host.49"
+   ],
+   "why": "only the GRAPH page window's list passes; side pane, popups, tooltips, foreground and background are dropped"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_rule_costs_one_pass_over_the_lists",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "monkeypatches replay.keep to count calls: pins an implementation cost, not an outcome"
+  },
+  {
+   "id": "tests/test_replay.py::test_fit_size_caps_the_long_side_and_never_scales_up",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests outputs.fit_size's caps, a sizing choice for the tap that no spec outcome states"
+  },
+  {
+   "id": "tests/test_replay.py::test_scissor_moves_scales_and_clips_to_the_canvas",
+   "verdict": "keep",
+   "outcomes": [
+    "host.49"
+   ],
+   "why": "clip rects are moved to the canvas origin, scaled with the tap, and rects outside the canvas are dropped"
+  },
+  {
+   "id": "tests/test_replay.py::test_spans_cut_the_pane_decorations_out_of_a_command",
+   "verdict": "keep",
+   "outcomes": [
+    "host.49"
+   ],
+   "why": "index spans cut the side pane's decorations out of a command in every before/around/inside case"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_projection_maps_the_canvas_rect_onto_clip_space",
+   "verdict": "keep",
+   "outcomes": [
+    "host.49"
+   ],
+   "why": "the matrix maps canvas corners to clip corners so the canvas rect fills the tap"
+  },
+  {
+   "id": "tests/test_replay.py::test_grab_takes_the_wish_and_draws_nothing_without_the_page",
+   "verdict": "keep",
+   "outcomes": [
+    "host.50"
+   ],
+   "why": "grab consumes the wish and returns False when GRAPH did not draw or the tap was not wanted"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_backend_still_has_what_draw_lists_reaches_for",
+   "verdict": "keep",
+   "outcomes": [
+    "host.50"
+   ],
+   "why": "missing_backend_names is empty on the installed backend and names a renamed attribute"
+  },
+  {
+   "id": "tests/test_replay.py::test_fit_makes_the_new_texture_before_letting_the_old_one_go",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "unit test of outputs.Offscreen.fit's make-then-release order with a fake context"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_failing_grab_is_the_taps_error_never_a_raise",
+   "verdict": "keep",
+   "outcomes": [
+    "host.50"
+   ],
+   "why": "a grab that raises returns False, sets tap.error and publishes no frame"
+  },
+  {
+   "id": "tests/test_replay.py::test_an_empty_framebuffer_draws_nothing_and_publishes_nothing",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the 0x0 display case is shown through the real backend in the minimised test; the rest is framebuffer_size arithmetic",
+   "covered_by": "tests/test_replay.py::test_a_minimised_window_grabs_nothing_through_the_real_backend"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_canvas_is_replayed_into_the_tap_without_what_lies_over_it",
+   "verdict": "keep",
+   "outcomes": [
+    "host.49"
+   ],
+   "why": "real imgui frame on GL: the tap holds only the canvas colour, with no side pane, tooltip, head or foreground"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_frame_held_at_rate_0_keeps_its_pixels_beside_a_live_reader",
+   "verdict": "rewrite",
+   "outcomes": [
+    "new.1"
+   ],
+   "rewrite": "assert via the public lease/texture that a held frame's pixels stay unchanged under later grabs and the pool shrinks after release, without reaching into tap._slots",
+   "why": "a frozen panel:graph frame not being overwritten by later grabs is real but absent from the spec and the test reads private slots"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_canvas_resize_leaves_a_held_frame_whole",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same held-frame-survives-later-grabs outcome, with resize added; counts private slots and allocations",
+   "covered_by": "tests/test_replay.py::test_a_frame_held_at_rate_0_keeps_its_pixels_beside_a_live_reader"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_frame_dropped_on_another_thread_frees_its_texture_on_the_next_grab",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the lease return deque (tap._returns) and slot counts, the pool's internal bookkeeping"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_begin_that_fails_is_aborted_too",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same abort-publishes-nothing outcome as the torn-draw test, driven through private _next/_prev",
+   "covered_by": "tests/test_replay.py::test_a_draw_that_fails_publishes_nothing"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_minimised_window_grabs_nothing_through_the_real_backend",
+   "verdict": "keep",
+   "outcomes": [
+    "host.50"
+   ],
+   "why": "with a 0x0 display the real backend grab returns False with no error and the next normal grab publishes"
+  },
+  {
+   "id": "tests/test_replay.py::test_a_draw_that_fails_publishes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "host.50"
+   ],
+   "why": "a draw torn mid-way leaves tex, frame_no and at untouched, sets the tap's error and the next grab is whole"
+  },
+  {
+   "id": "tests/test_replay.py::test_the_viewport_is_put_back_after_a_grab",
+   "verdict": "keep",
+   "outcomes": [
+    "host.50"
+   ],
+   "why": "the GL viewport the loop set is restored after a grab"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_render_on_two_displays_with_different_flips",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "this function no longer exists in test_root_frame.py (the file has one test, the crossfade-on-another-shape test, not in this unit); the unit entry is stale"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_the_default_limit_is_two_seconds",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "asserts the LIMIT constant; the 1.9 s no-stall, 2.1 s stall boundary is in the stall test",
+   "covered_by": "tests/test_watchdog.py::test_a_stall_is_logged_once_with_every_thread"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_stall_is_logged_once_with_every_thread",
+   "verdict": "keep",
+   "outcomes": [
+    "host.18"
+   ],
+   "why": "fake clock: no entry under 2 s, one entry with patch and thread stacks past it, a second after a pet, status counts them"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_no_line_until_the_log_has_entries",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks only that status is empty and counts empty on a fresh log"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_frame_that_blocks_is_caught_by_the_thread",
+   "verdict": "keep",
+   "outcomes": [
+    "host.18"
+   ],
+   "why": "real thread: a blocking frame is dumped once naming the blocker and the loop goes on"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_sigusr1_dumps_on_demand",
+   "verdict": "keep",
+   "outcomes": [
+    "host.18"
+   ],
+   "why": "SIGUSR1 writes a raw dump with the current thread and the status counts it"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_it_never_stops_the_show",
+   "verdict": "keep",
+   "outcomes": [
+    "host.20"
+   ],
+   "why": "a log that won't open leaves the watchdog off with the reason, a raising check is kept on error and the thread lives"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_pet_is_a_float_write",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts that pet stores its argument in wd.last, the private field"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_raising_draw_is_logged_once_with_its_traceback_and_bannered",
+   "verdict": "keep",
+   "outcomes": [
+    "host.19",
+    "host.3"
+   ],
+   "why": "drives app.frame with a raising draw: one render error per distinct error with traceback, panel still draws, banner then sticky summary until dismissed"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_stranded_target_nonfinite_params_and_warnings_are_logged_once",
+   "verdict": "keep",
+   "outcomes": [
+    "host.19"
+   ],
+   "why": "stranded framebuffer, non-finite params and warnings are each logged once and a dismissed warning does not return"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_render_window_that_stops_presenting_is_logged",
+   "verdict": "keep",
+   "outcomes": [
+    "host.19"
+   ],
+   "why": "3 s of unpresentable frames gives one render stall entry with window state and banner; recovery clears it and re-arms"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_the_backend_reads_the_window_state",
+   "verdict": "keep",
+   "outcomes": [
+    "host.19"
+   ],
+   "why": "GlfwBackend.window_state reports presentable and monitor from fake glfw and flips on minimise"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_a_stall_that_holds_the_gil_is_caught_by_the_c_backstop",
+   "verdict": "keep",
+   "outcomes": [
+    "host.18"
+   ],
+   "why": "a subprocess holding the GIL gets a raw dump from faulthandler's timer"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_one_dark_output_of_two_is_a_warning_not_a_stall",
+   "verdict": "keep",
+   "outcomes": [
+    "host.19"
+   ],
+   "why": "one dark output of two is a warning naming it once, no stall; a failed present is logged with its traceback"
+  },
+  {
+   "id": "tests/test_watchdog.py::test_no_output_presenting_is_the_stall",
+   "verdict": "keep",
+   "outcomes": [
+    "host.19"
+   ],
+   "why": "both outputs dark is one render stall and no per-output warning"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A panel:graph frame a channel holds at rate 0 keeps its pixels while later grabs go on; letting it go frees its texture",
+   "severity": 2,
+   "why": "the tap's leased texture pool is how a frozen GRAPH channel avoids showing later frames; only test_replay covers it"
+  }
+ ]
+}

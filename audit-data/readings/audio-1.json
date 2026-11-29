@@ -1,0 +1,796 @@
+{
+ "unit": "audio-1",
+ "area": "audio",
+ "tests": [
+  {
+   "id": "tests/test_analyzer.py::test_legacy_layout_is_bit_exact",
+   "verdict": "keep",
+   "why": "drives the legacy layout and the frozen LegacyChain over three clips and two cadences and asserts inp and out array_equal each frame",
+   "outcomes": [
+    "audio.1"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_legacy_layout_bins_match_the_reference_rounding",
+   "verdict": "cut",
+   "why": "asserts private _wlo/_whi/_w arrays against band_bins; the reference parity is held by the bit-exact test and band_bins by test_audio's rounding test",
+   "reason": "detail",
+   "covered_by": "tests/test_audio.py::test_band_bins_round_like_the_reference"
+  },
+  {
+   "id": "tests/test_analyzer.py::test_edges_and_centre_q_are_inverses",
+   "verdict": "keep",
+   "why": "checks edges/centre_q invert on the legacy bands, lo*hi=f^2 and hi-lo=f/q",
+   "outcomes": [
+    "audio.9"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_curve_shapes",
+   "verdict": "keep",
+   "why": "checks each curve's peak 1, half-power edges, RECT flat and mean-1 bin weights",
+   "outcomes": [
+    "audio.9"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_curves_read_the_spectrum_differently",
+   "verdict": "keep",
+   "why": "feeds an edge tone and compares the band envelope across curves: rect > gauss/butter > tri",
+   "outcomes": [
+    "audio.9"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_narrow_band_falls_back_to_its_nearest_bin",
+   "verdict": "keep",
+   "why": "a 25 Hz Q20 band reads exactly the nearest bin at weight 1",
+   "outcomes": [
+    "audio.9"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_set_band_keeps_trackers_and_recouples",
+   "verdict": "keep",
+   "why": "retunes a band, asserts env kept, layout_version unchanged, names kept or by centre, coupling recomputed",
+   "outcomes": [
+    "audio.8",
+    "audio.10"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_add_remove_move",
+   "verdict": "keep",
+   "why": "asserts add goes into the widest gap with default strip, others keep trackers, move changes strip order only, limits at 16 and 1",
+   "outcomes": [
+    "audio.6"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_strip_order_does_not_change_the_math",
+   "verdict": "keep",
+   "why": "a reversed strip gives the legacy lanes reversed bit for bit over 240 frames",
+   "outcomes": [
+    "audio.7"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_sixteen_bands_stay_in_range",
+   "verdict": "keep",
+   "why": "16 bands over a sweep stay finite, >=0 and below CEIL each frame",
+   "outcomes": [
+    "audio.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_history_shape_axis_and_cadence",
+   "verdict": "keep",
+   "why": "checks history shape, log axis, floor, one column per frame, long frame repeats, peak at the tone",
+   "outcomes": [
+    "audio.13"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_band_curve_on_the_history_axis",
+   "verdict": "keep",
+   "why": "band_curve peaks at 1 and is 1 inside edges, 0 outside, on the history axis",
+   "outcomes": [
+    "audio.13"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_layout_round_trip",
+   "verdict": "keep",
+   "why": "round-trips layout through a new Analyzer, case-insensitive tags, refuses empty, 17 bands and wrong params length",
+   "outcomes": [
+    "audio.5",
+    "audio.10"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_apply_layout_keeps_state_by_index_and_params_unless_given",
+   "verdict": "keep",
+   "why": "apply_layout keeps env and strips by index, defaults new bands, replaces params when given",
+   "outcomes": [
+    "audio.5"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_scene_rows_past_the_layout_take_the_default_row",
+   "verdict": "keep",
+   "why": "a six-row scene onto seven bands gives the last band the default strip and keeps the layout",
+   "outcomes": [
+    "audio.12"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_scene_rows_are_the_strip_keys_only",
+   "verdict": "keep",
+   "why": "scene_rows drops layout keys, apply_scene_band lands int fn and resets shaper state",
+   "outcomes": [
+    "audio.12"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_the_scene_combo_and_the_strip_follow_each_other",
+   "verdict": "keep",
+   "why": "selecting a scene and loading the same strip patch land the same strip and the combo follows a strip load",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_band_params_follow_the_layout",
+   "verdict": "keep",
+   "why": "band add/remove rebuilds band.* params, selects the new band, last band stays",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_control_apply_layout_rebuilds_and_restore_lands_values",
+   "verdict": "keep",
+   "why": "apply_layout rebuilds the registry and restore lands band values, reporting a missing id",
+   "outcomes": [
+    "audio.5",
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_move_band_keeps_the_open_strip_on_its_band",
+   "verdict": "keep",
+   "why": "moving a band leaves selb on the moved band and relabels its params",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_reset_all_re_tunes_the_bands_loaded_and_undo_is_whole",
+   "verdict": "keep",
+   "why": "reset all keeps seven bands, sets the scene strip, second press undoes whole",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_the_combo_is_clean_on_any_layout_and_undo_gives_the_strip_back",
+   "verdict": "keep",
+   "why": "scene select reads clean on a seven-band layout and reset undo puts the strip's patch name back",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_an_edited_band_preset_is_re_applied_with_its_layout",
+   "verdict": "keep",
+   "why": "poll re-applies an edited band preset file with its layout and new value",
+   "outcomes": [
+    "audio.5"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_a_partial_band_preset_fills_from_the_defaults",
+   "verdict": "keep",
+   "why": "a band preset missing a key lands the default value for it",
+   "outcomes": [
+    "audio.12"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_a_scene_lands_on_the_base_and_reads_clean",
+   "verdict": "keep",
+   "why": "a scene select writes the param base, reads clean, reset band keeps it",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_a_strip_load_is_a_scene_change_for_the_undo",
+   "verdict": "keep",
+   "why": "loading a strip drops the armed reset undo and applies the layout",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_audio_engine_carries_the_layout_across_sources",
+   "verdict": "keep",
+   "why": "_fresh_chain keeps layout, strips and gain with fresh trackers",
+   "outcomes": [
+    "audio.17"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_balanced_is_the_default_table_and_the_reference_edges",
+   "verdict": "keep",
+   "why": "Balanced scene rows equal default_params and its layout equals the reference edges",
+   "outcomes": [
+    "audio.12",
+    "audio.9"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_manual_normalisation_makes_trim_monotonic",
+   "verdict": "keep",
+   "why": "on MANUAL, sweeping trim down never raises out per band and a 20 dB cut is felt",
+   "outcomes": [
+    "audio.4"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer.py::test_auto_is_the_default_and_a_scene_without_the_key_lands_auto",
+   "verdict": "keep",
+   "why": "a scene without norm resets a MANUAL band to AUTO and norm stays int",
+   "outcomes": [
+    "audio.12",
+    "audio.4"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_a_group_has_one_record_and_any_other_says_its_key",
+   "verdict": "keep",
+   "why": "asserts band is called analyzer in word, title, part and others say their key",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_a_group_of_any_value_has_words_and_no_type_error",
+   "verdict": "keep",
+   "why": "non-text group values give str(value) without raising",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_a_patch_whose_group_is_not_text_is_refused_in_words",
+   "verdict": "keep",
+   "why": "a patch with a non-text group is refused in words by check and read_patch",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_the_registry_keeps_its_docstring",
+   "verdict": "cut",
+   "why": "asserts the Registry docstring text, which no outcome reads",
+   "reason": "insolvent"
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_a_refusal_says_the_word_not_the_key",
+   "verdict": "keep",
+   "why": "a patch refusal for group band says (analyzer)",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_the_section_head_is_the_analyzer_and_the_strip_still_the_band_group",
+   "verdict": "keep",
+   "why": "the drawn section is headed analyzer tuning over the band group",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_the_tuning_node_still_opens_its_section",
+   "verdict": "cut",
+   "why": "checks ui_graph.home_page mapping of a graph node to a page, navigation wiring not a word the panel says",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_the_tuning_node_keeps_its_layout_key_and_says_its_title",
+   "verdict": "keep",
+   "why": "the group node keeps id group:band and labels analyzer tuning, others by key",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_the_analyzer_node_counts_its_bands",
+   "verdict": "cut",
+   "why": "pins the exact summary string '0 bands \u00b7 0 patched' of an empty node",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_a_route_and_a_refusal_say_analyzer",
+   "verdict": "keep",
+   "why": "row_words for lane:0 says analyzer 1 and the graph noun is the analyzer",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_the_desk_says_analyzer_and_a_step_fits_a_small_button",
+   "verdict": "keep",
+   "why": "desk text for band.select, a step and reset all say analyzer",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_no_param_of_the_analyzer_is_called_band_alone",
+   "verdict": "cut",
+   "why": "pins a label choice of each band param, a cosmetic",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_a_trash_row_says_the_word",
+   "verdict": "keep",
+   "why": "a trash row of group band is tagged analyzer \u00b7 library",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_analyzer_words.py::test_the_saved_names_stayed",
+   "verdict": "keep",
+   "why": "band.* ids, group key and the analyzer section keys stay unchanged",
+   "outcomes": [
+    "new.2"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_preselect_picks_the_first_loopback_else_the_first_device",
+   "verdict": "keep",
+   "why": "preselect returns first loopback, else 0",
+   "outcomes": [
+    "audio.20"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_the_engine_lists_input_capable_devices_once_and_preselects_the_loopback",
+   "verdict": "keep",
+   "why": "no scan at construction, lists input devices once, selects the loopback",
+   "outcomes": [
+    "audio.20"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_rescan_reads_the_list_again_and_keeps_the_selection_by_name",
+   "verdict": "keep",
+   "why": "rescan keeps the selected device by name and falls back when it vanishes",
+   "outcomes": [
+    "audio.20"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_a_failed_scan_is_an_error_not_a_crash_and_a_rescan_clears_it",
+   "verdict": "keep",
+   "why": "a raising scan gives an empty list and error, rescan clears it",
+   "outcomes": [
+    "audio.20"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_rescan_on_a_never_read_list_scans_once",
+   "verdict": "keep",
+   "why": "rescan on an unscanned engine scans exactly once",
+   "outcomes": [
+    "audio.20"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_start_mic_opens_the_device_and_samples_reach_the_chain_on_step",
+   "verdict": "keep",
+   "why": "callback only fills the ring; step drains once, feeds the analyser and steps the chain each frame",
+   "outcomes": [
+    "audio.14",
+    "audio.15",
+    "audio.17"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_start_mic_failure_is_reported_and_leaves_the_engine_off",
+   "verdict": "keep",
+   "why": "a failing input returns False with an error and engine off",
+   "outcomes": [
+    "audio.18"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_stop_closes_the_stream_and_the_chain_freezes",
+   "verdict": "keep",
+   "why": "stop closes the stream, turns off, and step then does nothing",
+   "outcomes": [
+    "audio.18",
+    "audio.14"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_a_source_switch_keeps_the_bands_and_the_faders",
+   "verdict": "keep",
+   "why": "starting the mic keeps gain, dyn, trim and band strips",
+   "outcomes": [
+    "audio.17"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_start_file_attaches_once_at_the_tracks_rate",
+   "verdict": "keep",
+   "why": "file start builds one analyser at the track rate and reports duration",
+   "outcomes": [
+    "audio.17",
+    "audio.19"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_playback_callback_feeds_the_ring_and_position_counts_played_frames",
+   "verdict": "keep",
+   "why": "output callback writes the track and ring, position counts frames, loops past the end",
+   "outcomes": [
+    "audio.19",
+    "audio.14"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_pause_emits_silence_keeps_the_ring_filling_and_freezes_position",
+   "verdict": "keep",
+   "why": "pause outputs silence into the ring, freezes position, resume continues",
+   "outcomes": [
+    "audio.19"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_restart_returns_to_zero_and_keeps_the_transport_state",
+   "verdict": "keep",
+   "why": "restart goes to zero keeping play or pause",
+   "outcomes": [
+    "audio.19"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_a_bad_file_is_an_error_and_nothing_opens",
+   "verdict": "keep",
+   "why": "an undecodable file returns False with an error and opens no stream",
+   "outcomes": [
+    "audio.18"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_an_output_that_will_not_open_leaves_no_track",
+   "verdict": "keep",
+   "why": "a failing output leaves no track and engine off",
+   "outcomes": [
+    "audio.18"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_a_tone_peaks_in_its_bin_and_the_spectrum_is_smoothed_by_the_constant",
+   "verdict": "keep",
+   "why": "tone peaks in the reference bin and second read follows the 0.15 smoothing",
+   "outcomes": [
+    "audio.1"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_feed_keeps_the_most_recent_fft_size_samples",
+   "verdict": "keep",
+   "why": "feed keeps the latest FFT_SIZE samples on short and oversize pushes",
+   "outcomes": [
+    "audio.14"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_band_bins_round_like_the_reference",
+   "verdict": "keep",
+   "why": "band_bins floors and ceils like the reference, never bin 0 or fewer than two",
+   "outcomes": [
+    "audio.9"
+   ]
+  },
+  {
+   "id": "tests/test_audio.py::test_transport_position_math",
+   "verdict": "cut",
+   "why": "sets private transport fields to check pause, resume, loop fold and restart, all proved through the stream in the pause and playback tests",
+   "reason": "duplicate",
+   "covered_by": "tests/test_audio.py::test_pause_emits_silence_keeps_the_ring_filling_and_freezes_position"
+  },
+  {
+   "id": "tests/test_audio.py::test_loopback_detection",
+   "verdict": "cut",
+   "why": "is_loopback on three names; the loopback pick is proved through the engine device list and LOOPBACK_NAMES is not an outcome",
+   "reason": "duplicate",
+   "covered_by": "tests/test_audio.py::test_the_engine_lists_input_capable_devices_once_and_preselects_the_loopback"
+  },
+  {
+   "id": "tests/test_audio.py::test_ring_buffer",
+   "verdict": "keep",
+   "why": "ring drains in order, copies, and keeps only the newest capacity on overflow",
+   "outcomes": [
+    "audio.14"
+   ]
+  },
+  {
+   "id": "tests/test_audio_boundary.py::test_the_audio_stack_imports_nothing_above_it",
+   "verdict": "keep",
+   "why": "AST check that audio stack files import only themselves, tapers and motion",
+   "outcomes": [
+    "audio.22"
+   ]
+  },
+  {
+   "id": "tests/test_audio_boundary.py::test_the_chain_runs_with_no_host_at_all",
+   "verdict": "cut",
+   "why": "lanes in [0, CEIL) over a tone, as the 16-band sweep test proves more strongly",
+   "reason": "duplicate",
+   "covered_by": "tests/test_analyzer.py::test_sixteen_bands_stay_in_range"
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_the_engines_mix_rate_is_the_mixers",
+   "verdict": "cut",
+   "why": "asserts a constant equality that the mix-ring test also asserts through a.rate",
+   "reason": "duplicate",
+   "covered_by": "tests/test_audio_mix.py::test_the_mix_lands_in_the_analyzers_ring_as_mono_with_the_gains_applied"
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_the_mix_lands_in_the_analyzers_ring_as_mono_with_the_gains_applied",
+   "verdict": "keep",
+   "why": "start_mix opens no stream and the ring gets the mixer's mono block with gains",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_the_bands_see_the_videos_tone_as_they_would_the_mics",
+   "verdict": "keep",
+   "why": "the analyser spectrum peaks at the video tone's bin after step",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_blocks_queued_before_a_drain_land_distinct_not_the_last_repeated",
+   "verdict": "keep",
+   "why": "two blocks pushed before a drain arrive distinct and in order",
+   "outcomes": [
+    "audio.14",
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_the_mix_is_taken_after_the_clip",
+   "verdict": "keep",
+   "why": "the ring gets the clipped sum, peak at the ceiling",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_mix_with_nothing_heard_is_silence_not_an_error",
+   "verdict": "keep",
+   "why": "mix with no voice stays off error-free and pushes zeros",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_a_stream_that_stops_or_stalls_is_silence_not_the_last_block_held",
+   "verdict": "keep",
+   "why": "after MIX_IDLE_FRAMES with no block the buffer is zeroed, returns when blocks resume",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_switching_sources_mid_run_detaches_the_mix_and_keeps_the_bands",
+   "verdict": "keep",
+   "why": "mix to mic detaches the tap, mic to mix closes the stream, gain kept, stop detaches",
+   "outcomes": [
+    "audio.16",
+    "audio.17"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_the_mixer_without_a_listener_is_v2_unchanged",
+   "verdict": "cut",
+   "why": "checks the mixer plays with tap None, a plan-45 V2 regression guard already implied by every media mixer test",
+   "reason": "history"
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_a_ring_that_raises_costs_the_analyzer_not_the_sound",
+   "verdict": "keep",
+   "why": "a raising ring leaves the sound and counts a tap error",
+   "outcomes": [
+    "new.3"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_the_mono_is_the_mean_over_however_many_channels",
+   "verdict": "keep",
+   "why": "the pushed mono is the mean of three channels",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_a_mixer_from_before_v3_learns_to_listen_after_a_hot_reload",
+   "verdict": "keep",
+   "why": "a mixer without tap fields plays, then listens after start_mix",
+   "outcomes": [
+    "new.4"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_the_audio_mix_toggle_picks_the_source_and_lets_it_go",
+   "verdict": "keep",
+   "why": "audio.mix and audio.mic toggles pick each other out and release the tap",
+   "outcomes": [
+    "audio.16",
+    "audio.17"
+   ]
+  },
+  {
+   "id": "tests/test_audio_mix.py::test_the_toggle_is_declared_only_with_the_hosts_media",
+   "verdict": "keep",
+   "why": "audio.mix is declared only when media is given",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_core.py::test_soft_ceil_properties",
+   "verdict": "keep",
+   "why": "soft_ceil is identity below the knee, strictly increasing, below CEIL",
+   "outcomes": [
+    "audio.3"
+   ]
+  },
+  {
+   "id": "tests/test_core.py::test_loadables_load",
+   "verdict": "rewrite",
+   "why": "the scene count pins an inventory, not an outcome",
+   "outcomes": [
+    "audio.12"
+   ],
+   "rewrite": "keep applying each shipped scene and check fn in range and atk/dec positive, but drop the len(SCENES)==11 count"
+  },
+  {
+   "id": "tests/test_core.py::test_gate_prover_behaviour",
+   "verdict": "keep",
+   "why": "driven bands move, empty bands read exactly 0 and their planes drive 0",
+   "outcomes": [
+    "audio.2"
+   ]
+  },
+  {
+   "id": "tests/test_core.py::test_dynamics_recovery",
+   "verdict": "cut",
+   "why": "dyn=1 vs dyn=0 spread on brickwalled at 120 fps; the bit-exact test runs those settings against the reference",
+   "reason": "duplicate",
+   "covered_by": "tests/test_analyzer.py::test_legacy_layout_is_bit_exact"
+  },
+  {
+   "id": "tests/test_core.py::test_dynamics_spread_matches_reference",
+   "verdict": "cut",
+   "why": "loose sd comparison with golden traces, which bit-exact parity against the frozen chain subsumes",
+   "reason": "duplicate",
+   "covered_by": "tests/test_analyzer.py::test_legacy_layout_is_bit_exact"
+  },
+  {
+   "id": "tests/test_core.py::test_headroom_discipline",
+   "verdict": "keep",
+   "why": "three clips through run_wav stay finite and below CEIL in inp and out",
+   "outcomes": [
+    "audio.2"
+   ]
+  },
+  {
+   "id": "tests/test_core.py::test_golden_coarse_agreement",
+   "verdict": "cut",
+   "why": "loose gate-prover mean comparison to a reference trace, subsumed by the bit-exact gate-prover case",
+   "reason": "duplicate",
+   "covered_by": "tests/test_analyzer.py::test_legacy_layout_is_bit_exact"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_key_or_a_pad_button_still_lands_on_a_meta_param",
+   "verdict": "keep",
+   "why": "a key or pad binding moves each meta param (band.0.curve, scene.select, tempo.bpm and others)",
+   "outcomes": [
+    "new.5"
+   ]
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_analyzers_lanes_still_read_its_bands",
+   "verdict": "keep",
+   "why": "raising band.0.post raises the lane read from a tone",
+   "outcomes": [
+    "audio.2"
+   ]
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_deleting_a_band_by_the_apps_verb_leaves_it_on_neither_deck",
+   "verdict": "keep",
+   "why": "band.remove drops the band's params from both decks' registries with no shared warning",
+   "outcomes": [
+    "new.1"
+   ]
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_a_video_on_air_moves_what_the_route_off_air_reads",
+   "verdict": "keep",
+   "why": "on-air video sound raises lanes and moves the off-air route's target",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_analyzer_hears_the_video_on_air",
+   "verdict": "cut",
+   "why": "spectrum peak at the video tone, as the audio_mix bands test proves with less setup",
+   "reason": "duplicate",
+   "covered_by": "tests/test_audio_mix.py::test_the_bands_see_the_videos_tone_as_they_would_the_mics"
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_the_road_moves_only_what_the_route_drives",
+   "verdict": "keep",
+   "why": "only the route's target and the toggle change on either deck, off-air soundtrack untouched",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_a_video_off_air_never_reaches_the_analyzer",
+   "verdict": "keep",
+   "why": "off-air video sound stays unheard and the analyzer buffer silent",
+   "outcomes": [
+    "audio.16"
+   ]
+  },
+  {
+   "id": "tests/test_video_sound_path.py::test_off_the_mix_the_road_is_shut",
+   "verdict": "keep",
+   "why": "with mic or nothing selected the mixer has no tap and the target is unmoved",
+   "outcomes": [
+    "audio.16"
+   ]
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The analyzer's scenes are code data: a scene or strip load lands on the bands through the registry and reads clean, Reset all is undone whole, and adding, removing or moving a band rebuilds the band.* params with the open strip following (the panel part's own outcome).",
+   "severity": 2,
+   "why": "band strip, scene combo and undo behaviour of the analyzer live in control and registry, which the audio spec does not list; users edit and reload strips constantly"
+  },
+  {
+   "outcome": "The panel calls the band group the analyzer in every word it shows, any other group by its key, never raises on a hand-edited group value, and the saved band.* ids stay.",
+   "severity": 3,
+   "why": "words and saved names for the analyzer are a panel outcome outside the audio spec"
+  },
+  {
+   "outcome": "A ring that raises in the mixer's tap costs the analyzer, not the sound, and counts a tap error.",
+   "severity": 2,
+   "why": "a mixer callback robustness outcome the audio spec leaves to the media part"
+  },
+  {
+   "outcome": "A mixer made before the tap fields existed learns to listen after a hot reload.",
+   "severity": 3,
+   "why": "hot-reload continuity of the media mixer, outside the audio spec"
+  },
+  {
+   "outcome": "A key or pad button still moves a meta param.",
+   "severity": 2,
+   "why": "meta param doors belong to the registry part, not the audio spec"
+  }
+ ]
+}

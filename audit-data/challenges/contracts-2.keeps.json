@@ -1,0 +1,434 @@
+{
+ "unit": "contracts-2",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_person_words.py::test_session_leaves_every_string_a_person_reads",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_person_words.py::test_what_is_left_is_still_there",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_person_words.py::test_the_readme_says_neither",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_person_words.py::test_the_scan_finds_the_word_in_every_shape_it_could_come_back_in",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_person_words.py::test_preset_leaves_every_string_a_person_reads",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_ctrl_c_quits_the_real_app_without_a_traceback",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_one_sigterm_ends_an_app_wedged_in_a_native_call",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_sort_register.py::test_unnumbered_headings_stay_with_their_section_and_the_tail_stays_last",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_sort_register.py::test_importing_it_sorts_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_sort_register.py::test_a_second_run_changes_nothing_and_first_leaves_older_sections",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_tools_args.py::test_every_args_attribute_a_tool_reads_is_a_flag_it_declares",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_an_old_complaint_passes",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_moving_inside_a_file_is_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_one_more_in_a_file_and_rule_fails_and_names_them",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_new_rule_in_an_old_file_fails",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_complaint_in_a_new_file_fails",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_fewer_in_one_file_doesnt_buy_more_in_another",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_warning_counts_and_a_note_doesnt",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_complaint_with_no_rule_counts",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_the_tool_lowers_where_errors_went",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_lowered_count_then_holds",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_lowering_never_lets_a_new_complaint_in",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_check_says_what_went_and_writes_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_nothing_gone_writes_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_accept_takes_a_split_that_moved_old_complaints",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_accept_refuses_a_split_that_swept_a_new_complaint_in",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_accept_refuses_a_rule_that_is_new_to_the_app",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_raise_is_the_one_way_up",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_no_files_analysed_cant_be_judged",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_pyright_not_running_cant_be_judged",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_another_pyright_cant_be_judged_until_the_pin_moves",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_an_empty_range_has_no_range_and_is_still_a_complaint",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_output_it_cant_read_cant_be_judged_not_a_new_complaint",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_bad_baseline_cant_be_judged",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_missing_baseline_cant_be_judged",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_nothing_is_left_running_when_pyright_times_out",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_stale_import_of_ours_or_a_typo_is_a_complaint",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_known_optional_package_missing_is_not",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_the_syncs_are_told_apart",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_ci_is_allowed_the_known_difference_and_no_more",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_ci_has_no_spare_room_where_it_sees_fewer",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_difference_never_makes_a_limit_negative",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_only_a_full_sync_writes_the_baseline",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_mixed_sync_cant_be_judged",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_no_new_complaint_in_the_app",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_family_is_the_module_its_split_and_its_package",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_stem_with_no_file_is_the_file_it_should_be_and_collection_goes_on",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_reaches_says_what_each_import_names",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_relative_import_resolves_from_where_the_file_sits",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_every_module_a_wall_names_is_there",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_finished_green_run_is_0",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_prefix_will_do_and_ci_is_asked_about_the_whole_head",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_anything_but_a_success_is_2_and_names_the_run",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_superseded_cancelled_run_does_not_red_the_head",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_newer_failure_beats_an_older_success_in_either_order",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_newest_attempt_of_one_run_speaks",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_an_older_finished_run_does_not_answer_for_a_newer_one_still_going",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_another_workflows_run_says_nothing_either_way",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_only_other_workflows_is_no_run_4_even_all_green",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_workflow_it_asks_for_is_the_one_ci_runs",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_another_head_at_the_start_is_3_and_never_reads_ci",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_push_while_waiting_is_3_not_a_stale_green",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_run_cancelled_by_the_next_push_is_3_not_2",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_no_verdict_comes_from_a_read_whose_head_could_not_be_checked",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_head_is_read_after_the_runs_on_every_poll",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_no_answer_about_the_head_is_6_not_a_moved_head",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_gh_s_own_stderr_comes_through",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_gh_that_stops_answering_about_runs_is_6_after_the_silence",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_rate_limit_that_ends_is_only_a_pause",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_runs_that_vanish_while_waiting_are_never_green",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_hung_or_missing_gh_is_no_answer",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_no_run_ever_is_4_at_the_deadline",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_run_that_appears_late_is_waited_for",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_run_that_never_finishes_is_5_at_the_deadline",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_finish_wait_starts_when_the_run_appears",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_real_waits_are_the_scripts_and_on_a_monotonic_clock",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_slow_gh_cant_stretch_the_thirty_minutes",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_slow_gh_cant_stretch_the_ten_minutes",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_last_sleep_stops_at_the_deadline",
+   "overturn": true,
+   "why": "pins the exact sleep list [10,10,5] at a patched 25 s deadline; overshooting the 10 minute appear wait by one 5 s poll is no spec outcome (poll cadence is a not_outcome) and the slow-gh test already tolerates that slack",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_bad_arguments_are_1_and_ask_gh_nothing",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_seven_characters_are_enough",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_child_process_exits_with_the_code",
+   "overturn": true,
+   "why": "runs the real script as a child and asserts exit 3 for a moved head; the bare-python test does the same under -I -S (stricter) with the same stub and same exit, so the sys.exit(main()) wiring is proven there; the extra one-gh-call check is also pinned by test_another_head_at_the_start_is_3_and_never_reads_ci",
+   "reason": "duplicate",
+   "covered_by": "tests/test_wait_green.py::test_it_runs_on_a_bare_python_with_no_project"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_it_runs_on_a_bare_python_with_no_project",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_every_gh_call_on_every_road_is_one_of_two_reads",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_nothing_in_the_tool_can_merge",
+   "overturn": false,
+   "why": "body exercises the named outcome"
+  }
+ ]
+}

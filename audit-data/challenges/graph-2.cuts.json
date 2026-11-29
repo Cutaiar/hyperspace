@@ -1,0 +1,141 @@
+{
+ "unit": "graph-2",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_delay.py::test_the_delay_nodes_say_what_they_are",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_ping_pongs_half_float",
+   "overturn": false,
+   "why": "GL object ids and dtype are storage choices; a ping-pong that read its own write would fail the one-frame-lag test_a_delay_shows_last_frames_picture"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_delay_leaving_the_graph_is_released",
+   "overturn": false,
+   "why": "texture bookkeeping in _delays/_frames; no graph.17 clause or other outcome names release timing"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_nothing_of_plan_33_has_an_own_size",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_query_inside_another_is_a_no_op",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_kept_pair_holds_its_picture_between_two",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_delay.py::test_a_pair_from_before_the_rate_is_made_whole",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_an_effect_named_like_another_node_is_kept_apart",
+   "overturn": false,
+   "why": "pins internal node names; effects named capture/warp build like acid/wobble in kept tests, and graph.11 duplicate-name raise is not exercised here"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_an_effect_node_takes_an_image_and_makes_one",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_system_page_times_each_effect_that_ran",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_run_draws_what_the_one_block_chain_drew",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_effects.py::test_the_value_port_type_exists_and_no_node_uses_it",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_render_pins_reach_n4s_methods_and_refuse_as_a_refusal",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_page_draws_with_its_editing_menus",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_onto_words_names_a_cable_whose_port_is_gone",
+   "overturn": false,
+   "why": "status-text edge case; Node.said wording is listed as not an outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_lifted_drag_draws_its_lit_cable_border_and_join",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_create_and_delete_open_only_in_the_typed_dispatch",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_render_edit_s_line_goes_at_the_next_edit_or_refusal",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_selection_delete_keeps_its_first_refusal_s_words",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_an_unwired_instance_one_saves_with_its_entry_on_or_off",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_strip_has_no_order_or_onto",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_route_from_on_a_taken_param_asks_replace_or_keep",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_a_refused_slot_removal_leaves_every_key_as_it_was",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_unwiring_an_effects_only_input_leaves_it_faint_with_its_outs",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_owners_sequence",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_picker_groups_by_primitive",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  },
+  {
+   "id": "tests/test_graph_edit.py::test_the_canvas_menus_are_the_kits_panel_at_the_pointer",
+   "overturn": false,
+   "why": "cut reason holds: no spec outcome is hurt by a break only this test catches, or covered_by/kept tests prove the same outcome"
+  }
+ ]
+}

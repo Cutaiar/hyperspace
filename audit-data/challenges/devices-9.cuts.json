@@ -1,0 +1,270 @@
+{
+ "unit": "devices-9",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_poi.py::test_the_tables_agree_with_the_app",
+   "overturn": false,
+   "why": "cut stands: asserts three module constants equal each other (HAT_DOWN, RESET_BUTTON, SKIP), a pinned internal choice"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_config_gives_the_dials_their_start_clamped",
+   "overturn": false,
+   "why": "cut stands: checks private state attributes take config values and clamp to RANGES, a tuning table"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_slack_string_never_pushes_and_without_gravity_the_weight_floats",
+   "overturn": false,
+   "why": "cut stands: pins the physics model of the weight by writing state.ball and ball_v directly with gravity and drag zero"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_air_takes_the_swing_out_and_a_heavy_weight_keeps_it_longer",
+   "overturn": false,
+   "why": "cut stands: pins the drag/weight physics by setting state.ball directly and comparing two private ball x values"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_hard_swing_over_3_g_is_a_reading_not_a_still_pad",
+   "overturn": true,
+   "why": "the only test that a real swing over 3 g keeps pushing the hand; the violent-pad test asserts only finiteness and the circling test never exceeds 1 g. Keep, rewritten to assert the wrist moves and keeps moving rather than state.still.",
+   "break": "Someone narrows the over-VALID_G branch in poi.step (poi.py:510) so a reading above 3 g is treated as a stalled/still pad and zeroes the hand velocity: a hard throw of the Joy-Con stops the shape dead mid-swing. No kept test drives accel over 3 g and checks the wrist moves.",
+   "outcomes": [
+    "devices.42"
+   ]
+  },
+  {
+   "id": "tests/test_poi.py::test_a_reading_with_no_gravity_is_not_still_and_a_stalled_pad_is",
+   "overturn": false,
+   "why": "cut stands: asserts the private state.still counter only, no app-visible result"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_wrong_1_g_at_settling_cannot_lock_a_pad_out_of_still",
+   "overturn": false,
+   "why": "cut stands: asserts private state.still and wrist_v after a wrong first sample, an internal settling choice"
+  },
+  {
+   "id": "tests/test_poi.py::test_settling_mid_swing_takes_no_1_g_from_the_swing",
+   "overturn": false,
+   "why": "cut stands: asserts private g_mag, g_seed and poi._push, internal calibration bookkeeping"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_steady_lift_walks_the_1_g_no_further_than_the_limit",
+   "overturn": false,
+   "why": "cut stands: asserts private g_mag against the G_MAG_LEARN_G tuning constant"
+  },
+  {
+   "id": "tests/test_poi.py::test_with_depth_off_no_wall_stands_along_depth",
+   "overturn": false,
+   "why": "cut stands: calls private poi._bound on hand-set state; the depth switch is covered through zoom elsewhere; covered by tests/test_poi.py::test_depth_toward_the_eye_grows_the_shape_and_the_switch_turns_it_off"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_smooth_carry_lands_past_its_zero_crossing",
+   "overturn": false,
+   "why": "cut stands: pins STILL_S timing with rel=0.2 on a computed travel, tuning of the stillness heuristic"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_steady_push_outlasts_half_a_second_then_reads_as_a_wrong_attitude",
+   "overturn": false,
+   "why": "cut stands: asserts 0.5 < zeroed < 1.0, pinning a tuning window of the stillness heuristic"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_still_pad_whose_attitude_is_off_recovers_soon_and_the_hand_holds",
+   "overturn": false,
+   "why": "cut stands: same outcome as the leaking tilt test (hand holds with a tilted still pad) plus private still and att; covered by tests/test_poi.py::test_a_still_pad_with_a_leaking_tilt_does_not_drift_away"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_one_g_this_pad_reads_is_learned_so_its_calibration_is_no_push",
+   "overturn": false,
+   "why": "cut stands: asserts private g_mag and poi._push, the same learned-1g internals"
+  },
+  {
+   "id": "tests/test_poi.py::test_no_pull_home_the_hand_at_the_wall_stays_until_a",
+   "overturn": false,
+   "why": "cut stands: the hand staying and A resetting is proven by the carried-a-metre test; covered by tests/test_poi.py::test_a_hand_carried_a_metre_stays_there_and_a_resets_it_home"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_handles_tilt_settles_on_gravity_however_it_started",
+   "overturn": false,
+   "why": "cut stands: asserts the private state.att attitude matrix against gravity"
+  },
+  {
+   "id": "tests/test_poi.py::test_the_start_takes_the_pads_tilt_from_gravity",
+   "overturn": false,
+   "why": "cut stands: tests the private helper from_gravity as a matrix"
+  },
+  {
+   "id": "tests/test_poi.py::test_one_duck_typed_rule_finds_the_state_so_a_hot_reload_still_drives",
+   "overturn": false,
+   "why": "cut stands: builds a reloaded dataclass to test the hot-reload shim, which the spec lists as not an outcome"
+  },
+  {
+   "id": "tests/test_poi.py::test_a_scalar_poi_in_the_config_is_no_table",
+   "overturn": false,
+   "why": "cut stands: three asserts on the private configured() helper's shape handling"
+  },
+  {
+   "id": "tests/test_poi_guide.py::test_the_tip_projects_inside_the_picture_at_rest",
+   "overturn": false,
+   "why": "cut stands: only checks projected points fall in a W by H picture, weak and implied by the render and box tests"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_tape_is_the_two_windows_at_the_joycons_rate",
+   "overturn": false,
+   "why": "cut stands: sanity-checks a fixture file's own header and note labels, it cannot fail on any app change"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_probe_replays_its_own_tape_on_this_poi",
+   "overturn": false,
+   "why": "cut stands: tests tools/poi_probe.py's command line output, a developer tool outside the spec"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_series_prints_every_frame_between_two_times",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's --series print format"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_tape_with_no_calibration_beside_it_reads_nominal",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's replay stderr message"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_no_pull_home_what_the_hold_gathered_stays",
+   "overturn": false,
+   "why": "cut stands: hand stays with no pull home is proven synthetically by the carried-a-metre test; covered by tests/test_poi.py::test_a_hand_carried_a_metre_stays_there_and_a_resets_it_home"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_real_pickup_lands_near_home_and_leaves_a_quiet_hand",
+   "overturn": false,
+   "why": "cut stands: loose bounds (<2.0, <0.5) already implied by the on-screen real-tape test; covered by tests/test_poi_real.py::test_a_real_pickup_and_a_real_hold_keep_the_shape_and_the_hand_on_the_screen"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_dead_still_hold_ends_with_the_attitude_right_and_the_hand_at_rest",
+   "overturn": false,
+   "why": "cut stands: asserts the probe's private err and still numbers at the end of the tape"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_with_the_hand_dial_at_zero_the_wrist_stays_home",
+   "overturn": false,
+   "why": "cut stands: hand=0 leaving the wrist home is already proven in test_poi; covered by tests/test_poi.py::test_the_hands_push_moves_the_handle_and_none_with_the_hand_at_zero"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_button_on_the_tape_resets_as_the_app_does",
+   "overturn": false,
+   "why": "cut stands: A resetting the hand is proven by the synthetic reset tests; this infers it from the tool's travel numbers; covered by tests/test_poi.py::test_a_resets_the_weight_to_hang_still_and_the_wrist_home"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_frames_before_the_pad_reports_settle_nothing",
+   "overturn": false,
+   "why": "cut stands: drives the probe tool's Rig with a stand-in reader, not the app's PadDevice"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_pad_lost_comes_back_with_a_new_motion_and_the_hand_home",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's Rig loss handling with a stand-in reader"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_replay_treats_a_pause_past_stale_as_the_reader_does",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's replay stale-gap handling"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_d_pad_down_resets_on_its_edge_only",
+   "overturn": false,
+   "why": "cut stands: drives the probe tool's Rig; the D-pad reset is covered in test_poi's reset tests; covered by tests/test_poi.py::test_a_resets_the_weight_to_hang_still_and_the_wrist_home"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_zero_reading_first_leaves_the_table_its_worst_numbers",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's printed table NaN handling"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_an_edge_tape_reads_through_its_own_codec",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's replay on a second tape"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_tape_that_decodes_to_nothing_exits_non_zero",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's exit message"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_two_notes_of_one_word_are_two_rows",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's note row grouping"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_killed_recording_replays_up_to_where_it_stopped",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's tolerance of a cut tape file"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_file_that_is_no_pad_tape_is_refused_in_words",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's error wording"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_a_named_findings_file_must_be_there_and_hold_flash",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's findings-file error wording"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_live_reads_a_reader_as_the_app_does_and_keeps_the_tape",
+   "overturn": false,
+   "why": "cut stands: tests the probe tool's live mode on a stand-in reader"
+  },
+  {
+   "id": "tests/test_poi_real.py::test_the_real_reader_has_what_live_asks_of_it",
+   "overturn": false,
+   "why": "cut stands: checks hasattr of names the probe tool wants on HidPad, only tool plumbing"
+  },
+  {
+   "id": "tests/test_sinks.py::test_the_system_line_of_a_sink_says_what_it_sends",
+   "overturn": false,
+   "why": "cut stands: pins the exact text prefix of a SYSTEM line, which the spec marks as wording"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_hot_reload_of_totem_py_leaves_the_pad_device_driving",
+   "overturn": false,
+   "why": "cut stands: tests the hot-reload isinstance shim, listed in the spec as not an outcome"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_deck_lists_the_totem_state_for_a_hot_reload_to_re_class",
+   "overturn": false,
+   "why": "cut stands: checks Deck.targets lists the state for hot reload, a dev shim"
+  },
+  {
+   "id": "tests/test_totem.py::test_config_reads_the_totem_section_through_config_load",
+   "overturn": false,
+   "why": "cut stands: tests the configured_on helper's reading of a scalar versus a table in config"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_totem_names_the_pad_by_its_device_role",
+   "overturn": false,
+   "why": "cut stands: asserts the driving role name and the note string prefix"
+  },
+  {
+   "id": "tests/test_totem.py::test_a_one_report_tape_takes_its_report_once_a_loop",
+   "overturn": false,
+   "why": "cut stands: the same once-per-loop turn counting as the seam test, on a degenerate one-report tape; covered by tests/test_totem.py::test_a_tape_takes_its_turn_across_the_loops_seam"
+  },
+  {
+   "id": "tests/test_totem.py::test_the_dead_band_is_per_report_and_a_gap_is_capped",
+   "overturn": false,
+   "why": "cut stands: pins the hid.Turn dead band and REPORT_DT_MAX tuning on a private class"
+  },
+  {
+   "id": "tests/test_totem.py::test_will_drive_and_step_agree_on_a_driven_pad_that_lost_its_sensors",
+   "overturn": false,
+   "why": "cut stands: checks two private predicates agree on the driving bookkeeping"
+  },
+  {
+   "id": "tests/test_totem.py::test_one_rule_finds_the_totem_state",
+   "overturn": false,
+   "why": "cut stands: tests state_of's duck-typed lookup, the hot-reload shim"
+  },
+  {
+   "id": "tests/test_totem.py::test_learn_unarmed_never_asks_the_totem",
+   "overturn": false,
+   "why": "cut stands: asserts a monkeypatched will_drive is not called, a call-order detail"
+  }
+ ]
+}

@@ -1,0 +1,812 @@
+{
+ "unit": "panel-3",
+ "area": "panel",
+ "tests": [
+  {
+   "id": "tests/test_node_desk.py::test_rows_come_from_the_saved_state_and_nothing_else",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38",
+    "panel.37"
+   ],
+   "why": "points a node, checks the derived rows' sources and targets, and that leaving empties them"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_rows_are_not_in_the_table_the_file_or_the_routes",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "compares desk(), routes() and to_json() before and after pointing and checks only the node_mode key is saved"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_knob_moves_the_nodes_param_and_its_ring_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38",
+    "panel.39"
+   ],
+   "why": "sends a CC on the filled knob and checks the node's param reaches 1.0 and the ring goes out at 127"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_knob_on_a_dropdown_picks_a_choice_per_stretch_and_its_ring_says_which",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "dropdown fills after the continuous param and the knob's throw picks choices 0, 2 and last with matching ring"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_node_whose_continuous_params_fill_the_desk_leaves_its_dropdown_over",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "with two freedoms and two continuous params the dropdown is listed in fit.over and not given a row"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_saved_row_on_a_dropdown_moves_no_continuous_param_off_its_knob",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a patch row aimed at the dropdown leaves K1 and K2 to the continuous params and lists the dropdown as kept"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_knob_left_free_that_holds_a_dropdowns_row_stays_that_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "with a spare knob a second dropdown skips the knob a saved dropdown row holds"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_row_shadowed_comes_back_and_a_control_not_filled_keeps_its_row",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "dispatch on a filled knob goes to the node row, an unfilled knob keeps its saved row, and the shadowed row returns on leave"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_shift_is_the_global_layer_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "in node mode SHIFT dispatches the global layer untouched and the node rows return after SHIFT again"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_mapping_already_on_the_node_stays_and_the_rest_fill",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a patch row on a node param keeps it out of the fill and its device knob's freedom is not taken"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_route_from_a_modulator_does_not_keep_its_param_from_filling_but_a_pads_does",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38",
+    "panel.39"
+   ],
+   "why": "an lfo route's param is filled while a pad's axis route's param is kept"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_what_does_not_fit_is_listed_and_not_paged",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "two freedoms and four params give two rows and fit.over listing the rest"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_no_meta_param_is_ever_a_row",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "every pointable node's rows pass the meta refusals"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_fader_filled_picks_up_and_a_full_desk_is_knobs_then_faders",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "freedoms are knobs then faders and a filled fader row picks up on a crossing instead of jumping"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_fine_and_node_mode_on_the_same_knob",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.3",
+    "panel.39"
+   ],
+   "why": "FINE held scales a node-mode knob to a tenth and on release the ring re-bases with no jump"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_leaving_restores_the_rings_of_the_layers",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "ring value follows the node param while pointed and goes back to the saved row's value on leave"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_saved_fader_under_node_mode_does_not_jump_when_it_comes_back",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a saved fader shadowed by node mode leaves its param alone and picks up again on leave"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_an_armed_learn_lands_on_a_filled_knob_and_says_it_is_under",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a Learn on a filled knob writes the table row, says under node mode, and it dispatches after leave"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_learned_device_knob_takes_the_freedom_whatever_its_channel_says",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same assertion as the D5 case: a row on a device knob removes its cc:*: freedom from the fill",
+   "covered_by": "tests/test_node_desk.py::test_a_mapping_already_on_the_node_stays_and_the_rest_fill"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_pairs_consent_does_not_ask_about_a_derived_row",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "learn.pole_rows ignores node rows so a pair's consent never asks about them"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_learn_is_not_invariant_on_a_filled_knob",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a filled knob is neither invariant nor blocked for Learn"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_patch_on_the_other_deck_reaches_no_knob_and_no_param",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "deck 2's pointing leaves deck 1's dispatch and deck 2's param unmoved by the desk"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_enter_is_an_edit_of_the_patch_looked_at_and_brings_the_desk",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38",
+    "panel.39"
+   ],
+   "why": "enter on deck 2 moves the pointer, saves the pointing there, drives deck 2's param, and move_player brings it back"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_entering_where_it_is_already_saved_brings_the_desk_and_edits_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "enter on an already saved pointing brings the desk with no undo step"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_two_patches_point_the_desk_each_on_its_own_deck",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "each deck's rows come from its own patch's pointing"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_load_moves_no_pointer",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.37",
+    "panel.39"
+   ],
+   "why": "loading a patch with a pointing keeps the desk's pointer and its rows wait on the other deck"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_held_desk_is_player_twos_on_its_own_address",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.37",
+    "panel.38"
+   ],
+   "why": "a second desk given to player 2 gets its own entry and rows on its own address"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_players_second_desk_is_refused_in_words",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "refusal for a player's second desk is the NOT_FIRST words"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_desk_of_no_known_shape_and_a_node_with_nothing_are_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "generic profile and no node are refused and enter changes no pointer"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_copy_on_air_carries_the_pointing_and_its_rows_wait",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "copy_on_air carries the saved pointing and the rows wait on the deck the desk is not on"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_re_pointing_is_one_undo_step_and_the_rows_follow",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "two enters then undo restores the first pointing's rows"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_the_seq_page_and_node_mode_stand_together",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.40",
+    "panel.39"
+   ],
+   "why": "with a seq page set the page's pad row and the node's knob row are both active"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_generic_box_listed_above_the_apc40_is_not_its_players_first_desk",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a generic box listed first is not the first desk and the apc40 still enters"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_an_entry_switched_off_was_never_a_first_desk",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a switched-off entry listed first does not take the apc40's first-desk place"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_first_desks_row_spelling_its_own_role_takes_its_freedom",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a patch row spelled cc@role keeps K1 and its param out of the fill"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_an_invariant_row_spelling_its_own_role_keeps_its_control",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "an invariant row spelled with the role keeps its control out of the fill"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_under_reads_a_row_spelling_its_own_role",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "under() reports a role-spelled saved row as shadowed only while pointed"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_an_adapter_from_before_a_hot_reload_holds_a_shorter_tuple",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guards a dev hot-reload quirk of MidiIO._seen's tuple length, no outcome of the app"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_the_desks_map_moves_when_the_rows_do",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "weaker form of the on-screen desk test, which also checks the lit control's row, its text and mappable",
+   "covered_by": "tests/test_node_mode_graph.py::test_the_on_screen_desk_shows_the_row_and_rebuilds_on_a_change"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_install_is_once_in_main_and_no_device_listener_replaces_it",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.39"
+   ],
+   "rewrite": "drop the AST walk of app.main and keep the behavioural half: a device re-apply and listeners leave the node desk object and its rows intact",
+   "why": "half pins the source layout of main with ast, the other half proves the rows survive a reconnect"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_enter_goes_through_the_meta_controllers_door",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only spies that meta.point is called; the pointer moving to the deck is already asserted by the enter test",
+   "covered_by": "tests/test_node_desk.py::test_enter_is_an_edit_of_the_patch_looked_at_and_brings_the_desk"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_new_built_in_lane_counts_as_a_modulator_by_import",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "every built-in lane and deck scheme counts as a modulator route so it stands down under node mode"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_qualified_modulator_route_rests_as_a_plain_one_does",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a role-qualified lfo is filled and held off like a plain one"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_modulators_row_that_no_plan_can_rest_keeps_its_param",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "an lfo row with a non-performer op keeps its param out of the fill so two writers never share it"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_what_fills_and_what_is_held_off_are_one_rule_over_every_shape",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "over every source and op, a param is filled exactly when node_holds rests the row"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_the_referee_refuses_a_lanes_row_with_no_performer_op",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks Bindings.refusal's wording on lane rows, a table-referee rule that only explains a fixture trick here"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_row_takes_the_profiles_whole_feedback_as_a_learn_does",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "unit test of Binding.feedback_from's led and ring fields, a learn helper not an outcome of node mode"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_under_asks_what_dispatch_does_on_an_any_channel_row",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "under() agrees with dispatch for a cc:* saved row with one and all eight faders filled"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_every_filled_control_reaches_its_param_over_an_awkward_table",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "over twelve awkward tables every filled control dispatches to its param alone and every param is filled, kept or over"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_reserved_control_is_no_freedom_whatever_the_profile_lists",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a reserved meta control listed as a freedom is never given a row"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_disabled_invariant_row_gives_its_knob_to_the_fill",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the awkward-table case 'disabled invariant' already checks the knob is filled and dispatches to the node row",
+   "covered_by": "tests/test_node_desk.py::test_every_filled_control_reaches_its_param_over_an_awkward_table"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_an_any_channel_row_keeps_all_eight_faders",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the awkward-table cases 'any-channel invariant' and 'any-channel mapping' check the same on every channel",
+   "covered_by": "tests/test_node_desk.py::test_every_filled_control_reaches_its_param_over_an_awkward_table"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_above_layers_is_what_dispatch_answers_first",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests Bindings.above_layers, an internal helper of the fill, against dispatch; the awkward-table test proves the outcome"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_narrower_list_gives_above_layers_the_same_answer",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks that passing a pre-filtered pool to above_layers gives the same answer, an optimisation"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_filled_param_rests_its_modulators_and_they_come_back_on_leave",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a lane route moves the param, stops under node mode with its row kept, and rides again on leave"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_undo_and_re_pointing_bring_them_back",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "undo of the enter and re-pointing to another node both let the held modulator ride again"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_load_rests_them_again_and_another_load_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "loading a patch saved with a pointing rests the route and loading one without lets it ride"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_the_saved_file_is_byte_identical_and_only_the_key_differs",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39",
+    "panel.37"
+   ],
+   "why": "saved file with node mode left is byte identical and pointed differs only by the node_mode key, routes kept"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_pads_route_stays_and_its_param_never_rests",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same assertion as the pad half of the modulator-versus-pad test: the pad's route is kept and not held",
+   "covered_by": "tests/test_node_desk.py::test_a_route_from_a_modulator_does_not_keep_its_param_from_filling_but_a_pads_does"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_param_past_the_desk_keeps_its_modulators",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a param listed over has its lane route neither held nor rested"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_desk_that_does_not_act_here_holds_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a desk on the other deck or with its cable out holds no route until it acts here"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_shift_does_not_let_a_held_param_go",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "SHIFT's global layer keeps the held route held"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_nothing_changes_for_a_table_with_nothing_pointed",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "calls _modgraph_key twice and compares it to itself, so it cannot fail on any change"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_node_mode_never_takes_a_clip_pad_master_the_crossfader_or_a_meta_control",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "across every pointable node the non-freedom controls dispatch as before and only cc rows are made"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_chase_commit_comes_through_a_visit_with_nothing_turned",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "a committed chase offset keeps its look through enter and leave and rides on the new base"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_chase_held_into_a_visit_keeps_its_ledger_too",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a variant of the committed chase visit; the held-chase edge adds only the same eff_norm no-jump check",
+   "covered_by": "tests/test_node_desk.py::test_a_chase_commit_comes_through_a_visit_with_nothing_turned"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_knob_turned_in_a_visit_stays_where_it_was_left",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "turning the node knob after a commit sets the look and leave does not jump it"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_a_route_deleted_in_a_visit_is_a_row_lost",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "deleting the held route during a visit clears the param's trim"
+  },
+  {
+   "id": "tests/test_node_desk.py::test_with_nothing_committed_a_visit_is_the_route_off_and_back",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "enter and leave resting and restoring the ride is what the rests-and-comes-back test already proves",
+   "covered_by": "tests/test_node_desk.py::test_a_filled_param_rests_its_modulators_and_they_come_back_on_leave"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_cable_for_every_row_that_acts_and_none_when_nothing_points",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "panel.39"
+   ],
+   "why": "builds the view and checks one node-mode cable per row on the base ports from the desk's node, none when nothing points"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_param_with_no_port_of_its_own_gets_one",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a continuous param no route can move gets a base pin and its node-mode cable once pointed"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_key_moves_when_the_pointing_and_the_deck_do",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins graphview.key changing, an optimisation of View.memo the spec rules out; the cable tests prove the canvas follows"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_cable_on_the_other_deck_is_faint_and_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39",
+    "new.1"
+   ],
+   "why": "cables of a pointing on the other deck are dormant and off until enter brings the desk"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_cable_reads_its_param_and_stays_lit_with_no_lane",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a node-mode cable's live value is the param's effective norm and it is not dormant"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_saved_row_under_a_filled_control_is_drawn_faint_and_says_so",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "panel.39"
+   ],
+   "why": "the saved setter cable under the filled knob is off and says so while the free knob's is not"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_node_mode_never_bundles_with_saved_rows",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.16",
+    "new.1"
+   ],
+   "why": "collapsed ends bundle node-mode cables apart from saved ones with distinct ids"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_an_expanded_end_draws_each_cable_and_a_folded_view_keeps_them_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.16"
+   ],
+   "why": "expanded ends draw one single per row and no node bundle"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_node_mode_cable_with_no_row_is_passed_over_by_a_group",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "sets ref to None by hand, a state no flow produces, and only asserts a group skips it"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_route_at_rest_says_so_and_comes_back",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "panel.39"
+   ],
+   "why": "a held route's cable is off with the holds label on enter and normal after leave"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_bundle_says_leave_not_expand",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.8",
+    "panel.16"
+   ],
+   "why": "deleting a node-mode bundle is refused with LEAVE words, a saved bundle with expand words"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_node_whose_params_sit_elsewhere_gets_its_cables_on_itself",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "panel.8"
+   ],
+   "why": "cables land on pins of the pointed node and a drag onto that pin is refused with no table change"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_desks_colour_is_the_cables_and_faint_when_the_desk_is_elsewhere",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.31",
+    "panel.39"
+   ],
+   "rewrite": "keep node_row_away true/false/None for a row, its deck pointer move and a saved row; drop the colour component equality and NODE_FAINT",
+   "why": "pins palette constants the spec rules out while node_row_away is the real outcome"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_panel_asks_once_a_selection_not_once_a_frame",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts param_ids scans, a caching optimisation with no visible outcome"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_folded_group_gives_each_node_mode_cable_its_boundary_pin",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.11",
+    "new.1"
+   ],
+   "why": "a folded group records ends and a node bundle with an in-pin for each node-mode cable"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_words_are_the_map_then_the_kept_then_the_over",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.38"
+   ],
+   "rewrite": "assert the pane lists each mapped control and its param, the kept param, the over params and an asleep line when the desk is elsewhere, without startswith on the sentences",
+   "why": "pins the exact sentence openings of the pane text"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_on_screen_desk_shows_the_row_and_rebuilds_on_a_change",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.31"
+   ],
+   "why": "the lit map changes when pointed and K1 is the node row with the param's label and is not mappable"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_bring_that_is_refused_says_so_and_a_grey_chip_does_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "pressing bring says the enter refusal and a refused node's chip does not enter"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_what_did_not_fit_is_listed_whole_at_any_width",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "all over params appear in the drawn wrapped text"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_chip_says_point_move_bring_and_leave",
+   "verdict": "rewrite",
+   "outcomes": [
+    "panel.38"
+   ],
+   "rewrite": "assert which actions each state offers (point, move, leave, bring) from pressing them, not the chip label strings",
+   "why": "pins chip labels the spec calls wording"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_head_keeps_the_decks_clause_with_node_mode_up",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.26",
+    "panel.31"
+   ],
+   "why": "header still says the deck and what the desk plays with node rows up and shows no True/False"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_pane_counts_this_desks_routes_that_come_back",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39"
+   ],
+   "why": "the pane's resting count covers this desk's held routes only, not the other desk's or a disabled one"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_switched_off_route_is_promised_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39",
+    "new.1"
+   ],
+   "why": "a disabled route held by node mode is drawn off without the holds label"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_route_a_loop_will_cut_is_promised_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.39",
+    "new.1"
+   ],
+   "why": "a loop-cut route stays off and cut after leave and its cable names the loop not the rest"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_frame_reads_who_holds_what_the_same_however_many_routes",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts holding() calls per frame, a performance property"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_the_desk_asks_once_a_draw_not_once_a_control",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts node_rows and node_row_away queries per draw, a performance property"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_node_mode_on_an_effect_with_a_slot_lands_on_its_one_set_of_knobs",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38",
+    "new.1"
+   ],
+   "why": "node mode on an effect with a slot makes rows on the effect's params and cables on the effect's own ports"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_selected_bundle_says_leave_and_offers_it",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.20",
+    "panel.39"
+   ],
+   "why": "a selected node bundle says leave words and its leave chip ends node mode"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_saved_bundle_in_the_pane_still_says_expand",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.16",
+    "panel.20"
+   ],
+   "why": "a saved bundle in the pane says expand and not the leave words"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_selected_cable_says_node_mode_in_words_and_offers_leave",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.20",
+    "panel.39"
+   ],
+   "why": "a selected node-mode cable says NODE MODE and its leave chip ends node mode"
+  },
+  {
+   "id": "tests/test_node_mode_graph.py::test_a_node_with_no_params_gets_no_point_chip",
+   "verdict": "keep",
+   "outcomes": [
+    "panel.38"
+   ],
+   "why": "a node whose refusal is no params draws no chip"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "Node mode's rows are drawn on GRAPH as cables of their own kind in their own bundle on the pointed node's param ports, faint when the desk is on the other deck or the cable's saved row is under a filled control, and a held route's cable says it rests",
+   "severity": 2,
+   "why": "the owner reads node mode on the canvas; the graph tests protect this and no panel outcome names it"
+  }
+ ]
+}

@@ -1,0 +1,181 @@
+{
+ "unit": "registry-2",
+ "area": "registry",
+ "tests": [
+  {
+   "id": "tests/test_writes.py::test_an_idle_frame_takes_no_fingerprint",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.25"
+   ],
+   "why": "two idle ticks take no fingerprint"
+  },
+  {
+   "id": "tests/test_writes.py::test_every_road_of_a_write_is_looked_at_the_frame_it_lands",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.25"
+   ],
+   "why": "each write road (set, nudge, follow, cell attr, row edits, declare) is fingerprinted once, then not again"
+  },
+  {
+   "id": "tests/test_writes.py::test_an_edit_round_param_is_a_step",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "a plain attribute write on an Observed becomes one undo step on the stack"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_performer_marks_only_as_it_takes_and_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.25",
+    "registry.4"
+   ],
+   "why": "offset landings take no fingerprint; adopting and release do; no undo step results"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_write_under_a_performer_marks_when_the_base_takes_it",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.25",
+    "registry.6"
+   ],
+   "why": "a write behind a modulated param is folded into the base on apply and opens an undo step"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_cell_two_params_write_is_polled",
+   "verdict": "rewrite",
+   "outcomes": [
+    "registry.25"
+   ],
+   "rewrite": "assert only that a write through a second param sharing a cell is looked at; drop the private _polled list check",
+   "why": "behavior is right but it pins the private _polled id list"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_property_and_a_plain_object_are_no_cell",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "getter on a property or plain object carries no .cell and cell() put still coerces"
+  },
+  {
+   "id": "tests/test_writes.py::test_the_same_value_again_and_an_unread_attribute_mark_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "equal-value assignment, unread attribute and construction leave the serial unchanged"
+  },
+  {
+   "id": "tests/test_writes.py::test_an_observed_dict_marks_every_change",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "each ObservedDict mutator raises the write serial"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_dicts_put_is_no_mark",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "a key() put writes the dict without marking, leaving the mark to Param.set"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_registry_that_counts_no_writes_is_read_every_frame",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "fallback when reg.writes is None is an internal safety path no spec outcome names"
+  },
+  {
+   "id": "tests/test_writes.py::test_rows_that_do_not_mark_are_read_every_frame",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the fallback for unmarking row objects, an internal choice of the fingerprint"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_fingerprint_thrown_away_takes_no_mark_with_it",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins private ordering of calling _fingerprint directly then tick"
+  },
+  {
+   "id": "tests/test_writes.py::test_the_oracle_hears_an_unmarked_write",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "a write past the hook is reported by the undo oracle, guarding against unmarked roads"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_reload_keeps_the_count_and_the_cells",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "reloading writes.py keeps the serial and the known cell names"
+  },
+  {
+   "id": "tests/test_writes.py::test_an_observed_list_marks_every_change",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "each ObservedList mutator raises the write serial"
+  },
+  {
+   "id": "tests/test_writes.py::test_every_way_of_writing_a_mutable_builtin_marks",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "every non-read method of dict and list is overridden by the observed classes"
+  },
+  {
+   "id": "tests/test_writes.py::test_the_sequencers_steps_and_lanes_mark",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "sequencer step, lane, gate and toggle writes mark; run state does not"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_step_under_a_performer_marks_only_as_it_is_taken",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.25"
+   ],
+   "why": "modulated step landings after adoption leave the serial unchanged"
+  },
+  {
+   "id": "tests/test_writes.py::test_the_hands_settings_mark_by_every_road",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "hands axis and settings writes by attribute, param and mirror all mark"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_live_settings_object_marks_after_a_reload_of_its_module",
+   "verdict": "keep",
+   "outcomes": [
+    "registry.26"
+   ],
+   "why": "sequencer objects still mark after the module is reloaded and re-classed"
+  },
+  {
+   "id": "tests/test_writes.py::test_a_param_declared_again_under_its_id_is_looked_at",
+   "verdict": "rewrite",
+   "outcomes": [
+    "registry.25"
+   ],
+   "rewrite": "redeclare a param over a new cell and assert the next tick looks and a later undo restores the new base, without reading rig._fp or calling _params",
+   "why": "right regression but reads private _fp tuple and _params"
+  }
+ ],
+ "spec_missing": []
+}

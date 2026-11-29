@@ -1,0 +1,358 @@
+{
+ "unit": "learn-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_base_chase.py::test_a_desk_button_cannot_be_learned_on_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_cannot_show_is_the_rule_by_group",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_ranked_puts_the_loadables_own_params_first_in_tiers",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_desk_coverage.py::test_ranked_is_pure_and_never_offers_a_dead_param_as_the_loadables",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_desk_trust.py::test_nothing_can_latch_save",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hand_names.py::test_a_learn_knows_a_numbered_row_is_the_same_axis",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_learn_source_writes_a_position_route_without_any_midi",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_learned_axis_drives_one_param",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_the_prompts_answer_replaces_or_keeps",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_learn_on_a_band_sel_alias_is_refused_as_the_bands_are",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_every_learned_row_is_the_smooth_spring_but_an_envelopes",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_centred_axis_learns_as_a_push_about_the_base_at_the_learn_depth",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_one_sided_axis_on_a_one_sided_param_is_still_the_fader",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_one_sided_axis_on_a_zero_centred_range_pushes_up_from_the_base",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_discrete_target_keeps_the_position_row",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_band_lane_and_an_lfo_land_as_calm_pushes_about_the_base",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_whole_number_param_keeps_the_position_row",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_centred_target_reads_the_declared_range",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_no_target_is_refused_or_flagged",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_the_same_axis_again_only_refreshes_the_gate_whatever_the_op",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_learn_onto_a_performed_param_is_still_held_whatever_the_op",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_existing_rows_are_never_rewritten",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_the_two_default_depths_agree",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_accepts_by_want",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_learn_control_needs_no_adapter",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_learn_is_one_undo_step",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_unbind_by_kind",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_unbind_is_one_undo_step_and_none_when_nothing_goes",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_pick_on_an_invariant_control_or_the_global_layer_maps_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_a_hand_learn_onto_a_setting_is_refused_in_words",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_learn.py::test_no_absolute_knob_can_be_learned_onto_the_bank",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_desk_learn_on_a_meta_param_ends_and_a_pad_button_still_lands",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_a_picked_control_is_refused_on_a_meta_param_and_stays_picked",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_stick_drift_never_ends_a_learn_a_button_can_land",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_learn_pair_spring_is_not_offered_and_still_refuses_in_words",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_learn_for_one_controller_takes_only_its_own_sources",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_a_hand_axis_learns_onto_the_eye_and_breathes_the_framing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_the_share_button_is_named_and_free",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_button_learns_a_meta_row_by_the_params_kind",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_button_learn_replaces_the_buttons_row_and_keeps_the_params_others",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_a_stick_never_ends_a_learn_on_a_setting_it_cannot_drive",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_take_over_lands_it_and_the_poles_rows_go",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_keep_both_acts_on_both_a_press_moves_each",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_take_over_moves_only_the_pair",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_row_the_pair_does_not_conflict_with_does_not_ask",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_the_same_pair_on_the_same_param_again_does_not_ask",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_another_pairs_row_on_a_pole_asks_and_takes_over_splits_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_learn_that_moves_its_lane_does_not_count_its_own_route",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_row_refused_at_the_answer_leaves_the_poles_alone",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_arming_forgets_the_question",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_row_on_the_same_pair_elsewhere_stands",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_split_keeps_the_rows_gate",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_rows_take_over_writes_the_file_once",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_rows_words_say_which_stack",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_row_with_no_question_says_which_stack_too",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_cancel_is_no_step",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_step_row_on_a_meta_pole_is_one_step_on_the_meta_stack",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_patches_route_taken_by_a_step_row_comes_back_on_the_decks_stack",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_meta_answer_leaves_the_other_decks_patch_alone",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_under_the_latch_a_taken_meta_row_comes_back_over_a_meta_section",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_one_answer_on_the_step_road_is_one_press_of_z",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_refused_landing_leaves_every_stack_and_latch_as_it_was",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_stick_does_not_complete_a_pair_learn",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_is_two_controls_of_one_pad",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_toggle_has_no_two_directions",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_rearming_forgets_the_first_pole",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_plain_learn_pad_is_one_press_one_row",
+   "overturn": true,
+   "why": "one press on a pad-armed learn completing with learning None and no pair is already asserted by every case in test_a_button_learns_a_meta_row_by_the_params_kind; the no-pair assertion is trivially true when the pad want never makes pairs",
+   "reason": "duplicate",
+   "covered_by": "tests/test_pad_learn.py::test_a_button_learns_a_meta_row_by_the_params_kind"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_row_for_treats_a_pair_as_centred",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_button_learn_on_one_pole_leaves_the_other_moving",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_sinks.py::test_learn_sink_on_a_param_lands_a_meta_row_with_no_question",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  }
+ ]
+}

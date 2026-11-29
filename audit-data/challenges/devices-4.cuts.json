@@ -1,0 +1,106 @@
+{
+ "unit": "devices-4",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_hands_leap.py::test_an_unknown_mode_falls_back_to_desktop",
+   "overturn": false,
+   "why": "names a mode string mapping; the connect test keeps the thread and mode outcome"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_two_hands_of_one_side_keep_the_more_confident",
+   "overturn": false,
+   "why": "the kept skeleton test asserts the same confidence choice for features too"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_losing_the_service_or_the_camera_and_errors_show_in_the_status",
+   "overturn": false,
+   "why": "only wording is unique; the kept after-bad-status test asserts the source goes not-on after each loss and recovers"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_palm_only_hand_has_a_skeleton_with_no_digits",
+   "overturn": false,
+   "why": "degenerate skeleton shape; the unreadable-skeleton test keeps features alive"
+  },
+  {
+   "id": "tests/test_hands_leap.py::test_a_source_without_skeletons_leaves_none",
+   "overturn": false,
+   "why": "duck-typed injection shape, no real source lacks skeletons()"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_default_calibration_puts_the_hands_where_the_ghost_camera_did",
+   "overturn": false,
+   "why": "compares to a retired camera; in-scene hand placement is held by the kept render tests which set units and check front/behind"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_ghost_settles_its_hands_once_through_the_shared_camera",
+   "overturn": false,
+   "why": "re-derives expected from the same function; the render tests that set source.units catch a settle that ignores the calibration"
+  },
+  {
+   "id": "tests/test_hands_node.py::test_the_hands_have_their_own_line_when_the_scene_draws_them",
+   "overturn": false,
+   "why": "timing readout labels, not a picture or control outcome"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_turning_while_open_moves_nothing",
+   "overturn": false,
+   "why": "the angle test and the open stretch of the free-move test assert the same"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_lost_for_one_frame_holds_too",
+   "overturn": false,
+   "why": "asserts only bounded steps, which the lost-hand test (30 dropouts, same assert) and the dropout undo tests also catch"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_hand_that_went_blind_starts_afresh_on_leaving",
+   "overturn": false,
+   "why": "private palm state; the twist-inside-the-cone test shows the same through the camera"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_small_step_out_of_the_cone_does_not_restart",
+   "overturn": false,
+   "why": "private pole flag; edge noise restart costs a few blind frames, not a spec outcome, and the cone tests bound the camera"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_yaw_and_pitch_turn_together",
+   "overturn": false,
+   "why": "pitch is the same turn row on another wrapping param, covered by the signed depth test"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_it_is_a_performer_and_the_referee_keeps_one",
+   "overturn": false,
+   "why": "table constants; turn row behavior is held by the clutch tests"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_no_turn_row_leaves_the_pass_as_it_was",
+   "overturn": false,
+   "why": "private key absence"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_op_chip_goes_between_position_and_turn_from_a_room_lane",
+   "overturn": false,
+   "why": "chip cycle order and label; landing is held by the flip test"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_the_chip_always_moves_a_room_row_on_a_clamped_target",
+   "overturn": false,
+   "why": "chip cycle on a clamped target is UI detail; learn.10/11 landing is held by the room-lane and moving tests"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_a_pass_with_no_dt_runs_a_closure_through_its_grace",
+   "overturn": false,
+   "why": "app always passes dt (app.py:1966); None default is a test convenience with a private dict assert"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_watching_knows_no_stand_in_and_finds_the_installed_one",
+   "overturn": false,
+   "why": "undo.watching internals; deck-B test keeps the outcome"
+  },
+  {
+   "id": "tests/test_hands_orbit.py::test_what_an_older_build_does_with_the_row",
+   "overturn": false,
+   "why": "unknown-op drop with note is held by tests/test_loadable.py:191 for any op"
+  }
+ ]
+}

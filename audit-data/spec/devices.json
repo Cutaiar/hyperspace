@@ -1,0 +1,360 @@
+{
+ "area": "devices",
+ "summary": "Devices are every input and output the meta controller lists: the device registry that opens each behind its own entry, polls, feeds and sends in the frame's three slots, retries and watches the shared devices.json, and each kind's adapter: MIDI desks (the APC40 and generic profiles, idle lights), gamepads of every road (Xbox, Sony, Nintendo, USB, tapes) with their touch, motion and output sinks, the Leap hands and their DAW out, the DAW bridge, midi-out sinks, OSC, point clouds and the Kinect. It also holds the display hotplug and the totem / poi pad experiments. Scene-setter controls write bases through rows, continuous ones only feed the router, and sinks read effective values out.",
+ "outcomes": [
+  {
+   "id": "devices.1",
+   "outcome": "One device's exception never stops the frame: a raise in its open, poll, learn, act, feed or send becomes that device's `error: ...` line and the frame's first error (the toast); every other device still runs this frame, and a device whose poll raised delivers no rows that frame. A clean poll clears the device's error.",
+   "breaks_as": "an unplugged or broken controller freezes the projector or kills every other controller with it",
+   "severity": 3,
+   "where": "devices.DeviceRegistry._guard, poll, feed, send, _open"
+  },
+  {
+   "id": "devices.2",
+   "outcome": "Each listed device opens behind its own entry: one whose open raises is said once and tried again on the retry schedule (every 2 s five times, then every 10 s, the same as midi.Ports'), and when it finally opens it is polled that same frame with no relaunch; a device that opened but whose hardware is away reports `lost` and reconnects itself, and the registry never closes or reopens a lost device.",
+   "breaks_as": "a controller plugged in after launch never comes up until the app restarts, or a lost desk is torn down and reopened every frame",
+   "severity": 3,
+   "where": "devices.DeviceRegistry._open, open_all, poll, retry_after, RETRY_S/RETRY_FAST/RETRY_SLOW_S"
+  },
+  {
+   "id": "devices.3",
+   "outcome": "Each entry becomes exactly one device: a disabled entry an `off` device (its schemes and wants still listed, so its rows stay dormant, never dropped), an unknown kind an `UnknownDevice` said once and not opened, a role listed twice or a second device feeding a scheme an earlier enabled one feeds a `RefusedDevice` naming both; two MIDI desks of different roles both open, and a second pad publishes under its qualifier (`axis@p2`) instead of colliding.",
+   "breaks_as": "a second hands entry silently fights the first over the hand lanes, or a second desk is refused and its knobs do nothing",
+   "severity": 2,
+   "where": "devices.make, make_all, qualifiers_of, primaries_of, OffDevice, UnknownDevice, RefusedDevice"
+  },
+  {
+   "id": "devices.4",
+   "outcome": "The device list changes while the app runs: every WATCH_FRAMES frames the registry asks the list whether it moved; a device that left is closed, one that arrived is opened, an entry that changed (or whose qualifier changed) is closed and reopened, and every unchanged device keeps running untouched; the order becomes the list's. A list that will not parse or holds a bad entry is a note and the old list stands with every device still running.",
+   "breaks_as": "editing devices.json mid-show drops every controller, or a half-synced file closes the APC40 and the pad",
+   "severity": 3,
+   "where": "devices.DeviceRegistry.watch, relist, apply, _stat"
+  },
+  {
+   "id": "devices.5",
+   "outcome": "Quit and restart close every device last listed first, best-effort: a close that raises is a note and its port is let go of anyway; a MIDI desk lands its glides, lets go of what its presses held, ends its idle animation dark and returns the APC40 to its generic mode; a pad lets go of what its buttons held; the shared device list is closed.",
+   "breaks_as": "after quit the APC40 is stuck in Alternate mode with lit LEDs, or a held pad button keeps committing into a base after the pad is gone",
+   "severity": 3,
+   "where": "devices.DeviceRegistry.close, _close, MidiIO.close, PadDevice.close, DeviceList.close"
+  },
+  {
+   "id": "devices.6",
+   "outcome": "The registry runs in the frame's three slots: in the scene-setter slot each open device is polled, then offered to an armed Learn, then delivers its rows, in list order, on the router of the deck that device's pointer is on; in the feed slot each device publishes its lanes into the shared sources; in the sink slot each device's send reads the deck it is on after reg.apply. A press that completed a learn delivers no rows that frame.",
+   "breaks_as": "a pad button pressed to finish a Learn also fires its factory row, or a controller moved to deck 2 still drives deck 1",
+   "severity": 2,
+   "where": "devices.DeviceRegistry.poll, feed, send, holders, PadDevice.act, OscDevice.act"
+  },
+  {
+   "id": "devices.7",
+   "outcome": "Which schemes, rows and learns the rig has comes from the registry: continuous_schemes is lane, lfo, env, seq then each listed device's feeds in list order (off devices included); row_schemes the schemes devices deliver as rows (an OSC role with hits included); wants is desk for each MIDI role, pad / pair / a second pad's qualifier, hand:left / hand:right, an OSC role, in list order without repeats; sink_ports every device's sink ports. Router and Learn are handed this registry, never import it.",
+   "breaks_as": "ROUTING offers no source for a newly listed OSC phone, or the param menu lists a Learn nothing can complete",
+   "severity": 2,
+   "where": "devices.DeviceRegistry.continuous_schemes, row_schemes, wants, sink_ports, schemes, PadDevice.wants_for"
+  },
+  {
+   "id": "devices.8",
+   "outcome": "One desk owns the unqualified MIDI rows and SHIFT: the first MIDI entry whose profile is bindings.json's (apc40 by default), else the first listed; every other desk's rows are its own `cc@<role>:...`. Every other scheme's bare rows belong to the first enabled, unqualified device publishing it. The table is told both before any desk opens and on every list change.",
+   "breaks_as": "a generic box listed above the APC40 inherits the APC40's rows and SHIFT, or the factory pad rows move to the second pad",
+   "severity": 2,
+   "where": "devices.DeviceRegistry.midi_roles, primaries, _tell_table"
+  },
+  {
+   "id": "devices.9",
+   "outcome": "Devices coming and going are said and listened for: a device that connects, is lost or goes off is said once with what it brings (`apc40 connected - n controls live`), the listeners re-point the panel's adapters at most once a frame, the launch itself says nothing, and an error on an open device never flaps the footer. The SYSTEM page has one line per device; the loaded patch's wanted devices are listed by role with state connected / lost / off / not set up on this Mac and their rows in words (desk glyphs for an APC40), never naming built-in schemes or meta rows, and GRAPH's head says N devices missing.",
+   "breaks_as": "a desk that comes back is silent so the operator doesn't know its knobs are live, or the footer flickers every frame, or a patch needing the Leap shows nothing missing",
+   "severity": 2,
+   "where": "devices.DeviceRegistry._statuses, _word, _say, lines, wants, wants_for, want_lines, missing_chip, arrival, said_words"
+  },
+  {
+   "id": "devices.10",
+   "outcome": "An enabled entry's old `send` list becomes the meta controller's sink rows on its role once, marked in bindings.json (`sinks_seeded`); a role already marked, or already holding sink rows, is never seeded again, so sink rows deleted on ROUTING never come back.",
+   "breaks_as": "sink rows the owner deleted reappear on every launch, or a bridge sends nothing after the upgrade",
+   "severity": 2,
+   "where": "devices.DeviceRegistry._seed_sinks, routing.sink_rows_from_send"
+  },
+  {
+   "id": "devices.11",
+   "outcome": "Sinks send values out and write nothing in the app: after reg.apply the bridge and every midi-out entry read their sink rows' effective values (or lanes) and send them quantised to 14 bits, only when a value changed, at most `rate` a second with the latest value at the window's end, every lane again after a reconnect; slots past the encoding's room are dropped. A midi-out entry also carries the hands' DAW messages and, when its port comes back, brings the DAW up to date before the hands' frame; it opens a virtual port of its name unless `virtual = false`, and an entry with no port is an error line.",
+   "breaks_as": "the DAW receives stale or flooding automation, the lanes stop after the IAC bus blips, or the hands' DAW notes stick after a reconnect",
+   "severity": 2,
+   "where": "devices.BridgeDevice.send, MidiOutDevice.send/poll, _lane_sinks, bridge.Sender, bridge.OutPort, HandsIO.carry/resync"
+  },
+  {
+   "id": "devices.12",
+   "outcome": "Bridge in: pitch bend on channel channel+i and the CC pair cc+i / cc+i+32 both land in ext lane i as v/16383, a pair in either order or an MSB alone the same; the ext vector is no source until the first message arrives and is let go when the port vanishes; its labels are `ext i` with rests 0.",
+   "breaks_as": "an FL automation lane drives the wrong param, jumps by an LSB step, or holds its last value forever after the bus is gone",
+   "severity": 2,
+   "where": "bridge.Decoder, Bridge.receive, Bridge.publish, BridgeDevice.feed"
+  },
+  {
+   "id": "devices.13",
+   "outcome": "Looking for MIDI ports never crashes the app: midiports.port_names is the one road (midi.Ports and the bridge's out port look there first), a CoreMIDI refusal comes back as words with no names and RtMidi untouched, a plain look is shared at most every LOOK_S; a port is found by exact name before substring, so `Launch Control XL` never opens `Launch Control XL 2`; a read or send error drops the ports and they are looked for again every 2 s all night.",
+   "breaks_as": "the app aborts at launch with exit 134 when MIDI is denied, the wrong desk opens, or a desk plugged back in at 2 a.m. never returns",
+   "severity": 3,
+   "where": "midiports.port_names, midiports._create_client, midi.find_port, midi.Ports.connect/retry/recv/send"
+  },
+  {
+   "id": "devices.14",
+   "outcome": "A desk message goes to the invariant rows on its control, else to this desk's rows of the layer that is up, never both and with no fall-through (a control the up layer does not map does nothing); a note-off goes to the rows its note-on went to whatever layer is up by then; a second desk's rows are only its `@role` rows on its own layer. The SYSTEM page's desk log keeps the last twenty presses with what each did and the layer it was read on.",
+   "breaks_as": "a SHIFT release mid-press fires the other layer's row, a global-layer knob also moves the patch's param, or a press on one desk moves another desk's row",
+   "severity": 2,
+   "where": "midi.MidiIO._handle, Bindings.dispatch, Bindings.serves, midi.DeskLog"
+  },
+  {
+   "id": "devices.15",
+   "outcome": "Each desk op writes the base as it says: abs sets the norm (a trigger fires on crossing half), abs14 joins CC n with its LSB on n+32 (an MSB with no LSB this poll applies at the poll's end, and the LSB is that row's alone), rel two's-complement and rel64 64-centred step, a CC toggle or step acts on the rising edge, a note toggle / set / step / fire on the press, momentary holds a toggle while the note is down, pitch bend is 14-bit abs. Every op is a scene-setter: under a performer it moves the return value, never the offset.",
+   "breaks_as": "a DJ fader moves in 128 coarse steps, a jog wheel runs backwards, a momentary button latches, or a knob fights a hand",
+   "severity": 2,
+   "where": "midi.MidiIO._apply, _apply14, _flush14, routing.act, press_momentary"
+  },
+  {
+   "id": "devices.16",
+   "outcome": "Soft pickup and catch: an abs fader does nothing until it sweeps through (or reaches) its param's value; an APC40 knob's ring re-bases the endless encoder so the knob is caught at the ring just sent; on a layer switch knobs jump to the layer's values and faders pick up; a patch load clears a fader's catch only when its param moved; a reconnect forgets where every control was. FINE (SEND B held) moves each knob a tenth as far, its LED lit while held, and on release re-sends the rings so the next coarse turn continues with no jump; it gives way to any row on SEND B and never touches faders or discrete targets.",
+   "breaks_as": "a fader jumps the show's value on a layer switch or patch load, or after FINE the next coarse turn leaps",
+   "severity": 2,
+   "where": "midi.MidiIO._apply (pickup), _rebase, redraw, _uncatch_moved, _enter, _fine_press/_fine_move/_fine_release, apc40.RING_REBASES_KNOB, apc40.FINE"
+  },
+  {
+   "id": "devices.17",
+   "outcome": "Knob glide: with desk.slew above 0 an abs row on a continuous, non-integer param glides to where set_norm would put it, arriving desk.slew after the last message at exactly that value; anyone else's write ends the glide and stands, a param that moves on its own is written at once, a patch load ends every glide but a shared meta param's, and slew 0, the port going or close lands every glide. At slew 0 every base and message is as without glides.",
+   "breaks_as": "a knob turn keeps moving a param after the panel or undo set it, a value is left between detents at quit, or one knob turn becomes several undo steps",
+   "severity": 2,
+   "where": "midi.MidiIO._aim, _glide, _land_all, _ring_norm, _slew_state, routing.SLEW_MAX_S"
+  },
+  {
+   "id": "devices.18",
+   "outcome": "Desk feedback shows the engine: a ring shows the base (during a glide its target) and never chases a performer; an LED on a toggle or an enum set row shows the effective value; a bank pad is lit loaded / filled (amber) / empty; METRONOME blinks on the beat; everything is change-gated. A layer switch, a desk replacement or a reconnect re-sends every ring and LED and darkens every control no active row draws; a generic profile sends nothing at all.",
+   "breaks_as": "the APC40's rings chase a hand so the knob can never catch, a removed row's LED stays lit, or the bank pads show the wrong slots",
+   "severity": 2,
+   "where": "midi.MidiIO.feedback, redraw, _dark_desk, _lit, routing.led_shade, apc40.filled_of, blink_of, generic.FEEDBACK"
+  },
+  {
+   "id": "devices.19",
+   "outcome": "Holds and the two-handed save never lose a patch: a hold row fires once its button has been down HOLD_S (a tap fires nothing; rows on one target are one bar, blinking BLINK_S on the fire); a bank pad loads on the press and, held on an empty slot, saves the live state into it; with SAVE held a bank pad tap saves a new patch into the slot instead of loading, never overwriting or trashing the old one, and blinks only if it landed. A reconnect, the cable going or close lets go of SAVE, FINE and every momentary press, so a lost note-off never turns the next pad press into a save.",
+   "breaks_as": "a bank pad tap after a cable blip overwrites a slot, a quick tap fires a hold, or SAVE stays latched and every load becomes a save",
+   "severity": 3,
+   "where": "midi.MidiIO._fire_holds, _save_tap, _let_go_held, _enter, poll, Param.held, apc40.SAVE"
+  },
+  {
+   "id": "devices.20",
+   "outcome": "A desk Learn: while a desk learn is armed a CC or press on a non-invariant control is the learn's candidate, not dispatched (SHIFT, the faders and TAP still do their own job); the APC40 learns at once, a generic desk listens LISTEN_S and lands the op the control spoke (abs14 for an MSB+LSB, rel64 / rel for a repeated value, abs otherwise); the learned note's release does nothing.",
+   "breaks_as": "learning a jog wheel on the generic desk makes an abs row that jumps, or the press that learned also toggles its old row",
+   "severity": 2,
+   "where": "midi.MidiIO._handle (learn branch), heard_as, _hear, _settle_heard, _learned"
+  },
+  {
+   "id": "devices.21",
+   "outcome": "The APC40 profile: on open the desk is put in Alternate Ableton mode and every light sent; on close it is returned to generic mode; a desk that fell back to its power-up mode is put back (the intro at most every REENTER_S) and the message read as Mode 2 would send it. Its default map keeps the invariant controls (MASTER the dim, the crossfader the decks', clip rows 1, 4, 5 the 24-slot bank, SAVE, scene 1-4 toggles, SHIFT, TAP TEMPO, NUDGE, METRONOME, QUANT, OVERDUB), and the two META_CONTROLS faders are never a patch's to learn or bind. Every control has its glyph (K1, D1, S1, B1...) and name.",
+   "breaks_as": "after a power blip the desk's buttons send Mode-0 notes and nothing works, a patch can bind the crossfader, or the ROUTING rows show raw cc numbers",
+   "severity": 2,
+   "where": "apc40.enter, leave, fell_back, in_channel, DEFAULT_MAP, BANK_PADS, META_CONTROLS, glyph, control_name, midi.MidiIO._reenter"
+  },
+  {
+   "id": "devices.22",
+   "outcome": "Idle lights: a MIDI entry with `idle` animates its LEDs once nobody has touched the desk for `after` seconds and ends on the frame someone does (a fader twitching on its own is no touch); it never runs while a `yield_to` app runs, never sends to the `never` lights, and ends by sending every light it drew dark, after which a desk whose profile owns its lights redraws its own state.",
+   "breaks_as": "the FLX4's lights flash over Rekordbox's during a set, or stale animation frames stay lit after the DJ touches it",
+   "severity": 2,
+   "where": "idle_lights.IdleLights.tick/touched/is_touch, AppWatch, from_entry, parse_never, midi.MidiIO._idle_frame"
+  },
+  {
+   "id": "devices.23",
+   "outcome": "Every pad reads in one vocabulary: an Xbox pad over GLFW (its own index map), a DualSense / Edge over hidapi USB or Bluetooth (GLFW over USB only where hidapi cannot load), a wired 360 pad over libusb, a Joy-Con or Pro Controller, and a recorded pad tape all land as the same buttons, hat and six axes, so a `pad:S` or `axis:LT` row plays on any pad. Sticks have their dead zone cut and rest at 0.5, triggers at 0; a pad that goes away is inert (`lost`) and is picked up again with no relaunch.",
+   "breaks_as": "a patch made on the Xbox pad does nothing on the DualSense, a Joy-Con's drifted stick orbits the shape, or a pad unplugged mid-show never returns",
+   "severity": 2,
+   "where": "gamepad.Pad.poll/lanes/axis/trigger, gamepad.decode, UsbPad, pads.sony.decode, pads.nintendo.decode/calibration/recentre, pads.hid.HidPad, TapePad, pads.models.CANON"
+  },
+  {
+   "id": "devices.24",
+   "outcome": "Which pad is which role: an entry's `controller =` (any, a model, a family, a USB id) picks the pads it may take, entries choose in list order, `joystick = n` pins one, the libusb reader is lent to the pad that holds it while it has no GLFW joystick, and a Sony pad is opened exclusively. The first enabled pad owns the bare rows and the factory rows; each other pad's rows carry its qualifier. A model's own layout rows (a Joy-Con's SL / SR, the Edge's hold-Options save) stand in for the table's on that pad alone and are in no file or patch.",
+   "breaks_as": "plugging in a second pad steals the first pad's role and its rows, or a Joy-Con layout control fires a patch row",
+   "severity": 2,
+   "where": "pads.models.matches/parse_spec/may_be_hid, gamepad.Pad.attach/_may_read/_find, gamepad.Claims, pads.hid.HidHub.take, PadDevice.open, routing.layout_of"
+  },
+  {
+   "id": "devices.25",
+   "outcome": "A pad's rows and its camera job: each frame the pad's button and hat rows fire through the router, then, for the one pad that steers on its deck (the first listed pad pointed at it), every stick or trigger no route names moves the camera relatively through the pad's feel (left stick orbits camera.yaw / pitch, right Y zooms, right X rides the three W rates, triggers ride view.depth4); a routed axis, or a stick a dial lane reads, leaves the job. A pad that closes or moves to another deck lets go of everything its buttons held.",
+   "breaks_as": "the stick keeps orbiting while a route also reads it, a second pad's stick also orbits deck 1, or a held BACK keeps committing into the base after the pad is unplugged",
+   "severity": 2,
+   "where": "devices.PadDevice.act, steers, close, gamepad.steer, gamepad.claims, gamepad.ride_depth, Router.pad, Router.pad_left/pad_lost"
+  },
+  {
+   "id": "devices.26",
+   "outcome": "Learn pad: the first button or hat pressed lands a button row (qualified for a second pad); else the first axis LEARN_TRAVEL from its rest lands a route (a stick as a centred push), a dial-read stick its sector, a Sony pad's touch, pinch, twist, tap, tilt or shake its lane; a target no performer may drive takes only a button, so a nudged stick never ends the learn; buttons the totem or the pad's own layout holds learn nothing; an armed pair learn takes only a free control.",
+   "breaks_as": "nudging a stick while learning a setting ends the learn on nothing, or a learn armed for a toggle lands a stick route",
+   "severity": 2,
+   "where": "gamepad.learn_from, _learn_extra, PadDevice.learn, _totem_skip"
+  },
+  {
+   "id": "devices.27",
+   "outcome": "A Sony pad's touchpad and sensors are lanes of their own, `touch:` (x, y, down, x2, y2, down2, pinch, twist, tap) and `motion:` (roll, pitch, yaw, spin.*, shake, energy), fed under the pad's role with names, labels, rests, trigger kinds and gates, only for an entry that may read a Sony pad; a finger not down or a pad without sensors reads NaN so their routes let go; tap and shake are one-frame triggers, down / down2 gates. The pad also publishes its natural pairs (`pair:`) and its axis names, labels and rests.",
+   "breaks_as": "lifting a finger leaves a touch route stuck at its last value, or a shake fires every frame the pad moves",
+   "severity": 2,
+   "where": "devices.PadDevice._feed_extras, schemes_for, pads.gesture.Touchpad/Motion, gamepad.publish"
+  },
+  {
+   "id": "devices.28",
+   "outcome": "A pad with outputs is a sink: its ports `<role>:0`-`8` (light bar hue / level / white, the two rumble motors, each trigger's resistance, the player lights, the mic light) are offered only where its model has them; each frame its sink rows become one Effects over the pad's identity (the entry's light / player, else by its player or place), written to the pad only when it changed, at most OUT_HZ a second; a Joy-Con's rumble is refreshed while the host still says so.",
+   "breaks_as": "every pad shows the same light so nobody knows which is theirs, rumble never stops, or the hid writer floods the pad every frame",
+   "severity": 2,
+   "where": "devices.PadDevice.sinks/send/identity, pad_effects, SINKS, pads.sony.output_report/write, pads.nintendo.output_reports/write, pads.hid.HidPad"
+  },
+  {
+   "id": "devices.29",
+   "outcome": "The hands feed shaped lanes: twelve palm axes calibrated, smoothed, dead-zoned, curved and enveloped, sprung to rest (or held) when the hand leaves and glided back on its return; two presence lanes; eight pinch switches and two grabs through a Schmitt trigger and debounce; the dance and room lanes after them so no older lane moves; a hand outside the interaction box reads absent with a BOX_EDGE margin; a lost hand reads NaN. A named address resolves only through the map the hands published, and a hand Learn completes from that hand's axis moving LEARN_MOVE.",
+   "breaks_as": "a reordered [hands] dofs puts a patch's right.roll route on the wrong axis, a hand on the box's face flickers its routes, or a pinch chatters",
+   "severity": 2,
+   "where": "hands.core.HandsIO.poll/lanes/_publish/_learn, Layout, Gate, inside, hands.signal.shape/Follower/OneEuro, hands.room.Palm, hands.device.HandsDevice"
+  },
+  {
+   "id": "devices.30",
+   "outcome": "hands.json keeps the box's calibration: ranges, the box, the units and an optional room level are saved as hyperspace.hands/3 and read back the same; the first save over a file that is not /3 first copies it beside itself (`.bak-vN`, never over an existing backup).",
+   "breaks_as": "recalibrating loses the old calibration with no copy, or a restart reads the box back wrong and the ghost hands sit off the shape",
+   "severity": 3,
+   "where": "hands.core.save_calibration, load_calibration, load_box, load_units, load_room, _old_schema, _keep"
+  },
+  {
+   "id": "devices.31",
+   "outcome": "The hands' DAW out: each axis goes out as its chosen 7-bit CC, 14-bit CC, pitch bend or pressure, rate-limited and quantised with hysteresis, plus a presence note per hand and a note per pinch; HandsIO opens no port and leaves only this frame's messages for the hands-daw carrier.",
+   "breaks_as": "the DAW gets a flood of jittering CCs, or a frame's messages pile up and are sent late",
+   "severity": 2,
+   "where": "hands.core.HandsIO.poll/outbox/carry, hands.signal.quantize/encode/valid"
+  },
+  {
+   "id": "devices.32",
+   "outcome": "A hand tape plays as the camera: TapeSource gives HandsIO and the ghost hands the same features, skeletons and status as a live Leap, on a loop (a tape that does not loop goes quiet STALE_S after its last frame), and the room's levelling is never applied to a tape.",
+   "breaks_as": "the tests and the second Mac see hands that differ from the venue's, or a finished tape freezes the hands mid-gesture",
+   "severity": 2,
+   "where": "hands.tape.TapeSource, record, save, load, hands.core.HandsIO.on_tape"
+  },
+  {
+   "id": "devices.33",
+   "outcome": "An OSC device is added by its entry alone: its role is its scheme (`/1/fader3` is `phone:1/fader3`), an axis is the message's first number mapped from `range` and clamped, NaN before its first message, held while the sender is silent unless `hold = false`; hits are rows (fire, toggle, step, set act above 0, abs lands the velocity, momentary holds until 0, the sender's silence, the row going or a move to another deck); `connected` while a message came within `timeout`; a UDP port another program holds is an error retried on schedule; a Learn for the role takes a hit as a button row or an axis moved LEARN_TRAVEL as a route.",
+   "breaks_as": "the phone's fader snaps back when it stops sending, a momentary hit latches on for good when the phone sleeps, or a port clash stops the app",
+   "severity": 2,
+   "where": "osc.OscDevice.open/poll/learn/act/feed/status, osc.fire, osc.Layout, osc.Server"
+  },
+  {
+   "id": "devices.34",
+   "outcome": "A point cloud is published on the registry as `cloud:<role>`, never through the Router: a PointCloud is read-only N x 3 float32 with bounds, a time and a counting frame id; a version-1 .npz written by write_clouds reads back the same and a bad or other-version file is a ValueError naming it; a cloud device plays at its own rate against the frame clock (looping or holding its last frame), and a missing file is an error retried until it appears.",
+   "breaks_as": "a cloud plays at the frame rate instead of its own, a renderer mutates the shared points, or a recording copied in later never shows",
+   "severity": 2,
+   "where": "devices.PointCloud, write_clouds, read_clouds, CloudFile, CloudDevice, DeviceRegistry.clouds"
+  },
+  {
+   "id": "devices.35",
+   "outcome": "A Kinect publishes its live cloud and depth (and colour or infrared) pictures; its placement (near, far, centre, step, mirror) is its entry's, changed for this run by `place` and never written back. Nothing moves it by itself: tilt, LED, infrared and exposure are sent only for a `request`, checked and clamped, served on the device's own thread (every libfreenect call there), and a request waiting when the sensor goes or the device closes is dropped; a motor that will not open costs the camera nothing; a missing or silent sensor is said and tried again.",
+   "breaks_as": "the Kinect's motor tilts at launch, a reconnect replays a stale tilt, or a libfreenect call on the frame thread freezes the show",
+   "severity": 2,
+   "where": "kinect.KinectDevice.open/request/place/poll/send/close, kinect.Options.of, kinect.check, kinect.Sensor, kinect.deproject, kinect.Telemetry"
+  },
+  {
+   "id": "devices.36",
+   "outcome": "devices.json, shared by both Macs, never renumbers a role and never loses one: a role once listed is never rewritten, a new controller goes at the end with a role from what it is (apc40, its model id, its port's slug; a second of a model `-2`), every write is read-merge-write so both Macs converge on the union, an adopt is written back if a file arrives without it within HOLD_S, a role taken on both Macs by different controllers keeps the file's and ours takes the next free name with holders following the rename, and a list that cannot be read (half synced, newer) is never written over.",
+   "breaks_as": "the other Mac's sync overwrites a newly adopted controller, two Macs ping-pong the file, or a half-synced devices.json is replaced and every controller's role is lost",
+   "severity": 3,
+   "where": "devicelist.DeviceList.adopt/role_for/_landed, _cycle, _union, _same, free_role, slug, midi_entry, pad_entry, _parse"
+  },
+  {
+   "id": "devices.37",
+   "outcome": "No disk on the frame thread: every touch of the shared folder runs on its own worker, so a stalled Drive stalls only that thread and the board says so after STALL_S; the launch waits at most LAUNCH_S for the first read; with the library unmounted the show starts on this Mac's last copy (or its seed), nothing is created in the missing folder, and an adopt made meanwhile reaches the shared file when it returns with no restart; quit writes this Mac's own files and says if one could not be saved.",
+   "breaks_as": "an unmounted or stalled Google Drive freezes the projector or starts the show with no controllers",
+   "severity": 3,
+   "where": "devicelist.DeviceList.look/sync/close/_give/_take/_keep_copy, sharedfile.Worker"
+  },
+  {
+   "id": "devices.38",
+   "outcome": "A controller comes in by hand and its on/off is each Mac's: plugging one in adopts nothing (it waits in the player board's tray until dragged to a player); `enabled` per role lives in this Mac's devices.here.json, seeded once from config.toml; config.toml's [[devices]] seeds the list once per Mac and a config.toml that did not read seeds nothing.",
+   "breaks_as": "a guest's controller plugged in during a show is adopted and grabs a role, or turning the Leap off on one Mac turns it off on the other",
+   "severity": 2,
+   "where": "devicelist.DeviceList.is_on/set_here/_open/_read_here/open, config devices seed"
+  },
+  {
+   "id": "devices.39",
+   "outcome": "A display can be unplugged and plugged back mid-show: the window on a display that goes is hidden at once and taken out of its slot so nothing presents or paces on it; back within HOLD_S it is the same window with everything as it was (flips, fullscreen, who paces, output 1's frame size held); past the hold it is closed in the one safe GL order and its job comes back in a new window when the display does; a flapping display costs no window; a step that raises is retried and costs the rest nothing.",
+   "breaks_as": "a TV's HDMI re-sync forces an app restart, or the projector's picture lands on the operator's display, or a window destroyed mid-frame crashes the app",
+   "severity": 3,
+   "where": "hotplug.Hotplug.between_frames/_step/_hold/_back/_close/_try, Held"
+  },
+  {
+   "id": "devices.40",
+   "outcome": "The control window is never hidden: its display gone it waits the hold, then moves to a display with no render (or floats over one) and comes back with its row's display; a row chosen on this Mac acts at once, what the other Mac chose for a display here waits behind a line and a button; displays keep their numbers for the run by uid; nothing here writes a file.",
+   "breaks_as": "the operator loses the panel when a monitor drops, or the other Mac's setup moves a window during the show",
+   "severity": 2,
+   "where": "hotplug.Hotplug._control/_move_control/_act/others_chose/take_others/lines"
+  },
+  {
+   "id": "devices.41",
+   "outcome": "The totem: off by default and nothing runs while off; on, the first pad with motion sensors turns the shape, writing all six rot.phase bases from angles it adopted when it took over (nothing jumps), one plane per pad axis, X / Y / B throwing that axis into W; its tilt nudges camera.pan; the buttons it uses are held off that pad's rows; off, the planes' integrator carries on from where it left them and the pan is given back. totem.* is each deck's meta setting, never saved.",
+   "breaks_as": "switching the totem on makes the shape jump, its reset button also fires a patch row, or turning it off freezes the spin",
+   "severity": 2,
+   "where": "totem.step/reset/drives/will_drive/skip_of/keep_turn/register, _pan, _give_back_pan, devices.PadDevice._totem"
+  },
+  {
+   "id": "devices.42",
+   "outcome": "The poi: off by default; on, the shape is the weight on a string from the pad's handle, written as home + offset onto camera.pan and camera.zoom, held to what the frame shows and its depth within an octave each way, stepped at a fixed STEP_S whatever the frame rate; anyone else's write on the pan or zoom becomes the new home; reset puts the hand home; off, the bases go back to home; a Joy-Con gives no position. Its guide (handle, string bright while taut, weight on the shape) is drawn over each output after the hands, muted with the output's hands switch or poi.guide, nothing while the poi is off.",
+   "breaks_as": "the shape flies off the screen, a knob on the pan is fought every frame, or the guide is drawn into the effects or while the poi is off",
+   "severity": 2,
+   "where": "poi.step/_physics/_write/_bound/box_for/reset/no_position/register, poi_guide.rows, PoiGuide"
+  },
+  {
+   "id": "devices.43",
+   "outcome": "devices.py is the one importer of every adapter, each inside its device's open or `kinds()`; importing app imports no midi, bridge, osc, pythonosc, leap, hid or libfreenect, and only osc.py and devices.kinds name the OSC device, so a new kind is its class and one line in the kind table, never an edit to app.py.",
+   "breaks_as": "a later agent imports midi at the top of app or the core and the app fails to start on a Mac without the MIDI stack",
+   "severity": 1,
+   "where": "devices.kinds, kind_class, *Device.open, tests/test_app_boundary.py, tests/test_osc.py"
+  },
+  {
+   "id": "devices.44",
+   "outcome": "The hands package stays liftable: hands/core.py (but writes), signal.py, room.py and tape.py import nothing from the package; hands/device.py and hands/panel.py are the only pieces that know the host. gamepad, apc40 and generic are leaves (gamepad only its pads/ package, itself standard library), routing and learn are handed the registry and never import devices.",
+   "breaks_as": "a later agent imports params into hands/core.py and the instrument can no longer be lifted out or tested alone",
+   "severity": 1,
+   "where": "hands/__init__, hands.core, hands.signal, hands.room, hands.tape, gamepad, apc40, generic, pads.models, tests/test_hands_boundary.py"
+  }
+ ],
+ "not_outcomes": [
+  {
+   "what": "The exact wording of notes, status lines and toasts (`devices: apc40 added`, `midi: ... had left the app's mode`)",
+   "why": "operators read the gist; tests on the strings only pin phrasing. The said-once and no-flap behaviour is the outcome."
+  },
+  {
+   "what": "Internal attribute names and caches (`_opened`, `_retry`, `_holders`, `_shown`, `_slews`, `__dict__.setdefault` hot-reload shims)",
+   "why": "private bookkeeping; any rename keeps every outcome"
+  },
+  {
+   "what": "The order of private calls inside MidiIO.poll or DeviceRegistry.apply",
+   "why": "only the slot order and the observable results matter"
+  },
+  {
+   "what": "Exact tuning constants (DEADZONE 0.18, ORBIT_PER_S, LEARN_TRAVEL, BOX_MARGIN, poi spring, CURL_RANGE, idle FPS)",
+   "why": "the owner tunes them; a test should hold the behaviour (a dead zone exists, rests at 0.5), not the number"
+  },
+  {
+   "what": "The APC40 diagram layout coordinates (apc40.LAYOUT x/y, gamepad.LAYOUT)",
+   "why": "drawing geometry for the on-screen desk and pad, checked by eye on the panel"
+  },
+  {
+   "what": "Byte-exact report layouts of the DualSense and Joy-Con beyond decode/encode round trips against recorded reports",
+   "why": "the codecs were written from published sources; recorded real reports are the oracle, not a re-statement of offsets"
+  },
+  {
+   "what": "hands.json /1 and /2 reading as such, and the old [hands] / [bridge] config tables being translated",
+   "why": "the owner's rule is no old-schema support; only the backup-before-rewrite (file safety) is in force, unless a file still in the library needs the read"
+  },
+  {
+   "what": "midiports timings (0.25 ms a pair, the first look's 0.1-1.2 s)",
+   "why": "measurements in a docstring, not promises"
+  },
+  {
+   "what": "Kinect telemetry fields and the radar profile's exact numbers",
+   "why": "a pane readout for the operator; only that it is a published snapshot off the device thread matters"
+  },
+  {
+   "what": "The sequencer page on the APC40 (seq_page, SEND A)",
+   "why": "built on plan-31-a1 pending sign-off and not on the integration branch (DECISIONS row 564)"
+  },
+  {
+   "what": "Which test-only injection hooks exist (io=, inp=/out= fakes, clock=)",
+   "why": "test scaffolding, not behaviour"
+  }
+ ]
+}

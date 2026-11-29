@@ -1,0 +1,851 @@
+{
+ "unit": "devices-5",
+ "area": "devices",
+ "tests": [
+  {
+   "id": "tests/test_hands_room.py::test_a_level_palm_reads_level_on_every_lane",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "level palm reads 0.5 on every lane is the zero-turn case of the per-lane test",
+   "covered_by": "tests/test_hands_room.py::test_each_lane_reads_its_own_turn_and_only_that"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_each_lane_reads_its_own_turn_and_only_that",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "plays a 30 degree turn on each axis through a tape and checks only that lane moves"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_signs_are_the_rooms_as_the_table_says",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "spells yaw, pitch and roll signs in raw vectors with no helper, pinning the lane convention"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_two_hands_read_alike_not_mirrored",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "same pose on left and right tapes reads the same room lanes"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_same_pose_in_the_room_reads_the_same_from_every_mount",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "the same room pose seen through each mode's sensor basis reads 25/-15/40"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_mode_table_is_the_ghosts",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "the hands' mode table must equal the ghost's so lanes and drawn hands agree"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_nothing_of_the_camera_reaches_the_lanes",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "orbiting camera.yaw/pitch/zoom between frames leaves every lane identical"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_every_angle_reads_back_through_the_plain_reading",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "300 random poses round-trip through palm_axes and angles to the same angles"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_full_turn_of_yaw_crosses_the_seam_in_one_frame_and_never_sweeps",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "two full yaw turns with the filter on jump once per seam and never sweep back"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_palm_held_on_the_seam_never_reads_the_middle_of_the_lane",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "roll jittering across plus/minus 180 with the filter on stays at the lane's ends"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_over_the_top_no_lane_flips",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "pitch past 90 degrees keeps yaw and roll steady and pitch continuing"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_inside_the_poles_cone_yaw_holds_and_roll_carries_the_twist",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "fingers straight up hold yaw and the twist shows on roll"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_lost_hand_reads_nan_that_frame_and_returns_with_no_glide",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "hand gone reads NaN and returns at its new yaw at once, not the long way round"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_hand_the_box_keeps_out_is_lost_too",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "a hand outside the calibrated box reads NaN on the room lanes"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_source_with_no_skeleton_reads_nan_and_the_other_axes_still_run",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "stripping skeletons NaNs the room lanes while the anatomical roll still reads"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_vectors_that_give_no_frame_read_nan_not_a_guess",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "zero, parallel and non-finite vectors give no frame and the lane reads NaN"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_levelling_makes_a_tilted_mount_read_as_a_level_one",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.30"
+   ],
+   "why": "levelling on a flat palm through a wedge makes a turned palm read true angles"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_tilted_mount_unlevelled_reads_the_tilt",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only asserts the wedge shows in pitch, the contrast the levelling test already depends on",
+   "covered_by": "tests/test_hands_room.py::test_levelling_makes_a_tilted_mount_read_as_a_level_one"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_levelling_is_saved_and_read_back_and_cleared",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.30"
+   ],
+   "why": "levels, reads the saved room block from hands.json in a fresh run, then clears it from the file"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_an_unlevelled_file_is_written_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.30"
+   ],
+   "why": "a file with no levelling saves only schema, axes, box and units"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_room_entrys_mode_of_any_type_is_ignored_and_said",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.30"
+   ],
+   "why": "a room entry with a list, dict, None or int mode is ignored with a note and does not raise"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_tape_from_before_a_hot_reload_is_still_a_tape",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "builds a pre-reload class copy of TapeSource; hot-reload shims are not an outcome"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_too_few_frames_leave_the_room_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "ten frames of the wait refuse the levelling and write no file"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_slow_frame_rate_can_still_level",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "at 20 fps the window runs on until enough frames arrive and the level lands"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_two_hands_in_view_refuse_and_save_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a second palm in view refuses the levelling and leaves no hands.json"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_moving_hand_refuses_and_saves_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a drifting palm refuses the levelling and saves nothing"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_palm_not_facing_down_refuses_and_saves_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a palm turned 90 degrees refuses the levelling and saves nothing"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_sweep_refuses_a_levelling_and_ends_one",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a range sweep blocks a levelling and starting a sweep ends one"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_levelling_from_another_mode_is_ignored_said_and_kept",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.30"
+   ],
+   "why": "a desktop level under screentop mode is ignored, said, and still in the file after a save"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_tape_plays_in_its_own_frame_and_never_touches_the_meta_file",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.32"
+   ],
+   "why": "a screentop tape on a levelled desktop rig reads in its own frame and leaves hands.json byte-equal"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_bad_room_entry_is_ignored_and_said",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.30"
+   ],
+   "why": "twelve malformed level matrices and modes make load_room return None with a note"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_file_from_before_has_no_room_and_null_is_none",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "mostly checks a hyperspace.hands/2 file reading as no room; old-schema reads are not an outcome"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_every_older_lane_stays_where_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "the first 40 lane names keep their order and the six room lanes come last"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_lanes_rest_level_and_the_older_rests_do_not_move",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "room lanes rest at 0.5 and the grab rest stays 0"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_device_offers_them_as_ports_of_their_own_group",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "HandsDevice offers the six room lanes per side as bipolar rest 0.5 hand-scheme ports"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_hands_page_draws_the_room_row_and_the_level_line",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "patches imgui and _level with a wrapper and asserts only that the wrapper was called; no drawn output is checked"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_hot_reloaded_handsio_makes_its_room_state",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "deletes private attributes to mimic a hot reload; hot-reload shims are not an outcome"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_route_turns_the_one_camera_one_for_one_across_the_seam",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "a position row from room.yaw to camera.yaw follows a tape through 180 degrees with the base untouched"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_hand_first_seen_in_the_cone_guesses_no_yaw",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "a hand first seen pointing straight up reads NaN until it leaves the margin"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_noise_on_the_cones_edge_does_not_let_yaw_go",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.29"
+   ],
+   "why": "yaw noise at the cone edge stays held until the exit angle"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_dropped_wire_lands_one_for_one_with_no_feel",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.29"
+   ],
+   "rewrite": "connect room.yaw to camera.yaw through graphview.Edit and assert the camera follows the tape across the seam; drop the exact op, clutch and DEFAULT_ROUTE_FEEL asserts that belong to graph/routing",
+   "why": "drives the real wire path but also pins row ops, clutch and feel constants of other parts"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_the_learn_table_leaves_every_other_hand_lane_alone",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins which source strings learn.whole_circle accepts; a membership list of a routing predicate"
+  },
+  {
+   "id": "tests/test_hands_room.py::test_a_real_tape_plays_room_lanes_when_there_is_one",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.32"
+   ],
+   "why": "plays each recorded fixture tape and checks room lanes are on the circle or NaN"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_a_recorded_tape_keeps_every_frame_with_its_skeletons",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.32"
+   ],
+   "why": "records from a fake Leap, saves, loads and checks frames, hand departure and skeleton shape"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_a_tape_that_is_not_one_is_refused",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.32"
+   ],
+   "why": "loading a document with another schema raises ValueError not a hand tape"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_the_app_plays_a_tape_instead_of_the_camera",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.32"
+   ],
+   "why": "HandsIO on a tape plays its mode, frames and loop, opens no Leap and the ghost draws it"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_a_tape_that_does_not_loop_goes_stale_after_its_end",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.32"
+   ],
+   "why": "a non-looping tape holds its last frame briefly then reports no hands"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_a_bad_tape_path_is_a_note_the_pages_show",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.1",
+    "devices.32"
+   ],
+   "why": "a missing or non-tape path leaves the hands device in an error status and adds one note to the list"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_the_stale_time_and_the_palm_width_are_defined_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "parses module source with ast to check where a constant is assigned"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_every_recorded_tape_replays_through_the_ghost",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.32"
+   ],
+   "why": "each fixture tape plays through HandsIO and the ghost with finite joints and at least one hand"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_thinning_keeps_every_cue_its_own_first_frame",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests a recording tool's _thinned helper in tools/, not an app outcome"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_the_recorded_tape_names_frames_it_holds",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "checks fixture file consistency for cue bounds, not app behaviour"
+  },
+  {
+   "id": "tests/test_hands_tape.py::test_thinning_keeps_both_of_a_cues_bounds",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests a recording tool's _thinned helper in tools/, not an app outcome"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_with_nothing_unplugged_nothing_happens",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "five seconds with all displays present touch no window and keep pacer owner"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_callback_only_raises_a_flag",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private changed flag; the never-in-poll rule is enforced by the stand-in create_window in every other test",
+   "covered_by": "tests/test_hotplug.py::test_output_1_unplugged_hides_at_once_then_closes_in_order_and_comes_back"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_output_1_unplugged_hides_at_once_then_closes_in_order_and_comes_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "output 1's display unplugged hides at once, closes in release-then-destroy order after the hold and returns as a new window"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_later_output_unplugged_and_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "output 2 goes and returns while output 1 keeps pacing"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_further_display_unplugged_and_its_first_promoted",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "further display leaves untouched the first; the first going promotes the next with its flips"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_control_window_moves_to_one_still_there_and_comes_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "control window waits the hold, moves to a render-free display and returns to its spot"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_display_it_left_coming_and_going_before_settling_raises_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "the control window's old display flapping inside the settle time raises no failure"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_control_window_fits_a_smaller_display_and_the_pinned_panel_with_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "moving to a 1280x720 display resizes the window so the panel fits and restores its size"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_control_window_floats_over_a_render_with_nowhere_free",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "with every display rendering the control window floats, then moves to a new free display"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_render_chosen_on_the_control_windows_display_moves_it_or_floats_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "choosing a render on the control window's display acts at once and floats it"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_every_display_gone_and_back_in_another_order",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "all displays gone then returning projector first ends with the list's indices and jobs"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_flap_tears_nothing_down",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "three off-and-on cycles within the hold keep the same window, presenter, fullscreen and focus"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_flap_past_the_hold_closes_at_most_once_a_hold",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "twenty one-second flaps create and destroy no window"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_plain_window_returns_where_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a window returns to its position after a flap and a new one takes the spot after a close"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_every_index_follows_when_the_list_shifts",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "fullscreen output keeps covering its own display when the primary is unplugged"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_new_unknown_display_waits_with_no_target",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "an unknown display opens nothing until a row is chosen, then acts at once"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_row_acts_at_once",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "setting a row's target on this Mac opens, closes or retargets windows the next frame"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_row_chosen_while_its_display_is_away_acts_when_it_returns",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "a row set while its display is gone applies its target and switches on return"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_what_the_other_mac_chose_waits_on_a_display_here_and_not_on_one_away",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "a merged row for a present display waits for take_others while one for an absent display applies"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_twin_plugged_in_on_the_left_leaves_the_window_on_its_display",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "a second identical monitor plugged on the left keeps the window on its display and numbers it by arrival"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_either_twin_going_leaves_the_other_its_job",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "either of two identical monitors unplugged and back keeps each one's job by identity"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_twins_both_out_and_back_in_turn_keep_their_jobs_by_the_macs_id",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "same twin identity scenario with the same footprint as the either-twin test",
+   "covered_by": "tests/test_hotplug.py::test_either_twin_going_leaves_the_other_its_job"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_window_that_wont_open_is_said_and_the_rest_go_on",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a failed create_window is said and other slots open; the next change retries"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_refused_window_no_row_wants_is_forgotten",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.39"
+   ],
+   "rewrite": "assert the slot's words clear and no create_window is tried afterwards, without reading private _wont and _settle_at",
+   "why": "behaviour is right but it reads private retry bookkeeping"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_wheel_over_a_window_thats_no_longer_output_1s_moves_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "Mouse ignores wheel events from a window that is no longer output 1's first"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_window_that_wont_open_is_tried_every_few_seconds_with_no_change",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a refused window is retried a few times, said once, and opens when the fault clears"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_context_that_wont_open_closes_its_window",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a failing GL context creation destroys the new window and says why"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_step_that_raises_is_said_and_the_frame_goes_on",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "an exception inside a step is warned once and the frame continues"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_list_that_cant_say_yet_isnt_every_display_gone",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "an empty monitor list mid-change does not hide windows"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_published_output_keeps_publishing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "an NDI-published output whose display goes keeps drawing offscreen and returns to a window"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_loop_reads_only_live_windows",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a held window is absent from the loop's windows so closing it cannot end the app"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_raise_at_any_step_costs_the_frame_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "with each window-system or step call raising throughout, every frame holds live windows and the job returns when fixed"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_failing_step_is_tried_once_a_second_not_every_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a raising control step is retried about once a second, not every frame"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_wire_that_fails_is_told_again_next_frame",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a failed listener re-point is repeated next frame so no dead window stays listened to"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_broken_seen_costs_no_window",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "corrupts the private seen table, an internal cache",
+   "covered_by": "tests/test_hotplug.py::test_a_raise_at_any_step_costs_the_frame_nothing"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_flap_on_a_first_display_leaves_everything_as_it_was",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a first display flapping restores window, flips, fullscreen, pacer, frame size and cover"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_past_the_hold_the_promoted_display_stays_first",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "after the hold the promoted display stays first and the returner becomes a further display"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_both_of_an_outputs_displays_flapping_come_back_in_order_whichever_returns_first",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "both displays of output 1 out and back in either order restore first and further windows"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_control_window_falls_back_to_the_display_it_asked_to_float_on",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "when every display renders the control window floats on the display whose row says so"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_only_output_1s_first_display_asks_for_alpha",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "with overlay on only output 1's first window gets a transparent framebuffer after returns"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_change_before_the_callback_goes_in_isnt_missed",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a display removed before start is caught by the first look"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_row_changed_during_the_hold_is_honoured_and_a_desks_change_kept",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "a row edited while away applies on return and a desk-set flip stays"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_drop_and_return_within_one_poll_is_put_right",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a drop and return inside one poll moves windows back to their spots without teardown"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_ones_own_pick_isnt_the_other_macs",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "a row chosen here never appears as the other Mac's choice"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_closed_windows_spot_outlives_a_quit",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "a closed window's position is kept in away_spots, saved and loaded, and dropped on return"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_stall_watch_with_windows_coming_and_going",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "RenderWatch behaviour reads private _dark; dark-output and no-output cases are held in test_watchdog",
+   "covered_by": "tests/test_watchdog.py::test_one_dark_output_of_two_is_a_warning_not_a_stall"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_hold_comes_from_the_config",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.39"
+   ],
+   "why": "output.unplug_hold_s loads from config and a bad value falls back with a note"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_hold_can_be_tuned",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "passes hold_s to the Hotplug constructor, a test injection; config test covers the real route",
+   "covered_by": "tests/test_hotplug.py::test_the_hold_comes_from_the_config"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_labels_with_nothing_held_are_the_arrangements",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the private held dict contents and labels, already covered in test_placement"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_number_given_away_isnt_claimed_back",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "twin numbers are never claimed back once given away, so a live window never changes job"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_stand_in_with_no_id_goes_by_place",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts held stays empty for a stand-in lacking ids; internal bookkeeping"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_the_panel_says_whats_going_on_and_takes_what_the_other_mac_chose",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.40"
+   ],
+   "why": "the output page shows the hotplug line and other-Mac line and its button calls take_others"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_close_leaves_every_array_of_the_roots",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "its own docstring says it cannot catch a wrong order on this Mac and the only assertion off darwin is that GL names still exist"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_flap_on_a_first_display_holds_the_frame_and_shows_it_on_the_other",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_hotplug.py; commit 1c89dd0 removed it"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_a_flap_doesnt_resize_output_1s_frame",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_hotplug.py; commit 1c89dd0 removed it"
+  },
+  {
+   "id": "tests/test_hotplug.py::test_many_cycles_through_the_close_order_keep_the_picture",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function is no longer in tests/test_hotplug.py; commit 1c89dd0 removed it"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "The hands levelling refuses a bad capture (too few frames, two hands, moving or not-flat palm, sweep running) and saves nothing, so a wrong room level never reaches hands.json",
+   "severity": 2,
+   "why": "six tests guard that a gesture mistake cannot write a bad calibration; devices.30 covers only the saved format"
+  }
+ ]
+}

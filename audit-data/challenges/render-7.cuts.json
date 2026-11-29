@@ -1,0 +1,199 @@
+{
+ "unit": "render-7",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_one_camera.py::test_frame_save_load_another_and_load_back_puts_the_framing_and_the_turn_back",
+   "overturn": false,
+   "why": "gone from the file (grep finds no such test), nothing to protect"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_the_tool_draws_the_old_file_with_the_show_open_as_its_nine",
+   "overturn": false,
+   "why": "gone from the file (grep finds no such test), nothing to protect"
+  },
+  {
+   "id": "tests/test_one_camera.py::test_one_picture_saves_one_pose_and_save_load_save_is_byte_stable",
+   "overturn": false,
+   "why": "gone from the file (grep finds no such test), nothing to protect"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_on_a_glass_of_hands_alone_flip_x_puts_the_hands_where_a_second_mirror_did",
+   "overturn": false,
+   "why": "retired-name or retired-behaviour check; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_one_mirror.py::test_where_the_glass_also_shows_the_picture_flip_x_is_not_a_second_mirror",
+   "overturn": false,
+   "why": "covered_by proves the same outcome"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_pipelines_and_the_through_switch_are_gone",
+   "overturn": false,
+   "why": "retired-name or retired-behaviour check; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_view_defaults_to_its_whole_size",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_outputs.py::test_one_default_output_is_todays_frame_byte_for_byte",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_outputs.py::test_two_outputs_with_the_same_switches_run_the_chain_once",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_outputs.py::test_outputs_that_differ_run_one_chain_per_distinct_input",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_four_scene_and_hands_states_show_their_pictures",
+   "overturn": false,
+   "why": "covered_by proves the same outcome"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_history_holds_what_it_is_wired_to_and_the_default_graph_wires_it_as_today",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_presenter_handoff",
+   "overturn": false,
+   "why": "covered_by proves the same outcome"
+  },
+  {
+   "id": "tests/test_outputs.py::test_a_renderer_from_before_the_outputs_still_draws_and_reloads",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_outputs.py::test_through_bends_the_hands_with_the_shape",
+   "overturn": false,
+   "why": "covered_by proves the same outcome"
+  },
+  {
+   "id": "tests/test_outputs.py::test_four_outputs_need_at_most_three_chain_runs",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_presenter_handoff_carries_the_readout",
+   "overturn": false,
+   "why": "covered_by proves the same outcome"
+  },
+  {
+   "id": "tests/test_outputs.py::test_the_presenter_rebuilds_after_a_reload_in_its_own_context",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_overlay.py::test_params_registered",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_overlay.py::test_legacy_overlay_ids_are_views",
+   "overturn": false,
+   "why": "retired-name or retired-behaviour check; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_overlay.py::test_nothing_happens_until_apply",
+   "overturn": false,
+   "why": "body never asserts the state before apply, so it cannot fail for its named outcome"
+  },
+  {
+   "id": "tests/test_overlay.py::test_monitor_chosen_beforehand_is_the_target",
+   "overturn": true,
+   "why": "not the same road: it alone asserts a plain window with a monitor merely chosen sends no rect or fullscreen call, and that a later overlay covers the pre-chosen screen; test_monitor_switch_while_on only changes the monitor after the cover is on",
+   "break": "apply() starts moving or resizing the plain window to the chosen monitor (or overlay ignores a monitor set before it was turned on); the projector window jumps screens as soon as a screen is picked in the panel, and no kept overlay test sets a monitor while the window is plain",
+   "outcomes": [
+    "render.39"
+   ]
+  },
+  {
+   "id": "tests/test_overlay.py::test_headless_output_has_no_window_to_push_to",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_overlay.py::test_output_switches_are_picture_and_hands",
+   "overturn": false,
+   "why": "retired-name or retired-behaviour check; no spec outcome depends on it"
+  },
+  {
+   "id": "tests/test_palette.py::test_a_yellow_slice_spans_its_arc",
+   "overturn": false,
+   "why": "covered_by proves the same outcome"
+  },
+  {
+   "id": "tests/test_palette.py::test_one_hue_and_a_wide_slice",
+   "overturn": true,
+   "why": "the other slice tests use arcs of 20, 30 and 120 degrees; only this one holds from==to as one hue and an arc over 180 degrees (0 to 270)",
+   "break": "a refactor of the hue fold in palette.glsl that takes the shortest arc or collapses from==to (e.g. 0..270 mapped as 0..-90) leaves pixels on the far side of the arc or a degenerate slice; red, yellow and wrap tests all stay under 180 degrees and still pass",
+   "outcomes": [
+    "render.23"
+   ]
+  },
+  {
+   "id": "tests/test_palette.py::test_the_shader_file_is_the_one_parsed",
+   "overturn": false,
+   "why": "covered_by proves the same outcome"
+  },
+  {
+   "id": "tests/test_patterns.py::test_every_mode_says_what_each_of_the_eight_inputs_does",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_patterns.py::test_only_flat_ignores_an_input",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_registry_labels_and_tips_come_from_the_table",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_patterns.py::test_the_factory_depth_reads_on_loud_music_and_never_pins_an_input",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_patterns.py::test_flat_reads_no_input",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_patterns.py::test_every_phrase_fits_a_faces_row",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  },
+  {
+   "id": "tests/test_plan36_bus.py::test_a_cut_cable_draws_what_a_ground_wire_draws_and_rebuilds",
+   "overturn": false,
+   "why": "gone from the file (grep finds no such test), nothing to protect"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_plain_faces_draw_no_pattern_and_the_wire_draws_it",
+   "overturn": false,
+   "why": "gone from the file (grep finds no such test), nothing to protect"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_an_unwired_layer_draws_nothing_on_the_golden_meta",
+   "overturn": false,
+   "why": "gone from the file (grep finds no such test), nothing to protect"
+  },
+  {
+   "id": "tests/test_plan36_seven.py::test_the_apps_renderer_starts_on_the_empty_frame",
+   "overturn": false,
+   "why": "asserts private internals or wording; no spec outcome breaks without a picture or kept-test change"
+  }
+ ]
+}

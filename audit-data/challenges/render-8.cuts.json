@@ -1,0 +1,215 @@
+{
+ "unit": "render-8",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_render.py::test_only_a_shapes_corners_are_dotted",
+   "overturn": true,
+   "why": "the picture outcome (no stray dots on face-only points) is visible; the private counter is just how it is read, so rewrite rather than cut. test_shape_renders only checks dots exist at vertices, never their absence elsewhere.",
+   "break": "render.py stops honouring geom()['corners'] (dots every V row, e.g. in a refactor of the point-vertex build): the snub icosidodecadodecahedron and other shapes with face-only points show 60 stray dots on their faces, and no kept test or golden fixture notices.",
+   "outcomes": [
+    "render.14"
+   ]
+  },
+  {
+   "id": "tests/test_render.py::test_only_a_plane_figure_is_thinner_than_the_depth_floor_at_rest",
+   "overturn": false,
+   "why": "the kept flat-toward-the-eye test proves full weight; the pinned thin-shape list only breaks on correct additions"
+  },
+  {
+   "id": "tests/test_render.py::test_render_performance",
+   "overturn": false,
+   "why": "a machine fps floor that skips on software GL; no spec outcome"
+  },
+  {
+   "id": "tests/test_render.py::test_faces_render",
+   "overturn": false,
+   "why": "every face render in the kept pattern-mode and post-pass tests draws faces; a break that stops faces drawing fails them"
+  },
+  {
+   "id": "tests/test_render.py::test_instance_motion",
+   "overturn": false,
+   "why": "test_every_motion_moves_every_layout moves each motion in every layout within amplitude, a superset"
+  },
+  {
+   "id": "tests/test_render.py::test_bitmap_path_oscillates",
+   "overturn": false,
+   "why": "media path modes belong to the media area; render.18 is held by test_bitmap_layer"
+  },
+  {
+   "id": "tests/test_render.py::test_every_pattern_reads_u_mod_only",
+   "overturn": false,
+   "why": "tests/test_patterns.py::test_the_modes_read_the_inputs_only_by_name and test_the_shader_names_each_input_at_its_index hold the accessor rule"
+  },
+  {
+   "id": "tests/test_render.py::test_face_uvs_shape",
+   "overturn": false,
+   "why": "the digest test hashes every shape's UVs"
+  },
+  {
+   "id": "tests/test_render.py::test_patterns_are_chromatic",
+   "overturn": false,
+   "why": "pins the look; test_patterns.py colour-input tests cover colour per mode"
+  },
+  {
+   "id": "tests/test_render.py::test_the_face_picture_follows_a_honeycomb",
+   "overturn": false,
+   "why": "layout only changes copy offsets; the face picture reads the same instance buffer, so the grid case proves the per-copy picture; HEX positions are held by test_hex_neighbours"
+  },
+  {
+   "id": "tests/test_render.py::test_a_zoomed_in_field_draws_only_what_it_shows",
+   "overturn": false,
+   "why": "asserts private _copies cull count; losing culling costs speed, not a picture the spec names"
+  },
+  {
+   "id": "tests/test_render.py::test_stats_name_the_ends",
+   "overturn": false,
+   "why": "diagnostic stats names built through the retired split_lookback migration"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_the_frame_keeps_its_msaa_with_no_multisampled_window",
+   "overturn": false,
+   "why": "stays cut: no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_the_window_shows_the_frame_byte_for_byte_opaque_and_overlay",
+   "overturn": false,
+   "why": "stays cut: no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_raising_draw_leaves_the_window_on_its_last_frame",
+   "overturn": false,
+   "why": "stays cut: no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_view_that_caught_a_draws_error_holds_the_window",
+   "overturn": false,
+   "why": "stays cut: no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_flip_a_dim_and_a_later_output_all_come_through",
+   "overturn": false,
+   "why": "stays cut: no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_with_no_display_on_output_1_the_frame_follows_what_shows_each_frame",
+   "overturn": false,
+   "why": "stays cut: no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_the_picture_goes_on_when_every_display_is_gone",
+   "overturn": false,
+   "why": "stays cut: no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_root_frame.py::test_a_hot_reload_with_the_root_current_keeps_the_picture",
+   "overturn": false,
+   "why": "stays cut: no longer in the tree: removed in #533, its rig drew the cut corpus look party-tumble"
+  },
+  {
+   "id": "tests/test_segment.py::test_the_levels_and_the_input_sizes",
+   "overturn": false,
+   "why": "stays cut: pins quality_of, per-backend input sizes and the resample helper, internal sizing choices the spec does not name"
+  },
+  {
+   "id": "tests/test_segment.py::test_vision_runs_each_job_under_an_autorelease_pool",
+   "overturn": false,
+   "why": "stays cut: replaces _pool and _run_pooled with fakes and checks the call order; the live test measures the memory outcome"
+  },
+  {
+   "id": "tests/test_set_hands_look.py::test_values_as_pairs_keep_every_value_and_their_shape",
+   "overturn": false,
+   "why": "stays cut: no longer in the tree (removed in #533) and it tested the one-shot set_hands_look.py migration tool's pairs handling"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_a_function_with_a_precision_qualifier_is_a_function",
+   "overturn": false,
+   "why": "stays cut: checks the lint's parsing of 'highp float f()', an implementation corner of a test-only tool"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_a_function_like_macro_naming_a_param_or_a_time_fails_the_lint",
+   "overturn": false,
+   "why": "stays cut: checks the lint's refusal of function-like macros, a limit of the test-only tool"
+  },
+  {
+   "id": "tests/test_shader_time_lint.py::test_the_lint_reads_every_shipped_effect_through_to_the_end",
+   "overturn": false,
+   "why": "stays cut: compares the lint's last token line with the file's line count, the lint's own bookkeeping"
+  },
+  {
+   "id": "tests/test_shape_wire.py::test_the_wireframe_is_the_shapes_edges_white_on_black",
+   "overturn": false,
+   "why": "stays cut: checks the side-panel square's grey-on-black look and thresholds, a presentation choice"
+  },
+  {
+   "id": "tests/test_shape_wire.py::test_the_wireframe_follows_its_size_and_is_dropped_unasked",
+   "overturn": false,
+   "why": "stays cut: pins the clamp, WIRE_DROP_S and wire_asked internals of a side-panel texture"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_shape3d_valid",
+   "overturn": false,
+   "why": "stays cut: w=0 is test_a_3d_shape_sits_at_w_0 and V/E are pinned for every shape by the digest test"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_shape3d_faces",
+   "overturn": false,
+   "why": "stays cut: face cycles, triangulation and UVs are hashed per shape by the digest test"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_ear_clip_covers_nonconvex_cap",
+   "overturn": false,
+   "why": "stays cut: the Heart's triangulation is hashed by the digest test"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_polytope_fan_triangulation_preserved",
+   "overturn": false,
+   "why": "stays cut: the polytopes' faces and triangulation are hashed by the digest test"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_mobius_seam_merges",
+   "overturn": false,
+   "why": "stays cut: asserts the Mobius vertex count 65*5-5, a builder constant the spec calls not an outcome"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_rose_pinches_at_origin",
+   "overturn": false,
+   "why": "stays cut: asserts two on-axis vertices of the Rose, a builder constant pinned by the digest"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_the_klein_bottle_seam_welds_into_a_closed_grid",
+   "overturn": false,
+   "why": "stays cut: pins the Klein bottle's 36x16 grid and Euler number, a builder choice pinned by the digest"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_the_klein_bottle_crosses_itself_in_3d",
+   "overturn": false,
+   "why": "stays cut: samples the Klein immersion for self-crossing, builder mathematics no output depends on"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_a_mesh_is_built_at_w_0",
+   "overturn": false,
+   "why": "stays cut: calls the private _mesh3 builder; test_a_3d_shape_sits_at_w_0 checks the shapes themselves"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_the_volume_ratio_reads_a_box_by_its_proportions",
+   "overturn": false,
+   "why": "stays cut: calibrates the volume_ratio helper on a box, an internal measure behind VOLUME_FLOOR"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_the_edge_on_share_counts_the_face_area_turned_into_w",
+   "overturn": false,
+   "why": "stays cut: calibrates the edge_on_share helper on two squares, an internal measure"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_project3_is_the_first_half_of_project_h",
+   "overturn": false,
+   "why": "stays cut: re-derives project3 from rotate4 and the divide, restating the implementation"
+  },
+  {
+   "id": "tests/test_shapes4d.py::test_a_3d_shape_is_the_same_through_every_w_plane",
+   "overturn": false,
+   "why": "stays cut: the Heart unchanged through W planes is shown by test_the_w_planes_leave_a_3d_shape_alone and the renderer test"
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+{"unit": "modulators-2", "lens": "cuts",
+ "verdicts": [
+  {"id": "tests/test_tempo.py::test_three_taps_at_140_read_140", "overturn": false, "why": "the mean-interval rule is asserted by test_bpm_follows_the_last_eight_taps (60 taps at 120, then 8 at 128, then 3 more) and test_one_tap_sets_nothing (4 taps at 90, 3 at 128); a break in the mean math fails those too"},
+  {"id": "tests/test_tempo.py::test_a_tap_after_the_trigger_keeps_the_beat_continuous", "overturn": false, "why": "the parametrized retap test makes the same triggered-clock continuity and new-rate assertions with nudge 0.0, the same setup; a Clock.tap that moved t0 or broke continuity after a trigger fails it. The lone extra t0 != 10.0 check is an internal value, not an outcome"},
+  {"id": "tests/test_tempo.py::test_tick_is_the_default_time", "overturn": false, "why": "the default-t path is still exercised by kept tests: test_lfo's trigger-after-step test calls c.tick(3.3) then lfos.trigger(c) and asserts c.t0 lands at the stepped time, and the clock.tick calls in the deck tests feed on_beat and beat. The on_beat LED blink is explicitly not an outcome"}
+ ]}

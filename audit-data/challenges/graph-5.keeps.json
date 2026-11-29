@@ -1,0 +1,118 @@
+{
+ "unit": "graph-5",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_entry_round_trips",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_must_be_declared",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_mask_goes_where_a_picture_is_taken",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_picture_into_a_mask_port_names_the_matte",
+   "overturn": true,
+   "why": "identical wire (channel.a into cut.mask) and identical note, plus the through-a-matte case, is asserted by the cut test",
+   "reason": "duplicate",
+   "covered_by": "tests/test_graph_cut.py::test_a_picture_into_the_cut_mask_names_the_matte"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_mask_is_still_no_geometry_and_no_depth",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_scene_cover_is_as_it_was",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_is_built_only_when_reached_and_fed",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_mask_into_picture_ports_is_read_through_one_picture",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_fixture_saves_and_loads_as_seven",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_luma_passes_the_bright_half",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_alpha_passes_the_opaque_half",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_chroma_passes_the_keyed_hue",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_key_moves_where_a_pixel_passes",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_soft_widens_the_edge_and_invert_flips",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_feather_widens_the_edge_in_one_channel",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_promotion_is_at_the_consumers_size_by_cover",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_an_asymmetric_picture_lands_the_right_way_up",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_a_matte_reading_nothing_makes_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_an_own_sized_mask_cuts_where_its_picture_shows_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_cut_pass_cuts",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_cut_pass_fits_its_mask_by_cover",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_graph_masks.py::test_the_cut_pass_reads_its_picture_byte_for_byte",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  }
+ ]
+}

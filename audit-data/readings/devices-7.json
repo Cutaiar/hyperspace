@@ -1,0 +1,934 @@
+{
+ "unit": "devices-7",
+ "area": "devices",
+ "tests": [
+  {
+   "id": "tests/test_midi.py::test_default_map_binds_only_real_params",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.21"
+   ],
+   "why": "every default row targets a registered param and enum set values are in range"
+  },
+  {
+   "id": "tests/test_midi.py::test_default_map_has_no_two_controls_on_one_key",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.21",
+    "devices.14"
+   ],
+   "why": "no two default rows share a key on one layer"
+  },
+  {
+   "id": "tests/test_midi.py::test_power_up_sends_mode_sysex",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.21"
+   ],
+   "why": "the first message on open is the Alternate Ableton mode sysex"
+  },
+  {
+   "id": "tests/test_midi.py::test_device_knob_drives_selected_band_under_shift",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14",
+    "devices.16"
+   ],
+   "why": "a device knob is dead on the patch layer, drives the selected band under SHIFT and re-bases on a band switch"
+  },
+  {
+   "id": "tests/test_midi.py::test_pickup_catches_when_knob_reaches_value",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "a knob exactly on its param's value is caught and then follows"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_fader_moved_while_its_row_is_disabled_has_to_pick_up_again",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "a fader moved while its row is off must pick up again instead of jumping the param on re-enable"
+  },
+  {
+   "id": "tests/test_midi.py::test_fader_without_pickup_jumps",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "an abs row without pickup writes the fader's norm straight away"
+  },
+  {
+   "id": "tests/test_midi.py::test_relative_encoder_steps_shape",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "the cue encoder steps by two's complement relative values, up and down"
+  },
+  {
+   "id": "tests/test_midi.py::test_faders_on_channels_pick_their_band",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.14",
+    "devices.15"
+   ],
+   "why": "under SHIFT a fader on channel n writes band n's post gain and channel 8 the master trim"
+  },
+  {
+   "id": "tests/test_midi.py::test_select_buttons_and_led_state",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.18",
+    "devices.15"
+   ],
+   "why": "select and scene buttons set the band and scene and the LEDs show the selection"
+  },
+  {
+   "id": "tests/test_midi.py::test_toggle_button_flips_and_lights",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15",
+    "devices.18"
+   ],
+   "why": "a note toggle flips its param on the press and its LED follows the value"
+  },
+  {
+   "id": "tests/test_midi.py::test_trigger_echoes_while_held",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.18",
+    "devices.15"
+   ],
+   "why": "a trigger button fires on the press and its LED echoes while held"
+  },
+  {
+   "id": "tests/test_midi.py::test_step_buttons",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "step buttons move a param by steps and the band selection clamps at the first band"
+  },
+  {
+   "id": "tests/test_midi.py::test_transport_corner_is_the_clock",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_midi.py: the corpus cut (#533) removed it, nothing to keep"
+  },
+  {
+   "id": "tests/test_midi.py::test_metronome_fires_the_trigger_and_blinks_on_the_beat",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.18"
+   ],
+   "why": "the METRONOME press fires the global trigger and its LED blinks on the beat"
+  },
+  {
+   "id": "tests/test_midi.py::test_loadable_row_lights_the_active_loadable",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_midi.py: removed by the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_midi.py::test_ring_feedback_is_change_gated",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.18"
+   ],
+   "why": "a ring is sent on connect, nothing while unchanged, and follows an outside move"
+  },
+  {
+   "id": "tests/test_midi.py::test_ring_shows_the_base_and_never_chases_a_performer",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.18",
+    "devices.15"
+   ],
+   "why": "the ring shows the base so a performer's offset sends nothing, and a knob turns the base under the offset"
+  },
+  {
+   "id": "tests/test_midi.py::test_ring_style_is_set_once",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the ring-style CC value and that it is sent exactly once; any resend policy that keeps the rings right passes the outcome"
+  },
+  {
+   "id": "tests/test_midi.py::test_selected_band_rings_follow_the_selection",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.18"
+   ],
+   "why": "the strip's rings re-draw to the selected band on the global layer"
+  },
+  {
+   "id": "tests/test_midi.py::test_learn_binds_next_message_into_the_loadable_layer",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "an armed desk learn takes the next CC as a patch-layer row, does not move the param and writes no file"
+  },
+  {
+   "id": "tests/test_midi.py::test_learn_a_button_on_a_toggle",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "a note release is not a candidate and a pressed note lands a toggle row that flips the param"
+  },
+  {
+   "id": "tests/test_midi.py::test_learn_takes_over_a_key_from_its_old_param",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "learning onto a key takes it from its old param and an unbound key does nothing"
+  },
+  {
+   "id": "tests/test_midi.py::test_unbind_removes_only_loadable_layer_rows_and_writes_no_file",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_midi.py: removed by the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_midi.py::test_relative_cc_learn_keeps_encoder_mode",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "learning the cue encoder lands a rel row"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_hand_learn_reaches_the_shared_learn_object",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "drives learn_source through the shared Learn with no MIDI input; the same asserts are made in test_learn.py",
+   "covered_by": "tests/test_learn.py::test_learn_source_writes_a_position_route_without_any_midi"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_knob_bump_during_a_hand_learn_does_its_own_job",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20",
+    "devices.14"
+   ],
+   "why": "with a hand learn armed the desk's knobs and pads do their own job and the table is untouched"
+  },
+  {
+   "id": "tests/test_midi.py::test_an_invariant_control_works_through_a_desk_learn",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20",
+    "devices.14"
+   ],
+   "why": "an invariant control, SHIFT and TAP do their job under a desk learn, then a free knob lands it and is not dispatched"
+  },
+  {
+   "id": "tests/test_midi.py::test_map_round_trips_json",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "saves and reloads one pitch row in Bindings; the table's file round trip is proved in routing",
+   "covered_by": "tests/test_routing.py::test_table_file_round_trip_and_path"
+  },
+  {
+   "id": "tests/test_midi.py::test_pitch_bend",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "a 14-bit pitch-bend row writes the param's norm"
+  },
+  {
+   "id": "tests/test_midi.py::test_unbound_message_is_ignored_and_reported",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "only asserts the wording of midi.last; it never checks that the message did nothing (not_outcomes: wording of status lines)"
+  },
+  {
+   "id": "tests/test_midi.py::test_close_returns_to_generic_mode",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.5",
+    "devices.21"
+   ],
+   "why": "close sends the generic-mode sysex last and the adapter is off"
+  },
+  {
+   "id": "tests/test_midi.py::test_an_unbind_is_one_undo_step",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "unbind as one undo step with redo and the refused no-step case is the same assert set as test_learn's",
+   "covered_by": "tests/test_learn.py::test_unbind_is_one_undo_step_and_none_when_nothing_goes"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_crossfader_dims_with_soft_pickup",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16",
+    "devices.21"
+   ],
+   "why": "MASTER stays at full until swept to the value, then follows on both layers and picks up again after a panel move"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_hold_fires_once_at_the_hold_time_while_held",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_midi.py: removed by the corpus cut (#533); the hold outcome is still held by the bar tests"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_tap_fires_nothing",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.19"
+   ],
+   "rewrite": "drop bar_rig's assert that HOLD_S, BLINK_S == (0.6, 1.5) and take the times from midi.HOLD_S; keep the taps, back-to-back taps and release-under-learn asserts",
+   "why": "a tap never fires a hold or loads, but bar_rig pins the tuning constants and the times are hard-coded to them"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_bar_is_one_control",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.19"
+   ],
+   "rewrite": "same fix: derive the times from midi.HOLD_S and do not pin 0.6/1.5; keep one fire per bar press, a new press a new hold, either layer",
+   "why": "one fire for a hand across the bar and a new press a new hold, but pins HOLD_S through the shared helper"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_bar_lights_while_held_and_the_new_slots_pad_blinks",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_midi.py: removed by the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_midi.py::test_smoothing_is_off_by_default_and_every_write_is_immediate",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.17"
+   ],
+   "rewrite": "assert only that at slew 0 a CC lands on its detent in the poll that reads it, and that 9.0 is clamped to SLEW_MAX_S; drop the text() strings, lo/hi/persist and _slews checks",
+   "why": "the outcome is no glides at slew 0, but the body also pins display strings and param metadata"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_smoothed_knob_arrives_in_a_straight_line_and_rests_on_the_detent",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17"
+   ],
+   "why": "one message glides the base in equal steps and lands desk.slew later exactly where set_norm puts it"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_glide_starts_on_the_frame_of_the_message",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins midi.SLEW_BACK_S == 0.05 and the first frame's exact fraction, a feel constant (not_outcomes: tuning constants)"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_new_message_re_aims_the_glide_from_where_it_is",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.17"
+   ],
+   "rewrite": "drop the reads of the private slew's target and t_end; assert the base moves on from where it is, no jump, and lands desk.slew after the last message",
+   "why": "re-aiming without a jump and landing after the last message is the outcome, but it reads private glide fields"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_ring_shows_where_the_knob_is_going",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17",
+    "devices.18"
+   ],
+   "why": "during a glide the ring is the knob's own target and a whole turn sends the same rings as smoothing off"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_ring_a_glide_shows_is_the_ring_after_the_write",
+   "verdict": "rewrite",
+   "outcomes": [
+    "devices.17"
+   ],
+   "rewrite": "compare real knob messages at slew on and off for tapered, log and wrapped params instead of calling the private MidiIO._landing",
+   "why": "it checks a private helper equals set_norm; the outcome is that a glide lands where set_norm would"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_fader_keeps_its_catch_through_a_glide_and_an_uncaught_one_writes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16",
+    "devices.17"
+   ],
+   "why": "a caught fader stays caught through its glide and an uncaught one starts none"
+  },
+  {
+   "id": "tests/test_midi.py::test_someone_elses_write_stops_a_glide",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17"
+   ],
+   "why": "a write by the panel or undo ends the glide and stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_buttons_relative_knobs_and_discrete_targets_are_not_smoothed",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17",
+    "devices.15"
+   ],
+   "why": "rel, rel64, set, enum, toggle and integer rows write in the poll that reads them under smoothing"
+  },
+  {
+   "id": "tests/test_midi.py::test_turning_smoothing_off_or_losing_the_port_lands_every_glide",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17"
+   ],
+   "why": "slew 0 or the port going lands every glide on its detent and leaves another's write alone"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_glide_on_a_hand_owned_param_moves_the_return_value",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17",
+    "devices.15"
+   ],
+   "why": "a glide under a performer moves the base, the effective value stays the performer's and the knob's value shows when it leaves"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_param_that_moves_on_its_own_is_written_at_once",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17"
+   ],
+   "why": "a param moving on its own is written at once after the first message while a still param glides"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_load_from_a_pad_ends_a_glide_before_it_steps",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17"
+   ],
+   "why": "a patch load in the same poll ends the aimed glide and the loaded value stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_closing_the_adapter_lands_every_glide",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.17",
+    "devices.5"
+   ],
+   "why": "close lands an in-flight glide on its detent"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_bank_pad_is_green_loaded_amber_filled_and_dark_empty",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_midi.py: removed by the corpus cut (#533); the bank-pad lights lose their test"
+  },
+  {
+   "id": "tests/test_midi.py::test_save_as_blinks_the_new_pad_on_row_four",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_midi.py: removed by the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_knob_on_the_pattern_steps_through_every_pattern",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15",
+    "devices.18"
+   ],
+   "why": "an absolute knob on the pattern enum lands every pattern in order up and down and the ring follows"
+  },
+  {
+   "id": "tests/test_midi.py::test_holding_an_empty_bank_pad_saves_into_that_slot",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_midi.py: removed by the corpus cut (#533); devices.19's bank-pad save keeps only the two-pad test"
+  },
+  {
+   "id": "tests/test_midi.py::test_two_empty_pads_held_together_each_save_into_their_own_slot",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.19"
+   ],
+   "why": "two empty bank pads held together each save a different patch into their own slot"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_fine_param_is_the_meta_and_send_b_is_free_on_both_layers",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins apc40.FINE's value, the param's group and persist flag; the outcomes of FINE are behaviours covered by the fine tests"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_knob_held_fine_moves_a_tenth_as_far_and_between_detents",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "ten detents with FINE held move a tenth as far, between detents"
+  },
+  {
+   "id": "tests/test_midi.py::test_letting_go_of_fine_re_bases_the_knob_onto_the_param",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "release re-sends the ring so the next coarse detent continues with no jump"
+  },
+  {
+   "id": "tests/test_midi.py::test_without_re_basing_rings_a_fine_knob_picks_up_after_release",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "on a desk whose rings do not re-base (the generic profile) release lets go of the catch and the next turn picks up"
+  },
+  {
+   "id": "tests/test_midi.py::test_fines_led_is_lit_while_held",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16",
+    "devices.18"
+   ],
+   "why": "FINE's LED is lit while held and survives a layer switch and a redraw"
+  },
+  {
+   "id": "tests/test_midi.py::test_fine_leaves_discrete_targets_and_faders_coarse",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "fine does not touch enum targets or pot faders"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_row_on_send_b_takes_it_and_a_reconnect_lets_go_of_fine",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16",
+    "devices.19"
+   ],
+   "why": "a reconnect lets go of FINE and a row on SEND B takes it"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_fine_detent_during_a_glide_starts_from_where_the_glide_was_going",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16",
+    "devices.17"
+   ],
+   "why": "a fine detent during a glide lands it and moves on from its target"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_coarse_message_in_the_releases_batch_does_not_jump",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "a coarse message in the release's batch is read as pickup, then the ring re-bases"
+  },
+  {
+   "id": "tests/test_midi.py::test_fine_reaches_both_ends_and_wraps_a_circular_param",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "fine reaches both ends and wraps a circular param"
+  },
+  {
+   "id": "tests/test_midi.py::test_an_off_row_on_send_b_gives_way_to_fine",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "a disabled row on SEND B does not take it, an enabled one does"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_row_landing_on_send_b_while_held_still_lets_go_of_fine",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16",
+    "devices.14"
+   ],
+   "why": "a row added while FINE is held does not stop the release letting go"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_load_while_fine_is_held_keeps_the_release_on_a_desk_that_does_not_re_base",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.16"
+   ],
+   "why": "a load under a held FINE still lets go of the catch on release"
+  },
+  {
+   "id": "tests/test_midi14.py::test_heard_as",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "the listening learn reads MSB+LSB as abs14, repeated values as rel/rel64 and a knob as abs"
+  },
+  {
+   "id": "tests/test_midi14.py::test_an_msb_and_its_lsb_land_as_one_14_bit_value",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "an abs14 row joins the MSB and LSB, an LSB alone and an MSB alone the same"
+  },
+  {
+   "id": "tests/test_midi14.py::test_the_msb_waits_for_its_lsb_so_no_value_in_between_is_written",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "an MSB with its LSB in the same poll writes once, never the value in between"
+  },
+  {
+   "id": "tests/test_midi14.py::test_the_lsb_of_a_14_bit_row_reaches_no_other_row",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "the LSB belongs to the 14-bit row alone"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_14_bit_row_rests_between_detents_and_a_7_bit_row_does_not",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.15"
+   ],
+   "why": "abs14 rests at its own value, abs still lands on a detent"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_fader_pair_learns_as_abs14_after_the_window",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "a generic desk listens, then lands an abs14 row for an MSB+LSB pair and sends nothing"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_jog_learns_as_rel64_and_steps",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "a repeated jog value learns as rel64 and steps the param"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_plain_knob_still_learns_abs",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "a knob that never repeats learns abs"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_learn_disarmed_while_listening_writes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "disarming during the listening window writes no row"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_note_on_a_generic_desk_still_learns_at_once",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.20"
+   ],
+   "why": "a note on a generic desk learns at once"
+  },
+  {
+   "id": "tests/test_midi14.py::test_the_apc40_still_learns_a_cc_at_once",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only asserts learning is None after one CC; the APC40 learning at once is proved with its row checked",
+   "covered_by": "tests/test_midi.py::test_learn_binds_next_message_into_the_loadable_layer"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_refused_client_is_a_sentence_and_rtmidi_is_never_reached",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "a CoreMIDI refusal returns words and no names with RtMidi untouched"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_refused_client_is_asked_for_again_slowly_however_often_it_is_called",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "a refusal is retried only on the slow schedule and a recovery sticks"
+  },
+  {
+   "id": "tests/test_midiports.py::test_yes_is_asked_for_once_and_a_look_is_shared_for_look_s",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "one look is shared for LOOK_S, a fresh look forces one and CoreMIDI is asked once"
+  },
+  {
+   "id": "tests/test_midiports.py::test_the_gate_survives_this_modules_reload",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guards a hot reload of midiports keeping its gate, a dev-only shim (not_outcomes: hot-reload shims)"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_refused_ask_loads_nothing_and_names_nothing_again",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "counts ctypes CDLL loads and CFString creations through mocks, an implementation detail of the client call"
+  },
+  {
+   "id": "tests/test_midiports.py::test_no_client_framework_is_no_midi_and_no_crash",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "a missing CoreMIDI framework gives words and no crash"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_broken_backend_is_a_sentence_too",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "a raising backend list becomes a sentence, the other list still comes back"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_broken_side_stops_only_who_needs_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "an out-only bridge opens on a broken input list, a desk needing both opens neither"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_refusal_doesnt_outlive_itself",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "Ports' error clears when CoreMIDI comes back"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_port_going_away_lists_as_none_and_is_left_out",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "None names from RtMidi are left out of the lists"
+  },
+  {
+   "id": "tests/test_midiports.py::test_ports_open_nothing_while_coremidi_refuses_and_say_why",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "midi.Ports opens nothing under a refusal and says why"
+  },
+  {
+   "id": "tests/test_midiports.py::test_the_bridges_out_port_opens_nothing_and_makes_no_virtual_port",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13",
+    "devices.11"
+   ],
+   "why": "the bridge's out port opens nothing and makes no virtual port under a refusal"
+  },
+  {
+   "id": "tests/test_midiports.py::test_only_midiports_lists_ports_and_only_two_modules_open_one",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "scans the source so no module bypasses the gate to list or open MIDI ports"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_real_refusal_is_a_sentence_and_the_process_lives",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.13"
+   ],
+   "why": "on a Mac, a sandbox makes CoreMIDI refuse and the process survives with words"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pair_is_one_freedom_after_the_axes",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the axes-then-pairs fill order for a pad's model is proved for every model, the exact edge pair list pins layout detail",
+   "covered_by": "tests/test_node_mode_pad.py::test_each_model_fills_the_axes_it_has_in_order"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pair_moves_its_param_both_ways_and_comes_back",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2",
+    "devices.25"
+   ],
+   "why": "a filled hat pair pushes its param both ways and returns to rest"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_press_cycles_the_dropdown_and_the_choice_stays",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "new.2"
+   ],
+   "why": "a button on a filled dropdown steps the choice with wrap and the choice stays after release"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_steer_stands_down_only_on_the_axes_the_mode_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25"
+   ],
+   "why": "the camera yaw stops on the held axis while pitch still orbits"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_leaving_gives_the_stick_back_to_the_view",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25",
+    "new.2"
+   ],
+   "why": "after leaving node mode the stick orbits the camera again"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycons_stick_is_heard_where_the_mode_holds_it",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25",
+    "new.2"
+   ],
+   "why": "a Joy-Con's held stick axis drives its row while the other axis orbits, and quiet lanes follow entry and leave"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycons_saved_route_beside_the_mode_still_lets_go",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.25",
+    "new.2"
+   ],
+   "why": "a saved route on the axis the mode does not hold still moves its param"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycons_trigger_fills_with_no_camera_job_to_stand_down",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "devices.25"
+   ],
+   "why": "a Joy-Con's trigger lane is filled and pushes its param to full"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycon_under_the_totem_hears_its_row",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.41",
+    "devices.25"
+   ],
+   "why": "with the totem driving, a Joy-Con's stick row still moves its param"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_totem_holds_no_axis_row_and_is_not_refused",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "its docstring says plan 53's refusal is not built and it checks that absence"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_window_reads_nothing_of_a_desk",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts a private ui_pad._filled returns [] without calling a stub rows; no user outcome"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_frame_that_reads_no_model_moves_no_map",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "a pad reading no model for a frame keeps its rows; the same identity check with both pads is made there",
+   "covered_by": "tests/test_node_mode_pad.py::test_a_nap_moves_no_map_and_no_later_pads"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pad_never_seen_fills_as_its_entry_says",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "a pad not plugged in fills by its entry's controller model"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_pad_in_hand_holds_node_mode_not_an_unplugged_one_listed_first",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "devices.24"
+   ],
+   "why": "node mode goes to the pad in hand, not an unplugged one listed first, and goes back when plugged"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_with_none_in_hand_it_is_the_first_listed",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1",
+    "devices.24"
+   ],
+   "why": "with no pad connected node mode is held by the first listed"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pad_of_a_class_from_before_a_reload_still_fills_and_an_off_entry_never",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guards a hot-reload class swap via __class__ and targets(), a reload shim (not_outcomes)"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_two_verbs_on_the_rows_of_the_desk",
+   "verdict": "keep",
+   "outcomes": [
+    "devices.6"
+   ],
+   "why": "the desk's crossfader and MASTER move the meta param whichever deck the desk's player is on"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_held_empty_pad_on_air_still_saves_there_and_blinks",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_on_off_air.py: removed by the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_loadable_carrying_load_rows_reaches_no_other_deck",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_on_off_air.py: removed by the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_loadable_carrying_save_rows_loses_them_with_a_note_and_writes_nothing",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_on_off_air.py: removed by the corpus cut (#533)"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_held_empty_pad_on_the_invariant_row_writes_its_file",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "no longer in tests/test_on_off_air.py: removed by the corpus cut (#533)"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "A pad's node-mode map is derived from its model: continuous params fill its sticks, triggers and pairs in order, dropdowns go on free buttons, and a pad in hand (not an unplugged one) holds it",
+   "severity": 2,
+   "why": "the pad half of node mode is a device-side fill; the spec has it under the panel but these tests are the pad's"
+  },
+  {
+   "outcome": "A pad's node-mode rows are pushes run by the Router while the pad is on this deck, a held axis stands the camera job down and leaving gives it back",
+   "severity": 2,
+   "why": "the pad's camera job and its node rows meet in PadDevice.act"
+  }
+ ]
+}

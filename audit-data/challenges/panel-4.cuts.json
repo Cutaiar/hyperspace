@@ -1,0 +1,216 @@
+{
+ "unit": "panel-4",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_node_mode_pad.py::test_too_many_is_listed_not_paged",
+   "overturn": false,
+   "why": "covered_by proves the same outcome (fill rule is by target, not source)"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_row_runs_on_the_pads_own_feel",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pads_route_on_the_param_stays_and_keeps_the_param",
+   "overturn": false,
+   "why": "covered_by proves the same outcome (fill rule is by target, not source)"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_pads_word_for_a_control_is_its_own_glyph",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_side_pane_lists_the_map",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pads_cables_leave_its_node_in_a_bundle_of_their_own",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_key_moves_when_the_pad_points",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_window_says_what_a_filled_control_holds",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_filled_controls_outline_is_the_cables_colour_and_faint_when_away",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_window_asks_the_device_once_a_draw",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_loadable_says_the_key_one_entry_a_line",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_node_mode_round_trips_over_the_corpus",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_load_with_no_key_points_at_nothing",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_new_loadable_points_at_nothing",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_the_migration_road_keeps_the_key_as_a_fixed_point",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_node_the_graph_does_not_have_is_said_and_left_out",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_pointing_at_a_node_the_loadable_does_not_have_is_refused",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_re_pointing_lights_the_dot",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_refused_load_leaves_the_node_mode_whole",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_every_node_with_a_param_can_be_pointed_at",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_loadables_and_a_mark_from_before_a_hot_reload_still_work",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_node_that_goes_lets_go",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_re_pointing_is_one_undo_step_that_puts_it_back",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_its_colour_is_no_other_cables_and_not_white",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_nodemode.py::test_a_bundle_of_only_node_mode_cables_is_its_colour_and_a_mix_is_not",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_frame_is_under_a_popup_and_out_of_panel_graph",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_page_wants_its_thumbnails_from_the_panels_deck",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_copy_is_refused_while_the_deck_off_air_is_in_the_picture",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_copy_that_will_not_land_is_said_and_leaves_no_step",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_learn_will_not_put_a_loadables_row_on_a_library_verb",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_media_page_reads_the_channels_of_the_panels_deck",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_a_chip_click_moves_the_panel_after_the_page_is_drawn",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_keep_both_says_only_what_still_stands",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_route_kept_beside_a_meta_row_names_no_other_stack",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_pair_consent.py::test_a_stepped_cable_says_which_stack_on_the_panel",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_pad_window_says_which_pole",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_hover_names_the_partner_in_the_pads_own_words",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_the_lanes_view_lists_a_pair_a_row_names",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_every_road_asks_one_predicate",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_palette.py::test_the_strip_rows_are_the_slice",
+   "overturn": false,
+   "why": "asserts wording, palette, cache or internal accessor; behaviour is proved by kept siblings"
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_the_sections_word_changes_no_byte_of_a_saved_show",
+   "overturn": false,
+   "why": "tests a finished rename"
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_the_node_editor_keeps_no_settings_file",
+   "overturn": false,
+   "why": "already gone from tests/; nothing to restore and no owner library file needs it"
+  }
+ ]
+}

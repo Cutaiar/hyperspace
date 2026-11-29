@@ -1,0 +1,153 @@
+{
+ "unit": "devices-8",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_pad_learn.py::test_release_edges",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pad_learn.py::test_every_pad_has_back_but_the_right_joycon",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_folder_holds_the_plan_and_lab_patches",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_example_patches_check_and_read",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_every_target_and_value_is_a_param_the_app_has",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_meta_rows_drive_the_pad_back",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_detents_wall_is_the_radial_split",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_spin_spin_reads_the_spin_either_way",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_examples.py::test_the_lab_plays_the_patches_that_ship",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_the_suite_never_reaches_a_real_controller",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_hid.py::test_the_old_gamepad_table_checks_plan_42s_keys",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_low_band_keeps_its_half_step_and_its_ceiling",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_rumble_and_the_player_lights_encode_as_the_notes_say",
+   "overturn": true,
+   "why": "outputs are spec outcome devices.28 and this is the only test of the byte layout",
+   "break": "Changing _amp_code or rumble_bytes so a nonzero amplitude encodes to zero or a wrong band, or breaking output_reports' rumble prefix, leaves the Joy-Con never rumbling. Kept tests compare writes to rumble_bytes itself, so they stay green.",
+   "outcomes": [
+    "devices.28"
+   ]
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_sensors_axes_are_per_side_and_only_the_left_is_verified",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_a_nintendo_pad_over_usb_is_left_to_glfw_until_the_handshake_is_built",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_on_screen_layout_draws_only_what_a_joycon_has",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_reading_carries_a_joycons_calibration_and_sensors",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_the_lab_draws_a_joycon_as_itself",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_nintendo.py::test_only_the_left_joycon_can_reach_backs_factory_row",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_trigger_effects_are_the_official_forms",
+   "overturn": true,
+   "why": "outputs are spec outcome devices.28 and this is the only test of the byte layout",
+   "break": "Changing trigger_block (zone mask, strength packing, pulse mode byte or frequency) makes adaptive-trigger resistance wrong or dead. No kept test checks a resist or pulse block beyond the mode byte 0x21.",
+   "outcomes": [
+    "devices.28"
+   ]
+  },
+  {
+   "id": "tests/test_pads_sony.py::test_output_reports_carry_the_effects",
+   "overturn": true,
+   "why": "outputs are spec outcome devices.28 and this is the only test of the byte layout",
+   "break": "A change to output_report that drops the F0_HAPTICS/F2_RUMBLE_V2 flags, swaps C_RUMBLE_LOW/HIGH, or mis-places the trigger blocks leaves the pad ignoring rumble or resisting the wrong trigger. Kept tests pin only the RGB offset, rumble 0 and T_OFF on close, and the BT frame/CRC, so none would fail.",
+   "outcomes": [
+    "devices.28"
+   ]
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_is_one_degree_of_freedom",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_paired_with",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_sony_pair_says_its_own_face",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_publishing_again_writes_nothing",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_second_pads_row_is_not_on_the_windows_controls",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  },
+  {
+   "id": "tests/test_paired_axes.py::test_a_pair_mixing_a_hat_and_a_button_says_so",
+   "overturn": false,
+   "why": "no spec outcome depends on it, or the covering kept test proves the same; cut stands"
+  }
+ ]
+}

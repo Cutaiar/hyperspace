@@ -1,0 +1,339 @@
+{
+ "area": "routing",
+ "summary": "The routing table is how every source reaches a parameter: Binding rows (keys, pad, MIDI desk layers, sinks, performer routes), the referee that keeps one performer per param and keeps loadable patches off meta params, bindings.json (the meta controller's rows only, backed up before any rewrite), and each deck's Router, which fires discrete rows and runs the per-frame modulation pass as a dependency-ordered graph (modgraph) of lanes, LFOs, modifiers, macros and params. Around it: the shared sources and their address grammar, the motion kernels a reading travels with, the modifiers, the players and pointers that say which deck a controller acts on, and the trackpad pinch.",
+ "outcomes": [
+  {
+   "id": "routing.1",
+   "outcome": "A push row adds depth x (u - rest) to its target's base every frame its source is live, centred on the row's own rest or else the rest the source publishes this frame (hand axis rest, LFO 0.5, analyzer and modifiers 0), so an idle source moves nothing; the analyzer's lanes are read as lane / CEIL.",
+   "breaks_as": "a band at silence or a hand at rest still shoves the picture off its look, or a route pushes the wrong way or twice as far",
+   "severity": 2,
+   "where": "routing.Router.modulate, Router.rest_of, Router.rests"
+  },
+  {
+   "id": "routing.2",
+   "outcome": "A position row makes the source the param's fader across its whole throw (clamp(depth x u) along the param's taper, no detents); when the source stops being live the base returns that same frame. A text param is never positioned.",
+   "breaks_as": "a learned hand covers only part of a fader, snaps to detents, or leaves the param stuck where the hand let go",
+   "severity": 2,
+   "where": "routing.Router.modulate, Param.modulate"
+  },
+  {
+   "id": "routing.3",
+   "outcome": "A turn row, gated by its when and fed from a whole-circle lane, adds the reading's shortest change since the last frame to the target's base (wrapped on a wrapping param, clamped on any other continuous one); its first acting frame only reads and any frame it does not act forgets, so a clutch closing again or a hand coming back never jumps; it is one undo step per closure, and a closure an undo or load ends cuts the row until it has been idle TURN_GRACE_S. Without a when, on a linear source, or on a non-continuous or integer target it is dormant.",
+   "breaks_as": "the orbit jumps when the fist closes again, spins across the seam, never stops being one undo step, or keeps running from what undo just put back",
+   "severity": 2,
+   "where": "routing.Router._turn, Router._turn_opens, Router._end_turns, routing.whole_circle"
+  },
+  {
+   "id": "routing.4",
+   "outcome": "A performer row acts only while its source is live: an unfed scheme, an index out of range, a NaN reading (a hand out of the box), a name the published map lacks, or a scheme of a controller whose player is on the other deck make it do nothing, and apply writes the base back that frame. A row with a when acts only while the gate's source is fed and reads >= 0.5; a gate that is not live (or an analyzer lane, which is never fed as a gate) holds the row shut, never open.",
+   "breaks_as": "unplugging the hands or a pad leaves a param frozen at its pushed value, or a gated route starts moving the moment the camera loses the pinch",
+   "severity": 2,
+   "where": "routing.Router.modulate, Router.gated, Router.feeds, routing_sources.Sources.away_from"
+  },
+  {
+   "id": "routing.5",
+   "outcome": "A row's depth is its value x its scale param's effective value x, for each macro depth subscriber naming the route, from + m x (to - from) at the macro's effective value; a scale or macro the registry lacks makes the row dormant. A scale is kept only on a shared meta param (master.gain); at a load scale: macro.N becomes a depth subscriber of that macro and a scale on any other param is dropped with a note.",
+   "breaks_as": "the MASTER drive fader stops scaling the rotation routes, a macro meant to attenuate a push does nothing, or a stale scale on a patch param moves under a load",
+   "severity": 2,
+   "where": "routing.Router.modulate, Bindings.depth_subs, routing.Sub.at, routing.migrate_scales"
+  },
+  {
+   "id": "routing.6",
+   "outcome": "A route onto a param no lane may drive (a meta controller param, non-modulatable) does nothing in the pass and keeps no follower, on any deck, even when a hot reload left one standing in the table.",
+   "breaks_as": "a stale route moves master.gain or a desk setting during the show",
+   "severity": 2,
+   "where": "routing.Router.modulate (Param.modulatable check)"
+  },
+  {
+   "id": "routing.7",
+   "outcome": "The modulation pass runs the table as a graph in dependency order, so everything a performer moves lands the same frame: an LFO owning another LFO's depth, a macro behind a depth subscriber scaling a push, a modulated scale, a modifier reading a lane or its own params, and an envelope's fire and gate all land before their reader. Only params a later node reads are landed inside the pass (under the frame's mark, never twice); every other param lands in reg.apply in registry order.",
+   "breaks_as": "chained modulation lags a frame and jitters, or a param read in the pass is applied twice and doubles its offset",
+   "severity": 2,
+   "where": "routing.Router.build_modgraph, Router._rebuild_modgraph, Router.modulate, modgraph.order, modgraph.ordering"
+  },
+  {
+   "id": "routing.8",
+   "outcome": "A loop that passes through no delay modifier is refused without hanging the frame: its last cable in table order is kept off (the row left in the table and the file) and a note says which cable is off until the loop has a delay; a loop of modifiers alone keeps its last modifier's input off and that modifier dormant. Any table, however many loops, ends in a finite order.",
+   "breaks_as": "a loop of routes hangs the frame loop or crashes the show, or the app deletes the owner's row instead of keeping it off",
+   "severity": 3,
+   "where": "routing.Router._break_loops, Router.modgraph_notes, Router.modgraph_cut, modgraph.cycles, modgraph.order"
+  },
+  {
+   "id": "routing.9",
+   "outcome": "A delay modifier that closes a loop runs first and emits its input's lane as it stood last frame, so the loop is exactly one frame late (its rest on the very first frame); a delay on no loop runs after its input and holds it for the next frame.",
+   "breaks_as": "a feedback patch through a delay runs two frames late, reads garbage on its first frame, or is refused as a loop",
+   "severity": 2,
+   "where": "modgraph.ordering, modgraph.cycles, Router._step_modifier (early), modifiers.step"
+  },
+  {
+   "id": "routing.10",
+   "outcome": "The cached modulation plan is rebuilt whenever the table's rows, macros or modifiers, a bank's voice ids, node mode's holds or the registry's params change, and only then; a route node mode holds off closes no loop, and the cut it would leave once node mode lets go is reported separately.",
+   "breaks_as": "a new cable, a removed LFO or a newly added modifier does nothing until restart, or the plan is rebuilt every frame and the frame rate drops",
+   "severity": 2,
+   "where": "routing.Router.modgraph, Router._modgraph_key, Router._rebuild_modgraph, Router.modgraph_stays_cut"
+  },
+  {
+   "id": "routing.11",
+   "outcome": "Each modifier kind computes what its params say: curve bends by 4^shape and inverts; scale multiplies, offsets and clamps to 0..1; smooth follows with attack/release or springs on attack; combine adds, multiplies, takes min/max or crossfades by balance; threshold fires 1 on the rising crossing of on, holds for hold seconds, cannot refire until it falls under off (off above on means no hysteresis), and publishes a trigger lane that can also gate a row; delay outputs last frame's input.",
+   "breaks_as": "a threshold flaps or never refires, a smooth never settles, or a combine adds where the owner chose cross",
+   "severity": 2,
+   "where": "modifiers.step, modifiers._curve, _scale, _smooth, _combine, _threshold, Router._publish_modifiers"
+  },
+  {
+   "id": "routing.12",
+   "outcome": "A modifier publishes mod:<n> (label '<n> <kind>', rest 0) on its deck's own lanes; while any input is not chosen, not live, or its output is non-finite, its lane reads NaN so routes on it let go, and its memory starts afresh when the input returns. A new modifier's id is one past the highest held, so a route left on a removed modifier's lane is never picked up by the next one; removing a value modifier hands its first input to whatever read its lane, while removing a threshold leaves those routes dormant.",
+   "breaks_as": "a route on an unplugged modifier freezes its param, or deleting mod.2 silently rewires its routes onto a new modifier",
+   "severity": 2,
+   "where": "Router._step_modifier, Router._publish_modifiers, Router._sync_modifiers, modifiers.next_id, Bindings.remove_modifier, Bindings.add_modifier"
+  },
+  {
+   "id": "routing.13",
+   "outcome": "The modifiers live in the loaded patch: modifiers_doc writes each modifier's params at their bases (never a performer's ride), set_modifiers replaces them all and declares mod.<n>.<p> params on the registry, and an entry this build cannot read or a second entry with an id already taken is dropped with a note; bindings.json never holds a modifier.",
+   "breaks_as": "a saved look's modifiers come back with a performer's momentary value baked in, or one bad modifier entry makes the patch fail to load",
+   "severity": 2,
+   "where": "Bindings.modifiers_doc, Bindings.set_modifiers, Bindings.set_modifier_input, routing.declare_modifiers, modifiers.Modifier.from_json"
+  },
+  {
+   "id": "routing.14",
+   "outcome": "A param has at most one performer: add, bind and enable raise Owned when another enabled performer holds the target (a row that fails to wake stays off); replace_owner is the one door onto a taken target and removes whoever performs it at commit time, retargeting and waking an existing row; disabled rows own nothing, and gates do not exempt a row.",
+   "breaks_as": "two routes stack on one param and fight, the Replace prompt removes the wrong row, or Keep still swaps the owner",
+   "severity": 2,
+   "where": "routing.Bindings.add, Bindings._check, Bindings.enable, Bindings.replace_owner, Bindings.owner, routing.Owned"
+  },
+  {
+   "id": "routing.15",
+   "outcome": "Every load runs the referee: first performer per target wins in table order, the rest go to dropped with a reason; a loadable patch's row on a meta param is dropped first and owns nothing.",
+   "breaks_as": "a patch with two routes on one param loads both, or the wrong one survives and the owner's look changes",
+   "severity": 2,
+   "where": "routing.referee, Bindings.set_routes, Bindings.from_json"
+  },
+  {
+   "id": "routing.16",
+   "outcome": "No row of a loadable patch may drive or set a meta controller param (shared meta, or per-deck preset.*, deck.chase, totem.*, poi.*): add, bind, replace_owner and set_desk refuse it in words and loads drop it with a note; a macro base subscriber on a meta, alias or non-persisted param and a depth subscriber on a route onto a meta param are dropped with a note; the meta controller's own rows (keys, pad buttons, invariant and global MIDI rows, sinks) are never refused by this rule.",
+   "breaks_as": "a patch load changes master.gain or loads another slot, or the owner's MASTER fader row on output.dim is refused",
+   "severity": 2,
+   "where": "routing.meta_refusal, meta_row_refusal, base_refusal, settle_bases, is_meta_row"
+  },
+  {
+   "id": "routing.17",
+   "outcome": "bindings.json holds only the meta controller's rows (key, pad, hat, OSC hit, invariant and global-layer MIDI, sink rows), in the newest schema, one row per line: never a performer row, a patch-layer row, macros, modifiers or values. It is written through a temporary file renamed over it, and a meta row learned or removed on one deck's table is every deck's at once.",
+   "breaks_as": "a learned route or the patch's desk ends up in bindings.json and replays in every look, a crash mid-write leaves half a file, or a pad learn on deck 2 is missing on deck 1",
+   "severity": 3,
+   "where": "routing.MetaTable.to_json, MetaTable.write, MetaTable.set_rows, routing.is_meta_row, Bindings._share, Bindings.write"
+  },
+  {
+   "id": "routing.18",
+   "outcome": "No backup, no rewrite: a load that changes bindings.json copies the file first as <file>.bak-v<schema> (a timestamped name when that exists, never over any existing file); if the copy cannot be made the file is left as it was, every later write that session is refused until a copy succeeds, and the SYSTEM line says so. A file that will not parse or names an unknown schema loads the factory table with an error and is never rewritten; a current file loads with no rewrite.",
+   "breaks_as": "the owner's hand-mapped controls are overwritten with no copy, or an unreadable file is replaced with the factory map",
+   "severity": 3,
+   "where": "routing.backup, Bindings.load, Bindings.announce, MetaTable.write, Bindings.unbacked"
+  },
+  {
+   "id": "routing.19",
+   "outcome": "A bindings.json still at bindings/3 (each Mac's file moves at its own next launch) loads with today's words (the pad's N/S/E/W names, the overlay aliases' targets), the factory rows remapped only where nothing overlaps their control, and is written back once at bindings/4 after the backup, each change noted.",
+   "breaks_as": "a Mac not yet launched since plan 57 loses its pad rows or keeps rewriting the file each launch",
+   "severity": 2,
+   "where": "routing.Bindings.from_json, routing.old_words, routing.remap_factory, routing_sources.nsew"
+  },
+  {
+   "id": "routing.20",
+   "outcome": "A Binding saved and read back is the same row: to_json writes only what differs from the defaults, a motion as its mode and that mode's knobs, never the runtime fields, and never pickup on a continuous row; from_json ignores unknown keys and turns a motion dict into a Motion.",
+   "breaks_as": "a route's feel, gate or rest is lost on save, or a file bloats with every default and runtime state",
+   "severity": 2,
+   "where": "routing.Binding.to_json, Binding.from_json, motion.Motion.to_json, Motion.from_json"
+  },
+  {
+   "id": "routing.21",
+   "outcome": "A key press fires only its own chord: rows on one key are settled together and a row fires when its modifiers equal the held modifiers some row on that key names, so key:B and key:SHIFT+B are two controls, cmd-shift-Z fires only SHIFT+SUPER+Z, and a held modifier no row names changes nothing. R, F1-F8, shift-F1-F8, undo/redo and Home are table rows.",
+   "breaks_as": "cmd-shift-Z undoes and redoes at once, shift-F1 also loads slot 1, or a rebound R still resets the camera",
+   "severity": 2,
+   "where": "routing.Router.keys, routing.LOOP_KEY_ROWS, routing.keymap"
+  },
+  {
+   "id": "routing.22",
+   "outcome": "A discrete row's act does its op on the base: step moves value detents, toggle flips a toggle or cycles an enum, fire fires, set lands by kind (a fader's norm, a toggle's state, an enum's choice); a disabled row, an unknown target, or a hold row does nothing.",
+   "breaks_as": "a pad button or key does the wrong thing to its param, or a hold row fires on a tap",
+   "severity": 2,
+   "where": "routing.act, routing.land"
+  },
+  {
+   "id": "routing.23",
+   "outcome": "The pad: its axes are fed under axis (axis@<role> for a second pad) and taken away while it is off, so their routes let go; each pad fires only its own rows; a momentary row lets go on its release, when its row goes, when its button is skipped, or when the pad is lost or moves deck; a hold row fires once after HOLD_S held and a tap fires nothing; a step row on a pair:<+>/<-> address acts as a step on each pole, and the pair's lane rests at 0.5; a frame whose press completed a learn fires no rows.",
+   "breaks_as": "unplugging the pad leaves deck.chase held for ever, a second pad's A also fires the first's row, or a learn press also triggers its old row",
+   "severity": 2,
+   "where": "routing.Router.pad, Router.pad_lost, Router.pad_left, Router._pair_step, routing_sources.pair_lanes, pair_poles"
+  },
+  {
+   "id": "routing.24",
+   "outcome": "A MIDI message goes to the invariant rows on its control, else the enabled rows of the layer up on that device only (the latch is per role), with nothing falling through to the other layer; SHIFT and the reserved controls answer no layer; a surface page's rows come first on their controls; node mode's rows come ahead of the patch layer's saved rows. active() lists exactly what shows on the desk under the same rule.",
+   "breaks_as": "a knob the patch does not map moves a global setting, SHIFT changes a param, or the desk lights show a layer that is not up",
+   "severity": 2,
+   "where": "routing.Bindings.dispatch, Bindings.above_layers, Bindings.active, Bindings.layer_of, Bindings.set_layer"
+  },
+  {
+   "id": "routing.25",
+   "outcome": "set_desk replaces every patch-layer row with the loaded patch's, dropping with a note each row that is not a MIDI control, would latch SAVE, sits on an invariant control (a retired factory row there quietly) or targets a meta param; a load drops the desk to the patch layer and clears the faders' catch, an undo's restore (load=False) only redraws. bind replaces every row of its own layer on the same physical control (an any-channel row included) and the param's previous control of the same role on that desk, and never takes a row of another layer.",
+   "breaks_as": "learning a knob leaves two rows on it, a patch's desk row overrides an invariant control, or an undo flips the desk back to the patch layer",
+   "severity": 2,
+   "where": "routing.Bindings.set_desk, Bindings.bind, Bindings.unbind, Binding.overlaps, routing.latch_refusal"
+  },
+  {
+   "id": "routing.26",
+   "outcome": "A macro's base subscribers follow the macro's base (a knob, the panel, a restore; never a performer's offset): each time it moves, every base subscriber's base is set to from + m x (to - from) along its fader without detent snapping; two macros on one param, the later id wins; triggers, text params and a shared meta param this deck does not lead are skipped; set_macros re-lands every macro, and sync_macros (an undo) lands nothing on the next follow.",
+   "breaks_as": "turning a macro moves nothing, a hand on a macro rewrites its base subscribers every frame, or an undo is overwritten the next frame",
+   "severity": 2,
+   "where": "routing.Router.follow_macros, Router.sync_macros, Bindings.set_macros, routing.Sub"
+  },
+  {
+   "id": "routing.27",
+   "outcome": "A note row's light is one rule for the device and the on-screen desk: 2 lit (a toggle on, the enum's chosen value, a continuous set row at its norm, a trigger's echo or own light), 1 for a bank pad whose slot is filled and not loaded, 0 off.",
+   "breaks_as": "the bank pads show the wrong slot loaded, or the on-screen desk and the APC disagree",
+   "severity": 2,
+   "where": "routing.led_lit, routing.led_level, routing.led_shade"
+  },
+  {
+   "id": "routing.28",
+   "outcome": "A sink row's reading, after reg.apply, is the param's effective norm (0 for a trigger or a missing id), or an analyzer lane / CEIL (0 with no analyzer); lane:* fills every lane from its channel on and falls to 0 once when the analyzer stops; an explicit row wins a channel a star also fills; a sink row with a bad source or port is refused in words and is never a performer.",
+   "breaks_as": "the DAW receives last frame's or the base value, lanes stay stuck high after the audio stops, or a sink row asks Replace/Keep",
+   "severity": 2,
+   "where": "routing.sink_values, routing.sink_refusal, routing.parse_sink, Bindings.refusal"
+  },
+  {
+   "id": "routing.29",
+   "outcome": "A named source address (hand:right.roll, a pair, an OSC name) resolves through the map its device publishes and re-resolves whenever a new map is published; a name the map lacks is dormant, never another lane; a number is that lane; a source qualified with the primary device's own role reads the bare lanes. The continuous schemes are offered in the registry's order, then anything fed or labelled this run.",
+   "breaks_as": "reordering [hands] dofs makes every patch drive the wrong axis, or a route on a second pad reads the first pad",
+   "severity": 2,
+   "where": "routing_sources.Sources.resolve, Sources.names, Sources.address, Sources.schemes, Router.lane"
+  },
+  {
+   "id": "routing.30",
+   "outcome": "Each deck's LFO, envelope, sequencer and modifier lanes are its own layer, read over the shared sources, so two decks' lfo:0 are two lanes; every router's banks step on the one clock, and a router handed a different clock is refused.",
+   "breaks_as": "the off-air deck's LFOs drive the on-air look, or the two decks drift off the beat",
+   "severity": 2,
+   "where": "routing_sources.LaneLayer, routing_sources.Layered, Router.lanes, Router.feeds, Router._clock_from"
+  },
+  {
+   "id": "routing.31",
+   "outcome": "The motion kernels: pole and follow are the analyzer's arithmetic to the bit (follow attacks away from rest and releases toward it); spring is solved exactly per step, frame-rate independent and stable at any dt; a Follower lands exactly once within SETTLE so it stops writing; a spring is set by perceptual duration and bounce and maps exactly to frequency and damping (a file's hz/damp reads as the same spring); an unknown mode reads as off; response and settle give the closed-form arrival the panel plots.",
+   "breaks_as": "the analyzer's parity drifts, a spring explodes on a long frame, a settled route keeps writing so undo never settles, or an old file's spring changes feel",
+   "severity": 2,
+   "where": "motion.pole, motion.follow, motion.spring, motion.Follower.step, motion.spring_hz, spring_feel, Motion.from_json, motion.response, motion.settle"
+  },
+  {
+   "id": "routing.32",
+   "outcome": "A row's feel is its own motion, or its source's (the pad feel for axis and axis@<role>, none for every other source); a row's follower starts where it moves nothing (a push at its rest, a position at the base) and is dropped the frame the row stops acting; a new route's feel is the named smooth spring (0.5 s, no bounce); felt runs the pad's feel for the sticks' camera job, with its own followers per router.",
+   "breaks_as": "a stick route jumps instead of gliding in, a route's follower carries an old value across a dropout, or the camera job ignores the pad feel",
+   "severity": 2,
+   "where": "routing.Router.feel_of, Router.source_feel, Router._move, Router.felt, motion.DEFAULT_ROUTE_FEEL"
+  },
+  {
+   "id": "routing.33",
+   "outcome": "Copy on air to off air carries what the source deck's rows and modifiers remember (followers, the feel's followers, modifier memory and lanes, a turn row's last reading), so neither deck restarts its motion from the copy.",
+   "breaks_as": "copying the look to the other deck makes every glided route and smoothed modifier jump",
+   "severity": 2,
+   "where": "routing.Router.take_running"
+  },
+  {
+   "id": "routing.34",
+   "outcome": "Players: a controller role p2, p3 or p4 is that player's and every other role player 1's, a kind's primary is player 1's whatever its name, and an explicit hold overrides; a second controller of a kind named like a player gets another address. players.json on this Mac holds only what differs from the defaults, is written whole through a temp file on a move, hold, rename or put, and a file that cannot be read is set aside as players.json.bad with everyone on air and a note, never a crash.",
+   "breaks_as": "a bad players.json stops the launch, controllers land on the wrong deck after a restart, or two controllers feed one lane",
+   "severity": 2,
+   "where": "players.Players.player_of, Players.move, Players.hold, Players.rename, Players.put, Players.save, Players._read, players.second_address"
+  },
+  {
+   "id": "routing.35",
+   "outcome": "A holder reads its deck's field through its Pointer each time and keeps nothing of a deck: once a holder has a pointer, assigning the handle raises; every pointer move counts, so a reader caching what pointers say (which schemes are away) refreshes at once.",
+   "breaks_as": "the panel keeps editing the old deck after a move, or a controller moved to deck 2 still drives deck 1",
+   "severity": 2,
+   "where": "pointer.Pointer, pointer.Through, pointer.moves, routing_sources.Sources.away_from"
+  },
+  {
+   "id": "routing.36",
+   "outcome": "The trackpad pinch hands its summed magnification over once per take and a pinch nothing took within STALE_S is dropped, so it never lands later as a jump; off macOS or without AppKit, install returns False and take returns 0.0.",
+   "breaks_as": "the GRAPH page zooms in a lurch from a pinch made on another page, or the app fails to start on a machine without pyobjc",
+   "severity": 2,
+   "where": "pinch.take, pinch._add, pinch.install"
+  },
+  {
+   "id": "routing.37",
+   "outcome": "Legacy 6 parity: lane i onto rot.rate.<plane> as a push at dir x ROT_DEPTH scaled by master.gain on a base of 0 gives the reference's driven rate to round-off while the band is live, and a gated band stops its plane at exactly 0.0; the pattern routes push at PATTERN_DEPTH.",
+   "breaks_as": "the legacy6 look no longer matches the reference's spin at the drive fader",
+   "severity": 2,
+   "where": "routing.legacy6_routes, routing.legacy_planedrive, Router.modulate"
+  },
+  {
+   "id": "routing.38",
+   "outcome": "The factory meta table (keys, pad, the profile's desk) is what a fresh install's bindings.json holds and is exported unchanged as hyperspace/bindings.default.json; register_desk declares desk.shift, desk.save, desk.fine (never saved, never performed) and desk.slew (clamped under SLEW_MAX_S) once per meta controller.",
+   "breaks_as": "a fresh Mac starts with no keys or desk rows, or the shipped default file disagrees with the code",
+   "severity": 2,
+   "where": "routing.Bindings.factory, routing.write_factory, routing.keymap, routing.padmap, routing.factory_desk, routing.register_desk"
+  },
+  {
+   "id": "routing.39",
+   "outcome": "routing imports nothing above it (no ui, app, hands, midi, bridge, learn, dream, hotreload, library) and importing it pulls in no device adapter or panel module; routing_sources sits below it, imports no routing, params or devices, writes no param, and alone imports glfw and gamepad, lazily, to resolve key and pad names.",
+   "breaks_as": "a later agent imports the panel or an adapter into the router and nothing stops them; a headless test run needs a window system",
+   "severity": 1,
+   "where": "hyperspace/routing.py imports, hyperspace/routing_sources.py imports"
+  },
+  {
+   "id": "routing.40",
+   "outcome": "Router.modulate is the only call site of Param.modulate in the package: adapters only feed, and every other writer goes through the base.",
+   "breaks_as": "a later agent adds a second performer path from an adapter and the one-performer rule silently stops holding",
+   "severity": 1,
+   "where": "routing.Router.modulate"
+  },
+  {
+   "id": "routing.41",
+   "outcome": "modgraph, motion, players and pointer are leaves importing nothing from the package; modifiers imports only motion and tapers.",
+   "breaks_as": "a later change imports the router into the graph sorter or the player file and hot reload order or the import walls break",
+   "severity": 1,
+   "where": "hyperspace/modgraph.py, motion.py, players.py, pointer.py, modifiers.py imports"
+  }
+ ],
+ "not_outcomes": [
+  {
+   "what": "The exact wording of refusal notes, modgraph_notes and the SYSTEM line",
+   "why": "people read that a note exists and what it names, not its exact phrasing; tests should check the cable or param named, not the sentence"
+  },
+  {
+   "what": "The private order of calls inside Router.modulate (bank begin, publish, _step_sequencer) beyond the dependency order",
+   "why": "only the same-frame landing is observable; the internal sequence can change"
+  },
+  {
+   "what": "The names and shape of the cached plan tuples (_plan, _modgraph_seen, _movers keys)",
+   "why": "internal cache layout; the observable is that edits take effect and the plan is not rebuilt every frame"
+  },
+  {
+   "what": "modgraph.MAX_CYCLES's exact value and cycles() listing order",
+   "why": "only that loops are found and cut deterministically in table order matters"
+  },
+  {
+   "what": "Schema-1 bindings.json migration (migrate_v1), midi_map.json import and the Carried part of pre-plan-13 files",
+   "why": "the owner's library was migrated forward long ago; no file the owner still has needs them"
+  },
+  {
+   "what": "_adopt_sources and the other hot-reload re-classing shims for routers built before plan 44",
+   "why": "a restart path for code states that no longer exist; no show depends on it"
+  },
+  {
+   "what": "Binding.describe / Router.describe exact strings",
+   "why": "the prompt's words are the panel's; tests should check that the owner is named, not the punctuation"
+  },
+  {
+   "what": "modgraph.RENDER_VALUE and graph.VALUE",
+   "why": "declared and not built: no node publishes or reads one"
+  },
+  {
+   "what": "The exact default numbers of modifier params and Motion's dataclass defaults",
+   "why": "tuning values the owner may change; behaviour per param value is what is protected"
+  },
+  {
+   "what": "players.Player.qualifier and qualifier_of string helpers on their own",
+   "why": "covered by what a row's qualifier reaches; the helper names are internal"
+  },
+  {
+   "what": "pinch's AppKit monitor itself",
+   "why": "cannot run off macOS in the suite and is a one-line handler; the sum-and-stale logic is the outcome"
+  }
+ ]
+}

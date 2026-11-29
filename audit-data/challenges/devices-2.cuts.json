@@ -1,0 +1,91 @@
+{
+ "unit": "devices-2",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_devicelist.py::test_a_file_that_says_nothing_seeds_the_defaults_that_cl3_needs",
+   "overturn": false,
+   "why": "the old-table seed branch is exercised by the kept old-tables tests and test_config pins config.devices defaults; this only pins the DEFAULTS constant"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_a_table_saying_off_is_this_macs_and_stays_out_of_the_list",
+   "overturn": false,
+   "why": "kept test_on_or_off_is_each_macs_whatever_the_list_says proves per-Mac enabled stays out of the shared file"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_two_desks_of_one_name_are_one_to_mido_so_an_ordinal_could_open_nothing",
+   "overturn": false,
+   "why": "the reader's reason holds: monkeypatches rtmidi and asserts mido's own get_devices and _open_port behaviour, no app code runs"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_the_stalled_test_would_catch_a_frame_that_blocks",
+   "overturn": false,
+   "why": "tests the test file's own Stalled harness; the real outcome is held by test_a_stalled_drive_never_touches_the_frame_thread"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_a_quiet_list_costs_one_stat_a_look_on_the_worker",
+   "overturn": false,
+   "why": "the reader's reason holds: counts calls to the private _read function; the outcome is no frame-thread disk, held by the stalled test"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_main_takes_a_launchs_renames_before_the_devices_open",
+   "overturn": false,
+   "why": "source-text order only; registry.watch also applies take_renames, and the kept launch-rename test proves that, so a reorder self-heals within 30 frames"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_a_sync_that_runs_out_says_so",
+   "overturn": false,
+   "why": "the reader's reason holds: asserts sync(timeout=) raises TimeoutError, a test-hook contract, not an app outcome"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_time_is_only_a_ceiling_here",
+   "overturn": false,
+   "why": "the reader's reason holds: parses this test file's own source for sleep and time imports"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_with_the_library_in_the_home_there_is_no_copy",
+   "overturn": false,
+   "why": "the reader's reason holds: pins the filename set when library and home coincide, a layout choice"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_no_patch_reaches_the_list",
+   "overturn": false,
+   "why": "the reader's reason holds: scans the import graph of the package for who imports devicelist, an architecture pin"
+  },
+  {
+   "id": "tests/test_devicelist.py::test_main_reads_the_list_before_the_windows_and_the_library",
+   "overturn": false,
+   "why": "source-text order pin; no behaviour is run and the kept list tests cover reading with or without a drive"
+  },
+  {
+   "id": "tests/test_devices.py::test_adapter_first_get_and_schemes",
+   "overturn": false,
+   "why": "the reader's reason holds: tests registry lookup helpers get, first and adapter on fakes"
+  },
+  {
+   "id": "tests/test_devices.py::test_every_swap_target_the_registry_hands_the_reloader_is_watched_and_defined",
+   "overturn": false,
+   "why": "the reader's reason holds: checks hot-reload module and class targets via ast, a dev tool's bookkeeping"
+  },
+  {
+   "id": "tests/test_devices.py::test_the_hands_shims_ports_are_the_layout",
+   "overturn": false,
+   "why": "recomputes counts from the layout's own attributes; graphview/sinks/hands tests use the real HandsDevice ports"
+  },
+  {
+   "id": "tests/test_devices.py::test_todays_meta_as_a_devices_list_equals_the_old_tables",
+   "overturn": false,
+   "why": "the reader's reason holds: checks that the old [midi] table equals a [[devices]] block, a migration step and its note"
+  },
+  {
+   "id": "tests/test_dial.py::test_an_opened_pad_takes_no_reading_from_its_entry",
+   "overturn": false,
+   "why": "deck-owned readings are proved by the kept two-decks and loadable-patch reading tests"
+  },
+  {
+   "id": "tests/test_gamepad.py::test_a_bare_pad_still_takes_the_first_present_joystick",
+   "overturn": false,
+   "why": "the app never builds a pad without a device; only a legacy path"
+  }
+ ]
+}

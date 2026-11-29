@@ -1,0 +1,385 @@
+{
+ "unit": "contracts-1",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_ci_layout.py::test_every_test_file_lands_in_exactly_one_shard",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_same_files_and_timings_give_the_same_shards",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_a_file_the_timings_dont_name_counts_as_their_median",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_an_index_outside_the_count_is_refused",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_tests_yml_runs_every_shard_and_the_ratchet_once",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_required_check_tests_waits_for_every_job_and_passes_only_with_them",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_every_sweep_names_a_test_that_exists",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_sweeps_yml_is_triggered_by_every_file_with_a_sweep_in_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_no_sweep_is_in_the_fast_tier",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_the_longest_tests_go_first_and_the_rest_keep_their_order",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_a_sweep_is_marked_sweep",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_ci_layout.py::test_durations_reads_junit_into_files_and_slow_tests",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_no_library_set_copies_nothing",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_library_folder_that_is_not_there_is_not_created",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_the_machine_home_is_never_the_library",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_patch_the_library_has_is_never_overwritten",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_copy_patches.py::test_a_library_not_yet_moved_gets_the_set_in_presets",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_no_number_or_letter_is_taken_twice",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_clean_union_with_one_number_twice_is_caught",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_every_section_keeps_its_text",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_every_row_has_a_section_and_every_section_a_row",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_row_has_the_tables_cells",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_rows_check_cell_agrees_with_its_section",
+   "overturn": true,
+   "why": "Check-cell vs Judge-it agreement is not among the contracts.18 conditions (duplicate numbers, empty heading, two verdicts, row/section pairing, cell count, check outside group); it polices a cell convention only from row 673 on.",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_no_decision_is_there_twice",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_every_decisions_row_has_its_tables_cells",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_every_check_sits_in_a_group",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_what_a_scrambled_merge_leaves_is_caught",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_check_cell_that_disagrees_is_caught",
+   "overturn": true,
+   "why": "It exercises check_cell_wrong on five strings, a detector for the same cell convention that contracts.18 does not name; no listed merge damage depends on it.",
+   "reason": "detail"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_a_doubled_decision_is_caught_and_a_header_is_not",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_doc_numbers.py::test_gitattributes_still_names_the_tails",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_it_says_if_it_cant_tell",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_format_lane.py::test_the_app_is_seen_by_its_command_line",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_a_probe_that_exits_zero_is_available",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_init_saying_no_is_no_display_with_its_stderr",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_any_other_exit_is_a_failed_probe_with_its_stderr",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_a_probe_that_times_out_names_the_alert_and_the_guide",
+   "overturn": true,
+   "why": "A stubbed timeout asserting STUCK and its wording (cap, ENGINEERING section number); the real-child test already proves a hung child ends at the cap with the STUCK reason, and wording is not the outcome.",
+   "reason": "duplicate",
+   "covered_by": "tests/test_gl_probe.py::test_a_child_stuck_in_init_is_a_skip_reason_not_a_hang"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_the_answer_is_cached",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_require_skips_with_the_reason_and_passes_when_available",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_a_child_stuck_in_init_is_a_skip_reason_not_a_hang",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_gl_probe.py::test_a_child_that_ignores_sigterm_is_killed_after_a_second",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_a_save_reaches_every_live_object_of_the_real_app",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_every_class_in_a_hot_module_can_be_re_classed_after_a_reload",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_the_rule_skips_only_a_missing_third_party_package",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_the_rule_sees_what_it_should",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_hot_reload_app.py::test_every_module_imports_alone",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_no_group_is_in_two_parts_and_every_part_is_in_one_layer",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_every_group_the_source_declares_is_in_a_part",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_every_module_is_on_the_wall",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_patch_module_reaches_the_meta_controller_only_through_the_surface",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_patch_module_takes_only_the_listed_meta_names_from_a_module_of_both",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_layer_boundary.py::test_a_patch_module_holds_no_other_handle_on_the_meta_controller",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_gemini_6_picks_the_versioned_library",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_highest_version_wins",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_none_found_says_where_and_what",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_override_wins",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_missing_override_raises",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_unversioned_symlink_is_staged_under_its_real_name",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_leapc_build.py::test_cleanup_removes_stale_build_and_staged_libraries",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_second_process_cannot_have_it_and_gives_up_in_bounded_time",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_waiter_gets_it_when_the_holder_lets_go",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_dead_holder_leaves_it_free",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_waiter_of_the_holders_own_run_waits_until_it_lets_go",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_an_own_run_id_whose_pid_is_gone_is_a_holder_that_names_none",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_holder_that_names_no_run_is_waited_for_run_wait_s_and_said",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_two_workers_of_one_load_run_take_turns_and_neither_skips",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_live_test_on_a_module_scoped_fixture_is_an_error_by_name",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_live_test_that_will_not_run_takes_no_turn",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_the_fixture_holds_it_for_a_live_test_and_lets_go_when_it_raises",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_the_fixture_skips_a_live_test_another_run_holds_it_for",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_lock_file_that_cannot_be_opened_is_a_skip_reason",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_a_flock_error_closes_the_file_and_is_a_skip_reason",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_live_lock.py::test_the_lock_file_is_the_accounts_own",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_matte_peak.py::test_a_narrow_ramp_has_a_coverage_at_its_level",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_meta_line.py::test_force_by_a_bare_stem_is_refused_when_two_folders_hold_it",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  },
+  {
+   "id": "tests/test_meta_rule.py::test_the_tool_has_no_default_path",
+   "overturn": false,
+   "why": "body protects the named outcome"
+  }
+ ]
+}

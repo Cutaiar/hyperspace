@@ -1,0 +1,367 @@
+{
+ "area": "media",
+ "summary": "The media part turns stills, video files, live feeds (NDI, Syphon, cameras) and the GRAPH canvas into frames on eight channels a-h, each a bin of sixteen source ids with a slot and a transport, and uploads them as textures the renderer fits into its frames. It owns the media folder (shared and local, with download-aware status), the video's soundtrack and the mixer that plays it slaved to the transport, and the Syphon/NDI publishers of the outputs. Everything that decodes, scans, joins or blocks stays off the frame thread.",
+ "outcomes": [
+  {
+   "id": "media.1",
+   "outcome": "Any id a slot names becomes a source without raising: a still or video file by its extension, a live feed through the resolver, and anything else (an unparseable id, `phone:`, an unsupported extension, a feed not found) a black source whose status says why (`missing`, `error: unsupported`, `error: …`).",
+   "breaks_as": "a typo or an odd file in a bin crashes the frame loop, or shows a stale picture instead of black with a reason",
+   "severity": 3,
+   "where": "media.adapters.open_source, MissingSource, media.ids.parse, ids.KINDS"
+  },
+  {
+   "id": "media.2",
+   "outcome": "A file the folder says is still downloading (`fetching`) or gone (`missing`) is never opened: the channel is black with that status, so nothing ever blocks on a cloud file mid-download.",
+   "breaks_as": "the show freezes for as long as iCloud takes to deliver a file that a bin names",
+   "severity": 3,
+   "where": "media.adapters.open_source, adapters.file_status, media.folder.MediaFolder.path"
+  },
+  {
+   "id": "media.3",
+   "outcome": "The loadable patch's `media` section round-trips the eight bins: `to_json` writes every bin holding anything with trailing empties trimmed, `from_json` replaces every bin with the section's, a missing section empties them all, and each dropped thing (an unknown channel, a non-list bin, a non-id entry, entries past sixteen) comes back as a note while the rest loads.",
+   "breaks_as": "a saved patch comes back with the wrong pictures in its bins, or one bad entry loses the whole media section",
+   "severity": 3,
+   "where": "media.channels.read_bins, Channels.to_json, Channels.from_json, Channels.set_bins, BIN"
+  },
+  {
+   "id": "media.4",
+   "outcome": "Moving `media.<c>.slot` switches the channel to the bin entry at that index (rounded, clamped to 0..15) on the next poll: the new source is opened (a thread or a pool job, never a decode on the frame thread), its transport starts at `pos`, and the old source is handed to the closer thread, never closed on the frame thread.",
+   "breaks_as": "a pad or sequencer step on the slot shows the wrong clip, or the frame hitches for seconds while a dropped clip closes",
+   "severity": 3,
+   "where": "media.channels.Channels.poll, Channels._switch, Channel.index, Closer.put"
+  },
+  {
+   "id": "media.5",
+   "outcome": "`Channels.poll` never raises for a source's sake: an opener or `open()` that raises gives a black source with `error: …`, and a source that raises while stepped or frozen has its status set to the error while every other channel goes on.",
+   "breaks_as": "one broken clip or feed takes down the frame loop mid-show",
+   "severity": 3,
+   "where": "media.channels.Channels.poll, Channels._switch, Channels._voices"
+  },
+  {
+   "id": "media.6",
+   "outcome": "Every second a channel asks the resolver about its id again: a file that has arrived or finished downloading opens, one that has gone goes black, one replaced on disk (its stamp moved) opens afresh, and a live id whose device was remade switches to the new object, while a feed that has only gone quiet stays held so it comes back by itself.",
+   "breaks_as": "a file that finishes syncing stays black until the patch is reloaded, a replaced clip keeps showing the old one, or a dropped NDI feed never returns",
+   "severity": 2,
+   "where": "media.channels.Channels.poll, Channels._stale, Channels._stamp, RECHECK_S"
+  },
+  {
+   "id": "media.7",
+   "outcome": "The MEDIA banner's `missing()` lists each bin id the resolver cannot find on this Mac, once, in bin order; a file still downloading and a `phone:` id are not listed.",
+   "breaks_as": "the owner is not told which pictures of a patch are absent on this Mac, or is told a downloading file is missing",
+   "severity": 2,
+   "where": "media.channels.Channels.missing, Channels._found"
+  },
+  {
+   "id": "media.8",
+   "outcome": "The transport plays a timed source at `rate` (−4…+4, 0 holds), loops by `loop` / `pingpong` / `once` (once parks at either end), treats `pos` as a latch (the frame it moves the playhead jumps to pos × duration, at rest the clip plays on), and adds `jog` as a sprung push that coasts back so the rate itself never lags; a clip of unknown length reads 0 and picks up its position once the duration is probed.",
+   "breaks_as": "a clip runs backwards at a loop end, jumps when nothing moved, an LFO on pos does not scrub, or the jog wheel leaves the clip running fast",
+   "severity": 2,
+   "where": "media.transport.Transport.step, Transport.reset, media.channels.Channels._step, LOOPS"
+  },
+  {
+   "id": "media.9",
+   "outcome": "Each step the transport also says how the playhead really moves for the sound that follows it: `velocity` signed in clip-seconds per second (0 when parked at a `once` end, a drag of `pos` at the drag's speed, a jump at the rate) and `wrap` the loop length (0 unless looping).",
+   "breaks_as": "the video's sound keeps playing at a parked end, or a scrub sounds like a jump instead of tape",
+   "severity": 2,
+   "where": "media.transport.Transport.step (velocity, wrap, SCRUB_TAPE)"
+  },
+  {
+   "id": "media.10",
+   "outcome": "A live feed (or the GRAPH canvas) on a channel at rate 0 holds exactly the frame it showed and the channel says `frozen`; a rate other than 0 lets it go live again.",
+   "breaks_as": "freezing a camera or NDI feed on a look does not freeze it, or it reads `lost` while held",
+   "severity": 2,
+   "where": "media.channels.Channels._freeze, Channels.frame, Channels.status, FROZEN"
+  },
+  {
+   "id": "media.11",
+   "outcome": "Each source is read once a frame however many decks and readers ask (`begin_frame` / `read`): both renderers get the same `MediaFrame`, and a `gl_poll` source is asked only once; before any `begin_frame` each read is fresh.",
+   "breaks_as": "the second deck or a second reader of a Syphon feed sees black or a different frame than the first",
+   "severity": 2,
+   "where": "media.channels.MediaSources.begin_frame, MediaSources.read, Channels.frame"
+  },
+  {
+   "id": "media.12",
+   "outcome": "A deck off air (`poll(heard=False)`) leaves the one mixer to the on-air deck and lets its own channels' soundtracks go at once, so it decodes no sound it cannot play; `drop_sources` hands every source it holds to the closer and opens none again.",
+   "breaks_as": "the deck being prepared is heard in the room, or keeps decoding audio nobody hears",
+   "severity": 2,
+   "where": "media.channels.Channels.poll, Channels._unheard, Channels.drop_sources"
+  },
+  {
+   "id": "media.13",
+   "outcome": "App exit is bounded: closing the channels drops every source, closes the mixer and waits for the closes at most `CLOSE_BUDGET_S` and within the one exit deadline (`begin_exit` / `left`, `EXIT_S`); the closer, the pool, the thumbnail worker and the proxy worker are daemon threads, so a close stuck reading a downloading file never holds Quit; a poll after close opens nothing.",
+   "breaks_as": "Quit hangs for as long as a cloud download takes, or the app reopens a source while shutting down",
+   "severity": 3,
+   "where": "media.channels.Channels.close, Closer, Closer.drain, media.pool.DaemonExecutor, pool.shutdown, pool.begin_exit, pool.left, proxy.cancel_all"
+  },
+  {
+   "id": "media.14",
+   "outcome": "Jobs that end run on a pool of three daemon workers, and thumbnails on a worker of their own with at most sixteen waiting (the oldest not started dropped), so scrolling a big library never puts a still a channel wants behind thumbnail work; a hot reload of the pool or proxy module keeps the workers and exit deadline already made.",
+   "breaks_as": "a channel's still takes many seconds to appear while thumbnails render, or a reload orphans a running worker so exit no longer reaches it",
+   "severity": 2,
+   "where": "media.pool.submit, pool.submit_thumb, THUMB_QUEUE, WORKERS, module globals carry-over in pool and proxy"
+  },
+  {
+   "id": "media.15",
+   "outcome": "A `MediaFrame` carries pixels (H×W×4 uint8, made C-contiguous and read-only, the caller's own array left writable) or a GL texture with its size, exactly one; `to_rgba` makes 3- or 4-channel uint8 or float input RGBA with opaque alpha, and `fit_within` scales down to a cap keeping aspect and never scales up.",
+   "breaks_as": "a frame is torn or mutated while uploading, an RGB image uploads skewed, or a small image is blown up blurry",
+   "severity": 2,
+   "where": "media.frame.MediaFrame, to_rgba, fit_within, CAP_FILE, CAP_LIVE"
+  },
+  {
+   "id": "media.16",
+   "outcome": "A newest frame is handed between threads by one reference swap (`Latest`): the writer never waits and the reader sees the old frame or the new one, never a mix.",
+   "breaks_as": "a channel flickers half-old, half-new frames under load",
+   "severity": 2,
+   "where": "media.source.Latest"
+  },
+  {
+   "id": "media.17",
+   "outcome": "A still is decoded once on the pool (EXIF orientation applied, HEIC read, capped at 1920×1080), is `fetching` until then and `ready` after; a file that will not decode is `error: …`, never a crash, and closing cancels a decode not yet started.",
+   "breaks_as": "a phone photo shows sideways, a HEIC is black, or a corrupt image crashes the app",
+   "severity": 2,
+   "where": "media.still.StillSource, still._load"
+  },
+  {
+   "id": "media.18",
+   "outcome": "A video decodes on its own thread to the transport's wanted time: forward by up to a second it decodes on, anything else seeks to the keyframe before and decodes forward, only the chosen frame is converted (capped at 1920×1080) and published with its time and an id that counts up; it reads its scrub proxy when one exists and queues one for a clip of 600 s or less that has none; a bad file is `error: …`.",
+   "breaks_as": "scrubbing lags or lands on the wrong frame, playback hitches the frame thread, or a broken clip crashes the app",
+   "severity": 2,
+   "where": "media.video.VideoSource._run, VideoSource._play, video._probe, PROXY_MAX_S, SEQUENTIAL_S"
+  },
+  {
+   "id": "media.19",
+   "outcome": "A video's close joins its threads within one second shared by picture and sound (less near the exit deadline); a thread it gave up on (stuck in `av.open`) sees its own stop when the open returns and never resumes beside the thread a later open starts.",
+   "breaks_as": "a reopened clip decodes twice and flickers between two positions, or closing a downloading clip stalls the closer",
+   "severity": 3,
+   "where": "media.video._Follower, VideoSource.close, CLOSE_JOIN_S"
+  },
+  {
+   "id": "media.20",
+   "outcome": "A scrub proxy is an MJPEG .mov no larger than 1280×720 at the clip's frame rate, written to this Mac's cache (never the shared folder) under a temp name then renamed, keyed by name, size and mtime so a replaced clip gets a new one; one transcodes at a time, a clip already queued is not queued again, and cancel stops it and removes the temp file without waiting.",
+   "breaks_as": "the shared library fills with proxies, a replaced clip scrubs the old footage, or a half-written proxy is read",
+   "severity": 2,
+   "where": "media.proxy.submit, proxy.make_proxy, proxy.proxy_for, proxy._key, proxy.cancel_all"
+  },
+  {
+   "id": "media.21",
+   "outcome": "A video's soundtrack reads nothing until something asks for sound (`enable`): then it decodes the original file's track to float32 stereo 48 kHz aligned to the video's first frame, holding a track of 120 s or less whole and a longer one as a 120 s window around the transport's position; `read(at, n)` never blocks or raises and is zeros wherever nothing is held, `status` is `fetching` while the position is outside what is held, `none` for a file with no audio, and `disable` lets the samples go.",
+   "breaks_as": "turning on sound for a two-hour film eats gigabytes, the sound is offset from the picture, or an unheard clip decodes its whole track",
+   "severity": 2,
+   "where": "media.video.Soundtrack, audio_window, _start_of, _audio_end, Soundtrack.read, Soundtrack.holds, Soundtrack.ends_at"
+  },
+  {
+   "id": "media.22",
+   "outcome": "A channel's play-audio toggle enables its source's soundtrack the frame it turns on (or a new slot comes under it) and lets it go 30 frames after it turns off, the disable run on the closer and never at the same time as an enable on the same track; each poll hands the mixer one voice per channel heard with gain above 0 (playhead, gain, velocity, wrap) and whether any channel asks for sound.",
+   "breaks_as": "a lane flicking the toggle queues a fresh decode each flick, a channel's sound stays on after the toggle is off, or an enable racing a disable leaves the track silent",
+   "severity": 2,
+   "where": "media.channels.Channels._voices, _Sound, _Silence, OFF_FRAMES"
+  },
+  {
+   "id": "media.23",
+   "outcome": "The mixer opens one 48 kHz stereo output stream only when a channel first asks for sound, on a thread of its own so the frame never waits for CoreAudio, keeps it open playing silence until exit, and reopens it 5 s after it fails or stops under it while a channel still asks; `state`, `failed` and `line` say which on SYSTEM.",
+   "breaks_as": "launching the app grabs the audio device, the frame hitches on the first toggle, or unplugging an interface silences video sound for the rest of the show",
+   "severity": 2,
+   "where": "media.mixer.Mixer.feed, Mixer._open, Mixer.close, Mixer.line, RETRY_S"
+  },
+  {
+   "id": "media.24",
+   "outcome": "The mixer's callback never blocks and never raises: one voice whose read raises is silence (`errors` counts it), anything else wrong is a silent block, the sum is clipped at the ceiling, and once warm it allocates nothing a block's size.",
+   "breaks_as": "audio dropouts or a dead stream when one clip's track misbehaves, or crackles from allocation in the audio thread",
+   "severity": 3,
+   "where": "media.mixer.Mixer._callback, Mixer._voice, Mixer._warm, CEILING"
+  },
+  {
+   "id": "media.25",
+   "outcome": "Each voice is read by a head slaved to its transport, never a second clock: at rate 1 the samples come one after another with none repeated or skipped, a small drift is slewed, a jump past 0.25 s (× speed) is cut with a one-block crossfade, rate ≠ 1, reverse and a `pos` drag sound like tape, rate 0 and a transport not heard from for a second are silence (faded, no DC), and nothing the callback does moves a transport.",
+   "breaks_as": "the video's sound drifts out of sync with the picture, stutters at rate 1, or keeps playing when the clip is paused",
+   "severity": 2,
+   "where": "media.mixer.Mixer._voice, Mixer._bind, _Head, DEAD, CUT, TAU_S, HOLD_SPEED, STALE_S"
+  },
+  {
+   "id": "media.26",
+   "outcome": "Levels glide inside a block so nothing clicks: a voice gone from the feed fades out over one block, a block not wholly held in memory fades to zeros and back in when the window arrives, and a loop wraps sample-to-sample through the seam with a track ending up to 50 ms short bridged and one ending earlier faded out and back.",
+   "breaks_as": "clicks on every toggle, slot change, window change or loop",
+   "severity": 2,
+   "where": "media.mixer.Mixer._voice, Mixer._lay, Mixer._fetch, Mixer._bridge, Mixer._held, SEAM_SLACK"
+  },
+  {
+   "id": "media.27",
+   "outcome": "With the analyzer listening (`listen(ring)`), each callback pushes the block it just wrote, after gains and clip, into the ring as mono (mean of L and R), and zeros when no voice plays; `listen(None)` stops it, and listening opens no stream.",
+   "breaks_as": "the AUDIO bands do not follow the video's sound, or listening to the mix opens the audio device early",
+   "severity": 2,
+   "where": "media.mixer.Mixer.listen, Mixer._push"
+  },
+  {
+   "id": "media.28",
+   "outcome": "The media folder scans `<library>/media/` and `<home>/media/` off the frame thread into entries `shared:<rel>` / `local:<rel>` with a status: `ready`, `fetching` for a cloud placeholder (an iCloud `.name.icloud` listed under its real name, a dataless file) or a first-64-KiB read slower than 0.5 s, `missing`, or `error: …` (empty, unreadable); hidden files are skipped and unsupported files never listed; `path`, `status` and `entry` answer from the last scan without touching disk; `changed` moves when the listing does.",
+   "breaks_as": "the MEDIA browser lists half-downloaded files as ready and opening one freezes the show, or the frame thread stalls on disk",
+   "severity": 3,
+   "where": "media.folder.MediaFolder.scan, MediaFolder._status_of, MediaFolder._walk, MediaFolder.path, MediaFolder.status, MediaFolder.entry"
+  },
+  {
+   "id": "media.29",
+   "outcome": "A `local:` or `file:` id this Mac has not got reads through the shared folder's file of the same basename when exactly one shared file has it (two with that name resolve to neither), the same answer for path, status and entry; an id the scan has seen (ready, fetching or broken) is answered as itself; a bin assignment stores the shared twin's id when there is one.",
+   "breaks_as": "a patch saved on the other Mac is black here though the file is in the shared folder, the wrong one of two same-named clips appears, or new patches keep naming files only one Mac has",
+   "severity": 2,
+   "where": "media.folder.MediaFolder.shared_twin, MediaFolder._resolve, MediaFolder.prefer_shared, media.channels.prefer_shared, Channels.assign"
+  },
+  {
+   "id": "media.30",
+   "outcome": "A `file:` id a patch names is put on the books (listed under `added`, checked by every scan); copying a file into the shared folder runs on the pool, lands under a `.part` name then is renamed, and a name clash gets a ` (n)` suffix; thumbnails are made on the pool, written atomically, named by the file's mtime and size so a changed file gets a new one, and a file that cannot be read gets none without retrying forever.",
+   "breaks_as": "copying into the library overwrites another clip, a scan lists half a file, or thumbnails show a replaced file's old picture",
+   "severity": 2,
+   "where": "media.folder.MediaFolder.add_file, MediaFolder.copy_to_shared, MediaFolder._copy, MediaFolder.thumb, MediaFolder._make_thumb, media.thumbs.make"
+  },
+  {
+   "id": "media.31",
+   "outcome": "A live source is shared by every channel naming it: holders are counted, the first open starts its reader thread, the last close only notes the time and the connection is let go 5 s after nobody holds it (the join off the frame thread), so a slot flicking away and back never reconnects.",
+   "breaks_as": "a sequencer stepping between a camera and a clip reconnects the camera every step, or a dropped feed's thread is never let go",
+   "severity": 2,
+   "where": "media.live.SharedSource.open, SharedSource.close, LiveSource.release, LiveSource._start, LiveKind.poll, RELEASE_S"
+  },
+  {
+   "id": "media.32",
+   "outcome": "A live feed that stops holds its last frame 1 s, then reads black and says `lost`, and is `ready` again when frames resume with no reopen; it is `fetching` for its first second with no frame; a reader that raises is said as `error: …` and opened again 2 s later; frames are capped at 1280×720.",
+   "breaks_as": "a feed that hiccups goes black for good, flashes black on every dropped frame, or a sender restart needs the patch reloaded",
+   "severity": 2,
+   "where": "media.live.SharedSource.latest, SharedSource.status, SharedSource._idle, LiveSource._run, HOLD_S, RETRY_S"
+  },
+  {
+   "id": "media.33",
+   "outcome": "A live kind (`ndi`, `syphon`, `camera` in `[[devices]]`) looks for feeds every 2 s off the frame thread (the pool, or its own thread when it needs one) and its `media_sources` is a lookup of the last scan; its status is `connected — n feeds`, `lost` or `error: …` (a library not installed says `<lib> not installed`); closing shuts every source within one second together.",
+   "breaks_as": "opening the MEDIA page or a device poll stalls the frame on discovery, or a missing library crashes instead of saying so",
+   "severity": 2,
+   "where": "media.live.LiveKind.poll, LiveKind._scan, LiveKind.media_sources, LiveKind.status, LiveKind.close, live.need, SCAN_S"
+  },
+  {
+   "id": "media.34",
+   "outcome": "NDI senders become `ndi:<stream>` (the full `HOST (stream)` name for each of two hosts sending one stream name); a receiver polls the frame sync, never a blocking receive, keeps a frame only when its timestamp moves and makes RGBX opaque; `extra_ips` is written to the app's own NDI config before cyndilib loads and the status says it is unverified.",
+   "breaks_as": "two laptops sending 'Resolume' collide on one id, NDI receive starves the frame thread, or a frame without alpha shows transparent",
+   "severity": 2,
+   "where": "media.ndi.ids_for, ndi.stream_of, NdiReader.read, NdiKind._configure, NdiKind.status, ndi.write_config"
+  },
+  {
+   "id": "media.35",
+   "outcome": "A Syphon server becomes `syphon:<app>/<server>`, scanned on its own thread; its frames are rectangle textures read zero-copy, and its client is made, read and let go only on the frame thread, a restarted server (new uuid) getting a new client and a failed one retried after 2 s.",
+   "breaks_as": "Syphon input crashes on a GL call from the wrong thread, or a Resolume restart leaves the channel black",
+   "severity": 2,
+   "where": "media.syphon.SyphonSource.gl_poll, SyphonSource._drop, SyphonKind.discover"
+  },
+  {
+   "id": "media.36",
+   "outcome": "A camera opens in the first mode it takes (720p, 1080p, 480p at 30 fps, then the device default), the one that worked tried first next time; a refused camera permission is said as `error: camera permission (System Settings ▸ Privacy & Security ▸ Camera)` on the kind and the source; a camera with no frame ready reads nothing rather than ending.",
+   "breaks_as": "a capture card offering only 1080p never opens, or a refused permission shows as an unexplained black channel",
+   "severity": 2,
+   "where": "media.camera.CameraReader.open, CameraReader.read, CameraKind.discover, camera._check_permission, MODES"
+  },
+  {
+   "id": "media.37",
+   "outcome": "`panel:graph` is the GRAPH canvas as a GPU frame: each read asks the tap to draw at this frame's end and hands back the texture it wrote last (one frame of latency), each frame carries a lease so a channel holding it at rate 0 keeps that exact texture; with the panel hidden the last frame holds 1 s, then the source is black and says `off page`, while a page that draws but gets nothing says `lost`, and it is `ready` on the first frame back.",
+   "breaks_as": "a channel showing the GRAPH canvas freezes on a texture another grab overwrites, or says lost when the panel is simply hidden",
+   "severity": 2,
+   "where": "media.panel.PanelSource.gl_poll, PanelSource._idle, OFF_PAGE, GRAPH"
+  },
+  {
+   "id": "media.38",
+   "outcome": "`MediaTextures` turns a channel's frame into a texture only when something in the frame reads it: pixels are written only when `(frame, t)` moved, the texture remade only on a size change and mipmapped, uploads flagged flipped; a 2D GPU frame is wrapped not copied, one wrapper per (name, size, generation) shared across channels and frames (at most 32, least recently read let go, releasing never deleting the source's texture); a rectangle frame is blitted on the GPU into the channel's own texture when it moved, and a blit GL refuses is black with `error` said, never a raise.",
+   "breaks_as": "every channel uploads 8 MB every frame and the frame rate collapses, a reused texture name samples black, or a Syphon feed takes down the frame",
+   "severity": 3,
+   "where": "media_tex.MediaTextures.texture, MediaTextures._owned, MediaTextures._wrapped, MediaTextures._blitted, MediaTextures.flipped, MediaTextures.release, WRAPPERS"
+  },
+  {
+   "id": "media.39",
+   "outcome": "The fit pass lays a channel into a frame of another shape: cover crops, contain letterboxes with the outside transparent black, stretch fills, an unknown fit is cover; colour is premultiplied by the picture's alpha and the fader; a keyed channel's black is clear through the shared ramp (keep colour, invert, a feathered mask read 1:1), with `key_of` clamping the knobs to their ranges, and with the key off the pass is the arithmetic it was before keys.",
+   "breaks_as": "a clip is stretched when it should be cropped, letterbox bars draw black over the scene, or turning a key off still changes the picture",
+   "severity": 2,
+   "where": "media_tex.fit_scale, FIT_FS, Key, key_of, KEY_OFF, KEY_HERE, KEY_MASK, KEY_RAMP_OUT"
+  },
+  {
+   "id": "media.40",
+   "outcome": "The MEDIA page's previews cost little: a channel nothing reads gets a small texture at most 320 px wide from every k-th row and column, written only when the frame moved, a GPU frame going through `texture` with no copy; library thumbnails are uploaded at most four a frame and at most 256 kept, the least recently drawn released first.",
+   "breaks_as": "opening the MEDIA page drops the frame rate, or scrolling a big library leaks GPU memory",
+   "severity": 2,
+   "where": "media_tex.MediaTextures.preview, MediaTextures.shown, UiTextures.put, UiTextures.upload, UiTextures.get, PREVIEW_W, UI_UPLOADS, UI_TEXTURES"
+  },
+  {
+   "id": "media.41",
+   "outcome": "An output publishes over Syphon (the texture handed over on the frame thread) and/or NDI (read back through two pixel-pack buffers taken in turn, sent top row first on its own thread, a frame dropped and counted when the sender is busy, never queued); a publisher never raises into the frame, each distinct failure is its `error: …` status and said once in the notes, its fps falls to 0 a second after nothing is sent, and SYSTEM shows `<kind> out <name> — <fps> fps, readback <ms> ms`.",
+   "breaks_as": "Resolume receives an upside-down or stalled picture, the frame thread waits on the network, or a missing library stops the launch",
+   "severity": 2,
+   "where": "media.publish.SyphonOut, NdiOut.publish, NdiOut._read, NdiOut._run, _Out.fail, _Rate, publish.line, publish.lines, publish.open_for, publish.close_all"
+  },
+  {
+   "id": "media.42",
+   "outcome": "NDI out can be turned on and off from the panel for any output with a window: the ask is carried out on the next frame with the render context current (sender made or closed, a tap made or freed), the default name carries this Mac's name (`<Mac> out <n>`), and the choice is kept in this Mac's `publish.here.json` (written whole on the pool, never in the library) and applied over config.toml at the next launch.",
+   "breaks_as": "turning NDI on in the panel does nothing, both Macs send the same name, or the choice is lost at restart or leaks to the other Mac",
+   "severity": 2,
+   "where": "media.publish.ask_ndi, take_ask, load_here, save_here, apply_here, can_ask, ndi_of, default_ndi_name"
+  },
+  {
+   "id": "media.43",
+   "outcome": "Importing `hyperspace.app` imports none of `av`, `pillow_heif`, `syphon`, `cyndilib`, `AVFoundation` or `sounddevice`: each is imported inside the function that opens a source, a publisher or the stream (tests/test_app_boundary.py).",
+   "breaks_as": "a later change imports PyAV at module top and the app fails to launch on a Mac without it, or launch slows down",
+   "severity": 1,
+   "where": "media.live.need, still._load, video.VideoSource._run, thumbs.make, proxy.make_proxy, mixer._default_stream, publish._ndi_sender"
+  },
+  {
+   "id": "media.44",
+   "outcome": "The tables other parts mirror stay equal: `graph.MEDIA_CHANNELS` equals `channels.CHANNELS`, `media_tex.FITS` equals `channels.FITS`, `masks.cover_scale` equals `fit_scale(COVER)`, and `media_tex` imports only moderngl, numpy and glsl (the render stack's wall).",
+   "breaks_as": "a ninth channel or a new fit is added on one side and the graph, the fit index or the segment shortcut silently disagrees",
+   "severity": 1,
+   "where": "media.channels.CHANNELS, channels.FITS, media_tex.FITS, media_tex.fit_scale"
+  },
+  {
+   "id": "media.45",
+   "outcome": "A hot reload of the media modules keeps what is running: the mixer object is re-classed to the reloaded `Mixer` keeping its stream and reaching the new callback, and channels or sources made before a field existed (closer, mixer, sound, media sources) get it on first use.",
+   "breaks_as": "saving a media module mid-rehearsal kills the video sound or raises AttributeError every frame",
+   "severity": 2,
+   "where": "media.channels.MediaSources._mixer, MediaSources._closer, MediaSources._sound, Channels._sources, mixer.Mixer._open (callback through the class)"
+  }
+ ],
+ "not_outcomes": [
+  {
+   "what": "The exact wording of status strings beyond their kind (`error: ...` text, SYSTEM line formatting decimals, note wording)",
+   "why": "a person reads that a source is ready, fetching, missing, lost, off page or in error; the words after `error:` are diagnostic only (the camera permission text is the exception, kept as an outcome)"
+  },
+  {
+   "what": "Thread names (`media-pool-0`, `media-closer`, `media-video-<name>` ...)",
+   "why": "nothing depends on them but a debugger; what matters is which work stays off the frame thread"
+  },
+  {
+   "what": "The mixer's internal buffers, `_Head` fields, `_warm` sizes and the order of numpy calls in `_tape`",
+   "why": "the audible behaviour (sequential reads, slew, cut, fades) and allocating nothing once warm are the outcomes; how the arrays are laid out is not"
+  },
+  {
+   "what": "The exact tuning numbers DEAD, TAU_S, TRIM_MAX, FADE_SPEED, JOG_HZ",
+   "why": "judged by ear and retuned freely; tests should pin the behaviour classes (no slew within jitter, cut past the threshold), not the constants"
+  },
+  {
+   "what": "`MediaState` as an alias of `Channels`",
+   "why": "an old name kept for callers; nothing a person sees depends on which name is used"
+  },
+  {
+   "what": "The folder's probe-cache size limit (20000) and the `_probed` key layout",
+   "why": "a memory guard; only that a file read ready once is not re-probed matters, and not visibly"
+  },
+  {
+   "what": "Proxy MJPEG quality options (qmin/qmax) and `yuvj420p`",
+   "why": "encoder settings nobody inspects; size cap, location, keying and atomic write are the outcomes"
+  },
+  {
+   "what": "Thumbnail size (160 px) and PNG format",
+   "why": "the browser draws whatever thumbnail it gets; only that it is made off-thread, atomically and re-made when the file changes matters"
+  },
+  {
+   "what": "The Closer's idle timeout (2 s) and the thread ending after it",
+   "why": "an internal housekeeping detail; that closes happen off the frame thread and within the exit budget is the outcome"
+  },
+  {
+   "what": "`Fault` vs other exception types and `_said` formatting",
+   "why": "internal plumbing for how a message is phrased"
+  },
+  {
+   "what": "The pre-plan-32 `view.bmp_*` params and `view.bmp_file` drop",
+   "why": "retired; the library was migrated forward and no file needs them here"
+  }
+ ]
+}

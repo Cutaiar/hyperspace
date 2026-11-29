@@ -1,0 +1,2605 @@
+{
+ "area": "host",
+ "files": [
+  {
+   "path": "tests/host/test_frame_order.py",
+   "topic": "the one frame: its documented order, the crossfader first, the guards that keep it going, the off-air deck's pass and the bands handed to the renderer",
+   "tests": [
+    {
+     "name": "test_the_frame_runs_in_the_documented_order_and_a_clean_frame_clears_the_toast",
+     "outcomes": [
+      "host.1",
+      "host.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_the_frame_runs_in_the_documented_order"
+     ],
+     "asserts": "the whole frame call log equals ORDER plus ground and dim, and a clean frame clears the toast",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_frame_with_no_devices_runs_the_same_order_without_their_steps",
+     "outcomes": [
+      "host.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_an_absent_pad_or_adapter_is_simply_skipped"
+     ],
+     "asserts": "with no devices or an empty registry the frame runs ORDER minus the device steps",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_crossfader_ticks_first_so_the_handles_read_the_deck_arriving",
+     "outcomes": [
+      "host.2",
+      "host.1"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_on_off_air.py::test_the_crossfader_ticks_first_so_the_handles_read_the_deck_arriving"
+     ],
+     "asserts": "app.frame over the stub host with a logging meta logs meta.tick as its first step, not an index into app.frame's source",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_sticks_and_depth_ride_write_camera_bases_between_the_key_rows_and_the_macros",
+     "outcomes": [
+      "host.1",
+      "host.5"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_app_boundary.py::test_the_relative_writers_run_with_the_setters_and_move_the_base"
+     ],
+     "asserts": "Up rides view.depth4 once and the stick writers move camera bases between the key rows and the macros, without pinning the writers' own order",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_leads_row_offset_lands_in_the_same_pass_as_its_apply",
+     "outcomes": [
+      "host.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_the_leads_offset_lands_in_the_frame_of_its_pass"
+     ],
+     "asserts": "a hand row's offset shows in eff_norm right after the same pass's apply",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_output_is_applied_and_keys_poll_from_every_window",
+     "outcomes": [
+      "host.5",
+      "host.24",
+      "host.1"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_app_boundary.py::test_every_output_is_applied_and_polled_for_keys"
+     ],
+     "asserts": "each output's apply runs in order and Keys reads from any render window; no getsource substring asserts on main",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_hot_reload_runs_with_the_render_context_current",
+     "outcomes": [
+      "host.14",
+      "host.1"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_app_boundary.py::test_a_hot_reload_runs_with_the_render_context_current"
+     ],
+     "asserts": "the frame log makes the render context current before reloader.poll; no grep of main's source",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_still_run",
+     "outcomes": [
+      "host.3"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_app_boundary.py::test_a_raising_step_is_recorded_and_the_windows_still_draw",
+      "tests/test_app_boundary.py::test_a_raising_world_step_is_recorded_and_the_windows_still_draw"
+     ],
+     "asserts": "parametrized over a raising modulate and a raising world.frame: the error lands on runtime_error under its step, the integrator, world and both draws still run",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_raising_adapter_is_a_note_that_survives_the_frame_and_a_clean_frame_clears_it",
+     "outcomes": [
+      "host.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_a_raising_adapter_is_a_note_that_survives_the_frame"
+     ],
+     "asserts": "raising midi, hands and bridge sink are each noted, the frame finishes, and a clean frame clears them",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_off_air_deck_runs_after_the_on_air_deck_and_its_raise_costs_nothing",
+     "outcomes": [
+      "host.4",
+      "host.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_the_frame_runs_the_off_air_deck_after_the_lead_and_its_raises_cost_nothing"
+     ],
+     "asserts": "app.frame runs macros, on-air modulate/apply, then the off-air deck's steps, and an off-air raise is said while render and panel still draw",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_frame_runs_the_parked_list_it_is_handed",
+     "outcomes": [
+      "host.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_crossfade.py::test_the_frame_runs_the_deck_parked_list_it_is_handed"
+     ],
+     "asserts": "the off-air list the frame iterates follows a crossing",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_off_air_deck_reads_this_frames_meta_values_and_its_own_lfos",
+     "outcomes": [
+      "host.4"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_fade.py::test_a_deck_off_air_reads_this_frames_meta_values",
+      "tests/test_deck_fade.py::test_a_row_reads_its_own_decks_lfo_not_the_other_decks"
+     ],
+     "asserts": "an off-air row scaled by master.gain lands this frame's value in the same pass, and a row reads its own deck's LFO against a solo deck over 40 passes",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_off_air_macro_never_writes_a_meta_base",
+     "outcomes": [
+      "host.4"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_a_macro_on_a_deck_off_air_never_writes_a_meta_base"
+     ],
+     "asserts": "follow_macros on the off-air deck moves its own base and leaves master.gain's base alone",
+     "tier": "fast"
+    },
+    {
+     "name": "test_no_deck_takes_a_row_on_a_meta_param",
+     "outcomes": [
+      "host.4",
+      "host.38"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_no_deck_takes_a_row_on_a_meta_param_and_one_left_standing_is_dormant"
+     ],
+     "asserts": "a row onto master.gain is refused by both tables and one forced in leaves the param unmodulated",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_renderer_gets_this_frames_lanes_after_the_step_and_before_the_draw",
+     "outcomes": [
+      "host.45",
+      "host.1"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_bands.py::test_the_renderer_gets_this_frames_lanes_after_the_step_and_before_the_draw"
+     ],
+     "asserts": "lanes are read once between integrate and render.draw and the renderer holds them",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_bands_never_raise_whatever_the_audio_is",
+     "outcomes": [
+      "host.45"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_bands.py::test_the_bands_never_raise_whatever_the_audio_is"
+     ],
+     "asserts": "lanes arrive as out / CEIL, and () for nine broken or absent analyzers",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_raising_step_still_hands_over_the_bands_and_draws",
+     "outcomes": [
+      "host.45",
+      "host.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_bands.py::test_a_raising_step_still_hands_over_the_bands_and_draws"
+     ],
+     "asserts": "a raising modulate still leaves the bands on the renderer and both windows draw; a raising analyzer gives ()",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_the_world_steps",
+     "outcomes": [
+      "host.44"
+     ],
+     "how": "new",
+     "asserts": "over a stub host, a frame inside a fractal crosses and re-roots after the integrator and hands world.frame the identity home and the on-air grip; outside it is not re-rooted and the home comes from camera.zoom/pan; another shape resets the dive",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_keys_and_mouse.py",
+   "topic": "the keys (Q, Esc, Cmd+R, Cmd+[ ], depth ride) and the mouse on output 1's window",
+   "tests": [
+    {
+     "name": "test_keys_fire_on_the_edge_from_either_window_with_their_modifiers_unless_imgui_is_typing",
+     "outcomes": [
+      "host.5"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_app_boundary.py::test_keys_fire_on_the_edge_from_either_window_unless_imgui_is_typing",
+      "tests/test_app_boundary.py::test_keys_read_the_modifiers_the_table_spells"
+     ],
+     "asserts": "an edge fires once from either window and not from the control window while imgui types, and shift/super/control read from either window",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_keys_hold_time_reads_the_frames_clock",
+     "outcomes": [
+      "host.5"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_keys_hold_time_reads_the_frames_clock"
+     ],
+     "asserts": "held() is measured on the given now and restarts on a new press",
+     "tier": "fast"
+    },
+    {
+     "name": "test_q_quits_esc_never_and_cmd_r_restarts_and_claims_rs_edge",
+     "outcomes": [
+      "host.5",
+      "host.9"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_the_loop_keys_outside_the_table"
+     ],
+     "asserts": "Esc never quits, Q quits, Cmd+R restarts and claims R's edge, and the panel's restart request restarts",
+     "tier": "fast"
+    },
+    {
+     "name": "test_cmd_brackets_walk_the_pages_visited",
+     "outcomes": [
+      "host.5"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_cmd_brackets_go_back_and_forward_through_the_pages_visited"
+     ],
+     "asserts": "Cmd+[ and Cmd+] walk the page history and a new visit drops the forward run",
+     "tier": "fast"
+    },
+    {
+     "name": "test_riding_depth_moves_the_base_in_octaves_with_or_without_a_performer",
+     "outcomes": [
+      "host.5"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_app_relative.py::test_ride_depth_under_a_performer_moves_the_base_in_octaves",
+      "tests/test_app_relative.py::test_ride_depth_without_a_performer_accumulates_sub_detent_moves"
+     ],
+     "asserts": "parametrized on a performer present or not: _ride_depth moves the base from the first sub-detent frame and sums in octaves",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_mouse_orbits_pans_and_zooms_on_the_base",
+     "outcomes": [
+      "host.6"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_mouse_orbits_pans_and_zooms_on_the_base"
+     ],
+     "asserts": "Mouse.poll over fake glfw makes relative base moves for orbit, pan and wheel zoom",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned",
+     "outcomes": [
+      "host.6"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_app_relative.py::test_wheel_zoom_keeps_the_point_under_the_cursor",
+      "tests/test_app_relative.py::test_wheel_zoom_pinned_at_a_stop_by_a_performer_moves_only_the_return_value"
+     ],
+     "asserts": "_zoom_about keeps the cursor point fixed; with a performer pinning the zoom the pan does not move, off the stop it follows the effective ratio",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_mouse_drives_the_deck_its_pointer_is_on",
+     "outcomes": [
+      "host.6",
+      "host.41"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_meta_controller.py::test_the_mouse_on_deck_2_orbits_deck_2"
+     ],
+     "asserts": "a mouse pointed at deck 2 drags deck 2's camera and leaves deck 1's look unchanged",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_leaving.py",
+   "topic": "every way out: the one teardown and its order, Ctrl-C, Cmd+R's exec and keep-awake",
+   "tests": [
+    {
+     "name": "test_close_all_closes_every_adapter_in_order_and_survives_a_broken_one",
+     "outcomes": [
+      "host.7"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_app_boundary.py::test_close_all_closes_every_adapter_then_stops_audio_and_survives_a_broken_one",
+      "tests/test_deck_fade.py::test_a_raise_in_one_close_leaves_the_others_to_close"
+     ],
+     "asserts": "close_all closes media first, devices last-listed first, audio last, and a raising close does not stop the next; no source-text checks",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_host_adapters_are_media_devices_and_dream_in_shutdown_order",
+     "outcomes": [
+      "host.7",
+      "host.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_the_host_close_list_is_every_adapter_in_shutdown_order"
+     ],
+     "asserts": "Host.adapters equals (media, devices, dream_io) and the close order is media, devices last-first, then audio",
+     "tier": "fast"
+    },
+    {
+     "name": "test_both_exits_destroy_every_window_before_terminate",
+     "outcomes": [
+      "host.7",
+      "host.9"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_app_boundary.py::test_both_exits_destroy_every_window_before_terminate"
+     ],
+     "asserts": "_destroy_windows skips None, survives a raising destroy and destroys the root last, and restart runs it before terminate; no main-source asserts",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_media_exit_joins_everything_within_two_seconds",
+     "outcomes": [
+      "host.7",
+      "host.46"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_the_media_exit_joins_everything_within_two_seconds"
+     ],
+     "asserts": "real media closes inside 2 s and leaves no media thread",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck",
+     "outcomes": [
+      "host.7"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck"
+     ],
+     "asserts": "a subprocess app with stuck reads and transcode exits in under 2 s",
+     "tier": "slow"
+    },
+    {
+     "name": "test_the_first_ctrl_c_asks_the_loop_to_quit_and_arms_the_backstop",
+     "outcomes": [
+      "host.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_quit_signal.py::test_the_first_signal_asks_the_loop_to_quit_and_arms_the_backstop"
+     ],
+     "asserts": "first SIGINT sets Quit.at and arms a kernel alarm within QUIT_HARD_S with no Python SIGALRM handler",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_restore_disarms_the_backstop_and_gives_the_signals_back",
+     "outcomes": [
+      "host.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_quit_signal.py::test_the_restore_disarms_the_backstop_and_gives_the_signals_back"
+     ],
+     "asserts": "restore cancels the alarm and puts the SIGINT and SIGALRM handlers back",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_deadline_someone_else_set_is_never_taken_over",
+     "outcomes": [
+      "host.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_quit_signal.py::test_a_deadline_someone_else_set_is_never_taken_over"
+     ],
+     "asserts": "a caller's interval timer is neither armed over nor shortened by restore",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_second_ctrl_c_is_a_double_tap_inside_the_grace_window_and_an_exit_after_it",
+     "outcomes": [
+      "host.8"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_quit_signal.py::test_a_second_ctrl_c_inside_the_grace_window_is_a_double_tap",
+      "tests/test_quit_signal.py::test_a_ctrl_c_after_the_grace_window_leaves_at_once"
+     ],
+     "asserts": "parametrized on the gap: inside 2 s a second SIGINT is ignored, at 2 s it calls the hard exit with 130",
+     "tier": "fast"
+    },
+    {
+     "name": "test_sigterm_is_left_to_the_kernel",
+     "outcomes": [
+      "host.8"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_quit_signal.py::test_sigterm_is_nobody_of_ours"
+     ],
+     "asserts": "installing leaves SIGTERM's disposition untouched and a second install returns the same Quit",
+     "tier": "fast"
+    },
+    {
+     "name": "test_caffeinate_holds_display_and_idle_sleep_tied_to_our_pid",
+     "outcomes": [
+      "host.10"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_awake.py::test_caffeinate_holds_display_and_idle_sleep_tied_to_our_pid"
+     ],
+     "asserts": "a fake popen sees caffeinate -d -i -w pid and close terminates it once",
+     "tier": "fast"
+    },
+    {
+     "name": "test_no_mac_or_no_caffeinate_is_a_note_never_a_raise",
+     "outcomes": [
+      "host.10"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_awake.py::test_not_macos_or_no_caffeinate_is_a_note_never_a_raise"
+     ],
+     "asserts": "non-Mac, missing caffeinate and a denied popen are notes with no process",
+     "tier": "fast"
+    },
+    {
+     "name": "test_keep_awake_is_on_unless_the_config_turns_it_off",
+     "outcomes": [
+      "host.10"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_awake.py::test_keep_awake_is_on_by_default_and_the_config_can_turn_it_off"
+     ],
+     "asserts": "_open_awake returns None only for keep_awake = false",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_real_caffeinate_holds_off_display_sleep_and_lets_go",
+     "outcomes": [
+      "host.10"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_awake.py::test_the_real_caffeinate_asserts_no_display_sleep_and_lets_go"
+     ],
+     "asserts": "on a Mac pmset shows the display-sleep assertion for the real child and close ends it",
+     "tier": "slow"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_boundary.py",
+   "topic": "what importing and launching the app opens: the gated adapters, the cold modules' imports and the config's device readings",
+   "tests": [
+    {
+     "name": "test_importing_app_leaves_every_gated_adapter_unimported",
+     "outcomes": [
+      "host.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported"
+     ],
+     "asserts": "a subprocess import of app lists no gated adapter module",
+     "tier": "slow"
+    },
+    {
+     "name": "test_a_shut_gate_opens_nothing",
+     "outcomes": [
+      "host.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_a_shut_gate_opens_nothing"
+     ],
+     "asserts": "disabled [[devices]] entries open nothing and _open_dream is off by default",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_broken_adapter_is_a_note_not_a_crash",
+     "outcomes": [
+      "host.11"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_a_broken_adapter_is_a_note_not_a_crash"
+     ],
+     "asserts": "failing adapters and a missing torch give error status, notes and a fix-naming dream message",
+     "tier": "fast"
+    },
+    {
+     "name": "test_placement_imports_nothing_from_the_package",
+     "outcomes": [
+      "host.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_placement_imports_nothing_from_the_package"
+     ],
+     "asserts": "an AST walk finds no import of hyperspace, glfw, moderngl or imgui in placement",
+     "tier": "fast"
+    },
+    {
+     "name": "test_displays_is_imported_by_no_loadable_or_library_module",
+     "outcomes": [
+      "host.12"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_the_file_is_the_meta_controllers_and_no_loadable_patch_reaches_it"
+     ],
+     "asserts": "library, loadable, patches, graph and render sources import no displays",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_dial_readings_come_from_the_first_enabled_gamepad",
+     "outcomes": [
+      "host.42"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_dial.py::test_config_picks_the_launch_readings",
+      "tests/test_dial.py::test_a_disabled_entry_is_not_read_and_a_later_pads_keys_are_said"
+     ],
+     "asserts": "_dial_launch takes the first enabled gamepad's readings, skips a disabled entry, leaves a bad value at the default and notes a later pad's keys (the readers' spec_missing new.1, filed under host.42 until the spec carries it)",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_hot_reload.py",
+   "topic": "hot reload: the watched list, what a save re-classes, a broken save, and the target list",
+   "tests": [
+    {
+     "name": "test_every_package_module_but_the_cold_core_is_watched",
+     "outcomes": [
+      "host.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_hotreload.py::test_every_package_module_but_the_cold_core_is_watched"
+     ],
+     "asserts": "every module under hyperspace/ except the cold set is in MODULES and nothing else is",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_watch_list_is_in_dependency_order",
+     "outcomes": [
+      "host.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_hotreload.py::test_the_watch_list_is_in_dependency_order"
+     ],
+     "asserts": "no watched module from-imports one later in MODULES",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_dotted_name_reloads_a_subpackage_module",
+     "outcomes": [
+      "host.14",
+      "host.13"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_hotreload.py::test_dotted_names_reach_a_subpackage_module"
+     ],
+     "asserts": "a dotted MODULES name reloads a subpackage module",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_save_re_classes_live_objects_keeping_state_and_rebinds_downstream",
+     "outcomes": [
+      "host.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_hotreload.py::test_swap_keeps_state_rebinds_downstream_and_hooks"
+     ],
+     "asserts": "a saved leaf re-classes a live object with its state, rebinds the downstream from-import and runs on_reload",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_saved_importer_reloads_only_itself_and_what_follows",
+     "outcomes": [
+      "host.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_hotreload.py::test_downstream_change_leaves_leaf_alone"
+     ],
+     "asserts": "saving the importer reloads only it and the leaf's instances stay untouched",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_reloaded_dataclass_backfills_new_fields",
+     "outcomes": [
+      "host.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_hotreload.py::test_dataclass_backfill"
+     ],
+     "asserts": "new fields come from default and default_factory and existing values are untouched",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_save_of_deck_py_re_classes_the_live_deck_and_backfills_a_new_field",
+     "outcomes": [
+      "host.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck.py::test_a_save_of_deck_py_re_classes_the_live_deck_and_back_fills_a_new_field"
+     ],
+     "asserts": "a copy of deck.py with a new field re-classes the live deck and backfills it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_enum_keeps_its_identity_across_a_reload",
+     "outcomes": [
+      "host.14"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_hotreload.py::test_an_enum_a_reloaded_module_defines_keeps_its_identity",
+      "tests/test_hotreload.py::test_reloading_params_keeps_kind_identity"
+     ],
+     "asserts": "an Enum keeps its class and members and an added member leaves a sticky restart note; a real params.py reload in a subprocess keeps Kind and a live toggle toggles",
+     "tier": "slow"
+    },
+    {
+     "name": "test_a_module_never_or_late_imported_is_skipped_until_it_exists",
+     "outcomes": [
+      "host.14"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_hotreload.py::test_an_unimported_optional_module_is_skipped",
+      "tests/test_hotreload.py::test_a_module_imported_after_the_reloader_is_seen_not_reloaded"
+     ],
+     "asserts": "a watched module never imported is skipped with no error, and one first imported after the reloader is recorded, not reloaded, then reloads on a later edit",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_library_watchers_are_polled_on_the_same_cadence",
+     "outcomes": [
+      "host.14"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_hotreload.py::test_watchers_are_polled_on_the_same_cadence"
+     ],
+     "asserts": "a library watcher is polled with the module poll, gated by the same period, its status passed on",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_save_that_does_not_parse_is_refused_naming_file_and_line_until_fixed",
+     "outcomes": [
+      "host.15"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_hotreload.py::test_bad_save_keeps_last_good_until_fixed",
+      "tests/test_hotreload.py::test_a_syntax_error_names_the_file_by_its_path"
+     ],
+     "asserts": "a syntax error is refused once on r.error starting with the file path and line, the old code runs on, and the next good save reloads",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_refused_target_or_raising_hook_strands_no_other",
+     "outcomes": [
+      "host.15"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_hotreload.py::test_a_refused_target_strands_no_other_and_all_are_named",
+      "tests/test_hotreload.py::test_a_raising_hook_strands_no_other"
+     ],
+     "asserts": "parametrized on a layout refusal, a missing target and a raising on_reload: each is named once with a count and every other target is still re-classed and hooked",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_swap_target_lives_in_a_watched_module",
+     "outcomes": [
+      "host.16",
+      "host.13"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck.py::test_every_swap_target_lives_in_a_watched_module",
+      "tests/test_hotreload.py::test_every_swap_target_lives_in_a_watched_module"
+     ],
+     "asserts": "every Deck.targets and app swap target names a watched module defining its class, deck first, each object once; built from live objects, not app.py source",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_meta_controller_and_its_pointers_are_swap_targets",
+     "outcomes": [
+      "host.16"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_meta_controller.py::test_the_meta_controller_is_a_swap_target_of_a_watched_module"
+     ],
+     "asserts": "MetaController.targets lists the meta, its pointers and each object under a watched module and class",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_watchdog.py",
+   "topic": "the stall log, render errors and stalls, and the watchdog never stopping the show",
+   "tests": [
+    {
+     "name": "test_a_stall_is_logged_once_with_every_thread",
+     "outcomes": [
+      "host.18"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_watchdog.py::test_a_stall_is_logged_once_with_every_thread"
+     ],
+     "asserts": "on a fake clock no entry under 2 s, one entry with the patch and thread stacks past it, a second only after a pet",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_frame_that_blocks_is_caught_by_the_thread",
+     "outcomes": [
+      "host.18"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_watchdog.py::test_a_frame_that_blocks_is_caught_by_the_thread"
+     ],
+     "asserts": "a real blocking frame is dumped once naming the blocker and the loop goes on",
+     "tier": "fast"
+    },
+    {
+     "name": "test_sigusr1_dumps_on_demand",
+     "outcomes": [
+      "host.18"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_watchdog.py::test_sigusr1_dumps_on_demand"
+     ],
+     "asserts": "SIGUSR1 writes a raw dump with the current thread and the status counts it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_stall_that_holds_the_gil_is_caught_by_faulthandler",
+     "outcomes": [
+      "host.18"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_watchdog.py::test_a_stall_that_holds_the_gil_is_caught_by_the_c_backstop"
+     ],
+     "asserts": "a subprocess holding the GIL gets a raw dump from faulthandler's timer",
+     "tier": "slow"
+    },
+    {
+     "name": "test_the_watchdog_never_stops_the_show",
+     "outcomes": [
+      "host.20"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_watchdog.py::test_it_never_stops_the_show"
+     ],
+     "asserts": "a log that will not open leaves it off with the reason and a raising check is kept on error while the thread runs",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_raising_draw_is_logged_once_per_error_and_bannered",
+     "outcomes": [
+      "host.19",
+      "host.3"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_watchdog.py::test_a_raising_draw_is_logged_once_with_its_traceback_and_bannered"
+     ],
+     "asserts": "app.frame with a raising draw gives one render error per distinct error with traceback, the panel still draws and the banner clears on success",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_stranded_target_nonfinite_params_and_warnings_are_logged_once",
+     "outcomes": [
+      "host.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_watchdog.py::test_a_stranded_target_nonfinite_params_and_warnings_are_logged_once"
+     ],
+     "asserts": "each is logged once and a dismissed warning does not come back",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_render_window_that_stops_presenting_is_a_render_stall",
+     "outcomes": [
+      "host.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_watchdog.py::test_a_render_window_that_stops_presenting_is_logged"
+     ],
+     "asserts": "3 s unpresentable gives one render stall naming the window state, and recovery clears it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_backend_reads_the_window_state",
+     "outcomes": [
+      "host.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_watchdog.py::test_the_backend_reads_the_window_state"
+     ],
+     "asserts": "GlfwBackend.window_state reports presentable and monitor and flips on minimise",
+     "tier": "fast"
+    },
+    {
+     "name": "test_one_dark_output_is_a_warning_and_all_dark_is_the_stall",
+     "outcomes": [
+      "host.19"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_watchdog.py::test_one_dark_output_of_two_is_a_warning_not_a_stall",
+      "tests/test_watchdog.py::test_no_output_presenting_is_the_stall"
+     ],
+     "asserts": "one dark output of two is one warning naming it and no stall, a failed present is logged with its traceback, both dark is one render stall and no warning",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_pending_gl_error_is_told_and_out_of_memory_reaches_the_banner",
+     "outcomes": [
+      "host.19"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_a_pending_gl_error_is_told_not_hidden_and_not_blamed_on_the_flush"
+     ],
+     "asserts": "pending GL errors are told before the flush, out-of-memory reaches the banner and the rest the log",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_placement.py",
+   "topic": "where each window opens, how screens are named, windows.json, and GRAPH's first zoom",
+   "tests": [
+    {
+     "name": "test_first_launch_opens_at_the_default_spots",
+     "outcomes": [
+      "host.21"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_first_launch_places_as_before"
+     ],
+     "asserts": "no file and one screen place render and controls at the default spots with no note",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_remembered_rect_is_restored_and_clipped_to_its_screen",
+     "outcomes": [
+      "host.21"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_placement.py::test_a_remembered_rect_is_restored",
+      "tests/test_placement.py::test_a_remembered_size_is_clipped_to_its_screen"
+     ],
+     "asserts": "a saved rect on a connected screen comes back as is, an oversized one is clipped to its screen and the default control width is clipped",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_rect_gone_or_off_screen_falls_back_with_a_note",
+     "outcomes": [
+      "host.21"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_placement.py::test_a_rect_on_a_screen_that_is_gone_falls_back",
+      "tests/test_placement.py::test_an_off_screen_rect_falls_back"
+     ],
+     "asserts": "parametrized over an unplugged projector, a sliver and rects above and below the work area: the default spot with a note; just enough showing is kept",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_config_screen_beats_the_remembered_one_and_keeps_a_rect_already_there",
+     "outcomes": [
+      "host.21"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_placement.py::test_a_config_monitor_beats_the_remembered_screen",
+      "tests/test_placement.py::test_a_remembered_rect_on_the_configured_screen_is_kept"
+     ],
+     "asserts": "config monitor=1 opens at its default spot despite a rect on screen 0, and a remembered rect on the configured screen is kept",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_config_screen_that_cannot_be_used_falls_back_with_a_note",
+     "outcomes": [
+      "host.21"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_placement.py::test_a_config_monitor_that_is_not_there_is_a_note",
+      "tests/test_app_boundary.py::test_a_config_screen_that_cannot_be_used_is_minus_one_and_one_note"
+     ],
+     "asserts": "parametrized over a missing, non-numeric and odd monitor: it settles to -1, one note is returned (wording not compared) and the window opens at the default spot",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_windows_open_where_placement_says_and_a_placement_failure_opens_defaults",
+     "outcomes": [
+      "host.21"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_the_windows_open_where_placement_says"
+     ],
+     "asserts": "first launch, a remembered rect, config screens, an unplugged projector, no screens and a raising placement each open where expected",
+     "tier": "fast"
+    },
+    {
+     "name": "test_screens_reads_the_work_areas_in_monitor_order",
+     "outcomes": [
+      "host.21"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_screens_reads_the_work_areas_in_monitor_order"
+     ],
+     "asserts": "screens() reads fake monitors in order and tolerates a window system that will not say",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_control_window_seeded_onto_a_renders_display_stays_there",
+     "outcomes": [
+      "host.29",
+      "host.21"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_a_control_window_seeded_onto_a_renders_display_stays_there"
+     ],
+     "asserts": "control_monitor naming the render's display seeds floats_control and opens the control window there",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_name_is_exact_and_whole",
+     "outcomes": [
+      "host.22"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_a_name_is_exact_and_whole"
+     ],
+     "asserts": "'TV' does not match 'TV Samsung', case and substring do not match, spaces are trimmed",
+     "tier": "fast"
+    },
+    {
+     "name": "test_twins_are_numbered_across_the_desk_by_their_frames",
+     "outcomes": [
+      "host.22"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_placement.py::test_two_screens_of_one_name_are_two_screens_not_a_first_hit",
+      "tests/test_placement.py::test_the_ordinal_counts_across_the_desk_not_the_plug_order",
+      "tests/test_placement.py::test_the_dock_does_not_flip_stacked_twins",
+      "tests/test_app_boundary.py::test_screens_by_name_survive_the_plug_order"
+     ],
+     "asserts": "'MStar #1' and '#2' find the two twins left to right (stacked top to bottom by monitor frame) whatever the plug order, and out-of-range ordinals find none",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_macs_own_numbers_do_not_count",
+     "outcomes": [
+      "host.22"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_a_macs_own_numbers_do_not_count"
+     ],
+     "asserts": "a ' (n)' suffix is not counted, an exact name is used with a warning, a bare family is two screens",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_lone_twin_or_ambiguous_bare_name_is_used_with_a_note",
+     "outcomes": [
+      "host.22"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_placement.py::test_a_twin_alone_is_used_and_said_every_time",
+      "tests/test_placement.py::test_a_bare_name_on_two_screens_says_so"
+     ],
+     "asserts": "a lone twin is used with a note every time, a missing ordinal is refused, a bare name on twins settles to the first with a note",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_ordinal_past_the_family_falls_through_to_a_screen_really_called_that",
+     "outcomes": [
+      "host.22"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_an_ordinal_goes_before_a_screen_really_called_that"
+     ],
+     "asserts": "a lone screen really named 'TV #2' beside 'TV' is found by its exact name",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_hostile_ordinal_never_raises",
+     "outcomes": [
+      "host.22"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_an_ordinal_of_any_length_never_raises"
+     ],
+     "asserts": "5000 digits, unicode digits and negatives match nothing and never raise",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_label_finds_its_own_screen",
+     "outcomes": [
+      "host.22"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_every_label_finds_its_own_screen"
+     ],
+     "asserts": "for eleven layouts each label from labels() matches back to its own screen",
+     "tier": "fast"
+    },
+    {
+     "name": "test_settle_turns_names_into_indices_once_and_places_there",
+     "outcomes": [
+      "host.22",
+      "host.21"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_placement.py::test_settle_makes_names_indices_once_and_leaves_the_rest",
+      "tests/test_placement.py::test_a_settled_name_places_the_window_on_that_screen",
+      "tests/test_app_boundary.py::test_output_1_named_only_in_the_list_is_resolved_and_said"
+     ],
+     "asserts": "settle turns a name into an index once and an unknown into -1 with a note, leaves indices alone, a settled 'MStar #2' opens there and a name only in [[output.screens]] reaches output 1",
+     "tier": "fast"
+    },
+    {
+     "name": "test_windows_json_round_trips_atomically_by_display_label",
+     "outcomes": [
+      "host.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_save_round_trips_and_render_is_a_list"
+     ],
+     "asserts": "rects save, reload and re-place, no tmp file is left, each window keeps its label",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_window_not_saved_keeps_its_old_entry",
+     "outcomes": [
+      "host.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_a_none_keeps_the_old_entry"
+     ],
+     "asserts": "a minimised or unrestorable window keeps its old entry; an empty slot is a first launch",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_bad_windows_json_costs_only_its_bad_entries",
+     "outcomes": [
+      "host.21",
+      "host.23"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_placement.py::test_a_bad_file_is_ignored",
+      "tests/test_placement.py::test_a_bad_file_is_ignored_entry_by_entry"
+     ],
+     "asserts": "six malformed or foreign files load as empty and thirteen bad entries each cost only that window",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_unwritable_home_costs_only_the_memory",
+     "outcomes": [
+      "host.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_an_unwritable_home_costs_only_the_memory"
+     ],
+     "asserts": "a failed save says so on stderr, raises nothing, creates no folder and leaves no tmp",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_exits_save_each_windowed_rect_by_its_display",
+     "outcomes": [
+      "host.23",
+      "host.7",
+      "host.9"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_app_boundary.py::test_the_exits_save_the_windowed_rects",
+      "tests/test_app_boundary.py::test_the_exits_save_one_rect_per_output",
+      "tests/test_displays.py::test_the_exits_save_every_windows_spot_by_its_display"
+     ],
+     "asserts": "quit and restart write one windowed rect per open window by its display label, never a fullscreen cover, and unopened or minimised ones keep their entry; no source-index asserts",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_spot_goes_by_the_display_not_the_outputs_place",
+     "outcomes": [
+      "host.23"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_a_spot_goes_by_the_display_not_the_outputs_place"
+     ],
+     "asserts": "an output moved to another display finds that display's own spot",
+     "tier": "fast"
+    },
+    {
+     "name": "test_graphs_first_zoom_follows_the_display_height",
+     "outcomes": [
+      "host.25"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_placement.py::test_start_zoom_follows_the_display"
+     ],
+     "asserts": "display heights give 1.3 from 960, easing to 1 at 720, the square-root rule above and the 1.5 cap",
+     "tier": "fast"
+    },
+    {
+     "name": "test_graphs_zoom_reads_the_display_the_window_is_on_and_never_stops_a_launch",
+     "outcomes": [
+      "host.25"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_placement.py::test_window_zoom_reads_the_display_the_window_is_on",
+      "tests/test_placement.py::test_window_zoom_never_stops_a_launch"
+     ],
+     "asserts": "zoom follows the screen under the window's position across two fake screens, and a raising window system or no screen gives 1.3",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_display_rows.py",
+   "topic": "the display rows: what each display shows, the shared displays.json, the library away, the seed from config.toml and which library opens",
+   "tests": [
+    {
+     "name": "test_a_display_has_one_target_and_a_target_may_go_to_several",
+     "outcomes": [
+      "host.26"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_a_display_has_one_target_and_a_target_may_go_to_several"
+     ],
+     "asserts": "wanted() maps rows to one render per display with its own flips and fullscreen",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_control_window_goes_to_one_display",
+     "outcomes": [
+      "host.26"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_the_control_window_goes_to_one_whatever_two_macs_wrote",
+      "tests/test_displays.py::test_choosing_the_control_window_takes_it_from_where_it_was"
+     ],
+     "asserts": "two rows asking for control leave it on the first across the desk with a note, and picking it on a display clears this Mac's previous control row",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_row_on_a_display_away_opens_nothing",
+     "outcomes": [
+      "host.26"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_a_row_on_a_display_away_says_so_and_opens_nothing"
+     ],
+     "asserts": "a row for an unconnected display opens nothing and lands in want.away",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_panel_has_a_target_row_per_connected_display",
+     "outcomes": [
+      "host.26"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_displays.py::test_one_row_per_connected_display_across_the_desk"
+     ],
+     "asserts": "one target row per connected display across the desk with flips and fullscreen on render displays only; no checks of retired ids",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_change_of_target_is_written_and_acts_at_once",
+     "outcomes": [
+      "host.26"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_displays.py::test_a_change_of_target_is_written_and_says_nothing_of_a_restart"
+     ],
+     "asserts": "a pick writes the row and the next wanted() reflects it; no hasattr checks of retired names",
+     "tier": "fast"
+    },
+    {
+     "name": "test_flips_and_fullscreen_ticks_go_to_their_own_display",
+     "outcomes": [
+      "host.26"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_a_render_on_two_displays_has_flips_on_each_at_once",
+      "tests/test_displays.py::test_a_window_with_other_target_chosen_keeps_its_flips",
+      "tests/test_displays.py::test_a_fullscreen_tick_reads_what_the_desk_set"
+     ],
+     "asserts": "on the real panel the first display's flips go to the output param and a further display's to its own, a retargeted display keeps its flips, and a fullscreen tick reads what the desk set",
+     "tier": "fast"
+    },
+    {
+     "name": "test_every_output_slot_exists_from_launch",
+     "outcomes": [
+      "host.26",
+      "host.24"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_every_output_has_a_slot_from_launch_with_or_without_a_display"
+     ],
+     "asserts": "one row for output 3 still makes four slots and registers every output.N switch, opening only what is wanted",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_switches_are_registered_from_the_configs_launch_values",
+     "outcomes": [
+      "host.26"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_app_boundary.py::test_the_switches_are_registered_from_the_configs_launch_values"
+     ],
+     "asserts": "output.N switches hold the config's launch values and the next frame's View uses them; no src.index asserts",
+     "tier": "fast"
+    },
+    {
+     "name": "test_names_survive_plug_order_and_twins_come_and_go_as_one_memory",
+     "outcomes": [
+      "host.22",
+      "host.26"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_a_lone_display_and_the_first_of_a_pair_are_one_memory",
+      "tests/test_displays.py::test_an_order_of_plugging_doesnt_move_a_job",
+      "tests/test_displays.py::test_a_second_tv_plugged_in_and_out_is_one_memory",
+      "tests/test_displays.py::test_a_second_of_a_name_plugged_in_mid_run_is_the_same_window"
+     ],
+     "asserts": "rows under 'TV' and 'TV #1' are one display, two plug orders give each job the same display, a twin plugged in and out keeps one row, and a twin plugged mid-run keeps its window",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_row_under_an_old_label_is_put_right_once",
+     "outcomes": [
+      "host.22",
+      "host.27"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_a_row_under_an_old_label_in_the_file_is_put_right_once"
+     ],
+     "asserts": "a row under 'TV #1' in the shared file is rewritten under 'TV' once",
+     "tier": "fast"
+    },
+    {
+     "name": "test_two_macs_converge_with_no_ping_pong",
+     "outcomes": [
+      "host.27"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_two_macs_converge_with_no_ping_pong"
+     ],
+     "asserts": "two stores converge on the later 'at' and then neither writes the file again",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_older_copy_landing_over_ours_loses_but_keeps_its_rows",
+     "outcomes": [
+      "host.27"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_an_older_copy_drive_lands_over_ours_loses_once"
+     ],
+     "asserts": "our newer row wins and the rows it held that we lacked are kept",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_edit_beats_the_row_it_replaces_whatever_the_clock",
+     "outcomes": [
+      "host.27"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_an_edit_beats_the_row_it_replaces_whatever_this_macs_clock_says"
+     ],
+     "asserts": "an edit after a read wins over a future-dated row even with a slow clock",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_unreadable_displays_json_is_never_written_over",
+     "outcomes": [
+      "host.27"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_a_file_half_synced_or_a_newer_builds_is_never_raised_or_written_over"
+     ],
+     "asserts": "each junk or newer-schema file stays byte for byte, is said unreadable, and is merged once good",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_library_away_runs_on_this_macs_copy_and_catches_up",
+     "outcomes": [
+      "host.28"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_the_library_not_there_falls_back_on_this_macs_copy_and_says_so"
+     ],
+     "asserts": "rows come from the home copy, nothing is created, a change waits and reaches the shared file when it is back",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_stalled_drive_holds_up_neither_the_launch_nor_a_frame",
+     "outcomes": [
+      "host.28"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_a_stalled_drive_holds_up_neither_the_launch_nor_a_frame"
+     ],
+     "asserts": "the launch returns after LAUNCH_S on the seed and look() never blocks",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_quit_writes_this_macs_copy_and_says_when_it_cannot",
+     "outcomes": [
+      "host.28"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_a_row_chosen_survives_a_quit_with_this_macs_own_disk_stalled",
+      "tests/test_displays.py::test_a_quit_says_a_copy_it_cant_write"
+     ],
+     "asserts": "a quit writes the newest row to the copy even with the worker's write stuck, the late write does not go over it, and a failing write is a note and a stderr line",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_seed_turns_the_configs_output_keys_into_rows",
+     "outcomes": [
+      "host.29"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_the_seed_says_where_each_window_would_have_opened",
+      "tests/test_displays.py::test_the_seed_of_a_list_keeps_each_entrys_flips_and_says_a_clash"
+     ],
+     "asserts": "monitor/control_monitor/fullscreen and [[output.screens]] become rows with per-entry flips, and a display wanted by two outputs says a clash",
+     "tier": "fast"
+    },
+    {
+     "name": "test_with_no_say_the_seed_follows_where_the_windows_were",
+     "outcomes": [
+      "host.29"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_the_seed_of_no_say_is_where_the_windows_were_and_the_control_floats_on_a_render"
+     ],
+     "asserts": "with nothing said the seed follows where windows were seen and a lone display floats the control on the render",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_name_away_is_seeded_and_an_index_away_is_not",
+     "outcomes": [
+      "host.29",
+      "host.21"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_a_name_away_is_remembered_and_an_index_away_is_not"
+     ],
+     "asserts": "an unconnected monitor name is still seeded, an out-of-range index is dropped with a note",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_seed_is_spent_once_per_mac",
+     "outcomes": [
+      "host.29",
+      "host.27"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_a_first_launch_makes_the_file_and_a_later_one_doesnt_read_the_config",
+      "tests/test_displays.py::test_the_seed_is_spent_when_the_library_is_the_home",
+      "tests/test_displays.py::test_no_display_connected_spends_no_seed"
+     ],
+     "asserts": "a first launch writes the file from the seed and a later one notes config.toml is not read, the home as library spends it too, and a launch seeing no displays spends nothing",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_second_mac_adds_only_what_the_rows_lack",
+     "outcomes": [
+      "host.27",
+      "host.29"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_a_mac_that_finds_rows_adds_what_they_lack_and_the_shared_row_stands",
+      "tests/test_displays.py::test_a_mac_with_no_say_adds_no_display_to_rows_it_finds",
+      "tests/test_displays.py::test_no_say_never_replaces_a_row_with_another_job"
+     ],
+     "asserts": "a second Mac's seed adds only the missing display, a no-say Mac adds nothing to rows it finds, and an existing row keeps its target",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_config_that_did_not_read_seeds_nothing_and_runs_on_a_default",
+     "outcomes": [
+      "host.29"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_a_config_that_didnt_read_seeds_nothing_and_spends_nothing",
+      "tests/test_displays.py::test_a_tick_under_a_held_seed_keeps_the_other_rows",
+      "tests/test_displays.py::test_real_rows_read_under_a_held_seed_replace_the_default",
+      "tests/test_displays.py::test_no_say_with_the_library_away_runs_on_a_default_and_isnt_spent"
+     ],
+     "asserts": "hold_seed writes nothing and says so, a choice under it keeps the default's other rows, real rows found replace the default, and with the library away the default is unspent",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_library_opened_is_the_configs_or_this_macs_last_never_the_home",
+     "outcomes": [
+      "host.47",
+      "host.29",
+      "host.28"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_the_open_reads_the_configured_library_and_a_bad_toml_holds",
+      "tests/test_displays.py::test_a_config_that_wont_parse_finds_the_library_from_this_macs_copy",
+      "tests/test_displays.py::test_a_choice_with_no_library_known_is_kept_for_a_good_launch",
+      "tests/test_displays.py::test_a_library_in_the_home_is_still_found_with_no_copy"
+     ],
+     "asserts": "DisplayList.open uses the configured library, a config with an error opens the library the Mac's copy names, with none known nothing is written until a good launch, and a home displays.json with no copy means the home is the library",
+     "tier": "fast"
+    },
+    {
+     "name": "test_laptop_opens_one_plain_window_and_leaves_the_rows_alone",
+     "outcomes": [
+      "host.30"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_displays.py::test_the_laptop_leaves_the_rows_alone"
+     ],
+     "asserts": "with config.laptop, _windows opens one plain window, no later outputs, and the rows are neither read nor written; no grep of app.main",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_windows_and_presenting.py",
+   "topic": "opening the outputs, the hidden root, what a window presents, and pacing the loop",
+   "tests": [
+    {
+     "name": "test_one_window_per_listed_output_cascaded_off_output_1",
+     "outcomes": [
+      "host.24"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_one_window_per_listed_output"
+     ],
+     "asserts": "one window per output, titled, sharing with root and cascaded off output 1's spot",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_later_output_whose_screen_is_absent_or_ambiguous_is_not_opened",
+     "outcomes": [
+      "host.24",
+      "host.22"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_app_boundary.py::test_a_later_output_whose_named_screen_is_absent_is_not_opened",
+      "tests/test_app_boundary.py::test_a_later_output_whose_screen_is_absent_is_not_opened"
+     ],
+     "asserts": "later outputs on missing, ambiguous or out-of-range screens, or whose window cannot be made, are not opened and said once; output 1 always opens",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_later_output_that_cannot_build_is_closed_and_said",
+     "outcomes": [
+      "host.24",
+      "host.33"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_app_boundary.py::test_only_the_first_output_waits_for_the_screen"
+     ],
+     "asserts": "the presenter log shows each output opened, an unbuildable later output closed with a note; no main-source or swap_interval text checks",
+     "tier": "fast"
+    },
+    {
+     "name": "test_output_1s_presenter_failing_stops_the_launch",
+     "outcomes": [
+      "host.24"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_output_1_failing_its_presenter_stops_the_launch"
+     ],
+     "asserts": "output 1's presenter failing raises and leaves the root context current",
+     "tier": "fast"
+    },
+    {
+     "name": "test_an_output_whose_display_is_away_says_so_on_its_block",
+     "outcomes": [
+      "host.24"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_an_output_whose_display_is_away_says_so_on_its_block"
+     ],
+     "asserts": "a slot on an unconnected display carries a missing note and the others do not",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_display_that_will_not_build_hands_its_output_on",
+     "outcomes": [
+      "host.24"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_a_first_display_that_wont_build_hands_over_to_the_next",
+      "tests/test_displays.py::test_a_further_display_that_wont_build_is_destroyed_and_said",
+      "tests/test_displays.py::test_a_further_window_that_wont_open_goes_and_the_first_stands"
+     ],
+     "asserts": "a failed first display is destroyed and hands the slot to the next with its flips; a failed further display or window is dropped with a note while the first stands",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_render_on_two_displays_opens_a_window_on_each_with_its_flips",
+     "outcomes": [
+      "host.26",
+      "host.24"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_a_render_on_two_displays_opens_a_window_on_each_with_its_own_flips"
+     ],
+     "asserts": "twin-named displays each get a window with their own flips and fullscreen",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_root_window_is_hidden_and_shares_with_every_other",
+     "outcomes": [
+      "host.31"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_app_boundary.py::test_the_root_window_is_hidden_and_shares_with_every_other"
+     ],
+     "asserts": "the root's hints are hidden, single-sample and opaque, and every window shares with it; no main-source asserts",
+     "tier": "fast"
+    },
+    {
+     "name": "test_output_1_with_no_display_still_draws_and_the_control_window_opens",
+     "outcomes": [
+      "host.31",
+      "host.24"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_displays.py::test_output_1_with_no_display_has_no_window_and_the_control_window_still_opens",
+      "tests/test_displays.py::test_a_publisher_with_no_display_keeps_publishing_and_an_empty_slot_is_not_drawn"
+     ],
+     "asserts": "output 1 with no display has no window yet applies and is drawn to publish, the control window opens, and an unconfigured slot is not drawn",
+     "tier": "fast"
+    },
+    {
+     "name": "test_one_output_draws_what_renderer_draw_would",
+     "outcomes": [
+      "host.31",
+      "host.32"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_app_boundary.py::test_one_output_draws_the_view_renderer_draw_would"
+     ],
+     "asserts": "the draw log, the View's fields and the handoff match a direct Renderer.draw; no getsource comparison",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_root_draws_and_flushes_before_any_window_presents_output_1_last",
+     "outcomes": [
+      "host.32",
+      "host.33"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_the_rendering_context_is_flushed_before_a_presenter"
+     ],
+     "asserts": "draw, flush, later outputs, then output 1, the root current again and no swap for a zero-size window",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_raising_present_leaves_that_window_on_its_last_frame",
+     "outcomes": [
+      "host.32",
+      "host.19"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_app_boundary.py::test_a_raising_presenter_does_not_stop_the_frame",
+      "tests/test_app_boundary.py::test_output_1_failing_its_present_reaches_the_red_banner"
+     ],
+     "asserts": "a raising later presenter warns naming the output and others swap; output 1's failure is raised after the others and frame marks a render failure",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_later_output_whose_view_failed_holds_its_last_frame",
+     "outcomes": [
+      "host.32"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_a_later_output_whose_view_failed_says_so_and_holds"
+     ],
+     "asserts": "its caught error goes on its slot, it is not swapped, others present, and a good frame clears it",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_further_display_undoes_output_1s_flips_and_applies_its_own",
+     "outcomes": [
+      "host.32",
+      "host.26"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_displays.py::test_also_handoff_undoes_output_1s_flips_and_keeps_anothers_mix_right"
+     ],
+     "asserts": "_also_handoff undoes output 1's flips, applies the further display's and keeps a fade's mix flip right",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_first_live_window_paces_and_the_handover_touches_only_listed_windows",
+     "outcomes": [
+      "host.33"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_pacing.py::test_the_first_live_window_paces_and_the_old_one_stops_waiting",
+      "tests/test_pacing.py::test_a_window_already_gone_is_not_touched"
+     ],
+     "asserts": "choose sets interval 1 on the first live window and 0 on the old, touches no GL when unchanged, never makes an unlisted window current, and leaves the root current",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_handover_resets_the_floor_and_the_rate_follows",
+     "outcomes": [
+      "host.33"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_pacing.py::test_a_handover_resets_the_floor_and_the_rate_follows"
+     ],
+     "asserts": "after each handover the measured rate follows the new pacing; no floor.tokens assert",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_swap_that_does_not_wait_is_held_to_240_hz_believing_no_refresh",
+     "outcomes": [
+      "host.33"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_pacing.py::test_a_swap_that_does_not_wait_cannot_run_the_loop_away",
+      "tests/test_pacing.py::test_the_floor_believes_no_displays_refresh",
+      "tests/test_pacing.py::test_a_window_system_that_will_not_say_caps_nothing_real"
+     ],
+     "asserts": "a paced swap returning at once is held near 240 Hz, a 120 fps loop stays at 120 whatever displays say, and a failing get_monitors still holds 240",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_healthy_loop_never_waits",
+     "outcomes": [
+      "host.33"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_pacing.py::test_a_healthy_loop_never_waits_however_uneven",
+      "tests/test_pacing.py::test_a_stall_is_not_paid_back_as_a_burst"
+     ],
+     "asserts": "uneven frames averaging 13 ms and a burst under BURST never sleep, and after a long stall only BURST frames go free",
+     "tier": "fast"
+    },
+    {
+     "name": "test_with_nothing_swapped_or_no_display_the_loop_runs_at_60_hz",
+     "outcomes": [
+      "host.33"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_pacing.py::test_no_display_live_a_timer_at_60",
+      "tests/test_pacing.py::test_no_display_connected_with_windows_alive_a_timer_at_60",
+      "tests/test_pacing.py::test_a_frame_that_swapped_nothing_is_on_the_timer",
+      "tests/test_pacing.py::test_the_displays_are_counted_about_once_a_second"
+     ],
+     "asserts": "parametrized over no live window, windows with no display connected and a frame that swapped nothing: 60 Hz; displays going away mid-run drop the rate to 60 without a restart (no call count)",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_on_air.py",
+   "topic": "on air and the crossfader: the side, a crossing, timed fades and hand moves, the meta controls, and refusals between ends",
+   "tests": [
+    {
+     "name": "test_on_air_follows_the_faders_side_and_never_flaps_at_the_middle",
+     "outcomes": [
+      "host.37"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_at_0_exactly_today_and_on_air_is_the_side_the_fader_is_on",
+      "tests/test_deck_crossfade.py::test_a_fader_sitting_at_the_middle_does_not_flap"
+     ],
+     "asserts": "on air and the parked list follow the fader's side, jitter about the middle never flips it, and a crossing past MIDDLE does",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_crossing_moves_players_keys_and_mouse_and_latches_undo",
+     "outcomes": [
+      "host.37",
+      "host.41",
+      "host.2"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_crossing_moves_on_air_once_and_each_player_with_its_duty",
+      "tests/test_deck_crossfade.py::test_keys_pointed_elsewhere_go_to_the_picture_at_a_crossing"
+     ],
+     "asserts": "one on_air move, players by duty, keys (even pointed elsewhere) and mouse to the new picture, the panel stays and undo is latched",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_held_chase_lets_go_on_the_deck_leaving_air",
+     "outcomes": [
+      "host.37"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_crossfade.py::test_a_held_chase_lets_go_on_the_deck_left_one_step_on_its_stack"
+     ],
+     "asserts": "a held chase on the leaving deck is released with at most one undo step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_only_the_deck_on_air_lands_the_meta_after_a_crossing",
+     "outcomes": [
+      "host.2",
+      "host.37"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_crossfade.py::test_only_the_deck_on_air_lands_the_meta_after_a_crossing"
+     ],
+     "asserts": "reg.lands for a meta param moves to the deck now on air",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_desk_fader_on_a_meta_param_reads_on_across_the_middle",
+     "outcomes": [
+      "host.41"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_crossfade.py::test_a_desk_fader_on_a_meta_param_reads_on_across_the_middle"
+     ],
+     "asserts": "a caught desk fader keeps its catch and value across a crossing and moves on a new message",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_timed_fade_runs_over_its_seconds_and_crosses_once",
+     "outcomes": [
+      "host.38"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_crossfade.py::test_a_timed_fade_runs_the_param_over_its_seconds_and_crosses_once"
+     ],
+     "asserts": "xfade runs up over xfade_s, crosses once and runs home",
+     "tier": "fast"
+    },
+    {
+     "name": "test_zero_seconds_cuts_and_adds_no_undo_step",
+     "outcomes": [
+      "host.38",
+      "host.37"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_0_seconds_cuts_at_the_next_tick",
+      "tests/test_on_off_air.py::test_the_crossfader_keeps_its_catch_and_a_timed_fade_is_not_undoable"
+     ],
+     "asserts": "a 0 s fade cuts to the far end on the next tick, puts the other deck on air and adds no step to either undo stack",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_real_hand_move_ends_a_timed_fade_where_it_is",
+     "outcomes": [
+      "host.38"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_a_hand_on_the_fader_ends_a_timed_fade_there",
+      "tests/test_on_off_air.py::test_a_hand_on_the_desks_fader_ends_a_timed_fade_far_from_its_value",
+      "tests/test_on_off_air.py::test_a_real_move_still_ends_it_where_it_is"
+     ],
+     "asserts": "parametrized over a set by hand, a desk move far from the fade's value and a several-step move: the fade ends at that value",
+     "tier": "fast"
+    },
+    {
+     "name": "test_jitter_never_ends_a_timed_fade",
+     "outcomes": [
+      "host.38"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_on_off_air.py::test_a_pot_jittering_at_rest_leaves_a_timed_fade_running",
+      "tests/test_on_off_air.py::test_a_pots_jitter_caught_at_the_end_leaves_a_timed_fade_running",
+      "tests/test_on_off_air.py::test_a_fader_resting_where_the_fade_passes_does_not_strand_it"
+     ],
+     "asserts": "parametrized over jitter at rest, jitter caught at the end and a fader resting where the fade passes: the fade runs to its end",
+     "tier": "fast"
+    },
+    {
+     "name": "test_asking_for_a_fade_while_one_runs_does_nothing",
+     "outcomes": [
+      "host.38"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_on_off_air.py::test_a_click_on_the_fade_chip_during_a_run_does_nothing"
+     ],
+     "asserts": "a second ask leaves the same run, and once arrived home starts the return",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_mix_controls_are_clamped_unsaved_unmodulatable_meta_params",
+     "outcomes": [
+      "host.38"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_the_mix_controls_are_meta_controls_that_nothing_saves"
+     ],
+     "asserts": "output.xfade and xfade_s are clamped, unsaved, non-modulatable shared-meta params writing to the Mix",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_bank_load_is_refused_between_the_ends",
+     "outcomes": [
+      "host.39"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_on_off_air.py::test_a_pad_is_refused_from_the_first_frame_of_a_timed_fade"
+     ],
+     "asserts": "from the asked-for frame of a timed fade a bank load on either deck is refused in words and nothing loads",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_fade_picture.py",
+   "topic": "what the outputs draw through a fade: the off-air deck's draw and mix, the panel's backdrop and the warm draw",
+   "tests": [
+    {
+     "name": "test_k_is_the_off_air_share_and_an_end_is_within_two_steps",
+     "outcomes": [
+      "host.34"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_k_is_the_other_decks_share_and_0_at_either_end",
+      "tests/test_on_off_air.py::test_a_fader_a_step_off_its_end_is_at_its_end"
+     ],
+     "asserts": "Fade.k is the off-air share, 0 at either end, and a fader within 2/127 of an end mixes and bars nothing",
+     "tier": "slow"
+    },
+    {
+     "name": "test_at_the_on_air_end_the_off_air_deck_draws_nothing",
+     "outcomes": [
+      "host.34"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_at_xfade_0_deck_2_draws_nothing"
+     ],
+     "asserts": "at xfade 0 the off-air renderer is not drawn, makes no targets and the on-air view carries no mix",
+     "tier": "fast"
+    },
+    {
+     "name": "test_above_the_end_the_off_air_deck_draws_first_at_each_outputs_size",
+     "outcomes": [
+      "host.34"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_fade.py::test_above_0_deck_2_draws_first_and_each_view_carries_its_picture",
+      "tests/test_deck_fade.py::test_the_off_air_size_is_the_preview_and_the_fade_the_output",
+      "tests/test_deck_fade.py::test_both_renderers_are_under_the_render_cap_and_deck_2_keeps_full_dim"
+     ],
+     "asserts": "off-air draws first at the output's size (1280 cap when not fading), full dim, under the render cap with bands handed over, and the on-air view carries its mix texture and k",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_raise_in_the_off_air_draw_costs_the_on_air_picture_nothing",
+     "outcomes": [
+      "host.34"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_a_raise_in_deck_2s_draw_costs_the_on_air_deck_nothing"
+     ],
+     "asserts": "a raising off-air draw lands on fade.error and the on-air deck draws without a mix",
+     "tier": "fast"
+    },
+    {
+     "name": "test_back_at_the_end_the_fade_is_forgotten_and_its_targets_go",
+     "outcomes": [
+      "host.34"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_back_at_0_the_system_page_forgets_the_fade_and_its_targets_go"
+     ],
+     "asserts": "fade state clears at 0 and frame targets are released once after REST_FRAMES",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_mix_is_linear_ends_on_the_other_decks_bytes_and_comes_before_the_dim",
+     "outcomes": [
+      "host.34"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_fade.py::test_the_mix_is_linear_and_ends_on_the_other_decks_bytes",
+      "tests/test_deck_fade.py::test_a_transparent_part_of_the_other_deck_shows_nothing_of_the_leaving_one_at_1",
+      "tests/test_deck_fade.py::test_the_mix_comes_before_the_dim",
+      "tests/test_deck_fade.py::test_a_presenter_mixes_as_the_pass_does"
+     ],
+     "asserts": "on real GL the pass and the presenter's handoff mix give the other deck's bytes at 1 (a see-through part shows none of the leaving deck), within a step of linear between, and apply before the dim",
+     "tier": "slow"
+    },
+    {
+     "name": "test_a_mix_that_cannot_run_leaves_the_picture_and_says_so",
+     "outcomes": [
+      "host.34"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_a_mix_that_cannot_run_leaves_the_picture_and_says_so"
+     ],
+     "asserts": "failed mixes leave the on-air pixels, set mix_error and a reload clears it",
+     "tier": "slow"
+    },
+    {
+     "name": "test_off_air_the_panel_shows_the_off_air_deck_with_the_on_air_inset",
+     "outcomes": [
+      "host.35"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_on_off_air.py::test_off_air_the_outputs_draw_on_air_and_the_backdrop_is_the_panels_deck"
+     ],
+     "asserts": "outputs draw from the on-air renderer, output 1 rides the inset and the backdrop is the panel's deck",
+     "tier": "fast"
+    },
+    {
+     "name": "test_on_the_on_air_deck_the_backdrop_is_output_1_and_no_inset",
+     "outcomes": [
+      "host.35"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_on_off_air.py::test_on_the_on_air_deck_the_backdrop_is_output_1_and_no_inset"
+     ],
+     "asserts": "with the panel on air the backdrop is output 1 and the inset is not drawn",
+     "tier": "fast"
+    },
+    {
+     "name": "test_with_the_page_closed_the_off_air_deck_draws_nothing",
+     "outcomes": [
+      "host.35"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_on_off_air.py::test_with_the_page_closed_the_deck_off_air_draws_nothing"
+     ],
+     "asserts": "no preview wanted means no off-air draw and no flush",
+     "tier": "fast"
+    },
+    {
+     "name": "test_panel_off_air_follows_the_panels_pointer_and_a_fade_arriving",
+     "outcomes": [
+      "host.35",
+      "host.41"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_on_off_air.py::test_the_head_and_the_title_say_which_deck_the_panel_is_on"
+     ],
+     "asserts": "panel_off_air follows point_panel and flips when a fade arrives; no exact title strings",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_graph_preview_rides_on_output_1_only_when_asked",
+     "outcomes": [
+      "host.35"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_app_boundary.py::test_the_graph_preview_rides_on_output_1_only_when_asked"
+     ],
+     "asserts": "output 1's view publishes the preview tap only after want()",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_new_graph_off_air_is_warm_drawn_once_and_a_save_is_not",
+     "outcomes": [
+      "host.35"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_a_save_lands_no_new_graph_so_it_asks_for_no_warm_draw",
+      "tests/test_deck_crossfade.py::test_a_warm_asked_during_a_fade_or_for_a_deck_gone_on_air_draws_nothing"
+     ],
+     "asserts": "a new graph asks one warm draw, a save none, and none is drawn during a fade or for a deck gone on air",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_failed_warm_draw_is_said_until_a_good_one",
+     "outcomes": [
+      "host.35",
+      "host.34"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_crossfade.py::test_a_failed_warm_draw_is_said_and_outlasts_the_frames_at_0"
+     ],
+     "asserts": "warm_error is said, persists through frames at 0 and clears after a good draw",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_backdrop_takes_a_fades_texture_only_when_it_drew",
+     "outcomes": [
+      "host.35"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_crossfade.py::test_the_backdrop_never_keeps_a_fades_texture_that_failed_or_went"
+     ],
+     "asserts": "the backdrop gets the fade's texture only when it drew and drops it on close",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_decks.py",
+   "topic": "the two decks: Deck.build, the deck beside, every holder's pointer, copy on air to off air, the dream lend and media between decks",
+   "tests": [
+    {
+     "name": "test_deck_build_wires_the_routers_envelopes_and_sequencer",
+     "outcomes": [
+      "host.42",
+      "host.1"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_app_boundary.py::test_main_hands_the_router_its_envelopes_and_sequencer"
+     ],
+     "asserts": "a Deck from Deck.build steps an envelope and the step sequencer in router.modulate (the challenger's break), not a source-text check",
+     "tier": "fast"
+    },
+    {
+     "name": "test_deck_build_refuses_a_foreign_clock_or_stand_in_states_with_a_renderer",
+     "outcomes": [
+      "host.42"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck.py::test_a_clock_other_than_the_shared_sources_is_refused_before_anything_registers",
+      "tests/test_deck.py::test_a_renderer_and_a_stand_in_state_together_are_refused"
+     ],
+     "asserts": "parametrized: a different clock raises before any hook runs, and fx or ghost handed with a renderer raises",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_deck_beside_shares_the_meta_and_holds_its_own_look",
+     "outcomes": [
+      "host.42"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_a_deck_beside_shares_the_meta_and_holds_its_own_look"
+     ],
+     "asserts": "deck 2 shares the meta reg, sources and clock and holds its own reg, view, router and undo",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_deck_beside_installs_and_writes_nothing",
+     "outcomes": [
+      "host.42"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck.py::test_the_band_hooks_are_the_meta_and_two_decks_leave_them_once",
+      "tests/test_deck_fade.py::test_nothing_of_a_deck_beside_writes_a_file"
+     ],
+     "asserts": "a second deck with attach, startup and install off re-lands nothing, leaves the hooks alone, and 30 passes on both decks change no file under home; no getsource asserts",
+     "tier": "fast"
+    },
+    {
+     "name": "test_each_deck_has_its_own_lanes_over_one_sources",
+     "outcomes": [
+      "host.42"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck.py::test_two_routers_with_different_modifiers_each_keep_their_own_mod_lanes",
+      "tests/test_deck_fade.py::test_each_deck_has_its_own_lanes_and_the_sources_hold_none_of_them"
+     ],
+     "asserts": "two decks' routers, modifiers and LFOs publish into separate feeds equal to solo routers, and the shared sources hold none",
+     "tier": "slow"
+    },
+    {
+     "name": "test_the_experiments_are_on_both_decks_over_one_state",
+     "outcomes": [
+      "host.42",
+      "host.16"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_meta_controller.py::test_the_experiments_are_on_both_decks_over_one_state"
+     ],
+     "asserts": "_share_experiments gives deck 2 the same totem and poi state and params",
+     "tier": "fast"
+    },
+    {
+     "name": "test_there_are_two_decks_every_pointer_starts_on_the_first_and_a_foreign_deck_is_refused",
+     "outcomes": [
+      "host.41"
+     ],
+     "how": "rewrite",
+     "from": [
+      "tests/test_meta_controller.py::test_exactly_two_decks_and_every_pointer_starts_on_the_first"
+     ],
+     "asserts": "two decks, every pointer on the first, and pointing at a third deck is refused; no signature or hasattr asserts",
+     "tier": "fast"
+    },
+    {
+     "name": "test_each_holder_moves_on_its_own_and_undo_puts_it_back",
+     "outcomes": [
+      "host.41",
+      "host.2"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_meta_controller.py::test_each_holder_moves_on_its_own_and_the_panel_apart"
+     ],
+     "asserts": "moving one player or the panel leaves the rest and on air alone, a pointer outlasts a name, and undo follows",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_keys_run_on_their_own_deck",
+     "outcomes": [
+      "host.41",
+      "host.5"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_meta_controller.py::test_the_keys_have_their_own_deck"
+     ],
+     "asserts": "app.frame runs the key rows on the keys' deck while the rest of the order stays",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_copy_carries_the_running_state_as_separate_objects",
+     "outcomes": [
+      "host.40"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_a_copy_carries_the_pose_and_the_phases_not_the_doc_s_folded_ones",
+      "tests/test_deck_crossfade.py::test_nothing_of_a_copy_is_shared_after_it",
+      "tests/test_dial.py::test_copy_on_air_to_off_air_brings_the_readings"
+     ],
+     "asserts": "a copy carries view angles, phases and the pad's dial readings as distinct objects, and editing the copy's knob, row or LFO leaves the on-air deck unchanged",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_copy_after_a_chase_keeps_the_ledger_and_does_not_jump",
+     "outcomes": [
+      "host.40"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_a_copy_after_a_chase_with_a_push_out_does_not_jump",
+      "tests/test_deck_crossfade.py::test_a_copy_onto_a_deck_that_had_another_row_there_keeps_the_ledger"
+     ],
+     "asserts": "after a chase the copy keeps the trim ledger and equal values for 30 frames, also onto a deck that had another row there",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_copy_leaves_the_shared_mirror",
+     "outcomes": [
+      "host.40"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_crossfade.py::test_copy_leaves_the_mirror"
+     ],
+     "asserts": "ghost.mirror is untouched and out of the patch doc",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_copy_onto_an_empty_deck_leaves_no_undo_step",
+     "outcomes": [
+      "host.40"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_crossfade.py::test_copying_onto_an_empty_deck_leaves_no_undo_back_to_black"
+     ],
+     "asserts": "copy onto an empty deck leaves no undo step",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_dream_worker_is_lent_once_across_a_fade_and_returned_once",
+     "outcomes": [
+      "host.36"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_the_lend_goes_once_across_a_whole_fade_and_is_not_restarted_at_the_middle",
+      "tests/test_deck_crossfade.py::test_a_fade_back_short_of_the_far_end_returns_the_worker_once"
+     ],
+     "asserts": "the worker goes once to the deck coming in and comes back once, also on a fade that turns back",
+     "tier": "fast"
+    },
+    {
+     "name": "test_no_lend_without_a_dream_or_below_the_threshold",
+     "outcomes": [
+      "host.36"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_a_deck_with_no_dream_coming_in_leaves_the_worker_until_the_end",
+      "tests/test_deck_fade.py::test_a_deck_with_no_dream_on_never_takes_the_worker",
+      "tests/test_deck_fade.py::test_a_fader_at_the_bottom_of_its_throw_leaves_the_dream_alone"
+     ],
+     "asserts": "parametrized over no dream node, dream off and a fader jittering below the share threshold: the worker is never lent",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_lent_worker_dreams_from_a_clean_buffer",
+     "outcomes": [
+      "host.36"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_the_worker_lent_dreams_from_a_clean_buffer"
+     ],
+     "asserts": "a lend drops pending and stale frames and restarts from the borrower's frame",
+     "tier": "fast"
+    },
+    {
+     "name": "test_media_starts_the_frame_polls_the_deck_not_heard_first_and_plays_only_on_air",
+     "outcomes": [
+      "host.46"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_crossfade.py::test_the_mixer_plays_the_deck_on_air",
+      "tests/test_deck_fade.py::test_the_media_side_polls_the_decks_off_air_on_one_read"
+     ],
+     "asserts": "MediaIO.poll begins the frame first, polls the silent deck before the heard one in both orders, and plays only the heard deck",
+     "tier": "fast"
+    },
+    {
+     "name": "test_each_channel_is_read_once_a_frame_for_both_decks",
+     "outcomes": [
+      "host.46"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_deck_fade.py::test_each_channel_is_read_once_a_frame_and_both_decks_get_the_same_frame"
+     ],
+     "asserts": "two Channels over one MediaSources poll the feed once per begun frame",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_deck_off_air_feeds_the_mixer_nothing_and_lets_its_soundtrack_go",
+     "outcomes": [
+      "host.46"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_deck_fade.py::test_a_deck_off_air_leaves_the_mixer_alone",
+      "tests/test_deck_crossfade.py::test_a_deck_leaving_the_air_lets_its_soundtrack_go_and_coming_back_asks_again"
+     ],
+     "asserts": "heard=False feeds the mixer nothing, a deck leaving air releases its soundtrack once and asks again on return",
+     "tier": "fast"
+    },
+    {
+     "name": "test_undoing_a_camera_step_inside_a_fractal_takes_its_framing_back",
+     "outcomes": [
+      "host.43"
+     ],
+     "how": "new",
+     "asserts": "an undone pan inside a fractal restores the dive's framing and life, an unrelated edit leaves them, and across a load or another shape the camera returns as it was",
+     "tier": "fast"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_graph_tap.py",
+   "topic": "panel:graph: the canvas replay and the grab",
+   "tests": [
+    {
+     "name": "test_only_the_page_windows_own_list_is_kept",
+     "outcomes": [
+      "host.49"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_only_the_page_windows_own_list_is_kept"
+     ],
+     "asserts": "only GRAPH's window list passes; side pane, popups, tooltips, foreground and background are dropped",
+     "tier": "fast"
+    },
+    {
+     "name": "test_scissors_move_scale_and_clip_to_the_canvas",
+     "outcomes": [
+      "host.49"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_scissor_moves_scales_and_clips_to_the_canvas"
+     ],
+     "asserts": "clip rects move to the canvas origin, scale with the tap and outside rects drop",
+     "tier": "fast"
+    },
+    {
+     "name": "test_spans_cut_the_pane_decorations_out_of_a_command",
+     "outcomes": [
+      "host.49"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_spans_cut_the_pane_decorations_out_of_a_command"
+     ],
+     "asserts": "index spans cut the side pane's decorations in every before/around/inside case",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_projection_fills_the_tap_with_the_canvas",
+     "outcomes": [
+      "host.49"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_the_projection_maps_the_canvas_rect_onto_clip_space"
+     ],
+     "asserts": "the matrix maps canvas corners onto clip corners",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_canvas_is_replayed_without_what_lies_over_it",
+     "outcomes": [
+      "host.49"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_the_canvas_is_replayed_into_the_tap_without_what_lies_over_it"
+     ],
+     "asserts": "a real imgui frame on GL leaves only the canvas colour in the tap",
+     "tier": "slow"
+    },
+    {
+     "name": "test_grab_runs_only_when_wanted_and_graph_drew",
+     "outcomes": [
+      "host.50"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_grab_takes_the_wish_and_draws_nothing_without_the_page"
+     ],
+     "asserts": "grab consumes the wish and returns False when GRAPH did not draw or the tap was not wanted",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_minimised_window_grabs_nothing",
+     "outcomes": [
+      "host.50"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_a_minimised_window_grabs_nothing_through_the_real_backend"
+     ],
+     "asserts": "a 0x0 display grabs nothing with no error and the next normal grab publishes",
+     "tier": "slow"
+    },
+    {
+     "name": "test_a_failing_grab_is_the_taps_error_never_a_raise",
+     "outcomes": [
+      "host.50"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_a_failing_grab_is_the_taps_error_never_a_raise"
+     ],
+     "asserts": "a raising grab returns False, sets tap.error and publishes nothing",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_grab_torn_in_begin_or_draw_is_aborted_and_publishes_nothing",
+     "outcomes": [
+      "host.50"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_replay.py::test_a_draw_that_fails_publishes_nothing",
+      "tests/test_replay.py::test_a_begin_that_fails_is_aborted_too"
+     ],
+     "asserts": "parametrized over a failing begin and a draw torn mid-way: abort runs, tex, frame_no and at are untouched, the error is the tap's and the next grab is whole",
+     "tier": "fast"
+    },
+    {
+     "name": "test_the_viewport_is_put_back_after_a_grab",
+     "outcomes": [
+      "host.50"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_the_viewport_is_put_back_after_a_grab"
+     ],
+     "asserts": "the GL viewport the loop set is restored",
+     "tier": "slow"
+    },
+    {
+     "name": "test_the_backend_still_has_what_the_replay_reaches_for",
+     "outcomes": [
+      "host.50"
+     ],
+     "how": "as-is",
+     "from": [
+      "tests/test_replay.py::test_the_backend_still_has_what_draw_lists_reaches_for"
+     ],
+     "asserts": "missing_backend_names is empty on the installed backend and names a renamed attribute",
+     "tier": "fast"
+    },
+    {
+     "name": "test_a_held_frame_keeps_its_pixels_through_later_grabs_and_a_resize",
+     "outcomes": [
+      "host.50"
+     ],
+     "how": "merge",
+     "from": [
+      "tests/test_replay.py::test_a_frame_held_at_rate_0_keeps_its_pixels_beside_a_live_reader",
+      "tests/test_replay.py::test_a_canvas_resize_leaves_a_held_frame_whole"
+     ],
+     "asserts": "parametrized over later grabs and a canvas resize: a leased frame's pixels stay unchanged through the public lease and the pool shrinks after release, without tap._slots (readers' new.1, filed under host.50)",
+     "tier": "slow"
+    }
+   ]
+  },
+  {
+   "path": "tests/host/test_headless.py",
+   "topic": "the headless rig the tools resave patches through",
+   "tests": [
+    {
+     "name": "test_resave_returns_the_apps_own_save_bytes_and_writes_nothing_outside_the_scratch",
+     "outcomes": [
+      "host.48"
+     ],
+     "how": "new",
+     "asserts": "make_app wires the app's rig, resave of a user patch returns the bytes LoadedPatch.save writes, leaves no file outside the scratch folder, restores HYPERSPACE_HOME, and writes the spin pose only where the file had one",
+     "tier": "fast"
+    }
+   ]
+  }
+ ],
+ "gaps": [
+  "host.17"
+ ]
+}

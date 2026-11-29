@@ -1,0 +1,451 @@
+{
+ "unit": "devices-7",
+ "lens": "keeps",
+ "verdicts": [
+  {
+   "id": "tests/test_midi.py::test_default_map_binds_only_real_params",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_default_map_has_no_two_controls_on_one_key",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_power_up_sends_mode_sysex",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_device_knob_drives_selected_band_under_shift",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_pickup_catches_when_knob_reaches_value",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_fader_moved_while_its_row_is_disabled_has_to_pick_up_again",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_fader_without_pickup_jumps",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_relative_encoder_steps_shape",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_faders_on_channels_pick_their_band",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_select_buttons_and_led_state",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_toggle_button_flips_and_lights",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_trigger_echoes_while_held",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_step_buttons",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_metronome_fires_the_trigger_and_blinks_on_the_beat",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_ring_feedback_is_change_gated",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_ring_shows_the_base_and_never_chases_a_performer",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_selected_band_rings_follow_the_selection",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_learn_binds_next_message_into_the_loadable_layer",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_learn_a_button_on_a_toggle",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_learn_takes_over_a_key_from_its_old_param",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_relative_cc_learn_keeps_encoder_mode",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_knob_bump_during_a_hand_learn_does_its_own_job",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_an_invariant_control_works_through_a_desk_learn",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_pitch_bend",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_close_returns_to_generic_mode",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_crossfader_dims_with_soft_pickup",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_tap_fires_nothing",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_bar_is_one_control",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_smoothing_is_off_by_default_and_every_write_is_immediate",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_smoothed_knob_arrives_in_a_straight_line_and_rests_on_the_detent",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_new_message_re_aims_the_glide_from_where_it_is",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_ring_shows_where_the_knob_is_going",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_the_ring_a_glide_shows_is_the_ring_after_the_write",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_fader_keeps_its_catch_through_a_glide_and_an_uncaught_one_writes_nothing",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_someone_elses_write_stops_a_glide",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_buttons_relative_knobs_and_discrete_targets_are_not_smoothed",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_turning_smoothing_off_or_losing_the_port_lands_every_glide",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_glide_on_a_hand_owned_param_moves_the_return_value",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_param_that_moves_on_its_own_is_written_at_once",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_load_from_a_pad_ends_a_glide_before_it_steps",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_closing_the_adapter_lands_every_glide",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_knob_on_the_pattern_steps_through_every_pattern",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_two_empty_pads_held_together_each_save_into_their_own_slot",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_knob_held_fine_moves_a_tenth_as_far_and_between_detents",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_letting_go_of_fine_re_bases_the_knob_onto_the_param",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_without_re_basing_rings_a_fine_knob_picks_up_after_release",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_fines_led_is_lit_while_held",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_fine_leaves_discrete_targets_and_faders_coarse",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_row_on_send_b_takes_it_and_a_reconnect_lets_go_of_fine",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_fine_detent_during_a_glide_starts_from_where_the_glide_was_going",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_coarse_message_in_the_releases_batch_does_not_jump",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_fine_reaches_both_ends_and_wraps_a_circular_param",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_an_off_row_on_send_b_gives_way_to_fine",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_row_landing_on_send_b_while_held_still_lets_go_of_fine",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi.py::test_a_load_while_fine_is_held_keeps_the_release_on_a_desk_that_does_not_re_base",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_heard_as",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_an_msb_and_its_lsb_land_as_one_14_bit_value",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_the_msb_waits_for_its_lsb_so_no_value_in_between_is_written",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_the_lsb_of_a_14_bit_row_reaches_no_other_row",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_14_bit_row_rests_between_detents_and_a_7_bit_row_does_not",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_fader_pair_learns_as_abs14_after_the_window",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_jog_learns_as_rel64_and_steps",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_plain_knob_still_learns_abs",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_learn_disarmed_while_listening_writes_nothing",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midi14.py::test_a_note_on_a_generic_desk_still_learns_at_once",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_refused_client_is_a_sentence_and_rtmidi_is_never_reached",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_refused_client_is_asked_for_again_slowly_however_often_it_is_called",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_yes_is_asked_for_once_and_a_look_is_shared_for_look_s",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_no_client_framework_is_no_midi_and_no_crash",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_broken_backend_is_a_sentence_too",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_broken_side_stops_only_who_needs_it",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_refusal_doesnt_outlive_itself",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_port_going_away_lists_as_none_and_is_left_out",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_ports_open_nothing_while_coremidi_refuses_and_say_why",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_the_bridges_out_port_opens_nothing_and_makes_no_virtual_port",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_only_midiports_lists_ports_and_only_two_modules_open_one",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_midiports.py::test_a_real_refusal_is_a_sentence_and_the_process_lives",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pair_moves_its_param_both_ways_and_comes_back",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_press_cycles_the_dropdown_and_the_choice_stays",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_steer_stands_down_only_on_the_axes_the_mode_holds",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_leaving_gives_the_stick_back_to_the_view",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycons_stick_is_heard_where_the_mode_holds_it",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycons_saved_route_beside_the_mode_still_lets_go",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycons_trigger_fills_with_no_camera_job_to_stand_down",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_joycon_under_the_totem_hears_its_row",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_a_pad_never_seen_fills_as_its_entry_says",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_the_pad_in_hand_holds_node_mode_not_an_unplugged_one_listed_first",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_node_mode_pad.py::test_with_none_in_hand_it_is_the_first_listed",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  },
+  {
+   "id": "tests/test_on_off_air.py::test_the_two_verbs_on_the_rows_of_the_desk",
+   "overturn": false,
+   "why": "body checked against its named outcome; it asserts user-visible desk/pad/port behaviour (or a rewrite fixes pinned constants/privates), so the keep stands"
+  }
+ ]
+}

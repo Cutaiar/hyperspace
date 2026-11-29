@@ -1,0 +1,845 @@
+{
+ "unit": "contracts-2",
+ "area": "contracts",
+ "tests": [
+  {
+   "id": "tests/test_person_words.py::test_session_leaves_every_string_a_person_reads",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.21"
+   ],
+   "why": "scans every string literal under hyperspace/ for 'session' against the counted LEFT list and fails on any extra"
+  },
+  {
+   "id": "tests/test_person_words.py::test_what_is_left_is_still_there",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.21"
+   ],
+   "why": "fails when the code holds fewer allowed strings than LEFT counts, so the allow-list cannot grow stale"
+  },
+  {
+   "id": "tests/test_person_words.py::test_the_readme_says_neither",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.21"
+   ],
+   "why": "asserts no README line contains the retired word 'session'"
+  },
+  {
+   "id": "tests/test_person_words.py::test_the_scan_finds_the_word_in_every_shape_it_could_come_back_in",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.21"
+   ],
+   "why": "feeds the scanner a docstring, comment, split string and f-string and checks it finds exactly the readable ones"
+  },
+  {
+   "id": "tests/test_person_words.py::test_a_bare_word_restored_beside_a_listed_key_is_caught",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only checks Counter subtraction on a hand-added entry, which the real scan test already exercises",
+   "covered_by": "tests/test_person_words.py::test_session_leaves_every_string_a_person_reads"
+  },
+  {
+   "id": "tests/test_person_words.py::test_rig_is_a_word_again",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "matches the 'session' regex against a string that has no 'session' in it; it can only pass and checks nothing of the app"
+  },
+  {
+   "id": "tests/test_person_words.py::test_a_show_is_not_said_to_hold_the_bus_cables",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the wording of SHOW_LINE, SHOW_TIP and BUS_SAID constants rather than any outcome"
+  },
+  {
+   "id": "tests/test_person_words.py::test_a_controller_with_no_config_entry_is_not_set_up_rather_than_absent",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the text of one placeholder status constant starts with a given phrase"
+  },
+  {
+   "id": "tests/test_person_words.py::test_preset_leaves_every_string_a_person_reads",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.21"
+   ],
+   "why": "scans strings under hyperspace/ for the retired word 'preset' (ids excluded) against an empty allow-list"
+  },
+  {
+   "id": "tests/test_person_words.py::test_what_preset_left_is_still_there",
+   "verdict": "cut",
+   "reason": "insolvent",
+   "why": "PRESET_LEFT is empty so `not want - _presets()` subtracts from an empty counter and cannot fail"
+  },
+  {
+   "id": "tests/test_person_words_saved.py::test_no_corpus_file_holds_a_cable_id_with_either_prefix",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the file; the corpus it scanned was cut"
+  },
+  {
+   "id": "tests/test_plan31_32_merge.py::test_the_ladder_is_one_list",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the whole VERSIONS tuple and schema constants, so any new schema version breaks it though no outcome changes"
+  },
+  {
+   "id": "tests/test_plan36_edges.py::test_the_edge_tables_are_gone",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "checks that retired names are absent from graph, a plan 36 cleanup step"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_ctrl_c_quits_the_real_app_without_a_traceback",
+   "verdict": "keep",
+   "outcomes": [
+    "new.1"
+   ],
+   "why": "launches the real app, sends SIGINT, asserts no traceback, exit 0 and windows.json written by the teardown"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_sigterm_is_left_to_the_kernel_and_ends_the_real_app",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "only asserts the real app dies with -SIGTERM, which the wedged-process test proves more strongly through the same install function",
+   "covered_by": "tests/test_quit_signal.py::test_one_sigterm_ends_an_app_wedged_in_a_native_call"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_one_sigterm_ends_an_app_wedged_in_a_native_call",
+   "verdict": "keep",
+   "outcomes": [
+    "new.2"
+   ],
+   "why": "installs the quit handlers then deadlocks natively and asserts one SIGTERM still ends the process with -SIGTERM"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_the_handlers_are_installed_before_the_windows_and_again_before_the_loop",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "compares string offsets in app.py source, so moving or renaming code breaks it while behaviour is kept"
+  },
+  {
+   "id": "tests/test_quit_signal.py::test_the_loop_leaves_by_the_same_door_a_window_close_does",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "slices app.py text and asserts 'sys.exit' is absent; a source-text pin that the real Ctrl-C test already covers behaviourally"
+  },
+  {
+   "id": "tests/test_retaper.py::test_every_corpus_loadable_is_marked_and_a_run_on_the_corpus_is_a_no_op",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the file; the corpus it walked was cut"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_polytope_count_unchanged",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts len(SHAPES) > 18 and the name at index 17, pinning a catalog position rather than an outcome"
+  },
+  {
+   "id": "tests/test_shapes3d.py::test_the_klein_bottle_is_appended_after_the_mobius_strip",
+   "verdict": "cut",
+   "reason": "history",
+   "why": "pins shape indices 24-26 from plan 22/28 catalog growth; any new shape insertion rule change breaks it"
+  },
+  {
+   "id": "tests/test_sort_register.py::test_unnumbered_headings_stay_with_their_section_and_the_tail_stays_last",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.19"
+   ],
+   "why": "runs the tool and checks rows and sections sorted, headings kept with sections, tail last and no text changed"
+  },
+  {
+   "id": "tests/test_sort_register.py::test_importing_it_sorts_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.19"
+   ],
+   "why": "runs the script as a module on a scratch file and asserts it is left untouched"
+  },
+  {
+   "id": "tests/test_sort_register.py::test_a_second_run_changes_nothing_and_first_leaves_older_sections",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.19"
+   ],
+   "why": "checks idempotence and that sections before the first number given keep their order"
+  },
+  {
+   "id": "tests/test_tool_names.py::test_every_name_a_tool_looks_up_is_in_its_table",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "guards name lookups in demo and shot tools, which the spec says nothing depends on"
+  },
+  {
+   "id": "tests/test_tool_names.py::test_a_tool_that_takes_a_name_from_the_command_line_folds_its_case",
+   "verdict": "cut",
+   "reason": "dead",
+   "why": "the function no longer exists in the file"
+  },
+  {
+   "id": "tests/test_tool_names.py::test_the_tables_themselves_are_lower_case",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a naming convention of param tables, not an outcome"
+  },
+  {
+   "id": "tests/test_tools_args.py::test_a_flag_named_at_run_time_is_no_crash_and_declares_nothing",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "tests the test's own AST helper on a toy snippet"
+  },
+  {
+   "id": "tests/test_tools_args.py::test_every_args_attribute_a_tool_reads_is_a_flag_it_declares",
+   "verdict": "rewrite",
+   "outcomes": [
+    "contracts.25"
+   ],
+   "rewrite": "limit the parametrization to the non-demo tools (ci_shard, wait_green, type_ratchet, retaper_routes, migrate_library, move_library, suite_audit); demo scripts are not outcomes",
+   "why": "statically checks every tool reads only declared args, which matters for the maintenance tools but is spent on ~99 demo scripts"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_an_old_complaint_passes",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "a complaint at its baseline count gives exit 0"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_moving_inside_a_file_is_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "a complaint at a different line of the same file still passes"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_one_more_in_a_file_and_rule_fails_and_names_them",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "one more complaint than baseline gives exit 1 and prints both locations"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_new_rule_in_an_old_file_fails",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "a rule not in the file's baseline fails"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_complaint_in_a_new_file_fails",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "a file the baseline does not name has a baseline of none and fails"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_fewer_in_one_file_doesnt_buy_more_in_another",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "fixes in one file do not pay for a new complaint in another"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_warning_counts_and_a_note_doesnt",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "a warning fails and an information note does not"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_complaint_with_no_rule_counts",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "a rule-less complaint counts under '(no rule)'"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_the_tool_lowers_where_errors_went",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "a plain run lowers the baseline file where errors went"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_lowered_count_then_holds",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "after lowering, the old count is no longer allowed"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_lowering_never_lets_a_new_complaint_in",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "a run with a new complaint exits 1 and lowers only the old file"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_check_says_what_went_and_writes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "--check reports gone complaints and leaves the file byte for byte"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_nothing_gone_writes_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "a plain run with nothing gone does not rewrite the baseline"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_accept_takes_a_split_that_moved_old_complaints",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "--accept takes a split when no rule's total rose"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_accept_refuses_a_split_that_swept_a_new_complaint_in",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "--accept refuses when a rule total rose and leaves the file untouched"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_accept_refuses_a_rule_that_is_new_to_the_app",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "--accept refuses a rule the app had none of"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_raise_is_the_one_way_up",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "--raise-baseline writes a higher total"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_the_file_is_one_rule_a_line_and_sorted",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins the indentation and layout of the baseline JSON text"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_no_files_analysed_cant_be_judged",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.14"
+   ],
+   "why": "zero files analysed gives exit 2"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_pyright_not_running_cant_be_judged",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.14"
+   ],
+   "why": "an Unjudged raised by the runner gives exit 2"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_another_pyright_cant_be_judged_until_the_pin_moves",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.14"
+   ],
+   "why": "a different pyright version gives exit 2 for check and accept, and raise-baseline repins"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_an_empty_range_has_no_range_and_is_still_a_complaint",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "a diagnostic without a range still counts and prints line 0"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_output_it_cant_read_cant_be_judged_not_a_new_complaint",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.14"
+   ],
+   "why": "malformed pyright output gives exit 2"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_bad_baseline_cant_be_judged",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.14"
+   ],
+   "why": "unparsable or wrongly shaped baselines give exit 2"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_missing_baseline_cant_be_judged",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.14"
+   ],
+   "why": "a missing baseline file gives exit 2"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_nothing_is_left_running_when_pyright_times_out",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.14"
+   ],
+   "why": "runs a stand-in with a child, times out, and checks the child is gone"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_stale_import_of_ours_or_a_typo_is_a_complaint",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "unresolved ours or unknown imports fail the check"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_known_optional_package_missing_is_not",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13"
+   ],
+   "why": "a missing optional package (torch, objc, leap) is no complaint"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_the_syncs_are_told_apart",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "sync_of reports full, ci and mixed"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_ci_is_allowed_the_known_difference_and_no_more",
+   "verdict": "rewrite",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "rewrite": "patch ratchet.CI_SYNC with a made-up file and rule instead of reading today's dream.py entry, then assert the same allowed-difference limits",
+   "why": "depends on the current real CI_SYNC entry for dream.py, so a table update breaks it"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_ci_has_no_spare_room_where_it_sees_fewer",
+   "verdict": "rewrite",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "rewrite": "patch CI_SYNC with a made-up negative entry rather than asserting the real pinch.py {rule: -2}",
+   "why": "asserts today's literal CI_SYNC[pinch] value, a data detail"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_difference_never_makes_a_limit_negative",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "CI limits are never negative and a full sync keeps the baseline"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_only_a_full_sync_writes_the_baseline",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "on a CI sync lowering, accept and raise exit 2 and write nothing"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_mixed_sync_cant_be_judged",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.15"
+   ],
+   "why": "a mixed sync exits 2 saying it can't be judged"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_the_tool_imports_nothing_of_the_app_and_no_gl",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "pins a module-import hygiene of the tool, not a gate outcome"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_no_new_complaint_in_the_app",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.13",
+    "contracts.9"
+   ],
+   "why": "runs real pyright and compares to the baseline, failing on new type complaints (CI never skips)"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_the_settings_the_baseline_was_made_under_are_there",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts the exact pyproject pyright table and absence of pyrightconfig files, pinning configuration values"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_family_is_the_module_its_split_and_its_package",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "checks family() returns the module, its split files and its package files"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_stem_with_no_file_is_the_file_it_should_be_and_collection_goes_on",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "a stem with no file comes back as a missing path without raising so the wall tests fail by name"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_reaches_says_what_each_import_names",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "checks the wall scanner resolves absolute, relative, lazy and class-level imports"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_a_relative_import_resolves_from_where_the_file_sits",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "checks relative import resolution used by the walls"
+  },
+  {
+   "id": "tests/test_type_ratchet.py::test_every_module_a_wall_names_is_there",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.20"
+   ],
+   "why": "each stem a wall names has a file, so a rename fails by name"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_finished_green_run_is_0",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "finished success run gives 0 with no sleep"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_prefix_will_do_and_ci_is_asked_about_the_whole_head",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "a 7+ char prefix passes and gh is asked with the full head"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_anything_but_a_success_is_2_and_names_the_run",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "any non-success conclusion including skipped gives 2 naming the run"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_superseded_cancelled_run_does_not_red_the_head",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "an older cancelled run beside a newer success is 0"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_newer_failure_beats_an_older_success_in_either_order",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "the newest run decides regardless of list order"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_newest_attempt_of_one_run_speaks",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "the later attempt of one run decides"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_an_older_finished_run_does_not_answer_for_a_newer_one_still_going",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "waits while the newest run is still going"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_another_workflows_run_says_nothing_either_way",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "other workflows' runs are ignored in both directions"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_only_other_workflows_is_no_run_4_even_all_green",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "only other workflows' runs gives 4"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_workflow_it_asks_for_is_the_one_ci_runs",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "the tool's WORKFLOW equals tests.yml's name"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_another_head_at_the_start_is_3_and_never_reads_ci",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "different head at start is 3 with one gh call"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_push_while_waiting_is_3_not_a_stale_green",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "head moving during the wait gives 3 not green"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_run_cancelled_by_the_next_push_is_3_not_2",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "cancelled run plus moved head is 3"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_no_verdict_comes_from_a_read_whose_head_could_not_be_checked",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "a failed head re-read does not produce a verdict"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_head_is_read_after_the_runs_on_every_poll",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "gh call order shows head re-read after runs on every poll"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_no_answer_about_the_head_is_6_not_a_moved_head",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "gh failures or odd answers about the head give 6"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_gh_s_own_stderr_comes_through",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "gh's stderr is shown on exit 6"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_gh_that_stops_answering_about_runs_is_6_after_the_silence",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "no usable runs answer for the silence window gives 6"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_rate_limit_that_ends_is_only_a_pause",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "transient gh failures are retried and green still gives 0"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_runs_that_vanish_while_waiting_are_never_green",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "runs disappearing mid-wait give 5 or 6, never 0"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_hung_or_missing_gh_is_no_answer",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "a timeout or missing gh gives 6 with a message"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_no_run_ever_is_4_at_the_deadline",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "no run appearing gives 4 at the appear deadline"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_run_that_appears_late_is_waited_for",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "a run showing up late is waited for"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_run_that_never_finishes_is_5_at_the_deadline",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "a run still going at the finish deadline gives 5"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_finish_wait_starts_when_the_run_appears",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "the finish clock starts at appearance"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_the_real_waits_are_the_scripts_and_on_a_monotonic_clock",
+   "verdict": "rewrite",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "rewrite": "keep the 10 min, 30 min and 5 min waits and the monotonic default clock; drop the poll interval equality, which is not an outcome",
+   "why": "the poll-interval assertion pins a not_outcome (5 s cadence)"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_slow_gh_cant_stretch_the_thirty_minutes",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "slow gh calls are bounded by a clock, not a try count"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_slow_gh_cant_stretch_the_ten_minutes",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "slow gh calls cannot stretch the 10 minute appear wait"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_last_sleep_stops_at_the_deadline",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "the last sleep is shortened to the deadline"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_bad_arguments_are_1_and_ask_gh_nothing",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "bad args, short heads and --help give 1 with no gh call"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_help_prints_the_help_and_still_is_not_0",
+   "verdict": "cut",
+   "reason": "duplicate",
+   "why": "the exit code 1 for --help is already a parameter of the bad-arguments test and the help wording is not an outcome",
+   "covered_by": "tests/test_wait_green.py::test_bad_arguments_are_1_and_ask_gh_nothing"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_seven_characters_are_enough",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "a 7-character head is accepted by main"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_a_child_process_exits_with_the_code",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.16"
+   ],
+   "why": "a real child process exits with the code 3"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_it_runs_on_a_bare_python_with_no_project",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.17"
+   ],
+   "why": "runs under python -I -S and exits 3, proving stdlib only"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_every_gh_call_on_every_road_is_one_of_two_reads",
+   "verdict": "keep",
+   "outcomes": [
+    "contracts.17"
+   ],
+   "why": "every gh invocation on every road is pr view or run list"
+  },
+  {
+   "id": "tests/test_wait_green.py::test_nothing_in_the_tool_can_merge",
+   "verdict": "rewrite",
+   "outcomes": [
+    "contracts.17"
+   ],
+   "rewrite": "keep the word, gh-call and single subprocess.run checks; replace the exact import set with a check that every import is in sys.stdlib_module_names",
+   "why": "exact imports == set pins internal imports; adding another stdlib import would break it"
+  },
+  {
+   "id": "tests/test_wave_patch.py::test_the_saved_looks_are_found",
+   "verdict": "cut",
+   "reason": "detail",
+   "why": "asserts at least five JSON files match a glob in loadable/distort, a file-count pin guarding a sibling test's parametrization"
+  }
+ ],
+ "spec_missing": [
+  {
+   "outcome": "Ctrl-C quits the real app through the loop's own door: no traceback, exit 0, teardown (windows.json) written",
+   "severity": 3,
+   "why": "this part's spec has no outcome for it; the host part's spec (host.7, host.8) covers it, and the end-to-end test is the only one that proves it on the real main"
+  },
+  {
+   "outcome": "SIGTERM is never handled by the app, so one kill ends it even when wedged in a native call",
+   "severity": 2,
+   "why": "the rule that keeps the quit handler SIGINT-only; a show hung in a driver call must still die to one kill"
+  }
+ ]
+}

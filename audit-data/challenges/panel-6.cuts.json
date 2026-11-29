@@ -1,0 +1,310 @@
+{
+ "unit": "panel-6",
+ "lens": "cuts",
+ "verdicts": [
+  {
+   "id": "tests/test_ui_feel.py::test_a_springs_shape_is_its_step_response",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_with_bounce_a_spring_overshoots_and_with_none_it_does_not",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_a_follows_shape_is_a_push_out_on_attack_and_home_on_release",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_an_instant_edge_still_shows_its_plateau",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_the_shapes_axis_fits_the_feel",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_a_curve_runs_out_to_a_given_end_past_its_window",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_the_pickers_axis_is_the_slowest_loadables_window",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_the_spring_picker_draws_each_loadable_and_returns_the_one_picked",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_the_span_is_twice_the_shapes_window_within_its_bounds",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_a_trace_keeps_the_last_seconds_and_marks_what_was_not_live",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_sample_keeps_a_trace_per_key_on_the_panel_and_drops_stale_ones",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_busiest_is_the_trace_that_moved_most_lately",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_a_route_rows_plot_is_its_reading_and_what_its_feel_made_of_it",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_a_smooth_modifier_plots_its_input_and_its_output",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_the_pad_plot_shows_the_stick_that_moved_after_the_pads_feel",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_feel.py::test_the_sticks_feel_plots_inside_the_system_body",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kept.py::test_a_kept_icon_is_the_icon_drawn_afresh_wherever_it_goes",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kept.py::test_a_kept_icon_follows_its_geometry_its_width_and_the_tessellation",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kept.py::test_a_closed_menu_sizes_nothing_and_leaves_no_rect",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kept.py::test_the_switchers_rows_follow_the_view_and_the_tables",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kept.py::test_the_held_back_ids_follow_the_registry_and_the_session",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_the_module_is_watched_and_reloaded_in_order",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_the_radar_plots_the_readings_as_dots_and_lines_in_the_tokens_colours",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_the_readings_become_points_the_pure_way",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_the_sensors_working_range_is_drawn_apart_from_your_frustum",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_your_frustum_is_drawn_with_no_sensor_too",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_the_pane_tells_the_device_it_is_looked_at",
+   "overturn": true,
+   "why": "the call is not only a cost hint: KinectDevice measures nearest, median, share and the radar profile only while watch() was called within WATCH_S, and only this test pins that the pane calls it; test_kinect_control calls d.watch() itself and test_the_telemetry_reads_the_snapshot uses a fake snapshot",
+   "break": "ui_kinect.body drops the dev.watch() call (or guards it wrongly) in a refactor; the pane still draws, all other kept Kinect tests pass, but on a real sensor the telemetry (nearest, median, share) and radar stay empty while the pane is open",
+   "outcomes": [
+    "panel.34"
+   ]
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_the_limited_frustum_follows_near_and_far",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_a_reading_the_cloud_keeps_is_inside_the_red_lines_off_axis_too",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_the_fan_fits_the_radar_box_at_both_widths",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_a_kinects_node_is_titled_kinect_not_by_its_role",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_kinect.py::test_a_kinects_cloud_is_titled_kinect_point_cloud_and_another_clouds_is_not",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_lfo.py::test_the_page_draws_every_shape_and_sync",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_lfo.py::test_the_page_says_so_without_a_clock",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_lfo.py::test_the_page_has_no_conflicting_ids",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_lfo.py::test_the_buttons_fire_the_trigger_params",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_lfo.py::test_the_selection_follows_the_bank",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_the_page_is_strip_then_show_and_lists_no_patch_to_load",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_the_strips_name_is_a_readout_and_opens_no_list",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_the_trash_foot_shows_only_while_the_trash_holds_something_and_restores",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_the_dots_are_clean_after_a_load",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_the_dot_is_a_twelve_pixel_disc_and_save_is_lit_while_dirty",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_save_writes_over_the_loaded_loadables_own_file",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_the_loadable_strip_has_no_reset_and_does_not_overlap",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_the_routing_head_draws_save_and_as_over_the_loadables",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_old_trash_rows_say_so_and_nothing_to_empty_draws_no_chip",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_empty_asks_once_and_disarms",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_the_show_line_names_the_show_and_its_dot",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_open_lists_the_librarys_shows_and_picks_one",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_save_as_and_new_work_the_show",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_nothing_on_the_page_says_starts_on_f_keys_hidden_or_factory",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_the_footer_says_a_library_line_again",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_loadable.py::test_a_rows_actions_show_on_its_hover_and_take_a_click_unseen",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_media.py::test_media_tab_replaces_bitmap",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_media.py::test_copy_to_shared_says_where_it_landed",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_on_change.py::test_a_group_and_a_part_follow_an_add_and_a_remove",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_on_change.py::test_a_snapshot_reads_the_bases_as_they_are_now",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_on_change.py::test_a_views_memos_are_its_own_and_follow_its_structure",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_on_change.py::test_an_address_is_read_once_a_refresh_and_afresh_the_next",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  },
+  {
+   "id": "tests/test_ui_on_change.py::test_a_lost_device_still_greys_its_cables",
+   "overturn": false,
+   "why": "no spec outcome depends on it: checked the body and the kept tests, and the break it would catch is a drawing, wording, cache or retired-feature detail (or the test is already absent from the file)"
+  }
+ ]
+}
