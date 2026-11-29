@@ -670,8 +670,10 @@ def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = 
         order = sorted([f, n] for f, n in lost
                        if any(ran.get(t) == "passed" for t in reached_by[(f, n)]))
         noise_file.parent.mkdir(exist_ok=True)
-        noise_file.write_text(json.dumps({"order": order, "outcomes": ran,
-                                          "platform": report["platform"]}))
+        # every line this host's unchanged tree misses: a later miss is only ever
+        # excused from among these
+        noise_file.write_text(json.dumps({"order": order, "missed": sorted([f, n] for f, n in lost),
+                                          "outcomes": ran, "platform": report["platform"]}))
         off = sum(1 for o in ran.values() if o != "passed")
         print(f"pytest exit {rc}; cluster {cid}: {len(order)} lines missed by the unchanged tree "
               f"on run order alone, {off} tests failing or skipped before any change -> {noise_file}")
@@ -680,25 +682,33 @@ def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = 
         print(f"no {noise_file}: run `check {cid} --noise` on the unchanged tree first")
         return 2
     noise = json.loads(noise_file.read_text())
-    if "outcomes" not in noise or noise.get("platform") != report["platform"]:
+    if "missed" not in noise or noise.get("platform") != report["platform"]:
         print(f"{noise_file} is from an older tool or another platform: run `check {cid} --noise` again")
         return 2
     order = {tuple(x) for x in noise["order"]}
+    missed_before = {tuple(x) for x in noise["missed"]}
     was = noise["outcomes"]
-    # a test that passed before and now fails or skips: a skip hides a failure as well
-    new_failures = sorted(t for t, o in ran.items() if o != "passed" and was.get(t, "passed") == "passed")
-    # a line only not-passing tests reached is excused while every one of them is still
-    # here with the outcome it had: their assertions are untouched
+    # Failing now is new unless the same test failed before: a test that skipped before
+    # and fails now, or a new name, is a failure. Skipping now is new only where the same
+    # test is recorded as passing: a skip hides a failure, but a case renamed by a
+    # parametrize has no record, and its skip is the platform's, not the change's.
+    new_failures = sorted(t for t, o in ran.items()
+                          if (o == "failed" and was.get(t) != "failed")
+                          or (o == "skipped" and was.get(t) == "passed"))
+    # A line is excused only if this host's unchanged tree missed it too, and every test
+    # that reached it in the baseline is still here with the outcome it had: a skip moved
+    # earlier, past lines the unchanged tree still reached, is a loss.
     excused = {line for line in lost - order
-               if all(was.get(t) in ("failed", "skipped") and ran.get(t) == was.get(t)
-                      for t in reached_by[line])}
+               if line in missed_before
+               and all(was.get(t) in ("failed", "skipped") and ran.get(t) == was.get(t)
+                       for t in reached_by[line])}
     lost = sorted(lost - order - excused)
     print(f"pytest exit {rc}; cluster {cid}: {len(before)} lines before, {len(lost)} no longer "
           f"reached ({len(order)} order-dependent and {len(excused)} reached only by tests "
           f"failing or skipped before and after are not counted); {len(new_failures)} tests "
-          f"failing or skipped that passed before")
+          f"newly failing, or skipping where they passed")
     for t in new_failures[:40]:
-        print(f"  newly {ran[t]}: {t}")
+        print(f"  newly {ran[t]}: {t}" + (f" (was {was[t]})" if t in was else " (a new name)"))
     by_file = defaultdict(list)
     for f, n in lost:
         by_file[f].append(n)
