@@ -16,6 +16,8 @@ What is held:
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 import numpy as np
 import pytest
 
@@ -115,7 +117,7 @@ def test_the_count_adds_detail_not_height(ctx):
             fineness.append(float(np.abs(np.diff(f, axis=1)).mean() / f.std()))
         if rough >= 0.5:
             # each octave makes the field finer against its own height
-            assert all(b > a for a, b in zip(fineness, fineness[1:])), (rough, fineness)
+            assert all(b > a for a, b in pairwise(fineness)), (rough, fineness)
 
 
 def test_flow_x_is_value_and_flow_is_a_vector(ctx):
