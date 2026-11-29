@@ -57,7 +57,9 @@ class _Rig:
         return self.f[k].color_attachments[0]
 
     def field(self, k):
-        return np.frombuffer(self.f[k].read(components=4, dtype="f4"), np.float32).reshape(H, W, 4)
+        # the texture itself: Apple's GL clamps a float framebuffer's read to
+        # 0–1 once the last draw went to an 8-bit one, and a field is signed
+        return np.frombuffer(self.tex(k).read(), np.float32).reshape(H, W, 4)
 
     def run(self, look, src, t):
         ws = FxState()
