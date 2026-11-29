@@ -444,7 +444,11 @@ class GraphSection:
         one that landed (`to_json`: a save writes what runs); a section it
         cannot read at all is black — (None, the file's section kept as it
         was, so a newer build's words survive a save, the note)."""
-        if section is None or section == {} or section == {FRAME_KEY: WIRED_FRAME}:
+        # (empty `nodes` and `wires` lists are the empty frame too: the
+        # migration ladder writes them out for a file that had none)
+        bare = ({k: v for k, v in section.items() if not (k in ("nodes", "wires") and v == [])}
+                if isinstance(section, dict) else section)
+        if section is None or bare == {} or bare == {FRAME_KEY: WIRED_FRAME}:
             spec = read_graph({FRAME_KEY: WIRED_FRAME})
             return spec, spec.to_json(), [NO_GRAPH_SAID]
         files = self.files()

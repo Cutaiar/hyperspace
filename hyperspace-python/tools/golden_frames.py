@@ -782,7 +782,7 @@ def rig_section(rig: Rig, slug: str, states, wiring: dict | None) -> dict:
     else:
         old, files = plan33_section(loaded_patch, slug)
         run = tuple(read_graph(old, effects=files).wiring().run or ())
-        vsection = variant_section(wiring, run)
+        vsection = variant_section(wiring, run, old)
         wired = graphmigrate.wired_section(graphmigrate.renamed(vsection),
                                            read_graph(vsection, effects=files))
     for k, (_, sw) in enumerate(states):
@@ -1305,10 +1305,16 @@ _VARIANT_ENTRY = {"hands": lambda v: {"kind": "hands", "into": v},
                   "history": lambda v: {"kind": "history", "holds": v}}
 
 
-def variant_section(fields: dict, run: tuple[str, ...]) -> dict:
+def variant_section(fields: dict, run: tuple[str, ...], source: dict | None = None) -> dict:
     """A WIRED variant as the section that reads as it (plan 35 T3): a
     wiring of that one field (`Wiring(**fields)`) over the loadable patch's run,
-    in the old ids, as a pre-35 loadable patch would have said it."""
+    in the old ids, as a pre-35 loadable patch would have said it.
+
+    The loadable patch's own section (`source`) lends what hangs off the run
+    beside the picture: its effect nodes outside the run (fields, and what
+    makes them) and every wire out of one — a field into a knob of the run
+    (`scale.3 → hueturn.turn`) comes along, so the variant draws the run as
+    the patch does."""
     nodes = [_VARIANT_ENTRY[k](v) for k, v in fields.items()]
     for e in run:
         file, n = G.split_instance(e)
@@ -1316,6 +1322,17 @@ def variant_section(fields: dict, run: tuple[str, ...]) -> dict:
             nodes.append({"kind": "effect", "file": file, "instance": n})
     wires = (graphmigrate._chain("frame", list(run), "fx.image") if run
              else [{"from": "frame", "to": "fx.image"}])
+    aside: set[str] = set()
+    for e in (source or {}).get("nodes") or []:
+        if not isinstance(e, dict) or e.get("kind") != "effect":
+            continue
+        n = e.get("instance", 1)
+        name = e["file"] if n == 1 else f"{e['file']}.{n}"
+        if name not in run:
+            aside.add(name)
+            nodes.append(dict(e))
+    wires += [dict(w) for w in (source or {}).get("wires") or []
+              if isinstance(w, dict) and w.get("from") in aside]
     return {"nodes": nodes, "wires": wires}
 
 
@@ -1331,7 +1348,9 @@ def signature_case(loader: Loader, key: str):
     the golden rig's: a wiring of that one field over the loadable patch's run
     (`_shoot`), said as the section that reads as it, and wired as a load
     wires it. `solo` and `solo-…` are one window; a CLOUDED rig lists
-    its device's role."""
+    its device's role. (The variant here is the run alone, as the reference
+    was recorded from the switches; the drawn rig, `rig_section`, also
+    carries the fields wired into the run's knobs.)"""
     slug, _, variant = key.partition("/")
     spec, section, effects, wired = loader.load(slug)
     # (plan 36 T4: the look-back as the old file's values had it)

@@ -90,8 +90,9 @@ def test_every_corpus_loadable_has_every_state_recorded_and_nothing_else():
     keys = {(e["preset"], e["hands"], e["state"]) for e in doc["goldens"]}
     assert len(keys) == len(doc["goldens"])
     fx_on = {p for p, said in doc["presets"].items() if said["absent"]["effects_on"]}
+    # (party-wake's and party-tracer's look-back opens as effects: fx.on on)
     assert fx_on == {"party-trip", "party-acid", "party-mandala", "party-noita",
-                     "lfo-breathe", "hands-fx", "seq-demo"}
+                     "lfo-breathe", "hands-fx", "seq-demo", "party-wake", "party-tracer"}
     # plan 31 P: seq-demo drawn with play pressed (`seq.run` is no loadable patch's)
     assert doc["sequencer_running"] == ["seq-demo"] == list(_tool().RUNNING)
     want = {(p, h, s) for p in FACTORY_LOADABLES for h in ("absent", "present")
@@ -121,8 +122,9 @@ def test_every_corpus_loadable_has_every_state_recorded_and_nothing_else():
     # T4: + 2 × 8, the resize into a delay onto the faces and the crop;
     # plan 39 T0: + 8, the scene through edges; plan 39 T2: + 8, a matte
     # wired straight into All outputs; plan 39 T3: + 8, a cut over the scene;
-    # plan 39 T4: + 8, a motion segment's foreground)
-    assert len(doc["goldens"]) == (24 * 2 * 9 + 7 * 2 + 1 + 24 * 5 + 2 + 2 * 2 + 8 + 3 * 8
+    # plan 39 T4: + 8, a motion segment's foreground; 9 × 2 since party-wake's
+    # and party-tracer's look-back opens as effects, each a solo through state)
+    assert len(doc["goldens"]) == (24 * 2 * 9 + 9 * 2 + 1 + 24 * 5 + 2 + 2 * 2 + 8 + 3 * 8
                                    + 2 * 8 + 2 * 8 + 3 * 8 + 3 * 8 + 8 + 2 * 8 + 8 + 3 * 8
                                    + 2 * 8 + 8 + 8 + 8 + 8)
     # alone, the window's frame is drawn direct: the default state over a
@@ -164,8 +166,12 @@ def test_every_corpus_loadable_has_every_state_recorded_and_nothing_else():
         from hyperspace.loadable import NO_GRAPH_SAID
 
         # (the blank frame: the strip says it holds nothing, plan 36 T3)
-        want = [NO_GRAPH_SAID] if slug == "blank-frame" else []
-        assert said["missing"] == [] and said["notes"] == want, slug
+        # (an old file's migration says what it rebuilt — the look-back and
+        # the dream as parts, hue cycle as Hue turn — and those notes are
+        # kept; none says its graph went unread)
+        assert said["missing"] == [], slug
+        assert (NO_GRAPH_SAID in said["notes"]) is (slug == "blank-frame"), slug
+        assert not [n for n in said["notes"] if "not read" in n], (slug, said["notes"])
         # (plan 39 T2: the matte into All outputs wires no hands either;
         # T3: nor the cut over the scene; T4: nor the motion segment)
         no_hands = ("blank-frame", "channel-out-only", "mask-as-picture", "cut-out",
@@ -257,7 +263,16 @@ GOLDENS_SINCE = ("resize-faces", "resize-crop", "edges-scene", "mask-as-picture"
 # absent frames differ by float rounding only (no 8-bit step on the
 # contact sheet) and the present ones, whose hands push warp's scale and
 # drift, by at most 15/255 on 716 pixels. sha256 and png only.)
-GOLDENS_DIGEST = "805c41e8520bff5458645e22c98bdb530d1c866bea13431f9ace0b0520f88458"
+# (the look-back and the dream rebuilt as public parts: re-pinned for 88
+# goldens re-recorded and four new — party-wake, party-trip, party-acid,
+# party-tracer, hands-lines, palette-hands, palette-glass, acid-scene,
+# hands-glass-only, wired-outputs and echo-faces. A saved look-back opens as
+# effects (fx.on on) and its echoes as a delay, so trails and edges shift a
+# few levels and echo-faces' faces show the earlier picture; party-wake's
+# and party-tracer's solo scene+hands+through is now reached (four goldens
+# added). The owner checked the contact sheet by eye; DECISIONS says when
+# goldens are re-recorded.)
+GOLDENS_DIGEST = "cf35d5e9d6ac23d2b54ea3918cfa679eee09038662fa27eaa06d4e468c816e54"
 # the render names the pipelines' graph used, gone in plan 35 T4 (V2: the
 # render nodes are named in the new ids)
 OLD_RENDER_NAMES = ("ghost", "history", "readout", "capture", "cover", "grounded", "fx",
@@ -273,7 +288,7 @@ def test_renaming_moved_no_golden():
 
     doc = _manifest()
     kept = [e for e in doc["goldens"] if e["preset"] not in GOLDENS_SINCE]
-    assert len(kept) == 741
+    assert len(kept) == 745
     assert hashlib.sha256(json.dumps(kept).encode()).hexdigest() == GOLDENS_DIGEST
     for slug, said in doc["fixtures"].items():
         names = said["present"].get("nodes") or []
