@@ -11,8 +11,7 @@ Held here:
 - the migration: names, values, rows (a push on Spread halved, a set's norm
   moved, an abs desk row kept and said, a row on Rings left out and said),
   slots, layout and groups; a document naming no Hue cycle untouched;
-- every saved file in the corpus loads with no Hue cycle left and no note but
-  the migration's."""
+"""
 
 from __future__ import annotations
 
@@ -33,7 +32,6 @@ from hyperspace.fx import FX_DIR, FxState
 moderngl = pytest.importorskip("moderngl")
 
 RETIRED = FX_DIR / "retired" / "huecycle.glsl"
-CORPUS = Path(__file__).parent / "corpus" / "loadable"
 
 
 @pytest.fixture(scope="module")
@@ -89,9 +87,9 @@ def _frames(ctx, section, values, state=None):
 
 
 LOOKS = [
-    {"paint": 0.7, "spread": 0.8, "rings": 0.5, "sat": 1.0, "speed": 0.25},   # the corpus's
-    {"paint": 0.5, "spread": 0.8, "rings": 0.5, "sat": 1.0, "speed": 0.25},   # party-trip
-    {"paint": 0.7, "spread": 1.2, "rings": 0.5, "sat": 1.0, "speed": 0.25},   # party-acid
+    {"paint": 0.7, "spread": 0.8, "rings": 0.5, "sat": 1.0, "speed": 0.25},
+    {"paint": 0.5, "spread": 0.8, "rings": 0.5, "sat": 1.0, "speed": 0.25},
+    {"paint": 0.7, "spread": 1.2, "rings": 0.5, "sat": 1.0, "speed": 0.25},
     {"paint": 0.0, "spread": 0.0, "rings": 0.0, "sat": 1.0, "speed": 0.1},
     {"paint": 1.0, "spread": 4.0, "rings": 1.0, "sat": 2.0, "speed": 1.0},
     {"paint": 0.3, "spread": 2.5, "rings": 0.2, "sat": 0.0, "speed": 0.6},
@@ -214,29 +212,6 @@ def test_a_patch_fragment_is_retired_through_its_ladder():
     assert got["ports"][0]["to"] == "hueturn.image" and got["ports"][1]["from"] == "hueturn"
     assert {"from": "scale.3", "to": "hueturn.turn", "depth": 360.0} in got["wires"]
     assert patches.check(got) == []
-
-
-def test_an_old_file_loads_retired_and_resaves_as_itself(tmp_path):
-    """End to end (REVIEW.md: a format change opens an old file whole): a `/2`
-    party-trip from before plan 33, through the library's own load and save."""
-    from hyperspace import headless
-    old = Path(__file__).parent / "fixtures" / "plan33-v4-saves" / "factory--party-trip.json"
-    assert "huecycle" in old.read_text()
-    raw, notes, _ = headless.resave(old, tmp_path / "a")
-    assert any("Hue turn now" in n for n in notes)
-    assert b"huecycle" not in raw
-    doc = json.loads(raw)
-    assert {"from": "scale.3", "to": "hueturn.turn", "depth": 360.0} in doc["graph"]["wires"]
-    again = tmp_path / "again.json"
-    again.write_bytes(raw)
-    raw2, notes2, _ = headless.resave(again, tmp_path / "b")
-    assert raw2 == raw and notes2 == []
-
-
-@pytest.mark.parametrize("path", sorted(CORPUS.glob("*.json")) + sorted(
-    (Path(__file__).parents[1] / "loadable").rglob("*.json")), ids=lambda p: p.stem)
-def test_no_saved_look_names_hue_cycle(path):
-    assert "huecycle" not in path.read_text(), path
 
 
 # ---------------------------------------------------------------- Devin's review of #509

@@ -1,0 +1,95 @@
+"""Loadable patches and shows built in code, for the tests that need a library
+with something in it. A fresh test home is empty (`conftest.boot_home` seeds
+nothing); a test writes what it needs with `put` and `put_show`.
+
+Each builder's docstring lists exactly what the patch holds, and a test
+asserts only on that. Every builder writes the current schema
+(`loadable.SAVE_SCHEMA`) and leaves every value it does not name at the
+library's default.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from hyperspace import loadable
+from hyperspace.library import group_folder
+
+# the six analyzer bands, lanes 0-5, each pushing one rotation plane
+BAND_PLANES = ("ZW", "XW", "YW", "XY", "XZ", "YZ")
+
+
+def patch(name: str, *, graph: dict | None = None, values: dict | None = None,
+          routes: list | None = None, desk: list | None = None,
+          macros: dict | None = None) -> dict:
+    """A loadable patch document named `name`, holding only what is given."""
+    doc: dict = {"schema": loadable.SAVE_SCHEMA, "name": name,
+                 "graph": graph if graph is not None else {"frame": "wired"},
+                 "values": dict(values or {})}
+    if routes is not None:
+        doc["routes"] = list(routes)
+    if desk is not None:
+        doc["desk"] = list(desk)
+    if macros is not None:
+        doc["macros"] = dict(macros)
+    return doc
+
+
+def plain(name: str = "PLAIN") -> dict:
+    """The shape into the scene into All outputs, the hands laid over: no
+    effect, no route, no desk row, no macro."""
+    return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}],
+                              "wires": [{"from": "shape", "to": "scene.geometry"},
+                                        {"from": "scene", "to": "output.all.image"},
+                                        {"from": "hands", "to": "hands.layer.hands"},
+                                        {"from": "hands.layer", "to": "output.all.hands"}]})
+
+
+def modulated(name: str = "MODULATED") -> dict:
+    """A patch with a little of everything the GRAPH and ROUTING pages draw:
+
+    - the graph: the shape into the scene, the scene through acid then palette
+      into All outputs, the pattern onto the faces, the hands laid over;
+      acid and palette on;
+    - routes: each band lane 0-5 pushes its rotation plane (`BAND_PLANES`,
+      ±0.0625, scaled by `master.gain`) and `pattern.mod.<k>` (0.35); LFO 1
+      pushes `view.speed` (0.25);
+    - LFO 1 at depth 1 (`lfo.1.depth`);
+    - two desk rows: knob `cc:0:48` absolute onto `view.bright`, `cc:0:49`
+      onto `view.speed`.
+    """
+    wires = [{"from": "shape", "to": "scene.geometry"},
+             {"from": "scene", "to": "acid.image"},
+             {"from": "acid", "to": "palette.image"},
+             {"from": "palette", "to": "output.all.image"},
+             {"from": "pattern", "to": "shape.faces"},
+             {"from": "hands", "to": "hands.layer.hands"},
+             {"from": "hands.layer", "to": "output.all.hands"}]
+    routes = [{"source": f"lane:{k}", "target": f"rot.rate.{p}", "op": "push",
+               "value": 0.0625 if k % 2 == 0 else -0.0625, "scale": "master.gain"}
+              for k, p in enumerate(BAND_PLANES)]
+    routes += [{"source": f"lane:{k}", "target": f"pattern.mod.{k}", "op": "push", "value": 0.35}
+               for k in range(len(BAND_PLANES))]
+    routes.append({"source": "lfo:1", "target": "view.speed", "op": "push", "value": 0.25})
+    desk = [{"source": "cc:0:48", "target": "view.bright", "op": "abs", "feedback": "ring"},
+            {"source": "cc:0:49", "target": "view.speed", "op": "abs", "feedback": "ring"}]
+    return patch(name, graph={"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}],
+                              "wires": wires},
+                 values={"fx.acid.on": True, "fx.palette.on": True, "lfo.1.depth": 1.0},
+                 routes=routes, desk=desk)
+
+
+def put(home: Path, *docs: dict, folder: str | None = None) -> list[Path]:
+    """Write each patch document into `home`'s library as `<name>.json`
+    (under `folder` if given); returns the paths."""
+    out = []
+    base = Path(home) / group_folder("loadable")
+    if folder:
+        base = base / folder
+    base.mkdir(parents=True, exist_ok=True)
+    for doc in docs:
+        p = base / f"{doc['name']}.json"
+        p.write_text(json.dumps(doc, indent=1) + "\n")
+        out.append(p)
+    return out

@@ -132,10 +132,7 @@ Rules that follow from the order:
   another LFO's depth, a macro scaling a push, a `scale` that is itself
   modulated all land **this frame**
   (`tests/test_lfo.py::test_an_lfo_owning_another_lfos_depth_changes_its_output_the_same_frame`,
-  `tests/test_routing.py::test_a_macro_owned_by_a_hand_scales_a_lanes_push_the_same_frame`),
-  and every corpus loadable patch (`tests/corpus/presets/`) lands the same values as before, a frame
-  earlier where it was late
-  (`tests/test_routing.py::test_every_factory_loadable_lands_the_same_values_one_frame_earlier`).
+  `tests/test_routing.py::test_a_macro_owned_by_a_hand_scales_a_lanes_push_the_same_frame`).
   **Nothing reads a stale value but through a delay node**: a loop that
   passes through no `delay` modifier is refused — its last cable in table
   order is kept off (a loop of modifiers alone: its last modifier's input
@@ -587,10 +584,8 @@ no edge is hidden, and a window shows only its own wires.
   migrate to `scene → lookback → dream → composite → output`.
 - **Schema `/7`.** A save writes `/7` only; `graphmigrate` reads `/4`-`/6`
   as an explicit one-way migration with a note on load, and
-  `tools/migrate_library.py` rewrites a library (the 25 corpus files,
-  `tests/corpus/presets/`, are its output, their `/6` sources in
-  `tests/fixtures/factory-sources/`).
-  `graph.signature` and the goldens prove each migration. The depths onto
+  `tools/migrate_library.py` rewrites a library, checking each file draws
+  the same picture before and after on the golden rig (`golden_frames.picture`). The depths onto
   the effects' retapered params are moved without a schema bump
   (`units["fx.depth"]` marks a file; `tools/retaper_routes.py`, wave 0 T1).
 - **A new loadable patch and "preset only".** `LoadedPatch.new` lays `shape → scene →
@@ -670,11 +665,10 @@ What the order guarantees, each held by tests in `tests/test_render.py`,
 `tests/test_outputs.py`, `tests/test_ghost.py`, `tests/test_graph.py` and
 `tests/test_golden_frames.py`:
 
-- **Every golden frame is drawn byte for byte**: 789 frames (757 before plan 39; its four fixtures added 32, and eight backdrop frames were re-recorded for the honest blend, register row 448) — every
-  corpus loadable patch (`tests/corpus/presets/`, the twenty-four the manifest names; nothing ships with the app since 2026-10-28) in every output state, hands absent and present, the
-  other wirings, the fixture loadable patches (plan 30's three placements and
-  plan 28's two wire fixtures and plan 34's five among them) and a recorded cloud — on the gate
-  Mac's renderer ("Apple M3 Max"); elsewhere the test skips
+- **Every golden frame is drawn byte for byte**: each fixture loadable patch
+  under `tests/fixtures/presets/` (`golden_frames.FIXTURE_LOADABLES`) in every
+  output state, hands present, on the gate Mac's renderer ("Apple M3 Max");
+  elsewhere, or while no goldens are recorded, the test skips
   (`tests/test_golden_frames.py::test_every_golden_frame_is_drawn_byte_for_byte`).
 - **The graph is built once per window count and wiring and reused** (a mute rebuilds nothing), its order
   puts dependencies first, and a pipeline no view takes this frame does
@@ -1529,7 +1523,7 @@ docstring has the rest.
 | `modgraph.py` | the modulation graph as data and the order it runs in (plan 28 N0; named `patch.py` until plan 40, D1) | `ModNode`, `ModEdge`, `ModGraph`, `KINDS`, `PORTS`, `LFO_KNOBS`, `ENV_KNOBS`, `ordering`, `order`, `cycles`, `RENDER_VALUE` | a leaf (`tests/test_modgraph.py::test_modgraph_is_a_leaf`); dependencies first, ties in insertion order, no loop but through a delay (`tests/test_modgraph.py`) |
 | `modifiers.py` | the six modifier kinds as pure steps (plan 28 N1) | `Modifier`, `KINDS`, `PARAMS`, `INPUTS`, `OUT`, `ModState`, `step`, `smooth_motion`, `next_id`, `param_id` | imports only `motion` and `tapers`; the Router declares their params (`routing.declare_modifiers`) and steps them; never in `bindings.json` (`tests/test_modifiers.py`) |
 | `learn.py` | arming, completing and refusing a Learn; pick-then-map; a sink pick; Unbind | `row_for`, `whole_circle` (a hand's room lane: `position`, depth 1, no feel; plan 51), `Learn` (`arm`, `wants`, `accepts`, `learn_control`, `learn_source`, `learn_pad_button`, `learn_sink`, `sinks`, `pick`, `map_picked`, `unbind`, `pending`, `last`, `devices`), `BARE_WANTS`, `blocked`, `bound`, `centred_target`, `PUSH_DEPTH`, `LANE_DEPTH` | nothing completes a learn its `want` does not name; a refused desk learn stays armed; a non-modulatable target is refused for a hand; no learn writes a file (`tests/test_learn.py`) |
-| `deck.py` | the deck (plan 44 D1): today's per-deck singletons in one bundle, built in `app.main`'s order | `Deck` (`reg`, `view`, `table`, `router`, `lfos`, `envs`, `seq`, `clock`, `presets`, `graph`, `learn`, `undo`, `marks`, `renderer`, `hold`), `Deck.build`, `Deck.targets`, `DeckHooksMade`, `DiveFrame` (what an undo step holds beside the camera: the dive's framing and life, row 1018); `library.DeckLibrary` and `DeckProject` are a deck's views of the one library and show; `MetaController` (plan 44 D5a: the two decks and a `Pointer` per holder; `point`, `point_panel`, `on_air`, `off_air`), `KEYS`, `MOUSE` | one construction order for `app.main` and the headless `tests/test_undo.boot`: the meta controller's objects built between its lines are hooks (`hands`, `outputs`, `panel`, `devices`, `table`) called at their old places, so the registry's order is unmoved; the meta controller's own wiring (the library's band hooks, `control.library`) is the caller's, before `build`; `targets()` lists the deck itself first and the clock it builds; each hook returns its object, threaded by `build` to the hooks after it and recorded on a `DeckHooksMade`; `attach` / `startup` / `install` switch off the process's one-of-a-kind steps for a second deck; a headless deck builds no GL (no renderer, no hold); it changes no behaviour — the old order and the deck land every corpus loadable patch to the same state (`tests/test_deck.py`) |
+| `deck.py` | the deck (plan 44 D1): today's per-deck singletons in one bundle, built in `app.main`'s order | `Deck` (`reg`, `view`, `table`, `router`, `lfos`, `envs`, `seq`, `clock`, `presets`, `graph`, `learn`, `undo`, `marks`, `renderer`, `hold`), `Deck.build`, `Deck.targets`, `DeckHooksMade`, `DiveFrame` (what an undo step holds beside the camera: the dive's framing and life, row 1018); `library.DeckLibrary` and `DeckProject` are a deck's views of the one library and show; `MetaController` (plan 44 D5a: the two decks and a `Pointer` per holder; `point`, `point_panel`, `on_air`, `off_air`), `KEYS`, `MOUSE` | one construction order for `app.main` and the headless `tests/test_undo.boot`: the meta controller's objects built between its lines are hooks (`hands`, `outputs`, `panel`, `devices`, `table`) called at their old places, so the registry's order is unmoved; the meta controller's own wiring (the library's band hooks, `control.library`) is the caller's, before `build`; `targets()` lists the deck itself first and the clock it builds; each hook returns its object, threaded by `build` to the hooks after it and recorded on a `DeckHooksMade`; `attach` / `startup` / `install` switch off the process's one-of-a-kind steps for a second deck; a headless deck builds no GL (no renderer, no hold); it changes no behaviour |
 | `playlist.py` | the playlist, for installs (plan 44 D6): its file and the playing of one | `Playlist`, `Entry`, `Playing` (`select`, `play`, `stop`, `step`, `tick`, `left`, `edit`, `remove`, `set_dwell`, `add`), `read`, `save`, `register`, `LEAD_S`, and in `library` `PLAYLISTS`, `Library.save_playlist` | the meta controller's and an operator's verb: imports only `library`, and reaches the decks by the arguments it is given; a load through the deck off air's `LoadedPatch.load`, a fade only through `MetaController.crossfade`; nothing of it lands in a look |
 | `ui_browse.py` | choosing a patch to load, the meta controller's (register row 857): **load…** on GRAPH's deck row opens the library's `loadable/` folder in imgui-bundle's ImFileDialog (its texture loader set by the bundle's own symbol, `_setup`; the native dialog where that fails) and a pick lands on the deck off air by the pads' road (`DeckInstall.load_named`); `scrub` empties draw commands whose icon texture the dialog deleted mid-frame, before the frame is rendered (app.py) | `chip`, `open_patches`, `draw`, `scrub`, `take`, `start_dir`, `is_open` | a pick is mapped to its listed name (`Library.name_at`), a file that is no patch of the library refused in words; with no meta controller (a test's panel) it loads onto the panel's deck (`tests/test_ui_browse.py`) |
 | `ui_loadable.py` (save as) | **save as** beside **load…** on GRAPH's deck row (plan 83): one press fires `preset.save_new` on the panel's deck, a new patch beside the loaded one, never over a file; the chip shows the new name for `SAVED_S`; its ▾ (plan 88): **save as name…** (a name field on the row) and **save to location…** (`ui_browse.open_save`, the dialog in save mode, inside the library's patches folder), both `Install.save_named`, never over a file | `save_as_chip`, `save_as`, `save_as_label`, `save_as_w`, `save_named`, `begin_save_by_name`; `ui_browse.open_save`, `save_at`, `save_name`, `is_saving`, `is_loading`; `library.Install.save_named`, `next_save_name` | the chip's menu is `preset.save_new`'s, so Learn reaches it; `tests/test_save_live.py` |
@@ -1625,8 +1619,7 @@ The band → plane map is routes, not code in the renderer:
 `routing.legacy6_routes` makes one push row per band of `bands.BANDS`
 onto `rot.rate.<plane>` — SUB → ZW, BASS → XW, MIDB → YW (the three W
 planes), MID → XY, UPR → XZ, AIR → YZ — with each band's `dir` as the
-sign. Most of the corpus loadable patches carry those six rows (the hands and LFO
-loadable patches do not), and a loadable patch may re-aim them.
+sign. A loadable patch may carry those six rows, and may re-aim them.
 
 **The modulation patch** (plan 28). `Router.build_modgraph` reads the table
 — the performer rows, their gates and `scale`s, the macros' subscribers,
@@ -1913,9 +1906,8 @@ the hands — the effect instances the chain holds
 outputs as nodes, composites: plan 28); a second hands node is its own `Ghost`
 (`Renderer.ghost_of`) over a `GhostState` the loadable patch section keeps, so
 the render stack never declares a param. The golden frames
-(`tools/golden_frames.py`) pin every corpus loadable patch's picture
-(`tests/corpus/presets/`) in every state to the byte on the gate Mac, and the fixture loadable patches' (the
-placements and the wires among them).
+(`tools/golden_frames.py`) pin the fixture loadable patches' pictures in
+every state to the byte on the gate Mac.
 
 **Outputs.** `config.toml`'s `[[output.screens]]` lists up to
 `outputs.MAX_OUTPUTS` render outputs (no list is one). `app._windows`
@@ -1949,8 +1941,7 @@ page's list. Loadable patches may sit in folders under `presets/` (plan 48): the
 list walks them and names each `folder/NAME`, and the bank points by
 that name. **One tier** (2026-10-28): nothing ships with the app and there is
 no hidden list — every loadable patch is listed, loaded, renamed and trashed
-alike; the loadable patches the build used to ship are the goldens' corpus
-(`tests/corpus/`), read by no app code. Writes
+alike. Writes
 are atomic (a dot-named temp file, then `os.replace`), and a cloud
 client's conflict copy is listed under its own file stem. A library
 folder named but missing at launch (`Library.missing`) is never created:

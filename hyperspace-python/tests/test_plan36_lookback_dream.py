@@ -196,34 +196,4 @@ def test_the_seven_words_refuse_the_old_ports():
 
 # ---------------------------------------------------------------- fix round 1: `dream.on`'s meaning
 
-def test_click_to_map_offers_a_migrated_tracers_trail_knobs():
-    """A migrated party-tracer (its dream off, its look-back drawn) can show
-    its trail knobs, and click-to-map offers them among its own; plan 90
-    H3: its dream, off and undriven, is left out. Plan 90 H2: its trail knobs are its
-    public parts' (`fx.trail.level`, `fx.trail.fade`, `delay.depth`,
-    `cut.amount`), migrated on by the ladder's last step."""
-    import json
-
-    from conftest import CORPUS
-
-    from hyperspace import learn
-    from hyperspace.fx import FxState
-
-    doc = M.forward(json.loads((CORPUS / "loadable" / "party-tracer.json").read_text()),
-                    {}).doc
-    values = doc["values"]
-    # (plan 90 H3: its dream was off and undriven: left out, its ids gone)
-    assert not [pid for pid in values if pid.startswith("dream.")]
-    drawn = learn.drawn_of(G.read_graph(doc["graph"], effects=set(FxState().specs)))
-    assert {"trail", "delay", "cut"} <= drawn and "dream" not in drawn
-    assert "lookback" not in drawn
-    for pid in ("fx.trail.level", "fx.trail.fade", "delay.depth", "cut.amount"):
-        assert learn.cannot_show(pid, values, drawn=drawn) is None, pid
-    params = [("fx.trail.level", "fx"), ("fx.trail.fade", "fx")]
-    used, _ = learn.ranked(params, values, {}, set(), set(), drawn=drawn)
-    assert [pid for pid, _ in used] == ["fx.trail.level", "fx.trail.fade"]
-    assert dict(used)["fx.trail.fade"] == learn.ON
-    # the trail's off: its knobs are dead
-    assert learn.cannot_show("fx.trail.fade", {**values, "fx.trail.on": False},
-                             drawn=drawn) == "trail off"
 

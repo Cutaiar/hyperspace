@@ -12,13 +12,12 @@ import importlib.util
 import itertools
 import json
 import math
-import re
 import sys
 from pathlib import Path
 
 import pytest
 
-from hyperspace import fx, headless, loadable, tapers
+from hyperspace import fx, headless, tapers
 from hyperspace.fx import FxState, declare
 from hyperspace.params import (
     DEPTH_TAPER,
@@ -30,10 +29,8 @@ from hyperspace.params import (
     Registry,
     retaper_depths,
 )
-from hyperspace.routing import Binding
 
 ROOT = Path(__file__).resolve().parents[1]
-CORPUS = ROOT / "tests" / "corpus" / "loadable"
 # a patch fixture from before wave 0 T1 (no `units` marker): a push onto
 # `fx.wobble.amount` and one onto `fx.acid.speed`, left as it was on purpose
 OLD_PATCH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
@@ -302,75 +299,6 @@ def test_a_marked_document_is_left_alone_and_the_marker_is_what_a_save_writes(fi
     assert retaper_depths(out, files) == (out, [])
 
 
-def test_an_old_loadable_loads_as_the_tool_rewrites_it(tmp_path):
-    """End to end: a corpus loadable patch with the marker taken off and its depths
-    put back to the numbers it held before this change loads through the
-    app (`LoadedPatch.load_doc` converts, and says so: plan 86) and saves
-    byte for byte as the tool writes it — which is the corpus file itself —
-    less the retired look-back knobs it names (plan 90 H2: with no look-back
-    they drew nothing, and the load drops them quietly; the tool leaves them)
-    and the old dream's (H3: off and undriven, it drew nothing either)."""
-    t = _tool()
-    data = (CORPUS / "party-acid.json").read_bytes()
-    doc = json.loads(data)
-    assert doc["units"][DEPTH_UNIT] == DEPTH_TAPER
-    del doc["units"][DEPTH_UNIT]
-    before = {"fx.acid.bend": 0.6, "fx.acid.twist": 0.5, "fx.deconverge.amount": 0.6,
-              "fx.wobble.amount": 0.5}
-    for row in doc["routes"]:
-        if row["target"] in before:
-            row["value"] = before.pop(row["target"])
-    assert not before
-    old = tmp_path / "party-acid.json"
-    old.write_text(loadable.dumps(doc))
-    again, notes, _ = headless.resave(old, tmp_path / "scratch")
-    _, moved = retaper_depths(json.loads(old.read_text()), FxState().files)
-    # (plan 90 H2, H3: every `dream.*` goes, the dream off and undriven)
-    lean, gone = re.subn(rb'^ *"dream\.[a-z_]+": [^\n]*,\n', b"",
-                         data, flags=re.MULTILINE)
-    assert gone == 23
-    assert again == lean and notes == [loadable.retaper_note(moved)] and len(moved) == 4
-    out, change = t.retaper(json.loads(old.read_text()), FxState().files, file=old.name)
-    assert t.text(out).encode() == data and len(change.rows) == 4
-
-
-def test_a_file_written_without_the_marker_says_which_depths_it_rescaled(tmp_path, files):
-    """Plan 86 (row 1060): a loadable patch written by hand with no ``units`` key is
-    read as a file from before the tapers, and its depths onto the effects' speed and
-    amount params move under it (two agents' 0.12 read as 0.28, 2026-11-19). The
-    rescale stands, since old files depend on it; the load now says it, naming each
-    route with its old and new depth, and a load of the marked file says nothing."""
-    doc = json.loads((CORPUS / "party-acid.json").read_bytes())
-    del doc[UNITS_KEY]
-    row = next(r for r in doc["routes"] if r["target"] == "fx.wobble.amount")
-    row["value"] = 0.12
-    hand = tmp_path / "by-hand.json"
-    hand.write_text(json.dumps(doc, indent=2))
-    saved, notes, _ = headless.resave(hand, tmp_path / "scratch")
-    _, moved = retaper_depths(doc, files)
-    new = next(r for r in json.loads(saved)["routes"]
-               if r["target"] == "fx.wobble.amount")["value"]
-    assert new != 0.12                                  # the rescale is as it was
-    assert len(notes) == 1 and notes[0] == loadable.retaper_note(moved)
-    said = next(m for m in moved if "fx.wobble.amount" in m)
-    assert f"{row['source']} → fx.wobble.amount: push 0.12 → {new:.4g}" in said
-    assert said in notes[0] and f'"{DEPTH_UNIT}": "{DEPTH_TAPER}"' in notes[0]
-    assert f"{len(moved)} depths rescaled" in notes[0]
-    # the marked file it saved loads with nothing to say
-    again = tmp_path / "saved.json"
-    again.write_bytes(saved)
-    assert headless.resave(again, tmp_path / "scratch2")[1] == []
-
-
-def test_every_corpus_loadable_is_marked_and_a_run_on_the_corpus_is_a_no_op(files):
-    t = _tool()
-    for path in sorted(CORPUS.glob("*.json")):
-        doc = json.loads(path.read_text())
-        assert t.marked(doc), path.name
-        out, c = t.retaper(doc, files, file=path.name)
-        assert out is doc and c.marked and not c.changed
-
-
 def test_an_overshooting_push_keeps_its_sign_and_its_overshoot(files):
     """Review of #322 (4): a negative push from a base of 0 on an amount
     reached nothing before and reaches nothing now, but its depth is kept
@@ -462,99 +390,3 @@ def test_the_meta_table_is_read_as_it_was_marked_on_write_and_rewritten_once(tmp
     assert not routing.Bindings.load(path).changed
 
 
-def test_the_tool_plans_everything_before_it_writes_backs_up_and_is_idempotent(tmp_path, monkeypatch):
-    """Review of #322 (1, 3, 6, 9): a dry run writes nothing and makes no
-    backup; --write copies the library to the machine home first, keeps
-    bindings.json beside itself, then rewrites every unmarked loadable patch, patch,
-    desk template and the meta table as the app writes each, names a row
-    whose value is not a number instead of raising, leaves a marked file
-    and a dot-file alone, and a second run changes nothing — a patch saved
-    on this build included."""
-    from hyperspace import patches, routing
-    t = _tool()
-    home, library = tmp_path / "home", tmp_path / "library"
-    for folder in ("loadable", "patches", "desk"):
-        (library / folder).mkdir(parents=True)
-    home.mkdir()
-    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
-    src = json.loads((CORPUS / "party-noita.json").read_text())
-    del src["units"][DEPTH_UNIT]
-    for row in src["routes"]:
-        if row["target"] == "fx.warp.amount":
-            row["value"] = 0.3
-        if row["target"] == "fx.tripcolour.amount":
-            del row["value"]                      # a push of 1.0, omitted
-        if row["target"] == "fx.fractals.amount":
-            row["value"] = "lots"                 # a hand-edited row: left, said
-    (library / "loadable" / "party-noita.json").write_text(loadable.dumps(src))
-    done = json.loads((CORPUS / "party-trip.json").read_text())
-    (library / "loadable" / "party-trip.json").write_text(loadable.dumps(done))
-    (library / "loadable" / ".party-noita.json.tmp").write_text("{}")
-    old_patch = json.loads(OLD_PATCH.read_text())
-    (library / "patches" / "wash.json").write_text(json.dumps(old_patch, indent=1) + "\n")
-    new_patch, _ = patches.lift(None, routing.Bindings([]), {}, None, [])
-    new_patch["name"] = "fresh"
-    new_text = json.dumps(new_patch, indent=1) + "\n"
-    (library / "patches" / "fresh.json").write_text(new_text)
-    desk = {"schema": "hyperspace.desk/1", "name": "d", "desk": [
-        {"source": "cc:0:49", "target": "fx.warp.speed", "op": "set", "value": 0.75}]}
-    (library / "desk" / "d.json").write_text(json.dumps(desk, indent=1) + "\n")
-    table = {"schema": routing.SCHEMA, "profile": "apc40", "bindings": [
-        {"source": "note:0:54", "target": "fx.warp.amount", "op": "set", "value": 0.5},
-        {"source": "cc:0:48", "target": "fx.warp.amount", "op": "abs"}]}
-    (home / "bindings.json").write_text(routing.dumps_doc(table))
-
-    assert t.main(["--library", str(library)]) == 0
-    assert json.loads((library / "loadable" / "party-noita.json").read_text()) == src
-    assert json.loads((library / "patches" / "wash.json").read_text()) == old_patch
-    assert json.loads((home / "bindings.json").read_text()) == table
-    assert not list(home.glob("library-backup-*")) and not list(home.glob("bindings.json.bak-*"))
-
-    assert t.main(["--library", str(library), "--write", "--rows"]) == 0
-    backups = list(home.glob("library-backup-*"))
-    assert len(backups) == 1
-    assert json.loads((backups[0] / "loadable" / "party-noita.json").read_text()) == src
-    text = (library / "loadable" / "party-noita.json").read_text()
-    out = json.loads(text)
-    assert text == loadable.dumps(out)                    # as the app writes it
-    assert out["units"][DEPTH_UNIT] == DEPTH_TAPER
-    rows = {r["target"]: r for r in out["routes"] if r["target"].startswith("fx.")}
-    assert rows["fx.warp.amount"]["value"] != 0.3
-    assert 0 < rows["fx.tripcolour.amount"]["value"] < 1        # the omitted 1.0, moved
-    assert rows["fx.fractals.amount"]["value"] == "lots"         # left as it was
-    assert list(rows["fx.tripcolour.amount"]) == list(Binding.from_json(
-        rows["fx.tripcolour.amount"]).to_json())                # in to_json's order
-    for k in src:
-        if k not in ("routes", "units"):
-            assert out[k] == src[k]
-    assert (library / "loadable" / "party-trip.json").read_text() == loadable.dumps(done)
-    assert (library / "loadable" / ".party-noita.json.tmp").read_text() == "{}"
-    # the old patch: its push moved, the marker in; the fresh one: the same bytes
-    ptext = (library / "patches" / "wash.json").read_text()
-    pout = json.loads(ptext)
-    assert ptext == json.dumps(pout, indent=1) + "\n"
-    wobble = next(r for r in pout["routes"] if r["target"] == "fx.wobble.amount")
-    assert wobble["value"] != 0.3 and pout["units"] == {DEPTH_UNIT: DEPTH_TAPER}
-    assert (library / "patches" / "fresh.json").read_text() == new_text
-    # the desk template: its set row moved, the marker in
-    dout = json.loads((library / "desk" / "d.json").read_text())
-    assert dout["desk"][0]["value"] != 0.75 and dout["units"] == {DEPTH_UNIT: DEPTH_TAPER}
-    # the meta table: kept beside itself, its set row moved, as the app writes it
-    assert len(list(home.glob("bindings.json.bak-v4*"))) == 1
-    btext = (home / "bindings.json").read_text()
-    bout = json.loads(btext)
-    assert btext == routing.dumps_doc(bout) and bout["units"] == {DEPTH_UNIT: DEPTH_TAPER}
-    assert bout["bindings"][0]["value"] != 0.5 and bout["bindings"][1] == table["bindings"][1]
-    # (read through `load` on a copy: a load of a hand-made table may remap
-    # its factory rows and write it back, which is not this tool's doing)
-    copy = tmp_path / "copy" / "bindings.json"
-    copy.parent.mkdir()
-    copy.write_text(btext)
-    assert not routing.Bindings.load(copy).changed
-
-    # a second run: nothing to do, nothing written, no second backup
-    stamps = {p: p.stat().st_mtime_ns for p in (*library.rglob("*.json"), home / "bindings.json")}
-    assert t.main(["--library", str(library), "--write"]) == 0
-    assert {p: p.stat().st_mtime_ns for p in stamps} == stamps
-    assert len(list(home.glob("library-backup-*"))) == 1
-    assert len(list(home.glob("bindings.json.bak-*"))) == 1

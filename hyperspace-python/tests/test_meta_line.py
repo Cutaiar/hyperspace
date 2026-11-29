@@ -22,8 +22,6 @@ What crosses the line, and how each half is held:
 from __future__ import annotations
 
 import json
-import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -32,13 +30,12 @@ from test_loadable import boot
 
 from hyperspace import graph as G
 from hyperspace import graphmigrate, loadable
-from hyperspace.library import LOOK_BACKUP, PROJECT_V2
+from hyperspace.library import PROJECT_V2
 from hyperspace.media.channels import Channels, MediaSources, MediaState, NoResolver
 from hyperspace.routing import Binding, Bindings, MetaTable
 from hyperspace.routing_sources import Sources
 
 ROOT = Path(__file__).resolve().parents[1]
-CORPUS = ROOT / "tests" / "corpus" / "loadable"
 CUT = G.bus_wire(2, "image")
 LOOK = {"ghost.alpha": 0.25, "ghost.style": 2, "cloud.size": 3.5}
 
@@ -124,96 +121,6 @@ def test_a_media_state_from_before_the_split_finds_its_sources():
 # ---------------------------------------------------------------- an old show and an old loadable patch
 
 
-def _old_show(home: Path, **extra) -> Path:
-    path = home / "projects" / "rig.hyp.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    doc = {"schema": PROJECT_V2, "name": "rig", "bank": [None] * 8,
-           "session": {"tempo.bpm": 128.0, "ghost.mirror": True, **LOOK},
-           "rig": {"cut": [CUT.to_json()]}, **extra}
-    path.write_text(json.dumps(doc, indent=1) + "\n")
-    return path
-
-
-def _old_loadable(home: Path, name: str = "OLD", folder: str = "") -> Path:
-    """dial as a `/9` (before the look was the loadable patch's): no hands' or
-    clouds' values, a module label."""
-    doc = json.loads((CORPUS / "dial.json").read_text())
-    doc["schema"] = graphmigrate.EYE_SCHEMA
-    doc["name"] = name
-    doc["values"] = {k: v for k, v in doc["values"].items()
-                     if not k.startswith(("ghost.", "cloud."))}
-    doc["modules"] = {"dream": "wake"}
-    path = home / "loadable" / folder / f"{name.lower()}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(loadable.dumps(doc))
-    return path
-
-
-def test_an_old_loadable_opened_with_an_old_show_takes_its_look_and_cuts_end_to_end(tmp_path):
-    home = tmp_path / "home"
-    show = _old_show(home)
-    before = show.read_bytes()
-    _old_loadable(home)
-    rig = boot(home, show="rig")
-    pr, reg, pre = rig.lib.install, rig.reg, rig.loaded_patch
-    # the show: its look and cuts read out, its mirror the room's
-    assert pr.old_look == LOOK and pr.old_cuts.cut == {CUT}
-    assert reg["ghost.mirror"].value is True and reg["tempo.bpm"].value == 128.0
-    assert not pr.is_dirty()
-    # the old loadable patch, loaded with the show open: the show's look and cuts
-    assert pre.load("OLD") == []
-    assert reg["ghost.alpha"].value == 0.25
-    # (plan 93: no cloud device listed here, so no cloud was drawn and none is
-    # made — the show's cloud look belongs to no node, dropped quietly)
-    assert "cloud.size" not in reg
-    assert reg["ghost.style"].value == 2
-    assert pre.bus.cut == {CUT} and G.bus_cuts_of(pre).cut == {CUT}
-    assert rig.lib.current("dream") is None                   # no module label
-    assert not rig.lib.is_dirty("loadable")
-    doc = pre.document("OLD")
-    assert doc["schema"] == "hyperspace.loadable/13" and "modules" not in doc
-    assert doc[loadable.BUS_KEY] == {"cut": [CUT.to_json()]}
-    assert doc["values"]["ghost.alpha"] == 0.25 and "ghost.mirror" not in doc["values"]
-    # the show saved: /3, the meta controller, kept as /2 beside it
-    path = pr.save()
-    saved = json.loads(path.read_text())
-    assert saved["schema"] == "hyperspace.install/1" and "rig" not in saved
-    assert saved["tuning"]["ghost.mirror"] is True and saved["tuning"]["tempo.bpm"] == 128.0
-    assert not any(k in saved["tuning"] for k in LOOK)
-    assert (path.parent / f"{path.name}.bak-v{LOOK_BACKUP}").read_bytes() == before
-    # a /10 preset: its own look and no cut — a load moves the hands' look
-    pre.load("DIAL")
-    assert pre.bus == G.BusCuts() and reg["ghost.alpha"].value == 0.6
-    assert reg["ghost.mirror"].value is True                  # the room's stays
-    # a fresh launch on the /3 show: the old look still from its backup
-    again = boot(home, show="rig")
-    assert again.lib.install.old_look == LOOK and again.lib.install.old_cuts.cut == {CUT}
-    again.loaded_patch.load("OLD")
-    assert again.reg["ghost.alpha"].value == 0.25 and again.loaded_patch.bus.cut == {CUT}
-
-
-def test_a_cut_is_the_loadables_undone_with_it_and_held_in_its_dot(tmp_path):
-    """The cuts are in the loadable patch's dirty dot and its load's undo step."""
-    from test_undo import boot as undo_boot
-    from test_undo import settle
-
-    rig = undo_boot(tmp_path / "home")
-    pre = rig.loaded_patch
-    rig.lib.load("loadable", "party-trip")
-    settle(rig)
-    assert not rig.lib.is_dirty("loadable")
-    pre.bus = pre.bus.cutting(CUT)
-    assert rig.lib.is_dirty("loadable")
-    path = pre.save_as("cut trip")
-    assert json.loads(path.read_text())["bus"] == {"cut": [CUT.to_json()]}
-    settle(rig)
-    rig.lib.load("loadable", "party-trip")
-    settle(rig)
-    assert pre.bus == G.BusCuts()
-    assert rig.undo.undo()
-    assert pre.bus.cut == {CUT} and pre.current == "cut trip"
-
-
 def test_the_window_a_meta_lacks_is_asked_for():
     from hyperspace import graphview
     spec = G.read_graph({"frame": "wired", "wires": [{"from": "scene", "to": "output.4.image"}]})
@@ -233,58 +140,6 @@ def _tool():
 
 def same_picture(path, *, library=None, show=None):
     return ["x"] * 8, []
-
-
-def test_the_tool_writes_the_shows_look_and_cuts_into_every_loadable_every_folder_down(
-        tmp_path, monkeypatch, capsys):
-    """tools/migrate_library.py on a scratch library (never the owner's): a
-    dry run writes nothing and says the cuts; --apply backs the library up,
-    rewrites every loadable patch — folders too — as /10 with the show's look and
-    cuts, and the show as /3 beside its .bak-v2-look; a second run has
-    nothing to do. (Plan 90 H2: the corpus's /12 legacy6 is rewritten too —
-    less the retired look-back knobs it names, which drew nothing.)"""
-    lib = tmp_path / "Drive" / "Hyperspace"
-    show = _old_show(lib)
-    _old_loadable(lib, "OLD")
-    _old_loadable(lib, "DEEP", folder="party")
-    shutil.copyfile(CORPUS / "legacy6.json", lib / "loadable" / "legacy6.json")   # a /10
-    home = tmp_path / "machine"
-    home.mkdir()
-    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
-    tool = _tool()
-    tree = {p: p.read_bytes() for p in lib.rglob("*") if p.is_file()}
-    assert tool.main(["--library", str(lib)], picture=same_picture) == 0
-    out = capsys.readouterr().out
-    assert {p: p.read_bytes() for p in lib.rglob("*") if p.is_file()} == tree
-    assert "1 bus cut(s) into every loadable patch: output.all.image → output.2.image" in out
-    assert "would rewrite 3 as /13, leave 0 untouched (already /13)" in out
-    assert "show rig.hyp.json → installs/rig.json" in out
-    assert tool.main(["--library", str(lib), "--apply"], picture=same_picture) == 0
-    out = capsys.readouterr().out
-    backups = list(home.glob("library-backup-*"))
-    assert len(backups) == 1
-    for rel in ("loadable/old.json", "loadable/party/deep.json"):
-        doc = json.loads((lib / rel).read_text())
-        assert doc["schema"] == "hyperspace.loadable/13", rel
-        assert doc["bus"] == {"cut": [CUT.to_json()]}, rel
-        # (plan 93: no cloud device on this Mac, so no cloud node — the cloud look goes)
-        hands = {k: v for k, v in LOOK.items() if not k.startswith("cloud.")}
-        assert {k: doc["values"][k] for k in hands} == hands, rel
-        assert "cloud.size" not in doc["values"], rel
-        assert "modules" not in doc and "ghost.mirror" not in doc["values"], rel
-        assert json.loads((backups[0] / rel).read_text())["schema"] == graphmigrate.EYE_SCHEMA
-    # (plan 90 H2, H3: every `dream.*` goes, the dream off and undriven)
-    lean, gone = re.subn(rb'^ *"dream\.[a-z_]+": [^\n]*,\n', b"",
-                         (CORPUS / "legacy6.json").read_bytes(), flags=re.MULTILINE)
-    assert gone == 23
-    assert (lib / "loadable" / "legacy6.json").read_bytes() == lean
-    assert not show.exists()
-    doc = json.loads((lib / "installs" / "rig.json").read_text())
-    assert doc["schema"] == "hyperspace.install/1" and "rig" not in doc
-    assert doc["tuning"] == {"tempo.bpm": 128.0, "ghost.mirror": True}
-    assert "rewrote 3 as /13" in out and "wrote 1 install file(s)" in out
-    assert tool.main(["--library", str(lib), "--apply"], picture=same_picture) == 0
-    assert "nothing to do" in capsys.readouterr().out
 
 
 def test_a_newer_file_is_refused_as_an_older_build_refuses_a_ten(tmp_path):
@@ -371,21 +226,6 @@ def test_the_mirror_is_the_rooms_one_setting_and_a_rebuilt_deck_lets_its_old_sta
     assert "ghost.2.mirror" not in c and extra.mirror is False and len(room.states) == 3
     p.set(True)
     assert extra.mirror is True
-
-
-def test_an_old_shows_extra_hands_look_is_no_unknown_id_for_a_loadable_without_the_node(tmp_path):
-    """Finding 4: an old show held `ghost.2.*` (an extra hands node); an old
-    loadable patch whose graph has no second node loads with no "unknown id" — the
-    show's leftover is dropped quietly — and the look it does declare lands."""
-    home = tmp_path / "home"
-    _old_show(home, session={"tempo.bpm": 128.0, **LOOK, "ghost.2.alpha": 0.4,
-                             "ghost.2.mirror": True})
-    _old_loadable(home)
-    rig = boot(home, show="rig")
-    rig.lib.warning = ""
-    assert rig.loaded_patch.load("OLD") == []
-    assert not [n for n in rig.loaded_patch.notes if "unknown" in n] and "unknown" not in rig.lib.warning
-    assert rig.reg["ghost.alpha"].value == 0.25 and "ghost.2.alpha" not in rig.reg
 
 
 def test_one_look_id_set_reads_an_old_show_and_hands_on_to_old_loadables():

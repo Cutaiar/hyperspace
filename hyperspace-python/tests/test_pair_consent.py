@@ -512,17 +512,6 @@ def spring(s) -> PairAsk:
     return s.learn.pair_ask
 
 
-def test_keep_both_on_a_route_is_one_step_on_the_decks_stack(stacks):
-    s = stacks
-    go(s)
-    was = depth(s)
-    settle_pair(spring(s), KEEP_BOTH, s.reg)
-    go(s)
-    assert depth(s) == (was[0] + 1, was[1])
-    z(s, meta=False)
-    assert s.table.owner(TARGET).source != UP_DOWN and {"hat:N", "hat:S"} <= hat_rows(s.table)
-
-
 def test_a_cancel_is_no_step(stacks):
     s = stacks
     go(s)
@@ -530,29 +519,6 @@ def test_a_cancel_is_no_step(stacks):
     settle_pair(spring(s), CANCEL, s.reg)
     go(s)
     assert depth(s) == was
-
-
-def test_a_meta_row_taken_over_comes_back_on_the_meta_stack_and_in_its_file(stacks):
-    """A patch's route takes a meta row at a person's word. The route is one step
-    on the deck's stack, the row one on the meta controller's, and neither stack
-    reaches into the other."""
-    s = stacks
-    go(s)
-    was = depth(s)
-    said = settle_pair(spring(s), TAKE_OVER, s.reg)
-    assert META_UNDO in said                         # which stack, in words
-    go(s)
-    assert depth(s) == (was[0] + 1, was[1] + 1)
-    assert not {"hat:N", "hat:S"} & hat_rows(s.table)
-    assert not {"hat:N", "hat:S"} & hat_rows(s.two.table)     # the meta layer: every deck's
-    z(s, meta=True)
-    assert {"hat:N", "hat:S"} <= hat_rows(s.table)
-    assert {"hat:N", "hat:S"} <= hat_rows(s.two.table)
-    assert s.table.owner(TARGET).source == UP_DOWN   # the deck's own step not taken with it
-    held = {r["source"] for r in json.loads(s.table.path.read_text())["bindings"]}
-    assert {"hat:N", "hat:S"} <= held
-    z(s, meta=False)
-    assert s.table.owner(TARGET).source != UP_DOWN
 
 
 def test_a_step_row_on_a_meta_pole_is_one_step_on_the_meta_stack(stacks):

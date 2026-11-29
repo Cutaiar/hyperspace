@@ -59,7 +59,7 @@ def reg(tmp_path_factory):
     """The app's registry as a fresh home boots it (conftest.boot_home: the
     view, the effects, the LFOs 1–4, the clock), with the envelope bank
     and an envelope 6 declared — every id a patch's voice spawns under."""
-    rig = boot_home(tmp_path_factory.mktemp("home"), corpus=False)
+    rig = boot_home(tmp_path_factory.mktemp("home"))
     envs = envelope.Envelopes()
     envelope.register(rig.reg, envs)
     envs.add(6)

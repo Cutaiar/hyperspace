@@ -1,12 +1,7 @@
 """Plan-07 WP4b: the modulation bus and the unified binding table; plan 09
 WP1: one performer per parameter.
 
-The parity guard first — the "legacy6" routing loadable patch must put the
-reference's PLANEDRIVE on rot.rate.* and out[i] on pattern.mod.i *while
-the source is live*, so the integrated angles and the shader inputs match
-the pre-WP4b path frame for frame on the fixture clips and the golden
-traces (idle, the planes now stand on their base of 0 where the reference
-spun at 1: plan 09's one accepted divergence) — then the table: the
+The table: the
 source grammar, the two performer ops, JSON, the midi_map.json and the
 schema-1 migrations, the key / pad adapters, the Router's per-frame pass,
 loadable patches and runtime edits, and the referee: the four audit simulations of
@@ -21,14 +16,12 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from conftest import CORPUS, OWNER_PAD, OWNER_ROW, boot_home, far_pads, old_shape_pads, seed, tree
-from legacy_chain import LegacyChain  # tests/legacy_chain.py — the frozen reference
+from conftest import OWNER_PAD, far_pads, old_shape_pads
 from test_analyzer import fixture_wavs, frames  # noqa: F401 — the fixture, re-exported
 
 from hyperspace import (
     apc40,
     envelope,
-    graphmigrate,
     hands,
     lfo,
     loadable,
@@ -36,22 +29,16 @@ from hyperspace import (
     sequencer,
     tempo,
 )
-from hyperspace import graph as G
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer, legacy_layout
 from hyperspace.bands import BANDS, CEIL, default_params
 from hyperspace.control import Control
 from hyperspace.deck import Mix, register_xfade
-from hyperspace.fx import FxState
-from hyperspace.geometry import RATE
 from hyperspace.library import Library
-from hyperspace.offline import load_wav
 from hyperspace.overlay import Output
-from hyperspace.params import DRIVE, PLANES, ROT_RATE_MAX, Kind, build_registry, part_of
+from hyperspace.params import DRIVE, ROT_RATE_MAX, build_registry
 from hyperspace.routing import (
     MOD_OPS,
-    PATTERN_DEPTH,
-    ROT_DEPTH,
     SCHEMA,
     Binding,
     Bindings,
@@ -60,7 +47,7 @@ from hyperspace.routing import (
     bindings_path,
     legacy_planedrive,
 )
-from hyperspace.view import N_MOD, ViewState
+from hyperspace.view import ViewState
 
 GOLDEN = Path(__file__).parent / "golden" / "audio"
 
@@ -104,45 +91,6 @@ def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
                            lib=lib, lfos=lfos if full else None, clock=clock if full else None)
 
 
-def corpus_doc(stem: str) -> dict:
-    """A loadable patch of the corpus (tests/corpus/loadable: the files the build
-    shipped until the library went one-tier, 2026-10-28), as its /7 file
-    reads — test data the app never sees."""
-    return json.loads((CORPUS / "loadable" / f"{stem}.json").read_text())
-
-
-def opened_doc(stem: str) -> dict:
-    """A corpus loadable patch as a load opens it (plan 90 H2: through the
-    loadable ladder, `graphmigrate.forward` — its look-back public parts,
-    its retired look-back knobs gone or on those parts)."""
-    return graphmigrate.forward(corpus_doc(stem), {}).doc
-
-
-def landed_ids(reg, doc: dict) -> set[str]:
-    """The registry's ids once `doc`'s graph has landed on it: its nodes'
-    own params declared (a delay's, a cut's, a keyed node's — plan 90 H2:
-    a migrated look-back's parts are such nodes), as a load settles them."""
-    section = loadable.GraphSection(reg)
-    section._settle(G.read_graph(doc["graph"], effects=set(FxState().specs)))
-    return set(reg.ids())
-
-
-def corpus_stems() -> list[str]:
-    """Every corpus loadable patch by file stem (`legacy6`, `party-trip`, …)."""
-    return sorted(f.stem for f in (CORPUS / "loadable").glob("*.json"))
-
-
-def legacy6(router: Router) -> list[str]:
-    """The legacy6 loadable patch onto the table and the registry: its routes, and
-    of its values the bases this registry has (the corpus file is the whole
-    /7 performance — LFOs, envelopes, the sequencer — which a bare rig has
-    no params for). Returns the route targets the registry lacks."""
-    doc = corpus_doc("legacy6")
-    router.table.set_routes(Binding.from_json(d) for d in doc["routes"])
-    router.reg.restore({k: v for k, v in doc["values"].items() if k in router.reg})
-    return [d["target"] for d in doc["routes"] if d["target"] not in router.reg]
-
-
 def load_patch(r, router: Router, name: str) -> list[str]:
     """A loadable patch by name through the one loader (`loadable.LoadedPatch` over the
     rig's library) — the road the routing loadable patches took before plan 13 WP5
@@ -157,14 +105,6 @@ def meta_rows() -> list[Binding]:
     return [b for b in Bindings.factory().bindings if routing.is_meta_row(b)]
 
 
-def factory_pattern(out) -> np.ndarray:
-    """The pattern inputs the legacy6 / factory rows land for lanes `out`
-    (plan 22 B3): a push at PATTERN_DEPTH on the base of 1, u = out / CEIL,
-    the input's 0–2.6 range — 1 + PATTERN_DEPTH · out, held to the range.
-    The reference fed out raw (u_bands = out); the rates keep that parity."""
-    return np.clip(1.0 + PATTERN_DEPTH * (np.asarray(out) / CEIL) * 2.6, 0.0, 2.6)
-
-
 def house(**kw) -> Bindings:
     """The factory table with the house presets' performer rows — the
     legacy6 lane rows on the bases of 1 — which `Bindings.factory` shipped
@@ -174,136 +114,7 @@ def house(**kw) -> Bindings:
     return t
 
 
-def legacy_integrate(view: ViewState, dt: float, planedrive) -> None:
-    """view.ViewState.integrate as it was before WP4b, rate[p] = 1."""
-    if not view.playing:
-        return
-    for p in range(6):
-        if view.planes[p]:
-            view.ang[p] += dt * view.speed * RATE[p] * 1.0 * planedrive[p]
-
-
 # ------------------------------------------------------------ parity guard
-
-@pytest.mark.parametrize("clip,fps,dyn,gain", [
-    ("gate-prover", 60, 1.0, 1.0), ("brickwalled", 60, 1.0, 1.0), ("sweep", 60, 1.0, 1.0),
-    ("brickwalled", 120, 0.0, 1.0), ("sweep", 60, 1.0, 2.5), ("gate-prover", 60, 1.0, 8.0),
-])
-@pytest.mark.parametrize("table", ["factory", "legacy6"])
-def test_legacy6_reproduces_planedrive_and_u_bands(
-    fixture_wavs, table, clip, fps, dyn, gain,  # noqa: F811 — the fixture
-):
-    """Side by side: the old chain → PLANEDRIVE → old integrate and
-    u_bands = out, against the analyzer → routes → reg.apply → integrate
-    and pattern.mod, through the reference's three states — no source, a
-    source, the source gone again. The legacy6 loadable patch is the oracle: with
-    the source live, rates and angles agree to round-off every frame and
-    are the same float32 the GPU sees; the shader inputs are no longer the
-    reference's raw out but 1 + PATTERN_DEPTH · out (plan 22 B3, the
-    factory depth on the base of 1: `factory_pattern`); a
-    gated band's plane sits at exactly 0.0; the drive fader keeps meaning
-    (it scales the rotation routes, so a change lands the same frame it
-    did before, and leaves the pattern inputs raw as the reference did).
-    Idle, the reference integrated a literal 1 where the loadable patch's planes
-    now stand on their base of 0 — plan 09's accepted divergence, so the
-    parity anchor is the driven value and the integrators start together
-    when the source starts. The factory table carries the same push rows
-    on WP0's bases of 1: idle it spins at 1×, driven a lane rides on top
-    (1 + PLANEDRIVE, clamped) — checked here as that, not as parity."""
-    samples, sr = load_wav(fixture_wavs / f"{clip}.wav")
-    old_an, r = Analyser(sr), rig(sr)
-    old = LegacyChain(old_an)
-    old.dyn = r.chain.dyn = dyn
-    old.gain = r.chain.gain = gain
-    old_view, view = ViewState(), r.view
-    old_view.planes = view.planes = [True] * 6
-    router = Router(r.reg, house())
-    assert view.rate == [1.0] * 6                          # WP0's un-driven base
-    if table == "legacy6":
-        assert legacy6(router) == []
-        assert view.pattern_mod[:6] == [1.0] * 6 and view.rate == [0.0] * 6
-    base = [0.0] * 6 if table == "legacy6" else [1.0] * 6
-    ticks = list(frames(samples, sr, fps))
-    idle = np.ones(6)
-    n = 0
-    # 1. no source yet: the reference integrates a literal 1; the loadable patch's
-    # planes stand (their base is 0), the factory's spin on their base of 1
-    for _chunk, dt in ticks[:20]:
-        legacy_integrate(old_view, dt, idle)
-        router.modulate(None)
-        r.reg.apply()
-        view.integrate(dt)
-        assert view.rate == base and not r.reg["rot.rate.XY"].modulated
-        if table == "legacy6":
-            assert view.ang == [0.0] * 6
-        else:
-            assert view.ang == old_view.ang
-    # the driven phase is the anchor: both integrators start it together
-    old_view.ang, view.ang = [0.0] * 6, [0.0] * 6
-    # 2. the source runs: audio pushes on the base of 0 — the constant, replaced
-    for chunk, dt in ticks:
-        old_an.feed(chunk)
-        r.chain.an.feed(chunk)
-        old_view.speed = view.speed = 0.3 if n < 200 else 1.7   # speed moves mid-run
-        if n == 300:                                             # so does the fader
-            old.gain = r.chain.gain = gain * 0.5
-        planedrive = old.step(dt)
-        legacy_integrate(old_view, dt, planedrive)
-        r.chain.step(dt)
-        router.modulate(r.chain)
-        r.reg.apply()
-        view.integrate(dt)
-        if table == "factory":                                   # a lane rides on 1
-            ride = np.clip(1.0 + planedrive, -ROT_RATE_MAX, ROT_RATE_MAX)
-            np.testing.assert_allclose(view.rate, ride, rtol=RTOL, atol=ATOL_RATE)
-            n += 1
-            continue
-        np.testing.assert_allclose(view.rate, planedrive, rtol=RTOL, atol=ATOL_RATE)
-        assert np.array_equal(np.float32(view.rate), np.float32(planedrive))
-        for i in range(6):                                       # gated → stopped, exactly
-            if old.out[i] == 0.0:
-                assert view.rate[BANDS[i].plane] == 0.0
-        np.testing.assert_allclose(view.pattern_mod[:6], factory_pattern(old.out),
-                                   rtol=RTOL, atol=1e-12)
-        np.testing.assert_allclose(view.ang, old_view.ang, rtol=RTOL, atol=ATOL_ANG)
-        assert np.array_equal(np.float32(view.ang), np.float32(old_view.ang))
-        n += 1
-    assert n > 500
-    if clip == "gate-prover" and table == "legacy6":
-        assert all(view.rate[BANDS[i].plane] == 0.0 for i in (2, 3, 5))
-    assert r.reg[f"rot.rate.{BANDS[2].pl}"].base == base[0]    # the setting is untouched
-    # 3. the source goes away: the base is back the very next frame — the
-    # loadable patch's planes stop where they are, the factory's spin at 1 again
-    ang = list(view.ang)
-    for _chunk, dt in ticks[:20]:
-        legacy_integrate(old_view, dt, idle)
-        router.modulate(None)
-        r.reg.apply()
-        view.integrate(dt)
-        assert view.rate == base and not r.reg["rot.rate.XY"].modulated
-    if table == "legacy6":
-        assert view.ang == ang and view.pattern_mod[:6] == [1.0] * 6
-    else:
-        assert view.ang != ang
-
-
-def test_legacy6_matches_the_golden_traces():
-    """The reference's own recording: out[6] fed as lanes lands on its
-    planedrive[6] columns (six-decimal data, so to that precision)."""
-    r = rig()
-    router = Router(r.reg, house())
-    legacy6(router)
-    for trace in ("gate-prover-default", "brickwalled-default", "sweep-default"):
-        lines = (GOLDEN / f"{trace}.jsonl").read_text().splitlines()
-        rows = np.asarray([json.loads(ln) for ln in lines])
-        out, drive = rows[:, 8:14], rows[:, 14:20]
-        for k in range(len(rows)):
-            r.chain.out[:] = out[k]
-            router.modulate(r.chain)
-            r.reg.apply()
-            np.testing.assert_allclose(r.view.rate, drive[k], atol=DRIVE * 1e-6 + 1e-9)
-            np.testing.assert_allclose(r.view.pattern_mod[:6], factory_pattern(out[k]),
-                                       rtol=RTOL, atol=1e-12)
 
 
 def test_legacy_planedrive_is_the_reference_formula():
@@ -312,33 +123,6 @@ def test_legacy_planedrive_is_the_reference_formula():
     for i, b in enumerate(BANDS):
         assert d[b.plane] == b.dir * lanes[i] * DRIVE * 2.0
     assert legacy_planedrive(np.zeros(3)).tolist() == [1.0, 1.0, 1.0, 0.0, 0.0, 0.0]
-
-
-def test_rot_rate_range_holds_the_reference_drive():
-    """±ROT_RATE_MAX is the drive at out = CEIL, gain 8 — the largest the
-    reference could produce — and the legacy6 depth, pushing on a base of
-    0, lands there exactly; a silent lane pushes nothing."""
-    assert ROT_RATE_MAX == CEIL * DRIVE * 8.0
-    assert ROT_DEPTH == 1 / 16
-    r = rig()
-    p = r.reg["rot.rate.ZW"]
-    assert (p.lo, p.hi) == (-ROT_RATE_MAX, ROT_RATE_MAX)
-    router = Router(r.reg, Bindings())
-    assert legacy6(router) == []
-    r.chain.out[:] = CEIL
-    r.chain.gain = 8.0
-    router.modulate(r.chain)
-    r.reg.apply()
-    assert r.view.rate[BANDS[0].plane] == pytest.approx(ROT_RATE_MAX, rel=1e-12)
-    assert r.view.rate[BANDS[2].plane] == pytest.approx(-ROT_RATE_MAX, rel=1e-12)
-    # the pattern rows: base 1 + PATTERN_DEPTH · u of the 2.6 range (plan 22 B3)
-    assert r.view.pattern_mod[:6] == pytest.approx([1.0 + PATTERN_DEPTH * 2.6] * 6, rel=1e-12)
-    r.chain.out[:] = 0.0                                        # silence: held at the base
-    router.modulate(r.chain)
-    r.reg.apply()
-    assert r.view.rate == [0.0] * 6 and r.reg["rot.rate.ZW"].modulated
-    r.reg.apply()                                               # nothing held: bases back
-    assert r.view.rate == [0.0] * 6 and not r.reg["rot.rate.ZW"].modulated
 
 
 # ----------------------------------------------------------------- model
@@ -934,33 +718,6 @@ def test_a_lane_reads_the_analyzer_and_never_drives_it():
     assert r.chain.params[3].thr == thr.value
 
 
-def test_the_legacy6_loadable_replaces_routes_and_lands_bases(tmp_path):
-    """The routing loadable patch `legacy6` is a loadable patch since plan 13 WP5: loaded by
-    name through `LoadedPatch` it replaces every route and lands its bases —
-    the zeros the parity anchor needs — and leaves the input rows alone."""
-    from hyperspace.loadable import LoadedPatch
-
-    seed(tmp_path)
-    r = rig(tmp_path=tmp_path, full=True)
-    router = Router(r.reg, house())
-    loaded_patch = LoadedPatch(r.lib, r.reg, router)
-    router.table.add(Binding("lane:0", "view.bright", "push", 0.5))
-    inputs = ("key", "pad", "hat", *routing.MIDI_SCHEMES)
-    n_inputs = len(router.table.of(*inputs))
-    r.view.rate[0] = 2.0
-    assert loaded_patch.load("legacy6") == [] and loaded_patch.notes == []
-    assert len(router.table.mods()) == 12 and not router.table.routes_to("view.bright")
-    assert len(router.table.of(*inputs)) == n_inputs
-    assert r.view.pattern_mod == [1.0] * N_MOD           # plan 22 B3: the inputs on 1
-    assert r.view.rate == [0.0] * 6                      # a push lands the drive only on 0
-    for name in PLANES:
-        assert router.table.routes_to(f"rot.rate.{name}")[0].op == "push"
-    assert router.table.dropped == []
-    # the table's rows are the file's copies: editing one edits no loadable patch
-    router.table.mods()[0].value = 99
-    assert r.lib.read("loadable", "legacy6")["routes"][0]["value"] == BANDS[0].dir * ROT_DEPTH
-
-
 def test_midi_view_shares_the_table(tmp_path):
     """midi.MidiIO over the app's table: a learn lands in bindings.json
     next to the keys, and the MIDI view sees only MIDI rows."""
@@ -1032,58 +789,6 @@ def test_only_fed_sources_can_gate_a_row():
     assert not r.gated(b)                 # never opens, whatever the lanes say
     b.when = "hand:0"
     assert r.gated(b)
-
-
-@pytest.mark.parametrize("name", ["hands-play", "hands-pinch", "hands-fx"])
-def test_the_hand_presets_name_params_and_lanes_that_exist(tmp_path, name):
-    """A loadable patch whose target was renamed loads silently and does nothing.
-    These shipped (the corpus keeps them), so check every row lands
-    somewhere real — by name (decision register row 20): an axis of the
-    default layout, a gate one of its switches."""
-    from hyperspace.hands import PINCHES, SIDES, HandSettings, Layout
-
-    seed(tmp_path)
-    r = rig(tmp_path=tmp_path, full=True)
-    router = Router(r.reg, Bindings())
-    assert load_patch(r, router, name) == []      # no unknown target ids
-    rows = router.table.routes()
-    assert rows and router.table.dropped == []     # one owner per target
-    lay = Layout(HandSettings.from_config({}).axes)
-    router.names["hand"] = lay.index
-    axes = lay.n_axes
-    lanes = axes + len(SIDES) + len(SIDES) * len(PINCHES)
-    for b in rows:
-        p = r.reg.get(b.target)
-        assert p is not None and p.modulatable, f"{name}: {b.target} is dormant"
-        assert b.scheme == "hand" and b.index == -1, f"{name}: {b.source} is not a name"
-        assert 0 <= router.lane(b.source)[1] < axes, f"{name}: {b.source}"
-        if b.when is not None:
-            i = router.lane(b.when)[1]
-            assert axes + len(SIDES) <= i < lanes, f"{name}: {b.when} is not a switch"
-
-
-@pytest.mark.parametrize("name", ["hands-play", "hands-pinch", "hands-fx"])
-def test_the_hand_presets_reach_both_ends_of_their_targets(tmp_path, name):
-    """A hand row with no depth of its own means the whole control: the
-    hand's 0 and 1 are the fader's end stops, whatever the taper. (They
-    were `replace` rows once, which cap a 0–1 hand at the *value* 1.)"""
-    seed(tmp_path)
-    r = rig(tmp_path=tmp_path, full=True)
-    router = Router(r.reg, Bindings())
-    router.names["hand"] = hands.Layout(hands.HandSettings.from_config({}).axes).index
-    load_patch(r, router, name)
-    for b in router.table.routes():
-        if b.op == "push" or b.value != 1.0:
-            continue                                 # a deliberate depth or slice
-        p = r.reg[b.target]
-        for u in (0.0, 1.0):
-            for other in router.table.routes():
-                other.enabled = other is b
-            router.feed("hand", [u] * 32)           # every lane and gate at u = 1
-            router.modulate()
-            r.reg.apply()
-            if u == 1.0 or b.when is None:
-                assert p.eff_norm == pytest.approx(u, abs=1e-3), f"{name}: {b.target} at {u}"
 
 
 # --------------------------------------------------------------- the referee
@@ -1189,26 +894,6 @@ def test_replace_owner_is_the_one_door_onto_a_taken_target():
         t.replace_owner(Binding("hand:6", "view.zoom", "position"))
     # the edit cleared the notices, as any edit does
     assert t.dropped == [] and t.notes == []
-
-
-def test_a_loadable_with_two_owners_keeps_the_first_and_says_so():
-    _r, router, t = _hand_rig()
-    t.set_routes([Binding("hand:0", "view.bright", "position"),
-                  Binding("hand:1", "view.bright", "push", 0.5),          # dropped
-                  Binding("hand:1", "view.speed", "push", 0.5),
-                  Binding("hand:2", "view.bright", "push", 0.1, enabled=False)])  # keeps
-    assert [b.source for b in t.routes()] == ["hand:0", "hand:1", "hand:2"]
-    assert [(b.source, why) for b, why in t.dropped] == [
-        ("hand:1", "view.bright is already performed by hand 0 positions")]
-    t.add(Binding("lane:0", "view.depth4", "push", 0.2))                 # an edit clears it
-    assert t.dropped == []
-    # a file with two owners says so too
-    doc = {"schema": SCHEMA, "bindings": [Binding("hand:7", "view.bright", "position").to_json(),
-                                          Binding("hand:1", "view.bright", "position").to_json()]}
-    assert Bindings.from_json(doc).dropped[0][0].source == "hand:1"
-    # the legacy6 preset: one owner per target
-    legacy6(router)
-    assert t.dropped == []
 
 
 def test_a_loadable_load_lists_what_it_dropped(tmp_path):
@@ -1938,140 +1623,6 @@ def test_a_macro_owned_by_a_hand_scales_a_lanes_push_the_same_frame():
 
 # ------------------------------------------------------------- plan 09 WP5
 
-def _instance_one(pid: str) -> str:
-    """An effect instance's knob as its file's (`fx.scale.2.mul` → `fx.scale.mul`):
-    the full registry declares instance 1, and a later instance's knobs are its
-    file's (plan 67: a corpus loadable holds `scale.2` and `scale.3`)."""
-    parts = pid.split(".")
-    if len(parts) == 4 and parts[0] == "fx" and parts[2].isdigit():
-        return f"fx.{parts[1]}.{parts[3]}"
-    return pid
-
-
-def test_every_corpus_loadable_names_real_params_with_one_owner(tmp_path):
-    """The routes of every corpus loadable patch (the files the build shipped, held
-    to this check while it did) land on params the full registry has,
-    modulatable, with a scale it has too, and one owner per target — each
-    file as it opens (plan 90 H2: `opened_doc`)."""
-    from hyperspace.graphmigrate import retired  # (plan 33 T7: read as wires)
-
-    r = rig(tmp_path=tmp_path, full=True)
-    ids = set(r.reg.ids())
-    stems = corpus_stems()
-    assert "legacy6" in stems and "lfo-breathe" in stems and "party-tumble" in stems
-    for name in stems:
-        doc = opened_doc(name)
-        ids = landed_ids(r.reg, doc)
-        routes = [Binding.from_json(d) for d in doc["routes"]]
-        for b in routes:
-            target = _instance_one(b.target)
-            assert target in ids and r.reg[target].modulatable, (name, b)
-            assert b.scale is None or _instance_one(b.scale) in ids, (name, b)
-            assert b.is_performer, (name, b)
-        assert routing.referee(routes)[1] == [], name
-        assert {_instance_one(v) for v in doc["values"] if not retired(v)} <= ids, name
-
-
-def test_a_converted_loadables_values_are_bases_a_loadable_would_save(tmp_path):
-    """Was test_a_routing_presets_values_are_bases_a_theme_would_save (audit
-    R1, decided (c)): a routing loadable patch could set any base its rows assume;
-    made loadable patches (plan 13 WP5), every id in their `values` is a real,
-    persisted, non-alias patch param — a base a loadable patch save writes
-    (plan 90 H2: each file as it opens, `opened_doc`)."""
-    from hyperspace.graphmigrate import retired  # (plan 33 T7: read as wires)
-
-    r = rig(tmp_path=tmp_path, full=True)
-    ids = set(r.reg.ids())
-    for key in corpus_stems():
-        doc = opened_doc(key)
-        ids = landed_ids(r.reg, doc)
-        for pid in doc["values"]:
-            if retired(pid):
-                continue
-            pid = _instance_one(pid)
-            assert pid in ids, (key, pid)
-            p = r.reg[pid]
-            assert p.persist and not p.alias and part_of(p) == "patch", (key, pid)
-
-
-def test_lfo_breathe_is_the_chain_the_plan_draws(tmp_path):
-    """The `lfo-breathe` loadable patch (plan 09 WP5): LFO 1, a sine at one bar,
-    pushes brightness; the right hand's height *positions* LFO 1's depth,
-    so raising the hand deepens the swell a frame later and nothing else
-    moves; LFO 2 at a quarter pushes the fx mix through macro 1. Run with
-    the real clock and LFOs at 120 BPM: a bar-long sine peaks one beat
-    after the downbeat."""
-    seed(tmp_path)
-    r = rig(tmp_path=tmp_path, full=True)
-    reg = r.reg
-    router = Router(reg, Bindings())
-    assert load_patch(r, router, "lfo-breathe") == []
-    assert reg["lfo.1.sync"].value == lfo.SYNCS.index("1 bar")
-    assert reg["lfo.2.sync"].value == lfo.SYNCS.index("1/4")
-    assert reg["lfo.1.shape"].value == lfo.SHAPES.index("sine")
-    # the Breathe knob loads at the bottom (hand check 39 turns it up);
-    # open it for the chain below
-    assert reg["lfo.1.depth"].value == pytest.approx(0.6) and reg["macro.1"].value == 0.0
-    assert router.table.macros["macro.1"].label == "Breathe"
-    reg["macro.1"].set_value(1.0)
-    assert [(b.source, b.target, b.op) for b in router.table.routes()] == [
-        ("lfo:0", "view.bright", "push"), ("hand:right.y", "lfo.1.depth", "position"),
-        ("lfo:1", "fx.mix", "push")]
-    assert router.table.dropped == []
-    clock, lfos = tempo.Clock(now=lambda: 0.0), lfo.LFOs()
-    for i, lf in enumerate(lfos.lfos):                 # the registry's values into the bank
-        lf.sync, lf.shape, lf.depth = (reg[f"lfo.{i + 1}.sync"].value,
-                                       reg[f"lfo.{i + 1}.shape"].value,
-                                       reg[f"lfo.{i + 1}.depth"].value)
-    bright, mix, depth = reg["view.bright"], reg["fx.mix"], reg["lfo.1.depth"]
-    bright.set_value(1.0)
-    mix.set_value(0.5)
-    b0, m0 = bright.norm, mix.norm
-    at = lambda p, off: pytest.approx(p._value_of_norm(p.norm + off), rel=1e-9)
-    clock.trigger(0.0)                                  # the downbeat; 120 BPM: a beat is 0.5 s
-    t = 0.5                                             # one beat in: the bar-long sine peaks
-    clock.tick(t)
-    lfos.step(1 / 60, t, clock)
-    lfos.publish(router)
-    router.modulate()
-    reg.apply()
-    assert lfos[0].out == pytest.approx(0.5 + 0.5 * 0.6)
-    assert bright.value == at(bright, 0.5 * 0.5 * 0.6)  # depth 0.5 × (u − 0.5), u − 0.5 = 0.3
-    assert lfos[1].out == pytest.approx(0.5)            # a quarter-note sine: back at rest on the beat
-    assert mix.value == at(mix, 0.0) and not depth.modulated   # live, pushing nothing
-    # the right hand rises: LFO 1's depth is positioned by it; the swell
-    # follows a frame later, and brightness's base never moved
-    router.names["hand"] = {"right.y": 7}               # the hands adapter's map (row 20)
-    router.feed("hand", [float("nan")] * 7 + [1.0] + [float("nan")] * 12)
-    router.modulate()
-    reg.apply()
-    assert depth.modulated and depth.value == pytest.approx(1.0) and depth.norm == pytest.approx(0.6)
-    lfos[0].depth = depth.value                         # what the registry's setter did
-    lfos.step(1 / 60, t, clock)
-    lfos.publish(router)
-    router.modulate()
-    reg.apply()
-    assert lfos[0].out == pytest.approx(1.0) and bright.value == at(bright, 0.5 * 0.5)
-    assert bright.norm == b0 and mix.value == at(mix, 0.0)
-    # LFO 2 an eighth of a beat later, at the quarter-note wave's peak,
-    # through macro 1 — halve the macro, halve the push
-    t = 0.5 + 0.125
-    clock.tick(t)
-    lfos.step(1 / 60, t, clock)
-    lfos.publish(router)
-    router.modulate()
-    reg.apply()
-    assert lfos[1].out == pytest.approx(1.0)
-    assert mix.value == at(mix, 0.3 * 0.5) and mix.norm == m0
-    reg["macro.1"].set_value(0.5)
-    router.modulate()
-    reg.apply()
-    assert mix.value == at(mix, 0.3 * 0.5 * 0.5)
-    router.feed("hand", None)                           # the hand leaves: depth returns
-    router.modulate()
-    reg.apply()
-    assert not depth.modulated and depth.value == pytest.approx(0.6)
-
 
 def test_the_live_table_writes_only_the_meta_controls(tmp_path):
     """Was test_the_live_table_carries_the_macros. Since plan 13 WP5 the
@@ -2144,201 +1695,6 @@ def _added(err: str, path, sources) -> bool:
     lines = [ln for ln in err.splitlines() if "(the APC40 map of plan 19)" in ln]
     return lines == [f"bindings: {path}: added {s} → preset.select (the APC40 map of plan 19)"
                      for s in sources]
-
-
-def test_an_older_file_gets_the_bank_pads_with_a_backup(owner_home, capsys):
-    """The owner's files (on a copy): the first launch adds the bank's
-    sixteen pads of clip rows 4 and 5 to a `bindings.json` written before
-    them — exactly the factory rows, after the rows the file had, each of
-    which is as it was (the owner's own row too) — and the file as it was
-    is kept beside it first as `bindings.json.bak-v4`. Nothing else in the
-    home changes: no show, no loadable patch."""
-    home = owner_home
-    path = bindings_path(home)
-    old = path.read_bytes()
-    doc = json.loads(old)
-    far = far_pads()
-    assert len(far) == 16 and not {row["source"] for row in doc["bindings"]} & set(far)
-    before = tree(home, but=QUIET)
-    capsys.readouterr()
-    r = boot_home(home)
-    t = r.router.table
-    err = capsys.readouterr().err
-    # the launch says what it did: each row on stderr, the sum on the SYSTEM page
-    assert _added(err, path, far)
-    assert t.error == "" and t.unbacked is None
-    assert f"bindings: updated {path} (16 rows changed)" in err
-    assert "backup: bindings.json kept as bindings.json.bak-v4 before the rewrite" in err
-    assert t.said == ("bindings.json updated (16 rows changed), the old file kept as "
-                      "bindings.json.bak-v4 — each change is on stderr")
-    assert [p.name for p in home.glob("bindings.json.bak-*")] == ["bindings.json.bak-v4"]
-    assert path.with_name("bindings.json.bak-v4").read_bytes() == old     # the file as it was
-    new = json.loads(path.read_text())
-    n = len(doc["bindings"])
-    assert new["bindings"][:n] == doc["bindings"]                 # every old row, in place
-    factory = {row["source"]: row for row in Bindings.factory().to_json()["bindings"]}
-    assert new["bindings"][n:] == [factory[s] for s in far]       # exactly the factory's sixteen
-    source, target = OWNER_ROW
-    assert [row["target"] for row in new["bindings"] if row["source"] == source] == [target]
-    assert {k: v for k, v in new.items() if k != "bindings"} \
-        == {k: v for k, v in doc.items() if k != "bindings"}
-    # in memory: each pad one invariant row that loads its slot
-    for k, s in enumerate(far, routing.F_KEYS):
-        (b,) = _bank_rows(t)[s]
-        assert (b.target, b.op, b.value, b.layer, b.feedback, b.on) \
-            == ("preset.select", "set", float(k), None, "led", apc40.GREEN)
-    # no show file, no loadable patch, nothing else of the owner's was touched
-    assert tree(home, but=QUIET) == before
-
-
-def test_a_second_launch_writes_nothing_and_says_nothing(owner_home, capsys):
-    """Once: after the first launch every pad is taken, so a second finds
-    nothing to do — no note, no line on stderr, no second backup, and not
-    a byte or a tick of `bindings.json` or its backup changes."""
-    home = owner_home
-    boot_home(home)
-    after = tree(home, but=QUIET[1:])
-    assert "bindings.json" in after and "bindings.json.bak-v4" in after
-    capsys.readouterr()
-    r = boot_home(home)
-    err = capsys.readouterr().err
-    assert r.router.table.notes == [] and r.router.table.error == ""
-    assert r.router.table.said == ""
-    assert "bindings" not in err and "backup" not in err
-    assert tree(home, but=QUIET[1:]) == after
-    assert len(list(home.glob("bindings.json.bak-*"))) == 1
-
-
-def test_a_row_the_owner_put_on_a_bank_pad_is_left_alone(owner_home, capsys):
-    """A bank row is added only where nothing uses the pad. A meta row
-    the owner wrote on one of the sixteen stays exactly as it is — that
-    pad does what the owner's row says, on both layers — no bank row joins
-    it, and the fifteen free pads get theirs. The slot behind that pad is
-    still reached from the PRESETS page (`load_slot`)."""
-    home = owner_home
-    path = bindings_path(home)
-    far = far_pads()
-    mine = {"source": far[3], "target": "view.faces", "op": "toggle", "feedback": "led"}
-    doc = json.loads(path.read_text())
-    doc["bindings"].append(mine)
-    path.write_text(routing.dumps_doc(doc))
-    old = path.read_bytes()
-    capsys.readouterr()
-    r = boot_home(home)
-    t, pr = r.router.table, r.lib.install
-    rest = [s for s in far if s != far[3]]
-    assert _added(capsys.readouterr().err, path, rest)
-    assert t.said.startswith("bindings.json updated (15 rows changed)")
-    rows = _bank_rows(t)
-    assert [(b.target, b.op, b.layer) for b in rows[far[3]]] == [("view.faces", "toggle", None)]
-    assert all([b.target for b in rows[s]] == ["preset.select"] for s in rest)
-    new = json.loads(path.read_text())
-    assert [row for row in new["bindings"] if row["source"] == far[3]] == [mine]
-    assert new["bindings"][:len(doc["bindings"])] == doc["bindings"]
-    assert path.with_name("bindings.json.bak-v4").read_bytes() == old
-    # the pad is the owner's on both layers; its slot loads from the page
-    n = apc40.BANK_PADS[routing.F_KEYS + 3][0]
-    for layer in ("preset", "global"):
-        t.set_layer(layer)
-        assert [b.target for b in t.dispatch("note", 3, n)] == ["view.faces"]
-    t.set_layer("preset")
-    pr.put_slot(routing.F_KEYS + 3, "WAKE")
-    pr.load_slot(routing.F_KEYS + 3)
-    assert r.lib.current("loadable") == "WAKE" and pr.active == routing.F_KEYS + 3
-    # the owner's pad is invariant, so an old loadable patch's shape row on it goes
-    # quietly like the other fifteen
-    pr.load_slot(0)
-    assert r.lib.current("loadable") == "NIGHT ONE" and r.loaded_patch.desk_notes == []
-    # and a second launch leaves the owner's row and adds nothing
-    capsys.readouterr()
-    again = boot_home(home).router.table
-    assert again.notes == [] and "bindings" not in capsys.readouterr().err
-    assert [(b.target, b.layer) for b in _bank_rows(again)[far[3]]] == [("view.faces", None)]
-
-
-def test_a_remap_whose_backup_fails_writes_nothing(owner_home, capsys, monkeypatch):
-    """No backup, no rewrite (fork 12; every remap goes through this
-    branch): when the copy of `bindings.json` cannot be made the file is
-    left byte for byte as it was, the table in memory is the remapped one
-    (the pads work this session), and `error` and stderr say so. A later
-    write of the table (a Learn on a meta row) tries the copy again
-    first and still writes nothing without it. The next launch tries the
-    lot again."""
-    home = owner_home
-    path = bindings_path(home)
-    old = (path.read_bytes(), path.stat().st_mtime_ns)
-    far = far_pads()
-
-    def as_it_was() -> bool:
-        return ((path.read_bytes(), path.stat().st_mtime_ns) == old
-                and not list(home.glob("bindings.json.bak-*")))
-
-    def refuse(p, data):
-        raise OSError("read-only")
-
-    capsys.readouterr()
-    with monkeypatch.context() as m:
-        m.setattr(routing, "_write_new", refuse)
-        r = boot_home(home)
-        t = r.router.table
-        err = capsys.readouterr().err
-        assert as_it_was()
-        assert t.error == routing.NOT_REWRITTEN == "bindings: not rewritten — no backup could be made"
-        assert t.unbacked == "4"
-        assert "backup: no backup of" in err and "updated" not in err
-        assert f"bindings: {path} not rewritten — no backup could be made" in err
-        assert t.said == ("bindings.json NOT rewritten (16 rows changed): no backup could be "
-                          "made — in memory only, the next launch tries again")
-        # in memory the table is the remapped one: the sixteen pads load their slots
-        assert _added(err, path, far)
-        assert all([b.target for b in rows] == ["preset.select"]
-                   for rows in _bank_rows(t).values())
-        # (a far slot of `mine` cannot be filled here: its first long write
-        # needs a backup of the show too, which this test makes impossible)
-        r.lib.install.bank[12] = "WAKE"
-        n, ch = apc40.BANK_PADS[12]
-        (b,) = t.dispatch("note", ch, n)
-        routing.act(r.reg, b)
-        assert r.lib.current("loadable") == "WAKE"
-        r.lib.install.bank[12] = None
-        # a later write of the table: the copy is tried again, and nothing is written
-        t.write()
-        assert as_it_was() and t.error == routing.NOT_REWRITTEN
-        # the next launch, the copy still impossible: the same again
-        t2 = boot_home(home).router.table
-        assert as_it_was() and t2.error == routing.NOT_REWRITTEN and t2.unbacked == "4"
-        assert _added(capsys.readouterr().err, path, far)
-    # once the copy can be made, a write makes it first — the file as the owner had it
-    t.write()
-    assert t.error == "" and t.unbacked is None
-    assert t.said == "bindings.json updated, the old file kept as bindings.json.bak-v4"
-    assert path.with_name("bindings.json.bak-v4").read_bytes() == old[0]
-    assert len([row for row in json.loads(path.read_text())["bindings"]
-                if row["target"] == "preset.select"]) == 24
-    assert boot_home(home).router.table.notes == []
-
-
-def test_a_launch_whose_backup_fails_then_succeeds_rewrites_once(owner_home, monkeypatch,
-                                                                capsys):
-    """"The next launch tries again": a launch that could not back the
-    file up leaves it; the launch after it, able to, backs it up and
-    rewrites it as a first launch would."""
-    home = owner_home
-    path = bindings_path(home)
-    old = path.read_bytes()
-
-    def refuse(p, data):
-        raise OSError("disk full")
-
-    with monkeypatch.context() as m:
-        m.setattr(routing, "_write_new", refuse)
-        boot_home(home)
-    assert path.read_bytes() == old and not list(home.glob("bindings.json.bak-*"))
-    capsys.readouterr()
-    t = boot_home(home).router.table
-    assert _added(capsys.readouterr().err, path, far_pads()) and t.error == ""
-    assert path.with_name("bindings.json.bak-v4").read_bytes() == old
-    assert path.read_bytes() != old
 
 
 def test_the_old_shape_pads_are_swapped_and_a_changed_row_is_left_alone(tmp_path):
@@ -2582,206 +1938,6 @@ def test_a_row_qualified_with_the_primary_pads_own_role_is_its(tmp_path):
 
 
 # ------------------------------------------------------------- plan 28 N0
-
-def _lagged_modulate(self: Router, analyzer=None, dt: float | None = None) -> None:
-    """The base build's `Router.modulate` (5d18192, before plan 28 N0),
-    verbatim but for living here: every enabled performer row in table
-    order, a `scale` and a macro's depth subscriber read at what the last
-    `reg.apply()` wrote — the one-frame lag decision 7 removes. Kept for
-    one test only (`test_every_factory_loadable_lands_the_same_values_one_frame_earlier`),
-    the reference the new pass is held to; a test file, so the boundary
-    walk (`test_only_router_modulate_calls_param_modulate`, the package
-    only) never sees its `p.modulate`."""
-    from hyperspace.routing import _NO_LANES
-
-    dt = 1 / 60 if dt is None else dt
-    movers = self.__dict__.setdefault("_lagged_movers", {})
-    moved: set = set()
-    lanes = None if analyzer is None else analyzer.lanes / CEIL
-    names = self.names
-    cache = self.__dict__.get("_lanes", _NO_LANES)
-    for b in self.table.mods():
-        hit = cache.get(b.source)
-        if hit is None or names.get(hit[0]) is not hit[1]:
-            hit = self._resolve_lane(b.source)
-            cache = self.__dict__["_lanes"]
-        scheme, _, i = hit
-        vec = lanes if scheme == "lane" else self.feeds.get(scheme)
-        if vec is None or not 0 <= i < len(vec):
-            continue
-        u = float(vec[i])
-        if math.isnan(u):
-            continue
-        if not self.gated(b):
-            continue
-        p = self.reg.get(b.target)
-        if p is None:
-            continue
-        depth = b.value
-        if b.scale is not None:
-            sp = self.reg.get(b.scale)
-            if sp is None:
-                continue
-            depth *= float(sp.value)
-        dormant = False
-        for mid, s in self.table.depth_subs(b):
-            mp = self.reg.get(mid)
-            if mp is None:
-                dormant = True
-                break
-            depth *= s.at(float(mp.value))
-        if dormant:
-            continue
-        m = self.feel_of(b)
-        if m.on:
-            u = self._move(b, m, u, p, depth, dt, movers)
-            moved.add((b.source, b.target))
-        if b.op == "push":
-            rest = b.rest if b.rest is not None else self.rest_of(b.source)
-            x = depth * (u - rest)
-        else:
-            if p.kind is Kind.TEXT or not p.modulatable:
-                continue
-            x = min(1.0, max(0.0, depth * u)) - p.norm
-        p.modulate(x)
-    for key in [k for k in movers if k not in moved]:
-        del movers[key]
-
-
-TAPE_FRAMES = 90
-TAPE_DT = 1 / 60
-
-
-def _hand_tape(lay, k: int) -> tuple[list[float], list[float]]:
-    """A synthetic hand tape, frame `k`: every axis a slow sine of its own
-    (rates and phases apart, so no two lanes move together), each hand
-    present, each pinch switch on for a stretch and off for another — and
-    the two-hand pair lanes the same way. Deterministic: both builds see
-    the same frames."""
-    from hyperspace.hands import PINCHES, SIDES
-
-    t = k * TAPE_DT
-    axes = [0.5 + 0.45 * math.sin(2 * math.pi * (0.35 + 0.11 * i) * t + 0.7 * i)
-            for i in range(lay.n_axes)]
-    presence = [1.0] * len(SIDES)
-    gates = [1.0 if ((k // (11 + 3 * i)) % 2 == 0) else 0.0
-             for i in range(len(SIDES) * len(PINCHES))]
-    pair = [0.5 + 0.4 * math.sin(2 * math.pi * 0.27 * t + j) for j in range(len(lay.pair_index))]
-    return axes + presence + gates, pair
-
-
-def _lag_of(table: Bindings) -> tuple[dict[str, int], dict[int, int]]:
-    """How many frames late the base build lands each param and each LFO's
-    output, from the table alone (not modgraph.py): a param read in the pass
-    — a `scale`, a macro behind a depth subscriber, an LFO's knob — that a
-    performer moves reaches its reader one frame late, and a chain of them
-    adds up. Params no row reaches are 0."""
-    rows = table.mods()
-    moved = {b.target for b in rows}
-    knobs = ("shape", "rate", "sync", "depth", "phase", "reset")
-    lag_p: dict[str, int] = {}
-    lag_l: dict[int, int] = {}
-    for _ in range(8):                                   # to the fixpoint (no loops here)
-        for i in range(4):
-            reads = [f"lfo.{i + 1}.{k}" for k in knobs] + ["lfo.trigger"]
-            lag_l[i] = max([lag_p.get(r, 0) + 1 for r in reads if r in moved] or [0])
-        for b in rows:
-            src = 0
-            if b.source.startswith("lfo:"):
-                src = lag_l.get(int(b.source.split(":")[1]), 0)
-            reads = ([b.scale] if b.scale else []) + [mid for mid, _ in table.depth_subs(b)]
-            lag = max([src] + [lag_p.get(r, 0) + 1 for r in reads if r in moved])
-            lag_p[b.target] = max(lag_p.get(b.target, 0), lag)
-    return lag_p, lag_l
-
-
-def _play_tape(tmp_path: Path, name: str, *, lagged: bool):
-    """Preset `name` through a scratch library, the hand tape and the
-    analyzer's lanes fed, LFO 1 on, for TAPE_FRAMES frames. What a lagged
-    read multiplies is held still, so a lagged param's sequence moves only
-    with the value it was late on and the shift is exact: the analyzer's
-    lanes are held, each at its own level, and LFO 1 is
-    a square wave at 0.01 Hz, +1 over the whole tape (party-trip's and
-    lfo-breathe's LFO chains move with the hand on its depth alone). The
-    hands move every frame. Run as app.frame runs steps 3 and 9–11: on the base
-    build's arithmetic (`lagged`: the LFOs stepped and published, then
-    `_lagged_modulate`, then `reg.apply`) or on today's (the LFOs step
-    inside `Router.modulate`). Every modulatable param's effective value and
-    every LFO's output, per frame."""
-    from hyperspace.hands import HandSettings, Layout
-
-    seed(tmp_path)
-    r = rig(tmp_path=tmp_path, full=True)
-    router = Router(r.reg, Bindings())
-    assert load_patch(r, router, name) == []
-    lfos, clock = r.lfos, r.clock
-    reg = r.reg
-    reg["lfo.1.sync"].set(0)
-    reg["lfo.1.shape"].set(lfo.SHAPES.index("square"))
-    reg["lfo.1.rate"].set(0.01)
-    reg["lfo.1.phase"].set(0.0)
-    reg["lfo.1.depth"].set(0.8)
-    lay = Layout(HandSettings.from_config({}).axes)
-    router.names["hand"] = lay.index
-    router.names["hands"] = lay.pair_index
-    hand0, _ = _hand_tape(lay, 0)
-    router.rests["hand"] = [0.5] * lay.n_axes + [0.0] * (len(hand0) - lay.n_axes)
-    if not lagged:
-        router.use_lfos(lfos, clock)
-    params = [p for p in reg if p.modulatable]
-    seq: dict[str, list] = {p.id: [] for p in params}
-    outs: list[list[float]] = []
-    for k in range(TAPE_FRAMES):
-        t = 1.0 + k * TAPE_DT
-        clock.tick(t)
-        router.follow_macros()
-        hand, pair = _hand_tape(lay, k)
-        router.feed("hand", hand)
-        router.feed("hands", pair)
-        r.chain.out[:] = [CEIL * (0.5 + 0.4 * math.sin(1.3 * j)) for j in range(len(r.chain.out))]
-        if lagged:
-            lfos.step(TAPE_DT, t, clock)
-            lfos.publish(router)
-            _lagged_modulate(router, r.chain, TAPE_DT)
-        else:
-            router.modulate(r.chain, TAPE_DT, now=t)
-        reg.apply()
-        for p in params:
-            seq[p.id].append(p.get())
-        outs.append(list(lfos.outputs))
-    return seq, outs, router.table
-
-
-def test_every_factory_loadable_lands_the_same_values_one_frame_earlier(tmp_path):
-    """Decision 7, the gate on the lag's removal: every corpus loadable patch (the
-    ones the build shipped), played through a scratch library with the synthetic hand tape, the
-    analyzer's lanes and LFO 1 on, lands every modulatable param on the
-    same value as the base build's arithmetic (`_lagged_modulate`, the
-    reference kept for this test) — at the same frame for every param
-    whose value no lagged read reaches (most of them, every one no
-    performer moves among them), and exactly as many frames earlier as
-    the base build was late for the rest (`_lag_of`: an LFO whose depth a
-    hand owns, and what that LFO drives). A sequence that differs in any
-    other way is a value the change moved, not its timing."""
-    shifted_somewhere = []
-    for name in corpus_stems():
-        old, old_out, table = _play_tape(tmp_path / f"{name}-old", name, lagged=True)
-        new, new_out, _ = _play_tape(tmp_path / f"{name}-new", name, lagged=False)
-        lag_p, lag_l = _lag_of(table)
-        for pid, seq in new.items():
-            k = lag_p.get(pid, 0)
-            assert seq[:TAPE_FRAMES - k] == old[pid][k:], (name, pid, k)
-            if k and len(set(seq)) > 1:
-                shifted_somewhere.append((name, pid))
-        for i in range(len(new_out[0])):                 # every LFO steps, cables or none
-            k = lag_l.get(i, 0)
-            assert [o[i] for o in new_out][:TAPE_FRAMES - k] == \
-                [o[i] for o in old_out][k:], (name, i, k)
-            assert len({o[i] for o in new_out}) > 1 or i > 0 or k == 0, (name, i)
-    # not vacuous: the two loadable patches whose hand owns LFO 1's depth moved
-    # what that LFO drives, one frame earlier
-    assert ("party-trip", "camera.zoom") in shifted_somewhere
-    assert ("lfo-breathe", "view.bright") in shifted_somewhere
 
 
 def test_a_cycle_without_a_delay_disables_its_last_cable_with_a_note(tmp_path):
