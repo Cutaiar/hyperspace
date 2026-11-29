@@ -1,20 +1,20 @@
-"""The one-way migration's wall: `graphmigrate` is imported only by the
-three readers that still run it on load (a loadable patch's, a fragment's
-and a show's), and the words the app shares with it live in two leaves,
-`schema` and `framewords`, that import nothing of it."""
+"""The migration's wall: every step that lifts an old file lives in
+`tools/migration/`, which only tools/migrate_library.py (and the tests and
+tools) import — nothing under `hyperspace/` does. The words the app shares
+with it live in two leaves, `schema` and `framewords`, that import only the
+graph."""
 
 from __future__ import annotations
 
 import pytest
-from walls import PKG, family, module_of, reaches, shown
+from walls import PKG, family, reaches, shown
 
 from hyperspace import framewords as W
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
+from tools.migration import graphmigrate as M
 
-MIGRATION = "graphmigrate"
-# the readers that run the migration on load, and the migration itself
-READERS = {MIGRATION, "loadable", "library", "patches"}
+# the modules the migration took out of the app
+MOVED = ("graphmigrate", "palettecompat", "lookback")
 # what the shared leaves may import: the graph and each other
 LEAVES = ("schema", "framewords")
 LEAF_REACH = {"graph", *LEAVES}
@@ -23,12 +23,15 @@ APP = sorted(p for p in PKG.rglob("*.py") if p.is_file())
 
 
 @pytest.mark.parametrize("path", APP, ids=shown)
-def test_only_the_readers_import_the_migration(path):
-    if module_of(path)[:1] and module_of(path)[0] in READERS:
-        return
+def test_nothing_in_the_app_imports_the_tools(path):
     for r in reaches(path):
-        assert not (r.ours and r.ours[0] == MIGRATION), \
-            f"{shown(path)} imports {r.mod}: only {sorted(READERS - {MIGRATION})} may"
+        assert r.ours is not None or r.mod.split(".")[0] != "tools", \
+            f"{shown(path)} imports {r.mod}: the migration is the tool's alone"
+
+
+@pytest.mark.parametrize("stem", MOVED)
+def test_the_migration_modules_are_out_of_the_app(stem):
+    assert not (PKG / f"{stem}.py").exists()
 
 
 @pytest.mark.parametrize("path", [f for s in LEAVES for f in family(s)], ids=shown)
@@ -41,7 +44,7 @@ def test_the_shared_leaves_import_only_the_graph(path):
 
 def test_the_factory_frame_is_what_a_patch_with_no_section_migrates_to():
     """A renderer with no loadable patch draws the frame an old file with no
-    graph section would land as."""
+    graph section is lifted to."""
     assert W.factory_wiring() == M.wired_wiring(G.Wiring())
     assert W.factory_wiring().wired
 

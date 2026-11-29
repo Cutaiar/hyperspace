@@ -17,6 +17,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from lifted import lifted
 
 from hyperspace import fx
 from hyperspace.fx import (
@@ -28,8 +29,8 @@ from hyperspace.fx import (
     declare,
     parse,
 )
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.params import Registry
+from tools.migration.graphmigrate import wired_wiring
 
 EFFECT = """// @label Test
 // @order 12
@@ -246,9 +247,9 @@ W, H = 320, 200
 
 
 def render(ctx, fx: FxState, frames: int = 3, dream=None) -> np.ndarray:
-    from hyperspace.graphmigrate import wiring_of
     from hyperspace.render import Renderer
     from hyperspace.view import ViewState
+    from tools.migration.graphmigrate import wiring_of
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H))])
     r = Renderer(ctx, fx=fx)
     r.fx.dream_source = dream               # the dream's worker, a fake
@@ -920,9 +921,9 @@ def test_turn_on_is_one_undo_step(tmp_path, monkeypatch):
     r = boot(tmp_path / "home", fx=st)
     r.fx = st
     # warp exists only where a graph names it: one in the run
-    r.loaded_patch.load_doc({"schema": "hyperspace.preset/5", "name": "w", "values": {},
+    r.loaded_patch.load_doc(lifted({"schema": "hyperspace.preset/5", "name": "w", "values": {},
                         "graph": {"nodes": [], "wires": [{"from": "frame", "to": "warp.image"},
-                                                         {"from": "warp", "to": "fx.image"}]}})
+                                                         {"from": "warp", "to": "fx.image"}]}}))
     pushes = []
     real_push = undo.push
     monkeypatch.setattr(undo, "push", lambda *a, **k: (pushes.append(a), real_push(*a, **k))[1])
@@ -1363,7 +1364,7 @@ def browsed_spec(section=BROWSED):
     """`section` as the wired frame a load of it is (what `Panel.graph_now`
     hands the FX pane)."""
     from hyperspace import graph as G
-    from hyperspace.graphmigrate import placed_wires, renamed, split_lookback, wired_section
+    from tools.migration.graphmigrate import placed_wires, renamed, split_lookback, wired_section
     # the look-back the old words drew with the dream off draws its picture
     # untouched, so no look-back node
     return G.read_graph(split_lookback(placed_wires(
@@ -1410,7 +1411,7 @@ def browsing(tmp_path, monkeypatch, section=BROWSED):
     names = {n for _, ns in BROWSED_GROUPS for n in ns} if section is BROWSED else set()
     doc = {"schema": "hyperspace.preset/5", "name": "browse", "graph": section,
            "values": {f"fx.{n}.on": True for n in sorted(names)}}
-    r.loaded_patch.load_doc(doc)
+    r.loaded_patch.load_doc(lifted(doc))
     assert not [n for n in r.loaded_patch.notes if "graph" in n or "unknown" in n], r.loaded_patch.notes
     return rig
 
@@ -1457,7 +1458,7 @@ def test_show_on_graph_selects_the_node(tmp_path, monkeypatch):
     with shell(tmp_path) as (rig, st, stand_in):
         doc = {"schema": "hyperspace.preset/5", "name": "browse", "graph": BROWSED,
                "values": {"fx.acid.2.on": True}}
-        rig.lib.loaded_patch.load_doc(doc)
+        rig.lib.loaded_patch.load_doc(lifted(doc))
         wiring = rig.lib.loaded_patch.graph.wiring
         stand_in.wiring = wired_wiring(wiring)
         stand_in._graph = G.build_graph(views(Switches(), Switches()), wired_wiring(wiring),
@@ -1550,7 +1551,7 @@ def test_an_old_loadable_loads_its_retired_ids_without_a_note(tmp_path):
     values.update({"fx.warp.on": True, "fx.acid.on": True, "fx.kaleido.on": True,
                    "fx.kaleido.target": 1})
     doc = {"schema": "hyperspace.preset/4", "name": "old", "values": values}
-    assert app.loaded_patch.load_doc(doc) == []
+    assert app.loaded_patch.load_doc(lifted(doc)) == []
     assert not [n for n in app.loaded_patch.notes if "unknown" in n], app.loaded_patch.notes
     spec = app.loaded_patch.graph.spec
     # a wired frame: the run into All outputs, the channels in the new ids
@@ -1626,13 +1627,13 @@ def test_an_old_loadable_saves_no_retired_id(tmp_path):
     from test_modulator_wiring import make_app
 
     from hyperspace import graph as G
-    from hyperspace import graphmigrate as M
+    from tools.migration import graphmigrate as M
     app = make_app(tmp_path)
     values = {"fx.warp.on": True, "fx.acid.on": True, "fx.acid.order": 30,
               "view.media": 2, "media.a.slot": 0}
     doc = {"schema": "hyperspace.preset/4", "name": "old", "values": values,
            "media": {"channels": {"b": ["shared:x.png"]}}}
-    assert app.loaded_patch.load_doc(doc) == []
+    assert app.loaded_patch.load_doc(lifted(doc)) == []
     out = app.loaded_patch.document("old")
     assert out["schema"] == "hyperspace.loadable/13"
     assert not [k for k in out["values"] if M.retired(k)]

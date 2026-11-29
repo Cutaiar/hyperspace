@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 from conftest import opened_last
 
-from hyperspace import hands, lfo, routing, tempo, undo
+from hyperspace import hands, lfo, patches, routing, tempo, undo
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
@@ -538,7 +538,7 @@ def test_the_macros_do_not_re_land_after_an_undo(rig):
 
 def three_bands(home) -> None:
     """A user band preset on another layout: three bands, its own strips."""
-    doc = {"schema": "hyperspace.preset/1", "group": "band", "name": "THREE",
+    doc = {"schema": patches.SCHEMA, "group": "band", "name": "THREE",
            "layout": {"bands": [{"f": 80.0, "q": 1.0, "curve": "rect", "name": "LO"},
                                 {"f": 900.0, "q": 1.2, "curve": "rect", "name": "MD"},
                                 {"f": 7000.0, "q": 0.8, "curve": "rect", "name": "HI"}]},

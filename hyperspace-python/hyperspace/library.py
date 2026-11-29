@@ -4,9 +4,10 @@ Two kinds of file, both plain JSON you can open in a text editor:
 
   module preset   one registry *group* (view, camera, band…): a patch of one
                   group, ``<root>/patches/<group>/``,
-                  ``{"schema": "hyperspace.patch/2", "name", "group",
-                  "values": {id: base}}`` (a ``hyperspace.preset/1`` is read
-                  through `patches.forward`), produced by ``Registry.snapshot
+                  ``{"schema": "hyperspace.patch/4", "name", "group",
+                  "values": {id: base}}`` (an older patch or a
+                  ``hyperspace.preset/1`` is refused, the tool's to lift),
+                  produced by ``Registry.snapshot
                   (group)`` and applied with ``Registry.restore``. The
                   analyzer's loadable patches also carry ``layout``:
                   restore hands the layout to a hook registered with
@@ -25,41 +26,29 @@ Two kinds of file, both plain JSON you can open in a text editor:
                   starts. A library not yet moved by tools/migrate_library.py
                   opens as it is and saves in its old folders, newest schema
                   (`loadable_dir`, `installs_dir`, `not_moved`).
-  project         the show, the file before the install file —
-                  ``{"schema": "hyperspace.project/3",
-                  "name", "note", "startup": <loadable patch name>, "bank": [8–24
-                  × <loadable patch name> | null], "session": <meta controller snapshot>,
-                  "modules": {group: name | {"name", "values", …}}}``, in
-                  a ``*.hyp.json`` file (params.PARTS is the split).
-                  ``session`` lands on a project load and a
-                  loadable patch never touches it; ``modules`` names the meta controller
-                  groups' module presets (the band strip's scene and
-                  layout). The **bank** is twenty-four pointers to loadable patch
-                  files (``SLOTS``; loadable.py) — the desk's pads: the
-                  APC40's clip rows 1, 4 and 5 load one each
-                  (``Install.load_slot``), F1–F8 the first eight
-                  (``F_KEYS``), ⇧F1–F8 save the live state *as* it
-                  (``save_slot``); ``startup`` is the loadable patch Home brings
-                  up (``Install.home``) and a launch opens with, kept in
-                  the file and set by nothing on the panel.
-                  The file holds the bank only as far as its last filled
-                  slot, never fewer than eight entries (``bank_doc``),
-                  and the first write that makes a file's bank
-                  longer keeps the eight-slot file beside it first
-                  (``<file>.bak-v2-bank8``, ``Install.write``). A module
-                  the project names by a loadable patch that carries a ``layout``
-                  gets that layout back on load, the same road a strip
-                  load takes. A schema-1 project is refused (no old-schema
-                  support). In ``/3`` the show
-                  is the meta controller, the pads and ``startup``; the
-                  bus cuts (``rig``) and the hands' and
-                  clouds' looks (``ghost.*`` but ``ghost.mirror``,
-                  ``cloud.*``) are each loadable patch's. A ``/2`` show is
-                  read as its ``/3`` (`show_without_look`): what it held
-                  of the look is handed to every loadable patch before ``/10``
-                  a load reads while it is open (``Install.old_look``,
-                  ``old_cuts``), and its first write keeps the ``/2``
-                  beside it (``<file>.bak-v2-look``).
+  project         the show, the file before the install file
+                  (``hyperspace.project/2`` or ``/3``, ``*.hyp.json``): not
+                  read — refused in words naming tools/migrate_library.py,
+                  which writes each as its install file
+                  (`tools/migration/shows.py`). An install file holds what a
+                  show did — the meta controller's values under ``tuning``,
+                  ``modules`` (the meta controller groups' module presets: the
+                  band strip's scene and layout), and the **bank**:
+                  twenty-four pointers to loadable patch files (``SLOTS``;
+                  loadable.py), the desk's pads — the APC40's clip rows 1, 4
+                  and 5 load one each (``Install.load_slot``), F1–F8 the first
+                  eight (``F_KEYS``), ⇧F1–F8 save the live state *as* it
+                  (``save_slot``); ``startup`` is the loadable patch Home
+                  brings up (``Install.home``) and a launch opens with. The
+                  file holds the bank only as far as its last filled slot,
+                  never fewer than eight entries (``bank_doc``), and the first
+                  write that makes a file's bank longer keeps the eight-slot
+                  file beside it first (``<file>.bak-v2-bank8``,
+                  ``Install.write``). A module the install names by a
+                  loadable patch that carries a ``layout`` gets that layout
+                  back on load, the same road a strip load takes. The bus
+                  cuts and the hands' and clouds' looks are each loadable
+                  patch's.
 
 A third kind of document is *not* the library's own format but goes
 through the same doors: a **document kind** registered with ``kind()``
@@ -145,21 +134,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import graphmigrate, undo
 from . import patches as patchdoc
-from .graph import BusCuts, is_old_cloud_wire
-from .graphmigrate import (
-    CAMERA_NODES,
-    EYE_IDS,
-    OLD_KIND,
-    is_look_id,
-    lookback_retired,
-    renamed_layout,
-    retired,
-)
+from . import schema as schemawords
+from . import undo
+from .framewords import CAMERA_NODE
 from .groupwords import group_word
 from .hot_slots import DeckInstallSlots, DeckLibrarySlots
-from .palettecompat import palette_slice
 from .params import (
     F_KEYS,
     PATCH_GROUPS,
@@ -167,11 +147,8 @@ from .params import (
     UNITS,
     UNITS_KEY,
     Registry,
-    fx_files,
     in_group,
     is_instance_id,
-    pan_world,
-    retaper_depths,
 )
 from .pointer import Through
 
@@ -189,21 +166,6 @@ BANK8_BACKUP = "2-bank8"
 # (`desk.pad.hz` / `.damp`, read as today's knobs by routing.renamed_session),
 # <file>.bak-v2-spring
 SPRING_BACKUP = "2-spring"
-# EYE_BACKUP: the copy `Install.write` makes before the first
-# write that drops a show's eye — `eye.fov` / `eye.distance` in its
-# `session`, which the loadable patches hold (`Install.old_eye`) —
-# <file>.bak-v2-eye
-EYE_BACKUP = "2-eye"
-# LOOK_BACKUP: the copy `Install.write` makes before the first
-# write of a `/2` show as `/3` — which drops its bus cuts (`rig`) and the
-# hands' and clouds' looks from its `session`, each loadable patch's —
-# <file>.bak-v2-look
-LOOK_BACKUP = "2-look"
-# CLOUDS_BACKUP: the copy `save_as` makes beside a loadable patch from
-# before `/13` before the first write over it — the file whose clouds were the
-# meta controller's (its scene drew every listed cloud device, its `bus` cut
-# their wires), which the load made the patch's own nodes: <file>.bak-v12-clouds
-CLOUDS_BACKUP = "12-clouds"
 LOADABLE = "loadable"       # the loadable patches' group and folder, a document kind (loadable.py)
 # the folder they sat in before the library migration. A library not yet
 # moved is read and saved there (`loadable_dir`)
@@ -217,12 +179,12 @@ OLD_LOADABLE = "presets"
 # asked. Read through `read_patch` (the schema and `patches.check`),
 # written through `save_patch`.
 # A module preset is a **patch of one param group**,
-# ``hyperspace.patch/2`` with a ``group`` key, under
+# the current ``hyperspace.patch`` with a ``group`` key, under
 # ``<root>/patches/<group>/<slug>.json`` (`group_dir`) — never listed among
 # the spawnable patches (`_files` reads ``patches/`` one level), opened from
 # its group's strip (`load`: a spawn that replaces the group's values)
 PATCHES = "patches"
-PATCH_SCHEMA = patchdoc.SCHEMA          # "hyperspace.patch/2"
+PATCH_SCHEMA = patchdoc.SCHEMA          # "hyperspace.patch/4"
 PATCH_SPAWNED = "a patch is spawned, not loaded"
 # what `read_patch` says of a patch of one group asked for by name
 GROUP_PATCH_WORDS = "{name} is a patch of the {group} group: open it from that group's strip"
@@ -250,7 +212,6 @@ _TRASHED = re.compile(r"(?P<stem>.+)\.(?P<stamp>\d{8}-\d{6})(?:-(?P<n>\d+))?(?P<
 HOME_ENV = "HYPERSPACE_HOME"
 DEFAULT_HOME = Path("~/Hyperspace")
 
-LOADABLE_SCHEMA = "hyperspace.preset/2" # the first rung of a loadable patch's ladder (loadable.py)
 # one install file per install, the tuning with the bank beside it.
 # `<library>/installs/<name>.json`; shows (below) are read and never written
 INSTALL_SCHEMA = "hyperspace.install/1"
@@ -259,9 +220,7 @@ INSTALL_SUFFIX = ".json"
 TUNING = "tuning"                   # an install file's key for the meta controller's values
 PLAYS = "plays"                     # the playlist a launch starts by itself
 LAST_INSTALL = "last_install"       # <home>/last_install: the install opened last
-PROJECT_SCHEMA = "hyperspace.project/3"   # a show, the file before the install file
-PROJECT_V2 = "hyperspace.project/2"        # read as its /3 (`show_without_look`), once
-PROJECT_V1 = "hyperspace.project/1"        # refused: no old-schema support
+PROJECT_KIND = "hyperspace.project"       # a show, the file before the install file
 PROJECT_SUFFIX = ".hyp.json"
 PROJECTS = "projects"
 LAST_SHOW = "last_show"             # <home>/last_show: read once, into LAST_INSTALL
@@ -275,25 +234,18 @@ HOME_UNSET = "home: this install names no startup patch"
 # the outputs), a loadable patch's (loadable.LAYOUT_KEY) for the look's. No key: every
 # node is laid out automatically, and nothing is dirty
 LAYOUT = "layout"
-# a `/2` show's own wires (`graph.BusCuts`) — the bus cuts,
-# each loadable patch's (loadable.BUS_KEY): read out of an old show
-# once (`show_look`), never written
-RIG = "rig"
 
 
 def read_layout(value: Any) -> tuple[dict[str, list[float]], int]:
     """A file's ``layout`` value as {node id: [x, y]} (whole canvas units),
     and how many entries were not a name and two finite numbers (dropped).
-    None is an empty map; a value that is no map, an empty map and one drop.
-    A layout saved in the canvas's old ids is read in the
-    wired frame's (`graphmigrate.renamed_layout`), so its positions stay."""
-    out, bad = read_positions(value)
-    return renamed_layout(out), bad
+    None is an empty map; a value that is no map, an empty map and one drop."""
+    return read_positions(value)
 
 
 def read_positions(value: Any) -> tuple[dict[str, list[float]], int]:
-    """`read_layout` in the file's own ids, nothing renamed: what a save below
-    `/6` writes back."""
+    """A layout value as {node id: [x, y]}, and how many entries were dropped
+    (`read_layout`)."""
     if value is None:
         return {}, 0
     if not isinstance(value, dict):
@@ -637,89 +589,20 @@ def show_text(doc: dict) -> str:
     return _json_text(doc)
 
 
-def show_without_eye(doc: dict) -> dict | None:
-    """A show file's document without what the loadable patches hold —
-    the eye in its `session` (`EYE_IDS`) and the camera node's position in
-    its `layout` (``render:camera``, or the old canvas id ``render:eye``) —
-    as `Install.write` would write it; None when it holds neither (nothing
-    to rewrite). Pure: tools/migrate_library.py's step over the shows."""
-    session = doc.get("session")
-    layout = doc.get(LAYOUT)
-    eye = isinstance(session, dict) and any(k in session for k in EYE_IDS)
-    cam = isinstance(layout, dict) and any(k in layout for k in CAMERA_NODES)
-    if not (eye or cam):
+def install_refusal(doc: Any, where: str) -> str | None:
+    """Why `doc` (the file `where`) is no install file this build reads, in
+    words — None for a ``hyperspace.install/1``. A show (any
+    ``hyperspace.project``) names the tool that lifts it to its install
+    file; a newer install says to update this build."""
+    got = doc.get("schema") if isinstance(doc, dict) else None
+    if got == INSTALL_SCHEMA:
         return None
-    out = dict(doc)
-    if eye:
-        out["session"] = {k: v for k, v in session.items() if k not in EYE_IDS}
-    if cam:
-        rest = {k: v for k, v in layout.items() if k not in CAMERA_NODES}
-        if rest:
-            out[LAYOUT] = rest
-        else:
-            out.pop(LAYOUT)
-    return out
-
-
-def _look_ids(session: dict) -> list[str]:
-    """The ids of a `/2` show's session that are a loadable patch's:
-    the hands' and the clouds' looks (`graphmigrate.is_look_id`, the
-    one set `ten` hands on — `ghost.mirror` stays the room's). Any other id
-    a show held stays the show's (the eye has its own road)."""
-    return [k for k in session if is_look_id(k)]
-
-
-def show_look(doc: Any) -> tuple[dict[str, Any], BusCuts]:
-    """What a `/2` show held of the look: the hands' and the
-    clouds' values in its `session` (`_look_ids`) and its bus cuts (`rig`,
-    `graph.BusCuts`) — ({}, no cut) for neither, and for any `/3`. The one
-    reader: `Install._take`, `kept_look`, `headless.show_seed` and the
-    migration tool all ask it."""
-    if not isinstance(doc, dict) or doc.get("schema") not in (PROJECT_V2, None):
-        return {}, BusCuts()
-    session = doc.get("session")
-    session = session if isinstance(session, dict) else {}
-    return ({k: session[k] for k in _look_ids(session)}, BusCuts.read(doc.get(RIG)))
-
-
-def show_without_look(doc: dict) -> dict | None:
-    """A `/2` show's document as its `/3`: the schema, without
-    its bus cuts (`rig`) and without the look's ids in its `session`
-    (`_look_ids`); None for a document that is not `/2` (nothing to
-    rewrite). The eye is `show_without_eye`'s. Pure: the version step a
-    load reads an old show through, and tools/migrate_library.py's."""
-    if not isinstance(doc, dict) or doc.get("schema") != PROJECT_V2:
-        return None
-    out = dict(doc)
-    out["schema"] = PROJECT_SCHEMA
-    out.pop(RIG, None)
-    session = doc.get("session")
-    if isinstance(session, dict):
-        drop = set(_look_ids(session))
-        out["session"] = {k: v for k, v in session.items() if k not in drop}
-    return out
-
-
-def install_doc(show: dict) -> dict:
-    """A show's document (any rung this build reads) as its install file: the
-    tuning (`without_unsaved`), `modules`, the bank, `startup` and `layout`. What a `/2` held
-    of the look and the eye are the loadable patches' by now, so they stay behind. An install
-    file is itself. Pure: tools/migrate_library.py's step."""
-    if show.get("schema") == INSTALL_SCHEMA:
-        return dict(show)
-    from .routing import renamed_session
-    doc = show_without_look(show) or show
-    doc = show_without_eye(doc) or doc
-    out: dict[str, Any] = {"schema": INSTALL_SCHEMA, "name": doc.get("name") or ""}
-    if doc.get("note"):
-        out["note"] = doc["note"]
-    session: Any = doc.get("session")
-    out.update({"startup": doc.get("startup"), "bank": list(doc.get("bank") or []),
-                TUNING: without_unsaved(renamed_session(dict(session or {}))),
-                "modules": dict(doc.get("modules") or {})})
-    if doc.get(LAYOUT):
-        out[LAYOUT] = doc[LAYOUT]
-    return out
+    kind, _, v = got.rpartition("/") if isinstance(got, str) else ("", "", "")
+    if kind == INSTALL_SCHEMA.rpartition("/")[0] and v.isdigit() and int(v) > 1:
+        return NEWER_WORDS.format(file=where, schema=got)
+    if kind == PROJECT_KIND and v.isdigit():
+        return schemawords.old_words(where, got, INSTALL_SCHEMA)
+    return schemawords.NOT_KIND_WORDS.format(file=where, schema=got, kind=INSTALL_SCHEMA)
 
 
 def _write_json(path: Path, doc: dict) -> None:
@@ -849,41 +732,6 @@ def _order(path: Path) -> tuple[str, int]:
 
 # ---- versioning: schema "<kind>/<n>"; each step lifts a doc one version ----
 
-# (the shows' ladder only: a loadable patch's is `graphmigrate.forward`,
-# a module preset's and a patch's `patches.forward`)
-MIGRATIONS: dict[tuple[str, int], Any] = {
-    # a /2 show less what each loadable patch holds now (read out first:
-    # `Install._take`, `show_look`)
-    ("hyperspace.project", 2): lambda doc: show_without_look(doc) or dict(doc),
-}
-# no project 1 → 2 step: a schema-1 show (an inline theme bank) is refused
-# (`Install._take`) — no old-schema support
-CURRENT = {"hyperspace.project": 3}
-
-
-def migrate_doc(doc: dict, kind: str) -> dict:
-    """Lift a file to the current version of its kind, or refuse it — a
-    show (``hyperspace.project``), the one kind it serves."""
-    schema = doc.get("schema")
-    if kind not in CURRENT:
-        raise LibraryError(f"no ladder for {kind} here")
-    if not isinstance(schema, str) or "/" not in schema:
-        raise LibraryError(f"no schema (expected {kind}/{CURRENT[kind]})")
-    k, _, v = schema.rpartition("/")
-    if k != kind or not v.isdigit():
-        raise LibraryError(f"schema {schema!r} is not a {kind}")
-    version = int(v)
-    while version < CURRENT[kind]:
-        step = MIGRATIONS.get((kind, version))
-        if step is None:
-            raise LibraryError(f"no migration from {schema}")
-        doc = step(doc)
-        version += 1
-        doc["schema"] = f"{kind}/{version}"
-    if version > CURRENT[kind]:
-        raise LibraryError(f"{schema} is newer than this build ({kind}/{CURRENT[kind]})")
-    return doc
-
 
 @dataclass(frozen=True)
 class DocKind:
@@ -941,10 +789,9 @@ def group_folder(group: str, kinds=()) -> str:
 
 
 def forward_group(doc: dict, where: str = "") -> dict:
-    """A patch of one param group in today's words: a module
-    loadable patch (``hyperspace.preset/1``) or a ``patch/1`` / ``/2`` through the
-    one ladder (`patches.forward`) — LibraryError, in words, for a file it
-    cannot read (another kind, a newer build's)."""
+    """A fragment as this build reads it (`patches.forward`) — LibraryError,
+    in words, for a file it cannot read (an older patch or module preset,
+    the tool's to lift; another kind; a newer build's)."""
     try:
         return patchdoc.forward(doc)
     except ValueError as e:
@@ -961,17 +808,9 @@ def scene_doc(path: Path) -> dict:
 
 
 def _module_values(group: str, doc: dict) -> dict[str, Any]:
-    """A module preset's values as they land: a camera module with
-    no `units` marker stores its pan in logical px, read in
-    world units here (`params.pan_world`), as a whole loadable patch's is in
-    `preset.load_doc` — every road a module's values take (a strip load,
-    a project's module list, a file re-applied, the group's default under
-    `defaults`/`resolved`)."""
-    if group == "camera":
-        doc, _ = pan_world(doc)
-    elif group == "fx":
-        # a palette saved as centre/width is read as its slice
-        doc, _ = palette_slice(doc)
+    """A group patch's values as they land — every road a group's values
+    take (a strip load, an install's module list, a file re-applied, the
+    group's default under `defaults`/`resolved`)."""
     return dict(doc.get("values") or {})
 
 
@@ -1017,51 +856,21 @@ class Install:
         # those as on disk (`is_dirty`)
         self.layout: dict[str, list[float]] = {}
         self._saved_layout: dict[str, list[float]] = {}
-        # what an old show (`/2`) held of the look — the hands'
-        # and clouds' values in its session, its bus cuts — read out by
-        # `_take` and handed to every loadable patch before `/10` a load reads while
-        # this show is open (`graphmigrate.ten`); never written back
-        self.old_look: dict[str, Any] = {}
-        self.old_cuts = BusCuts()
-        # what an old show (from before the eye was the loadable patch's) kept
-        # of the camera — the eye in its `session`, the camera node's GRAPH
-        # position in its `layout` — read out of the file by `_take` and
-        # handed to every loadable patch before `/9` a load reads while this show is
-        # open (`graphmigrate.nine`), so the library draws as before; never
-        # written back (`to_doc`; `write` keeps the old file, EYE_BACKUP)
-        self.old_eye: dict[str, Any] = {}
-        self.camera_at: list[float] | None = None
 
     # ---- documents ----
 
     def _take(self, doc: dict, path: Path | None, where: str = "the install") -> None:
-        if doc.get("schema") == PROJECT_V1:
-            raise LibraryError(f"{where} is a schema-1 show, which this build does not read "
-                               "(no old-schema support)")
-        if str(doc.get("schema") or "").startswith(f"{INSTALL_SCHEMA.rpartition('/')[0]}/"):
-            if doc["schema"] != INSTALL_SCHEMA:
-                raise LibraryError(NEWER_WORDS.format(file=where, schema=doc["schema"]))
-            doc = {**doc, "session": doc.get(TUNING)}
-        # what a /2 show held of the look, before the version
-        # step drops it (`show_without_look`) — else what its first write on
-        # this build kept beside it (`kept_look`)
-        self.old_look, self.old_cuts = show_look(doc)
-        if path is not None and not self.old_look and not self.old_cuts.cut:
-            self.old_look, self.old_cuts = kept_look(path)
-        if doc.get("schema") != INSTALL_SCHEMA:
-            doc = migrate_doc(doc, "hyperspace.project")
+        refused = install_refusal(doc, where)
+        if refused:
+            raise LibraryError(refused)
+        doc = {**doc, "session": doc.get(TUNING)}
         self.name = str(doc.get("name") or (install_stem(path.name) if path else UNTITLED))
         self.note = str(doc.get("note") or "")
         self.path = path
         # the file's own name, which a launch finds the show by (`stem`)
         self._stem = install_stem(where) if where.endswith(INSTALL_SUFFIX) else None
-        from .routing import renamed_session  # the stick spring's old ids, as today's
+        from .routing import renamed_session  # DEBT: install-tuning-old-ids
         self.session = without_unsaved(renamed_session(dict(doc.get("session") or {})))
-        # the eye is the loadable patch's — an old show's is read out of
-        # its session (as the spring's old ids are read as today's), held for
-        # the loadable patches before `/9` (`old_eye`), and never landed or written
-        # as the show's
-        self.old_eye = {pid: self.session.pop(pid) for pid in EYE_IDS if pid in self.session}
         self.modules = dict(doc.get("modules") or {})
         bank = [str(s) if isinstance(s, str) and s else None
                 for s in list(doc.get("bank") or [])[:SLOTS]]
@@ -1071,19 +880,8 @@ class Install:
         self.active = -1
         self._saved = (list(self.bank), self.startup)
         self.layout, _ = read_layout(doc.get(LAYOUT))
-        # (and the camera node's position, the look's — the
-        # loadable patches before `/9` take it, `old_eye`'s road)
-        # (under today's id or the old canvas's, `CAMERA_NODES` — `read_layout`
-        # renames the old one, but neither may stay the show's)
-        found = [self.layout.pop(k) for k in CAMERA_NODES if k in self.layout]
-        self.camera_at = list(found[0]) if found else None
-        # (a show whose first write — the bank's autosave, say — already
-        # moved its eye into `<file>.bak-v2-eye` still hands that eye to the
-        # loadable patches before `/9`, until the tool writes it into them)
-        if path is not None and not self.old_eye:
-            self.old_eye, kept_at = kept_eye(path)
-            if self.camera_at is None and kept_at is not None:
-                self.camera_at = kept_at
+        # (the camera node is the look's, never the install's)
+        self.layout.pop(CAMERA_NODE, None)
         self._saved_layout = copy.deepcopy(self.layout)
 
     @property
@@ -1113,27 +911,20 @@ class Install:
         name, note, path, stem, meta controller, modules, bank, startup and the
         bank and startup as on disk — copies, so a later edit of the live
         show never reaches a mark; then the GRAPH page's positions of the
-        meta controller's nodes, live and as on disk; then what an old show kept of the
-        camera and of the look (the bus cuts are
-        the loadable patch's: `Marks`)."""
+        meta controller's nodes, live and as on disk; then the playlist a
+        launch starts (the bus cuts are the loadable patch's: `Marks`)."""
         return (self.name, self.note, self.path, getattr(self, "_stem", None),
                 copy.deepcopy(self.session), copy.deepcopy(self.modules), list(self.bank),
                 self.startup, (list(self._saved[0]), self._saved[1]),
                 # the GRAPH page's positions of the meta controller's nodes
                 copy.deepcopy(getattr(self, "layout", {})),
                 copy.deepcopy(getattr(self, "_saved_layout", {})),
-                # what an old show kept of the camera, for its loadable patches
-                dict(getattr(self, "old_eye", {})), getattr(self, "camera_at", None),
-                # and of the look
-                dict(getattr(self, "old_look", {})), getattr(self, "old_cuts", BusCuts()),
                 # the playlist a launch starts
                 getattr(self, "plays", None))
 
     # the mark's fixed head, and where its later parts start
     MARK_LAYOUT = 9          # the GRAPH page's layout, and as on disk
-    MARK_EYE = 11            # an old show's eye and camera position
-    MARK_LOOK = 13           # an old show's look and bus cuts
-    MARK_PLAYS = 15          # the playlist a launch starts
+    MARK_PLAYS = 11          # the playlist a launch starts
 
     def remark(self, mark: tuple) -> None:
         """Put back what `mark()` returned: the show's own fields, nothing
@@ -1144,10 +935,6 @@ class Install:
         if len(mark) > self.MARK_LAYOUT:   # the show's layout, and as on disk
             self.layout = copy.deepcopy(mark[self.MARK_LAYOUT])
             self._saved_layout = copy.deepcopy(mark[self.MARK_LAYOUT + 1])
-        if len(mark) > self.MARK_EYE:      # an old show's eye, for its loadable patches
-            self.old_eye, self.camera_at = dict(mark[self.MARK_EYE]), mark[self.MARK_EYE + 1]
-        if len(mark) > self.MARK_LOOK:     # and its look, for its loadable patches
-            self.old_look, self.old_cuts = dict(mark[self.MARK_LOOK]), mark[self.MARK_LOOK + 1]
         if len(mark) > self.MARK_PLAYS:    # the playlist a launch starts
             self.plays = mark[self.MARK_PLAYS]
         self.session, self.modules = copy.deepcopy(session), copy.deepcopy(modules)
@@ -1671,7 +1458,7 @@ class Install:
         lib.remember(self.stem)
         if startup:
             self.load_startup()
-        apart = mirrors_apart(doc.get("session") or {})
+        apart = mirrors_apart(doc.get(TUNING) or {})
         if apart:
             lib.say(warning=f"{path.name}: {', '.join(apart)} differs from the Mirror, and "
                             "there is one Mirror now: those hands follow it. To flip one "
@@ -1745,13 +1532,7 @@ class Install:
         Likewise the first write over a file that holds the stick spring in
         its old storage (`desk.pad.hz` / `.damp`, which this
         write drops: they were read as today's knobs) keeps it first as
-        ``<file>.bak-v2-spring``; and the first write over a
-        file that holds the eye in its `session` (`eye.*`) or the camera's
-        GRAPH position in its `layout` (both the loadable patches': this
-        write drops them) keeps it first as ``<file>.bak-v2-eye``.
-        And the first write of a `/2` show — written `/3`,
-        without its bus cuts and the hands' and clouds' looks, each loadable patch's
-        — keeps it first as ``<file>.bak-v2-look``. No backup, no write."""
+        ``<file>.bak-v2-spring``. No backup, no write."""
         self.lib.writable()
         path = self.path_for(self.name) if self.path is None else self.path
         try:
@@ -1765,22 +1546,12 @@ class Install:
                     and not _kept(path) and backup(path, BANK8_BACKUP) is None):
                 raise LibraryError(f"{path.name}: not written — no backup of the "
                                    "eight-slot file could be made")
-            session = old.get("session")
+            session = old.get(TUNING)
             if (isinstance(session, dict) and any(k in session for k in PAD_FEEL_OLD)
                     and not _kept(path, SPRING_BACKUP)
                     and backup(path, SPRING_BACKUP) is None):
                 raise LibraryError(f"{path.name}: not written — no backup of the show "
                                    "with its stick spring as it was stored could be made")
-            # (the eye in its session or the camera's position in its layout:
-            # whatever of either this write drops — `show_without_eye`)
-            if (show_without_eye(old) is not None and not _kept(path, EYE_BACKUP)
-                    and backup(path, EYE_BACKUP) is None):
-                raise LibraryError(f"{path.name}: not written — no backup of the show "
-                                   "with its eye could be made")
-            if (old.get("schema") == PROJECT_V2 and not _kept(path, LOOK_BACKUP)
-                    and backup(path, LOOK_BACKUP) is None):
-                raise LibraryError(f"{path.name}: not written — no backup of the /2 show "
-                                   "could be made")
         self.path = path
         _write_json(self.path, doc)
         self.lib._sync(self.path)
@@ -1827,108 +1598,6 @@ def mirrors_apart(session: dict) -> list[str]:
     return [pid for pid, v in session.items()
             if pid.startswith("ghost.") and pid.endswith(".mirror")
             and is_instance_id(pid) and bool(v) != room]
-
-
-def show_eye(doc: Any) -> tuple[dict[str, Any], list[float] | None]:
-    """What a show document kept of the camera: the eye in its
-    `session` (`EYE_IDS`) and the camera node's GRAPH position in its
-    `layout` (either id, `CAMERA_NODES`) — ({}, None) for neither. The one
-    reader of a show's camera: `Install._take`, `kept_eye`,
-    `headless.show_seed` and the migration tool all ask it."""
-    if not isinstance(doc, dict):
-        return {}, None
-    session = doc.get("session")
-    session = session if isinstance(session, dict) else {}
-    layout, _ = read_layout(doc.get(LAYOUT))
-    at = next((layout[k] for k in CAMERA_NODES if k in layout), None)
-    return ({pid: session[pid] for pid in EYE_IDS if pid in session},
-            list(at) if at is not None else None)
-
-
-# (path, the folder's state) → what `kept_eye` found there: a show opened
-# again finds it with one stat, not a glob and a parse (review 3.5)
-_KEPT_EYES: dict[tuple[str, int], tuple[dict[str, Any], list[float] | None]] = {}
-
-
-def kept_eye(path: Path) -> tuple[dict[str, Any], list[float] | None]:
-    """The eye (and the camera's GRAPH position) a show's ``.bak-v2-eye``
-    copy kept — the oldest copy that holds an eye (`show_eye`) — or ({},
-    None): what an old show's `session` held before its first write on
-    this build dropped it (`Install.write`). Remembered per
-    show file and its folder's state (a new backup changes the folder), so
-    a show from this build — which has no such copy — costs a stat."""
-    try:
-        key = (str(path), path.parent.stat().st_mtime_ns)
-    except OSError:
-        return {}, None
-    hit = _KEPT_EYES.get(key)
-    if hit is not None:
-        return dict(hit[0]), hit[1]
-    found: tuple[dict[str, Any], list[float] | None] = ({}, None)
-    # (a /2 show the tool rewrote as /3 kept itself as `.bak-v2-look`)
-    baks = [*sorted(path.parent.glob(f"{path.name}.bak-v{EYE_BACKUP}*")),
-            *sorted(path.parent.glob(f"{path.name}.bak-v{LOOK_BACKUP}*"))]
-    for bak in baks:
-        try:
-            eye, at = show_eye(json.loads(bak.read_text()))
-        except (OSError, ValueError):
-            continue
-        if eye:
-            found = (eye, at)
-            break
-    _KEPT_EYES[key] = found
-    return dict(found[0]), found[1]
-
-
-_KEPT_LOOKS: dict[tuple[str, int], tuple[dict[str, Any], BusCuts]] = {}
-
-
-def kept_look(path: Path) -> tuple[dict[str, Any], BusCuts]:
-    """What a show's ``.bak-v2-look`` copy kept of the look (`show_look`)
-    — the oldest copy — or ({}, no cut): a `/2` show whose first write on
-    this build made it `/3` still hands its old look to the loadable patches before
-    `/10`, until the tool writes it into them. Remembered per
-    show file and its folder's state, as `kept_eye`."""
-    try:
-        key = (str(path), path.parent.stat().st_mtime_ns)
-    except OSError:
-        return {}, BusCuts()
-    hit = _KEPT_LOOKS.get(key)
-    if hit is not None:
-        return dict(hit[0]), hit[1]
-    found: tuple[dict[str, Any], BusCuts] = ({}, BusCuts())
-    for bak in sorted(path.parent.glob(f"{path.name}.bak-v{LOOK_BACKUP}*")):
-        try:
-            found = show_look(json.loads(bak.read_text()))
-        except (OSError, ValueError):
-            continue
-        break
-    _KEPT_LOOKS[key] = found
-    return dict(found[0]), found[1]
-
-
-def _clouds_owed(text: str | None) -> bool:
-    """Whether loadable patch text `text` is from before `/13` and is
-    one its load may have rewritten for its clouds (`graphmigrate.thirteen`): a
-    wired section that names the scene, a cloud wire cut in its `bus`, or a
-    file before the wired frame (`/7`), whose scene the migration makes
-    (`graphmigrate.seven`) — so its first rewrite keeps it beside itself
-    (`CLOUDS_BACKUP`)."""
-    try:
-        doc = json.loads(text) if text else None
-    except ValueError:
-        return False
-    if not isinstance(doc, dict):
-        return False
-    version = graphmigrate.schema_version(doc)
-    if version is not None and version >= graphmigrate.THIRTEEN:
-        return False
-    if version is None or version < graphmigrate.SEVEN:
-        return True
-    bus = doc.get(graphmigrate.BUS_KEY)
-    if any(is_old_cloud_wire(w) for w in BusCuts.read(bus).cut):
-        return True
-    return graphmigrate._names_scene(doc.get("graph"))
 
 
 def _kept(path: Path, tag: str = BANK8_BACKUP) -> bool:
@@ -2763,19 +2432,23 @@ class Library:
         doc = copy.deepcopy(self._doc(path))
         kind = self._kinds.get(group)
         if kind is not None:                       # its own format: checked, not lifted
+            if group == LOADABLE:
+                refused = schemawords.refusal(doc, where=path.name)
+                if refused:
+                    raise LibraryError(refused)
+                return doc
             schema = str(doc.get("schema") or "")
             k, _, v = schema.rpartition("/")
-            # (a loadable patch's ladder holds the old kind's rungs until CL1)
-            if group == LOADABLE and k == OLD_KIND and v.isdigit() and int(v) < 11:
-                k = kind.schema
             if k == kind.schema and v.isdigit() and int(v) > max(kind.versions):
                 raise LibraryError(NEWER_WORDS.format(file=path.name, schema=schema))
+            if k == kind.schema and v.isdigit() and int(v) < min(kind.versions):
+                raise LibraryError(schemawords.old_words(
+                    path.name, schema, f"{kind.schema}/{max(kind.versions)}"))
             if k != kind.schema or not v.isdigit() or int(v) not in kind.versions:
                 raise LibraryError(f"{path.name}: schema {schema!r} is not a {kind.schema}")
             return doc
-        # a patch of one param group, through the one ladder (a
-        # module preset from before reads as its `patch/2`; one that never
-        # said its group is the folder's). Anything else in a
+        # a patch of one param group (a module preset from before, refused
+        # by `forward_group`, is named as the folder's group). Anything else in a
         # group's folder — a whole loadable patch, a canvas patch, another group's —
         # is refused, the mismatch named
         if not isinstance(doc, dict):
@@ -2804,8 +2477,8 @@ class Library:
 
     def read_patch(self, name: str) -> dict:
         """The patch `name`: its file under ``<root>/patches/``, checked —
-        the schema (`read`) and the shape (`patches.check`), after the one
-        ladder (`patches.forward`: a ``patch/1`` reads as its ``/2``).
+        the schema (`read`, `patches.forward`: an older patch is refused, the
+        tool's to lift) and the shape (`patches.check`).
         A patch that is not there, that check refuses, or that is one
         group's (spawned from that group's strip), raises LibraryError with
         the reasons in words."""
@@ -2817,11 +2490,6 @@ class Library:
         if refused:
             path = self.path_of(PATCHES, name)
             raise LibraryError(f"{path.name if path else name}: " + "; ".join(refused))
-        # a file from before (no `units` marker) has its depths
-        # onto the effects' retapered params read as they were, measured
-        # against this meta controller's effect files — the one door a patch comes in
-        # by, so a spawn lands what tools/retaper_routes.py would write
-        doc, _ = retaper_depths(doc, fx_files(self.reg))
         return doc
 
     def save_patch(self, doc: dict) -> Path:
@@ -3049,11 +2717,7 @@ class Library:
             # collide, so no sheet). Landed here directly: the
             # spawn would only hand its values back, at a full read's cost
             values = _module_values(group, doc)
-            # (an old module file's retired ids — the orders and
-            # targets, the wires say them now; the look-back knobs,
-            # its parts' now — are no unknown ids)
-            missing = [k for k in values if k not in self.reg and not retired(k)
-                       and not lookback_retired(k)]
+            missing = [k for k in values if k not in self.reg]
             resolved = self.resolved(group, values)
             self.restore(resolved)
             # (getattr: a Library from before a hot reload has no apply hooks)
@@ -3067,8 +2731,7 @@ class Library:
                 if late != resolved:
                     self.restore(late)
                     resolved = late
-                missing = [k for k in values if k not in self.reg and not retired(k)
-                           and not lookback_retired(k)]
+                missing = [k for k in values if k not in self.reg]
             self._landed(group, doc.get("name") or name, resolved)
         self.report(missing, f"{group_word(group)}/{name}")
         if not quiet:
@@ -3168,12 +2831,6 @@ class Library:
                 old = path.read_text()
             except (OSError, ValueError):
                 old = None                               # unreadable as text: keep it anyway
-            if (group == LOADABLE and old != text and _clouds_owed(old)
-                    and not _kept(path, CLOUDS_BACKUP)):
-                from .routing import backup
-                if backup(path, CLOUDS_BACKUP) is None:
-                    raise LibraryError(f"{path.name}: not written — no backup of the patch "
-                                       "from before its clouds were its own could be made")
             if old != text and self._to_trash(path) is None:
                 self.say(warning=f"{group}/{path.name}: overwritten — the old file could "
                                  "not be kept in the trash")
@@ -3196,7 +2853,7 @@ class Library:
         unless the caller brought its own. Every band document the library
         writes is built here: a file, or a project's inline module copy. A
         document kind's is its own hook's. A group's document is a
-        patch of one param group (`patches.group_doc`, ``hyperspace.patch/2``)."""
+        patch of one param group (`patches.group_doc`, the current patch schema)."""
         kind = self._kinds.get(group)
         if kind is not None:
             return kind.document(name)
@@ -3394,7 +3051,7 @@ class Library:
             bank = doc.get("bank") if isinstance(doc.get("bank"), list) else []
             if not (any(hit(n) for n in bank) or hit(doc.get("startup"))):
                 continue
-            if doc.get("schema") not in (INSTALL_SCHEMA, PROJECT_SCHEMA):
+            if doc.get("schema") != INSTALL_SCHEMA:
                 left.append(f"{label} (a {doc.get('schema')} show: the migration owns it)")
                 continue
             if self._to_trash(show) is None:

@@ -28,10 +28,10 @@ if str(ROOT) not in sys.path:
 
 from hyperspace.geometry import SHAPES
 from hyperspace.graph import Wiring
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.patterns import MODES
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wired_wiring
 
 OUT = ROOT / "docs" / "plans" / "assets" / "22-face-patterns" / "b3-cost.txt"
 SIZE = (1280, 720)

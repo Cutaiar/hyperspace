@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hyperspace import library
+from hyperspace import library, patches
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
@@ -205,7 +205,7 @@ def test_two_files_of_one_name_neither_canonical_both_list(tmp_path):
     folder.mkdir(parents=True)
     for stem in ("b-copy", "a-copy"):
         (folder / f"{stem}.json").write_text(json.dumps(
-            {"schema": "hyperspace.preset/1", "group": "camera", "name": "Wide",
+            {"schema": patches.SCHEMA, "group": "camera", "name": "Wide",
              "values": {}}))
     idx = rig.lib._index("camera")
     assert idx["Wide"] == folder / "a-copy.json" and idx["b-copy"] == folder / "b-copy.json"

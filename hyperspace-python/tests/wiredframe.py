@@ -20,9 +20,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
 from hyperspace.outputs import Switches, View
 from hyperspace.schema import wired_kind
+from tools.migration import graphmigrate as M
 
 Shows = M.Shows
 

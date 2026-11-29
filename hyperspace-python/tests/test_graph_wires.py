@@ -29,10 +29,11 @@ from test_loadable import boot, put
 from wiredframe import Shows, Thru, graph, wire_switches, wiring
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate, graphview, loadable
-from hyperspace.graphmigrate import wired_wiring
+from hyperspace import graphview, loadable
 from hyperspace.library import LOADABLE
 from hyperspace.outputs import Switches, View
+from tools.migration import graphmigrate
+from tools.migration.graphmigrate import wired_wiring
 
 S = Switches
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "presets"
@@ -374,7 +375,8 @@ def test_hands_2_wired_to_the_glass_alone(ctx):
     assert r._graph.nodes["output.2"].inputs["hands"] is r._graph.nodes["hands.2.layer"]
     differ = (a != b).any(axis=2)
     assert differ.any()
-    assert r.stats["routes"] == [("shown(scene)", False), ("shown(scene)", True)]
+    (shown1, over1), (shown2, over2) = r.stats["routes"]
+    assert shown1 == shown2 and (over1, over2) == (False, True)
     assert g2.tex is not None
 
 

@@ -11,6 +11,7 @@ import math
 from types import SimpleNamespace
 
 import pytest
+from lifted import lifted
 
 from hyperspace import devices, envelope, lfo, modgraph, routing, sequencer, undo
 from hyperspace.envelope import Envelopes
@@ -435,7 +436,7 @@ def test_a_loadable_carries_the_pattern_and_the_envelopes(app):
     reg["seq.1.1"].set(False)
     reg["env.2.attack"].set(0.01)
     app.envs.remove(6)
-    assert app.loaded_patch.load_doc(doc) == []
+    assert app.loaded_patch.load_doc(lifted(doc)) == []
     assert reg["seq.1.1"].value is True and app.seq.lanes[0].steps[0] == 1.0
     assert reg["env.2.attack"].value == pytest.approx(0.5)
     assert app.envs.ids() == [1, 2, 3, 4, 5, 6] and app.envs.voice(6).decay == 1.5
@@ -455,7 +456,7 @@ def test_an_old_loadable_loads_four_lfos_five_envelopes_and_an_empty_pattern(app
     reg["seq.4.8"].set(True)
     reg["env.3.sustain"].set(0.1)
     reg["seq.swing"].set(0.3)
-    assert app.loaded_patch.load_doc(old) == []
+    assert app.loaded_patch.load_doc(lifted(old)) == []
     assert app.lfos.ids() == [1, 2, 3, 4] and app.envs.ids() == [1, 2, 3, 4, 5]
     assert not any(v for ln in app.seq.lanes for v in ln.steps)
     assert reg["env.3.sustain"].value == pytest.approx(envelope.Envelope().sustain)
@@ -556,36 +557,17 @@ def test_a_3_round_trips_and_a_2_after_it_puts_the_defaults_back(app):
     assert app.loaded_patch.document("plain") == plain
 
 
-def test_this_build_reads_every_old_schema_and_an_older_build_refuses_a_6(app):
-    """The library takes /2 … /6 (`loadable.VERSIONS`): a /2 and a /3 document
-    load to the same state (/2 → /3 is the identity); an older build
-    whose kind takes /2 alone refuses this build's save whole
-    instead of loading it and stripping the pattern on its next save."""
-    from dataclasses import replace
-
-    from hyperspace import loadable
-    from hyperspace.library import LibraryError
-
-    assert loadable.VERSIONS == (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+def test_a_2_and_a_3_lift_to_the_same_state(app):
+    """A /2 and a /3 document, lifted by the tool, load to the same state
+    (/2 → /3 is the identity)."""
     app.reg["view.bright"].set(1.5)
     doc = {k: v for k, v in app.loaded_patch.document("p").items() if k != "graph"}
     doc["values"] = {k: v for k, v in doc["values"].items()
                      if not k.startswith(("env.", "seq."))}
-    assert app.loaded_patch.load_doc({**doc, "schema": V2}) == []
+    assert app.loaded_patch.load_doc(lifted({**doc, "schema": V2})) == []
     want = app.reg.snapshot(part="patch")
     app.reg["view.bright"].set(0.2)
-    assert app.loaded_patch.load_doc({**doc, "schema": V3}) == []
+    assert app.loaded_patch.load_doc(lifted({**doc, "schema": V3})) == []
     assert app.reg.snapshot(part="patch") == want
-    app.reg["seq.3.3"].set(True)
-    app.loaded_patch.save_as("pattern")
-    lib = app.lib
-    assert lib.read("loadable", "pattern")["schema"] == V6
-    kinds = lib._kinds
-    kinds["loadable"] = replace(kinds["loadable"], versions=(2,))     # the older build
-    try:
-        with pytest.raises(LibraryError, match="git pull and uv sync"):
-            lib.read("loadable", "pattern")
-    finally:
-        kinds["loadable"] = replace(kinds["loadable"], versions=loadable.VERSIONS)
 
 

@@ -28,10 +28,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 from hyperspace import geometry as G
 from hyperspace.graph import Wiring
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.patterns import NAMES as PATTERN_NAMES
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wired_wiring
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "28-catalog"
 W, H, FPS = 1280, 720, 30

@@ -20,7 +20,6 @@ from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel 
 
 from hyperspace import graph as G
 from hyperspace import graphview, render, ui_graph
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.outputs import (
     THUMB_BLACK_S,
     THUMB_DROP_S,
@@ -32,6 +31,7 @@ from hyperspace.outputs import (
     thumb_size,
 )
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wired_wiring
 
 
 class Clock:

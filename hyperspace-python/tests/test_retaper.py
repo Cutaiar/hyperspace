@@ -29,11 +29,12 @@ from hyperspace.params import (
     Registry,
     retaper_depths,
 )
+from tools.migration import fragments
 
 ROOT = Path(__file__).resolve().parents[1]
 # a patch fixture from before the tapers (no `units` marker): a push onto
 # `fx.wobble.amount` and one onto `fx.acid.speed`, left as it was on purpose
-OLD_PATCH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
+OLD_PATCH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash-1.json"   # a patch/1
 
 # the amount-type params, the ones the `amount` flag now marks, and the
 # ones every effect added since carries: an effect file's own `@param … amount`
@@ -319,26 +320,23 @@ def test_an_overshooting_push_keeps_its_sign_and_its_overshoot(files):
 
 
 def test_a_patch_carries_the_marker_and_an_old_one_is_read_as_it_was(tmp_path, files):
-    """`patches.lift` writes the marker and `check`
-    takes it; the library's door (`Library.read_patch`, the one a spawn
-    comes through) converts an unmarked patch's rows and leaves a marked
-    one alone, so a spawn lands what the tool would write. `patches.read`
-    itself stays pure (the module is a leaf)."""
-    import shutil
-
+    """`patches.lift` writes the marker and `check` takes it; the tool's
+    ladder (`migration.fragments`) converts an unmarked old patch's rows and
+    leaves a marked one alone, so a spawn of what it wrote lands the
+    converted rows. `patches.read` itself stays pure (the module is a
+    leaf)."""
     from hyperspace import patches
     from hyperspace.routing import Bindings
     assert (patches.UNITS_KEY, patches.UNITS) == (UNITS_KEY, {DEPTH_UNIT: DEPTH_TAPER})
     old = json.loads(OLD_PATCH.read_text())             # from before: no marker
-    assert UNITS_KEY not in old and patches.check(old) == []
+    assert UNITS_KEY not in old
     row = next(r for r in old["routes"] if r["target"] == "fx.wobble.amount")
     assert row == {"source": "mod:1", "target": "fx.wobble.amount", "op": "push", "value": 0.3}
     home = tmp_path / "home"
     (home / "patches").mkdir(parents=True)
-    shutil.copy(OLD_PATCH, home / "patches" / "acid-wash.json")
+    (home / "patches" / "acid-wash.json").write_text(json.dumps(fragments.forward(old, files)))
     marked = {**old, UNITS_KEY: dict(patches.UNITS)}
-    assert patches.check(marked) == []
-    (home / "patches" / "marked.json").write_text(json.dumps(marked))
+    (home / "patches" / "marked.json").write_text(json.dumps(fragments.forward(marked, files)))
     app = headless.make_app(home)
     doc = app.lib.read_patch("acid-wash")
     got = next(r for r in doc["routes"] if r["target"] == "fx.wobble.amount")

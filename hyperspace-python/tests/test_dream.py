@@ -54,7 +54,7 @@ def test_core_does_not_import_the_worker():
 
     sys.modules.pop("hyperspace.dream", None)
     for m in ("hyperspace.params", "hyperspace.control", "hyperspace.analyzer",
-              "hyperspace.routing", "hyperspace.render", "hyperspace.lookback",
+              "hyperspace.routing", "hyperspace.render",
               "hyperspace.config", "hyperspace.hotreload", "hyperspace.dreamhook",
               "hyperspace.fx"):
         importlib.import_module(m)

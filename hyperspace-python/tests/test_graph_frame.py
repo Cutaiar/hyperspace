@@ -23,8 +23,8 @@ import numpy as np
 import pytest
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
 from hyperspace.outputs import Switches, View
+from tools.migration import graphmigrate as M
 
 ROOT = Path(__file__).resolve().parents[1]
 SIZE = (240, 150)

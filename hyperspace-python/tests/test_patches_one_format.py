@@ -1,15 +1,13 @@
 """One saved format — a patch, a group and a loadable patch are one
-document shape (`patches.shape_of`); every fragment comes in through one
-ladder (`patches.forward`: a ``patch/1`` and a ``hyperspace.preset/1``
-module preset read as their ``patch/2``); a module preset is a **patch of
-one param group** under ``<library>/patches/<group>/``, loaded from its
-strip as a spawn that replaces that group's values; and the migration
-tool's step moves a library's module presets and ``/1`` patches into the
-shape, a backup first.
-
-Old files are opened end to end (REVIEW.md: not only the converter): an
-old module preset in a group's folder loads from the strip, an old
-``patch/1`` spawns from GRAPH's library door."""
+document shape (`patches.shape_of`); the app reads one patch schema
+(`patches.forward`) and refuses an older patch or a module preset in words
+naming the tool; the tool's ladder (`tools/migration/fragments.py`) lifts
+a ``patch/1`` to ``/3`` and a ``hyperspace.preset/1`` module preset to the
+current one; a module preset is a **patch of one param group** under
+``<library>/patches/<group>/``, loaded from its strip as a spawn that
+replaces that group's values; and the migration tool's step moves a
+library's module presets and old patches into the shape, a backup first,
+after which the app opens them end to end."""
 
 from __future__ import annotations
 
@@ -24,9 +22,12 @@ import pytest
 
 from hyperspace import headless, patches
 from hyperspace.library import PATCHES, LibraryError
+from tools.migration import fragments
 
 ROOT = Path(__file__).resolve().parents[1]
 ACID_WASH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
+# the same patch as a `patch/1` (its depths already marked: nothing to retaper)
+OLD_PATCH = {**json.loads(ACID_WASH.read_text()), "schema": "hyperspace.patch/1"}
 OLD_MODULE = {"schema": "hyperspace.preset/1", "group": "dream", "name": "OLD",
               "note": "a module patch in the old format",
               "values": {"dream.mix": 0.25, "dream.echoes": 12}}
@@ -45,20 +46,33 @@ def _tool():
 
 # ---------------------------------------------------------------- the ladder and the shape
 
-def test_the_one_ladder_reads_every_fragment_as_its_newest():
+def test_the_tools_ladder_lifts_every_fragment_to_the_current_patch():
     old = copy.deepcopy(OLD_MODULE)
-    new = patches.forward(old)
+    new = fragments.forward(old)
     assert old == OLD_MODULE                                   # the input is never changed
-    assert new == {"schema": "hyperspace.patch/3", "name": "OLD",
+    assert new == {"schema": patches.SCHEMA, "name": "OLD",
                    "note": "a module patch in the old format", "group": "dream",
                    "values": {"dream.mix": 0.25, "dream.echoes": 12}}
-    one = json.loads(ACID_WASH.read_text())
-    assert one["schema"] == "hyperspace.patch/1"
-    two = patches.forward(one)
-    assert two == {**one, "schema": "hyperspace.patch/3"}     # no copy to move
-    assert patches.forward(two) == two                        # /3 is a fixed point
-    assert patches.check(one) == [] and patches.check(two) == []
-    for bad, words in (({"schema": "hyperspace.patch/4"}, "newer than this build"),
+    four = fragments.forward(OLD_PATCH)
+    assert four == {**OLD_PATCH, "schema": patches.SCHEMA}    # no copy to move
+    assert fragments.forward(four) == four                    # the current one is a fixed point
+    assert patches.check(four) == []
+    for bad, words in (({"schema": "hyperspace.patch/5"}, "newer than this build"),
+                       ({"schema": "hyperspace.preset/10"}, "is not a hyperspace.patch"),
+                       ({"name": "no schema"}, "is not a hyperspace.patch")):
+        with pytest.raises(ValueError, match=words):
+            fragments.forward(bad)
+
+
+def test_the_app_reads_the_current_patch_and_refuses_an_older_one_in_words():
+    four = fragments.forward(OLD_PATCH)
+    assert patches.forward(four) == four
+    for old in (OLD_PATCH, OLD_MODULE, {**four, "schema": "hyperspace.patch/3"}):
+        with pytest.raises(ValueError, match=r"older than .* run tools/migrate_library\.py"):
+            patches.forward(old)
+    assert patches.check(OLD_PATCH) == [
+        f"schema 'hyperspace.patch/1' is not {patches.SCHEMA}"]
+    for bad, words in (({"schema": "hyperspace.patch/5"}, "newer than this build"),
                        ({"schema": "hyperspace.preset/10"}, "is not a hyperspace.patch"),
                        ({"schema": "hyperspace.preset/2", "group": "dream"}, "newer"),
                        ({"name": "no schema"}, "is not a hyperspace.patch")):
@@ -67,7 +81,7 @@ def test_the_one_ladder_reads_every_fragment_as_its_newest():
 
 
 def test_a_group_patch_spawns_as_its_values_replacing_its_group():
-    doc = patches.forward(OLD_MODULE)
+    doc = fragments.forward(OLD_MODULE)
     assert patches.check(doc) == []
     landing = patches.spawn(doc, patches.Host())
     assert landing.replaces == "dream" and landing.values == OLD_MODULE["values"]
@@ -87,7 +101,7 @@ def test_a_group_patch_spawns_as_its_values_replacing_its_group():
 
 # the dream group's presets are retired (tests/test_dream_migration.py), so a
 # module preset here is the camera's
-WIDE = {"schema": "hyperspace.patch/3", "name": "wide", "group": "camera",
+WIDE = {"schema": patches.SCHEMA, "name": "wide", "group": "camera",
         "values": {"camera.zoom": 0.7}}
 OLD_CAMERA = {"schema": "hyperspace.preset/1", "group": "camera", "name": "OLD",
               "note": "a module patch in the old format", "values": {"camera.zoom": 0.4}}
@@ -110,7 +124,7 @@ def test_a_module_preset_lives_and_loads_as_a_patch_of_its_group(tmp_path):
     path = lib.save_as("camera", "WIDER")
     assert path == tmp_path / PATCHES / "camera" / "wider.json"
     doc = json.loads(path.read_text())
-    assert doc["schema"] == "hyperspace.patch/3" and doc["group"] == "camera"
+    assert doc["schema"] == patches.SCHEMA and doc["group"] == "camera"
     assert doc["values"]["camera.zoom"] == pytest.approx(0.9)
     assert set(doc) == {"schema", "name", "group", "values", "units"}   # (the camera's units)
     assert lib.list(PATCHES) == []
@@ -120,27 +134,31 @@ def test_a_module_preset_lives_and_loads_as_a_patch_of_its_group(tmp_path):
         lib.read_patch("loud")
 
 
-def test_an_old_module_preset_in_its_folder_opens_end_to_end(tmp_path):
+def test_an_old_module_preset_in_its_folder_is_refused_whole_and_left_untouched(tmp_path):
     folder = tmp_path / PATCHES / "camera"
     folder.mkdir(parents=True)
-    (folder / "old.json").write_text(json.dumps(OLD_CAMERA))
+    text = json.dumps(OLD_CAMERA)
+    (folder / "old.json").write_text(text)
     app = headless.make_app(tmp_path)
-    assert app.lib.list("camera") == ["OLD"]
-    assert app.lib.load("camera", "OLD") == [] and not app.lib.warning
-    assert app.reg["camera.zoom"].value == pytest.approx(0.4)
-    # a re-save writes it in today's words, where it was
-    path = app.lib.overwrite("camera")
-    assert path == folder / "old.json"
-    saved = json.loads(path.read_text())
-    assert saved["schema"] == "hyperspace.patch/3" and saved["group"] == "camera"
+    zoom = app.reg["camera.zoom"].value
+    with pytest.raises(LibraryError, match=r"old\.json: .* run tools/migrate_library\.py"):
+        app.lib.load("camera", "OLD")
+    assert app.reg["camera.zoom"].value == zoom           # nothing landed
+    assert (folder / "old.json").read_text() == text      # and the file is as it was
 
 
-def test_an_old_patch_1_reads_as_its_2_through_the_library(tmp_path):
+def test_an_old_patch_is_refused_at_the_library_door_and_the_current_one_spawns(tmp_path):
     (tmp_path / PATCHES).mkdir(parents=True)
-    shutil.copy(ACID_WASH, tmp_path / PATCHES / "acid-wash.json")
+    text = json.dumps(OLD_PATCH)
+    (tmp_path / PATCHES / "acid-wash.json").write_text(text)
     app = headless.make_app(tmp_path)
-    doc = app.lib.read_patch("acid-wash")
-    assert doc["schema"] == "hyperspace.patch/3"
+    with pytest.raises(LibraryError, match="run tools/migrate_library.py"):
+        app.lib.read_patch("acid wash")
+    assert (tmp_path / PATCHES / "acid-wash.json").read_text() == text
+    shutil.copy(ACID_WASH, tmp_path / PATCHES / "acid-wash.json")
+    app.lib._sync()
+    doc = app.lib.read_patch("acid wash")
+    assert doc["schema"] == patches.SCHEMA
     host = patches.Host.of(app.loaded_patch.graph.spec, app.router.table, app.loaded_patch.banks())
     landing = patches.spawn(doc, host)
     assert {e.get("file") for e in landing.nodes if e.get("kind") == "effect"} == {
@@ -163,7 +181,7 @@ def _old_library(root: Path) -> Path:
     (root / "fx" / "wobbly.json").write_text(json.dumps(
         {"schema": "hyperspace.preset/1", "group": "fx", "name": "wobbly", "values": {}}))
     (root / PATCHES).mkdir()
-    shutil.copy(ACID_WASH, root / PATCHES / "acid-wash.json")
+    (root / PATCHES / "acid-wash.json").write_text(json.dumps(OLD_PATCH))
     return root
 
 
@@ -185,10 +203,10 @@ def test_the_tool_moves_module_presets_and_patch_1_into_the_shape(tmp_path):
     assert sorted(p.name for p in (root / "dream").iterdir()) == [".tmp.json", "old.json"]
     assert (root / "fx" / "wobbly.json").is_file()
     wide = json.loads((root / PATCHES / "camera" / "wide.json").read_text())
-    assert wide == {"schema": "hyperspace.patch/3", "name": "Wide", "group": "camera",
+    assert wide == {"schema": patches.SCHEMA, "name": "Wide", "group": "camera",
                     "values": {"camera.zoom": 0.7}, "units": {"camera.pan": "world"}}
     acid = json.loads((root / PATCHES / "acid-wash.json").read_text())
-    assert acid["schema"] == "hyperspace.patch/3"
+    assert acid["schema"] == patches.SCHEMA
     assert tool.group_plan(root) == ([], retired)
     # and the app opens what the step wrote
     app = headless.make_app(root)
@@ -205,14 +223,14 @@ def test_the_tool_dry_run_writes_nothing_and_apply_backs_up_first(tmp_path, monk
     before = sorted(p.relative_to(root).as_posix() for p in root.rglob("*"))
     assert tool.main(["--library", str(root)]) == 0
     out = capsys.readouterr().out
-    assert "patches to write as hyperspace.patch/3: 2" in out
+    assert f"patches to write as {patches.SCHEMA}: 2" in out
     assert "dream/old.json: a retired group's — deleted" in out
     assert sorted(p.relative_to(root).as_posix() for p in root.rglob("*")) == before
     assert tool.main(["--library", str(root), "--apply"]) == 0
     out = capsys.readouterr().out
     (backup,) = [p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX)]
     assert (backup / "dream" / "old.json").read_text() == json.dumps(OLD_MODULE)
-    assert "wrote 2 patch(es) as hyperspace.patch/3" in out
+    assert f"wrote 2 patch(es) as {patches.SCHEMA}" in out
     assert (root / PATCHES / "camera" / "wide.json").is_file()
     assert not (root / PATCHES / "dream").exists()
 

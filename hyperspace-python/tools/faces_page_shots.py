@@ -78,9 +78,9 @@ def main() -> int:
 
     from hyperspace.app import CONTROL_SIZE
     from hyperspace.graph import Wiring
-    from hyperspace.graphmigrate import wired_wiring
     from hyperspace.render import Renderer
     from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
+    from tools.migration.graphmigrate import wired_wiring
 
     if not glfw.init():
         raise SystemExit("GLFW failed to initialise (no display?)")

@@ -29,11 +29,12 @@ import pytest
 from test_loadable import boot
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate, loadable
-from hyperspace.library import PROJECT_V2
+from hyperspace import loadable, patches
 from hyperspace.media.channels import Channels, MediaSources, MediaState, NoResolver
 from hyperspace.routing import Binding, Bindings, MetaTable
 from hyperspace.routing_sources import Sources
+from tools.migration import graphmigrate
+from tools.migration.shows import PROJECT_V2
 
 ROOT = Path(__file__).resolve().parents[1]
 CUT = G.bus_wire(2, "image")
@@ -145,7 +146,8 @@ def same_picture(path, *, library=None, show=None):
 def test_a_newer_file_is_refused_as_an_older_build_refuses_a_ten(tmp_path):
     """The two-Macs rule, as this build sees it: a `/14`, a `/4` show and an install `/2` are
     refused, as a build from before refuses a `/13`; the words say what to do."""
-    from hyperspace.library import Install, Library, LibraryError, migrate_doc
+    from hyperspace.library import Install, Library, LibraryError
+    from tools.migration.shows import migrate_doc
     assert loadable.VERSIONS[-1] == 13
     with pytest.raises(LibraryError, match="newer than this build"):
         migrate_doc({"schema": "hyperspace.project/4"}, "hyperspace.project")
@@ -232,7 +234,7 @@ def test_one_look_id_set_reads_an_old_show_and_hands_on_to_old_loadables():
     """Finding 5: the ids a /2 show gives up are the ids `ten` hands on —
     the hands' and clouds' looks, never the mirror; any other id stays the
     show's."""
-    from hyperspace.library import show_look, show_without_look
+    from tools.migration.shows import show_look, show_without_look
     doc = {"schema": PROJECT_V2, "session": {"ghost.alpha": 0.3, "ghost.mirror": True,
                                              "cloud.size": 2.5, "view.bright": 2.0,
                                              "tempo.bpm": 120.0}}
@@ -315,7 +317,7 @@ def test_the_ghost_groups_roads_leave_the_mirror_alone(tmp_path):
     assert m.value is True and reg["ghost.alpha"].value == pytest.approx(0.6)
     (rig.home / "patches" / "ghost").mkdir(parents=True, exist_ok=True)
     (rig.home / "patches" / "ghost" / "dim.json").write_text(json.dumps(
-        {"schema": "hyperspace.preset/1", "group": "ghost", "name": "dim",
+        {"schema": patches.SCHEMA, "group": "ghost", "name": "dim",
          "values": {"ghost.alpha": 0.3, "ghost.mirror": False}}))
     lib._sync()
     lib.load("ghost", "dim")

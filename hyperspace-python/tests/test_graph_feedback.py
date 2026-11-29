@@ -8,9 +8,10 @@ them is the migration's to leave out."""
 from __future__ import annotations
 
 import pytest
+from lifted import lifted
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
+from tools.migration import graphmigrate as M
 
 RUN = ("frame", "fx.image")
 
@@ -202,8 +203,8 @@ def test_the_new_words_load_and_save_as_six(tmp_path, node, pairs):
     assert spec.notes == ()
     assert G.read_graph({"nodes": [node]}).notes == ()
     app = make_app(tmp_path)
-    assert app.loaded_patch.load_doc({"schema": "hyperspace.preset/5", "name": "fb",
-                                 "values": {}, "graph": sec}) == []
+    assert app.loaded_patch.load_doc(lifted({"schema": "hyperspace.preset/5", "name": "fb",
+                                 "values": {}, "graph": sec})) == []
     doc = app.loaded_patch.document("fb")
     assert doc["schema"] == "hyperspace.loadable/13"
     # (an echo is its look-back's pin, and that pin is

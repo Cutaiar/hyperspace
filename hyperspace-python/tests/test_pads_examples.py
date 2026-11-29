@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pytest
 from conftest import boot_home
+from lifted import lifted_patch
 
 from hyperspace import devices, envelope, gamepad, patches
 from hyperspace import modifiers as modmod
@@ -46,7 +47,9 @@ PAD_SCHEMES = {"touch": set(gesture.TOUCH_LANES), "motion": set(gesture.MOTION_L
 
 
 def doc_of(name: str) -> dict:
-    return json.loads((HERE / f"{name}.json").read_text())
+    """An example patch as the tool lifts it: the files are the plan's, in
+    the schema it was written in."""
+    return lifted_patch(json.loads((HERE / f"{name}.json").read_text()))
 
 
 def rows_of(name: str) -> list[dict]:
@@ -214,7 +217,7 @@ def test_the_lab_plays_the_patches_that_ship(reg):
     words = "paste patches/{0}.json and session-rows/{0}.json into the lab's #labPatches"
     assert set(lab["patches"]) == {p.stem for p in ROWS.glob("*.json")}
     for name, doc in lab["patches"].items():
-        assert doc == doc_of(name), words.format(name)
+        assert doc == json.loads((HERE / f"{name}.json").read_text()), words.format(name)
         assert lab["rows"][name] == rows_of(name), words.format(name)
     for pid, s in lab["params"].items():
         p = reg.get(pid)

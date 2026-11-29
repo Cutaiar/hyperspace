@@ -271,7 +271,7 @@ def test_the_fixture_saves_and_loads_as_seven(tmp_path):
     from test_loadable import boot
 
     src = json.loads(FIXTURE.read_text())
-    assert src["schema"] == "hyperspace.preset/7"
+    assert src["schema"] == "hyperspace.loadable/13"
     spec, saved = None, None
     for home in (tmp_path / "a", tmp_path / "b"):
         (home / "loadable").mkdir(parents=True, exist_ok=True)

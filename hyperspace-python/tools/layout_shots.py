@@ -59,8 +59,8 @@ def view(n: int, layout: int, motion: int = 0) -> ViewState:
 
 def render(ctx, s: ViewState) -> np.ndarray:
     from hyperspace.graph import Wiring
-    from hyperspace.graphmigrate import wired_wiring
     from hyperspace.render import Renderer
+    from tools.migration.graphmigrate import wired_wiring
 
     r = Renderer(ctx)
     # a bare renderer draws the app's empty frame; the tool's own wiring is

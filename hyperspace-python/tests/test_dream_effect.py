@@ -234,10 +234,10 @@ def _migrated(ctx, *, on=True, routes=(), source=None, value=0.125, frames=3):
     (`graphmigrate.dreams`) and drawn — the output's centre, and the Colour's own."""
     from test_graph_faces import _faces, _fbo, _px
 
-    from hyperspace import graphmigrate as GM
     from hyperspace.outputs import Switches, View
     from hyperspace.render import Renderer
     from hyperspace.view import KeyState, ResizeState
+    from tools.migration import graphmigrate as GM
 
     old = {"schema": GM.TWELVE_SCHEMA, "name": "t",
            "graph": {"frame": "wired", "nodes": [{"kind": "effect", "file": "colour"},

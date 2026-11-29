@@ -21,8 +21,9 @@ from test_graph_frame import views, wired
 
 from hyperspace import framewords as W
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
 from hyperspace import patches
+from tools.migration import fragments
+from tools.migration import graphmigrate as M
 
 # ---------------------------------------------------------------- the migration rule
 
@@ -145,14 +146,14 @@ def test_an_old_patch_fragment_with_a_copy_reads_as_slots():
                      {"id": "out", "type": "image", "from": "copy", "was": "output.2.image"}],
            "layout": {"render:acid": [0, 0], "render:copy": [1, 0]},
            "keys": ["copy"]}
-    new = patches.forward(old)
-    assert new["schema"] == patches.SCHEMA == "hyperspace.patch/3"
+    new = fragments.forward(old)
+    assert new["schema"] == patches.SCHEMA
     assert new["nodes"] == [{"kind": "effect", "file": "acid", "slots": 2}]
     assert new["wires"] == [_w("acid", "acid.slot.2.image")]
     assert new["ports"][1]["from"] == "acid.slot.2" and new["ports"][0]["to"] == "acid.image"
     assert new["layout"] == {"render:acid": [0, 0]} and new["keys"] == ["acid.slot.2"]
     assert patches.check(new) == []
-    assert patches.forward(new) == new
+    assert fragments.forward(new) == new
 
 
 def test_slots_round_trip_and_a_spawn_renames_them_with_their_effect():
@@ -244,7 +245,7 @@ def test_a_keyed_copys_knobs_and_node_mode_follow_it_to_its_slot():
             "nodes": [{"kind": "effect", "file": "acid"}, {"kind": "copy", "of": "acid"}],
             "wires": [_w("acid", "copy.image")], "keys": ["copy"],
             "values": {"key.copy.level": 0.7}}
-    new = patches.forward(frag)
+    new = fragments.forward(frag)
     assert new["keys"] == ["acid.slot.2"] and new["values"] == {"key.acid.slot.2.level": 0.7}
     assert patches.check(new) == []
 

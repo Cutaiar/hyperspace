@@ -1,14 +1,15 @@
-"""Nothing loads that isn't in the file — schema `/7`.
+"""Nothing loads that isn't in the file — the current schema.
 
-- A `/7` is read as it is: nothing is added, a section-less (or empty) one
-  is black and the strip says so, a refused wire is dropped and said.
+- A current file is read as it is: nothing is added, a section-less (or
+  empty) one is black and the strip says so, a refused wire is dropped and
+  said.
 - An effect exists only where the section names it (`FxState.hold`):
   absent from the build, the FX page and the registry otherwise.
 - An old frame's `into` / `after` are the wires they stood for (`placed_wires`); a
   `/7` frame reads no placement key.
 - The hands entries and `laid` are always written.
-- `/4`–`/6` are read only through the one-way migration to `/7`
-  (`graphmigrate.seven`), with a note — and a `/7` is never migrated, so a
+- `/4`–`/6` are lifted by the tool's one-way migration to `/7`
+  (`graphmigrate.seven`) — and a current file is never migrated, so a
   migrated wire the owner cuts stays cut through a save and a reload.
 
 The goldens (tests/test_golden_frames.py) prove the migrated pictures."""
@@ -21,16 +22,17 @@ from pathlib import Path
 import pytest
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
 from hyperspace import graphview, loadable, ui_fx
 from hyperspace.headless import make_app
 from hyperspace.outputs import Switches, View
+from tools.migration import graphmigrate as M
+from tools.migration import loadables
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "presets"
 SIZE = (240, 150)
-SEVEN = M.WIRED_SCHEMA
-SAVED = M.SAVE_SCHEMA          # what a save writes (a /7 read, a /9 written)
+SEVEN = loadable.SAVE_SCHEMA    # the schema a load reads, read as it is
+SAVED = M.SAVE_SCHEMA           # what a save writes
 # today's frame: what a section-less old loadable patch migrates to (`wired_of(Wiring())`;
 # its look-back off in the old values — none drawn)
 TODAY = [("shape", "scene.geometry"), ("scene", "output.all.image"),
@@ -39,8 +41,8 @@ TODAY = [("shape", "scene.geometry"), ("scene", "output.all.image"),
 
 def unrescaled(notes: list[str]) -> list[str]:
     """A load's notes less the retaper note: a fixture from before the effect tapers has no
-    units marker, and its rescaled depths are said (`loadable.retaper_note`)."""
-    head = loadable.RETAPER_NOTE.partition("{count}")[0]
+    units marker, and its rescaled depths are said (`loadables.retaper_note`)."""
+    head = loadables.RETAPER_NOTE.partition("{count}")[0]
     return [n for n in notes if not n.startswith(head)]
 
 
@@ -137,20 +139,21 @@ def test_a_refused_wire_in_a_seven_is_dropped_with_a_note_not_defaulted(tmp_path
     assert _pairs(app.loaded_patch.document("refused")["graph"]) == [("shape", "scene.geometry")]
 
 
-def test_a_seven_is_never_migrated_or_filled_in(tmp_path):
-    """A `/7` frame with no pattern wire, no cover and no hands wire loads
-    with none of them (the migration's hidden edges are an old file's);
-    no note says it was migrated. Its look-back, retired at any
-    version, is public parts — Fade → Resize → Delay ═► Trail where its
-    picture went, no Cut (no occluder or cover wired), said in the look-back's
-    own note; nothing else is added."""
+def test_a_current_file_is_never_migrated_or_filled_in(tmp_path):
+    """A current frame with no pattern wire, no cover and no hands wire
+    loads with none of them (the migration's hidden edges are an old
+    file's). Its look-back, which the tool retires at any version, is public
+    parts — Fade → Resize → Delay ═► Trail where its picture went, no Cut (no
+    occluder or cover wired), said in the look-back's own note; nothing
+    else is added, and the app's load says nothing."""
     section = {"frame": "wired", "nodes": [], "wires": [
         {"from": "shape", "to": "scene.geometry"},
         {"from": "scene", "to": "lookback.image"},
         {"from": "lookback", "to": "output.all.image"}]}
-    app = _app_with(tmp_path, "lean", {"schema": SEVEN, "values": {}, "graph": section})
-    assert app.loaded_patch.migrated == "", app.loaded_patch.migrated
-    assert [n for n in app.loaded_patch.notes if not M.is_parts_note(n)] == []
+    got = loadables.migrate({"schema": SEVEN, "values": {}, "graph": section})
+    assert got.notes and all(M.is_parts_note(n) for n in got.notes)
+    app = _app_with(tmp_path, "lean", got.doc)
+    assert app.loaded_patch.notes == []
     got = _pairs(app.loaded_patch.document("lean")["graph"])
     assert sorted(got) == sorted([
         ("shape", "scene.geometry"), ("scene", "fade.image"), ("fade", "resize.image"),
@@ -187,7 +190,7 @@ def test_the_migration_drops_the_values_of_effects_not_in_the_section():
         "fx.on": True, "fx.acid.on": True, "fx.acid.bend": 0.2,
         "fx.palette.on": False, "fx.palette.hue_from": 10.0}}
     out, _ = M.seven(doc, {"acid": (10, 1.0), "palette": (20, 1.0)})
-    assert out["schema"] == SEVEN
+    assert out["schema"] == M.WIRED_SCHEMA
     assert out["values"] == {"fx.on": True, "fx.acid.on": True, "fx.acid.bend": 0.2}
     assert ("scene", "acid.image") in _pairs(out["graph"])     # (no look-back)
 
@@ -198,7 +201,7 @@ def test_an_old_section_less_loadable_migrates_to_todays_frame():
     """A `/2` with no section is today's
     frame, each hidden edge a wire, as `/7`."""
     out, notes = M.seven({"schema": "hyperspace.preset/2", "values": {}}, {})
-    assert out["schema"] == SEVEN and notes == []
+    assert out["schema"] == M.WIRED_SCHEMA and notes == []
     assert sorted(_pairs(out["graph"])) == sorted(TODAY)
     spec = G.read_graph(out["graph"])
     assert spec.wired and spec.notes == ()

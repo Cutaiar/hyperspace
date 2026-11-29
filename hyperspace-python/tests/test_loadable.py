@@ -7,6 +7,7 @@ on a tmp_path home, never ~/Hyperspace. The
 The bank tests cover the bank of names.
 """
 
+import copy
 import json
 from types import SimpleNamespace
 
@@ -14,8 +15,9 @@ import pytest
 from conftest import (
     opened_last,
 )
+from lifted import lifted
 
-from hyperspace import envelope, graphmigrate, lfo, loadable, routing, sequencer, tempo
+from hyperspace import envelope, framewords, lfo, loadable, patches, routing, sequencer, tempo
 from hyperspace import graph as G
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
@@ -26,6 +28,7 @@ from hyperspace.loadable import LoadedPatch
 from hyperspace.params import PATCH_GROUPS, build_registry, part_of
 from hyperspace.routing import Binding, Bindings, Router, bindings_path
 from hyperspace.view import ViewState
+from tools.migration import graphmigrate, loadables
 
 
 def boot(home, show: str | None = None):
@@ -66,10 +69,23 @@ def rig(tmp_path):
     return boot(tmp_path)
 
 
+# the last schema whose graph section was unwired
+OLD_UNWIRED = "hyperspace.preset/5"
+
+
 def put(home, name, **doc):
-    """A user loadable patch file, the rest of the shape filled in."""
-    body = {"schema": loadable.SCHEMA, "name": name, "values": {}, "routes": [],
-            "desk": [], "macros": {}, **doc}
+    """A user loadable patch file, the rest of the shape filled in: the
+    current schema, the factory frame unless `graph` says otherwise. A
+    document in an older schema (`schema=`), or one naming a retired word,
+    is written as the tool lifts it (`lifted`); so is an unwired `graph`
+    section, which only an older file holds (read as a `/5`'s)."""
+    graph = doc.get("graph")
+    if isinstance(graph, dict) and graph.get("frame") != "wired" and "schema" not in doc:
+        doc = {**doc, "schema": OLD_UNWIRED}
+    frame = ({"graph": copy.deepcopy(framewords.FACTORY_SECTION)}
+             if doc.get("schema", loadable.SAVE_SCHEMA) == loadable.SAVE_SCHEMA else {})
+    body = lifted({"schema": loadable.SAVE_SCHEMA, "name": name, **frame, "values": {},
+                   "routes": [], "desk": [], "macros": {}, **doc})
     path = home / "loadable" / f"{name.lower()}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(body))
@@ -131,15 +147,15 @@ def test_a_loadable_load_lands_every_base_and_replaces_every_route(rig):
     assert rig.loaded_patch.current == "PARTIAL" and not lib.is_dirty("loadable")
 
 
-def test_a_loadable_with_per_frame_echo_ids_is_read_in_seconds(rig):
-    """A loadable patch file that still names the per-frame
-    `dream.decay` / `dream.every` loads as 60 Hz frames in seconds — its
+def test_an_old_loadable_with_per_frame_echo_ids_is_lifted_in_seconds(rig):
+    """An old loadable patch file that still names the per-frame
+    `dream.decay` / `dream.every` is lifted as 60 Hz frames in seconds — its
     values, a hand push on the decay (the same throw of decays), a desk
-    knob on it — and the load says so, once. Its look-back is
+    knob on it — and the migration says so, once. Its look-back is
     public parts, so the seconds land on them — the fade on the trail's
     (the same log range), the gap as the delay's rate — said by the
-    look-back's own notes."""
-    from hyperspace.lookback import decay_per_frame, fade_of_decay
+    look-back's own notes; the app then loads it with nothing to say."""
+    from tools.migration.lookback import decay_per_frame, fade_of_decay
 
     graph = {"frame": "wired", "nodes": [{"kind": "hands", "laid": "over"},
                                          {"kind": "composite", "blend": "add"}],
@@ -149,18 +165,23 @@ def test_a_loadable_with_per_frame_echo_ids_is_read_in_seconds(rig):
                        {"from": "scene", "to": "composite.under"},
                        {"from": "lookback", "to": "composite.over"},
                        {"from": "composite", "to": "output.all.image"}]}
-    put(rig.home, "OLDWAKE", values={"dream.on": True, "dream.decay": 0.93, "dream.every": 2},
-        routes=[{"source": "hand:right.z", "target": "dream.decay", "op": "push",
-                 "value": -0.12}],
-        desk=[{"source": "cc:*:17", "target": "dream.decay", "op": "abs", "feedback": "ring"}],
-        graph=graph)
-    assert rig.loaded_patch.load("OLDWAKE") == []
+    old = {"schema": "hyperspace.loadable/12", "name": "OLDWAKE",
+           "values": {"dream.on": True, "dream.decay": 0.93, "dream.every": 2},
+           "routes": [{"source": "hand:right.z", "target": "dream.decay", "op": "push",
+                       "value": -0.12}],
+           "desk": [{"source": "cc:*:17", "target": "dream.decay", "op": "abs",
+                     "feedback": "ring"}],
+           "macros": {}, "graph": graph}
+    got = loadables.migrate(old)
+    said = [n for n in got.notes if not graphmigrate.is_parts_note(n)]
+    assert len(said) == 1 and "look-back read in seconds" in said[0]
+    assert any(n.startswith("lookback is public parts now") for n in got.notes)
+    (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
+    (rig.home / "loadable" / "oldwake.json").write_text(json.dumps(got.doc))
+    assert rig.loaded_patch.load("OLDWAKE") == [] and rig.loaded_patch.notes == []
     reg, table = rig.reg, rig.router.table
     assert reg["fx.trail.fade"].value == pytest.approx(fade_of_decay(0.93))
     assert reg["delay.hz"].value == pytest.approx(30.0)           # every 2 frames at 60 Hz
-    said = [n for n in rig.loaded_patch.notes if not graphmigrate.is_parts_note(n)]
-    assert len(said) == 1 and "look-back read in seconds" in said[0]
-    assert any(n.startswith("lookback is public parts now") for n in rig.loaded_patch.notes)
     (row,) = table.routes()
     assert row.target == "fx.trail.fade" and row.value < 0      # reach in: longer, as before
     # the throw spans as far as the old one (0.87 … 0.99 a frame), in
@@ -273,7 +294,7 @@ def test_the_fx_presets_are_retired(rig):
     old = rig.home / "fx"
     old.mkdir()
     (old / "default.json").write_text(json.dumps({
-        "schema": "hyperspace.preset/1", "group": "fx", "name": "default",
+        "schema": patches.SCHEMA, "group": "fx", "name": "default",
         "values": {"fx.mix": 0.25}}))
     lib._defaults.clear()
     assert lib.defaults("fx") == fresh and "fx" not in lib.groups()
@@ -313,7 +334,7 @@ def test_a_loadable_round_trips(rig):
     # (but a fractal's settings, which are its `fractal` key's)
     snap = {k: v for k, v in snap.items() if k not in loadable.FRACTAL_PIDS}
     assert doc["values"] == snap
-    from hyperspace.graphmigrate import retired
+    from tools.migration.graphmigrate import retired
     assert not [k for k in doc["values"] if retired(k)]
     rig.reg["camera.zoom"].set(1.0)
     rig.lib.install.load_slot(0)                            # something else in between
@@ -468,13 +489,12 @@ def test_a_saved_route_onto_a_setting_is_dropped_with_a_note(rig):
 # ---- the wired frame's schema ----
 
 
-def test_a_wired_loadable_saves_as_v6(rig):
-    """Every save is the newest schema, `hyperspace.preset/9` — the frame edited or not; the ladder reads `/2`
-    … `/9` (`/8` is a `/7` with groups) — and a `/10` file is
-    refused in its words."""
-    assert loadable.VERSIONS == (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
-    assert graphmigrate.WIRED_SCHEMA == loadable.WIRED_SCHEMA == "hyperspace.preset/7"
-    rig.loaded_patch.load_doc({"schema": loadable.SCHEMA, "name": "edited", "values": {}})
+def test_a_wired_loadable_saves_as_the_one_schema_it_reads(rig):
+    """Every save is the one schema a load reads — the frame edited or not —
+    and a schema no build wrote is refused in its words."""
+    assert loadable.VERSIONS == (13,) and loadable.SAVE_SCHEMA == "hyperspace.loadable/13"
+    rig.loaded_patch.load_doc({"schema": loadable.SAVE_SCHEMA, "name": "edited", "values": {},
+                               "graph": copy.deepcopy(framewords.FACTORY_SECTION)})
     section = rig.loaded_patch.graph.free_doc()
     assert section["frame"] == "wired"
     edited = {**section, "wires": [w for w in section["wires"]
@@ -483,7 +503,9 @@ def test_a_wired_loadable_saves_as_v6(rig):
     rig.loaded_patch.graph.land(G.read_graph(edited), edited)
     doc = rig.loaded_patch.document("edited")
     assert doc["schema"] == "hyperspace.loadable/13" and doc["graph"] == edited
-    put(rig.home, "ELEVEN", schema="hyperspace.preset/11")
+    (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
+    (rig.home / "loadable" / "eleven.json").write_text(json.dumps(
+        {"schema": "hyperspace.preset/11", "name": "ELEVEN"}))
     rig.lib.poll()
     with pytest.raises(LibraryError, match="is not a hyperspace.loadable"):
         rig.lib.read("loadable", "ELEVEN")

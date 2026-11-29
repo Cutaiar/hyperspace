@@ -475,7 +475,7 @@ def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frame
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     r = renderer or Renderer(ctx, fx=fx)
     if renderer is None and fx is not None:      # its run, as a load lands it
-        from hyperspace.graphmigrate import wiring_of
+        from tools.migration.graphmigrate import wiring_of
         r.wiring = wiring_of(fx)
     r.ghost.state.on, r.ghost.state.alpha = on, alpha
     r.ghost.source = src

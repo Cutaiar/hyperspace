@@ -20,9 +20,9 @@ from test_graph_edit import free_rig
 
 from hyperspace import framewords as W
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
 from hyperspace import graphview
 from hyperspace.ui import shows_line
+from tools.migration import graphmigrate as M
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "presets"
 # the factory frame, as a load wires it: the look-back its public parts

@@ -31,8 +31,8 @@ import pytest
 from wiredframe import Thru, wire_switches
 
 from hyperspace import outputs as O
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.outputs import Switches, fit
+from tools.migration.graphmigrate import wired_wiring
 
 # ---------------------------------------------------------------- no GL
 
@@ -130,8 +130,8 @@ def rig(ctx, *, effects=("warp",), hands=True, bg=1.0, echoes=False, dim=1.0, gu
     faces draw only where a wire puts them (tests/test_graph_faces.py), so
     it changes no byte."""
     from hyperspace.fx import FxState
-    from hyperspace.graphmigrate import specs_of, state_values, wiring_for
     from hyperspace.render import Renderer
+    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
 
     fx = FxState()
     for n in effects:
@@ -162,7 +162,7 @@ def with_echoes(r, words) -> None:
     section is kept whole as the base `wire_switches` wires the windows'
     states over (a `Wiring` keeps no delay entry, only the wires to it)."""
     from hyperspace import graph as G
-    from hyperspace.graphmigrate import wired_of
+    from tools.migration.graphmigrate import wired_of
 
     sec = wired_of(words)
     wires = [dict(w) for w in sec["wires"]]
@@ -192,7 +192,7 @@ def wired(r, section: dict):
     """`section` (a loadable patch's graph section) as a load
     lands it over `r`'s effects (`graphmigrate`): the run the
     effects on make, beside the section's own wires."""
-    from hyperspace.graphmigrate import specs_of, state_values, wiring_for
+    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
 
     st = r.fx.state
     return wiring_for(state_values(st), specs_of(st), section)

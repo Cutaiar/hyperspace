@@ -4,9 +4,9 @@ A **patch** is a loadable patch fragment with a boundary: the nodes of a region 
 the GRAPH page, their values, the wires among them, the routes, desk rows,
 modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
-``hyperspace.patch/1``, in the loadable patch's own keys plus one, ``ports``::
+``hyperspace.patch/4``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/1", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/4", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid", "to": "wobble.image"}, …],
      "values": {"fx.acid.speed": 0.4, …},
@@ -43,25 +43,25 @@ Four functions: `check` (the refusals in words), `read` (the fragment and
 its boundary), `lift` (cut a patch out of a loaded patch's parts: the
 pure half of *save as patch*) and `spawn` (what landing it in another
 loadable patch would add: the pure half of *spawn*, landed through the
-GRAPH page's doors as one undo step). A leaf like `graphmigrate.py`: pure data in, pure
+GRAPH page's doors as one undo step). A leaf: pure data in, pure
 data out — it imports `graph`'s names and helpers, `routing`'s `Binding`
 and scheme split and the modifiers' id rule, and nothing of the app.
 `library` imports it (for `check`), never the reverse.
 
 **One format**: a patch, a group and a loadable patch are one document
 shape (`shape_of`). A *loadable patch* is a patch that fills the whole frame — no
-``ports``, every part replaced when it opens (``hyperspace.preset/10``,
-its own ladder in `graphmigrate`); a *group* is a patch not yet saved
-(its members and its boundary pins: `groupable` is the canvas's rule,
-`select` the save's); a *patch* is ``hyperspace.patch/2`` — ``/1`` plus
-the optional ``group`` key: a **patch of one param group**
+``ports``, every part replaced when it opens (``hyperspace.loadable/13``);
+a *group* is a patch not yet saved (its members and its boundary pins:
+`groupable` is the canvas's rule, `select` the save's); a *patch* is
+``hyperspace.patch/4``, with the optional ``group`` key: a **patch of one
+param group**
 (``{"group": "camera", "values": {…}}``, no canvas part) is what a module
 loadable patch was, kept under ``<library>/patches/<group>/`` and opened from that
 group's strip as a spawn that replaces the group's values (`spawn`'s
-`Landing.replaces`). Every fragment comes in through `forward`, the one
-ladder (a ``patch/1`` and a ``hyperspace.preset/1`` module preset are read
-as their ``/2``), so a file of any age reaches `check`, `read` and
-`spawn` in the current words.
+`Landing.replaces`). Every fragment comes in through `forward`, which
+reads the current schema only: an older patch or a ``hyperspace.preset/1``
+module preset is refused in words naming tools/migrate_library.py, whose
+ladder (`tools/migration/fragments.py`) lifts it.
 
 **Frame kinds**: a patch holds any render node a loadable patch file
 holds but the meta controller's own and the look's one camera — the scene, the shape,
@@ -89,25 +89,26 @@ from typing import Any
 
 from . import envelope as envmod
 from . import graph as G
-from . import graphmigrate, modbank
 from . import lfo as lfomod
+from . import modbank
 from . import modifiers as modmod
+from . import schema as schemawords
 from .groupwords import group_word
 from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_refusal
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/2` is `/1` plus the optional `group` key (a patch of one param
-# group, what a module preset was). `/3` is `/2` with no copy node —
-# a copy is a slot of its effect (`_slots_step`). Every save writes `/3`; a
-# load reads each through `forward` (the one ladder); an older build refuses it
-VERSION = 3
+# `/4` is what every save writes and the one version a load reads: a
+# `/3` could still hold the retired Hue cycle, look-back or dream, so it is
+# lifted by tools/migrate_library.py (`tools/migration/fragments.py`), as is
+# every older patch and module preset
+VERSION = 4
 SCHEMA = f"{KIND}/{VERSION}"
-READS = (1, 2, 3)
-# a module preset — `hyperspace.preset/1` with a
-# `group` — read through `forward` as a `/2`, never written
+READS = (VERSION,)
+# a module preset — `hyperspace.preset/1` with a `group`: refused, in
+# words naming the tool, never written
 MODULE_KIND, MODULE_VERSION = "hyperspace.preset", 1
-# a whole loadable patch's kind since `/11` (`graphmigrate.LOADABLE_KIND`, restated:
+# a whole loadable patch's kind since `/11` (`schema.LOADABLE_KIND`, restated:
 # tests/test_format_lane.py holds them equal)
 LOADABLE_KIND = "hyperspace.loadable"
 # the key that makes a patch one param group's, its value the
@@ -121,6 +122,8 @@ GROUP_KEYS = ("schema", "name", "note", GROUP_KEY, "values", "layout", "units")
 # the one document shape's three readings (`shape_of`)
 LOADABLE_SHAPE, PATCH_SHAPE, GROUP_SHAPE = "preset", "patch", "group"
 NEWER_WORDS = "{schema} is newer than this build ({newest})"
+OLDER_WORDS = ("{schema} is older than the one patch schema this build reads ({newest}): "
+               f"run {schemawords.MIGRATE_TOOL}. The file is untouched")
 NOT_FRAGMENT_WORDS = "schema {schema!r} is not a {kind}"
 GROUP_EMPTY_WORDS = "group is {value!r}: the key names no param group"
 GROUP_ONLY_WORDS = ("{key}: a patch of one group ({group}) holds values only — no canvas, "
@@ -230,177 +233,27 @@ def _schema(doc: Mapping) -> tuple[str, int | None]:
     return k, int(v) if v.isdigit() else None
 
 
-def _module_step(doc: Mapping) -> dict:
-    """``hyperspace.preset/1`` (a module preset: one group's values) → its
-    ``patch/2``: the same name, note, values and any key beside them (the
-    analyzer's `layout`, the camera's `units`), the `group` kept, the
-    schema the patch's."""
-    out = {"schema": SCHEMA, "name": doc.get("name", ""), **(
-        {"note": doc["note"]} if "note" in doc else {}), GROUP_KEY: doc.get(GROUP_KEY)}
-    out.update((k, v) for k, v in doc.items() if k not in ("schema", "name", "note", GROUP_KEY))
-    return out
-
-
-def _slots_step(doc: Mapping) -> dict:
-    """``patch/2`` → ``patch/3``: its copies made slots of their
-    effects (`graphmigrate.slots_of_copies`, the loadable patch's rule): the
-    entries, the wires, `keys`, a boundary port's own end (`to` / `from`)
-    renamed, and a copy's canvas place dropped (its effect's node has one).
-    A copy of an effect the patch does not hold is dropped with its wires."""
-    out = {**dict(doc), "schema": f"{KIND}/3"}
-    section = {k: doc[k] for k in ("nodes", "wires", KEYED) if k in doc}
-    got, renames, _notes = graphmigrate.slots_of_copies(section)
-    if got is section:
-        return out
-    out.update(got)
-    # (the copy's `key.<copy>.*` knobs and canvas mentions elsewhere, the slot's)
-    for k in ("values", "routes", "desk", "macros", "modifiers"):
-        if k in out:
-            out[k] = graphmigrate.retarget_copies(out[k], renames)
-    copies = {f"render:{graphmigrate.copy_name(e)}" for e in doc.get("nodes") or ()
-              if isinstance(e, Mapping) and e.get("kind") == "copy"}
-    if isinstance(doc.get("layout"), Mapping):
-        out["layout"] = {k: v for k, v in doc["layout"].items() if k not in copies}
-    ports = []
-    for p in doc.get("ports") or ():
-        if isinstance(p, Mapping):
-            p = dict(p)
-            if isinstance(p.get("from"), str):
-                p["from"] = renames.get(p["from"], p["from"])
-            if isinstance(p.get("to"), str):
-                node, _, port = p["to"].rpartition(".")
-                if node in renames:
-                    p["to"] = f"{renames[node]}.{port}"
-        ports.append(p)
-    if "ports" in doc:
-        out["ports"] = ports
-    return out
-
-
-# the ladder's steps: (kind, version) → that document one version on, in
-# the patch's kind (a module preset's one step lands it on `/2` at once)
-STEPS = {
-    (KIND, 1): lambda doc: {**dict(doc), "schema": f"{KIND}/2"},   # /2 is /1 plus `group`
-    (KIND, 2): _slots_step,                                       # /3: copies are slots
-    (MODULE_KIND, MODULE_VERSION): _module_step,
-}
-
-
 def forward(doc: Mapping) -> dict:
-    """The one ladder for a fragment: a ``patch/1``, a ``patch/2``
-    or a module preset (``hyperspace.preset/1`` with a `group`) → its
-    ``patch/3``, step by step (`STEPS`), a copy — the input is never
-    changed. A whole loadable patch (``hyperspace.preset/2`` and up) is no fragment:
-    its ladder is `graphmigrate`'s, so it is refused here, as is anything
-    newer than this build or of another kind (ValueError, in words)."""
+    """A fragment (a patch, or a patch of one group) as this build reads
+    it: a ``patch/4``, a copy — the input is never changed. Anything else is
+    a ValueError, in words: an older patch or a module preset names the tool
+    that lifts it (`schema.old_words`), a newer one says so, and a whole
+    loadable patch is no fragment."""
     kind, version = _schema(doc)
-    if kind == MODULE_KIND and version == MODULE_VERSION and isinstance(
-            doc.get(GROUP_KEY), str):
-        return STEPS[(kind, version)](doc)
+    got = doc.get("schema") if isinstance(doc, Mapping) else None
+    if kind == KIND and version == VERSION:
+        return dict(doc)
+    if kind == KIND and version is not None and version > VERSION:
+        raise ValueError(NEWER_WORDS.format(schema=got, newest=SCHEMA))
+    if (kind == KIND and version is not None) or (
+            kind == MODULE_KIND and version == MODULE_VERSION
+            and isinstance(doc.get(GROUP_KEY), str)):
+        raise ValueError(OLDER_WORDS.format(schema=got, newest=SCHEMA))
     if kind == MODULE_KIND and version is not None and version > MODULE_VERSION and isinstance(
             doc.get(GROUP_KEY), str):
         # (one group's values under a later module schema: a newer build's)
-        raise ValueError(NEWER_WORDS.format(schema=doc.get("schema"), newest=SCHEMA))
-    if kind != KIND or version is None:
-        raise ValueError(NOT_FRAGMENT_WORDS.format(schema=doc.get("schema")
-                                                   if isinstance(doc, Mapping) else None,
-                                                   kind=KIND))
-    if version > VERSION:
-        raise ValueError(NEWER_WORDS.format(schema=doc.get("schema"), newest=SCHEMA))
-    out = dict(doc)
-    while version < VERSION:
-        step = STEPS.get((KIND, version))
-        if step is None:
-            raise ValueError(f"no step from {KIND}/{version}")
-        out = step(out)
-        version += 1
-    return _retire_dreams(_retire_lookbacks(_retire_hue_cycle(out)))
-
-
-def _retire_dreams(doc: dict) -> dict:
-    """A fragment holding an old dream with it made public parts,
-    at any version (`graphmigrate.retire_dreams`; keyed on the file)."""
-    nodes, wires = doc.get("nodes"), doc.get("wires")
-    if not isinstance(nodes, list) or not isinstance(wires, list):
-        return doc
-    rest = {k: v for k, v in doc.items()
-            if k not in ("nodes", "wires", "ports", "schema", "name", "keys")}
-    ports = doc.get("ports") if isinstance(doc.get("ports"), list) else None
-    keys = doc.get("keys") if isinstance(doc.get("keys"), list) else None
-    nodes2, wires2, rest2, ports2, keys2, notes = graphmigrate.retire_dreams(
-        nodes, wires, rest, ports, keys)
-    if not notes and rest2 == rest and nodes2 == nodes and wires2 == wires:
-        return doc
-    out = {k: doc[k] for k in ("schema", "name") if k in doc}
-    out.update(rest2)
-    out.update(nodes=nodes2, wires=wires2)
-    if ports2 is not None:
-        out["ports"] = ports2
-    if keys2:
-        out["keys"] = keys2
-    return out
-
-
-def _retire_lookbacks(doc: dict) -> dict:
-    """A fragment naming a look-back with it made public parts,
-    at any version (`graphmigrate.retire_lookbacks`; keyed on the file)."""
-    nodes, wires = doc.get("nodes"), doc.get("wires")
-    if not isinstance(nodes, list) or not isinstance(wires, list):
-        return doc
-    rest = {k: v for k, v in doc.items()
-            if k not in ("nodes", "wires", "ports", "schema", "name", "keys")}
-    ports = doc.get("ports") if isinstance(doc.get("ports"), list) else None
-    keys = doc.get("keys") if isinstance(doc.get("keys"), list) else None
-    nodes2, wires2, rest2, ports2, keys2, notes = graphmigrate.retire_lookbacks(
-        nodes, wires, rest, ports, keys)
-    if not notes and rest2 == rest and nodes2 == nodes and wires2 == wires:
-        return doc
-    out = {k: doc[k] for k in ("schema", "name") if k in doc}
-    out.update(rest2)
-    out.update(nodes=nodes2, wires=wires2)
-    if ports2 is not None:
-        out["ports"] = ports2
-    if keys2:
-        out["keys"] = keys2
-    # (a row kept onto the host's dream — the look-back's shared knobs — is
-    # the fragment's only where its source is: a desk knob onto a dream the
-    # fragment does not hold is nothing of the patch's, refused by `check`;
-    # its copy onto the part stays)
-    shared = {f"dream.{k}" for k in graphmigrate.LB_SHARED}
-    if not any(isinstance(e, dict) and e.get("kind") == "dream" for e in nodes2):
-        # (a malformed file passes through untouched, for `check` to refuse in
-        # words — never raised here)
-        try:
-            m = _members_of(out)
-        except (TypeError, ValueError, AttributeError):
-            return out
-        for key in ("routes", "desk"):
-            rows = out.get(key)
-            if isinstance(rows, list):
-                out[key] = [r for r in rows if not (
-                    isinstance(r, dict) and isinstance(r.get("target"), str)
-                    and r["target"] in shared and not m.owns(r["target"])
-                    and not (isinstance(r.get("source"), str) and m.own_lane(r["source"])))]
-    return out
-
-
-def _retire_hue_cycle(doc: dict) -> dict:
-    """A fragment naming Hue cycle with it retired, at any version
-    (`graphmigrate.retire_hue_cycle`; keyed on the file, not the schema)."""
-    nodes, wires = doc.get("nodes"), doc.get("wires")
-    if not isinstance(nodes, list) or not isinstance(wires, list):
-        return doc
-    rest = {k: v for k, v in doc.items() if k not in ("nodes", "wires", "ports", "schema", "name")}
-    ports = doc.get("ports") if isinstance(doc.get("ports"), list) else None
-    nodes2, wires2, rest2, ports2, notes = graphmigrate.retire_hue_cycle(nodes, wires, rest, ports)
-    if not notes:
-        return doc
-    out = {k: doc[k] for k in ("schema", "name") if k in doc}
-    out.update(rest2)
-    out.update(nodes=nodes2, wires=wires2)
-    if ports2 is not None:
-        out["ports"] = ports2
-    return out
+        raise ValueError(NEWER_WORDS.format(schema=got, newest=SCHEMA))
+    raise ValueError(NOT_FRAGMENT_WORDS.format(schema=got, kind=KIND))
 
 
 def shape_of(doc: Mapping) -> str:
@@ -431,7 +284,7 @@ def names_group(doc: Mapping) -> bool:
 def group_doc(group: str, name: str, values: Mapping[str, Any], *, note: str = "",
               extra: Mapping[str, Any] | None = None) -> dict:
     """A patch of one param group (what a module preset was):
-    ``{"schema": "hyperspace.patch/2", "name", ["note",] "group", "values",
+    ``{"schema": "hyperspace.patch/4", "name", ["note",] "group", "values",
     …extra}`` — `extra` the group's own keys beside the values (the
     analyzer's `layout`, the camera's `units`)."""
     doc: dict[str, Any] = {"schema": SCHEMA, "name": name}
@@ -1030,7 +883,7 @@ def check(doc: Any) -> list[str]:
         return [f"a patch is a JSON object, not {type(doc).__name__}"]
     out: list[str] = []
     kind, version = _schema(doc)
-    if kind != KIND or version not in READS:     # (a /1 is read as its /2)
+    if kind != KIND or version not in READS:
         out.append(f"schema {doc.get('schema')!r} is not {SCHEMA}")
     if GROUP_KEY in doc:                  # a patch of one param group
         return out + _check_group(doc)

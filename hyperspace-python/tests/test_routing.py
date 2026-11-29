@@ -900,7 +900,7 @@ def test_a_loadable_load_lists_what_it_dropped(tmp_path):
     d = tmp_path / "loadable"
     d.mkdir()
     (d / "twice.json").write_text(json.dumps({
-        "schema": loadable.SCHEMA, "name": "twice", "values": {}, "routes": [
+        "schema": loadable.SAVE_SCHEMA, "name": "twice", "values": {}, "routes": [
             Binding("hand:7", "view.bright", "position").to_json(),
             Binding("hand:1", "view.bright", "position", when="hand:14").to_json()]}))
     assert load_patch(r, router, "twice") == []            # a gate is no exemption

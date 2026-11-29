@@ -29,15 +29,16 @@ from pathlib import Path
 
 import pytest
 from test_graph_json import Stub
-from test_loadable import boot, put
+from test_loadable import OLD_UNWIRED, boot, put
 from wiredframe import Shows, Thru, graph, wire_switches
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
 from hyperspace import loadable
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.library import LOADABLE
 from hyperspace.outputs import Switches, View
+from tools.migration import graphmigrate as M
+from tools.migration import loadables
+from tools.migration.graphmigrate import wired_wiring
 
 S = Switches
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "presets"
@@ -179,16 +180,20 @@ def test_an_unknown_placement_is_a_note_and_the_default(tmp_path):
     g = G.build_graph([View(S(), (10, 10))], wired_wiring(w), effects=RUN)
     assert wired_wiring(w).placed == () and g.notes == []
     assert _run_names(g, _end(g)) == list(RUN)
-    # through a loadable patch load: the migration's note and the refusal said, the
-    # rest landed, the entry kept on no wire (the `/7` reads no placement)
+    # lifted by the tool: the migration's note and the refusal said; then
+    # loaded, the rest landed, the entry kept on no wire (a current file
+    # reads no placement)
     rig = boot(tmp_path)
     stub = Stub()
     rig.loaded_patch.graph.attach(stub)
     section = {"nodes": [{"kind": "hands", "into": "scene"},
                          {"kind": "effect", "file": "palette", "after": "teapot"}]}
-    put(rig.home, "Odd", values={"view.bright": 3.0}, graph=section)
+    got = loadables.migrate({"schema": OLD_UNWIRED, "values": {"view.bright": 3.0},
+                             "graph": section})
+    assert got.notes == [f"{teapot}: not wired"]
+    put(rig.home, "Odd", **got.doc)
     rig.lib.load(LOADABLE, "Odd")
-    assert rig.loaded_patch.notes == [f"{teapot}: not wired"]
+    assert rig.loaded_patch.notes == []
     assert G.in_scene_hands(stub.wiring) == [1] and rig.reg["view.bright"].value == 3.0
     saved = rig.loaded_patch.document("Odd")[loadable.GRAPH_KEY]
     assert saved == rig.loaded_patch.graph.free_doc()

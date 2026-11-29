@@ -25,7 +25,7 @@ import pytest
 from test_loadable import boot
 
 from hyperspace import geometry as G
-from hyperspace import ghost, graphmigrate, graphview, headless, loadable
+from hyperspace import ghost, graphview, loadable
 from hyperspace import library as L
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
@@ -41,6 +41,8 @@ from hyperspace.params import (
 )
 from hyperspace.routing import Bindings
 from hyperspace.view import ViewState
+from tools.migration import graphmigrate
+from tools.migration import shows as S
 
 ROOT = Path(__file__).resolve().parents[1]
 OLD_PATCH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
@@ -51,7 +53,7 @@ CAMERA_AT = [40, 50]
 def old_show(**extra) -> dict:
     """A show from before C2 (`hyperspace.project/2`): the eye in its
     meta controller, the camera node's GRAPH position in its layout."""
-    return {"schema": L.PROJECT_V2, "name": "rig", "bank": [None] * 8,
+    return {"schema": S.PROJECT_V2, "name": "rig", "bank": [None] * 8,
             "session": {"tempo.bpm": 128.0, **EYE},
             "layout": {"render:camera": CAMERA_AT, "device:apc40": [1, 2]}, **extra}
 
@@ -133,24 +135,20 @@ def test_a_saved_pose_draws_the_same_shape_whichever_way_the_switch_stands(three
 # ---------------------------------------------------------------- old files
 
 
-def test_the_shows_mark_carries_its_old_eye(tmp_path):
-    home = tmp_path / "lib"
-    _write(home / "projects" / "rig.hyp.json", old_show())
-    rig = boot(home, show="rig")
-    pr = rig.lib.install
-    mark = pr.mark()
-    pr.old_eye, pr.camera_at = {}, None
-    pr.remark(mark)
-    assert pr.old_eye == EYE and pr.camera_at == CAMERA_AT
+def test_an_old_show_hands_its_eye_to_the_old_loadables_it_lifts():
+    """What the tool hands an old loadable patch from the rig's show: the eye
+    in its meta controller and the camera node's GRAPH position."""
+    got = S.show_of(old_show())
+    assert got.eye == EYE and got.camera_at == CAMERA_AT
 
 
 def test_show_without_eye_is_pure():
     doc = old_show()
-    out = L.show_without_eye(doc)
+    out = S.show_without_eye(doc)
     assert out["session"] == {"tempo.bpm": 128.0} and out["layout"] == {"device:apc40": [1, 2]}
     assert doc["session"]["eye.fov"] == 30.0                    # untouched
-    assert L.show_without_eye(out) is None
-    only = L.show_without_eye({**doc, "layout": {"render:eye": [3, 4]}})
+    assert S.show_without_eye(out) is None
+    only = S.show_without_eye({**doc, "layout": {"render:eye": [3, 4]}})
     assert "layout" not in only
 
 
@@ -233,25 +231,25 @@ def test_the_layer_behind_a_picture_is_found_through_every_pass():
 
 
 def test_one_reader_of_a_shows_camera_and_its_backup_is_remembered(tmp_path):
-    """Reviews 3.4 and 3.5: `library.show_eye` is the one reader of what a
-    show kept of the camera (`kept_eye` reads the backups with it,
-    `headless.show_seed` builds its seed with it); `kept_eye` remembers what
-    it found per show file and folder state — a copy rewritten in place is
-    not read again — and looks again once the folder changes."""
-    assert L.show_eye(old_show()) == (EYE, CAMERA_AT)
-    assert L.show_eye({"layout": {"render:eye": [3, 4]}}) == ({}, [3, 4])
-    assert L.show_eye(None) == ({}, None)
-    assert headless.show_seed({"session": {}}, EYE, CAMERA_AT)["session"] == EYE
+    """`shows.show_eye` is the one reader of what a show kept of the camera
+    (`kept_eye` reads the backups with it, `show_of` hands it on); `kept_eye`
+    remembers what it found per show file and folder state — a copy
+    rewritten in place is not read again — and looks again once the folder
+    changes."""
+    assert S.show_eye(old_show()) == (EYE, CAMERA_AT)
+    assert S.show_eye({"layout": {"render:eye": [3, 4]}}) == ({}, [3, 4])
+    assert S.show_eye(None) == ({}, None)
     show = _write(tmp_path / "projects" / "rig.hyp.json", {"session": {}})
-    assert L.kept_eye(show) == ({}, None)
+    assert S.kept_eye(show) == ({}, None)
     bak = _write(tmp_path / "projects" / "rig.hyp.json.bak-v2-eye", old_show())
-    assert L.kept_eye(show) == (EYE, CAMERA_AT)               # (a new file: looked again)
+    assert S.kept_eye(show) == (EYE, CAMERA_AT)               # (a new file: looked again)
+    assert S.show_of({"session": {}}, show).eye == EYE         # the backup's, handed on
     mtime = bak.parent.stat().st_mtime_ns
     bak.write_text("not json")                                 # in place: the folder stands
     os.utime(bak.parent, ns=(mtime, mtime))
-    assert L.kept_eye(show) == (EYE, CAMERA_AT)               # remembered, not re-read
+    assert S.kept_eye(show) == (EYE, CAMERA_AT)               # remembered, not re-read
     bak.unlink()
-    assert L.kept_eye(show) == ({}, None)
+    assert S.kept_eye(show) == ({}, None)
 
 
 def test_nine_leaves_values_that_are_no_map_to_the_load():
@@ -444,27 +442,15 @@ def test_a_loaded_pose_turns_on_as_the_saved_shape_did(plane):
     assert all(np.allclose(x, y, atol=1e-2) for x, y in zip(a, b))
 
 
-def test_an_old_show_with_the_camera_under_its_old_id_and_no_eye(tmp_path):
-    """Reviews 2 and 3: a show whose layout holds the camera under the old
-    canvas id (`render:eye`) and whose meta controller holds no eye — the position
-    is the old loadable patches' (`camera_at`), never the show's; its write drops it
-    and keeps the file first as ``.bak-v2-eye``."""
-    home = tmp_path / "lib"
-    show = _write(home / "projects" / "rig.hyp.json",
-                  {**old_show(), "session": {"tempo.bpm": 128.0},
-                   "layout": {"render:eye": [7, 8], "device:apc40": [1, 2]}})
-    before = show.read_bytes()
-    rig = boot(home, show="rig")
-    pr = rig.lib.install
-    assert pr.camera_at == [7, 8] and pr.old_eye == {}
-    assert not any(k in pr.layout for k in graphmigrate.CAMERA_NODES)
-    assert L.show_without_eye(json.loads(before)) is not None
-    pr.save()
-    doc = json.loads(show.read_text())
-    assert doc["layout"] == {"device:apc40": [1, 2]}
-    assert (home / "projects" / "rig.hyp.json.bak-v2-eye").read_bytes() == before
-    assert headless.show_seed(json.loads(before)) == {
-        "schema": L.PROJECT_V2, "name": headless.SEED_SHOW, "session": {},
-        "layout": {"render:camera": [7, 8]}}
+def test_an_old_show_with_the_camera_under_its_old_id_and_no_eye():
+    """A show whose layout holds the camera under the old canvas id
+    (`render:eye`) and whose meta controller holds no eye: the position is
+    the old loadable patches' (`camera_at`), never the show's — its install
+    file drops it."""
+    doc = {**old_show(), "session": {"tempo.bpm": 128.0},
+           "layout": {"render:eye": [7, 8], "device:apc40": [1, 2]}}
+    got = S.show_of(doc)
+    assert got.camera_at == [7, 8] and got.eye == {}
+    assert S.install_doc(doc)["layout"] == {"device:apc40": [1, 2]}
 
 

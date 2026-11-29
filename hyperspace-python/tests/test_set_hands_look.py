@@ -9,6 +9,7 @@ backup's place) is the conftest's tmp one."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -33,11 +34,11 @@ def test_an_older_whole_patch_is_named_for_the_migration_and_left(tmp_path):
     from hyperspace.fx import FxState
     lib = tmp_path / "lib"
     (lib / "presets").mkdir(parents=True)
-    src = ROOT / "tests" / "fixtures" / "presets" / "hands-glass-only.json"
-    path = lib / "presets" / "hands-glass-only.json"
-    path.write_bytes(src.read_bytes())
+    path = lib / "presets" / "old.json"
+    text = json.dumps({"schema": "hyperspace.preset/2", "name": "OLD", "values": {}})
+    path.write_text(text)
     c = t.plan(path, lib, set(FxState().files), tmp_path / "scratch")
     assert not c.changed and "older schema" in c.skipped and "migrate_library" in c.skipped
-    assert path.read_bytes() == src.read_bytes()
+    assert path.read_text() == text
 
 

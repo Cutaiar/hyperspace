@@ -40,9 +40,9 @@ if str(ROOT) not in sys.path:
 from hyperspace import app, fractal, geometry, poi, shapeframe
 from hyperspace import world as W
 from hyperspace.graph import Wiring
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wired_wiring
 
 FPS = 30
 LABEL = 28

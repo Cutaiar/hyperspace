@@ -674,10 +674,10 @@ def _wired(ctx, pairs, values, flip=False):
     from test_graph_faces import _fbo
 
     from hyperspace import graph as G
-    from hyperspace.graphmigrate import wired_wiring
     from hyperspace.outputs import Switches, View
     from hyperspace.render import Renderer
     from hyperspace.view import ViewState
+    from tools.migration.graphmigrate import wired_wiring
 
     r = Renderer(ctx)
     r.ghost.state.on = False

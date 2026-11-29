@@ -34,10 +34,10 @@ for p in (ROOT, ROOT / "tests"):
 from fake_hands import hand  # tests/fake_hands.py
 
 from hyperspace.fx import FxState
-from hyperspace.graphmigrate import wiring_of
 from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "15-safety-net"
 W, H = 640, 400

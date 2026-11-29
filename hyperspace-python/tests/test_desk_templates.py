@@ -21,20 +21,27 @@ import json
 import shutil
 from pathlib import Path
 
+from lifted import lifted
 from test_loadable import boot
 
-from hyperspace import graphmigrate, library, loadable
+from hyperspace import library, loadable
 from hyperspace.loadable import desk_json
+from tools.migration import graphmigrate, loadables
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "desk-templates"
 TEMPLATE = FIXTURES / "desk" / "fixture-shape.json"
 TEMPLATED = FIXTURES / "presets" / "templated.json"
 
 
-def put_fixtures(home: Path) -> None:
+def put_fixtures(home: Path, *, lift: bool = True) -> None:
+    """The templated loadable patch (as the tool lifts it, unless not `lift`)
+    and the desk template it once named."""
     for src, group in ((TEMPLATED, "loadable"), (TEMPLATE, "desk")):
         (home / group).mkdir(parents=True, exist_ok=True)
-        shutil.copy(src, home / group / src.name)
+        if group == "loadable" and lift:
+            (home / group / src.name).write_text(json.dumps(lifted(json.loads(src.read_text()))))
+        else:
+            shutil.copy(src, home / group / src.name)
 
 
 def test_the_template_code_is_gone():
@@ -61,11 +68,12 @@ def test_ten_drops_the_template_and_its_dark_rows_and_the_labels():
 
 
 def test_an_old_templated_loadable_loads_its_own_rows_and_saves_without_the_key(tmp_path):
+    said = loadables.migrate(json.loads(TEMPLATED.read_text())).notes
+    assert graphmigrate.TEMPLATE_RETIRED.format(name="fixture shape") in said
     rig = boot(tmp_path)
     put_fixtures(rig.home)
     rig.lib._sync()
-    assert rig.loaded_patch.load("TEMPLATED") == []
-    assert loadable.TEMPLATE_RETIRED.format(name="fixture shape") in rig.loaded_patch.notes
+    assert rig.loaded_patch.load("TEMPLATED") == [] and rig.loaded_patch.notes == []
     desk = desk_json(rig.router.table.desk())
     assert [r["source"] for r in desk] == ["cc:*:17", "cc:0:50"]
     # (the `dream.mix` row follows its knob, the mix's Fade's level —
@@ -92,7 +100,7 @@ def test_the_tool_rewrites_a_templated_loadable_on_a_scratch_copy(tmp_path, monk
     import migrate_library as tool
 
     lib = tmp_path / "lib"
-    put_fixtures(lib)
+    put_fixtures(lib, lift=False)
     home = tmp_path / "machine"
     home.mkdir()
     monkeypatch.setenv("HYPERSPACE_HOME", str(home))

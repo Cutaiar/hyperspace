@@ -20,8 +20,8 @@ import pytest
 from wiredframe import Shows, Thru, graph
 
 from hyperspace import graph as G
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.outputs import Switches, View
+from tools.migration.graphmigrate import wired_wiring
 
 S = Switches
 RUN = ("warp", "acid", "acid.2", "palette")
@@ -217,7 +217,7 @@ def test_two_instances_of_one_effect_are_two_nodes_on_one_program(ctx):
     values, one compiled program between them."""
     from test_outputs import rig, run, views
 
-    from hyperspace.graphmigrate import wiring_of
+    from tools.migration.graphmigrate import wiring_of
 
     r = rig(ctx, effects=())
     st = r.fx.state

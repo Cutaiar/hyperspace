@@ -392,9 +392,9 @@ def test_a_field_op_fed_by_nothing_says_what_it_needs():
 
 
 def _built(section):
-    from hyperspace.graphmigrate import wired_wiring
     from hyperspace.outputs import Switches, View
     from hyperspace.view import ViewState
+    from tools.migration.graphmigrate import wired_wiring
 
     st = FxState()
     views = [View(i, ViewState(), Switches()) for i in (1, 2)]

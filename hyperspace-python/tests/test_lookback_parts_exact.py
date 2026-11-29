@@ -22,10 +22,10 @@ import pytest
 from test_graph_faces import _fbo, _px
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from tools.migration import graphmigrate
 
 moderngl = pytest.importorskip("moderngl")
 

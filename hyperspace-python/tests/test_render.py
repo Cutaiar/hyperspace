@@ -20,9 +20,9 @@ import pytest
 moderngl = pytest.importorskip("moderngl")
 
 from hyperspace.geometry import SHAPES, geom, project
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.render import render_offscreen
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wired_wiring
 
 GOLDEN = Path(__file__).parent / "golden"
 ECHOES = 8                      # the echoes' delay keeps this many (`_echo_view`)
@@ -345,7 +345,7 @@ def test_one_clock_reaches_the_patterns_and_the_effects(ctx):
     seen = []
     # the frame's effects run one pass each (`FxChain.run_one`), in the
     # run, as a load lands it
-    from hyperspace.graphmigrate import wiring_of
+    from tools.migration.graphmigrate import wiring_of
     r.fx.state.values["warp"]["on"] = True
     r.wiring = wired_wiring(wiring_of(r.fx.state))
     r.fx.run_one = lambda name, src, dst, t: seen.append(t)
@@ -638,8 +638,8 @@ def _hands():
 def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
     """A renderer with an effect on and the ghost hands over it."""
     from hyperspace.fx import FxState
-    from hyperspace.graphmigrate import wiring_of
     from hyperspace.render import Renderer
+    from tools.migration.graphmigrate import wiring_of
     fx = FxState()
     fx.values["warp"]["on"] = effect
     r = Renderer(ctx, fx=fx)
@@ -651,7 +651,7 @@ def _dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0, echoes=False):
         # a tracer from public parts
         from test_outputs import with_echoes
 
-        from hyperspace.graphmigrate import specs_of, state_values, wiring_for
+        from tools.migration.graphmigrate import specs_of, state_values, wiring_for
         with_echoes(r, wiring_for(state_values(fx), specs_of(fx), wired=False))
     return r
 
@@ -956,10 +956,10 @@ def test_zero_instances_still_runs_the_history_and_the_effects(ctx):
     frames fade over the empty scene); the ghost hands and the dim run; every frame ends on its
     target."""
     from hyperspace.fx import FxState
+    from hyperspace.render import Renderer
 
     # a generator on an empty scene: the frame is not black
-    from hyperspace.graphmigrate import wiring_of
-    from hyperspace.render import Renderer
+    from tools.migration.graphmigrate import wiring_of
     fx = FxState()
     fx.values["plasma"]["on"] = True
     r = Renderer(ctx, fx=fx)
@@ -1181,7 +1181,7 @@ def _wire(r, s):
     """`r`'s wiring as a load lands it for these values (`graphmigrate.wiring_for`): the effects `_aimed` for the faces that are
     on, by order, wired `pattern → … → shape.faces`; the view's channel
     (`_face_view`) wired into `pattern.media`; the others on in the run."""
-    from hyperspace.graphmigrate import specs_of, state_values, wiring_for
+    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
 
     st = r.fx.state
     values = state_values(st)
@@ -2164,8 +2164,8 @@ def test_stats_name_the_ends(ctx):
     from test_outputs import rig, run, views
 
     from hyperspace import graph as G
-    from hyperspace import graphmigrate as M
     from hyperspace.outputs import Switches
+    from tools.migration import graphmigrate as M
 
     def frame(section):
         r = rig(ctx, effects=("acid",))

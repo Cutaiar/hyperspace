@@ -71,12 +71,10 @@ def main_run(doc: dict) -> tuple[str, ...]:
 
 # ---------------------------------------------------------------- in the loadable patch
 
-def test_the_schema_is_eight_and_the_key_absent_is_no_groups():
-    """`groups` is `/8`; the ladder reads it; the
-    one migration step is "the key is absent → no groups"."""
-    assert loadable.GROUPS_SCHEMA == "hyperspace.preset/8" and 8 in loadable.VERSIONS
+def test_the_key_absent_is_no_groups():
+    """A patch's GRAPH groups are its `groups` key; no key is no group."""
     assert loadable.GROUPS_KEY == "groups"
-    assert schema.groups_of({"schema": loadable.WIRED_SCHEMA}) == []
+    assert schema.groups_of({"schema": loadable.SAVE_SCHEMA}) == []
     assert schema.groups_of({"groups": [ENTRY]}) == [ENTRY]
     assert schema.groups_of(None) == []
 
@@ -205,7 +203,7 @@ def spawned(rig, slug="acid-wash", at=(100.0, 50.0), keep=False, splice=None):
     return None
 
 
-BREATH = {"schema": "hyperspace.patch/1", "name": "breath", "note": "",
+BREATH = {"schema": patches.SCHEMA, "name": "breath", "note": "",
           "nodes": [{"kind": "effect", "file": "acid"}], "wires": [],
           "values": {"fx.acid.on": True, "lfo.1.rate": 0.3}, "modifiers": [],
           "routes": [{"source": "lfo:0", "target": "fx.acid.speed", "op": "push", "value": 0.2}],
