@@ -36,9 +36,12 @@
 // After: read the result, `git add -A hyperspace-python` and commit on the branch; the
 // audit folder's new build/ goes back to test-audit/data. Nothing here commits.
 //
-// args: { auditDir: "/abs/path", batch?: 30, parts?: ["registry", ...] }
+// args: { auditDir: "/abs/path", batch?: 30, parts?: ["registry", ...], built?: ["registry", ...] }
 //   parts: build only these (a trial); Carry and Switch then do not run, and the old suite
 //   stays in place beside the new files.
+//   built: parts already built and checked on this branch (by a trial); their batches are
+//   not built again. Scaffold has nothing left to do on a scaffolded tree: buildplan lists
+//   only helpers the old modules still define.
 
 export const meta = {
   name: 'test-rebuild',
@@ -128,6 +131,11 @@ const plan = await agent(
 if (!plan || plan.error) throw new Error(`buildplan after the scaffold failed: ${plan ? plan.error : 'no result'}`)
 let parts = plan.parts
 if (trial) parts = parts.filter(p => A.parts.includes(p.area))
+const already = Array.isArray(A.built) ? A.built : []
+if (already.length) {
+  log(`not built again: ${already.join(', ')}`)
+  parts = parts.filter(p => !already.includes(p.area))
+}
 const batches = parts.flatMap(p => p.batches.map(b => ({ area: p.area, batch: b })))
 log(`${parts.length} parts, ${batches.length} batches, ${parts.reduce((n, p) => n + p.tests, 0)} tests; ` +
     `${parts.reduce((n, p) => n + p.dropped, 0)} planned tests left out (built only from tests gone from main); ` +

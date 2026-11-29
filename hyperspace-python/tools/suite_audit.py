@@ -767,29 +767,59 @@ def _on_disk(root: Path, tid: str, cache: dict) -> tuple[str, tuple[int, int]] |
     return (f, span) if span else None
 
 
+def _top_level_names(tree: ast.Module) -> set[str]:
+    """Names a module defines itself: functions, classes and assigned names, not imports."""
+    out: set[str] = set()
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.add(n.name)
+        elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            for t in n.targets if isinstance(n, ast.Assign) else [n.target]:
+                out.update(x.id for x in ast.walk(t) if isinstance(x, ast.Name))
+    return out
+
+
 def _helper_imports(root: Path) -> dict[str, dict]:
-    """Old test modules other test files import from: module -> names, importers."""
-    out: dict[str, dict] = {}
+    """Old test modules other test files import helpers from: module -> names, importers.
+
+    `import test_x as t` counts the attributes used through `t`. Only names the module
+    still defines are listed, so once a helper lives in tests/support/ (the old module
+    imports it back) it drops out, and a module with nothing left to move is not listed.
+    """
+    trees: dict[str, ast.Module] = {}
     for p in sorted((root / "tests").glob("test_*.py")):
         try:
-            tree = ast.parse(p.read_text())
+            trees[p.stem] = ast.parse(p.read_text())
         except SyntaxError:
             continue
+    out: dict[str, dict] = {}
+    for stem, tree in trees.items():
+        aliases: dict[str, str] = {}
         for n in ast.walk(tree):
             mods = []
             if isinstance(n, ast.ImportFrom) and n.module and n.module.split(".")[0].startswith("test_"):
                 mods = [(n.module.split(".")[0], [a.name for a in n.names])]
             elif isinstance(n, ast.Import):
-                mods = [(a.name.split(".")[0], ["*module*"]) for a in n.names
-                        if a.name.split(".")[0].startswith("test_")]
+                for a in n.names:
+                    if a.name.split(".")[0].startswith("test_"):
+                        aliases[a.asname or a.name] = a.name.split(".")[0]
             for m, names in mods:
-                if m == p.stem:
-                    continue
-                e = out.setdefault(m, {"module": m, "names": set(), "importers": set()})
-                e["names"].update(names)
-                e["importers"].add(p.name)
-    return {m: {"module": m, "names": sorted(e["names"]), "importers": sorted(e["importers"])}
-            for m, e in sorted(out.items())}
+                if m != stem:
+                    e = out.setdefault(m, {"names": set(), "importers": set()})
+                    e["names"].update(names)
+                    e["importers"].add(f"{stem}.py")
+        for n in ast.walk(tree):
+            if (isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
+                    and n.value.id in aliases and aliases[n.value.id] != stem):
+                e = out.setdefault(aliases[n.value.id], {"names": set(), "importers": set()})
+                e["names"].add(n.attr)
+                e["importers"].add(f"{stem}.py")
+    listed = {}
+    for m, e in sorted(out.items()):
+        names = sorted(e["names"] & _top_level_names(trees[m])) if m in trees else []
+        if names:
+            listed[m] = {"module": m, "names": names, "importers": sorted(e["importers"])}
+    return listed
 
 
 def _helper_batches(helpers: dict[str, dict], size: int) -> list[list[dict]]:

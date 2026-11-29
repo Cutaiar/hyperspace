@@ -489,15 +489,6 @@ def test_a_drops_reach_is_never_under_near_screen_px():
 
 # ---- GRAPH's start zoom ----
 
-def _start(rig, zoom: float, frames: int = 3) -> dict:
-    from test_graph_legible import party
-    rig.panel.graph_start_zoom = zoom       # (before the editor's first draw: it reads it once)
-    party(rig)
-    for _ in range(frames):
-        frame(rig.panel, "graph")
-    return ui_graph._state(rig.panel)
-
-
 def test_scale_is_what_saved_layouts_are_in():
     """Saved positions are in canvas units behind SCALE: a display's zoom
     must never get there by changing it."""
