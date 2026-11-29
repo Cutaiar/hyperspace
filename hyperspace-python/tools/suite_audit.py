@@ -9,7 +9,7 @@
                                                                parts already read as they were
     python3 tools/suite_audit.py validate <dir> <file.json>      a spec, reading, challenge or rebuild file
     python3 tools/suite_audit.py tally <dir>                     readings + challenges -> verdicts.json and totals
-    python3 tools/suite_audit.py buildplan <dir> [--batch 60] [--helpers 8]
+    python3 tools/suite_audit.py buildplan <dir> [--batch 60] [--helpers 8] [--keep-helpers]
                                                                rebuild/*.json -> build/batches/<part>-<n>.json,
                                                                the kept bodies as they are on disk now
     python3 tools/suite_audit.py buildinit <dir>                 tests/support/ and tests/<part>/ as packages
@@ -836,11 +836,18 @@ def _helper_batches(helpers: dict[str, dict], size: int) -> list[list[dict]]:
     return batches
 
 
-def cmd_buildplan(d: Path, size: int, helper_batch: int) -> None:
-    """rebuild/<part>.json -> build/batches/<part>-<n>.json, one a builder, and build/plan.json."""
+def cmd_buildplan(d: Path, size: int, helper_batch: int, keep_helpers: bool = False) -> None:
+    """rebuild/<part>.json -> build/batches/<part>-<n>.json, one a builder, and build/plan.json.
+
+    Source line ranges are read from the tests on disk, so a plan made before the scaffold
+    edits the old files is stale once it has: run it again after, with `keep_helpers`, which
+    leaves build/helpers/ as it is (the scaffolded imports no longer show what was moved).
+    """
     root = Path(__file__).resolve().parent.parent
     out_dir = d / "build" / "batches"
     out_dir.mkdir(parents=True, exist_ok=True)
+    for stale in out_dir.glob("*.json"):
+        stale.unlink()
     cache: dict = {}
     plan = {"root": str(root), "parts": [], "helpers": [], "unaudited": []}
     for rp in sorted((d / "rebuild").glob("*.json")):
@@ -898,14 +905,18 @@ def cmd_buildplan(d: Path, size: int, helper_batch: int) -> None:
             "dropped": dropped,
             "outcomes_lost": lost,        # every planned test of these was built only from gone tests
             "gaps": doc.get("gaps") or []})
-    plan["helpers"] = _helper_batches(_helper_imports(root), helper_batch)
     help_dir = d / "build" / "helpers"
     help_dir.mkdir(parents=True, exist_ok=True)
-    for stale in help_dir.glob("helpers-*.json"):
-        stale.unlink()
-    for i, mods in enumerate(plan["helpers"], 1):
-        (help_dir / f"helpers-{i}.json").write_text(json.dumps(
-            {"batch": f"helpers-{i}", "modules": mods}, indent=1))
+    if keep_helpers:
+        kept = sorted(help_dir.glob("helpers-*.json"), key=lambda q: int(q.stem.split("-")[1]))
+        plan["helpers"] = [json.loads(q.read_text())["modules"] for q in kept]
+    else:
+        plan["helpers"] = _helper_batches(_helper_imports(root), helper_batch)
+        for stale in help_dir.glob("helpers-*.json"):
+            stale.unlink()
+        for i, mods in enumerate(plan["helpers"], 1):
+            (help_dir / f"helpers-{i}.json").write_text(json.dumps(
+                {"batch": f"helpers-{i}", "modules": mods}, indent=1))
     audited = set()
     for u in _units(d).values():
         audited.update(t["id"] for t in u["tests"])
@@ -923,6 +934,8 @@ def cmd_buildplan(d: Path, size: int, helper_batch: int) -> None:
         by_file.setdefault(f, []).append({"name": name, "lines": list(w[1]) if w else None})
     carry_dir = d / "build" / "carry"
     carry_dir.mkdir(parents=True, exist_ok=True)
+    for stale in carry_dir.glob("carry-*.json"):
+        stale.unlink()
     plan["carry"], cur, n_cur = [], [], 0
     for f, tests in sorted(by_file.items()):
         if cur and n_cur + len(tests) > max(size // 2, 1):
@@ -1088,11 +1101,12 @@ def main(argv: list[str]) -> int:
     elif cmd == "buildplan":
         size = int(rest[rest.index("--batch") + 1]) if "--batch" in rest else 60
         hb = int(rest[rest.index("--helpers") + 1]) if "--helpers" in rest else 8
-        cmd_buildplan(d, size, hb)
+        cmd_buildplan(d, size, hb, "--keep-helpers" in rest)
     elif cmd == "buildinit":
         cmd_buildinit(d)
     elif cmd == "buildcheck":
-        return cmd_buildcheck(d, rest[0] if rest else "all")
+        what = rest[0] if rest else "all"
+        return cmd_buildcheck(d, Path(what).stem if what.endswith(".json") else what)
     elif cmd == "switchlist":
         cmd_switchlist(d)
     else:

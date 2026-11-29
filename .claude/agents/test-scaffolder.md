@@ -40,3 +40,7 @@ From `hyperspace-python/`:
 
 All three pass before you return. Edit nothing outside `tests/support/` and the old
 modules of your batch. Do not commit.
+
+Git is read-only for you, and only for the working tree: no `git stash`, `checkout`,
+`reset` or `commit`, and no `git show`/`git log` to read an old version of a file. Other
+agents share this checkout.

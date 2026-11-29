@@ -11,7 +11,9 @@
 //             with the exact lines of every source body) and `buildinit` (tests/support/ and
 //             tests/<part>/ as packages, so a part's test_keys.py never collides).
 //   Scaffold  test-scaffolders, one helper batch at a time: helpers that old test files import
-//             from each other move to tests/support/; the old suite stays green.
+//             from each other move to tests/support/; the old suite stays green. A batch's
+//             modules come after the helper modules they import. The clerk then runs
+//             `buildplan --keep-helpers` again, since the scaffold moved the source lines.
 //   Build     per batch, a test-builder writes its tests/<part>/ files, then a
 //             test-build-checker compares them with their sources (nothing lost, nothing
 //             weakened), breaks two guarded app lines in a private copy to see the tests fail,
@@ -34,7 +36,7 @@
 // After: read the result, `git add -A hyperspace-python` and commit on the branch; the
 // audit folder's new build/ goes back to test-audit/data. Nothing here commits.
 //
-// args: { auditDir: "/abs/path", batch?: 60, parts?: ["registry", ...] }
+// args: { auditDir: "/abs/path", batch?: 30, parts?: ["registry", ...] }
 //   parts: build only these (a trial); Carry and Switch then do not run, and the old suite
 //   stays in place beside the new files.
 
@@ -54,7 +56,7 @@ export const meta = {
 const A = args || {}
 if (!A.auditDir) throw new Error('args.auditDir (absolute path to the audit folder) is required')
 const D = A.auditDir
-const SIZE = A.batch || 60
+const SIZE = A.batch || 30
 const trial = Array.isArray(A.parts) && A.parts.length > 0
 
 const DONE = {
@@ -94,16 +96,36 @@ const PLAN = {
 }
 
 phase('Load')
-const plan = await agent(
+const loaded = await agent(
   `From the repository root (\`git rev-parse --show-toplevel\`), cd hyperspace-python and run:\n` +
   `  python3 tools/suite_audit.py buildplan ${D} --batch ${SIZE}\n` +
   `  python3 tools/suite_audit.py buildinit ${D}\n` +
   `Return buildplan's printed JSON as it is (its root, parts, helper_batches, carry_batches, ` +
   `unaudited), and error empty. If a command fails, return error and empty lists.`,
   { label: 'load', phase: 'Load', schema: PLAN, agentType: 'test-clerk', effort: 'low' })
-if (!plan || plan.error) throw new Error(`buildplan failed: ${plan ? plan.error : 'no result'}`)
-const P = plan.root
+if (!loaded || loaded.error) throw new Error(`buildplan failed: ${loaded ? loaded.error : 'no result'}`)
+const P = loaded.root
 const TOOL = `python3 ${P}/tools/suite_audit.py`
+
+phase('Scaffold')
+const scaffold = []
+for (const h of loaded.helper_batches) {       // one at a time, in order: a batch imports earlier ones
+  const r = await agent(
+    `Helper batch: ${D}/build/helpers/${h}.json\nProject: ${P} (run from here)\n`,
+    { label: `scaffold:${h}`, phase: 'Scaffold', schema: DONE, agentType: 'test-scaffolder' })
+  scaffold.push({ batch: h, ...(r || { ok: false, summary: 'no result', failing: [] }) })
+  if (!r || !r.ok) throw new Error(`${h} did not finish green; the old suite must pass before building. ` +
+    `${r ? r.summary + ' ' + r.failing.join('; ') : ''}`)
+}
+
+// The scaffold took helpers out of the old files, so every source line range moved.
+const plan = await agent(
+  `From the repository root (\`git rev-parse --show-toplevel\`), cd hyperspace-python and run:\n` +
+  `  python3 tools/suite_audit.py buildplan ${D} --batch ${SIZE} --keep-helpers\n` +
+  `Return its printed JSON as it is (its root, parts, helper_batches, carry_batches, ` +
+  `unaudited), and error empty. If it fails, return error and empty lists.`,
+  { label: 'replan', phase: 'Scaffold', schema: PLAN, agentType: 'test-clerk', effort: 'low' })
+if (!plan || plan.error) throw new Error(`buildplan after the scaffold failed: ${plan ? plan.error : 'no result'}`)
 let parts = plan.parts
 if (trial) parts = parts.filter(p => A.parts.includes(p.area))
 const batches = parts.flatMap(p => p.batches.map(b => ({ area: p.area, batch: b })))
@@ -114,17 +136,6 @@ for (const p of parts) {
   if (p.outcomes_lost.length) log(`${p.area}: no test left for ${p.outcomes_lost.join(', ')} (its sources are gone)`)
 }
 
-phase('Scaffold')
-const scaffold = []
-for (const h of plan.helper_batches) {         // one at a time: modules import each other's helpers
-  const r = await agent(
-    `Helper batch: ${D}/build/helpers/${h}.json\nProject: ${P} (run from here)\n`,
-    { label: `scaffold:${h}`, phase: 'Scaffold', schema: DONE, agentType: 'test-scaffolder' })
-  scaffold.push({ batch: h, ...(r || { ok: false, summary: 'no result', failing: [] }) })
-  if (!r || !r.ok) throw new Error(`${h} did not finish green; the old suite must pass before building. ` +
-    `${r ? r.summary + ' ' + r.failing.join('; ') : ''}`)
-}
-
 const built = await pipeline(batches,
   b => agent(
     `Build batch: ${D}/build/batches/${b.batch}.json\nPart: ${b.area}\nProject: ${P} (run from here)\n` +
@@ -132,7 +143,7 @@ const built = await pipeline(batches,
     { label: `build:${b.batch}`, phase: 'Build', schema: DONE, agentType: 'test-builder' }),
   (r, b) => agent(
     `Batch: ${D}/build/batches/${b.batch}.json\nPart: ${b.area}\nProject: ${P} (run from here)\n` +
-    `Audit dir: ${D}\nThe builder said: ${r ? r.summary + (r.failing.length ? ' Failing: ' + r.failing.join('; ') : '') : 'nothing (it did not finish)'}\n`,
+    `Audit dir: ${D}\nCheck with: ${TOOL} buildcheck ${D} ${b.batch}\nThe builder said: ${r ? r.summary + (r.failing.length ? ' Failing: ' + r.failing.join('; ') : '') : 'nothing (it did not finish)'}\n`,
     { label: `check:${b.batch}`, phase: 'Build', schema: DONE, agentType: 'test-build-checker' })
     .then(c => ({ ...b, build: r, check: c })))
 const results = built.filter(Boolean)
