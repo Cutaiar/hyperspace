@@ -156,6 +156,11 @@ def test_a_library_of_shows_alone_is_lifted(tmp_path, monkeypatch):
                      running=_closed) == 0
     doc = json.loads((lib / "installs" / "room.json").read_text())
     assert doc["schema"] == "hyperspace.install/1" and doc["tuning"]["tempo.bpm"] == 128.0
+    # and the run after (its emptied `projects/` gone) has nothing to do
+    backups = sorted((tmp_path / "machine").iterdir())
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    assert sorted((tmp_path / "machine").iterdir()) == backups
 
 
 def test_apply_lifts_a_current_file_that_still_names_a_retired_word(tmp_path, monkeypatch,

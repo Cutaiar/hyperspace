@@ -862,9 +862,9 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(str(e), file=sys.stderr)
         return 2
     library = library.resolve()
-    if not any((library / d).is_dir() for d in (LOADABLE, OLD_LOADABLE, PROJECTS)):
-        print(f"no library at {library}: no {LOADABLE}/, {OLD_LOADABLE}/ or {PROJECTS}/",
-              file=sys.stderr)
+    if not any((library / d).is_dir() for d in (LOADABLE, OLD_LOADABLE, PROJECTS, INSTALLS)):
+        print(f"no library at {library}: no {LOADABLE}/, {OLD_LOADABLE}/, {PROJECTS}/ or "
+              f"{INSTALLS}/", file=sys.stderr)
         return 2
     is_open, words = running()
     print(words)
