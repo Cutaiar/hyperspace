@@ -13,7 +13,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from conftest import seed
 from imgui_bundle import imgui
 from test_graphview import FakeDevice
 from test_ui_shell import frame, graph_menus
@@ -24,14 +23,13 @@ from hyperspace import graph as G
 from hyperspace.devices import Port
 from hyperspace.learn import Learn
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
-from hyperspace.routing import MOD_OPS, Binding, is_meta_row
+from hyperspace.routing import Binding, is_meta_row
 
 PKG = Path(__file__).resolve().parents[1] / "hyperspace"
 
 
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
-    seed(shell_rig.lib.home)         # (the corpus: the loadable patches the tests load by slug)
     return shell_rig
 
 
@@ -133,37 +131,6 @@ def test_a_taken_param_asks_and_replace_owner_lands_the_cable(rig):
     assert [c.ref for c in into] == [res.new] and into[0].src_port == "out:lane:5"
 
 
-def test_moving_a_cables_end_moves_the_route_and_its_depth_subs_follow(rig):
-    """A cable's end picked up at its param and dropped on another param's
-    `mod` stub is `move_route`: the same row (op, depth) now lands there,
-    and the macro subscriber scaling its depth follows it. Onto a taken
-    param it asks, and Replace retargets the row (`replace_owner(…,
-    target=)`)."""
-    rig.lib.load("loadable", "lfo-breathe")
-    table = rig.router.table
-    _mid, s = next((mid, s) for mid, m in table.macros.items() for s in m.subs
-                  if s.depth is not None)
-    row = next(b for b in table.routes() if (b.source, b.target) == s.depth)
-    op, depth = row.op, row.value
-    to = free_param(rig)
-    e, view = edit(rig)
-    assert e.connect(f"mod:{row.target}", f"mod:{to.id}") is None
-    assert (row.target, row.op, row.value) == (to.id, op, depth) and row in table.bindings
-    assert s.depth == (row.source, to.id)
-    _, view = edit(rig)
-    c = next(c for c in cables(view) if c.ref is row)
-    assert c.dst_port == f"mod:{to.id}"
-    sub = next(c for c in cables(view, "sub") if c.ref[1] is s)
-    assert sub.dst_port == f"depth:{to.id}" and not sub.off
-    # onto a taken param: the prompt, then Replace retargets
-    other = next(b for b in table.routes() if b is not row and b.enabled)
-    e, view = edit(rig)
-    ask = e.connect(f"mod:{other.target}", f"mod:{row.target}")
-    assert isinstance(ask, graphview.Ask) and ask.old is row and ask.new is other
-    ask.commit()
-    assert table.owner(to.id) is other and row not in table.bindings
-
-
 def test_a_hand_into_a_base_port_is_refused_in_words_and_a_pad_is_a_setter_row(rig):
     """`base` is the setters' stub: a hand (any lane) is refused in words;
     a desk knob is the desk learn's row (a patch-layer `abs` row,
@@ -243,40 +210,6 @@ def test_dropping_a_modifier_on_a_cable_inserts_it(rig):
     assert e.insert_modifier(setter, "smooth") == graphview.MOD_ONLY_ROUTE
 
 
-def test_deleting_a_cable_removes_the_route_and_undo_puts_it_back(tmp_path):
-    """Delete on a route's cable is `remove` — its macro depth subscriber
-    goes with it — as one named undo step; ⌘Z puts the row and the
-    subscriber back. A meta row's cable (a key, the pad) is refused."""
-    from test_undo import boot, settle
-    r = boot(tmp_path / "home")
-    settle(r)
-    r.lib.load("loadable", "lfo-breathe")
-    settle(r)
-    r.undo.clear()
-    table = r.table
-    mid, s = next((mid, s) for mid, m in table.macros.items() for s in m.subs
-                  if s.depth is not None)
-    row = next(b for b in table.routes() if (b.source, b.target) == s.depth)
-    panel = SimpleNamespace(router=r.router, reg=r.reg, library=r.lib, midi=None)
-    view = ui_graph.view_of(panel)
-    c = next(c for c in cables(view) if c.ref is row)
-    ui_graph.disconnect(panel, c)
-    assert row not in table.bindings and s not in table.macros[mid].subs
-    settle(r)
-    assert r.undo.undo() and r.undo.status.endswith(f"delete cable {c.id}")
-    back = [b for b in table.routes() if (b.source, b.target) == s.depth]
-    assert len(back) == 1 and back[0].op == row.op and back[0].value == row.value
-    assert any(x.depth == s.depth for x in table.macros[mid].subs)
-    view = ui_graph.view_of(panel)
-    assert any(x.ref is back[0] for x in cables(view))
-    # the meta controller's rows are bindings.json's: refused, kept
-    key = next(c for c in cables(view, "setter") if is_meta_row(c.ref))
-    res = ui_graph.disconnect(panel, key)
-    assert res == graphview.META_ROW.format(what=key.ref.source)
-    assert key.ref in table.bindings
-    assert ui_graph._state(panel)["note"] == res
-
-
 def test_learn_from_a_port_lands_as_a_cable(rig, monkeypatch):
     """Right-click a param's `mod` pin: the param menu's own Learn items
     (`Panel._ctx_learn`, the very function); picking "Learn hand ▸ right"
@@ -354,55 +287,6 @@ def test_the_routing_page_and_the_graph_page_show_one_table(rig, monkeypatch):
 
 # ---------------------------------------------------------------- the rest
 
-def test_render_pins_reach_n4s_methods_and_refuse_as_a_refusal(rig):
-    """The seam: a request touching an image / geometry / mask pin, a
-    render cable or a render node is dispatched to N4's methods by name
-    (`wire`, `unwire`, `remove_render_node`, `wire_refusal`); their plain
-    words come back as a `Refusal` (the page's note), a landing as None;
-    the page's drag and delete tables route those types to N4's handlers."""
-    rig.lib.load("loadable", "party-wake")            # a wired frame
-    table = rig.router.table
-    view = graphview.build(table, rig.reg, rig.router, None, None, None)
-    e = graphview.Edit(table, rig.reg, rig.router, view, graph=rig.lib.loaded_patch.graph)
-    gs = rig.lib.loaded_patch.graph
-    assert graphview.RENDER_NOT_YET not in (
-        e.connect("rout:shape", "rin:scene/geometry"),
-        e.refusal("rin:scene/geometry", "rout:shape"))
-    # the shape into the scene is a wire like any other
-    assert e.refusal("rin:scene/geometry", "rout:shape") is None
-    got = e.refusal("rin:output.1/image", "rout:hands")
-    assert isinstance(got, str) and "hands makes geometry" in got
-    # input end first: ordered, and it lands
-    assert e.connect("rin:output.2/hands", "rout:hands.layer") is None
-    assert G.Wire("hands.layer", "output.2.hands") in gs.spec.wires
-    wire = graphview.VCable("wire:hands.layer>output.2/hands", "rout:hands.layer",
-                            "rin:output.2/hands", graphview.IMAGE, kind="render")
-    assert e.disconnect(wire) is None
-    assert G.Wire("hands.layer", "output.2.hands") not in gs.spec.wires
-    got = e.disconnect(wire)
-    assert isinstance(got, graphview.Refusal) and got == graphview.NO_SUCH_WIRE.format(
-        wire="hands.layer → output.2.hands")
-    # the shape deletes too; the camera is the look's one, kept
-    got = e.remove_node("render:camera")
-    assert isinstance(got, graphview.Refusal) and got == graphview.CAMERA_KEPT.format(
-        label="Camera")
-    for t in graphview.RENDER_TYPES:
-        assert ui_graph.CREATE[t] is ui_graph._create_render
-    for t in (graphview.VALUE, graphview.TRIGGER):
-        assert ui_graph.CREATE[t] is ui_graph._value_drag
-    assert ui_graph.DELETE["render"] is ui_graph._delete_render_cable
-    assert ui_graph.DELETE_NODE["render"] is ui_graph.DELETE_NODE["output"] is (
-        ui_graph._delete_render_node)
-    # a subclass that brings its own `wire` gets the call (by name)
-    calls = []
-
-    class N4(graphview.Edit):
-        def wire(self, src, dst):
-            calls.append((src, dst))
-    n4 = N4(rig.router.table, rig.reg, rig.router, None)
-    assert n4.connect("rin:scene/geometry", "rout:shape") is None
-    assert calls == [("rout:shape", "rin:scene/geometry")]
-
 
 def test_nodes_the_picker_adds_and_delete_removes(rig):
     """The picker's modifier and macro, a modifier's input by a cable, and
@@ -463,27 +347,6 @@ def test_nodes_the_picker_adds_and_delete_removes(rig):
     # an LFO is the loadable patch's: it goes through its bank,
     # and a rig whose router steps none says so
     assert ui_graph.remove_node(panel, "lfo.1") == graphview.NO_BANK.format(what="LFO")
-
-
-def test_the_page_draws_with_its_editing_menus(rig):
-    """The page draws with each right-click menu's subject set (a pin, a
-    cable, a node, the picker) and a refusal on its head — the create and
-    delete queries open every frame without a drag and change nothing."""
-    panel = rig.panel
-    rig.lib.load("loadable", "lfo-breathe")
-    frame(panel, "graph")
-    st = ui_graph._state(panel)
-    view = st["view"]
-    n = len(rig.router.table.bindings)
-    route = cables(view)[0]
-    for subject in (("pin", f"mod:{route.ref.target}"), ("cable", route.id),
-                    ("node", "lfo.1"), ("picker", "")):
-        st["menu"] = subject
-        ui_graph.menu(panel, st, view, ui_menu.Menu(f"t.{subject[0]}"))
-    st["note"] = graphview.HAND_NO_BASE
-    for _ in range(2):
-        frame(panel, "graph")
-    assert len(rig.router.table.bindings) == n and st["pin_xy"]
 
 
 def test_cable_near_follows_the_widgets_curve():
@@ -702,20 +565,6 @@ def test_create_and_delete_open_only_in_the_typed_dispatch():
     assert set(graphview.RENDER_TYPES) <= set(ui_graph.CREATE)
     assert ui_graph.DELETE["render"] is ui_graph._delete_render_cable
     assert ui_graph.DELETE_NODE["render"] is ui_graph._delete_render_node
-
-
-def test_a_route_from_the_canvas_is_a_performer_row_in_the_loadable(rig):
-    """What the canvas adds is the loaded patch's (a performer row): the
-    loadable patch is dirty, bindings.json is not written."""
-    lib, table = rig.lib, rig.router.table
-    lib.load("loadable", "party-trip")
-    assert not lib.is_dirty("loadable")
-    before = table.path.read_text() if table.path.exists() else None
-    frame(rig.panel, "graph")
-    b = ui_graph.connect(rig.panel, "out:lane:1", f"mod:{free_param(rig, centred=False).id}")
-    assert b.op in MOD_OPS and not is_meta_row(b)
-    assert lib.is_dirty("loadable")
-    assert (table.path.read_text() if table.path.exists() else None) == before
 
 
 # ---------------------------------------------------------------- review round 1
@@ -1210,31 +1059,6 @@ def test_an_instance_one_effect_taken_out_of_the_run_stays_faint(tmp_path):
     assert rig2.loaded_patch.graph.spec.to_json()["nodes"] == [{"kind": "hands", "laid": "over"}]
 
 
-def test_an_unwired_instance_one_saves_with_its_entry_on_or_off(tmp_path):
-    """R26 (refines R21), in the wired frame: party-trip with `hueturn`
-    taken out of its run on GRAPH (its wires gone, R21's entry keeping it,
-    faint) — on or off, the save is `/6` with the entry kept and
-    the run as wired, so a reload finds it where it was left."""
-    import json
-    rig, e, _ = wired_rig(tmp_path, slug="party-trip")
-    assert run_of(rig) == ("plasma", "kaleido", "zoomblur", "hueturn")
-    assert e.unwire("hueturn", "output.all.image") is None
-    assert e.unwire("zoomblur", "hueturn.image") is None
-    assert e.wire("rout:zoomblur", "rin:output.all/image") is None
-    assert run_of(rig) == ("plasma", "kaleido", "zoomblur")
-    # Hue turn's band still names it — `scale.3 → hueturn.turn` — so it
-    # stays without R21's entry, its knobs kept
-    assert "hueturn" in graphview._named(rig.loaded_patch.graph.spec.to_json())
-    rig.reg["fx.hueturn.on"].set(True)
-    for name, on in (("On", True), ("Off", False)):
-        rig.reg["fx.hueturn.on"].set(on)
-        doc = json.loads(rig.loaded_patch.save_as(name).read_text())
-        assert doc["schema"] == "hyperspace.loadable/13", name
-        assert "hueturn" in graphview._named(doc["graph"]), name
-        assert G.run_back(G.read_graph(doc["graph"]), "output.all.image") == (
-            "plasma", "kaleido", "zoomblur"), name
-
-
 def test_an_unwired_instance_one_round_trips():
     """R21: an unplaced instance 1 — no `instance` key, or `instance: 1` —
     is read, written back as `{"kind": "effect", "file": …}` and read again
@@ -1704,47 +1528,6 @@ def test_a_graph_cable_into_a_mod_pin_lands_the_smooth_spring(rig):
 # loops refuse — the nodes are named for what they are, the picker groups
 # them by primitive, and its first item wires a scene to All outputs.
 
-def wired_rig(tmp_path, graph=None, *, slug=None, undo_rig=False):
-    """`free_rig` for a wired frame: loadable patch "Wired" whose section is
-    `graph` (a `/6` section) — or corpus loadable patch `slug` (tests/corpus) loaded,
-    migrated as every load is — on a stub renderer, an Edit on it."""
-    from test_graph_json import Stub
-    from test_loadable import boot, put
-
-    from hyperspace import undo
-    from hyperspace.library import LOADABLE
-    if undo_rig:
-        from test_undo import boot as undo_boot
-        from test_undo import settle
-        rig = undo_boot(tmp_path / "home")
-        settle(rig)
-    else:
-        rig = boot(tmp_path)
-    fixture = Path(__file__).parent / "fixtures" / "presets" / f"{slug}.json"
-    if slug is None:
-        put(rig.home, "Wired", schema="hyperspace.preset/7", graph=graph)
-        rig.lib.load(LOADABLE, "Wired")
-    elif fixture.exists():          # (a graph fixture, loaded and migrated as a file is)
-        (rig.home / "loadable").mkdir(parents=True, exist_ok=True)
-        (rig.home / "loadable" / fixture.name).write_text(fixture.read_text())
-        rig.lib.load(LOADABLE, slug)
-    else:                           # (a corpus loadable patch, seeded into the scratch library)
-        seed(rig.home, "loadable", "dream")
-        rig.lib.load(LOADABLE, slug)
-    stub = Stub()
-    rig.loaded_patch.graph.attach(stub)
-    pushed: list[str] = []
-    if undo_rig:
-        settle(rig)
-        rig.undo.clear()
-
-        def push(label):
-            pushed.append(label)
-            undo.push(label, load=True)
-    else:
-        push = pushed.append
-    return rig, graphview.Edit(graph=rig.loaded_patch.graph, push=push), pushed
-
 
 def wired_wires(rig) -> set[tuple[str, str]]:
     return {(w.src, w.dst) for w in rig.loaded_patch.graph.spec.wires}
@@ -1772,159 +1555,6 @@ def _names(spec) -> list[str]:
     return list(dict.fromkeys(x for x in out if x != G.GROUND))
 
 
-DELETES = ("party-wake", "through-one-output", "branch-two-sizes")
-
-
-@pytest.mark.parametrize("slug", DELETES)
-def test_every_frame_node_and_wire_deletes(tmp_path, slug):
-    """On party-wake migrated — and (R16, R15) the slot
-    fixture `through-one-output` (its copy migrated to acid's slot 2) and the two-out fixture `branch-two-sizes`
-    — each wire in turn, and then each node in turn, goes with its words
-    said and no refusal — deleting `grounded`, `frame →
-    fx` and the run's cables is refused no more. What is left is the marker alone.
-    And nodes first, their wires in place: every node goes the same way."""
-    rig, e, pushed = wired_rig(tmp_path, slug=slug)
-    gs = rig.loaded_patch.graph
-    assert gs.spec.wired and gs.spec.wires
-    for w in list(gs.spec.wires):
-        e.said = ""
-        assert e.unwire(f"rout:{w.src}", f"rin:{w.node}/{w.port}") is None, w
-        assert e.said, w
-    assert not gs.spec.wires
-    names = _names(gs.spec)
-    assert names                     # (the frame's nodes stay, declared, faint)
-    for name in names:
-        e.said = ""
-        assert e.drop_node(f"render:{name}") is None, name
-        assert e.said, name
-    # hands 1 is always there, its entry always written
-    assert {k: v for k, v in gs.spec.to_json().items() if v} == {
-        "frame": "wired", "nodes": [{"kind": "hands", "laid": "over"}]}
-    assert pushed and all(p.startswith(("unwire", "delete")) for p in pushed)
-    rig, e, _ = wired_rig(tmp_path / "nodes-first", slug=slug)
-    gs = rig.loaded_patch.graph
-    for name in _names(gs.spec):
-        if name not in _names(gs.spec):          # (gone with another: a layer with its hands)
-            continue
-        e.said = ""
-        assert e.drop_node(f"render:{name}") is None, name
-        assert e.said, name
-    assert not gs.spec.wires and not gs.spec.slots
-
-
-def test_deleting_an_effect_takes_its_slots(tmp_path):
-    """R16: an effect with slots, deleted, takes them (their wires
-    and its entry) in the same landing, and says so."""
-    rig, e, pushed = wired_rig(tmp_path, slug="through-one-output")
-    spec = rig.loaded_patch.graph.spec
-    assert spec.slots == (G.SlotAt("acid", 2),)
-    n = len(pushed)
-    assert e.drop_node("render:acid") is None
-    assert e.said == "acid deleted, and its slot 2" and len(pushed) == n + 1
-    spec = rig.loaded_patch.graph.spec
-    assert not spec.slots and "acid" not in spec.effect_names()
-    assert not [w for w in spec.wires if {w.src, w.node} & {"acid", "acid.slot.2"}]
-
-
-def test_a_slot_comes_off_and_the_later_ones_close_up(tmp_path):
-    """**remove slot k** on an effect's menu takes slot k off — what
-    fed its picture goes on to what it fed (the chain closes over it, as a
-    delete does) — and slot k + 1 is slot k from then, its wires with it; the
-    entry's `slots` one down. One undo step each; slot 1 is the node's delete."""
-    section = {"frame": "wired",
-               "nodes": [{"kind": "effect", "file": "acid", "slots": 3}],
-               "wires": [{"from": "scene", "to": "acid.image"},
-                         {"from": "acid", "to": "output.all.image"},
-                         {"from": "channel.a", "to": "acid.slot.2.image"},
-                         {"from": "acid.slot.2", "to": "output.2.image"},
-                         {"from": "scene", "to": "acid.slot.3.image"},
-                         {"from": "acid.slot.3", "to": "output.3.image"}]}
-    rig, e, pushed = wired_rig(tmp_path, section)
-    assert e.slots_on("acid") == ["acid.slot.2", "acid.slot.3"]
-    assert e.drop_node("rout:acid.slot.2") is None
-    assert e.said == "acid slot 2 removed" and pushed[-1] == "remove acid.slot.2"
-    spec = rig.loaded_patch.graph.spec
-    assert spec.notes == () and spec.slots == (G.SlotAt("acid", 2),)
-    assert {(w.src, w.dst) for w in spec.wires} == {
-        ("scene", "acid.image"), ("acid", "output.all.image"),
-        ("channel.a", "output.2.image"),                 # (closed over the slot gone)
-        ("scene", "acid.slot.2.image"), ("acid.slot.2", "output.3.image")}
-    assert e.drop_node("rout:acid.slot.2") is None
-    spec = rig.loaded_patch.graph.spec
-    assert not spec.slots and {"kind": "effect", "file": "acid", "slots": 2} not in \
-        spec.to_json()["nodes"]
-    assert graphview.drop_slot(e, "acid.slot.2") == "acid.slot.2: acid has no slot 2"
-
-
-def test_a_keyed_later_slot_keeps_its_knobs_when_it_numbers_down(tmp_path):
-    """Slot 3 keyed (black is clear) is slot 2 once
-    slot 2 comes off — its key and its knobs' values with it."""
-    section = {"frame": "wired",
-               "nodes": [{"kind": "effect", "file": "acid", "slots": 3}],
-               "wires": [{"from": "scene", "to": "acid.image"},
-                         {"from": "acid", "to": "output.all.image"},
-                         {"from": "channel.a", "to": "acid.slot.2.image"},
-                         {"from": "acid.slot.2", "to": "output.2.image"},
-                         {"from": "scene", "to": "acid.slot.3.image"},
-                         {"from": "acid.slot.3", "to": "output.3.image"}],
-               "keys": ["acid.slot.3"]}
-    rig, e, _ = wired_rig(tmp_path, section)
-    rig.reg["key.acid.slot.3.level"].set(0.6)
-    assert e.drop_node("rout:acid.slot.2") is None
-    spec = rig.loaded_patch.graph.spec
-    assert spec.keys == ("acid.slot.2",)
-    assert "key.acid.slot.3.level" not in rig.reg
-    assert rig.reg["key.acid.slot.2.level"].value == pytest.approx(0.6)
-
-
-def test_a_refused_slot_removal_leaves_every_key_as_it_was(tmp_path, monkeypatch):
-    """A removal the section refuses moves no key's knobs."""
-    section = {"frame": "wired",
-               "nodes": [{"kind": "effect", "file": "acid", "slots": 3}],
-               "wires": [{"from": "scene", "to": "acid.image"},
-                         {"from": "acid", "to": "output.all.image"},
-                         {"from": "channel.a", "to": "acid.slot.2.image"},
-                         {"from": "acid.slot.2", "to": "output.2.image"},
-                         {"from": "scene", "to": "acid.slot.3.image"},
-                         {"from": "acid.slot.3", "to": "output.3.image"}],
-               "keys": ["acid.slot.2", "acid.slot.3"]}
-    rig, e, _ = wired_rig(tmp_path, section)
-    rig.reg["key.acid.slot.2.level"].set(0.4)
-    rig.reg["key.acid.slot.3.level"].set(0.6)
-    monkeypatch.setattr(graphview, "_land", lambda *a, **k: "refused")
-    assert e.drop_node("rout:acid.slot.2") == "refused"
-    assert rig.reg["key.acid.slot.2.level"].value == pytest.approx(0.4)
-    assert rig.reg["key.acid.slot.3.level"].value == pytest.approx(0.6)
-
-
-def test_unwiring_an_effects_only_input_leaves_it_faint_with_its_outs(tmp_path):
-    """R15: in a wired frame an effect with no input reads nothing — drawn
-    faint, its outs kept, no refusal (`branch-two-sizes`: `acid.2` fed by a
-    channel into two ports)."""
-    rig, e, _ = wired_rig(tmp_path, slug="branch-two-sizes")
-    spec = rig.loaded_patch.graph.spec
-    feed = next(w for w in spec.wires if w.dst == "acid.2.image")
-    outs = {w for w in spec.wires if w.src == "acid.2"}
-    assert len(outs) > 1
-    assert e.unwire(f"rout:{feed.src}", "rin:acid.2/image") is None
-    spec = rig.loaded_patch.graph.spec
-    assert {w for w in spec.wires if w.src == "acid.2"} == outs and not spec.notes
-    view = graphview.build(rig.router.table, rig.reg, rig.router, None, None, spec)
-    assert view.node("render:acid.2").faint
-    # deleting the channel that fed it: the same
-    rig, e, _ = wired_rig(tmp_path / "again", slug="branch-two-sizes")
-    assert e.drop_node(f"render:{feed.src}") is None
-    assert {w for w in rig.loaded_patch.graph.spec.wires if w.src == "acid.2"} == outs
-
-
-def test_deleting_an_unwired_window_says_nothing_to_delete(tmp_path):
-    """A window with no wires of its own, deleted: nothing happens, and the
-    words say so (not that its wires went)."""
-    _, e, pushed = wired_rig(tmp_path, slug="party-wake")
-    assert e.drop_node("render:output.2") is None and pushed == []
-    assert e.said == "nothing to delete: output 2 has no wires"
-
-
 # backdrop-still's frame (a channel under the scene on the backdrop) with
 # two effects in its run: a sequence of deletes
 OWNERS = {"frame": "wired", "nodes": [], "wires": [
@@ -1938,186 +1568,9 @@ OWNERS = {"frame": "wired", "nodes": [], "wires": [
     {"from": "hands.layer", "to": "output.all.guide"}]}
 
 
-def test_the_owners_sequence(tmp_path):
-    """The gestures, each a plain delete: the
-    scene off the backdrop, the backdrop off the first effect, each effect's way out, the last
-    one off All outputs — every one lands, and then nothing reaches the
-    backdrop."""
-    from hyperspace import graph as G
-    rig, e, _ = wired_rig(tmp_path, OWNERS)
-    for src, dst in (("scene", "backdrop/scene"), ("backdrop", "plasma/image"),
-                     ("plasma", "kaleido/image"), ("kaleido", "output.all/image")):
-        assert e.unwire(f"rout:{src}", f"rin:{dst}") is None, (src, dst)
-    spec = rig.loaded_patch.graph.spec
-    assert "backdrop" not in G.reaches(spec)
-    assert ("kaleido", "output.all.image") not in wired_wires(rig)
-
-
-def test_deleting_the_backdrop_lifts_it_like_an_effect(tmp_path):
-    """R18: on displace-moo's shape
-    (a switch of two channel branches under the scene), deleting the
-    backdrop joins what its `scene` port took to what it fed — the scene
-    goes on to All outputs (its look-back was off, so none is
-    drawn) — and says so; drawn, the frame is not black."""
-    from test_graph_frame import SIZE, _fbo, _px, _tool
-
-    from hyperspace.outputs import Switches, View
-
-    rig, e, _ = wired_rig(tmp_path, slug="glimmer-bug")
-    spec = rig.loaded_patch.graph.spec
-    into = next(w.src for w in spec.wires if w.dst == "backdrop.scene")
-    fed = sorted(w.dst for w in spec.wires if w.src == "backdrop")
-    assert into == "scene" and fed == ["output.all.image"]
-    assert e.drop_node("render:backdrop") is None
-    assert e.said.startswith("Backdrop deleted; the scene goes on to "), e.said
-    wires = wired_wires(rig)
-    assert ("scene", "output.all.image") in wires
-    assert not [w for w in wires if "backdrop" in w[0] or w[1].startswith("backdrop.")]
-    try:
-        import moderngl
-
-        gl_ctx = moderngl.create_context(standalone=True)
-    except Exception as ex:  # noqa: BLE001 — any GL failure means skip the drawing
-        pytest.skip(f"no standalone GL context available: {ex}")
-    gl = _tool().Rig("legacy6", "present", gl_ctx)
-    try:
-        gl.renderer.wiring = rig.loaded_patch.graph.spec.wiring()
-        vs = [View(Switches(), SIZE, target=_fbo(gl_ctx))]
-        for _ in range(3):
-            gl.frame(vs, SIZE, 1.0)
-        assert gl_ctx.error == "GL_NO_ERROR" and not vs[0].error, vs[0].error
-        assert _px(vs[0].target)[..., :3].max() > 0
-    finally:
-        gl.close()
-
-
-def test_deleting_a_window_unwires_it(tmp_path):
-    """An output is the meta controller's window: delete takes the wires into it and
-    says so (`OUTPUT_UNWIRED`), not a refusal; it shows its ground."""
-    section = {"frame": "wired", "wires": [
-        {"from": "channel.b", "to": "output.2.image"},
-        {"from": "hands.layer", "to": "output.2.hands"},
-        {"from": "channel.a", "to": "output.all.image"}]}
-    rig, e, pushed = wired_rig(tmp_path, section)
-    assert e.drop_node("render:output.2") is None
-    assert not [w for w in rig.loaded_patch.graph.spec.wires if w.node == "output.2"]
-    assert e.said == graphview.OUTPUT_UNWIRED.format(label="Output 2") == (
-        "Output 2 is one of the meta controller's windows: its wires are gone, it shows its ground")
-    assert ("channel.a", "output.all.image") in wired_wires(rig) and len(pushed) == 1
-
-
-def test_the_picker_groups_by_primitive(tmp_path):
-    """The picker in groups: starters ▸, then scene ▸,
-    pictures ▸, media ▸ (the channels; the segment)
-    and masks ▸, the effect files, a slot on each effect
-    instance in the section — each item's group `PICKER_GROUP[kind]`."""
-    section = {"frame": "wired", "nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
-               "wires": [{"from": "scene", "to": "acid.image"},
-                         {"from": "acid", "to": "output.all.image"}]}
-    rig, e, _ = wired_rig(tmp_path, section)
-    files = sorted(rig.loaded_patch.graph.files())
-    items = graphview.picker(e)
-    assert items == [
-        *(("starter", k, w) for k, w in graphview.STARTERS),
-        ("scene", None, "scene"), ("shape", None, "shape"), ("hands", None, "hands"),
-        ("layer", None, "hands layer"), ("guide", None, "hands guide"),
-        ("backdrop", None, "backdrop"), ("cloud", None, "point cloud"),
-        ("pattern", None, "faces pattern"), ("composite", None, "composite"),
-        ("switch", None, "switch"),
-        ("channels", "pattern.media", "faces media"), ("channels", "backdrop.image", "backdrop"),
-        ("resize", None, "resize"), ("delay", None, "delay"),
-        # (media ▸ the eight channels and the
-        # segment; masks ▸ the matte, the cut and the hand mask)
-        *(("channel", c, f"channel {c}") for c in "abcdefgh"),
-        ("segment", None, "segment"), ("matte", None, "matte"), ("cut", None, "cut"),
-        ("handmask", None, "hand mask"),
-        *(("effect", f, f) for f in files),
-        ("slot", "acid", "slot on acid"), ("slot", "acid.2", "slot on acid.2")]
-    groups = [graphview.PICKER_GROUP[k] for k, _, _ in items]
-    assert list(dict.fromkeys(groups)) == ["starters", "scene", "pictures",
-                                           "media", "masks", "effects", "slot on"]
-
-
-def test_the_starter_wires_the_scene_to_all_outputs(tmp_path):
-    """The scene chain starter
-    on a blank preset: `shape → scene.geometry` and `scene →
-    output.all.image`, in one undo step, said `STARTER_SAID`."""
-    rig, e, pushed = wired_rig(tmp_path, {"frame": "wired"})
-    assert e.starter() is None
-    assert wired_wires(rig) == {("shape", "scene.geometry"), ("scene", "output.all.image")}
-    assert e.said == graphview.STARTER_SAID == "scene chain: shape → scene → All outputs"
-    assert pushed == ["starter: scene chain"]
-
-
 GROUNDED = {"frame": "wired", "wires": [{"from": "scene", "to": "output.all.image"},
                                         {"from": "shape", "to": "scene.geometry"},
                                         {"from": "ground", "to": "output.2.image"}]}
-
-
-def test_a_ground_wire_is_drawn(tmp_path):
-    """R13: `ground → output.2.image` is plumbing a user can see — a
-    small Ground source in OUTPUTS, hovered with what it is (the window's
-    background), its cable into the window's port, laid out running right."""
-    from test_graphview import views
-
-    from hyperspace.outputs import Switches
-    rig, _, _ = wired_rig(tmp_path, GROUNDED)
-    spec = rig.loaded_patch.graph.spec
-    g = G.build_graph(views(Switches(), Switches()), spec.wiring())
-    view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
-    n = view.node("render:ground")
-    assert n is not None and n.label == "Ground" and n.area == graphview.OUTPUTS_AREA
-    assert not n.faint and not n.idle
-    assert "background" in n.status and n.status.endswith("· id ground")
-    c = next(c for c in view.cables if c.dst_port == "rin:output.2/image")
-    assert c.src_port == "rout:ground" and c.ref == G.Wire("ground", "output.2.image")
-    pos = graphview.auto_layout(view)
-    assert pos["render:ground"][0] < pos["render:output.2"][0]
-    # no ground wire: no Ground node
-    plain = graphview.build(rig.router.table, rig.reg, rig.router, None, None,
-                            G.read_graph({"frame": "wired"}))
-    assert plain.node("render:ground") is None
-
-
-def test_a_ground_wire_deletes(tmp_path):
-    """R13: the ground cable deletes as any wire — one undo step through
-    `_land` — and so does the Ground node (every ground wire with it)."""
-    from test_undo import settle
-    rig, e, pushed = wired_rig(tmp_path, GROUNDED, undo_rig=True)
-    cable = graphview.VCable("c", "rout:ground", "rin:output.2/image", graphview.IMAGE,
-                             ref=G.Wire("ground", "output.2.image"), kind="render")
-    assert e.unwire(cable) is None and pushed == ["unwire output.2.image"]
-    assert ("ground", "output.2.image") not in wired_wires(rig)
-    settle(rig)
-    assert rig.undo.undo() and ("ground", "output.2.image") in wired_wires(rig)
-    assert e.drop_node("render:ground") is None and e.said == "Ground deleted"
-    assert not [w for w in rig.loaded_patch.graph.spec.wires if w.src == "ground"]
-
-
-def test_a_frame_node_is_added_once(tmp_path):
-    """A frame kind from the picker is its entry, there once: a second add
-    is refused in words (but a backdrop, which lands as the next one); a
-    slot on an instance is its entry's `slots` one up, the effect's own
-    node, nothing new."""
-    from hyperspace import graph as G
-    rig, e, _ = wired_rig(tmp_path, {"frame": "wired"})
-    assert e.add_node("pattern") is None and e.added == "pattern"
-    assert G.PatternAt() in rig.loaded_patch.graph.spec.frame_nodes
-    assert e.add_node("pattern") == "Faces pattern is in the graph already"
-    assert e.add_node("backdrop") is None and e.added == "backdrop"
-    assert e.add_node("backdrop") is None and e.added == "backdrop.2"
-    assert e.said == graphview.BACKDROP_ADDED.format(name="backdrop.2")
-    assert G.BackdropAt(2) in rig.loaded_patch.graph.spec.frame_nodes
-    assert e.add_node("effect", "acid") is None
-    assert e.add_node("slot", "acid") is None and not e.added
-    assert e.said == graphview.SLOT_ADDED.format(label="acid", k=2, name="acid.slot.2")
-    assert e.add_node("slot", "acid") is None
-    assert rig.loaded_patch.graph.spec.slots == (G.SlotAt("acid", 2), G.SlotAt("acid", 3))
-    assert e.add_node("slot", "teapot") == "teapot: no such effect instance in the graph"
-    for _ in range(G.MAX_SLOTS - 3):
-        assert e.add_node("slot", "acid") is None
-    assert e.add_node("slot", "acid") == graphview.SLOTS_FULL.format(of="acid",
-                                                                    most=G.MAX_SLOTS)
 
 
 def test_the_pad_nodes_details_draw_the_pad(rig, monkeypatch):

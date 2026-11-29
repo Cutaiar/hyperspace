@@ -19,8 +19,7 @@ from ui_driver import Driver
 
 from hyperspace import app, lfo, routing, ui_graph, ui_kit, ui_pane, undo
 from hyperspace.deck import Deck, MetaController
-from hyperspace.library import LOADABLE
-from hyperspace.params import part_of, part_of_id
+from hyperspace.params import part_of
 from hyperspace.routing import Binding
 from hyperspace.ui import META_SECTIONS, PAGE_KEYS
 
@@ -112,25 +111,6 @@ def test_edit_undo_follows_the_panels_deck_and_a_stack_stays_with_its_deck(rig):
     assert a.base == was[0]
 
 
-def test_the_dot_is_per_deck(rig):
-    """A deck's dirty dot compares that deck's state with what that deck loaded:
-    an edit on deck 2 lights deck 2's and not deck 1's, and its undo puts it out."""
-    one, two = rig.one.loaded_patch.lib, rig.two.loaded_patch.lib
-    name = rig.lib.list(LOADABLE)[0]
-    rig.two.loaded_patch.load(name)
-    go(rig)
-    assert not two.is_dirty(LOADABLE) and not one.is_dirty(LOADABLE)
-    rig.two.reg["view.bright"].step(5)
-    go(rig)
-    assert two.is_dirty(LOADABLE) and two.is_dirty("view")
-    assert not one.is_dirty(LOADABLE) and not one.is_dirty("view")
-    assert rig.two.undo.undo()
-    assert not two.is_dirty(LOADABLE) and not two.is_dirty("view")
-    rig.one.reg["view.bright"].step(5)
-    go(rig)
-    assert one.is_dirty(LOADABLE) and not two.is_dirty(LOADABLE)
-
-
 def test_a_meta_knob_is_one_step_on_the_meta_stack(rig):
     """Many writes of a meta param inside the settle time are one step, named from
     the difference, on the meta controller's stack and no deck's. Both decks hold
@@ -151,35 +131,6 @@ def test_a_meta_knob_is_one_step_on_the_meta_stack(rig):
     assert p.base == was and m.status.startswith("undid ")
     rig.reg["edit.redo"].fire()
     assert p.base != was
-
-
-@pytest.mark.parametrize("which", ["one", "two"])
-def test_undo_on_either_deck_never_moves_a_meta_param(rig, which):
-    """Whichever deck the panel is on, ⌘Z and its redo leave every meta param where
-    it is, and so what a load, a meta edit between and a loadable patch edit did to them."""
-    deck = getattr(rig, which)
-    rig.meta.point_panel(deck)
-    deck.reg["view.bright"].step(3)
-    go(rig)
-    deck.loaded_patch.load(rig.lib.list(LOADABLE)[1])
-    go(rig)
-    rig.reg["master.gain"].step(-3)                    # the hour-old analyzer tweak
-    rig.reg["band.0.thr"].step(4)
-    go(rig)
-    tuned = deck.reg.snapshot(part="shared_meta")
-    steps = len(rig.meta.undo.stack)
-    fired = 0
-    while deck.undo.stack:
-        rig.reg["edit.undo"].fire()
-        fired += 1
-        assert fired <= 2, f"the stack isn't going down: {deck.undo.status}"   # (latched: it never would)
-        assert deck.reg.snapshot(part="shared_meta") == tuned
-    assert fired == 2 and deck.undo.status != "nothing to undo"
-    rig.reg["edit.undo"].fire()                        # nothing left here: nothing crosses
-    assert deck.undo.status == "nothing to undo" and deck.reg.snapshot(part="shared_meta") == tuned
-    assert len(rig.meta.undo.stack) == steps
-    rig.reg["edit.redo"].fire()
-    assert deck.reg.snapshot(part="shared_meta") == tuned
 
 
 @pytest.mark.parametrize("which", ["one", "two"])
@@ -214,79 +165,6 @@ def test_undo_in_a_meta_section_never_moves_a_deck(rig, which):
     assert (bases(rig.one), bases(rig.two)) == looks
 
 
-def test_a_load_is_a_step_on_its_decks_stack_and_recovers_a_mistake(rig):
-    """A mistaken load is one ⌘Z, on the deck it landed on: its name, reference,
-    routes, an unsaved edit before it, and nothing on the other deck."""
-    two, name = rig.two, rig.lib.list(LOADABLE)[1]
-    other = bases(rig.one)
-    two.reg["view.bright"].step(4)
-    go(rig)
-    before = (bases(two), two.loaded_patch.current, [b.to_json() for b in two.table.routes()])
-    n = len(two.undo.stack)
-    two.loaded_patch.load(name)
-    go(rig)
-    assert [s.label for s in two.undo.stack][n:] == [f"load {name}"]
-    assert rig.one.undo.stack == [] and rig.meta.undo.stack == []
-    assert two.undo.undo() and two.undo.status == f"undid load {name}"
-    assert all(undo.alike(v, before[0][k]) for k, v in bases(two).items())
-    assert two.loaded_patch.current == before[1]
-    assert [b.to_json() for b in two.table.routes()] == before[2]
-    assert bases(rig.one) == other
-
-
-def test_a_decks_undo_never_relands_the_meta_controllers_strip(rig):
-    """The shared meta groups' labels are the meta controller's one strip: a
-    load undone on a deck leaves the analyzer's name and reference alone, and its
-    own stack puts them back."""
-    lib, reg = rig.lib, rig.reg
-    reg["band.1.thr"].step(4)
-    lib.save_as("band", "Mine")
-    go(rig)
-    rig.meta.undo.clear()
-    reg["scene.select"].set(3)                         # the strip moves off Mine
-    go(rig)
-    moved = lib.landed("band")
-    assert lib.current("band") != "Mine"
-    rig.one.loaded_patch.load(lib.list(LOADABLE)[2])
-    go(rig)
-    assert "band" not in rig.one.marks.lands() and "band" not in rig.two.marks.lands()
-    assert rig.one.undo.undo()
-    assert lib.landed("band") == moved                 # a deck's undo: no reland
-    assert rig.meta.undo.undo() and lib.current("band") == "Mine"
-    assert not lib.is_dirty("band")
-
-
-def test_the_shows_mark_is_on_the_meta_stack(rig):
-    """A show load is the meta controller's: undone in a meta section the show comes
-    back and no deck moves; the startup loadable patch is a load on the panel's deck and
-    undoes there, leaving the show where it is. The file's bank is never rewound."""
-    pr, one = rig.lib.install, rig.one
-    assert pr.name == "party"
-    assert pr.bank not in one.marks.take()[0]          # a deck's mark holds no bank
-    pr.load("house")
-    go(rig)
-    assert [s.label for s in rig.meta.undo.stack] == ["install house"]
-    assert [s.label for s in one.undo.stack] == [f"load {pr.startup}"]
-    assert rig.two.undo.stack == []
-    look = bases(one)
-    here_is_meta(rig)
-    rig.reg["edit.undo"].fire()                        # the latch: the deck had the focus
-    assert pr.name == "house" and "make a change on the meta controller" in rig.meta.undo.status
-    undo.by_hand(True)
-    rig.reg["hands.smooth"].step(1)
-    go(rig)
-    rig.reg["edit.undo"].fire()
-    rig.reg["edit.undo"].fire()
-    assert pr.name == "party" and bases(one) == look
-    here_is_meta(rig, False)
-    assert one.undo.stack
-    one.reg["view.bright"].step(1)
-    go(rig)
-    rig.reg["edit.undo"].fire()
-    rig.reg["edit.undo"].fire()
-    assert one.loaded_patch.current == "TUMBLE" and pr.name == "party"
-
-
 def test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file(rig):
     """A row of `bindings.json` is the meta controller's: learning or removing one
     is a step on its stack, undone in every deck's table and in the file, which is
@@ -315,29 +193,6 @@ def test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file(r
     assert m.redo()
     assert all(any(b.source == "key:F13" for b in t.bindings) for t in (t1, t2))
     assert "F13" in path.read_text() and "bindings" in json.loads(path.read_text())
-
-
-def test_a_corpus_walk_a_decks_stack_holds_no_meta_param(rig):
-    """Every corpus loadable patch loaded on each deck, every step's state read: no base of
-    a meta param on a deck's stack, no base of a loadable patch's on the meta stack, and the
-    walk makes no step on the meta stack at all."""
-    names = rig.lib.list(LOADABLE)
-    assert len(names) > 3
-    for deck in (rig.one, rig.two):
-        for name in names:
-            deck.loaded_patch.load(name)
-            go(rig, 3)
-        go(rig)
-        assert len(deck.undo.stack) >= len(names) - 1
-        for s in deck.undo.stack:
-            # (by id: a param an older loadable patch's graph declared may be gone by now)
-            bad = [k for k in s.before.bases if part_of_id(k) != "patch"]
-            assert not bad, (s.label, bad[:5])
-            assert s.before.rows == ()
-            assert "band" not in s.before.marks[1] if s.before.marks else True
-    assert rig.meta.undo.stack == []
-    m = {p.id for p in rig.meta.undo._params()}
-    assert m and all(part_of_id(k) == "shared_meta" for k in m)
 
 
 def test_the_frame_ticks_all_three():

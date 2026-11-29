@@ -68,7 +68,7 @@ def pick_node(deck, want: int = 4) -> tuple[str, list[str]]:
         params = nodemode.fillable(deck.reg, patch.node_params(n))
         if len(params) >= want and not any(b.target in params for b in deck.table.bindings):
             return n, params
-    raise AssertionError("no node with params in the corpus patch")
+    raise AssertionError("no node with params in the patch")
 
 
 def make_small(deck, *pids) -> None:

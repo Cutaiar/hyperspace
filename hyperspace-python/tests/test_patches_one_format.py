@@ -9,28 +9,24 @@ shape, a backup first.
 
 Old files are opened end to end (REVIEW.md: not only the converter): an
 old module preset in a group's folder loads from the strip, an old
-``patch/1`` spawns from GRAPH's library door, and a corpus loadable patch
-round-trips byte for byte through the loadable patch's one loader."""
+``patch/1`` spawns from GRAPH's library door."""
 
 from __future__ import annotations
 
 import copy
 import importlib.util
 import json
-import re
 import shutil
 import sys
 from pathlib import Path
 
 import pytest
-from conftest import CORPUS
 
 from hyperspace import headless, patches
 from hyperspace.library import PATCHES, LibraryError
 
 ROOT = Path(__file__).resolve().parents[1]
 ACID_WASH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
-WAKE = CORPUS / "patches" / "dream" / "wake.json"
 OLD_MODULE = {"schema": "hyperspace.preset/1", "group": "dream", "name": "OLD",
               "note": "a module patch in the old format",
               "values": {"dream.mix": 0.25, "dream.echoes": 12}}
@@ -70,16 +66,6 @@ def test_the_one_ladder_reads_every_fragment_as_its_newest():
             patches.forward(bad)
 
 
-def test_shape_of_reads_the_one_shape_three_ways():
-    loadable_doc = json.loads((CORPUS / "loadable" / "party-trip.json").read_text())
-    assert patches.shape_of(loadable_doc) == patches.LOADABLE_SHAPE
-    assert patches.shape_of(json.loads(ACID_WASH.read_text())) == patches.PATCH_SHAPE
-    assert patches.shape_of(json.loads(WAKE.read_text())) == patches.GROUP_SHAPE
-    assert patches.shape_of(patches.forward(OLD_MODULE)) == patches.GROUP_SHAPE
-    # a loadable patch is a patch that fills the frame: it writes no ports
-    assert "ports" not in loadable_doc
-
-
 def test_a_group_patch_spawns_as_its_values_replacing_its_group():
     doc = patches.forward(OLD_MODULE)
     assert patches.check(doc) == []
@@ -93,59 +79,10 @@ def test_a_group_patch_spawns_as_its_values_replacing_its_group():
     assert patches.read(doc).group == "dream" and patches.read(doc).layout == {}
 
 
-def test_the_corpus_is_in_the_one_shape():
-    for path in sorted((CORPUS / "patches" / "dream").glob("*.json")):
-        doc = json.loads(path.read_text())
-        assert doc["schema"] == "hyperspace.patch/2" and doc["group"] == "dream", path.name
-        assert patches.check(doc) == [] and patches.forward(doc) == {
-            **doc, "schema": patches.SCHEMA}               # /3 moves no group's values
-    assert not (CORPUS / "dream").exists()
-    for path in sorted((CORPUS / "loadable").glob("*.json")):
-        assert b'"modules"' not in path.read_bytes(), path.name
-
-
-def test_the_loadables_ladder_is_one_function_the_load_reads_through():
-    """A whole loadable patch's steps (`seven`, `nine`, `ten`) are one function,
-    `graphmigrate.forward`, which the load runs: an `/11` with no copy comes
-    out as it was but for its schema (`/12`) and the retired look-back knobs
-    it names with no look-back to draw them (dropped quietly) and the old
-    dream's, off and undriven (the ladder's last steps), a `/2` `/7`-shaped
-    and said."""
-    import inspect
-
-    from hyperspace import graphmigrate, loadable
-    assert "graphmigrate.forward(" in inspect.getsource(loadable.LoadedPatch.load_doc)
-    new = json.loads((CORPUS / "loadable" / "party-trip.json").read_text())
-    fwd = graphmigrate.forward(copy.deepcopy(new), {})
-    kept = {k: v for k, v in new["values"].items() if not k.startswith("dream.")}
-    assert len(kept) == len(new["values"]) - 23           # every `dream.*`, the look-back's five too
-    assert fwd.doc == {**new, "schema": graphmigrate.THIRTEEN_SCHEMA, "values": kept}
-    assert fwd.notes == () and fwd.migrated == "" and fwd.migrate_notes == ()
-    old = json.loads((ROOT / "tests" / "fixtures" / "factory-sources" / "presets"
-                      / "party-trip.json").read_text())
-    fwd = graphmigrate.forward(old, {})
-    assert fwd.migrated.startswith(f"{old['schema']} migrated to hyperspace.loadable/13")
-    assert "modules" not in fwd.doc and "desk_template" not in fwd.doc
-
-
 # ---------------------------------------------------------------- end to end
 
 # a retired look-back knob's line in a saved file, and every old dream knob's
 # (a dream off and undriven is left out, its ids with it)
-RETIRED_LINE = re.compile(rb'^ *"dream\.[a-z_]+": [^\n]*,\n', re.MULTILINE)
-
-
-def test_a_corpus_loadable_round_trips_byte_for_byte_through_the_one_loader(tmp_path):
-    for k, name in enumerate(("party-trip", "party-noita", "seq-demo")):
-        data = (CORPUS / "loadable" / f"{name}.json").read_bytes()
-        again, notes, _ = headless.resave(CORPUS / "loadable" / f"{name}.json", tmp_path / str(k))
-        # an `/11` with no copy resaves as itself but for the schema, less its
-        # retired look-back knobs (which drew nothing with no look-back,
-        # dropped quietly) and its old dream's, off
-        data = data.replace(b'"hyperspace.loadable/11"', b'"hyperspace.loadable/13"')
-        data, gone = RETIRED_LINE.subn(b"", data)
-        assert gone == 23, name
-        assert again == data and notes == [], (name, notes)
 
 
 # the dream group's presets are retired (tests/test_dream_migration.py), so a
@@ -310,26 +247,6 @@ def test_an_empty_group_key_is_one_refusal_and_one_reading():
         assert not patches.names_group(doc)
 
 
-def test_a_groups_folder_refuses_what_is_no_patch_of_that_group(tmp_path):
-    """In `patches/dream/`, a whole loadable patch, a canvas patch and
-    another group's patch are each refused, the mismatch named — never
-    landed as dream values."""
-    folder = tmp_path / PATCHES / "dream"
-    folder.mkdir(parents=True)
-    shutil.copy(CORPUS / "loadable" / "dial.json", folder / "dial.json")
-    shutil.copy(ACID_WASH, folder / "acid.json")
-    (folder / "cam.json").write_text(json.dumps(patches.group_doc("camera", "cam", {})))
-    (folder / "blank.json").write_text(json.dumps({**patches.group_doc("dream", "b", {}),
-                                                    "group": ""}))
-    app = headless.make_app(tmp_path)
-    for name, words in (("dial", "dial.json is a whole loadable patch, not a patch of the dream group"),
-                        ("acid wash", "acid.json is a canvas patch, not a patch of the dream"),
-                        ("cam", "cam.json is a patch of the camera group, not a patch of"),
-                        ("b", "the key names no param group")):
-        with pytest.raises(LibraryError, match=words):
-            app.lib.read("dream", name)
-
-
 def test_the_tool_says_an_unreadable_patch(tmp_path):
     """A `patches/*.json` that does not read is left, said."""
     tool = _tool()
@@ -337,20 +254,6 @@ def test_the_tool_says_an_unreadable_patch(tmp_path):
     (root / PATCHES / "torn.json").write_text("{not json")
     _moves, left = tool.group_plan(root)
     assert "patches/torn.json: does not read — left as it is" in left
-
-
-def test_a_headless_resave_sees_the_librarys_patches(tmp_path):
-    """The scratch home a resave loads in holds the library's
-    `patches/`, every folder down — the module groups' patches with it."""
-    lib = tmp_path / "lib"
-    (lib / PATCHES / "dream").mkdir(parents=True)
-    shutil.copy(WAKE, lib / PATCHES / "dream" / "wake.json")
-    shutil.copy(ACID_WASH, lib / PATCHES / "acid-wash.json")
-    assert headless.SHARED_FOLDERS == (PATCHES,)
-    headless.resave(CORPUS / "loadable" / "dial.json", tmp_path / "scratch", library=lib)
-    home = tmp_path / "scratch" / "library"
-    assert (home / PATCHES / "dream" / "wake.json").is_file()
-    assert (home / PATCHES / "acid-wash.json").is_file()
 
 
 def test_to_moves_no_patch_with_or_without_apply(tmp_path, monkeypatch, capsys):

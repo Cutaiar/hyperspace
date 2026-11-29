@@ -14,10 +14,8 @@ schema again."""
 from __future__ import annotations
 
 import copy
-import json
 from pathlib import Path
 
-from conftest import seed
 from test_graph_edit import free_rig
 
 from hyperspace import graph as G
@@ -44,30 +42,6 @@ def _with(section: dict, *pairs) -> dict:
 
 def _pairs(section: dict) -> list[tuple[str, str]]:
     return [(w["from"], w["to"]) for w in section.get("wires", [])]
-
-
-def test_the_output_block_says_what_it_shows():
-    """`shows:` is the source of the window's picture port, by its label;
-    "as All outputs" with no wire of its own; "nothing — its ground" for a
-    `ground` wire, or with nothing anywhere."""
-    blank = json.loads((FIXTURES / "blank-frame.json").read_text())["graph"]
-    cases = {
-        "default": (DEFAULT, "shows: as All outputs", "shows: as All outputs"),
-        "channel": (_with(DEFAULT, ("channel.a", "output.2.image")),
-                    "shows: as All outputs", "shows: Channel A"),
-        "blank": (blank, "shows: nothing — its ground", "shows: nothing — its ground"),
-    }
-    for name, (section, one, two) in cases.items():
-        spec = G.read_graph(section)
-        assert spec.wired and not spec.notes, name
-        assert shows_line(spec, 1) == one, name
-        assert shows_line(spec, 2) == two, name
-    # `ground` into a window's picture: nothing, though All outputs has one
-    spec = G.read_graph(_with(DEFAULT, ("ground", "output.2.image")))
-    assert shows_line(spec, 2) == "shows: nothing — its ground"
-    # All outputs' own block: its picture's source
-    assert shows_line(G.read_graph(DEFAULT), None) == "shows: Composite"
-    assert shows_line(G.read_graph(blank), None) == "shows: nothing — its ground"
 
 
 def test_the_combo_offers_the_graphs_pictures_in_area_order():
@@ -196,40 +170,6 @@ def test_through_writes_the_wiring(tmp_path):
     # refused in words: a window with its own picture, a frame laying no hands
     why = graphview.set_through(e, 2, True)
     assert why == graphview.THROUGH_OWN_PICTURE.format(label="Output 2", src="Scene")
-
-
-def test_through_needs_a_hands_layer_over_all_outputs(tmp_path):
-    """"hands through the effects" puts All outputs' hands layer
-    through; a frame that lays none has no hands to put through."""
-    blank = json.loads((FIXTURES / "blank-frame.json").read_text())["graph"]
-    _, e, pushed = free_rig(tmp_path, *_pairs(blank))
-    assert graphview.set_through(e, 2, True) == graphview.THROUGH_NO_LAYER
-    assert pushed == []
-
-
-def test_a_picture_put_back_saves_the_untouched_frame(tmp_path):
-    """A corpus loadable patch, a picture picked for output 2 and put back — the
-    frame is the migrated one again, so the save is the untouched loadable patch's
-    (`/6` either way, and the same graph)."""
-    from test_modulator_wiring import make_app
-
-    app = make_app(seed(tmp_path))
-    app.lib.load("loadable", "TRIP")
-    gs = app.loaded_patch.graph
-    untouched = app.loaded_patch.document("TRIP")
-    assert untouched["schema"] == M.SAVE_SCHEMA
-    e = graphview.Edit(graph=gs, push=lambda label: None)
-    assert graphview.set_picture(e, "output.2.image", "scene") is None
-    assert G.Wire("scene", "output.2.image") in gs.spec.wires
-    assert graphview.set_picture(e, "output.2.image", "nothing") is None
-    edited = app.loaded_patch.document("TRIP")
-    assert edited["schema"] == M.SAVE_SCHEMA and edited["graph"] != untouched["graph"]
-    assert graphview.set_picture(e, "output.2.image", "as All outputs") is None
-    assert app.loaded_patch.document("TRIP") == untouched
-    assert graphview.set_through(e, 2, True) is None      # (TRIP lays All outputs' hands)
-    assert app.loaded_patch.document("TRIP")["graph"] != untouched["graph"]
-    assert graphview.set_through(e, 2, False) is None
-    assert app.loaded_patch.document("TRIP") == untouched
 
 
 def test_open_on_graph_selects_the_window(tmp_path):

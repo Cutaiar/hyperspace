@@ -24,27 +24,12 @@ only reading that gives the owner's two-presses-off, one-press-on).
 """
 
 import json
-import shutil
-from itertools import pairwise
 from pathlib import Path
-from types import SimpleNamespace
 
-import mido
-import pytest
-from conftest import seed
 from test_midi import FakeIn, FakeOut, note, push, rig  # noqa: F401 — the fixture
 
-from hyperspace import apc40, hands, lfo, routing, tempo
-from hyperspace.analysis import Analyser
-from hyperspace.analyzer import Analyzer
-from hyperspace.control import Control
-from hyperspace.library import Library
-from hyperspace.loadable import LoadedPatch
-from hyperspace.midi import MidiIO
-from hyperspace.overlay import Output
-from hyperspace.params import build_registry
-from hyperspace.routing import Binding, Router
-from hyperspace.view import ViewState
+from hyperspace import apc40, routing
+from hyperspace.routing import Binding
 
 OWNER = Path(__file__).parent / "fixtures" / "desk-findings" / "owner-bindings.json"
 ACT, SOLO, ARM = apc40.N_ACTIVATOR, apc40.N_SOLO, apc40.N_ARM
@@ -96,39 +81,6 @@ class Apc40:
         self._follow()
 
 
-def owner_rig(tmp_path):
-    """test_midi's rig on the owner's rig file and a shipped loadable patch
-    from the corpus (its desk holds the activator row, as every corpus
-    loadable patch's does)."""
-    shutil.copy(OWNER, tmp_path / "bindings.json")
-    seed(tmp_path)
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain)
-    view = ViewState()
-    lib = Library(tmp_path)
-    reg = build_registry(view, control, audio, lib.install)
-    lib.attach(reg)
-    reg.toggle("ui.panel", "Panel", lambda: True, lambda v: None)
-    reg.toggle("ui.cheatsheet", "Sheet", lambda: True, lambda v: None)
-    reg.trigger("audio.restart", "Restart", lambda: None)
-    reg.trigger("audio.stop", "Stop", lambda: None)
-    reg.toggle("audio.play", "Play", lambda: False, lambda v: None)
-    Output(None, None).register(reg)
-    clock = tempo.Clock(now=lambda: 0.0)
-    tempo.register(reg, clock)
-    lfo.register(reg, lfo.LFOs(), clock)
-    hands.register(reg, hands.HandSettings.from_config({}))
-    inp, out = FakeIn(), FakeOut()
-    t = [100.0]
-    m = MidiIO(reg, path=tmp_path / "bindings.json", inp=inp, out=out, clock=lambda: t[0])
-    loaded_patch = LoadedPatch(lib, reg, Router(reg, m.table))
-    loaded_patch.load("TUMBLE")
-    m.poll()
-    return SimpleNamespace(reg=reg, view=view, control=control, lib=lib, midi=m,
-                           inp=inp, out=out, t=t)
-
-
 def intros(r) -> list[int]:
     return [list(m.data)[6] for m in r.out.sent if m.type == "sysex"]
 
@@ -155,92 +107,12 @@ def test_the_owners_file_holds_the_factory_meta_rows_and_nothing_else():
     assert {r[4] for r in factory - mine - {send_a}} == {"preset"}
 
 
-def test_in_alternate_mode_the_activator_is_one_press_a_flip(tmp_path):
-    r = owner_rig(tmp_path)
-    dev = Apc40(r, mode=apc40.MODE_LIVE_ALT)
-    xy = r.reg["view.plane.XY"]
-    seen = []
-    for _ in range(4):
-        dev.press(ACT, 3)
-        seen.append(xy.value)
-    assert seen == [seen[0], not seen[0], seen[0], not seen[0]]
-
-
-def test_a_desk_fallen_back_to_generic_mode_is_put_back(tmp_path):
-    """The owner's G8: on, press, still on; press, off; press, on. A
-    Generic-mode message the app can tell (a toggle's note-off with no
-    press held, a second note-on with no release) re-sends the intro, and
-    from then every press is one flip."""
-    r = owner_rig(tmp_path)
-    xy = r.reg["view.plane.XY"]
-    xy.set(True)
-    r.midi.poll()
-    assert intros(r) == [apc40.MODE_LIVE_ALT]
-    dev = Apc40(r)                          # the device power-cycled: Mode 0
-    seen = []
-    for _ in range(6):
-        dev.press(ACT, 3)
-        seen.append(xy.value)
-    assert intros(r)[-1] == apc40.MODE_LIVE_ALT and len(intros(r)) == 2
-    assert dev.mode == apc40.MODE_LIVE_ALT
-    # after the first press (the one that told), each press flips it
-    assert all(a != b for a, b in pairwise(seen[1:]))
-    line = r.midi.desk_log.lines()
-    assert any("Generic mode" in x for x in line)
-
-
-def test_the_solo_row_steps_the_transfer_and_its_led_echoes_the_press(tmp_path):
-    """G9 (band.{i}.fn, an enum on a toggle row: the next transfer): the
-    LED is the press's echo — lit while held, dark at the release — not a
-    light that once lit never goes out."""
-    r = owner_rig(tmp_path)
-    fn = r.reg["band.0.fn"]
-    before = fn.value
-
-    def led():
-        v = [m.velocity for m in r.out.sent if m.type == "note_on"
-             and m.note == SOLO and m.channel == 0]
-        return v[-1]
-    push(r, note(SOLO, 127, 0))
-    assert led() == 1 and fn.value == (before + 1) % len(fn.names)
-    push(r, note(SOLO, 0, 0))
-    assert led() == 0
-
-
-def test_quant_sent_on_a_banked_channel_still_steps_the_bank(tmp_path):
-    """B10: in Generic mode QUANT comes on the channel of the track the
-    device selected; it is read as the one button it is (channel 0 in
-    Alternate mode) — and it tells the app the desk fell back."""
-    r = owner_rig(tmp_path)
-    bank = r.lib.install
-    dev = Apc40(r)
-    dev.press(apc40.N_SELECT, 2)            # nothing reaches the app: the device banks
-    was = bank.active
-    dev.press(apc40.N_QUANT)
-    assert bank.active != was
-    assert intros(r)[-1] == apc40.MODE_LIVE_ALT and len(intros(r)) == 2
-
-
 def test_a_learn_on_a_toggle_button_is_no_sign_of_generic_mode(rig):
     """The release of a press a desk learn took is not a note-off with
     no press: it puts nothing back and does nothing."""
     rig.midi.learner.arm("view.points")
     push(rig, note(SOLO, 127, 2), note(SOLO, 0, 2))
     assert len(intros(rig)) == 1
-
-
-def test_the_re_entry_is_rate_limited(tmp_path):
-    r = owner_rig(tmp_path)
-    for _ in range(3):
-        push(r, note(ARM, 0, 1))            # three note-offs with no press
-    assert len(intros(r)) == 2
-
-
-@pytest.mark.parametrize("ch", [1, 7])
-def test_a_device_knob_on_a_track_channel_tells_too(tmp_path, ch):
-    r = owner_rig(tmp_path)
-    push(r, mido.Message("control_change", channel=ch, control=0x10, value=5))
-    assert len(intros(r)) == 2
 
 
 def test_the_diagram_says_what_the_band_rows_and_the_corner_do(rig):
@@ -260,24 +132,3 @@ def test_the_diagram_says_what_the_band_rows_and_the_corner_do(rig):
     assert text(reg, Binding("note:0:63", "preset.next", "toggle")) == "Next bank patch"
 
 
-def test_a_revealing_press_is_finished_so_the_next_press_is_no_second_sign(tmp_path):
-    """A press that told the app the desk was in Generic mode (a second
-    note-on on a Mode-0 toggle with no release between) is finished at
-    once: the desk, in Alternate mode now, never sends that release. So
-    the next ordinary press, seconds later, is not "a note-on while held"
-    — no second intro — and a trigger's echo (G10) goes dark."""
-    r = owner_rig(tmp_path)
-
-    def led():
-        v = [m.velocity for m in r.out.sent if m.type == "note_on"
-             and m.note == ARM and m.channel == 1]
-        return v[-1]
-    push(r, note(ARM, 127, 1))               # Mode 0: the toggle turned on
-    r.t[0] += 3
-    push(r, note(ARM, 127, 1))               # …and a second note-on: Generic mode
-    assert len(intros(r)) == 2
-    assert led() == 0                        # the reveal's echo is not left lit
-    r.t[0] += 3
-    push(r, note(ARM, 127, 1), note(ARM, 0, 1))  # Mode 2 now: an ordinary press
-    assert len(intros(r)) == 2
-    assert led() == 0

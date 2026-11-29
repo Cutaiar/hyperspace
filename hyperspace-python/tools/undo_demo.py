@@ -11,9 +11,8 @@ footer shows, a redo, a save over a loadable patch and a delete with the trash
 listed, and what `Undo.tick` costs a frame.
 
 It always runs on a fresh temp home of its own (`HYPERSPACE_HOME` is set
-here, before anything reads it), seeded with the test corpus
-(`tests/conftest.py::seed`: the loadable patches, the dream module presets and the
-party show, which the home then opens): it cannot touch ~/Hyperspace.
+here, before anything reads it), its library empty: it cannot touch
+~/Hyperspace.
 
   uv run python tools/undo_demo.py [--out docs/plans/assets/15-safety-net/undo-demo.txt]
 """
@@ -47,7 +46,6 @@ for extra in (ROOT, ROOT / "tests"):
 
 import glfw
 import mido
-from conftest import seed
 from fake_hands import hand
 
 from hyperspace import hands, lfo, tempo, undo
@@ -130,14 +128,13 @@ class Tracker:
 
 def boot() -> SimpleNamespace:
     """app.main's construction order, without the windows, over the temp
-    home seeded with the corpus (never over a file already there)."""
+    home."""
     r = SimpleNamespace(t=0.0)
     chain = Analyzer(Analyser())
     control = Control(chain)
     # no audio device: what the registry and the panel read off the engine
     audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="", sr=48000.0)
     view = ViewState()
-    seed(HOME)
     lib = Library(HOME, period=0.0)
     reg = build_registry(view, control, audio, lib.install, fx=FxState(),
                          ghost=GhostState())

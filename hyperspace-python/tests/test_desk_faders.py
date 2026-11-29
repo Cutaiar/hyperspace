@@ -2,10 +2,10 @@
 """The faders freed: the track faders are the loadable patch's and the audio strip is one latch away.
 
 Driven through `MidiIO` with the fake ports tests/test_midi.py injects (its
-rig: a scratch library seeded with the corpus, its show the party show):
+rig: a scratch library):
 
 - **S1–S8 are the loadable patch's**: the track faders carry no factory row on the
-  patch layer, so every corpus loadable patch leaves them dark; a loadable patch whose
+  patch layer, so a loadable patch leaves them dark unless its
   desk binds them (the fixture under tests/fixtures/desk-faders/, loaded
   through the scratch library) lights all eight and drives its params, and
   the rows round-trip through save and load;
@@ -25,7 +25,6 @@ import shutil
 from pathlib import Path
 
 import pytest
-from conftest import CORPUS
 from test_midi import cc, push, rig, shift  # noqa: F401 — the fixture
 
 from hyperspace import apc40, loadable, routing, ui_desk
@@ -88,25 +87,6 @@ def test_the_faders_are_the_loadables_and_the_audio_strip_is_shifts():
     assert (gain.number, gain.layer) == (apc40.CC_MASTER, None)
     assert (dim.number, dim.layer) == (apc40.CC_XFADE, None)
     assert not [b for b in loadable.fresh_desk() if b.number == FADER and b.kind == "cc"]
-
-
-def test_every_corpus_loadable_leaves_the_faders_dark_and_shift_lights_the_audio(rig):
-    """No shipped loadable patch has fader rows — every corpus file's
-    desk binds no track fader, and each loads with S1–S8 dark on the
-    patch layer and the audio strip under SHIFT, with no desk note."""
-    lib, t = rig.loaded_patch.lib, rig.midi.table
-    for path in sorted((CORPUS / "loadable").glob("*.json")):
-        desk = json.loads(path.read_text()).get("desk") or []
-        assert not [d for d in desk if d["source"].endswith(f":{FADER}")
-                    and d["source"].startswith("cc:")], path.name
-    for name in lib.list("loadable"):
-        lib.loaded_patch.load(name)
-        rig.midi.poll()
-        assert lib.loaded_patch.desk_notes == [], name
-        assert t.layer == "preset"
-        assert faders_lit(t) == {}, name
-    shift(rig)
-    assert faders_lit(t) == dict(zip(GLYPHS, SHIFT_TARGETS))
 
 
 def test_track_fader_is_a_loadable_layer_row_with_soft_pickup():

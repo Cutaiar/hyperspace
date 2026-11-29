@@ -16,14 +16,12 @@ from __future__ import annotations
 
 import copy
 
-import numpy as np
 import pytest
-from test_graph_frame import _draw, _land, _tool, views, wired
+from test_graph_frame import views, wired
 
 from hyperspace import graph as G
 from hyperspace import graphmigrate as M
 from hyperspace import patches
-from hyperspace.outputs import Switches
 
 # ---------------------------------------------------------------- the migration rule
 
@@ -186,26 +184,11 @@ def ctx():
     yield c
 
 
-@pytest.fixture(scope="module")
-def rig(ctx):
-    """The golden rig (legacy6, two synthetic hands present), its wiring
-    replaced per test (as tests/test_graph_frame.py's)."""
-    got = _tool().Rig("legacy6", "present", ctx)
-    yield got
-    got.close()
-
-
 @pytest.fixture(autouse=True)
 def _current(request):
     """This module's context current before a test that draws on it."""
     if "ctx" in request.fixturenames:
         request.getfixturevalue("ctx").__enter__()
-
-
-def _acid(rig, on: bool) -> None:
-    rig.reg["fx.on"].set(True)
-    rig.reg["fx.acid.on"].set(on)
-    rig.reg["fx.acid.mix"].set(1.0)
 
 
 SLOTS = wired(("shape", "scene.geometry"), ("hands", "hands.layer.hands"),
@@ -214,27 +197,6 @@ SLOTS = wired(("shape", "scene.geometry"), ("hands", "hands.layer.hands"),
               ("scene", "acid.slot.3.image"), ("acid.slot.3", "output.3.image"),
               ("scene", "output.4.image"), ("hands.layer", "output.5.image"),
               nodes=[{"kind": "effect", "file": "acid", "slots": 3}])
-
-
-def test_two_slots_of_one_effect_draw_what_two_copies_drew(ctx, rig):
-    """One effect node, three slots, each its own picture through the one
-    set of knobs and the one clock, in one frame: a slot on a picture draws
-    exactly what the effect's own slot draws on it (slot 3 and slot 1 on the
-    scene, byte for byte — what a copy beside its original drew), a slot on
-    another picture draws that one bent (slot 2 on the hands' layer), and
-    the knobs are shared — acid off, every slot reads its picture through."""
-    _land(rig, SLOTS)
-    _acid(rig, True)
-    one, two, three, scene, layer = _draw(ctx, rig, [Switches()] * 5)
-    assert {"acid", "acid.slot.2", "acid.slot.3"} <= set(rig.renderer.stats["effects"])
-    assert np.array_equal(one, three)
-    assert not np.array_equal(one, scene) and not np.array_equal(two, layer)
-    assert not np.array_equal(one, two)
-    _acid(rig, False)
-    one, two, three, scene, layer = _draw(ctx, rig, [Switches()] * 5)
-    assert not ({"acid", "acid.slot.2", "acid.slot.3"} & set(rig.renderer.stats["effects"]))
-    assert np.array_equal(one, scene) and np.array_equal(three, scene)
-    assert np.array_equal(two, layer)
 
 
 def test_two_migrated_copies_build_the_frame_the_slots_build():

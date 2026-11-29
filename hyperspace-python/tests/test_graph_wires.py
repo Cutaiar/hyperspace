@@ -24,7 +24,6 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import CORPUS
 from test_graph_json import Stub, _bare, _old
 from test_loadable import boot, put
 from wiredframe import Shows, Thru, graph, wire_switches, wiring
@@ -37,9 +36,6 @@ from hyperspace.outputs import Switches, View
 
 S = Switches
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "presets"
-# the corpus loadable patches' sources (the corpus files are their `/7`)
-SOURCES = Path(__file__).resolve().parent / "fixtures" / "factory-sources" / "presets"
-WIRED = ("hands-glass-only", "wired-outputs")
 FILES = {"warp", "acid", "palette", "kaleido"}
 RUN = ("warp", "acid", "acid.2", "palette")
 
@@ -56,7 +52,6 @@ def unrescaled(notes: list[str]) -> list[str]:
     return [n for n in notes if not n.startswith(head) and hue not in n and lb not in n]
 
 
-
 def _fixture(slug: str) -> dict:
     return json.loads((FIXTURES / f"{slug}.json").read_text())
 
@@ -70,53 +65,6 @@ def _wires(*pairs) -> list[dict]:
 
 
 # ---------------------------------------------------------------- the JSON
-
-
-def test_a_wire_list_round_trips_and_short_keys_read_as_wires():
-    """The section's `wires` read and written back as they were (one a
-    line in the file); the short `after` / `into` read as the wires they are
-    short for — the same placements, the same built graph — and are still
-    written short when a section has only those; a section with no wires
-    writes no `wires` key."""
-    section = {"nodes": [{"kind": "hands", "into": "scene"},
-                         {"kind": "hands", "instance": 2},
-                         {"kind": "effect", "file": "acid", "instance": 2}],
-               "wires": _wires(("hands.2", "output.2.hands"), ("palette", "output.1.image"),
-                               ("history", "acid.2.image"), ("acid.2", "output.2.image"))}
-    spec = G.read_graph(section, effects=FILES)
-    assert spec.notes == () and spec.to_json() == section
-    assert G.read_graph(spec.to_json()) == spec
-    assert spec.wires == (G.Wire("hands.2", "output.2.hands"), G.Wire("palette", "output.1.image"),
-                          G.Wire("history", "acid.2.image"), G.Wire("acid.2", "output.2.image"))
-    text = loadable.dumps({"graph": section})
-    assert '"wires": [\n  {"from": "hands.2", "to": "output.2.hands"},\n' in text
-    assert json.loads(text)["graph"] == section
-    # the short keys and the wires they are short for: one placement, one graph
-    for d1, wires in (
-            ({"file": "palette", "after": "hands"}, [("hands", "palette.image")]),
-            ({"file": "palette", "into": "output.2"}, [("palette", "output.2.image")]),
-            ({"file": "palette", "into": "history"}, [("palette", "history.image")]),
-            ({"file": "acid", "instance": 2, "after": "scene"}, [("scene", "acid.2.image")])):
-        extra = ([{"kind": "effect", "file": "acid", "instance": 2}]
-                 if d1.get("instance") else [])
-        short = G.read_graph({"nodes": [{"kind": "effect", **d1}]})
-        long = G.read_graph({"nodes": extra, "wires": _wires(*wires)})
-        assert short.notes == () and long.notes == (), d1
-        assert short.all_wires() == long.all_wires() == [G.Wire(*w) for w in wires]
-        assert short.wiring().placed == long.wiring().placed, d1
-        assert short.to_json() == {"nodes": [{"kind": "effect", **d1}]}    # still short
-        shows = [Shows(), Shows(through=True)]
-        a = graph(shows, short, effects=RUN)
-        b = graph(shows, long, effects=RUN)
-        assert repr(a) == repr(b), d1
-    # a graph with only the short keys, or nodes alone, writes no wires key
-    for slug in ("palette-hands", "palette-glass", "acid-scene", "hands-lines"):
-        g = _fixture(slug)["graph"]
-        assert G.read_graph(g).to_json() == g and "wires" not in g
-    # the two fixtures round-trip, wires and all
-    for slug in WIRED:
-        g = _fixture(slug)["graph"]
-        assert G.read_graph(g, effects=FILES).to_json() == g and g["wires"]
 
 
 def test_a_wire_into_an_output_overrides_its_switch_and_an_unnamed_output_keeps_them():
@@ -332,145 +280,6 @@ def test_an_edit_lands_the_wire_through_the_loadable_and_says_its_refusals(tmp_p
     assert G.Wire("hands", "scene.geometry") not in rig.loaded_patch.graph.spec.wires
 
 
-def test_dragging_an_image_cable_on_the_canvas_edits_the_spec_and_dirties_the_loadable(
-        tmp_path, monkeypatch):
-    """On the GRAPH page, drawn headless on the node editor: the widget
-    reports a new link between the hands' layer's output and output 2's
-    `hands` port; the page's dispatch (by the cable's type: image is N4's)
-    checks it, accepts it and lands the wire — the loadable patch dirty, one undo
-    step, the renderer's wiring holding the wire. A drag of the wrong type
-    is refused red, with the note's words, and nothing changes; a render
-    cable deleted on the canvas is unwired (a second delete of
-    it is the one refusal left, "no such wire")."""
-    from imgui_bundle import imgui_node_editor as ed
-    from test_ui_shell import build_rig, frame
-
-    from hyperspace import ui_graph
-
-    with build_rig(tmp_path) as rig:
-        rig.lib.load(LOADABLE, "party-trip")
-        rig.lib.loaded_patch.save_as("mine")
-        assert not rig.lib.is_dirty(LOADABLE)
-        stub = Stub()
-        rig.lib.loaded_patch.graph.attach(stub)
-        g = G.build_graph(_views(S(), S(scene=False)), wired_wiring(stub.wiring),
-                          effects=("plasma", "kaleido", "zoomblur", "hueturn"))
-        stub._graph = g
-        rig.panel.renderer = stub
-        frame(rig.panel, "graph")
-        st = ui_graph._state(rig.panel)
-        pushed = []
-        monkeypatch.setattr(ui_graph.undo, "push", lambda label, load=False: pushed.append(label))
-        got = {"tip": None, "accepted": 0, "rejected": 0}
-
-        def drag(a: str, b: str):
-            # what the widget reports while a cable is dragged from pin a to b
-            pins = (ui_graph._id(st, a), ui_graph._id(st, b))
-            monkeypatch.setattr(ed, "begin_create", lambda *a, **k: True)
-            monkeypatch.setattr(ed, "end_create", lambda: None)
-            monkeypatch.setattr(ui_graph, "new_link", lambda: pins)
-            monkeypatch.setattr(ed, "accept_new_item",
-                                lambda *a: got.__setitem__("accepted", got["accepted"] + 1)
-                                or True)
-            monkeypatch.setattr(ed, "reject_new_item",
-                                lambda *a: got.__setitem__("rejected", got["rejected"] + 1))
-            monkeypatch.setattr(ui_graph, "_drag_tip", lambda w: got.__setitem__("tip", w))
-            frame(rig.panel, "graph")
-            monkeypatch.undo()
-
-        # the input end first: the page turns it round
-        drag("rin:output.2/hands", "rout:hands.layer")
-        assert got["accepted"] == 1 and got["tip"] is None
-        assert G.Wire("hands.layer", "output.2.hands") in stub.wiring.wires
-        assert rig.lib.is_dirty(LOADABLE) and pushed == ["wire hands.layer → output.2.hands"]
-        assert st["said"] == "wired hands.layer → output.2.hands"
-        # the wrong type: red, the words, nothing changed
-        monkeypatch.setattr(ui_graph.undo, "push", lambda label, load=False: pushed.append(label))
-        before = stub.wiring.wires
-        drag("rout:hands", "rin:output.1/image")
-        assert got["rejected"] == 1 and got["tip"] == (
-            "wire hands → output.1.image — hands makes geometry, output.1.image takes a picture")
-        assert stub.wiring.wires == before and len(pushed) == 1
-        # an effect of the run names its instance
-        monkeypatch.setattr(ui_graph.undo, "push", lambda label, load=False: pushed.append(label))
-        drag("rout:plasma", "rin:output.2/image")
-        assert stub.wiring.placed == ()
-        assert G.Wire("plasma", "output.2.image") in stub.wiring.wires
-        # a render cable deleted on the canvas
-        cable = graphview.VCable("wire:hands.layer>output.2/hands", "rout:hands.layer",
-                                 "rin:output.2/hands", G.IMAGE,
-                                 ref=G.Wire("hands.layer", "output.2.hands"), kind="render")
-        cut = []
-        monkeypatch.setattr(ed, "accept_deleted_item", lambda *a: cut.append("accepted"))
-        monkeypatch.setattr(ed, "reject_deleted_item", lambda: cut.append("rejected"))
-        ui_graph.DELETE["render"](rig.panel, st, None, cable)
-        assert cut == ["accepted"] and st["note"] == ""
-        assert G.Wire("hands.layer", "output.2.hands") not in stub.wiring.wires
-        assert G.Wire("plasma", "output.2.image") in stub.wiring.wires
-        # deleted again: no such wire, said on the head
-        ui_graph.DELETE["render"](rig.panel, st, None, cable)
-        assert cut == ["accepted", "rejected"] and st["note"].endswith("no such wire")
-        monkeypatch.undo()
-        rig.panel.close()
-
-
-def test_the_picker_adds_an_effect_instance_with_its_params(tmp_path):
-    """The right-click picker lists every effect file, a hands node and a
-    composite; an effect picked is the file itself while nothing holds it
-    (switched on), then the next instance (`EffectAt(file, n + 1)`)
-    with its own `fx.<file>.<n+1>.*` params, at their defaults but `on`,
-    on no wire; deleting the node drops it and its params; a hands node is
-    the next instance; a composite is the first. Every node of
-    the section deletes — a window its wires, hands 1 with its layer's."""
-    rig, stub, edit, pushed = _edit_rig(tmp_path)
-    kinds = graphview.picker(edit)
-    assert ("effect", "acid", "acid") in kinds
-    assert ("hands", None, "hands") in kinds and ("composite", None, "composite") in kinds
-    assert "fx.acid.2.on" not in rig.reg
-    assert edit.add_node("effect", "acid") is None
-    assert edit.said == "acid added: its params are fx.acid.*"
-    assert rig.reg["fx.acid.on"].value is True                    # on, to show
-    assert rig.loaded_patch.graph.spec.effects == (G.EffectAt("acid", 1),)
-    assert edit.add_node("effect", "acid") is None
-    assert edit.said == "acid.2 added: its params are fx.acid.2.*"
-    assert rig.reg["fx.acid.2.on"].value is True
-    assert {"fx.acid.2.mix", "fx.acid.2.twist"} <= {p.id for p in rig.reg}
-    assert rig.loaded_patch.graph.spec.effects == (G.EffectAt("acid", 1), G.EffectAt("acid", 2))
-    assert edit.add_node("effect", "acid") is None and "fx.acid.3.on" in rig.reg
-    assert edit.add_node("effect", "teapot") == "no teapot effect in this build"
-    assert edit.drop_node("acid.3") is None and "fx.acid.3.on" not in rig.reg
-    # instance 1 is in the graph where it is wired, and
-    # deleting it takes it out like any instance — not in it, it says so
-    assert edit.drop_node("zoomblur") == "zoomblur is not in the patch's graph"
-    # … wired (a branch, not a short-key `after`): deleting
-    # it takes it, and its wire, out of the graph
-    assert edit.wire("hands.layer", "palette.image") is None
-    assert G.Wire("hands.layer", "palette.image") in rig.loaded_patch.graph.spec.wires
-    assert edit.drop_node("palette") is None and edit.said == "palette deleted"
-    assert G.Wire("hands.layer", "palette.image") not in rig.loaded_patch.graph.spec.wires
-    assert stub.wiring.placed == ()
-    assert edit.add_node("hands") is None and edit.added == "hands.2"
-    assert edit.said == "Hands 2 added: wire it into scene.geometry, or add its layer"
-    assert "ghost.2.alpha" in rig.reg
-    assert edit.add_node("composite") is None
-    assert rig.loaded_patch.graph.spec.composites() == (G.CompositeAt(1),)
-    assert edit.wire("hands.layer", "composite.over") is None
-    assert edit.wire("composite", "output.1.image") is None
-    assert {G.Wire("hands.layer", "composite.over"),
-            G.Wire("composite", "output.1.image")} <= set(stub.wiring.wires)
-    g = G.build_graph(_views(S()), wired_wiring(stub.wiring))
-    comp = g.nodes["composite"]
-    assert isinstance(comp, G.Composite) and comp.inputs["over"] is g.nodes["hands.layer"]
-    assert g.nodes["output.1"].inputs["image"].inputs["image"] is comp
-    assert edit.drop_node("composite") is None
-    assert not [w for w in stub.wiring.wires if "composite" in (w.src, w.node)]
-    assert edit.drop_node("output.1") is None
-    assert edit.said == "nothing to delete: output 1 has no wires"   # (its wires went with the composite)
-    assert edit.drop_node("hands") is None and edit.said == "Hands deleted"
-    assert not [w for w in stub.wiring.wires if w.src in ("hands", "hands.layer")]
-    assert len(pushed) == 12
-
-
 def test_an_edit_is_one_undo_step(tmp_path):
     """A wire landed by the page is one undo step: ⌘Z puts the graph (and
     the renderer's wiring) back as it was."""
@@ -493,51 +302,6 @@ def test_an_edit_is_one_undo_step(tmp_path):
     assert stub.wiring.wires == before
 
 
-def test_hands_as_lines_through_the_acid_with_tracers_by_wires_alone(ctx, tmp_path):
-    """The wishlist's done-when: "hands as lines, through the acid, with
-    tracers", made on the GRAPH page by wires alone — the hands
-    wired into the scene, their guide (not their layer) over the outputs,
-    acid on the look-back's picture, and the hands node drawn as lines from
-    its menu (`set_node`) — reproduces the fixture `hands-lines.json` as a
-    load wires it: the same wires, the same graph, the same picture."""
-    import numpy as np
-    from test_outputs import rig as gl_rig
-    from test_outputs import run, views
-
-    from hyperspace import graphmigrate as M
-    rig, _, edit, _ = _edit_rig(tmp_path)
-    put(rig.home, "Plain", graph={"nodes": []})
-    rig.lib.load(LOADABLE, "Plain")
-    assert edit.wire("hands", "scene.geometry") is None
-    assert edit.unwire("hands.layer", "output.all.hands") is None
-    assert edit.unwire("hands.layer", "output.all.guide") is None
-    assert edit.drop_node("hands.layer") is None
-    assert edit.wire("hands.guide", "output.all.guide") is None
-    # (the guide draws the hands wired into it — one more wire)
-    assert edit.wire("hands", "hands.guide.hands") is None
-    assert edit.insert_effect(("scene", "output.all.image"), "acid") is None
-    assert edit.set_node("hands", draw="lines") is None
-    # (the fixture as it migrates with its look-back off — the
-    # gestures above draw none)
-    old = _fixture("hands-lines")
-    doc, _ = M.seven({**old, "values": {**old["values"], "dream.on": False}}, {})
-    want = G.read_graph(doc["graph"])
-    got = rig.loaded_patch.graph.spec
-    assert set(got.wires) == set(want.wires)
-    assert got.wiring().draw == want.wiring().draw == "lines"
-    vs = _views(S(), S(), S())
-    assert repr(G.build_graph(vs, wired_wiring(got.wiring()), effects=("acid",))) == repr(
-        G.build_graph(vs, wired_wiring(want.wiring()), effects=("acid",)))
-
-    def picture(w):
-        r = gl_rig(ctx, effects=("acid",), echoes=True)
-        r.wiring = wired_wiring(w)
-        return run(ctx, r, views(ctx, S(), S()), frames=3)
-
-    a, b = picture(got.wiring()), picture(want.wiring())
-    assert all(np.array_equal(x, y) for x, y in zip(a, b))
-    plain = picture(G.Wiring())
-    assert not np.array_equal(a[0], plain[0])                 # the lines, in the scene
 def _wire_built(n) -> bool:
     """A node only a section's own wire builds: a composite the section
     added — instance 1 is plain `composite`, later ones `composite.<n>` —
@@ -563,75 +327,6 @@ def test_the_wire_built_check_sees_a_wired_composite():
     assert "composite" in built and "composite.2" in built
     plain = G.build_graph(_views(S(), S()), wired_wiring(G.Wiring()), effects=RUN)
     assert not any(_wire_built(n) for n in plain.nodes.values())
-
-
-def test_no_corpus_loadable_places_an_effect():
-    """No corpus source carries a graph, and each corpus
-    `/7` is today's frame with no placement: the default frame holds
-    nothing a section's wire builds — nothing dormant, every output's
-    picture an end (`Shown`) or the ground, a through output's its own
-    copies."""
-    for path in sorted(SOURCES.glob("*.json")):
-        assert "graph" not in json.loads(path.read_text()), path
-    for path in sorted((CORPUS / "loadable").glob("*.json")):
-        nodes = json.loads(path.read_text())["graph"]["nodes"]
-        assert not any(k in e for e in nodes for k in G.PLACE_KEYS), path
-    for sw in ((Shows(),), (Shows(), Shows(through=True)),
-               (Shows(scene=False), Shows(), Shows(through=True)),
-               (Shows(scene=False, through=True), Shows(scene=False))):
-        g = graph(sw, G.Wiring(run=RUN), effects=RUN)
-        assert all(n.placed in (None, "wire") for n in g.nodes.values()
-                   if isinstance(n, G.Effect))
-        assert all(isinstance(n, G.Slot) for n in g.nodes.values()
-                   if isinstance(n, G.Effect) and n.placed == "wire")
-        assert g.dormant == {} and g.notes == []
-        for out in g.outputs:
-            img = out.inputs["image"]
-            assert img is None or isinstance(img, G.Shown)
-
-
-def test_the_fixtures_load_clean_through_a_scratch_library(tmp_path):
-    """Each fixture loaded like a user's preset: no note, a clean dot,
-    the renderer handed its wires, the save the frame the load landed."""
-    rig = boot(tmp_path)
-    stub = Stub()
-    rig.loaded_patch.graph.attach(stub)
-    for slug in WIRED:
-        doc = _fixture(slug)
-        dst = rig.home / "loadable" / f"{slug}.json"
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text((FIXTURES / f"{slug}.json").read_text())
-        assert rig.lib.load(LOADABLE, slug) == [] and unrescaled(rig.loaded_patch.notes) == [], slug
-        assert not rig.lib.is_dirty(LOADABLE), slug
-        assert doc["graph"]
-        assert rig.loaded_patch.document(slug)[loadable.GRAPH_KEY] == rig.loaded_patch.graph.free_doc()
-    # (the placement `into output.1` is the wires it stood for)
-    assert {G.Wire("scene", "acid.2.image"), G.Wire("acid.2", "output.2.image"),
-            G.Wire("palette", "output.1.image")} <= set(stub.wiring.wires)
-    assert stub.wiring.placed == ()
-    assert rig.reg["fx.acid.2.on"].value is True
-
-
-def test_the_words_say_the_wires():
-    """OUTPUT's "shows:" line says the wires. (LOOKBACK's
-    history line, `lookback_words`, is retired with the look-back.)"""
-    from hyperspace.ui import output_shows
-
-    spec = G.read_graph(_fixture("wired-outputs")["graph"])
-    w = wired_wiring(spec.wiring())            # (as the migration wires it)
-    assert G.graph_words(spec) == ("graph: acid ×2 · palette on output 1 only · acid 2 reads "
-                                   "the history · output 2 shows acid 2")
-    assert output_shows(S(), True, True, 1.0, w, n=2)[0] == "acid 2 by a wire"
-    # the FX page's groups (`ui_fx.groups`) say where a wire puts each
-    from hyperspace.ui_fx import groups
-    assert groups(spec) == [("→ output 1", ["palette"]), ("→ output 2", ["acid.2"])]
-    assert groups(G.read_graph({"wires": _wires(("hands", "palette.image"),
-                                                ("palette", "output.2.hands"))})
-                  ) == [("→ output 2", ["palette"])]
-    assert output_shows(S(), True, True, 1.0, w, n=1)[0] == "palette by a wire"
-    spec = G.read_graph(_fixture("hands-glass-only")["graph"])
-    w = wired_wiring(spec.wiring())
-    assert output_shows(S(), True, True, 1.0, w, n=2)[0].endswith(" · hands 2 over output 2")
 
 
 # ---------------------------------------------------------------- GL

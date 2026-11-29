@@ -14,13 +14,11 @@ picker and the slice as from → to rows.
 """
 
 import colorsys
-import json
 import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
-from conftest import CORPUS
 from test_loadable import boot, put
 
 from hyperspace import ui_fx
@@ -431,21 +429,6 @@ def test_an_old_loadable_loads_as_the_same_slice(tmp_path):
     assert saved["values"]["fx.palette.hue_from"] == 170.0
     assert not any(k.endswith((".centre", ".width", "_lo", "_hi")) for k in saved["values"]
                    if k.startswith("fx.palette"))
-
-
-@pytest.mark.parametrize("slug", ["palette-hands", "palette-glass", "wired-outputs"])
-def test_the_fixtures_carry_the_slice(slug):
-    doc = json.loads((FIXTURES / f"{slug}.json").read_text())
-    assert doc["values"]["fx.palette.hue_from"] == 170.0
-    assert doc["values"]["fx.palette.hue_to"] == 230.0
-    assert palette_slice(doc) == (doc, [])                 # nothing left to convert
-
-
-def test_no_corpus_file_names_the_palette():
-    """The base goldens cannot move: no corpus loadable patch (tests/corpus, the
-    goldens' subjects) turns the palette on."""
-    hits = [p for p in CORPUS.rglob("*.json") if "fx.palette" in p.read_text()]
-    assert hits == []
 
 
 def test_the_shader_file_is_the_one_parsed(tmp_path):

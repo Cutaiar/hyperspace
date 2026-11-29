@@ -17,7 +17,7 @@ import pytest
 from test_thumbnails import SIZE, S, _px, _views, _wire
 from test_ui_shell import rig as shell_rig
 
-from hyperspace import graphview, render, ui_graph
+from hyperspace import graphview, render
 from hyperspace.outputs import PreviewTextures
 
 rig = shell_rig
@@ -129,37 +129,3 @@ def test_at_most_the_budget_a_frame_round_robin(ctx):
 
 # ---------------------------------------------------------------- the page
 
-def test_the_page_asks_for_it_only_for_a_faint_effect(rig):
-    from test_thumbnails import party
-    from test_ui_shell import frame
-    st = party(rig)
-    # a wave from the picker: on no wire, faint, never built
-    assert ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "effect", "wave",
-                               (0.0, 0.0)) is None
-    frame(rig.panel, "graph")
-    frame(rig.panel, "graph")
-    view = st["view"]
-    assert view.node("render:wave").faint
-    st["seen_rect"] = ((-1e9, -1e9), (1e9, 1e9))
-    st["patch_only"] = False
-    st["hide"] = ui_graph.hidden_ids(st, view)
-    st.setdefault("revealed", set()).update(n.id for n in view.nodes)
-    where = lambda nid: ((0.0, 0.0), (10.0, 10.0))
-    got = ui_graph.thumb_wants(st, view, where)
-    faint = [n for n in view.nodes if n.faint and ui_graph.has_card(n)]
-    lit = [n for n in view.nodes if not n.faint and ui_graph.has_card(n)
-           and ui_graph.thumb_name(n) in got]
-    assert faint and lit
-    for n in faint:
-        assert got[ui_graph.thumb_name(n)] == UNWIRED
-        # (R15: one wired onward with nothing in says that instead)
-        words = graphview.UNFED_WORDS if n.unfed else graphview.UNWIRED_WORDS
-        assert words in ui_graph.thumb_tip(st, n)
-    for n in lit:
-        assert got[ui_graph.thumb_name(n)] == graphview.PICTURE
-    others = {ui_graph.thumb_name(n) for n in view.nodes if not (n.faint and ui_graph.has_card(n))}
-    assert UNWIRED not in {how for name, how in got.items() if name in others}
-    # the card chip still wins: lit, the card through it
-    ui_graph.toggle_card(st, faint[0])
-    assert ui_graph.thumb_wants(st, view, where)[ui_graph.thumb_name(faint[0])] == \
-        graphview.CARD_PIC

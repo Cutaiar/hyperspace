@@ -720,7 +720,6 @@ def test_the_track_readout_is_measured_as_printed(tmp_path, monkeypatch):
         assert "102:05 / 140:00" in widths
 
 
-
 # ---- the rail goes, every page a section
 
 STAGE3_IDS = {
@@ -865,28 +864,6 @@ def _analyzer_at(r, monkeypatch, width):
     st["side_w"] = width
     _only(r, "analyzer")
     return d, st
-
-
-def test_save_as_patch_and_update_patch_keep_inside_the_narrowest_pane(tmp_path, monkeypatch):
-    """The 19 px: the two chips one row where they fit, and two where not."""
-    with build_rig(tmp_path) as r:
-        r.panel.desk = False
-        r.lib.load("loadable", "party-noita")
-        r.lib.loaded_patch.groups = []
-        frame(r.panel, "graph")
-        entry = ui_graph.group_nodes(r.panel, ["render:warp", "render:doublevision"])
-        entry["patch"] = "noita-core"
-        d = _tall_driver(r, monkeypatch)
-        d.run(d.wait(2))
-        st = _st(r)
-        st["select_group"] = entry["id"]
-        for width, across in ((ui_graph.SIDE_MIN, False), (ui_graph.SIDE_MIN + 200, True)):
-            st["side_w"] = width
-            d.run(d.wait(3))
-            save = d.rect("save as patch…##graph.group")
-            update = d.rect("update patch##graph.group")
-            assert (update[1] == save[1]) is across
-            assert not _spills(d, st), sorted(_spills(d, st))
 
 
 @pytest.mark.parametrize("width", [ui_graph.SIDE_MIN, ui_graph.SIDE_W])

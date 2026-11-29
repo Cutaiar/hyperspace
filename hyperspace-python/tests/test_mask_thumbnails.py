@@ -455,11 +455,11 @@ def test_a_taller_mask_node_keeps_a_saved_position_and_the_auto_layout_clears_it
 
 
 def test_no_shipped_patch_saves_a_layout_with_a_mask_node():
-    """A corpus or fixture file with a matte or
-    a segment and a saved layout would have to be looked at by eye."""
+    """A fixture file with a matte or a segment
+    and a saved layout would have to be looked at by eye."""
     root = Path(__file__).parent
     found = []
-    for f in [*(root / "corpus").rglob("*.json"), *(root / "fixtures").rglob("*.json")]:
+    for f in (root / "fixtures").rglob("*.json"):
         try:
             doc = json.loads(f.read_text())
         except ValueError:

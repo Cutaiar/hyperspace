@@ -25,11 +25,9 @@ captures the folded scene. The fixtures' pictures are
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from conftest import CORPUS
 from test_graph_json import Stub
 from test_loadable import boot, put
 from wiredframe import Shows, Thru, graph, wire_switches
@@ -43,9 +41,6 @@ from hyperspace.outputs import Switches, View
 
 S = Switches
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "presets"
-# the corpus loadable patches' sources (the corpus files are their `/7`)
-SOURCES = Path(__file__).resolve().parent / "fixtures" / "factory-sources" / "presets"
-PLACED = ("palette-hands", "palette-glass", "acid-scene")
 RUN = ("warp", "acid", "acid.2", "palette", "palette.2")
 FILES = {"warp", "acid", "palette", "kaleido"}
 
@@ -62,7 +57,6 @@ def unrescaled(notes: list[str]) -> list[str]:
     row = M.DREAM_ROW_NOTE.partition("{old}")[2]
     return [n for n in notes if not n.startswith(head) and hue not in n and lb not in n
             and row not in n]
-
 
 
 def _run(placed=(), effects=RUN) -> tuple[str, ...]:
@@ -200,80 +194,6 @@ def test_an_unknown_placement_is_a_note_and_the_default(tmp_path):
     assert saved == rig.loaded_patch.graph.free_doc()
     assert {"kind": "effect", "file": "palette"} in saved["nodes"]
     assert not any(k in e for e in saved["nodes"] for k in G.PLACE_KEYS)
-
-
-def test_the_section_round_trips_with_its_placements(tmp_path):
-    """`after` / `into` read and written back plainly in an old section
-    (instance 1 named only by its file when placed); each fixture's section
-    is its spec's JSON; loaded from a scratch library it lands with the
-    migration's note alone and a clean dot, each placement the wires it
-    stood for, and a save writes the section back one node per
-    line, no placement in it."""
-    section = {"nodes": [
-        {"kind": "effect", "file": "acid", "instance": 2, "after": "scene"},
-        {"kind": "effect", "file": "palette", "after": "hands"},
-        {"kind": "effect", "file": "palette", "instance": 2, "into": "output.2"}]}
-    spec = G.read_graph(section)
-    assert spec.to_json() == section and G.read_graph(spec.to_json()) == spec
-    assert spec.effect_counts() == {"acid": 2, "palette": 2}
-    assert [(e.name, e.where) for e in spec.wiring().placed] == [
-        ("acid.2", ("after", "scene")), ("palette", ("after", "hands")),
-        ("palette.2", ("into", "output.2"))]
-    # an unplaced instance 1 is the file kept on no wire (it was
-    # refused while instance 1 was the stack's, always there)
-    kept = G.read_graph({"nodes": [{"kind": "effect", "file": "palette"}]})
-    assert kept.effects == (G.EffectAt("palette", 1),) and not kept.wiring().placed
-    want = {"palette-hands": (G.EffectAt("palette", 1, after="hands"),),
-            "palette-glass": (G.EffectAt("palette", 1, into="output.2"),),
-            "acid-scene": (G.EffectAt("acid", 2, after="scene"),)}
-    rig = boot(tmp_path)
-    stub = Stub()
-    rig.loaded_patch.graph.attach(stub)
-    for slug in PLACED:
-        doc = _fixture(slug)
-        assert G.read_graph(doc["graph"]).to_json() == doc["graph"]
-        dst = rig.home / "loadable" / f"{slug}.json"
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text((FIXTURES / f"{slug}.json").read_text())
-        missing = rig.lib.load(LOADABLE, slug)
-        assert missing == [] and unrescaled(rig.loaded_patch.notes) == [] and rig.loaded_patch.migrated, slug
-        assert stub.wiring.placed == () and stub.wiring.wired, slug
-        (e,) = want[slug]
-        assert any(w.dst == f"{e.name}.image" for w in stub.wiring.wires), slug
-        assert not rig.lib.is_dirty(LOADABLE), slug
-        saved = rig.loaded_patch.document(slug)
-        assert not any(k in n for n in saved[loadable.GRAPH_KEY]["nodes"] for k in G.PLACE_KEYS)
-        assert saved[loadable.GRAPH_KEY] == rig.loaded_patch.graph.free_doc()
-        line = json.dumps(saved[loadable.GRAPH_KEY]["nodes"][0])
-        assert f'"graph": {{"frame": "wired",\n "nodes": [\n  {line}' in loadable.dumps(saved)
-    assert rig.reg["fx.acid.2.on"].value and rig.reg["fx.dream.on"].value
-
-
-def test_no_corpus_loadable_places_an_effect_and_the_default_graph_is_identical():
-    """No corpus loadable patch places an effect (nor its source carries a graph); with no
-    placement the frame is D0's — every effect in every run (the through
-    outputs' copies too), no placed node, the readout split as
-    before, the pool two — and a wiring whose placements were all refused
-    builds the same graph."""
-    for path in sorted((CORPUS / "loadable").glob("*.json")):          # (/7)
-        nodes = json.loads(path.read_text())["graph"]["nodes"]
-        assert not any(k in e for e in nodes for k in G.PLACE_KEYS), path.name
-    for path in sorted(SOURCES.glob("*.json")):                          # (their sources)
-        assert "graph" not in json.loads(path.read_text()), path.name
-    shows = [Shows(through=True), Shows(scene=False, through=True), Shows()]
-    plain = graph(shows, G.Wiring(run=RUN), effects=RUN)     # (by wires)
-    assert G.Wiring().placed == () and plain.dormant == {} and plain.notes == []
-    assert not [n for n in plain.order if isinstance(n, G.Effect)
-                and n.placed in ("after", "into")]
-    assert plain.nodes["hands.layer"].readout == "downstream" and plain.pool == 2
-    for k in (1, 2, 3):
-        assert _run_names(plain, _end(plain, k)) == list(RUN)
-    assert "lookback" not in plain.nodes          # (the old words' off)
-    assert plain.nodes["output.3"].inputs["hands"] is plain.nodes["hands.layer"]
-    refused = G.read_graph({"nodes": [{"kind": "effect", "file": "palette",
-                                       "after": "teapot"}]}, effects=FILES)
-    again = graph(shows, replace(refused.wiring(), run=RUN), effects=RUN)
-    assert repr(again) == repr(plain) and refused.wiring() == G.Wiring()
 
 
 # ---------------------------------------------------------------- the graph

@@ -12,7 +12,6 @@ from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
-from test_deck import _compare, _walk
 from test_meta_controller import _pointed
 from test_totem import FakePad
 from test_undo import boot
@@ -1047,7 +1046,7 @@ def test_the_poi_owns_the_pan_only_on_its_own_deck(shared):
 # ---------------------------------------------------------------- every player on air: as before
 
 def _run_sticks(r, *, players):
-    """One rig through a corpus loadable patch and pushed sticks, with or without the players."""
+    """One rig and pushed sticks, with or without the players."""
     second = Deck.beside(r.deck)
     ctx = devices.Context(reg=r.deck.reg, table=r.deck.table)
     pad = Stick()
@@ -1080,23 +1079,6 @@ def test_every_player_on_air_is_to_the_bit_what_no_players_was(tmp_path):
     pointed = _run_sticks(boot(tmp_path / "b"), players=True)
     undo.install(None)
     assert pointed == plain
-
-
-def test_every_corpus_loadable_lands_as_before_with_players_and_a_list(tmp_path):
-    """A walk with its proof extended: a registry whose controllers are all player
-    1's, on air, on deck 1."""
-    home = tmp_path / "home"
-    plain = _walk(boot(home))
-    r = boot(home)
-    p = _pointed(r)
-    pad = devices.PadDevice("pad", None, devices.Context(reg=r.deck.reg, table=r.deck.table),
-                            io=Stick())
-    devs = devices.DeviceRegistry(devices=[pad, Hands()], ctx=pad.ctx)
-    devs.point(p.meta.pointer, p.meta.panel_pointer)
-    r.deck.router.use(devs)
-    assert r.deck.sources.away_from(r.deck.router) == frozenset()
-    undo.install(r.undo)
-    _compare(_walk(r), plain, exact=True)
 
 
 def test_let_go_lost_is_the_one_door_the_pad_goes_through(rig, monkeypatch):

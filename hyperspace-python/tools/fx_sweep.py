@@ -55,8 +55,6 @@ def combos(spec):
     return out
 
 
-
-
 def render(ctx, saved=None):
     """Every file's sweep; with `saved` (a save's keys), those knob values."""
     pic, auxp = pictures()

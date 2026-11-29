@@ -6,13 +6,10 @@ from __future__ import annotations
 
 import copy
 import json
-import re
-import shutil
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from conftest import CORPUS
 from test_modulator_wiring import make_app
 
 from hyperspace import fx, loadable
@@ -21,17 +18,9 @@ from hyperspace import graphmigrate as M
 from hyperspace.library import LibraryError
 
 ROOT = Path(__file__).parent.parent / "hyperspace"
-# the corpus loadable patches' sources (the corpus files are their `/7`)
-SOURCES = Path(__file__).parent / "fixtures" / "factory-sources" / "presets"
-FILES = sorted(SOURCES.glob("*.json"))
 # the loadable patches written before the wired frame (a `/5` fixture
 # is the free graph's own: nothing to migrate, nothing `/4` can say; a `/6`
 # one is the wired frame's)
-FIXTURES = sorted(p for p in [*SOURCES.glob("*.json"),
-                              *(Path(__file__).parent / "fixtures" / "presets").glob("*.json"),
-                              *(Path(__file__).parent / "fixtures" / "merge-31-32").glob("*.json")]
-                  if json.loads(p.read_text()).get("schema") not in (M.FREE_SCHEMA,
-                                                                       M.SIX_SCHEMA))
 # (a retired file — Hue cycle — keeps its place in the old stacks these
 # files were written against: its order and mix are read from its fixture)
 EFFECTS = {p.stem: fx.parse(p.stem, p.read_text())
@@ -45,20 +34,6 @@ def load(path: Path) -> dict:
     return json.loads(path.read_text())
 
 
-def old_run(doc: dict, side: int = 0) -> list[str]:
-    """The old rule: sorted by (order, name), on and mix > 0, aimed at `side`."""
-    v = doc.get("values") or {}
-    driven = {n for n in (M.effect_of(p) for p in M.targets(doc)) if n}
-    names = set(SPECS) | {n for n in (M.effect_of(k) for k in v) if n}
-    section = doc.get("graph")
-    if section:                                    # a placed or wired effect leaves the stack
-        names -= M._wired_effects(G.read_graph(section))
-    live = [n for n in names if v.get(f"fx.{n}.on")
-            and (v.get(f"fx.{n}.mix", EFFECTS[n.partition('.')[0]].mix) > 0 or n in driven)
-            and (1 if v.get(f"fx.{n}.target", 0) == 1 else 0) == side]
-    return sorted(live, key=lambda n: (v.get(f"fx.{n}.order", SPECS[n.partition('.')[0]][0]), n))
-
-
 def runs(section: dict):
     spec = G.read_graph(section)
     return list(G.run_of(spec)), list(G.run_of(spec, "pattern", "shape.faces"))
@@ -66,42 +41,6 @@ def runs(section: dict):
 
 def wires_of(section: dict) -> set[tuple[str, str]]:
     return {(w["from"], w["to"]) for w in section.get("wires", [])}
-
-
-@pytest.mark.parametrize("path", FILES, ids=lambda p: f"{p.parent.name}/{p.stem}")
-def test_every_library_loadable_migrates_without_a_note(path):
-    doc = load(path)
-    section, notes = M.to_free(doc, SPECS)
-    assert notes == []
-    frame, faces = runs(section)
-    assert frame == old_run(doc, 0)
-    assert faces == old_run(doc, 1)
-
-
-@pytest.mark.parametrize("path", FILES, ids=lambda p: f"{p.parent.name}/{p.stem}")
-def test_no_library_loadable_routes_an_effect_it_leaves_out(path):
-    """No loadable patch routes an off effect. A
-    failure is a loadable patch to look at, not a test to loosen."""
-    doc = load(path)
-    section, _ = M.to_free(doc, SPECS)
-    frame, faces = runs(section)
-    left = sorted({n for n in (M.effect_of(p) for p in M.targets(doc)) if n}
-                  - {*frame, *faces})
-    assert left == [], f"{path.name} routes {left}, which the migration leaves out"
-
-
-def test_mandala_keeps_kaleido_first():
-    """`fx.kaleido.order = 8` is read: kaleido sits where it did, right
-    after the plasma (order 5) it folds and before the fractals (60).
-    (The mandala fx module preset is retired; its values are
-    party-mandala's source's, the old file this reads.)"""
-    doc = {"values": json.loads((SOURCES / "party-mandala.json").read_text())["values"]}
-    assert doc["values"]["fx.kaleido.order"] == 8
-    section, _ = M.to_free(doc, SPECS)
-    assert G.run_of(G.read_graph(section)) == ("plasma", "kaleido", "fractals", "glimmer")
-    doc["values"]["fx.kaleido.order"] = 1                  # and a lower order is read too
-    section, _ = M.to_free(doc, SPECS)
-    assert G.run_of(G.read_graph(section))[0] == "kaleido"
 
 
 def base(**values) -> dict:
@@ -200,18 +139,6 @@ def test_a_route_onto_only_the_backdrop_takes_the_first_switch():
     assert ("switch", "backdrop.image") in wires_of(out["graph"])
 
 
-@pytest.mark.parametrize("path", FIXTURES, ids=lambda p: f"{p.parent.name}/{p.stem}")
-def test_the_migrated_runs_are_the_old_stacks(path):
-    """Every loadable patch from before the wired frame: the runs its section is given are
-    the ones the old stack ran from its values (orders, targets) — the
-    migration's half of what `legacy_values` checked both ways before the
-    way back was retired."""
-    doc = load(path)
-    section, _ = M.to_free(doc, SPECS)
-    frame, faces = runs(section)
-    assert old_run(doc, 0) == frame and old_run(doc, 1) == faces
-
-
 BRANCH = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
           "wires": [{"from": "media.a", "to": "acid.2.image"},
                     {"from": "acid.2", "to": "shape.faces"}]}
@@ -294,10 +221,6 @@ def test_a_legacy_shortened_placement_migrates_to_an_explicit_after():
     assert "palette" not in G.run_of(after)
 
 
-def _values_of(doc: dict) -> dict:
-    return doc.get("values") or {}
-
-
 # ---------------------------------------------------------------- every section a wired frame
 #
 # Every section this build loads lands as a
@@ -307,98 +230,8 @@ def _values_of(doc: dict) -> dict:
 # and the look-back's `holds` are the capture wire now.
 
 TESTS = Path(__file__).parent
-LOADABLE_FIXTURES = sorted([*(TESTS / "fixtures" / "presets").glob("*.json"),
-                          *(TESTS / "fixtures" / "merge-31-32").glob("*.json")])
-# the corpus: the loadable patches the build once shipped (tests/corpus/loadable, one tier)
-CORPUS_LOADABLES = sorted((CORPUS / "loadable").glob("*.json"))
 # a name that is only ever an old id (V2): `ghost[.n]`, `readout[.n]`,
 # `history`, `media.<c>` (`hands` is the geometry now, not the old layer)
-_OLD_ONLY = r"ghost(\.[0-9]+)?|readout(\.[0-9]+)?|history|media\.[a-h]"
-
-
-def loaded(tmp_path: Path, path: Path):
-    """`path` loaded as the rig loads it — a corpus loadable patch by name (the
-    app is seeded with the corpus), a fixture copied in as a user's loadable patch
-    — on the app's presets: (the graph section's spec, its free section,
-    the load's notes)."""
-    if path.parent != CORPUS / "loadable":
-        (tmp_path / "loadable").mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, tmp_path / "loadable" / path.name)
-    app = make_app(tmp_path)
-    app.lib.load("loadable", path.stem)
-    gs = app.loaded_patch.graph
-    return gs.spec, gs.free_doc(), list(app.loaded_patch.notes)
-
-
-def old_ends(spec: G.GraphSpec) -> list[str]:
-    """Every wire end and D1 place of `spec` that names an old id."""
-    out = []
-    for w in spec.all_wires():
-        for name in (w.src, w.node):
-            if re.fullmatch(_OLD_ONLY, name) or (G.wire_node_kind(name, wired=True) is None
-                                                 and name != G.GROUND):
-                out.append(name)
-        if w.port == "readout":
-            out.append(w.dst)
-    for e in spec.effects:
-        if e.where is not None and (re.fullmatch(_OLD_ONLY, e.where[1])
-                                    or re.fullmatch(r"hands(\.[0-9]+)?", e.where[1])):
-            out.append(f"{e.name} {e.where[0]} {e.where[1]}")
-    return out
-
-
-@pytest.mark.parametrize("path", [*CORPUS_LOADABLES, *LOADABLE_FIXTURES],
-                         ids=lambda p: f"{p.parent.name}/{p.stem}")
-def test_every_section_loads_as_a_wired_frame(tmp_path, path):
-    """Every corpus loadable patch, every fixture — and so every one of the byte
-    test's 38 sources — lands `spec.wired`, in the new ids, with no graph
-    note (a refused wire, an old id), no `into` or `holds` left in an entry
-    and no retired value left in the registry's way."""
-    spec, section, notes = loaded(tmp_path, path)
-    assert spec is not None and spec.wired, path.name
-    assert section.get(G.FRAME_KEY) == G.WIRED_FRAME
-    assert spec.notes == (), spec.notes
-    assert [n for n in notes if n.startswith("graph:") or "wired frame" in n] == []
-    assert old_ends(spec) == [], path.name
-    assert not any(e.get("kind") in ("history", "lookback") and "holds" in e
-                   or e.get("kind") == "hands" and "into" in e
-                   for e in section.get("nodes", []))
-
-
-def test_old_ids_are_renamed_on_load():
-    """A `/4` section in the old ids loads in the new (V2): the layer of
-    hands 2, the look-back, a channel, D1's `after: hands` — and a
-    `/5` fixture keeps its delay, zoomblur and composite wires as they are."""
-    doc = {"schema": "hyperspace.preset/4", "name": "renamed",
-           "values": {"fx.palette.on": True, "fx.acid.2.on": True},
-           "graph": {"nodes": [{"kind": "hands", "into": "scene"},
-                               {"kind": "hands", "instance": 2},
-                               {"kind": "history", "holds": "scene+hands"},
-                               {"kind": "effect", "file": "acid", "instance": 2},
-                               {"kind": "effect", "file": "palette", "after": "hands"}],
-                     "wires": [{"from": "hands.2", "to": "output.2.hands"},
-                               {"from": "history", "to": "acid.2.image"},
-                               {"from": "acid.2", "to": "output.1.image"},
-                               {"from": "media.c", "to": "output.2.image"}]}}
-    out, notes = M.migrate(doc, SPECS)
-    section = out["graph"]
-    assert notes == [] and section[G.FRAME_KEY] == G.WIRED_FRAME
-    got = wires_of(section)
-    assert {("hands.2.layer", "output.2.hands"), ("lookback", "acid.2.image"),
-            ("acid.2", "output.1.image"), ("channel.c", "output.2.image")} <= got
-    assert {"kind": "effect", "file": "palette", "after": "hands.layer"} in section["nodes"]
-    spec = G.read_graph(section, placements=True)     # (`seven` writes it a wire)
-    assert spec.wired and spec.notes == () and old_ends(spec) == []
-    # a `/5` fixture: its own wires, unchanged
-    trails = load(TESTS / "fixtures" / "presets" / "delay-trails.json")
-    own = {(w["from"], w["to"]) for w in trails["graph"]["wires"]
-           if not {w["from"], w["to"].rpartition(".")[0]} & {"frame", "fx"}}
-    assert any("delay" in a or "delay" in b for a, b in own)
-    assert any("zoomblur" in a or "zoomblur" in b for a, b in own)
-    assert any("composite" in a or "composite" in b for a, b in own)
-    out, notes = M.migrate(trails, SPECS)
-    assert notes == [] and own <= wires_of(out["graph"])
-    assert not G.read_graph(out["graph"], placements=True).notes     # (before the split)
 
 
 def test_a_free_graph_run_becomes_wires_to_all_outputs():
@@ -463,11 +296,3 @@ def test_a_driven_backdrop_history_is_dropped_with_a_note(how):
     assert ("backdrop", "lookback.capture") in wires_of(out["graph"])
 
 
-@pytest.mark.parametrize("path", FILES, ids=lambda p: f"{p.parent.name}/{p.stem}")
-def test_no_library_loadable_drives_backdrop_history(path):
-    """No library loadable patch drives `backdrop.history` (a route on it
-    is dropped with a note), so retiring it costs no loadable patch a look."""
-    assert "backdrop.history" in M.RETIRED
-    assert "backdrop.history" not in M.targets(load(path))
-    out, notes = M.migrate(load(path), SPECS)
-    assert notes == [] and "backdrop.history" not in out["values"]

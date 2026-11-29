@@ -13,8 +13,7 @@ source, the loadable patch / bindings split, a route onto a missing modifier, th
 template override, the strip building "right hand energy, smoothed, times
 band 0, into acid mix" through the page's own functions, an older loadable patch
 without the key, undo, and Learn. The loadable patches are fixtures under
-tests/fixtures/modifiers/, loaded through a scratch library beside the
-corpus's loadable patches (tests/corpus, seeded).
+tests/fixtures/modifiers/, loaded through a scratch library.
 """
 
 import json
@@ -328,27 +327,6 @@ def test_a_modifier_whose_input_the_meta_lacks_is_dormant(rig):
     assert math.isnan(router.feeds["mod"][1]) and math.isnan(router.feeds["mod"][2])
     assert not reg["fx.acid.mix"].modulated and reg["fx.acid.mix"].norm == base
     assert [m.id for m in router.table.modifiers] == ["mod.1", "mod.2"]
-
-
-def test_an_older_loadable_without_the_key_loads_as_before(rig):
-    """Every corpus loadable patch has no `modifiers`: it loads with no note,
-    holds none, and saves without the key — the same document as the
-    base build's (no `mod.*` id among its values)."""
-    lib, loaded_patch, table = rig.lib, rig.loaded_patch, rig.router.table
-    for name in ("party-tumble", "lfo-breathe", "legacy6"):
-        loaded_patch.load(name)
-        assert loaded_patch.notes == [] and table.modifiers == ()
-        doc = loaded_patch.document(name)
-        assert MODIFIERS_KEY not in doc
-        assert not any(k.startswith("mod.") for k in doc["values"])
-        assert not lib.is_dirty("loadable")
-    # a modifier left by the last loadable patch goes with any load
-    put(lib, "mod-energy")
-    loaded_patch.load("mod-energy")
-    loaded_patch.load("party-tumble")
-    assert table.modifiers == () and not rig.reg.group("mod")
-    rig.router.modulate()
-    assert "mod" not in rig.router.schemes()
 
 
 def test_a_bad_modifier_entry_is_a_note_and_the_rest_load(rig):

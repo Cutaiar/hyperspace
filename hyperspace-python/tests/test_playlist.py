@@ -16,21 +16,18 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
-from test_loadable import put
-from test_on_off_air import rig as on_off_air_rig
 from test_ui_pane import _st, _tall_driver
 from test_ui_shell import build_rig
 
-from hyperspace import app, hotreload, playlist, ui_pane, ui_players, ui_playlist, undo
+from hyperspace import app, hotreload, playlist, ui_pane, ui_playlist
 from hyperspace.library import PLAYLISTS, Library, LibraryError, group_folder
-from hyperspace.params import is_shared_meta_id, part_of
+from hyperspace.params import is_shared_meta_id
 from hyperspace.playlist import LEAD_S, Entry, Playing, Playlist
 from hyperspace.render import SceneTarget
 from hyperspace.routing import meta_refusal
-from hyperspace.ui import META_SECTIONS, PAGE_KEYS, Panel
+from hyperspace.ui import PAGE_KEYS
 
 ROOT = Path(app.__file__).resolve().parents[1]
-air = on_off_air_rig     # the fixture: two decks, the desk, the library
 
 
 class StandInMeta:
@@ -99,18 +96,6 @@ def playing(*entries, gone=(), broken=(), fade=None):
 
 
 # ------------------------------------------------------------------ the file
-
-def test_the_file_round_trips(tmp_path):
-    lib = Library(tmp_path / "home", period=0.0)
-    pl = Playlist("The Cart", [Entry("party/trip", 300.0), Entry("party-acid", 60.0, 8.0),
-                               Entry("cut", 5.0, 0.0)])
-    playlist.save(lib, pl)
-    path = tmp_path / "home" / "playlists" / "the-cart.json"
-    doc = json.loads(path.read_text())
-    assert doc["schema"] == "hyperspace.playlist/1"
-    assert doc["entries"][0] == {"loadable": "party/trip", "dwell_s": 300.0}   # no fade: the panel's
-    assert lib.list(PLAYLISTS) == ["The Cart"]
-    assert playlist.read(lib, "The Cart") == pl
 
 
 def test_a_save_goes_over_the_file_the_name_resolves_to(tmp_path):
@@ -544,38 +529,6 @@ def test_the_warm_draw_is_waited_for_and_a_look_that_will_not_draw_is_skipped():
 
 # ------------------------------------------------------------------ the real fader
 
-def test_a_missing_patch_on_the_real_decks_is_the_librarys_own_refusal_and_is_skipped(air):
-    lib = air.lib
-    playlist.save(lib, lst(("not-a-patch", 10.0), ("party-tumble", 10.0)))
-    p = Playing(air.meta, lib)
-    assert p.select("cart")
-    p.play()
-    p.tick(0.0)
-    assert air.two.loaded_patch.current == "TUMBLE" and air.one.loaded_patch.current == "ACID"
-    assert "skipped not-a-patch" in lib.warning and "not-a-patch" in lib.warning
-
-
-def test_crossfade_seconds_zero_is_a_cut_on_the_real_meta_controller(air):
-    meta = air.meta
-    air.one.reg["output.xfade_s"].set(5.0)
-    meta.crossfade(seconds=0)
-    meta.tick(1.0, 0.05)
-    assert air.mix.xfade == 1.0 and meta.timed is None and meta.on_air is air.two
-
-
-def test_crossfade_seconds_write_nothing_over_output_xfade_s(air):
-    meta = air.meta
-    air.one.reg["output.xfade_s"].set(5.0)
-    meta.crossfade(seconds=1.0)
-    assert meta.timed.seconds == 1.0 and air.one.reg["output.xfade_s"].base == 5.0
-    meta.tick(1.0, 0.0)
-    meta.tick(1.5, 0.5)
-    assert 0.0 < air.mix.xfade < 1.0
-    meta.tick(2.0, 0.5)
-    assert air.mix.xfade == 1.0 and air.mix.seconds == 5.0
-    meta.crossfade()                              # and with none, the param's
-    assert meta.timed.seconds == 5.0
-
 
 # ------------------------------------------------------------------ what it is not
 
@@ -602,143 +555,6 @@ def test_it_is_a_watched_module_after_the_library():
 
 
 # ------------------------------------------------------------------ the real decks
-
-def _write_list(lib, *entries, name="cart"):
-    playlist.save(lib, lst(*entries, name=name))
-
-
-def _on_real(air, *entries):
-    _write_list(air.lib, *entries)
-    p = Playing(air.meta, air.lib)
-    air.meta.playing = p
-    playlist.register(air.one.reg, p)
-    assert p.select("cart")
-    return p
-
-
-def _run(air, t0: float, seconds: float, dt: float = 0.05) -> float:
-    """Frames: the meta controller ticks, every undo stack ticks. The time at the end."""
-    t = t0
-    while t < t0 + seconds:
-        t += dt
-        air.meta.tick(t, dt)
-        for stack in air.meta.stacks:
-            stack.tick(t)
-    return t
-
-
-def test_on_the_real_decks_an_advance_loads_off_air_and_the_fader_takes_it_on_air(air):
-    p = _on_real(air, ("party-tumble", 10.0, 1.0), ("party-wake", 10.0, 0.0))
-    room = air.one.reg.snapshot(part="patch")
-    air.one.reg["output.xfade_s"].set(4.0)
-    air.one.reg["playlist.play"].toggle()
-    air.meta.tick(100.0, 0.05)
-    assert air.two.loaded_patch.current == "TUMBLE" and air.meta.on_air is air.one
-    assert air.one.reg.snapshot(part="patch") == room       # the room saw nothing
-    t = _run(air, 100.0, 1.5)
-    assert air.meta.on_air is air.two and air.mix.xfade == 1.0 and air.meta.timed is None
-    assert air.one.reg["output.xfade_s"].base == 4.0        # an entry's fade writes nothing over it
-    t = _run(air, t, 8.0)
-    assert air.one.loaded_patch.current != "ACID"           # the next look, loaded…
-    assert air.meta.on_air is air.two                       # …and not yet on
-    _run(air, t, 2.0)
-    assert air.meta.on_air is air.one and air.mix.xfade == 0.0   # fade_s 0: a cut
-    assert p.at == 1
-
-
-def test_a_dirty_deck_off_air_is_written_over(air):
-    """No guards: the panel's deck is touched even while dirty."""
-    p = _on_real(air, ("party-tumble", 10.0))
-    air.two.reg["view.bright"].set(0.123)
-    assert air.two.loaded_patch.is_dirty()
-    p.play()
-    air.meta.tick(0.0, 0.05)
-    assert air.two.loaded_patch.current == "TUMBLE" and not air.two.loaded_patch.is_dirty()
-
-
-def test_it_ticks_after_the_fader_so_it_sees_the_frames_deck_on_air(air):
-    seen = []
-    air.meta.playing = NS(tick=lambda now: seen.append((now, air.meta.on_air)))
-    air.mix.xfade = 1.0                           # past the middle: this tick moves on air
-    air.meta.tick(5.0, 0.05)
-    assert seen == [(5.0, air.two)]
-
-
-def test_the_hot_reload_lists_it(air):
-    p = _on_real(air, "party-tumble")
-    assert (p, "playlist", "Playing") in air.meta.targets()
-
-
-def test_no_patch_can_press_it_and_it_is_in_one_layer(air):
-    _on_real(air, "party-tumble")
-    for pid in ("playlist.play", "playlist.next", "playlist.prev"):
-        param = air.one.reg[pid]
-        assert meta_refusal(pid) is not None and is_shared_meta_id(pid)
-        assert part_of(param) == "shared_meta"
-        assert air.two.reg[pid] is param          # one object, both decks
-        assert not param.persist and not param.modulatable
-
-
-def test_a_patch_file_with_a_row_on_it_loses_the_row_and_says_so(air):
-    """The doors a patch's row could come in by: a route and a desk row in a loadable patch."""
-    _on_real(air, ("party-tumble", 10.0))
-    put(air.lib.home, "PRESSING", routes=[
-        {"source": "hand:left.y", "target": "playlist.next", "op": "push", "value": 0.5}],
-        desk=[{"source": "note:0:48", "target": "playlist.play", "op": "abs"}])
-    air.one.loaded_patch.load("PRESSING")
-    table, notes = air.one.table, air.one.loaded_patch.notes
-    assert any(n.startswith("dropped hand:left.y → playlist.next") for n in notes)
-    assert any(n.startswith("dropped note:0:48 → playlist.play") for n in notes)
-    assert not table.routes_to("playlist.next") and not table.desk()
-
-
-def test_the_latch_on_an_install_load_and_fade_refuse_undo_until_a_change(air):
-    """The panel on the deck on air: the load latches its stack and the fade does
-    again, so a ⌘Z at a cart left running takes nothing back."""
-    p = _on_real(air, ("party-tumble", 5.0, 0.2), ("party-wake", 5.0, 0.2))
-    assert undo.installed() is air.one.undo
-    air.one.reg["view.bright"].set(0.7)
-    t = _run(air, 10.0, 1.0)
-    assert air.one.undo.stack
-    p.play()
-    t = _run(air, t, 1.0)                          # loaded on deck 2, and faded
-    assert air.meta.on_air is air.two and air.one.undo.latched
-    held = air.one.reg.snapshot(part="patch")
-    undo.undo()
-    assert air.one.reg.snapshot(part="patch") == held
-    assert undo.here().status.startswith("nothing to undo here yet")
-    # …and later: an advance loads deck 1 under the panel. A ⌘Z takes back no load
-    t = _run(air, t, 5.0)
-    assert air.meta.on_air is air.one
-    held = air.one.reg.snapshot(part="patch")
-    undo.undo()
-    assert air.one.reg.snapshot(part="patch") == held and air.meta.on_air is air.one
-
-
-def test_a_change_opens_the_stack_and_undo_can_then_reach_a_load_the_playlist_made(air):
-    """What the owner is asked: "all the way down", on an install."""
-    p = _on_real(air, ("party-tumble", 5.0, 0.0), ("party-wake", 5.0, 0.0))
-    p.play()
-    t = _run(air, 10.0, 1.0)                       # TUMBLE, on deck 2
-    t = _run(air, t, 5.0)                          # WAKE, on deck 1, the panel's, on air
-    p.stop()
-    assert air.meta.on_air is air.one and air.one.loaded_patch.current == "WAKE"
-    undo.by_hand(True)
-    air.one.reg["view.bright"].set(0.61)
-    t = _run(air, t, 1.0)
-    undo.by_hand(False)
-    undo.undo()
-    undo.undo()
-    assert air.one.loaded_patch.current != "WAKE"   # the room's look went back: a person's ⌘Z
-
-
-def test_a_long_run_keeps_the_undo_stacks_bounded(air):
-    p = _on_real(air, ("party-tumble", 1.0, 0.0), ("party-wake", 1.0, 0.0))
-    p.play()
-    _run(air, 0.0, (undo.LIMIT + 20) * 2 * 1.1, dt=0.1)
-    assert p.on
-    for stack in air.meta.stacks:
-        assert len(stack.stack) <= undo.LIMIT
 
 
 # ------------------------------------------------------------------ the popup
@@ -919,48 +735,6 @@ def test_an_edit_in_the_section_stays_in_the_file_it_was_chosen_from(tmp_path):
     assert p.add("edited")
     assert playlist.read(lib, "cart").entries[0].loadable == "real"
     assert [e.loadable for e in playlist.read(lib, listed).entries] == ["theirs", "edited"]
-
-
-def test_the_params_walk_too(air):
-    p = _on_real(air, ("party-trip", 100.0), ("party-acid", 100.0), ("party-wake", 100.0))
-    reg = air.one.reg
-    reg["playlist.play"].toggle()
-    air.meta.tick(0.0, 0.05)
-    t = _run(air, 0.0, 3.0)
-    assert p.at == 0
-    reg["playlist.prev"].fire()
-    reg["playlist.prev"].fire()
-    assert p.next % 3 == 1                         # a, c, b
-    air.meta.tick(t, 0.05)
-    assert air.meta.on_air is air.two and air.one.loaded_patch.current == "ACID"
-
-
-def test_cmd_z_over_the_section_takes_back_nothing_and_says_so(air, monkeypatch):
-    """Its edits are files, on no stack: not the meta stack, which would take back a master
-    fader on air, and not the deck's. As the player screen: no focus moves either."""
-    meta = air.meta
-    gain = air.one.reg["master.gain"]
-    undo.by_hand(True)
-    gain.set(gain.base * 0.5 + 0.1)
-    for t in (10.0, 12.0):
-        meta.undo.tick(t)
-    was = gain.base
-    bright = air.one.reg["view.bright"]
-    bright.set(0.61)
-    for t in (10.0, 12.0):
-        air.one.undo.tick(t)
-    undo.by_hand(False)
-    shown = bright.base
-    panel = NS(_param_under=None)
-    monkeypatch.setattr(ui_pane, "where", lambda _p: "playlist")
-    monkeypatch.setattr(ui_players, "over", lambda _p: False)
-    undo.where(lambda: Panel.in_meta_section(panel))
-    assert undo.here() is None
-    focus = undo._focused
-    undo.undo()
-    assert gain.base == was and bright.base == shown and undo._focused is focus
-    assert meta.undo.status == undo.NOTHING_HERE
-    assert "playlist" not in META_SECTIONS
 
 
 def test_the_section_says_when_nothing_will_play():

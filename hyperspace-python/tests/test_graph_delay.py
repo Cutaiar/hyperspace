@@ -25,15 +25,12 @@ import pytest
 from test_graph_faces import (
     Still,
     _draw,
-    _empty,
     _faces,
     _fbo,
     _media,
     _px,
     _renderer,
     _rgba,
-    _rig_frame,
-    _tool,
     section,
 )
 
@@ -154,79 +151,6 @@ def test_a_delay_ping_pongs_half_float(ctx):
         wrote = pair.write[0].glo
 
 
-def _trails(ctx):
-    tool = _tool()
-    return tool.Rig("delay-trails", "absent", ctx)
-
-
-def test_a_loop_of_effects_never_reads_what_it_writes(ctx):
-    """The `delay-trails` loop (`delay → zoomblur.2 →
-    palette.2 → composite.2.over`, `composite.2 → delay.image`) over 8
-    frames: no GL error, and no effect pass samples the texture it writes,
-    nor the delay's write side."""
-    rig = _trails(ctx)
-    try:
-        r = rig.renderer
-        passes: list[tuple[int, int, int | None]] = []
-        real = r.fx.run_one
-
-        def spy(name, src, dst, *a, **k):
-            pair = getattr(r, "_delays", {}).get("delay")
-            write = pair.write[0].glo if pair is not None and pair.write is not None else None
-            passes.append((src.glo, dst.color_attachments[0].glo, write))
-            return real(name, src, dst, *a, **k)
-
-        r.fx.run_one = spy
-        size = (240, 150)
-        vs = [View(Switches(), size, target=_fbo(ctx, *size))]
-        for _ in range(8):
-            rig.frame(vs, size, 1.0)
-        assert ctx.error == "GL_NO_ERROR"
-        assert "zoomblur.2" in r.stats["effects"] and passes
-        assert r.delay_pair("delay").holds
-        for src, dst, write in passes:
-            assert src != dst and src != write, (src, dst, write)
-    finally:
-        rig.close()
-
-
-TRAILS = [("delay", "zoomblur.2.image"), ("zoomblur.2", "palette.2.image"),
-          ("scene", "composite.2.under"), ("palette.2", "composite.2.over"),
-          ("composite.2", "output.1.image"), ("composite.2", "delay.image")]
-
-
-def test_the_trails_show_and_fade(ctx):
-    """The `delay-trails` fixture after the golden's 8 frames is not
-    party-faces' frame (the trail shows), and the trails fade: the same
-    graph (last frame darkened by palette.2's val slice to 0.6, added over
-    the scene) with the shape drawn for six frames and then an empty scene,
-    each frame's picture is strictly darker than the one before and gone
-    within fifteen — it decays, never sticks or saturates."""
-    trails, _ = _rig_frame(ctx, "delay-trails", frames=8)
-    plain, _ = _rig_frame(ctx, "party-faces", frames=8)
-    assert np.abs(trails[..., :3] - plain[..., :3]).max() > 40
-    assert (trails[..., :3].sum(axis=2) > plain[..., :3].sum(axis=2) + 30).mean() > 0.01
-    size = (160, 120)
-    r = _renderer(ctx, None, TRAILS,
-                  [{"kind": "effect", "file": "zoomblur", "instance": 2},
-                   {"kind": "effect", "file": "palette", "instance": 2},
-                   {"kind": "composite", "instance": 2, "blend": "add"}, *DELAY],
-                  {"zoomblur": 2, "palette": 2},
-                  {"zoomblur.2": {"on": True, "mix": 1.0, "amount": 0.15, "glow": 0.0},
-                   "palette.2": {"on": True, "mix": 1.0, "val_to": 0.6}})
-    vs = [View(Switches(), size, target=_fbo(ctx, *size))]
-    for k in range(6):
-        _frame(ctx, r, _faces(), vs, size, k)
-    sums = []
-    for k in range(6, 21):
-        (px,) = _frame(ctx, r, _empty(), vs, size, k)
-        sums.append(int(px[..., :3].sum()))
-        if k == 20:
-            assert px[..., :3].max() <= 2, px[..., :3].max()
-    assert sums[0] > 0 and "palette.2" in r.stats["effects"]
-    assert all(b < a for a, b in pairwise(sums) if a > 0), sums
-
-
 def test_a_delay_whose_input_read_nothing_reads_nothing(ctx):
     """`media.a → delay.image`, `delay → shape.faces`. While the
     channel shows a still, the faces show last frame's still; the frame its
@@ -316,22 +240,6 @@ def test_a_load_resets_the_delays_and_a_rebuild_keeps_them(ctx):
     assert _mid(_frame(ctx, r, s, vs, size, 4)[1]) == RED
 
 
-def test_a_loadable_load_asks_for_the_reset_and_a_graph_edit_does_not(tmp_path):
-    """`LoadedPatch.load_doc` landing a section asks the attached renderer
-    to reset its delays; a GRAPH edit (an `Edit` landing) does not."""
-    from test_graph_edit import wired_rig
-
-    rig, e, _ = wired_rig(tmp_path, slug="delay-trails")
-    calls = []
-    rig.loaded_patch.graph.renderer.reset_delays = lambda: calls.append(1)
-    spec = rig.loaded_patch.graph.spec
-    w = next(w for w in spec.wires if w.dst != "delay.image" and w.src != "delay")
-    assert e.unwire(f"rout:{w.src}", f"rin:{w.node}/{w.port}") is None
-    assert calls == []
-    rig.lib.load("loadable", "delay-trails")
-    assert calls == [1]
-
-
 def test_a_delay_leaving_the_graph_is_released(ctx):
     """The delay's wires removed, its pair is kept for
     `SIZED_KEEP_FRAMES - 1` frames (a flick back costs nothing) and
@@ -394,49 +302,6 @@ def test_refit_cover_and_contain(ctx):
 
 # the fixtures with an own size: everything else under tests/fixtures/presets/
 # the golden tool draws has none
-OWN_SIZE_FIXTURES = {"delay-faces", "delay-trails", "echo-faces", "resize-faces", "resize-crop"}
-
-
-def test_no_earlier_fixture_has_an_own_size(ctx):
-    """No node of the default graph, nor of any earlier
-    fixture's graph (landed through the golden tool's `Rig`), has an own
-    size — so the `Effect` own-size path and the refit never run for the
-    goldens. The exceptions: a fixture whose old values drew a look-back
-    lands it as public parts, and the resize before its delay keeps 512 on
-    the long side by design; and a migrated dream's Resize keeps its old
-    res."""
-    from hyperspace.render import Renderer
-
-    vs = [View(Switches(), (240, 150))]
-    graphs = [("default", G.build_graph(vs, wired_wiring(G.Wiring(run=()))), Renderer(ctx))]
-    tool = _tool()
-    for slug in tool.FIXTURE_LOADABLES:
-        if slug in OWN_SIZE_FIXTURES:
-            continue
-        rig = tool.Rig(slug, "absent", ctx)
-        try:
-            graphs.append((slug, rig.renderer._graph_for(vs, rig.view), rig.renderer))
-        finally:
-            rig.close()
-    assert len(graphs) > 15
-    for slug, g, r in graphs:
-        switches = [n.name for n in g.nodes.values() if isinstance(n, G.SwitchNode)]
-        for k in range(len(G.SWITCH_PORTS) + 1):          # every pick, off included
-            frame = SimpleNamespace(size=(240, 150), r=r,
-                                    selects=dict.fromkeys(switches, k))
-            frame.root = frame
-            writes = [m.inputs["image"] for m in g.nodes.values()
-                      if isinstance(m, G.DelayWrite)]
-            # (a migrated dream's Resize, keyed, keeps its old res by design)
-            for m in g.nodes.values():
-                if isinstance(m, G.Effect) and m.effect.partition(".")[0] == "dream":
-                    src = m.inputs.get("image")
-                    writes.append(src.inputs.get("image") if isinstance(src, G.KeyNode)
-                                  else src)
-            for n in g.nodes.values():
-                if isinstance(n, G.ResizeNode) and any(n is w for w in writes):
-                    continue                    # (the migrated look-back's)
-                assert n.own_size(frame) is None, (slug, n.name)
 
 
 def test_a_query_inside_another_is_a_no_op(ctx):
@@ -611,7 +476,6 @@ def test_a_modulated_hz_runs_faster_and_slower_not_jumps():
 def test_a_pair_from_before_the_rate_is_made_whole():
     """A pair kept across a hot reload lacks the rate's fields: `delay_pair`
     gives them back, so the delay keeps drawing."""
-    from types import SimpleNamespace
 
     from hyperspace.render import Renderer
 

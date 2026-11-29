@@ -67,7 +67,7 @@ from hyperspace.graph import (
     wired_layer_name,
 )
 
-# the standard wires of the hands' layer (as every corpus patch has them)
+# the standard wires of the hands' layer
 LAYER = wired_layer_name(1)
 STANDARD_WIRES = ((wired_hands_name(1), f"{LAYER}.hands"),
                   (LAYER, "output.all.hands"),

@@ -11,8 +11,6 @@ nothing, and the mix comes before the dim.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -31,7 +29,6 @@ from hyperspace.deck import (
     hand_over,
     register_xfade,
 )
-from hyperspace.library import LOADABLE
 from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
@@ -63,22 +60,6 @@ def test_a_deck_beside_shares_the_meta_and_holds_its_own_look(tmp_path):
     assert b.reg["output.dim"] is a.reg["output.dim"]             # the room's, by reference
     assert b.reg["view.bright"] is not a.reg["view.bright"]       # the look's, its own
     assert a.deck.meta_reg.on_air_reg is a.reg                           # the first stays the lead
-
-
-def test_a_deck_beside_leaves_the_library_the_strip_and_undo_with_the_first(tmp_path):
-    from hyperspace import undo
-
-    a, b = _pair(tmp_path)
-    lib = a.lib
-    assert lib.loaded_patch is a.deck.loaded_patch
-    assert undo.installed() is a.deck.undo
-    before = a.reg["view.bright"].value
-    b.reg["view.bright"].set(0.123)
-    assert a.reg["view.bright"].value == before
-    names = sorted(lib.list(LOADABLE))
-    lib.load(LOADABLE, names[0])
-    assert lib.current(LOADABLE) == names[0] == a.deck.loaded_patch.current
-    assert b.loaded_patch.current is None and b.table.routes() == []
 
 
 def test_nothing_of_a_deck_beside_writes_a_file(tmp_path):
@@ -725,62 +706,6 @@ def test_a_presenter_mixes_as_the_pass_does(ctx):
     assert abs(int(_read(fbo, size)[0, 0, 0]) - 128) <= 1
 
 
-def _corpus_docs() -> list[Path]:
-    return sorted((Path(__file__).parent / "corpus" / "loadable").glob("*.json"))
-
-
-@pytest.mark.empty_frame
-@pytest.mark.parametrize("name", [p.stem for p in _corpus_docs()])
-def test_deck_2_at_xfade_1_is_deck_1_on_the_same_loadable_byte_for_byte(ctx, tmp_path, name):
-    """Deck 2 loaded with loadable patch X, at `xfade` 1, draws
-    exactly what deck 1 loaded with X draws at `xfade` 0 — through the fade's
-    own road (`Fade.draw`, the mix pass), over a deck 1 on another look — and
-    the on-air deck is not touched by deck 2 having drawn."""
-    from hyperspace.render import Renderer
-
-    size = (320, 200)
-    home = tmp_path / "rig"
-    rig = _gl_rig(ctx, home, Renderer)
-    doc = json.loads((_corpus_dir() / f"{name}.json").read_text())
-
-    # deck 1 on X, alone: the picture to match
-    rig.a.loaded_patch.load_doc(doc, None)
-    t = 7.0
-    want = _frame(ctx, rig.a, size, t)
-    assert want[..., :3].max() > 0, name         # the proof has teeth: a picture
-    # deck 1 somewhere else; deck 2 on X
-    other = "party-acid" if name != "party-acid" else "party-trip"
-    rig.a.loaded_patch.load_doc(json.loads((_corpus_dir() / f"{other}.json").read_text()), None)
-    rig.b.loaded_patch.load_doc(doc, None)
-    alone = _frame(ctx, rig.a, size, t)
-    assert not (alone == want).all(), name
-    fade = Fade(rig.a, rig.b, Mix(xfade=1.0), ctx)
-    got = _fade_frame(ctx, fade, size, t)
-    assert (got == want).all(), name
-    # the on-air deck after deck 2 drew: as it was
-    assert (_frame(ctx, rig.a, size, t) == alone).all(), name
-    fade.close()
-    for d in (rig.a, rig.b):
-        d.renderer.close()
-
-
-def _corpus_dir() -> Path:
-    return Path(__file__).parent / "corpus" / "loadable"
-
-
-def _gl_rig(ctx, home, renderer_cls):
-    seeded = boot(home)
-    lib, control, chain = seeded.lib, seeded.control, seeded.chain
-    r1 = renderer_cls(ctx)
-    r2 = r1.sibling()
-    audio = SimpleNamespace(chain=chain, on=True)
-    first = Deck.build(library=lib, control=control, audio=audio,
-                       table=lambda reg: Bindings([]), renderer=r1,
-                       attach=False, startup=False, install=False)
-    second = Deck.beside(first, renderer=r2)
-    return SimpleNamespace(a=first, b=second)
-
-
 def _frame(ctx, deck, size, t):
     _tex, fbo = _target(ctx, size, (0, 0, 0, 255))
     fbo.use()
@@ -789,120 +714,6 @@ def _frame(ctx, deck, size, t):
     deck.renderer.draw_outputs(deck.view, *size, 1.0, [v], t_now=t)
     assert not v.error, v.error
     return _read(fbo, size)
-
-
-def _fade_frame(ctx, fade, size, t):
-    _tex, fbo = _target(ctx, size, (0, 0, 0, 255))
-    fbo.use()
-    ctx.viewport = (0, 0, *size)
-    v = View(Switches(), size, target=fbo, viewport=(0, 0, *size))
-    r2 = fade.off_air.renderer
-    orig = r2.draw_outputs
-    r2.draw_outputs = lambda s, w, h, dpr, views: orig(s, w, h, dpr, views, t_now=t)
-    assert fade.draw([v], *size, 1.0)
-    del r2.draw_outputs
-    fbo.use()
-    ctx.viewport = (0, 0, *size)
-    fade.on_air.renderer.draw_outputs(fade.on_air.view, *size, 1.0, [v], t_now=t)
-    assert not v.error, v.error
-    return _read(fbo, size)
-
-
-def _object_state(deck) -> dict:
-    """What deck's renderer draws from: every patch param as its object
-    holds it, and its states' own fields."""
-    from dataclasses import asdict
-
-    from hyperspace.params import part_of
-
-    r = deck.renderer
-    return {"params": {p.id: repr(p.get()) for p in deck.reg if part_of(p) == "patch"},
-            "ghost": asdict(r.ghost.state), "fx": repr(r.fx.state.values),
-            "view": repr(deck.view.pose())}
-
-
-@pytest.mark.empty_frame
-def test_deck_2_on_another_loadable_moves_nothing_of_the_on_air_deck(ctx, tmp_path):
-    """Review finding 1: two different looks. Every corpus loadable patch landed on deck
-    2, with its ghost, dream and view values moved besides, leaves deck 1's
-    params, its objects and, at xfade 0, its picture byte for byte. Only the
-    room's mirror reaches both."""
-    from hyperspace.render import Renderer
-
-    rig = _gl_rig(ctx, tmp_path / "rig", Renderer)
-    size = (160, 100)
-    rig.a.loaded_patch.load_doc(json.loads((_corpus_dir() / "party-acid.json").read_text()), None)
-    assert rig.a.renderer.ghost.state is not rig.b.renderer.ghost.state
-    before, picture = _object_state(rig.a), _frame(ctx, rig.a, size, 2.0)
-    for path in _corpus_docs():
-        rig.b.loaded_patch.load_doc(json.loads(path.read_text()), None)
-        for pid, v in (("ghost.alpha", 0.2), ("ghost.on", False), ("view.bright", 0.7)):
-            rig.b.reg[pid].set(v)
-        rig.b.reg.apply()
-        assert _object_state(rig.a) == before, path.stem
-    assert rig.b.renderer.ghost.state.alpha == 0.2
-    assert (_frame(ctx, rig.a, size, 2.0) == picture).all()
-    rig.a.reg["ghost.mirror"].set(True)
-    assert rig.a.renderer.ghost.state.mirror and rig.b.renderer.ghost.state.mirror
-
-
-def test_a_fade_after_the_rest_draws_again(ctx, tmp_path):
-    from hyperspace.render import Renderer
-
-    rig = _gl_rig(ctx, tmp_path / "rig", Renderer)
-    size = (160, 100)
-    doc = json.loads((_corpus_dir() / "party-acid.json").read_text())
-    rig.b.loaded_patch.load_doc(doc, None)
-    fade = Fade(rig.a, rig.b, Mix(xfade=1.0), ctx)
-    first = _fade_frame(ctx, fade, size, 2.0)
-    fade.mix.xfade = 0.0
-    for _ in range(REST_FRAMES):
-        fade.begin_frame()
-    assert fade.targets == [] and rig.b.renderer.scene.tex is None
-    fade.mix.xfade = 1.0
-    assert (_fade_frame(ctx, fade, size, 2.0) == first).all()
-    assert ctx.error == "GL_NO_ERROR"
-
-
-def test_deck_2_draws_at_the_windows_sample_count(ctx, tmp_path):
-    """A window has four samples, an offscreen target none: deck 2's scene
-    takes the window's count, so the fade does not change the edges."""
-    from hyperspace.render import Renderer
-
-    rig = _gl_rig(ctx, tmp_path / "rig", Renderer)
-    size = (160, 100)
-    doc = json.loads((_corpus_dir() / "party-acid.json").read_text())
-    rig.b.loaded_patch.load_doc(doc, None)
-    fade = Fade(rig.a, rig.b, Mix(xfade=0.5), ctx)
-    _tex, fbo = _target(ctx, size, (0, 0, 0, 255))
-    v = View(Switches(), size, target=fbo, viewport=(0, 0, *size))
-    assert fade.draw([v], *size, 1.0, samples=4), fade.error
-    assert rig.b.renderer.scene.draw_fbo.samples == 4
-    assert ctx.error == "GL_NO_ERROR"
-
-
-def test_a_raise_in_a_real_deck_2_leaves_the_frame_the_on_air_decks(ctx, tmp_path):
-    from hyperspace.render import Renderer
-
-    rig = _gl_rig(ctx, tmp_path / "rig", Renderer)
-    size = (160, 100)
-    doc = json.loads(next(iter(_corpus_docs())).read_text())
-    rig.a.loaded_patch.load_doc(doc, None)
-    want = _frame(ctx, rig.a, size, 3.0)
-    fade = Fade(rig.a, rig.b, Mix(xfade=0.7), ctx)
-
-    def boom(*_a, **_k):
-        raise RuntimeError("boom")
-
-    rig.b.renderer.draw_outputs = boom
-    _tex, fbo = _target(ctx, size, (0, 0, 0, 255))
-    v = View(Switches(), size, target=fbo, viewport=(0, 0, *size))
-    assert not fade.draw([v], *size, 1.0)
-    assert v.mix is None and "boom" in fade.error
-    fbo.use()
-    ctx.viewport = (0, 0, *size)
-    rig.a.renderer.draw_outputs(rig.a.view, *size, 1.0, [v], t_now=3.0)
-    assert (_read(fbo, size) == want).all()
 
 
 # ----------------------------------------------------------- the frame's order

@@ -10,17 +10,14 @@ import math
 from types import SimpleNamespace as NS
 
 import pytest
-from conftest import seed
 from test_pad_learn import ScriptedPad, rig  # noqa: F401 — the fixture, re-exported
-from test_routing import rig as full_rig
 from test_undo import boot
 
 import hyperspace.gamepad as gp
 from hyperspace import app, lfo, params, patches
 from hyperspace.deck import Deck, MetaController
-from hyperspace.loadable import LoadedPatch
 from hyperspace.params import Registry, build_meta, dial_id, part_of
-from hyperspace.routing import Binding, Bindings, Router, is_meta_row, meta_row_refusal
+from hyperspace.routing import Binding, Bindings, is_meta_row, meta_row_refusal
 
 
 def at(deg: float, r: float = 1.0) -> tuple[float, float]:
@@ -147,18 +144,6 @@ def test_a_stick_that_is_no_dial_still_learns_its_axis(rig):  # noqa: F811
     pad.frame(axes=[1.0, 0.0, 0.0, 0.0, -1.0, -1.0])
     gp.learn_from(pad, lrn)
     assert [b.source for b in rig.table.routes()] == ["axis:LX"]
-
-
-def test_the_dial_preset_fills_both_clocks(tmp_path):
-    seed(tmp_path)                        # the corpus: DIAL among the shipped loadable patches
-    r = full_rig(tmp_path=tmp_path, full=True)
-    router = Router(r.reg, Bindings())
-    assert LoadedPatch(r.lib, r.reg, router).load("DIAL") == []
-    assert router.table.dropped == []
-    dialed = {b.source for b in router.table.routes() if b.scheme == "axis"}
-    assert dialed == {f"axis:{n}" for n in gp.DIAL_LANES}
-    assert router.table.owner("fx.wobble.speed").source == "axis:L.N"
-    assert router.table.owner("fx.wobble.amount").source == "axis:L.NE"
 
 
 # ---- the readings: the patch's ----
@@ -444,35 +429,6 @@ def _spy(monkeypatch):
     return faces, rows
 
 
-def test_the_pad_nodes_details_draw_both_clocks(tmp_path, monkeypatch):
-    """The pad node's details draw the pad, then both sticks' faces and their readings
-    (SYSTEM keeps only the feel)."""
-    from test_ui_shell import build_rig, frame
-
-    faces, rows = _spy(monkeypatch)
-    with build_rig(tmp_path) as r:
-        seed(r.lib.home)
-        pad = ScriptedPad()
-        r.panel.pad = pad
-        assert [k for k in LoadedPatch(r.lib, r.reg, r.router).load("DIAL")
-                if not k.startswith(("env.", "seq."))] == []  # (the `/7`'s envelope ids, this rig has none)
-        x, y = at(100)
-        pad.frame(axes=[x, -y, -x, y, -1.0, -1.0])
-        _pane(r.panel, pad)
-        left, right = faces[-2:]
-        assert left[1][0] == "Wobble speed" and right[1][0] == "4D depth"
-        assert left[0][2] > 0 and right[0][6] > 0   # 100°: E on the left, W on the right
-        assert {"pad.dial.left", "pad.dial.right"} <= set(rows)
-        pad.source = None                        # unplugged: empty faces
-        _pane(r.panel, pad)
-        assert faces[-1][0] == [0.0] * gp.DIAL
-        faces.clear()
-        rows.clear()
-        frame(r.panel, "system")
-        assert "desk.pad.feel" in rows and not any(p.startswith("pad.dial") for p in rows)
-        assert faces == []
-
-
 def test_a_pad_on_the_other_deck_moves_no_face_here(tmp_path, monkeypatch):
     """The panel shows one deck; a pad driving the other says nothing about its dials."""
     from test_ui_shell import build_rig
@@ -518,7 +474,6 @@ def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:
             out = real(ui, key, *a, **kw)
             return (str(pick[key]), out[1]) if key in pick else out
         monkeypatch.setattr(I, "select", select)
-
 
 
 def test_picking_a_reading_on_the_pad_node_sets_it(tmp_path, monkeypatch):

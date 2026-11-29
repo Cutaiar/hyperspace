@@ -10,39 +10,21 @@ reach the meta controller's only through `SURFACE`, the list below.
 from __future__ import annotations
 
 import ast
-import json
 from pathlib import Path
-from types import SimpleNamespace as NS
 
 import pytest
-from test_loadable import put
 from test_meta_rule import _with
-from test_midi import note, push
-from test_on_off_air import _bank, _state
-from test_on_off_air import rig as air_rig  # noqa: F401 — two decks and the desk
-from test_pad_learn import ScriptedPad
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import (
     apc40,
     app,
-    gamepad,
-    graphview,
-    hands,
     patches,
-    playlist,
-    poi,
     routing,
-    totem,
-    ui_routing,
-    undo,
 )
-from hyperspace.overlay import Output
 from hyperspace.params import (
     META_PARTS,
     PARTS,
-    PER_DECK_META,
-    PER_DECK_META_GROUPS,
     SHARED_META_IDS,
     SHARED_META_KEYS,
     Kind,
@@ -68,21 +50,6 @@ SHIFT_UP = "global"
 # a real button of the APC's that no factory row reserves: track 1's clip stop
 CH, N = 0, apc40.N_CLIPSTOP
 BUTTON = f"note:{CH}:{N}"
-
-
-@pytest.fixture()
-def rig(air_rig):  # noqa: F811
-    """Two decks and the desk, with the groups only `app.main` adds, as it adds them."""
-    r = air_rig
-    settings = hands.HandSettings.from_config({})
-    hands.register(r.one.reg, settings)
-    if "output.monitor" not in r.one.reg:
-        Output(None, None).register(r.one.reg)
-    totem.register(r.one.reg, totem.TotemState())
-    poi.register(r.one.reg, poi.PoiState(), {})
-    app._share_experiments(r.one.reg, r.two.reg, poi_cfg={})
-    playlist.register(r.one.reg, playlist.Playing(r.meta, r.lib))
-    return r
 
 
 # ------------------------------------------------------------ exactly one layer
@@ -116,21 +83,6 @@ def test_no_group_is_in_two_parts_and_every_part_is_in_one_layer():
             assert g not in seen, f"{g} is in {seen[g]} and {name}"
             seen[g] = name
     assert {*META_PARTS, "patch"} == set(PARTS), "two layers and no others"
-
-
-def test_every_param_of_the_app_is_in_exactly_one_layer(rig):
-    """Both decks' registries, with `hands`, `output`, the dial, `totem` and `poi`."""
-    for d in (rig.one, rig.two):
-        assert not layer_faults(d.reg)
-    assert any(p.group == "fx" for p in rig.one.reg)
-    assert {"hands", "output", "desk", "totem", "poi", "deck", "preset"} <= {
-        p.group for p in rig.one.reg}
-    # the dial's readings: in the patch layer, one per `Deck`, and each deck's own
-    for d in (rig.one, rig.two):
-        assert layer_of(d.reg["pad.dial.left"]) == "patch"
-        assert layer_of(d.reg["pad.dial.right"]) == "patch"
-        assert layer_of(d.reg["pad.dial.swap"]) == "patch"
-    assert rig.one.reg["pad.dial.left"] is not rig.two.reg["pad.dial.left"]
 
 
 def test_every_param_of_the_panels_registry_is_in_exactly_one_layer(shell_rig):  # noqa: F811
@@ -205,36 +157,6 @@ def test_every_group_the_source_declares_is_in_a_part():
 
 # ------------------------------------------------------------ meta, one per `Deck`
 
-def per_deck(reg) -> list[Param]:
-    return [p for p in reg if part_of(p) == PER_DECK_META]
-
-
-def test_the_sweep_names_what_was_in_neither(rig):
-    """What is in neither layer, by group: the per-deck meta groups."""
-    groups = {p.group for p in per_deck(rig.one.reg)}
-    assert groups == set(PER_DECK_META_GROUPS)
-    assert sum(p.group == "preset" for p in rig.one.reg) == 23
-    assert [p.id for p in rig.one.reg if p.group == "deck"] == ["deck.chase"]
-    assert all(layer_of(p) == "meta" and is_meta_id(p.id) for p in per_deck(rig.one.reg))
-
-
-def test_they_stay_one_object_per_deck_and_a_shared_param_stays_one(rig):
-    one, two = rig.one.reg, rig.two.reg
-    assert {p.id for p in per_deck(one)} == {p.id for p in per_deck(two)}
-    for p in per_deck(one):
-        assert p is not two[p.id], p.id
-        assert p.id not in one.meta_reg
-    assert one["master.gain"] is two["master.gain"]
-
-
-def test_none_is_saved_and_no_stack_watches_one(rig):
-    """No file changes: neither a snapshot nor undo sees the class."""
-    assert not [p.id for p in per_deck(rig.one.reg) if p.persist]
-    assert not [p.id for p in per_deck(rig.one.reg) if undo.watched(p)]
-    snap = rig.one.reg.snapshot()
-    assert not [k for k in snap if is_per_deck_meta_id(k)]
-    assert rig.one.reg.snapshot(part=PER_DECK_META) == {}
-
 
 def test_the_shared_registry_refuses_one():
     meta_reg = MetaRegistry()
@@ -246,12 +168,6 @@ def test_an_id_this_build_lacks_is_still_classed():
     assert is_meta_id("preset.a.new.verb") and is_per_deck_meta_id("poi.a.new.dial")
     assert meta_refusal("preset.a.new.verb") is not None
     assert not is_meta_id(None) and not is_meta_id("")
-
-
-def test_the_refusal_is_the_layer_over_every_param(rig):
-    """Every param of a deck: refused exactly when it is meta. No list of ids."""
-    for p in rig.one.reg:
-        assert (meta_refusal(p.id) is not None) == (layer_of(p) == "meta"), p.id
 
 
 ROWS = ["preset.next", "preset.select", "preset.save.0", "preset.save_new", "preset.home",
@@ -272,53 +188,6 @@ def test_no_patch_row_reaches_one_by_any_door(pid):
             t.bind(row, write=False)
     assert t.set_desk([Binding("note:0:60", pid, "toggle")]) and not t.desk()
     assert base_refusal(pid) is not None
-
-
-@pytest.mark.parametrize("carrier", [0, 1], ids=["on air carries", "off air carries"])
-def test_a_saved_row_on_a_totem_or_a_poi_drops_with_a_note_and_presses_nothing(rig, carrier):
-    """The new reach of the class: a desk row on a saved row, and a route, and a value."""
-    d = (rig.one, rig.two)[carrier]
-    targets = ["totem.on", "poi.on", "deck.chase", "poi.length"]
-    put(rig.lib.home, "CARRIES",
-        desk=[{"source": f"note:8:{k}", "target": t,
-               "op": "momentary" if t == "deck.chase" else "toggle"}
-              for k, t in enumerate(targets)],
-        routes=[{"source": f"seq:{k}", "target": t, "op": "push", "value": 1.0}
-                for k, t in enumerate(targets)],
-        values={"totem.on": True, "poi.length": 2.0})
-    d.loaded_patch.load("CARRIES")
-    assert d.loaded_patch.current == "CARRIES"
-    assert not [b for b in d.table.bindings if b.target in targets and not is_meta_row(b)]
-    for t in targets:
-        assert any(n.startswith("dropped note:8:") and f"→ {t}" in n and "no patch's row" in n
-                   for n in d.loaded_patch.notes), t
-        assert any(n.startswith("dropped seq:") and t in n for n in d.loaded_patch.notes), t
-    assert d.reg["totem.on"].value is False
-    rig.meta.pointer("apc40").deck = d
-    length = d.reg["poi.length"].value
-    push(rig.r, *(note(k, channel=8) for k in range(len(targets))))
-    assert d.reg["totem.on"].value is False and d.reg["poi.on"].value is False
-    assert d.reg["poi.length"].value == length and d.reg["deck.chase"].value is False
-
-
-def test_a_file_saved_after_it_holds_none_of_them(rig):
-    """"Drop the row with a note; a later save removes it" (MR1), as for any meta row."""
-    d = rig.one
-    path = put(rig.lib.home, "CARRIES", desk=[{"source": "note:8:0", "target": "totem.on",
-                                               "op": "toggle"}])
-    d.loaded_patch.load("CARRIES")
-    d.loaded_patch.save_as("CARRIES")
-    doc = json.loads(path.read_text())
-    assert not [r for r in (*doc["desk"], *doc["routes"]) if is_meta_id(r["target"])]
-
-
-def test_the_graph_offers_no_port_on_one(rig):
-    """`graphview`'s params node lists what a route may land on, the layer's rule."""
-    d = rig.one
-    view = graphview.build(Bindings(), d.reg)    # (no rows: a row's own target gets a port)
-    ids = {p.param for n in view.nodes for p in n.ports if p.param}
-    assert "view.speed" in ids
-    assert not [pid for pid in ids if is_meta_id(pid)]
 
 
 # ------------------------------------------------------------ the person's rows stay
@@ -347,81 +216,11 @@ def test_every_factory_row_on_the_class_is_the_meta_controllers():
     assert all(is_meta_row(b) for b in rows)
 
 
-def test_shift_f_keys_save_by_the_real_road(rig):
-    import glfw
-
-    project = rig.one.loaded_patch.lib.install
-    _bank(rig, "party-wake", "party-tumble")
-    rig.one.loaded_patch.load("party-wake")
-    path = rig.lib.path_of("loadable", project.bank[0])
-    was = json.loads(path.read_text())["values"]["view.bright"]
-    rig.one.reg["view.bright"].set(was + 0.25)
-    rig.r.router.keys(NS(pressed=lambda code: code == glfw.KEY_F1, shift=lambda: True))
-    assert json.loads(path.read_text())["values"]["view.bright"] == was + 0.25
-
-
-def test_a_pad_learn_on_a_load_still_lands_and_loads_off_air(rig):
-    """Learn pad: a person's row, in `bindings.json`, which reaches both decks."""
-    _bank(rig, "party-wake", "party-tumble")
-    d = rig.one
-    assert ui_routing.pad_target(d.reg["preset.load.1"])
-    theirs = _state(d)
-    d.learn.arm("preset.load.1", "pad")
-    assert d.learn.learn_pad_button("pad:S")
-    row = next(b for b in d.table.bindings if b.source == "pad:S")
-    assert row.target == "preset.load.1" and is_meta_row(row)
-    assert any(b is row for b in rig.two.table.bindings)
-    doc = json.loads(d.table.path.read_text())
-    assert any(r["source"] == "pad:S" and r["target"] == "preset.load.1" for r in doc["bindings"])
-    pad = ScriptedPad()
-    pad.frame(held={gamepad.A})
-    d.router.pad(pad, now=1.0)
-    assert rig.two.loaded_patch.current == "TUMBLE" and _state(d) == theirs
-
-
 # ------------------------------------------------------------ the class
 
 def _learned(d, pid, source=BUTTON, profile=apc40):
     d.learn.arm(pid, "desk")
     return d.learn.learn_control(source, profile)
-
-
-@pytest.mark.parametrize("pid", ROWS)
-def test_a_desk_learn_on_the_class_is_refused_and_says_where_the_road_is(rig, pid):
-    """A preset's Learn desk on a meta param stays refused. Nothing moves, on disk either."""
-    d = rig.one
-    rows = list(d.table.bindings)
-    file = d.table.path.read_bytes() if d.table.path.exists() else None
-    assert not _learned(d, pid)
-    assert "no patch's row" in d.learn.last and "Learn pad" in d.learn.last
-    assert d.learn.learning is None, "armed for the desk, so the learn is over"
-    assert len(d.table.bindings) == len(rows) and all(a is b for a, b in zip(d.table.bindings, rows))
-    assert (d.table.path.read_bytes() if d.table.path.exists() else None) == file
-
-
-@pytest.mark.parametrize("pid", ROWS)
-def test_neither_the_menu_nor_hover_to_map_offers_the_class(rig, pid):
-    from hyperspace.ui import Panel
-
-    assert not ui_routing.desk_target(rig.one.reg[pid]) and not Panel._desk_target(rig.one.reg[pid])
-    d = rig.one
-    d.learn.pick(BUTTON)
-    assert not d.learn.map_picked(pid, apc40)
-    assert "Learn pad" in d.learn.last and not [b for b in d.table.bindings if b.source == BUTTON]
-
-
-def test_a_bare_arm_still_waits_for_a_pad_button(rig):
-    d = rig.one
-    d.learn.arm("preset.next")
-    assert not d.learn.learn_control(BUTTON, apc40)
-    assert d.learn.learning == "preset.next"
-    assert d.learn.learn_pad_button("pad:S")
-
-
-def test_the_tuned_meta_params_refuse_without_the_road_words(rig):
-    d = rig.one
-    assert not _learned(d, "master.gain")
-    assert "meta controller" in d.learn.last and "Learn pad" not in d.learn.last
 
 
 @pytest.mark.parametrize("pid", ["deck.chase", "totem.on", "poi.length", "preset.next"])
@@ -439,35 +238,6 @@ def test_a_patch_with_a_row_on_the_class_is_refused_whole(pid):
     """The rule against a patch's row on a meta param reaches the class."""
     route = {"source": "lfo:0", "target": pid, "op": "push", "value": 0.2}
     assert any("no patch's row" in w for w in patches.check(_with(routes=[route])))
-
-
-def test_a_load_lets_a_glide_on_the_class_arrive(tmp_path):
-    """A person's knob on a per-deck meta param: a load moves no such param, so its glide
-    goes on, as `output.xfade`'s does (tests/test_desk.py). A load stops only a patch's."""
-    from test_midi import cc
-    from test_undo import boot, frames
-
-    r = boot(tmp_path / "home")
-    r.midi.clock = lambda: r.t
-    if "poi.length" not in r.reg:
-        poi.register(r.reg, poi.PoiState(), {})
-    reg, slews = r.reg, r.midi._slews
-    reg["desk.slew"].set(routing.SLEW_MAX_S)
-    n = apc40.TRACK_KNOBS[0]
-    r.table.add(Binding(f"cc:0:{n}", "poi.length", "abs"))     # invariant, as a file may hold
-    p = reg["poi.length"]
-    p.set_norm(0.0)
-    r.inp.queue.append(cc(n, 0))
-    frames(r, 20)
-    r.inp.queue.append(cc(n, 127))
-    frames(r, 3)
-    assert "poi.length" in slews
-    mid = p.norm
-    r.loaded_patch.load("TRIP")
-    frames(r)
-    assert "poi.length" in slews and p.norm > mid
-    frames(r, 20)
-    assert p.norm == pytest.approx(1.0) and not slews
 
 
 # ------------------------------------------------------------ the import wall

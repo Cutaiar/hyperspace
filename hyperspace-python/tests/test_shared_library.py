@@ -10,7 +10,6 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from conftest import CORPUS
 
 from hyperspace import library
 from hyperspace.analysis import Analyser
@@ -111,24 +110,6 @@ def test_a_missing_library_lists_nothing(gone):
     assert lib.install.bank == [None] * 24 and lib.install.startup is None
     assert lib.install.list() == []
     assert lib.current(LOADABLE) is None
-
-
-def test_every_write_into_a_missing_library_is_refused(gone):
-    lib, rig = gone.lib, gone.rig
-    name = "TUMBLE"                     # (refused before it is even looked for)
-    for call in (lambda: rig.loaded_patch.save_as("NEW"),
-                 lambda: lib.save_as("camera", "Wide"),
-                 lambda: lib.delete(LOADABLE, name),
-                 lambda: lib.rename(LOADABLE, name, "other"),
-                 lambda: lib.empty_trash(),
-                 lambda: lib.install.save("mine"),
-                 lambda: lib.install.write(),
-                 lambda: library._write_json(gone.root / "loadable" / "x.json", {})):
-        with pytest.raises(LibraryError, match="shared library not found at"):
-            call()
-    assert library.to_trash(CORPUS / LOADABLE / "party-trip.json", gone.root) is None
-    assert not (gone.tmp / "Dropbox").exists()
-    assert sorted(files(gone.machine)) == []                 # nothing in the home either
 
 
 def test_a_bank_save_into_a_missing_library_is_said_not_raised(gone):

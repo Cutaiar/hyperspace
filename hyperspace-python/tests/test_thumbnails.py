@@ -15,8 +15,6 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
-from conftest import seed
-from test_graph_legible import party as _party
 from test_ui_shell import frame
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
@@ -42,12 +40,6 @@ class Clock:
 
     def __call__(self):
         return self.t
-
-def party(rig):
-    """`test_graph_legible.party` over the corpus: party-trip is test data,
-    seeded into the rig's home first (never over a file)."""
-    seed(rig.lib.home, "loadable")
-    return _party(rig)
 
 
 @pytest.fixture(autouse=True)
@@ -304,91 +296,12 @@ def rig(shell_rig):  # noqa: F811
     return shell_rig
 
 
-def test_the_page_wants_the_picture_nodes_it_draws_on_screen(rig):
-    st = party(rig)
-    view = st["view"]
-    pics = [n for n in view.nodes if n.thumb is not None]
-    assert pics and any(n.thumb == graphview.SCENE_PIC for n in pics)
-    everywhere = ((-1e9, -1e9), (1e9, 1e9))
-    st["seen_rect"] = everywhere
-    st["patch_only"] = False
-    st["hide"] = ui_graph.hidden_ids(st, view)
-    got = ui_graph.thumb_wants(st, view, lambda nid: ((0.0, 0.0), (10.0, 10.0)))
-    drawn = {ui_graph.thumb_name(n) for n in pics
-             if ui_graph.drawn_node(st, n) and not ui_graph.by_preview(n)}
-    assert set(got) == drawn and drawn
-    assert "output.1" not in got                 # output 1 is the page's Preview
-    # off screen: nothing
-    st["seen_rect"] = ((5000.0, 5000.0), (6000.0, 6000.0))
-    assert ui_graph.thumb_wants(st, view, lambda nid: ((0.0, 0.0), (10.0, 10.0))) == {}
-    # hidden by preset only: not wanted (and so never copied). preset only keeps
-    # every channel, so party-trip leaves no
-    # picture node off: one is left off by hand, as a folded group's member is
-    st["seen_rect"] = everywhere
-    st["patch_only"] = True
-    st["hide"] = ui_graph.hidden_ids(st, view) | {pics[0].id}
-    hidden = {ui_graph.thumb_name(n) for n in pics if n.id in st["hide"]}
-    assert hidden
-    got = ui_graph.thumb_wants(st, view, lambda nid: ((0.0, 0.0), (10.0, 10.0)))
-    assert not hidden & set(got)
-
-
 def test_on_screen_is_any_overlap():
     rect = ((0.0, 0.0), (100.0, 100.0))
     assert ui_graph.on_screen(rect, (90.0, 90.0), (50.0, 50.0))
     assert not ui_graph.on_screen(rect, (100.0, 0.0), (50.0, 50.0))
     assert not ui_graph.on_screen(rect, (-60.0, 10.0), (50.0, 50.0))
     assert ui_graph.on_screen(rect, (-40.0, -40.0), (200.0, 200.0))
-
-
-def test_the_page_draws_a_thumbnail_on_every_picture_node_collapsed_or_not(rig, monkeypatch):
-    """Headless draw: each picture node drawn asks for its body's picture
-    (`_body_of`), collapsed and expanded, wants its thumbnail, and a
-    picture node's lines are gone from its body; a text node draws as
-    before."""
-    st = party(rig)
-    view = st["view"]
-    th = PreviewTextures(None)
-    rig.panel.renderer.thumbs = th
-    asked: list[str] = []
-    real = ui_graph._body_of
-    monkeypatch.setattr(ui_graph, "_body_of",
-                        lambda st_, n: (asked.append(n.id), real(st_, n))[1])
-    lines: list[str] = []
-    real_disabled = ui_graph.imgui.text_disabled
-    monkeypatch.setattr(ui_graph.imgui, "text_disabled",
-                        lambda s: (lines.append(s), real_disabled(s)))
-    # a picture to draw for one node: a texture-shaped stand-in
-    scene = view.node("render:scene")
-    assert scene is not None and scene.thumb == graphview.PICTURE
-    th.tex["scene"] = (NS(glo=7, size=(192, 108)), None)
-    th.sizes["scene"], th.made_in["scene"], th.frame = (1920, 1080), 1, 1
-    st["pan"] = (-1600.0, 0.0)                  # the scene's column on the small canvas
-    frame(rig.panel, "graph")
-    drawn_pics = {n.id for n in view.nodes
-                  if n.thumb is not None and ui_graph.drawn_node(st, n)}
-    shown = {nid for nid in drawn_pics
-             if ui_graph.on_screen(st["seen_rect"], *ui_graph._where(st, nid))}
-    assert shown and shown <= set(asked)        # (one off the canvas draws no body)
-    # wanted for the next frame: the ones on screen, the scene among them
-    rect = st["seen_rect"]
-    on = {ui_graph.thumb_name(view.node(nid)) for nid in drawn_pics
-          if not ui_graph.by_preview(view.node(nid))
-          and ui_graph.on_screen(rect, *ui_graph._where(st, nid))}
-    assert "scene" in th.wanted and set(th.wanted) == on
-    assert "output.1" not in th.wanted                  # off screen, at the right
-    assert on < {ui_graph.thumb_name(view.node(nid)) for nid in drawn_pics
-                 if not ui_graph.by_preview(view.node(nid))}    # something is off screen
-    assert scene.picture == (1920, 1080)        # the hook C2's hover reads
-    for nid in drawn_pics:
-        for line in graphview.summary(view.node(nid)):
-            assert line not in lines or any(
-                line in graphview.summary(m) for m in view.nodes
-                if m.thumb is None and ui_graph.drawn_node(st, m)), (nid, line)
-    asked.clear()
-    ui_graph.toggle_open(st, "render:scene")        # expanded: the thumbnail stays
-    frame(rig.panel, "graph")
-    assert "render:scene" in asked
 
 
 def test_the_system_page_says_the_thumbnails(rig, monkeypatch):

@@ -15,7 +15,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from conftest import seed
 from test_graph_groups import BREATH
 from test_hands_orbit import GRAB, YAW, Run, closing, fist
 from test_hands_orbit import app as orbit_app  # noqa: F401 — the fixture
@@ -26,7 +25,7 @@ from test_pad_learn import ScriptedPad
 from test_routing import rig as analyzer_rig
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import apc40, gamepad, graphview, headless, patches, ui_graph, ui_routing, undo
+from hyperspace import apc40, gamepad, graphview, headless, patches, ui_graph, ui_routing
 from hyperspace.bands import CEIL
 from hyperspace.learn import PAIR_SPRING_WANT, Learn
 from hyperspace.motion import Motion
@@ -60,7 +59,6 @@ WORDS = "master.gain is the meta controller's"
 
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
-    seed(shell_rig.lib.home)
     return shell_rig
 
 
@@ -77,7 +75,7 @@ def tool():
 def test_the_id_and_the_param_say_the_same_of_every_param(tmp_path):
     """The doors judge by id (a table has no registry), the panel
     by the param. Over a whole app's registry the two can never disagree."""
-    app = headless.make_app(seed(tmp_path))
+    app = headless.make_app(tmp_path)
     assert not [p.id for p in app.reg if part_of(p) != part_of_id(p.id)]
 
 
@@ -188,21 +186,6 @@ def test_a_saved_row_drops_with_a_note_and_a_later_save_removes_it(tmp_path):
     assert doc["macros"]["macro.1"]["subs"] == [{"base": "view.bright", "from": 0.0, "to": 0.5}]
     r.loaded_patch.load("LEANS")
     assert not [n for n in r.loaded_patch.notes if "meta controller" in n]
-
-
-def test_no_corpus_file_holds_a_row_on_a_meta_param():
-    """party-tumble's `hand:left.y → master.gain` was the only one, removed."""
-    t = tool()
-    for kind in ("loadable", "patches"):
-        assert t.scan(ROOT / "tests" / "corpus" / kind)[1] == [], kind
-
-
-def test_party_tumble_keeps_its_other_rows_and_its_scale():
-    """A `scale` reads a meta param and never moves it; it stays."""
-    doc = json.loads((ROOT / "tests/corpus/loadable/party-tumble.json").read_text())
-    assert not [r for r in doc["routes"] if r["target"] == "master.gain"]
-    assert sum(r.get("scale") == "master.gain" for r in doc["routes"]) == 6
-    assert Bindings().add(Binding("lane:0", "rot.rate.XY", "push", 0.1, scale="master.gain"))
 
 
 # ---------------------------------------------------------------- at Learn
@@ -590,15 +573,6 @@ def test_a_patch_row_may_still_read_master_gain_as_its_scale(tmp_path):
     assert gain.value == 1.0 and not gain.modulated
 
 
-def test_a_saved_scale_on_a_meta_param_loads(tmp_path):
-    """`party-tumble`'s six rows, through a real load: the rule is on a row's target,
-    and a row's source or scale is not touched."""
-    r = boot(tmp_path)
-    r.loaded_patch.load("party-tumble")
-    assert sum(b.scale == "master.gain" for b in r.router.table.routes()) == 6
-    assert not [n for n in r.loaded_patch.notes if "meta controller" in n]
-
-
 def test_the_analyzers_lanes_still_read_its_bands():
     """A lane comes out of `band.*` as ever: what a person sets there reaches the chain a
     route reads, and more post-drive makes more lane, with the flag off."""
@@ -663,32 +637,6 @@ def test_a_patch_naming_a_meta_param_is_refused_by_check_in_words():
     assert any(WORDS in w for w in patches.check(_with(macros=sub)))
     desk = {"source": "lfo:0", "target": "tempo.bpm", "op": "abs"}
     assert any("tempo.bpm is the meta controller's" in w for w in patches.check(_with(desk=[desk])))
-
-
-def test_a_spawn_lands_the_rest_and_says_what_it_refused(tmp_path):
-    """Decided: a Landing that reaches the doors anyway (one built past
-    `check`) loses that row with a note and lands the rest, as any other row
-    the referee refuses at a spawn does."""
-    app = headless.make_app(seed(tmp_path))
-    app.lib.load("loadable", "party-trip")
-    pre, table, reg = app.loaded_patch, app.router.table, app.reg
-    u = undo.Undo(reg, table, banks=pre.banks)
-    undo.install(u)
-    try:
-        e = graphview.Edit(table, reg, app.router, graph=pre.graph,
-                           push=lambda label: undo.push(label, load=True))
-        e.loaded_patch = pre
-        doc = _with(routes=[{"source": "lfo:0", "target": "master.gain", "op": "push",
-                             "value": 0.2}],
-                    desk=[{"source": "cc:3:16", "target": "tempo.bpm", "op": "abs"}])
-        landing = patches.spawn(doc, patches.Host.of(pre.graph.spec, table, pre.banks()),
-                                (40.0, 60.0))
-        assert e.spawn(landing) is None
-        assert not table.routes_to("master.gain") and table.routes_to("fx.acid.speed")
-        assert not [b for b in table.desk() if b.target == "tempo.bpm"]
-        assert WORDS in e.said and "tempo.bpm is the meta controller's" in e.said
-    finally:
-        undo.install(None)
 
 
 # ------------------------------------------------------------------ the tool

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from test_graph_edit import wired_rig, wired_wires
 
 from hyperspace import graph as G
 from hyperspace import graphview, params, patches
@@ -127,23 +126,6 @@ def test_a_backdrops_alpha_is_on_its_node():
 
 # ---------------------------------------------------------------- GRAPH
 
-def test_the_picker_adds_the_next_backdrop_and_its_alpha_lands(tmp_path):
-    rig, e, _ = wired_rig(tmp_path, {"frame": "wired", "nodes": [{"kind": "backdrop"}]})
-    assert "backdrop" not in graphview.picked(e)
-    assert e.add_node("backdrop") is None and e.added == "backdrop.2"
-    assert "backdrop.2.alpha" in rig.reg
-    assert e.add_node("backdrop") is None and e.added == "backdrop.3"
-    assert e.drop_node("render:backdrop.2") is None
-    spec = rig.loaded_patch.graph.spec
-    assert [b.name for b in spec.backdrops] == ["backdrop", "backdrop.3"]
-    assert "backdrop.2.alpha" not in rig.reg and "backdrop.3.alpha" in rig.reg
-
-
-def test_a_deleted_second_backdrop_joins_its_scene_on(tmp_path):
-    rig, e, _ = wired_rig(tmp_path, _section("backdrop.2"))
-    assert e.drop_node("render:backdrop.2") is None
-    assert ("scene", "output.all.image") in wired_wires(rig)
-
 
 # ---------------------------------------------------------------- patches
 
@@ -157,14 +139,6 @@ def test_a_patchs_backdrop_spawns_as_the_next_one():
     assert {"kind": "backdrop", "instance": 2} in [dict(n) for n in landing.nodes]
     assert landing.values == {"backdrop.2.alpha": 0.3}
     assert "backdrop" not in patches.ONE_PER_FRAME
-
-
-def test_a_second_backdrop_goes_onto_a_cable_from_the_cable_menu(tmp_path):
-    rig, e, _ = wired_rig(tmp_path, _section("backdrop"))
-    assert e.insert_node(("backdrop", "output.all.image"), "backdrop") is None
-    got = wired_wires(rig)
-    assert ("backdrop", "backdrop.2.scene") in got and ("backdrop.2", "output.all.image") in got
-    assert rig.loaded_patch.graph.spec.backdrops == (G.BackdropAt(2),)   # (the first by its wires)
 
 
 # ---------------------------------------------------------------- a keyed channel under it

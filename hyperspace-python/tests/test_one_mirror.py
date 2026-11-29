@@ -22,7 +22,7 @@ from hyperspace.deck import Deck
 from hyperspace.ghost import GhostState
 from hyperspace.ghost import register as declare_ghost
 from hyperspace.graphmigrate import wired_wiring
-from hyperspace.library import INSTALL_SUFFIX, INSTALLS, LOADABLE, mirrors_apart
+from hyperspace.library import INSTALL_SUFFIX, INSTALLS, mirrors_apart
 from hyperspace.outputs import Switches as S
 from hyperspace.params import Registry, is_shared_meta_id
 from hyperspace.routing import is_meta_row
@@ -306,28 +306,3 @@ def test_deleting_a_band_by_the_apps_verb_leaves_it_on_neither_deck(two, deck):
         assert two.a.reg[pid] is two.meta[pid] is two.b.reg[pid]
 
 
-def test_no_normal_load_raises_the_shared_drop_warning(two):
-    """Every corpus patch on both decks, a graph that takes and drops an extra
-    hands node, every show opened, a new show: `Registry.remove` never meets a
-    shared param on the app's own roads."""
-    lib = two.rig.lib
-    names = sorted(lib.list(LOADABLE))
-    shows = lib.install.list()
-    assert names and shows
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        for name in names:
-            doc = json.loads(Path(lib.path_of(LOADABLE, name)).read_text())
-            two.a.loaded_patch.load_doc(doc, None)
-            two.b.loaded_patch.load_doc(doc, None)
-            two.land(two.a, "Glass", TWO_HANDS)
-            two.land(two.b, "Glass", TWO_HANDS)
-        two.land(two.a, "Plain", ONE_HAND)
-        two.land(two.b, "Plain", ONE_HAND)
-        for show in shows:
-            lib.install.load(show)
-        lib.install.new()
-        assert _shared_drops(caught) == []
-        two.a.reg.remove("ghost.mirror")              # (the recorder does see one)
-    said = _shared_drops(caught)
-    assert len(said) == 1 and said[0].startswith("ghost.mirror is shared")

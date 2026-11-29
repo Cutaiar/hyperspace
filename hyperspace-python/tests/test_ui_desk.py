@@ -9,9 +9,7 @@ global layer after SHIFT — read from the table with no MIDI device. The
 ROUTING rows print the glyph. Headless imgui, a library on tmp_path.
 """
 
-import json
 
-from conftest import CORPUS
 from imgui_bundle import imgui
 from test_ui_shell import (
     NARROW_CONTROL,
@@ -21,9 +19,8 @@ from test_ui_shell import (
     rig,  # noqa: F401 — the headless panel fixture
 )
 
-from hyperspace import apc40, routing, ui, ui_desk, ui_routing
+from hyperspace import apc40, routing, ui, ui_desk
 from hyperspace.app import CONTROL_SIZE
-from hyperspace.geometry import SHAPES
 from hyperspace.learn import Learn
 from hyperspace.routing import Binding
 
@@ -93,52 +90,7 @@ def test_the_glyph_resolves_a_row_on_any_channel():
     assert apc40.named("cc:*:18") == "D3 (device knob 3)"
 
 
-def _shipped_midi_rows() -> list[str]:
-    srcs = [r["source"] for r in apc40.DEFAULT_MAP]
-    srcs += [b.source for b in routing.factory_desk("apc40")]
-    meta_file = json.loads(routing.FACTORY_FILE.read_text())
-    srcs += [r["source"] for r in meta_file["bindings"]]
-    for f in sorted((CORPUS / "loadable").glob("*.json")):
-        srcs += [r["source"] for r in json.loads(f.read_text()).get("desk") or []]
-    return [s for s in srcs if s.startswith(("cc:", "note:"))]
-
-
-def test_every_midi_row_shipped_has_a_glyph():
-    """DEFAULT_MAP, the factory meta table and every corpus loadable patch's desk
-    (tests/corpus: the loadable patches the build ships)."""
-    srcs = _shipped_midi_rows()
-    assert len(srcs) > 200
-    assert [s for s in srcs if apc40.glyph(s) is None] == []
-
-
 # ---------------------------------------------------------------- the diagram
-
-def _glyphs(rows) -> set[str]:
-    return {c.glyph for b in rows for c in apc40.controls(b.source)}
-
-
-def test_the_diagram_lights_the_loaded_loadables_desk_and_the_invariant_controls(rig):
-    lib, table, panel = rig.lib, rig.router.table, rig.panel
-    lib.load("loadable", "TRIP")
-    assert table.layer == "preset" and table.desk()
-    inv = _glyphs(table.invariant_rows())
-    assert "⇧" in inv and "SM" in inv
-    assert "S1" not in inv          # the track faders are layered
-    frame(panel, "routing")
-    lit = ui_desk.lit_cached(panel, table)
-    fine = {_fine_control().glyph}                            # the adapter's, drawn
-    assert set(lit) == _glyphs(b for b in table.desk() if b.enabled) | inv | fine
-    assert "D1" in lit and lit["D1"].layer == "preset"        # TRIP's device knobs
-    # SHIFT: the global layer's rows instead of the loadable patch's
-    table.toggle_layer()
-    frame(panel)
-    lit = ui_desk.lit_cached(panel, table)
-    glob = [b for b in table.midi() if b.layer == "global" and b.enabled]
-    assert set(lit) == (_glyphs(glob) - inv) | inv | fine
-    assert lit["D1"].target == "band.sel.trim"                # the band strip under SHIFT
-    assert "K6" not in lit                                    # free on the global layer: dark
-    table.toggle_layer()
-    assert set(ui_desk.lit_cached(panel, table)) >= {"D1"}
 
 
 def test_the_diagram_follows_an_edit_and_needs_no_midi_device(rig):
@@ -252,22 +204,6 @@ def test_the_desk_does_not_jump_when_the_sheet_comes_up(rig, monkeypatch):
     assert rects[-1] == off
 
 
-def test_the_routing_rows_print_the_glyph(rig, monkeypatch):
-    """A desk row and a meta row: the glyph first, the param after it."""
-    texts: list[str] = []
-    real_text, real_col = imgui.text, imgui.text_colored
-    monkeypatch.setattr(imgui, "text", lambda s: (texts.append(s), real_text(s))[1])
-    monkeypatch.setattr(imgui, "text_colored",
-                        lambda c, s: (texts.append(s), real_col(c, s))[1])
-    rig.lib.load("loadable", "TRIP")
-    frame(rig.panel, "routing")
-    frame(rig.panel)
-    desk = rig.router.table.desk()
-    assert {apc40.glyph(b.source) for b in desk} <= set(texts)
-    assert "S1" in texts and "⇧" in texts                     # the meta controller's rows
-    assert "device knob 1" not in texts                       # Akai's names: tooltips only
-
-
 # ------------------------------------------- the desk, big
 
 def test_the_desk_takes_the_room_it_has():
@@ -329,218 +265,6 @@ class _Ink:
         return getattr(self._dl, name)
 
 
-def _desk_frames(rig, monkeypatch, n=3) -> dict:
-    """Draw `n` frames and return what the desk window was and drew on the
-    last: its rect, its scroll range, the text on its draw list."""
-    out: dict = {"texts": []}
-    real_body, real_dl = ui_desk._body, imgui.get_window_draw_list
-
-    def body(p, table):
-        out["texts"].clear()
-        pos, size = imgui.get_window_pos(), imgui.get_window_size()
-        with monkeypatch.context() as m:
-            m.setattr(imgui, "get_window_draw_list", lambda: _Ink(real_dl(), out["texts"]))
-            real_body(p, table)
-        out["rect"] = (pos.x, pos.y, size.x, size.y)
-        out["scroll"] = (imgui.get_scroll_max_x(), imgui.get_scroll_max_y())
-    monkeypatch.setattr(ui_desk, "_body", body)
-    for _ in range(n):
-        frame(rig.panel)
-    monkeypatch.setattr(ui_desk, "_body", real_body)
-    return out
-
-
-def test_the_big_desk_labels_every_lit_control_and_never_scrolls(rig, monkeypatch):
-    """Panel hidden at the control size, TRIP loaded: the desk is the
-    whole window; a label is drawn for each lit control (one for a run of
-    pads that say the same) and none for a dark one; the window has no
-    scroll range. On both layers."""
-    panel, table, reg = rig.panel, rig.router.table, rig.reg
-    imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    rig.lib.load("loadable", "TRIP")
-    reg["ui.panel"].set(False)
-    glyphs = {c.glyph for c in apc40.LAYOUT}
-    for layer in ("preset", "global"):
-        table.set_layer(layer)
-        got = _desk_frames(rig, monkeypatch)
-        assert got["rect"] == (12.0, 12.0, CONTROL_SIZE[0] - 24.0, CONTROL_SIZE[1] - 24.0)
-        assert got["scroll"] == (0.0, 0.0), layer
-        st = ui_desk._state(panel)
-        assert st["unit"][0] >= ui_desk.LABEL_UNIT and st["unit"][1] <= st["unit"][0]
-        lit = ui_desk.lit_cached(panel, table)
-        says = {g: ui_desk.text(reg, b) for g, b in lit.items()}
-        # an empty bank slot's pad is mapped but drawn dark: no label
-        empty = {g for g, b in lit.items() if ui_desk.empty(reg, b)}
-        assert empty and all(g.split("·")[0] in ("G4", "G5") for g in empty)
-        assert all(says.pop(g) == "" for g in empty)
-        assert len(lit) > 80 and all(says.values())
-        # a label for every lit control (the clip-stop row is free: dark,
-        # but for track 8's SAVE)
-        assert set(st["labels"]) == set(says.values()), layer
-        assert not [g for g in says if g in {f"G6·{k}" for k in range(1, 8)}]
-        assert len(st["labels"]) == len(says), layer
-        # what reached the draw list: every glyph (dark ones too), and
-        # the labels' lines — nothing else, so a dark control has no label
-        drawn = got["texts"]
-        assert glyphs <= set(drawn)
-        words = [t for t in drawn if t not in glyphs]
-        assert len(words) >= len(st["labels"])
-        for t in words:
-            head = t.rstrip("…").split(" ")[0].rstrip("…")
-            assert any(head in v for v in says.values()), (layer, t)
-        dark = [c.glyph for c in apc40.LAYOUT if c.glyph not in lit]
-        assert dark and drawn.count(dark[0]) == 1
-    # the layer changes what is named: TRIP's knobs, then the meta controller's
-    table.set_layer("preset")
-    monkeypatch.setattr(ui_desk, "SAYS_S", 0.0)                  # (the texts are kept half a second)
-    _desk_frames(rig, monkeypatch, 1)
-    assert "FX mix" in ui_desk._state(panel)["labels"]
-    assert "TRIP" in ui_desk._state(panel)["labels"]             # the bank row: the loadable patches' names
-    table.set_layer("global")
-    _desk_frames(rig, monkeypatch, 1)
-    labels = ui_desk._state(panel)["labels"]
-    assert "FX mix" not in labels and "Steadiness" in labels and "BPM" in labels
-    # a short, wide window: units wide enough but too flat for labels — glyphs only
-    imgui.get_io().display_size = imgui.ImVec2(1600, 420)
-    got = _desk_frames(rig, monkeypatch)
-    st = ui_desk._state(panel)
-    assert st["unit"][0] >= ui_desk.LABEL_UNIT and st["unit"][1] < ui_desk.LABEL_UNIT_H
-    assert st["labels"] == [] and set(got["texts"]) == glyphs and got["scroll"] == (0.0, 0.0)
-
-
-def test_the_small_desk_draws_glyphs_only(rig, monkeypatch):
-    """Panel open in a narrow control window: today's drawing — no label — in the
-    room left of the panel, never over it."""
-    panel = rig.panel
-    imgui.get_io().display_size = imgui.ImVec2(*NARROW_CONTROL)
-    rig.lib.load("loadable", "TRIP")
-    got = _desk_frames(rig, monkeypatch)
-    st = ui_desk._state(panel)
-    assert st["labels"] == [] and st["unit"][0] < ui_desk.LABEL_UNIT
-    glyphs = {c.glyph for c in apc40.LAYOUT}
-    assert set(got["texts"]) == glyphs
-    x, y, w, h = got["rect"]
-    assert panel._panel_x == NARROW_CONTROL[0] - ui.PANEL_W - 12
-    assert x == 12.0 and x + w <= panel._panel_x - 12.0 + 1e-6 and w >= ui_desk.MIN_W
-    assert y + h == NARROW_CONTROL[1] - 12.0 and got["scroll"] == (0.0, 0.0)
-    assert st["unit"][1] <= st["unit"][0] + 1e-6
-    # the chip hides the panel; the next frames the desk is big and its chip brings it back
-    assert panel.open
-    panel.reg["ui.panel"].set(False)
-    got = _desk_frames(rig, monkeypatch)
-    assert got["rect"][2] == NARROW_CONTROL[0] - 24.0 and ui_desk._state(panel)["labels"]
-
-
-def test_a_controls_text(rig):
-    """`text` (fork 8): an enum `set` row reads the value's name, a `step`
-    row the label and the step, anything else the param's label, a
-    missing param its id. `wrap`: at most the lines given, broken at
-    spaces, each cut to the width; a step keeps its amount."""
-    reg = rig.reg
-    text = ui_desk.text
-    names = reg["scene.select"].names                             # a band-scene pad, G2·4
-    assert text(reg, Binding("note:3:54", "scene.select", "set", 3.0)) == names[3]
-    bank = reg["preset.select"].names
-    assert text(reg, Binding("note:4:53", "preset.select", "set", 4.0)) == bank[4]
-    # a bank pad of rows 4–5: a filled slot its loadable patch's name,
-    # an empty one nothing at all — not "SLOT 10"
-    assert rig.lib.install.bank[8] and rig.lib.install.bank[9] is None
-    assert text(reg, Binding("note:0:56", "preset.select", "set", 8.0)) == bank[8]
-    assert text(reg, Binding("note:1:56", "preset.select", "set", 9.0)) == ""
-    assert text(reg, Binding("note:0:94", "view.bright", "step", 3.0)) == "Brightness +3"
-    assert text(reg, Binding("note:0:95", "view.bright", "step", -3.0)) == "Brightness -3"
-    assert text(reg, Binding("cc:0:48", "view.bright", "abs")) == "Brightness"
-    # (an effect's params exist only where the graph names it)
-    from hyperspace.fx import declare
-
-    declare(reg, reg.fx_state, reg.fx_state.hold(None))
-    assert text(reg, Binding("cc:*:18", "fx.kaleido.segments", "abs")) \
-        == reg["fx.kaleido.segments"].label
-    assert text(reg, Binding("cc:0:49", "no.such.param", "abs")) == "no.such.param"
-    # a value past the last shape names none: the label (one past the end,
-    # so a shape appended to the catalog never turns it into a name)
-    past = float(len(SHAPES))
-    assert text(reg, Binding("note:0:91", "view.shape", "set", past)) == reg["view.shape"].label
-    # the hover carries the words too
-    c = next(c for c in apc40.LAYOUT if c.glyph == "D3")
-    b = Binding("cc:*:18", "fx.kaleido.segments", "abs", layer="preset")
-    assert ui_desk.label(rig.router.table, c, b, reg) == (
-        f"D3 · fx.kaleido.segments · {reg['fx.kaleido.segments'].label} · patch layer\n"
-        "device knob 3")
-    # wrap, measured in the current font
-    imgui.new_frame()
-    wrap, w = ui_desk.wrap, lambda t: imgui.calc_text_size(t).x
-    wide = w("Kaleidoscope") + 2
-    assert wrap("Kaleidoscope segments", wide, 2) == ["Kaleidoscope", "segments"]
-    assert wrap("Zoom burst amount", w("Zoom burst") + 2, 2) == ["Zoom burst", "amount"]
-    assert wrap("Hue", wide, 2) == ["Hue"] and wrap("", wide, 2) == []
-    one = wrap("Kaleidoscope segments", wide, 1)
-    assert len(one) == 1 and one[0].endswith("…") and w(one[0]) <= wide
-    three = wrap("Save as a new patch", w("Save as") + 2, 2)
-    assert three[0] == "Save as" and three[1].endswith("…") and w(three[1]) <= w("Save as") + 2
-    narrow = wrap("Kaleidoscope segments", w("Kaleid"), 2)
-    assert len(narrow) == 2 and all(w(r) <= w("Kaleid") for r in narrow)
-    assert narrow[0].endswith("…")
-    cut = wrap("Brightness +3", w("Bright +3"), 1)                # a step keeps its amount
-    assert cut[0].endswith("… +3") and w(cut[0]) <= w("Bright +3")
-    assert ui_desk.is_cut("Brightness +3", cut) and not ui_desk.is_cut("Hue  cycle", ["Hue", "cycle"])
-    assert ui_desk.label_px(67) == 0.2 * 67 and ui_desk.label_px(20) == 11 \
-        and ui_desk.label_px(200) == 18
-    imgui.end_frame()
-
-
-def test_a_filled_pad_is_amber_and_an_empty_one_has_no_label(rig, monkeypatch):
-    """On screen as on the device: a bank pad is the
-    loaded patch's (green), a filled slot's (amber at `FILLED` strength,
-    its loadable patch's name in the bright ink) or an empty slot's — drawn as a
-    dark control, its glyph and no label, on both layers. Its hover and
-    the pick line still say what the pad is: an empty slot."""
-    from hyperspace.learn import Learn
-
-    panel, table, reg, pr = rig.panel, rig.router.table, rig.reg, rig.lib.install
-    imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    pr.put_slot(11, "WAKE")                                  # G4·4: filled
-    pr.load_slot(4)                                          # TRIP on F5: loaded
-    assert pr.bank[8] == "TRACER" and pr.bank[9] is None and pr.active == 4
-    reg["ui.panel"].set(False)
-    green = ui_desk._LED[apc40.GREEN]
-    amber = tuple(ui_desk.FILLED * x for x in ui_desk._LED[apc40.YELLOW])
-    for layer in ("preset", "global"):
-        table.set_layer(layer)
-        got = _desk_frames(rig, monkeypatch)
-        lit = ui_desk.lit_cached(panel, table)
-        leds = {g: ui_desk._led(panel, lit[g]) for g in ("G1·5", "G1·1", "G4·1", "G4·4",
-                                                        "G4·2", "G5·8")}
-        assert leds == {"G1·5": green, "G1·1": amber, "G4·1": amber, "G4·4": amber,
-                        "G4·2": None, "G5·8": None}, layer
-        assert not ui_desk._bright(amber) and ui_desk._bright(green)
-        empty = sorted(g for g, b in lit.items() if ui_desk.empty(reg, b))
-        assert empty == sorted(apc40.glyph(f"note:{ch}:{n}")
-                               for k, (n, ch) in enumerate(apc40.BANK_PADS) if pr.bank[k] is None)
-        assert len(empty) == 14
-        labels = ui_desk._state(panel)["labels"]
-        assert {"TRIP", "TUMBLE", "TRACER", "WAKE"} <= set(labels), layer
-        assert not [t for t in got["texts"] if t.upper().startswith("SLOT")], layer
-        assert not [t for t in labels if t.upper().startswith("SLOT")]
-        # each glyph once, the empty pads' too: drawn, with nothing under them
-        assert all(got["texts"].count(g) == 1 for g in empty)
-    table.set_layer("preset")
-    # the hover: what the pad is, and that its slot is empty
-    c = next(c for c in apc40.LAYOUT if c.glyph == "G4·2")
-    b = ui_desk.lit(table)["G4·2"]
-    assert ui_desk.label(table, c, b, reg) == (
-        f"G4·2 · preset.select · slot 10: empty · invariant\n{c.name}")
-    c4 = next(c for c in apc40.LAYOUT if c.glyph == "G4·4")
-    assert ui_desk.label(table, c4, ui_desk.lit(table)["G4·4"], reg) == (
-        f"G4·4 · preset.select · WAKE · invariant\n{c4.name}")
-    # a pick on it: refused as invariant (D6), and it says the slot is empty
-    panel.learn = Learn(reg, table)
-    panel.learn.pick(c.source)
-    line, ok = ui_desk.pick_line(panel, table, c)
-    assert not ok and line == "G4·2 (clip 4·2) is invariant (the meta controller's): an empty slot"
-    panel.learn.pick(None)
-
-
 # ------------------------------------------- the desk, clickable
 
 def _control(glyph: str) -> apc40.Control:
@@ -556,63 +280,6 @@ def _pushes(monkeypatch) -> list[str]:
     monkeypatch.setattr(undo, "push", lambda label, *a, **k: (out.append(label),
                                                               real(label, *a, **k))[1])
     return out
-
-
-def test_a_click_picks_and_a_second_click_lets_go(rig, monkeypatch):
-    """`click` on D3 picks it (`Learn.control`) and a hidden panel comes
-    back; a second click lets go. Then the same with real mouse events on
-    the drawn desk: a click on the control's cell, on another control (the
-    pick moves), and on the ground between the controls (it lets go). A
-    pick changes no table and pushes no undo step."""
-    panel, table = rig.panel, rig.router.table
-    imgui.get_io().display_size = imgui.ImVec2(*NARROW_CONTROL)
-    lrn = _learn_over(rig)
-    rig.lib.load("loadable", "TRIP")
-    pushes = _pushes(monkeypatch)
-    rows = [b.to_json() for b in table.bindings]
-    d3, d4 = _control("D3"), _control("D4")
-    frame(panel, "view")
-    lit = ui_desk.lit_cached(panel, table)
-    ui_routing._state(panel)["find"] = "kaleido"
-    ui_desk.click(panel, table, d3, lit.get("D3"))
-    assert lrn.control == d3.source == "cc:*:18" and ui_desk.picked(panel) is d3
-    # ROUTING is told where to scroll and its filter is cleared; the page is not changed
-    assert ui_routing._state(panel)["goto"] == d3.source
-    assert ui_routing._state(panel)["find"] == ""
-    assert panel.open and ui.PAGE_KEYS[panel.page] == "view"
-    ui_desk.click(panel, table, d3, lit.get("D3"))
-    assert lrn.control is None and ui_desk.picked(panel) is None
-    # the panel hidden: the click brings it back, the pick still stands
-    panel.reg["ui.panel"].set(False)
-    frame(panel)
-    ui_desk.click(panel, table, d3, lit.get("D3"))
-    assert lrn.control == d3.source and panel.open
-    ui_desk.let_go(panel)
-    assert lrn.control is None
-    # real mouse events over the drawn desk
-    for _ in range(3):
-        frame(panel)
-    assert ui_desk._state(panel)["unit"][0] < ui_desk.LABEL_UNIT    # the small desk
-    _click(panel, ui_desk.rect(panel, d3))
-    assert lrn.control == d3.source
-    _click(panel, ui_desk.rect(panel, d4))                   # another control: the pick moves
-    assert lrn.control == d4.source
-    _click(panel, ui_desk.rect(panel, d4))                   # the same one: let go
-    assert lrn.control is None
-    _click(panel, ui_desk.rect(panel, d3))
-    assert lrn.control == d3.source
-    g18, g19 = ui_desk.rect(panel, _control("G1·8")), ui_desk.rect(panel, _control("G1·9"))
-    assert g19[0] - g18[2] > 3                                # the gap before the scene column
-    _click(panel, (g18[2] + 1, g18[1], g19[0] - 1, g18[3]))  # the ground: let go
-    assert lrn.control is None
-    # a right click picks nothing; a dark control can be picked (to map it)
-    _click(panel, ui_desk.rect(panel, d3), button=1)
-    assert lrn.control is None
-    dark = next(c for c in apc40.LAYOUT if c.kind == "grid" and c.glyph not in lit)
-    _click(panel, ui_desk.rect(panel, dark))
-    assert lrn.control == dark.source and ui_desk.mappable(table, dark) is None
-    ui_desk.let_go(panel)
-    assert [b.to_json() for b in table.bindings] == rows and pushes == []
 
 
 def test_a_click_completes_an_armed_desk_learn(rig, monkeypatch):

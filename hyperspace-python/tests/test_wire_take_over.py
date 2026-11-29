@@ -10,19 +10,14 @@ on the canvas, not re-wired. A chip that no longer holds refuses in words.
 from __future__ import annotations
 
 import pytest
-from imgui_bundle import imgui_node_editor as ed
-from test_graph_groups import rig, spawned, state, trip, watch, wires  # noqa: F401
-from test_graphview import _in_editor
-from test_ui_pane import _only, _spills, _tall_driver
-from test_ui_shell import frame
+from test_graph_groups import rig, spawned, state, watch, wires  # noqa: F401
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import graph as G
-from hyperspace import graphview, ui_graph, undo
+from hyperspace import graphview, ui_graph
 from hyperspace.graphview import TakeOver
 
 GID = "group.1"
-HUECYCLE = ("hueturn", "output.all.image")
 THROUGH = ("delay", "output.all.image")
 
 
@@ -33,16 +28,6 @@ def edit(rig):  # noqa: F811
 def press(rig, gid=GID):  # noqa: F811
     """The chip's press on what it would say now."""
     return ui_graph.take_over(rig.panel, edit(rig).take_over_of(gid))
-
-
-def press_plan(rig, plan):  # noqa: F811
-    return ui_graph.take_over(rig.panel, plan)
-
-
-def open_ids(rig, gid=GID) -> list[str]:  # noqa: F811
-    pre = rig.lib.loaded_patch
-    entry = next(g for g in pre.groups if g["id"] == gid)
-    return [p["id"] for p in graphview.open_ports(pre.graph.spec, entry)]
 
 
 class Section:
@@ -80,44 +65,6 @@ EFFECTS = [{"kind": "effect", "file": "warp"}, {"kind": "effect", "file": "acid"
 
 # ---------------------------------------------------------------- one press
 
-def test_the_chip_names_the_cut_and_one_press_takes_it_and_one_undo_gives_it_back(rig):  # noqa: F811
-    st = trip(rig)
-    spawned(rig)
-    before, u = state(rig), watch(rig)
-    try:
-        plan = edit(rig).take_over_of(GID)
-        assert plan.lines == ("wire as saved, replacing", "hueturn → All outputs")
-        assert state(rig) == before                             # (asking moves nothing)
-        n = len(u.stack)
-        assert ui_graph.take_over(rig.panel, plan) is None
-        assert len(u.stack) == n + 1
-        assert u.stack[-1].label == "wire acid wash as saved, replacing hueturn → All outputs"
-        got = wires(rig)
-        assert THROUGH in got and ("scene", "acid.image") in got and HUECYCLE not in got
-        assert st["said"] == ("wired as saved: scene → acid.image, delay → output.all.image; "
-                              "cut hueturn → All outputs")
-        assert st["note"] == ""
-        assert open_ids(rig) == []
-        assert edit(rig).take_over_of(GID) is None              # the chip is gone
-        frame(rig.panel, "graph")
-        cables = {(c.ref.src, c.ref.dst) for c in st["view"].cables if c.kind == "render"}
-        assert THROUGH in cables and HUECYCLE not in cables     # its result is drawn
-        assert u.undo()
-        assert state(rig) == before and HUECYCLE in wires(rig)
-        assert edit(rig).take_over_of(GID) is not None
-    finally:
-        undo.install(None)
-
-
-def test_what_was_cut_stays_on_the_canvas_and_is_not_rewired(rig):  # noqa: F811
-    st = trip(rig)
-    spawned(rig)
-    assert press(rig) is None
-    frame(rig.panel, "graph")
-    assert "hueturn" in graphview.frame_names(rig.lib.loaded_patch.graph.spec)
-    assert st["view"].node("render:hueturn") is not None
-    assert not [w for w in wires(rig) if w[0] == "hueturn"]
-
 
 def test_a_source_a_cut_mentions_last_keeps_its_entry():
     e, gs, _ = on_section({"nodes": EFFECTS, "wires": [{"from": "acid", "to": "output.all.image"}]},
@@ -125,20 +72,6 @@ def test_a_source_a_cut_mentions_last_keeps_its_entry():
     assert e.wire_taking_over(e.take_over_of(GID)) is None
     assert into(gs, "output.all.image") == ["warp"]
     assert "acid" in graphview.frame_names(gs.spec)
-
-
-def test_the_plain_chip_is_unmoved_it_never_cuts_and_the_chip_stays_beside_it(rig):  # noqa: F811
-    trip(rig)
-    spawned(rig)
-    assert edit(rig).take_over_of(GID) is not None
-    assert ui_graph.wire_as_saved(rig.panel, GID) == "output.all.image is taken"
-    assert HUECYCLE in wires(rig) and THROUGH not in wires(rig)
-    assert ui_graph.wire_as_saved(rig.panel, GID) == "output.all.image is taken"  # again: the same
-    assert HUECYCLE in wires(rig)
-    plan = edit(rig).take_over_of(GID)                # (the chip after a plain press: only the cut)
-    assert plan.lines[-1] == "hueturn → All outputs" and plan.wires == ("delay → output.all.image",)
-    assert ui_graph.take_over(rig.panel, plan) is None
-    assert THROUGH in wires(rig) and HUECYCLE not in wires(rig)
 
 
 # ---------------------------------------------------------------- when there is no chip
@@ -170,20 +103,6 @@ def test_a_cut_cannot_take_a_port_the_read_would_refuse():
     e, _, pushed = on_section(doc, port)
     assert e.take_over_of(GID) is None
     assert e.wire_as_saved(GID) == "acid.image is taken" and not pushed
-
-
-def test_a_taken_inlet_is_no_open_pin_and_a_hands_wire_is_not_cut(rig):  # noqa: F811
-    st = trip(rig)
-    spawned(rig)
-    assert ui_graph._render_said(rig.panel, ui_graph.render_edit(rig.panel),
-                                 lambda e: graphview.render_wire(e, "rout:hueturn",
-                                                                 "rin:acid/image")) is None
-    assert open_ids(rig) == ["out"]
-    plan = edit(rig).take_over_of(GID)
-    assert plan.cuts == (HUECYCLE,)                   # the outlet's alone
-    assert ui_graph.take_over(rig.panel, plan) is None
-    assert ("hueturn", "acid.image") in wires(rig) and ("scene", "acid.image") not in wires(rig)
-    assert st["said"].startswith("wired as saved: delay → output.all.image; cut hueturn")
 
 
 def test_a_pin_refused_for_another_reason_stays_refused_beside_a_take_over():
@@ -301,20 +220,6 @@ def test_the_meta_bus_cable_is_not_a_cut():
     assert e.take_over_of(GID) is None
 
 
-def test_taking_another_groups_cable_opens_that_groups_pin(rig):  # noqa: F811
-    """Two copies: the second takes All outputs from the first. The first's pin
-    is open again, and drawn; its chip would take it back. Nothing re-wires."""
-    trip(rig)
-    spawned(rig)
-    assert press(rig) is None
-    spawned(rig, at=(100.0, 300.0), keep=True)
-    second = rig.lib.loaded_patch.groups[-1]["id"]
-    assert press(rig, second) is None
-    assert ("delay.2", "output.all.image") in wires(rig) and THROUGH not in wires(rig)
-    assert open_ids(rig) == ["out"]
-    assert edit(rig).take_over_of(GID).words == ("Delay 2 → All outputs",)
-
-
 # ---------------------------------------------------------------- the plain chip's path
 
 def test_the_plain_chip_lands_on_a_free_all_outputs():
@@ -382,43 +287,6 @@ def test_a_cut_outlets_pin_opens_though_its_member_feeds_another_port():
 
 # ---------------------------------------------------------------- a chip that no longer holds
 
-def test_a_press_after_the_loadable_moved_refuses_in_words_and_cuts_nothing(rig):  # noqa: F811
-    st = trip(rig)
-    spawned(rig)
-    plan = edit(rig).take_over_of(GID)
-    u = watch(rig)
-    try:
-        # the same group and port, another cable feeding it
-        assert ui_graph._render_said(rig.panel, ui_graph.render_edit(rig.panel),
-                                     lambda e: graphview.render_wire(e, "rout:scene",
-                                                                     "rin:output.all/image")) is None
-        wired, n = wires(rig), len(u.stack)
-        why = ui_graph.take_over(rig.panel, plan)
-        assert why == graphview.TAKE_OVER_STALE.format(name="acid wash")
-        assert st["note"] == why and st["said"] == ""
-        assert wires(rig) == wired and len(u.stack) == n
-        assert edit(rig).take_over_of(GID).words == ("Scene → All outputs",)
-    finally:
-        undo.install(None)
-
-
-def test_a_press_after_a_reload_of_the_same_loadable_refuses(rig):  # noqa: F811
-    trip(rig)
-    spawned(rig)
-    plan = edit(rig).take_over_of(GID)
-    rig.lib.load("loadable", "party-trip")
-    assert ui_graph.take_over(rig.panel, plan) is not None
-    assert HUECYCLE in wires(rig)
-
-
-def test_a_press_once_the_group_is_gone_refuses(rig):  # noqa: F811
-    trip(rig)
-    spawned(rig)
-    plan = edit(rig).take_over_of(GID)
-    rig.lib.loaded_patch.groups = []
-    assert press_plan(rig, plan) == graphview.TAKE_OVER_STALE.format(name="acid wash")
-    assert HUECYCLE in wires(rig)
-
 
 def test_a_press_once_the_plan_is_gone_refuses():
     e, gs, pushed = on_section({"nodes": EFFECTS,
@@ -431,99 +299,7 @@ def test_a_press_once_the_plan_is_gone_refuses():
 
 # ---------------------------------------------------------------- the chip, by the mouse
 
-@pytest.fixture()
-def driven(rig, monkeypatch):  # noqa: F811
-    rig.panel.desk = False                      # the panel the whole window
-    st = trip(rig)
-    spawned(rig)
-    d = _tall_driver(rig, monkeypatch)          # (a pane tall enough for the whole selection)
-    d.run(d.wait(2))
-    _in_editor(rig, lambda: ed.select_node(ed.NodeId(ui_graph._id(st, "n:" + GID))))
-    _only(rig, "selection")
-    d.run(d.wait(3))
-    return rig, d, st
-
 
 CHIP = "#graph.group.take_over"
 
 
-def test_the_chip_is_drawn_inside_the_pane_and_a_click_lands_it(driven):
-    r, d, st = driven
-    x0, _y0, x1, _y1 = d.rect(CHIP)
-    (px, _py), (pw, _ph) = st["details_rect"]
-    assert px <= x0 and x1 <= px + pw + 1             # no cut's name runs off the pane
-    d.run(d.click(CHIP), d.park())
-    assert THROUGH in wires(r) and HUECYCLE not in wires(r)
-    d.run(d.wait(2))
-    assert CHIP not in d.rects
-
-
-def test_the_plain_chip_by_the_mouse_never_cuts(driven):
-    r, d, st = driven
-    d.run(d.click("wire as saved##graph.group"), d.park())
-    assert HUECYCLE in wires(r) and THROUGH not in wires(r)
-    assert st["note"] == "output.all.image is taken"
-    d.run(d.wait(2))
-    assert CHIP in d.rects                            # still on offer
-
-
-def test_a_loadable_changed_while_the_mouse_is_down_refuses(driven):
-    """What the press is judged against is what the chip said as the mouse went
-    down: the cable feeding the port moves under a held chip."""
-    r, d, st = driven
-    d.run(d.move(CHIP), d.press(True), d.wait(2))
-    assert ui_graph._render_said(r.panel, ui_graph.render_edit(r.panel),
-                                 lambda e: graphview.render_wire(e, "rout:scene",
-                                                                 "rin:output.all/image")) is None
-    d.run(d.press(False), d.park())
-    assert st["note"] == graphview.TAKE_OVER_STALE.format(name="acid wash")
-    assert ("scene", "output.all.image") in wires(r) and THROUGH not in wires(r)
-
-
-def test_a_load_taking_the_group_under_a_held_chip_says_so_at_the_release(driven):
-    r, d, st = driven
-    d.run(d.move(CHIP), d.press(True), d.wait(2))
-    assert st.get("take_over_asked") is not None
-    r.lib.load("loadable", "party-noita")
-    d.run(d.wait(2))
-    assert CHIP not in d.rects
-    wired = wires(r)
-    d.run(d.press(False), d.wait(1))
-    assert st["note"] == graphview.TAKE_OVER_STALE.format(name="acid wash")
-    assert "take_over_asked" not in st and wires(r) == wired
-
-
-def test_a_port_coming_free_under_a_held_chip_says_so_at_the_release(driven):
-    r, d, st = driven
-    d.run(d.move(CHIP), d.press(True), d.wait(2))
-    assert ui_graph._render_said(r.panel, ui_graph.render_edit(r.panel),
-                                 lambda e: graphview.render_unwire(e, "rout:hueturn",
-                                                                   "rin:output.all/image")) is None
-    d.run(d.wait(2))
-    assert CHIP not in d.rects
-    d.run(d.press(False), d.wait(1))
-    assert st["note"] == graphview.TAKE_OVER_STALE.format(name="acid wash")
-    assert "take_over_asked" not in st and THROUGH not in wires(r)
-
-
-def test_letting_go_off_the_chip_says_nothing_and_cuts_nothing(driven):
-    r, d, st = driven
-    d.run(d.move(CHIP), d.press(True), d.wait(1), d.move((5.0, 5.0)), d.press(False), d.wait(1))
-    assert st["note"] == "" and "take_over_asked" not in st
-    assert HUECYCLE in wires(r) and THROUGH not in wires(r)
-
-
-@pytest.mark.parametrize("plan", [
-    several(4),
-    several(1, "doublevision.2", "output.1.a-rather-long-node-name-indeed"),
-    several(3, "doublevision.2.a-long-source-name-for-the-wrap", "output.1"),
-], ids=["count", "one-long", "three-long"])
-def test_the_chip_fits_the_narrowest_pane(driven, plan):
-    """REVIEW.md: a widget fits the narrowest place it is drawn (`SIDE_MIN`)."""
-    r, d, st = driven
-    st["side_w"] = ui_graph.SIDE_MIN
-    spec = ui_graph.group_edit(r.panel).graph.spec
-    st["take_over_plan"] = (spec, GID, plan)
-    d.run(d.wait(3))
-    assert st["details_rect"][1][0] == ui_graph.SIDE_MIN
-    assert not [k for k in _spills(d, st) if k[0].endswith("take_over")]

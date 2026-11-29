@@ -27,7 +27,6 @@ import http.server
 import json
 import sys
 import threading
-import wave
 from pathlib import Path
 
 import numpy as np
@@ -150,10 +149,6 @@ def run_geometry(pw, url: str) -> None:
 
 
 # ------------------------------------------------------------------- audio
-
-def wav_duration(path: Path) -> float:
-    with wave.open(str(path), "rb") as w:
-        return w.getnframes() / w.getframerate()
 
 
 def record_audio_run(pw, url: str, clip: Path, settings: dict) -> tuple[list[list[float]], float]:

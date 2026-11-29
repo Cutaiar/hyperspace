@@ -340,7 +340,6 @@ class _Windows:
         return (960, 720)
 
 
-
 def test_window_zoom_reads_the_display_the_window_is_on():
     assert placement.window_zoom(_Windows((100, 100)), None) == pytest.approx((2046 / 1080) ** 0.5)
     assert placement.window_zoom(_Windows((4000, 1200)), None) == pytest.approx(1.3)

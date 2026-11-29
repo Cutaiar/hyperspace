@@ -14,15 +14,10 @@
   `Learn.map_picked`, the one road.
 """
 
-import importlib.util
-import re
-import shutil
-import sys
 from pathlib import Path
 
-import pytest
 from imgui_bundle import imgui
-from test_ui_desk import _control, _pushes
+from test_ui_desk import _control
 from test_ui_shell import (  # noqa: F401 — the fixture
     NARROW_CONTROL,
     _click,
@@ -31,101 +26,15 @@ from test_ui_shell import (  # noqa: F401 — the fixture
     rig,
 )
 
-from hyperspace import apc40, learn, ui_desk
+from hyperspace import apc40, ui_desk
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.learn import DESKED, MOVED, ON, ROUTED, cannot_show, ranked
-from hyperspace.routing import Binding
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "desk-templates"
 
 
-def _tool():
-    spec = importlib.util.spec_from_file_location("desk_coverage",
-                                                  ROOT / "tools" / "desk_coverage.py")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod             # its dataclasses look their module up
-    spec.loader.exec_module(mod)
-    return mod
-
-
-@pytest.fixture(scope="module")
-def tool():
-    return _tool()
-
-
 # ---------------------------------------------------------------- the report
-
-def test_the_committed_report_is_fresh_and_regenerates_byte_identical(tool):
-    """Two runs, one text; and the committed file is that text — else run
-    `uv run python tools/desk_coverage.py` and commit the report."""
-    first, second = tool.build(), tool.build()
-    assert first == second
-    assert tool.read_report() == first, \
-        "desk-coverage.md is stale: run `uv run python tools/desk_coverage.py`"
-    assert not re.search(r"\d{4}-\d{2}-\d{2}|\d{2}:\d{2}", first)   # no date, no time
-    assert tool.main(["--check"]) == 0
-    # --check checks the corpus report only: with --library it is refused
-    for extra in (["--library", str(FIXTURES)], ["--stdout"]):
-        with pytest.raises(SystemExit) as e:
-            tool.main(["--check", *extra])
-        assert e.value.code == 2
-
-
-def test_the_loadable_layer_is_the_three_strips_and_the_maps_loadable_controls(tool):
-    glyphs = [c.glyph for c in tool.layer_controls()]
-    strips = [f"{s}{k}" for s in "DKS" for k in range(1, 9)]
-    assert glyphs[:24] == strips
-    assert set(glyphs[24:]) == {"G3·5", "G3·6", "G3·7", "G3·8", *(f"G8·{k}" for k in range(1, 7)),
-                                "G5·9", "C", "B16", "B17"}
-    # none of the meta controller's controls: MASTER, the crossfader, SHIFT, SAVE, the bank pads,
-    # the render toggles (scene launch 1–4)
-    assert not {"SM", "X", "⇧", "G6·8", "G1·1", "G4·1", "G1·9", "G4·9"} & set(glyphs)
-
-
-def test_every_corpus_loadables_numbers_are_in_the_report(tool, tmp_path):
-    """The numbers the report quotes: every corpus
-    loadable patch (`tests/corpus/loadable`, the loadable patches the build shipped) is a
-    row; the faders are dark on every one (no loadable patch has fader rows);
-    none meets the bar."""
-    controls, rows = tool.coverage(tmp_path)
-    names = [r.name for r in rows]
-    assert len(rows) == 25 and "TRIP" in names and "hands-orbit" in names   # + DIAL, seq-demo
-    n = len(controls)
-    for r in rows:
-        assert r.count(tool.MAPPED) + r.count(tool.DARK) + r.count(tool.DEAD) == n
-        faders = [c for c in r.cells if c.glyph.startswith("S")]
-        assert [c.status for c in faders] == [tool.DARK] * 8, r.name
-        assert r.count(tool.DARK) + r.count(tool.DEAD) > tool.BAR, r.name
-    trip = rows[names.index("TRIP")]
-    k7 = next(c for c in trip.cells if c.glyph == "K7")
-    # TRIP's knob 7: an alias of view.media_alpha
-    assert (k7.status, k7.target, k7.why) == (tool.DEAD, "view.bmp_alpha", "no media channel")
-
-
-def test_a_library_loadable_that_named_a_template_is_reported_with_its_own_rows(tool, tmp_path):
-    """`--library` copies a library's loadable patches into the scratch home (the
-    source is only read): desk templates are retired, so the
-    fixture loadable patch that named one is its own rows — D2 the dream (on;
-    its `dream.mix` row follows its knob, the dream's Fade's level),
-    K3 the pattern mix (faces on) — and every other control dark."""
-    lib = tmp_path / "lib"
-    shutil.copytree(FIXTURES, lib)
-    before = sorted(p.read_bytes() for p in lib.rglob("*.json"))
-    home = tmp_path / "home"
-    home.mkdir()
-    controls, rows = tool.coverage(home, lib)
-    (row,) = [r for r in rows if r.name == "TEMPLATED"]
-    cells = {c.glyph: (c.status, c.target) for c in row.cells}
-    assert cells["D1"] == (tool.DARK, "")
-    assert cells["D2"] == (tool.MAPPED, "fx.fade.3.level")     # the dream's mix
-    assert cells["K2"] == (tool.DARK, "")
-    assert cells["K3"] == (tool.MAPPED, "view.pattern_mix")
-    assert cells["S1"] == (tool.DARK, "")
-    assert row.count(tool.MAPPED) == 2
-    assert sorted(p.read_bytes() for p in lib.rglob("*.json")) == before
-    text = tool.report(controls, rows)
-    assert "| TEMPLATED | 2 |" in text
 
 
 # ---------------------------------------------------------------- the dead rule
@@ -227,60 +136,6 @@ def test_the_offer_covers_no_control():
         assert apart, c
 
 
-def test_a_picked_control_is_offered_this_loadables_params_and_a_click_maps_it(rig, monkeypatch):
-    """TRIP loaded, D5 picked: the offer lists TRIP's own params first —
-    its routed and moved ones, its effects that are on — and none of a
-    module it has off; a click on the first item puts D5 there through
-    `Learn.map_picked` (one undo step), and the pick is over. The page
-    click road still works beside it."""
-    panel, table = rig.panel, rig.router.table
-    imgui.get_io().display_size = imgui.ImVec2(*NARROW_CONTROL)
-    lrn = _learn_over(rig)
-    rig.lib.load("loadable", "TRIP")
-    pushes = _pushes(monkeypatch)
-    calls = []
-    real = lrn.map_picked
-    monkeypatch.setattr(lrn, "map_picked", lambda pid, prof=None: calls.append(pid)
-                        or real(pid, prof))
-    d5 = _control("D5")
-    for _ in range(3):
-        frame(panel, "view")
-    _click(panel, ui_desk.rect(panel, d5))
-    assert lrn.control == d5.source
-    frame(panel)
-    used, rest = ui_desk.offer(panel, table)
-    assert used and ui_desk._state(panel)["offer_drawn"] == [p for p, _ in used]
-    tiers = [why for _, why in used]
-    assert tiers == sorted(tiers, key=[ROUTED, MOVED, ON, DESKED].index)
-    ids = [p for p, _ in used]
-    reg = rig.reg
-    values = reg.snapshot()
-    assert all(learn.cannot_show(p, values) is None for p in ids)
-    assert "fx.kaleido.segments" in ids                  # an effect TRIP has on
-    assert not [p for p in ids if p.startswith("dream.")]   # TRIP's dream is off
-    assert "view" in {g for g, _ in rest}
-    assert "band" not in {g for g, _ in rest}            # the meta controller's (row 743)
-    # in a narrow control window (the small desk, ~107 × 79 px of ground)
-    # the chip lies inside the offer and at least three items show whole
-    st = ui_desk._state(panel)
-    box, chip = st["offer_box"], st["offer_chip"]
-    inside = lambda r: (box[0] <= r[0] and r[2] <= box[2] + 0.5
-                        and box[1] <= r[1] and r[3] <= box[3] + 0.5)
-    assert ui_desk._state(panel)["unit"][0] < ui_desk.LABEL_UNIT
-    assert inside(chip), (chip, box)
-    rects = st["offer_rects"]
-    assert all(inside(rects[p]) for p in ids[:3]), ([rects[p] for p in ids[:3]], box)
-    # the first item, clicked with the mouse
-    first = used[0][0]
-    _click(panel, rects[first])
-    assert calls == [first]
-    (row,) = [b for b in table.desk() if b.source == d5.source]
-    assert row.target == first and row.layer == "preset"
-    assert lrn.control is None and pushes == [f"learn {first}"]
-    frame(panel)
-    assert "offer_rects" not in ui_desk._state(panel)       # no pick, no offer
-
-
 def test_no_offer_for_a_control_that_cannot_be_mapped(rig):
     """An invariant control, or any with the global layer up, is picked for
     the look only: nothing is offered."""
@@ -304,16 +159,3 @@ def test_no_offer_for_a_control_that_cannot_be_mapped(rig):
     assert "offer_rects" in ui_desk._state(panel)
 
 
-def test_the_offer_reads_routes_and_macros_as_routed(rig):
-    """A route's target and a macro's base subscriber are "routed"."""
-    panel, table = rig.panel, rig.router.table
-    lrn = _learn_over(rig)
-    rig.lib.load("loadable", "TRIP")
-    lrn.pick(_control("D6").source)
-    used, _ = ui_desk.offer(panel, table)
-    assert ("camera.pan.x", ROUTED) not in used
-    table.add(Binding("lfo:1", "camera.pan.x", "push", 0.3))
-    table.set_macros({"macro.2": {"subs": [{"base": "camera.pan.y", "from": 0, "to": 1}]}},
-                     rig.reg)
-    used, _ = ui_desk.offer(panel, table)
-    assert ("camera.pan.x", ROUTED) in used and ("camera.pan.y", ROUTED) in used

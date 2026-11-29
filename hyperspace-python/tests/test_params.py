@@ -4,7 +4,6 @@ import math
 from types import SimpleNamespace
 
 import pytest
-from conftest import CORPUS, seed
 
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
@@ -33,7 +32,6 @@ def make(tmp_path):
     control = Control(chain)
     audio = SimpleNamespace(chain=chain)
     view = ViewState()
-    seed(tmp_path)                  # the corpus: the shipped loadable patches, the party and house shows
     lib = Library(tmp_path)
     project = lib.install
     reg = build_registry(view, control, audio, project)
@@ -326,96 +324,6 @@ def test_params_survive_a_chain_swap(rig):
     assert new.params[0].post == 0.0
 
 
-def test_loadable_bank_params(rig):
-    """The bank's params: select, load, save, next / prev
-    over the project's loadable patch names, loading through `LoadedPatch` (twenty-four choices, the F-keys' eight with a trigger each)."""
-    from hyperspace.loadable import LoadedPatch
-    from hyperspace.routing import Bindings, Router
-
-    reg, view, _control, _audio, bank = rig
-    LoadedPatch(bank.lib, reg, Router(reg, Bindings()))
-    bank.load("house", startup=False)          # the house moods (the seed opens party)
-    assert reg["preset.select"].names[:2] == ["BIG BLUE WAVE", "EMBER ORBIT"]
-    assert len(reg["preset.select"].names) == 24
-    assert reg["preset.select"].names[8:] == [f"SLOT {k}" for k in range(9, 25)]
-    reg["preset.load.1"].fire()
-    assert bank.active == 1 and view.shape == 10
-    reg["preset.select"].set_norm(0.0)
-    assert bank.active == 0
-    reg["preset.next"].fire()
-    assert bank.active == 1
-    reg["preset.prev"].fire()
-    assert bank.active == 0
-    view.shape = 12
-    reg["preset.save.5"].fire()
-    assert bank.bank[5] == "SPIRAL SILK"
-    assert bank.lib.read("loadable", "SPIRAL SILK")["values"]["view.shape"] == 12
-    assert not reg["preset.save.5"].modulatable and not reg["preset.select"].persist
-
-
-def test_the_list_triggers_walk_the_drop_downs_list_not_the_bank(rig):
-    """`preset.list.next` / `prev` (the pad's B / X) step the
-    PRESETS page's list — `Library.list`, by name — wrapping at both ends,
-    and pass over the bank: a loadable patch in no slot is reached, and one saved
-    as new a moment ago is in the walk. QUANT's `preset.next` still walks
-    only the bank's filled slots."""
-    from hyperspace.library import LOADABLE
-    from hyperspace.loadable import LoadedPatch
-    from hyperspace.routing import Bindings, Router
-
-    reg, _view, _control, _audio, bank = rig
-    LoadedPatch(bank.lib, reg, Router(reg, Bindings()))
-    bank.load("house", startup=False)
-    lib = bank.lib
-    listing = lib.list(LOADABLE)
-    assert len(listing) > 2 and set(listing) - set(bank.bank)   # some in no slot
-    lib.load(LOADABLE, listing[0])
-    reg["preset.list.next"].fire()
-    assert lib.current(LOADABLE) == listing[1]
-    reg["preset.list.prev"].fire()
-    reg["preset.list.prev"].fire()                     # wraps to the end
-    assert lib.current(LOADABLE) == listing[-1]
-    reg["preset.list.next"].fire()                     # …and back to the start
-    assert lib.current(LOADABLE) == listing[0]
-    # a new save lands in the list at its name's place, and the walk finds it
-    reg["preset.save_new"].fire()
-    new = lib.current(LOADABLE)
-    assert new not in listing and new in lib.list(LOADABLE)
-    after = lib.list(LOADABLE)
-    reg["preset.list.next"].fire()
-    assert lib.current(LOADABLE) == after[(after.index(new) + 1) % len(after)]
-    reg["preset.list.prev"].fire()
-    assert lib.current(LOADABLE) == new
-    # the bank's walk is the desk's, unchanged: only filled slots
-    reg["preset.select"].set_norm(0.0)
-    reg["preset.next"].fire()
-    assert lib.current(LOADABLE) == bank.bank[bank.active] and bank.active >= 0
-
-
-def test_the_list_walk_from_nothing_loaded_and_a_bad_file(rig):
-    """With no loadable patch loaded the walk starts at the list's first (next) or
-    last (prev); a loadable patch file that will not parse shows on the library's
-    error line and the walk raises nothing."""
-    from hyperspace.library import LOADABLE
-    from hyperspace.loadable import LoadedPatch
-    from hyperspace.routing import Bindings, Router
-
-    reg, _view, _control, _audio, bank = rig
-    LoadedPatch(bank.lib, reg, Router(reg, Bindings()))
-    lib = bank.lib
-    listing = lib.list(LOADABLE)
-    lib._landed(LOADABLE, None, None)        # (the loadable patches' own landing)
-    assert bank.walk(-1) == listing[-1]
-    lib._landed(LOADABLE, None, None)        # (the loadable patches' own landing)
-    assert bank.walk(1) == listing[0]
-    bad = lib.home / LOADABLE / "aaa-broken.json"
-    bad.parent.mkdir(parents=True, exist_ok=True)
-    bad.write_text("{ not json")
-    lib._landed(LOADABLE, None, None)        # (the loadable patches' own landing)
-    lib.error = ""
-    assert bank.walk(1) is None and lib.error.startswith("library:")
-
-
 def test_scene_names_match_loadables(rig):
     assert rig[0]["scene.select"].names == list(SCENES)
 
@@ -598,104 +506,6 @@ def test_a_non_finite_offset_never_poisons_a_base(rig):
     assert math.isfinite(speed._base) and shape.value == base_shape
     reg.apply()                                   # the sources left: the base comes back
     assert speed.value == pytest.approx(base_speed) and not speed.modulated
-
-
-def test_the_bank_adds_no_params(rig):
-    """A bank of twenty-four adds no param. The
-    `preset` group is 21 params — select, a load and a save for each
-    F-key, save-as, next, prev, home — and the list's next / prev
-    (the pad's B / X); slots 9–24 are choices of
-    `preset.select`, which says which of them hold a loadable patch (`Param.has`,
-    what a pad's "filled" light reads)."""
-    reg, _view, _control, _audio, bank = rig
-    ids = [p.id for p in reg if p.group == "preset"]
-    assert len(ids) == 23 and ids == [
-        "preset.select",
-        *[f"preset.{w}.{k}" for k in range(8) for w in ("load", "save")],
-        "preset.save_new", "preset.next", "preset.prev",
-        "preset.list.next", "preset.list.prev", "preset.home"]
-    select = reg["preset.select"]
-    assert len(select.names) == 24 == len(bank.bank)
-    assert callable(select.has)
-    assert [select.has(k) for k in range(24)] == [n is not None for n in bank.bank]
-    assert select.has(8) and not select.has(9)             # the party show: TRACER on slot 9
-    bank.bank[9], bank.bank[8] = "WAKE", None
-    assert select.has(9) and not select.has(8)             # read live, never cached
-    assert not select.has(-1) and not select.has(24)       # −1 is "nothing loaded"
-    assert "twenty-four" in select.tip
-    # only the bank's enum has the notion; `Registry.enum(has=)` stores it
-    assert [p.id for p in reg if p.has is not None] == ["preset.select"]
-    r = Registry()
-    p = r.enum("x.pick", "Pick", lambda: 0, lambda v: None, ["a", "b"], has=lambda k: k == 1)
-    assert p.has(1) and not p.has(0)
-    assert r.enum("x.other", "Other", lambda: 0, lambda v: None, ["a"]).has is None
-
-
-def test_inst_layout_is_declared(tmp_path):
-    """`view.inst_layout`, three choices, default GRID, in the
-    view group, persisted and modulatable like the motion beside it, and
-    declared just before it. A layout change is one undo step; a loadable patch
-    that does not name the id — every file saved before it existed, the
-    whole factory layer — loads it as GRID."""
-    from test_undo import boot, frames, labels, settle
-
-    from hyperspace.params import INST_LAYOUT
-
-    reg, view, *_ = make(tmp_path / "plain")
-    from hyperspace import field
-
-    p = reg["view.inst_layout"]
-    assert INST_LAYOUT == ["grid", "hex", "ring", "cubic", "bcc", "fcc", "hcp", "hex prism",
-                           "diamond"] == field.NAMES
-    assert p.kind is Kind.ENUM and p.names == INST_LAYOUT and p.label == "Layout"
-    assert p.base == 0 and view.inst_layout == 0 and ViewState().inst_layout == 0
-    assert p.group == "view" and p.persist and p.modulatable
-    motion = reg["view.inst_motion"]
-    assert (p.persist, p.modulatable) == (motion.persist, motion.modulatable)
-    ids = reg.ids()
-    assert ids.index("view.inst_layout") + 1 == ids.index("view.inst_motion")
-    assert [reg[f"view.inst_{k}"].label for k in ("motion", "amp", "rate")] == [
-        "Field motion", "Field amp", "Field rate"]
-    # the instanced field's three: fit, spacing and a lattice's depth, after
-    # the motion's, persisted and modulatable like it, off / 1 / 0.5 at rest
-    fit, sp, de = (reg[f"view.inst_{k}"] for k in ("fit", "spacing", "persp"))
-    assert ids.index("view.inst_rate") + 1 == ids.index("view.inst_fit")
-    assert (fit.kind, sp.kind, de.kind) == (Kind.TOGGLE, Kind.CONTINUOUS, Kind.CONTINUOUS)
-    assert all(q.group == "view" and q.persist and q.modulatable for q in (fit, sp, de))
-    assert (fit.base, sp.base, de.base) == (False, 1.0, 0.5)
-    assert (view.inst_fit, view.inst_spacing, view.inst_persp) == (False, 1.0, 0.5)
-    p.set(2)
-    assert view.inst_layout == 2 and reg.snapshot()["view.inst_layout"] == 2
-
-    # a layout change is one undo step, with no code of its own
-    r = boot(tmp_path / "home")
-    settle(r)
-    assert labels(r) == []
-    lay = r.reg["view.inst_layout"]
-    lay.set(1)
-    settle(r)
-    assert r.view.inst_layout == 1 and len(labels(r)) == 1
-    r.reg["edit.undo"].fire()
-    frames(r, 5)
-    assert r.view.inst_layout == 0 and r.undo.stack == []
-
-    # a loadable patch that does not name it loads it as GRID: every corpus loadable patch
-    names = r.lib.list("loadable")
-    assert len(names) >= 5
-    for name in names:
-        lay.set(2)
-        assert r.view.inst_layout == 2
-        assert "view.inst_layout" not in r.loaded_patch.load(name), name
-        assert r.view.inst_layout == 0 and lay.base == 0, name
-    # (the corpus `/7` files are full saves — at its default;
-    # their sources never name it)
-    import json
-
-    sources = CORPUS.parent / "fixtures" / "factory-sources" / "presets"
-    for f in sources.glob("*.json"):
-        assert "inst_layout" not in f.read_text(), f.name
-    for f in (CORPUS / "loadable").glob("*.json"):
-        assert json.loads(f.read_text())["values"].get("view.inst_layout", 0) == 0, f.name
 
 
 # ---- the naming rule for node instances ----

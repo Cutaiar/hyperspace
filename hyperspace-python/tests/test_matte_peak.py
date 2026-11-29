@@ -105,7 +105,6 @@ def test_a_saved_matte_draws_as_it_did(ctx):
     assert np.abs(row - want).max() <= 1.0
 
 
-
 def _key(ctx, level, soft, m, ramp) -> float:
     """Key's ramp (`glsl.KEY_RAMP`, peak) for one grey pixel `m`, read back as float."""
     prog = ctx.program(

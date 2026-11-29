@@ -1,6 +1,6 @@
 """The PRESETS page (one tier — nothing is factory, nothing is
 hidden) — headless imgui over the controls rig (tests/test_ui_shell.py),
-on a home seeded with the corpus, which opens the party show.
+on a scratch home.
 
 Top to bottom (ui_loadable.page): the preset strip — ◀ name ● ▶ · new ·
 save · as…, the name a readout — then every loadable patch as a list that fills
@@ -11,12 +11,10 @@ pills, no "starts on", no loadable patch combo, no module-preset fold.
 """
 
 import json
-import re
 from pathlib import Path
 
 import pytest
 from imgui_bundle import imgui
-from test_ui_routing import _drawn
 from test_ui_shell import (  # noqa: F401 — the fixture
     CONTROL_SIZE,
     _click,
@@ -25,13 +23,12 @@ from test_ui_shell import (  # noqa: F401 — the fixture
     rig,
 )
 
-from hyperspace import ui, ui_kit, ui_loadable, ui_pane
+from hyperspace import ui, ui_kit, ui_loadable
 from hyperspace.library import HOME_UNSET, LOADABLE, PATCHES, RETIRED_MODULES
 from hyperspace.ui import PAGE_KEYS
 
 ACID_WASH = Path(__file__).resolve().parent / "fixtures" / "patches" / "acid-wash.json"
 # what the page must never say: whole words, lower case
-BANNED = r"\b(starts on|f[1-8]|hidden|factory|slots?|project|startup|module patches?)\b"
 
 
 def _overlap(a, b) -> bool:
@@ -48,25 +45,6 @@ def _page(panel, n: int = 2):
     for _ in range(n - 1):
         page_frame(panel)
     return ui_loadable._state(panel)
-
-
-def _labels(monkeypatch) -> dict[str, list]:
-    """Every widget label the page hands imgui — buttons (the chips), the
-    selectables (the rows, with whether each was selected), the headers,
-    the name field's hint — appended to as frames draw."""
-    got: dict[str, list] = {"button": [], "selectable": [], "header": [], "hint": []}
-    button, selectable = imgui.button, imgui.selectable
-    header, field = imgui.collapsing_header, imgui.input_text_with_hint
-    monkeypatch.setattr(imgui, "button", lambda label, *a, **k: (
-        got["button"].append(label), button(label, *a, **k))[1])
-    monkeypatch.setattr(imgui, "selectable", lambda label, *a, **k: (
-        got["selectable"].append((label, bool(a[0]) if a else False)),
-        selectable(label, *a, **k))[1])
-    monkeypatch.setattr(imgui, "collapsing_header", lambda label, *a, **k: (
-        got["header"].append(label), header(label, *a, **k))[1])
-    monkeypatch.setattr(imgui, "input_text_with_hint", lambda label, hint, *a, **k: (
-        got["hint"].append(hint), field(label, hint, *a, **k))[1])
-    return got
 
 
 def _open_patches(monkeypatch):
@@ -100,55 +78,6 @@ def test_the_page_is_strip_then_show_and_lists_no_patch_to_load(rig):  # noqa: F
     assert page["group"] == "loadable"
 
 
-def test_the_strips_name_is_a_readout_and_opens_no_list(rig, monkeypatch):  # noqa: F811
-    """The name on the loadable patches' strip reads what is loaded ("—" for
-    nothing) and a click on it opens nothing: the list is the page."""
-    panel, lib = rig.panel, rig.lib
-    got = _labels(monkeypatch)
-    _page(panel)
-    st = ui_loadable._state(panel)
-
-    def said() -> str:          # what the name's button reads: the stock button's or the kit's
-        if ui_kit.ready():
-            return st["names"]["loadable"]
-        return next(b for b in got["button"] if b.endswith("##name")).split("##")[0]
-    assert said() == "—"
-    lib.load("loadable", "TRIP")
-    got["button"].clear()
-    page_frame(panel)
-    assert said() == "TRIP"
-    _click(panel, st["rects"]["strip.loadable.name"])
-    page_frame(panel)
-    assert "list" not in st                                       # no popup list opened
-    assert lib.current("loadable") == "TRIP"
-
-
-def test_the_trash_foot_shows_only_while_the_trash_holds_something_and_restores(
-        rig, tmp_path):  # noqa: F811
-    """"trash (n) ▸" under the strip only while the trash holds a file;
-    its popup lists them with `restore`, which puts the file back in the
-    library — and the line goes again."""
-    panel, lib = rig.panel, rig.lib
-    st = _page(panel)
-    assert st["page"]["foot"] == [] and "trash" not in st["page"]["rects"]
-    assert lib.delete("loadable", "DIAL")
-    ui_loadable.invalidate(panel, "loadable")
-    page_frame(panel)
-    page_frame(panel)
-    assert st["page"]["foot"] == ["trash (1) ▸"]
-    _click(panel, st["page"]["rects"]["trash"])
-    page_frame(panel)
-    view = st["trash_view"]
-    assert [(g, n) for g, n, _when in view["rows"]] == [("loadable", "DIAL")]
-    assert view["empty"] == "empty trash…"
-    _click(panel, view["rects"]["restore.0"])
-    assert lib.status == "restored DIAL" and "DIAL" in lib.list("loadable")
-    assert (tmp_path / "loadable" / "dial.json").is_file() and lib.trash() == []
-    page_frame(panel)
-    page_frame(panel)
-    assert st["page"]["foot"] == [] and "trash" not in st["page"]["rects"]
-
-
 def test_the_shows_row_is_never_covered(rig):  # noqa: F811
     """The name, open ▾, save, as… and new share a row and none covers
     another; the row sits under its own line."""
@@ -173,113 +102,6 @@ def _dirty(r):
     reg = r.reg
     reg["view.bright"].set(reg["view.bright"].value * 0.5 + 0.1)
     assert r.lib.is_dirty("loadable")
-
-
-def test_the_dots_are_clean_after_a_load(rig):  # noqa: F811
-    """Right after a loadable patch loaded, no rail dot is lit and the
-    show is not unsaved — every dot compares against the loaded patch or
-    show. An edit brings the loadable patch's back; a meta controller move the show's."""
-    panel, lib, reg = rig.panel, rig.lib, rig.reg
-    for name in ("TRIP", "WAKE", "BIG BLUE WAVE"):
-        lib.load("loadable", name)
-        groups = [g for _k, _t, grp, _b in ui_pane.SECTIONS for g in grp]
-        lit = [g for g in groups if ui_loadable.dirty(panel, g)]
-        assert lit == [], f"{name}: dirty dots on {lit}"
-        assert not lib.install.is_dirty(), "the show is not unsaved"
-    page_frame(panel, "loadable")
-    reg["view.bright"].set_value(reg["view.bright"].value + 1.0)   # an edit: the dot comes back
-    assert ui_loadable.dirty(panel, "view") and ui_loadable.dirty(panel, "loadable")
-    assert not lib.install.is_dirty()                     # a performance move: the loadable patch's
-    reg["master.gain"].set(reg["master.gain"].value + 1.0)  # a meta controller move: the show's
-    assert ui_loadable.dirty(panel, "master") and lib.install.is_dirty()
-
-
-def test_the_dot_is_a_twelve_pixel_disc_and_save_is_lit_while_dirty(rig):  # noqa: F811
-    """The dot is a filled red disc 12 px across (`ui.DOT_R`),
-    centred on the name's line, right of the name; while it shows the
-    save chip is the lit one (solid red) and reads "save" — one tier, the
-    only word it has. The row does not grow. Saved: the dot goes and the
-    chip is quiet again."""
-    panel, lib = rig.panel, rig.lib
-    lib.load("loadable", "BIG BLUE WAVE")
-    st = _page(panel)
-    clean = dict(st["rects"])
-    assert "strip.loadable.dot" not in clean
-    assert st["save"]["strip.loadable"] == ("save", False)
-    assert ui_loadable.save_label(lib, "loadable") == "save"
-    assert ui_loadable.save_tip(lib, "loadable") == (
-        "Write the settings over BIG BLUE WAVE (the old file goes to the trash)")
-    _dirty(rig)
-    page_frame(panel)
-    page_frame(panel)
-    rects = st["rects"]
-    x0, y0, x1, y1 = rects["strip.loadable.dot"]
-    assert x1 - x0 == y1 - y0 == 2 * ui.DOT_R == 12
-    name = rects["strip.loadable.name"]
-    assert abs((y0 + y1) / 2 - (name[1] + name[3]) / 2) < 0.5     # on the name's middle
-    assert name[2] <= x0 and x1 <= rects["strip.loadable.new"][0]   # between the name and new
-    assert st["save"]["strip.loadable"] == ("save", True)          # lit while dirty
-    for key in ("strip.loadable.name", "strip.loadable.new", "strip.loadable.save",
-                "strip.loadable.as", "show.name"):
-        assert rects[key][1] == clean[key][1] and rects[key][3] == clean[key][3], key
-    _click(panel, rects["strip.loadable.save"])
-    assert not lib.is_dirty("loadable") and lib.status == "patch: saved BIG BLUE WAVE"
-    assert [t.name for t in lib.trash()] == ["BIG BLUE WAVE"]      # the old text, kept
-    page_frame(panel)
-    assert "strip.loadable.dot" not in st["rects"]
-    assert st["save"]["strip.loadable"] == ("save", False)
-    # nothing loaded: "save", disabled, and the hover says what as… does
-    lib.reland("loadable", (None, None, None))
-    assert ui_loadable.save_label(lib, "loadable") == "save"
-    assert ui_loadable.save_tip(lib, "loadable").startswith("No patch loaded")
-
-
-def test_save_writes_over_the_loaded_loadables_own_file(rig, tmp_path):  # noqa: F811
-    """Save on a loaded patch writes its own file over — the one the list
-    found it by — and keeps the old text in the trash; the list still holds
-    the name once. TRIP's file is `party-trip.json` (the corpus kept the
-    stems the build shipped, as the owner's migrated library may): a save
-    must not leave a second TRIP beside it."""
-    panel, lib = rig.panel, rig.lib
-    lib.load("loadable", "TRIP")
-    path = lib.path_of("loadable", "TRIP")
-    assert path == tmp_path / "loadable" / "party-trip.json"
-    was = path.read_bytes()
-    _dirty(rig)
-    st = _page(panel)
-    _click(panel, st["rects"]["strip.loadable.save"])
-    assert not lib.is_dirty("loadable") and lib.current("loadable") == "TRIP"
-    assert lib.path_of("loadable", "TRIP") == path and path.read_bytes() != was
-    assert [t.name for t in lib.trash()] == ["TRIP"]
-    assert lib.list("loadable").count("TRIP") == 1 and len(lib.list("loadable")) == 25
-    assert sorted(p.name for p in (tmp_path / "loadable").glob("*trip*")) == ["party-trip.json"]
-
-
-def test_the_loadable_strip_has_no_reset_and_does_not_overlap(rig, monkeypatch):  # noqa: F811
-    """The preset strip drops `reset` (on a document kind `Library.reset`
-    loads a loadable patch called "default", and none is there): at the control
-    size, the longest name loaded and dirty, the strip's items — name ● ·
-    new · save · as… — clear one another and the page's edge."""
-    panel, lib = rig.panel, rig.lib
-    assert lib.default_name("loadable") is None                 # what reset would load: none
-    imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    longest = max(lib.list("loadable"), key=lambda n: (len(n), n))
-    lib.load("loadable", longest)
-    lib.warning = ""        # (the rig has no envelopes: the `/7`'s env ids are unknown here)
-    _dirty(rig)
-    st = _page(panel, 3)
-    rects = st["rects"]
-    assert "strip.loadable.reset" not in rects
-    assert st["save"]["strip.loadable"] == ("save", True)
-    page_right = st["page"]["right"]
-    items = {k: r for k, r in rects.items() if k.startswith("strip.loadable.")}
-    assert set(items) == {f"strip.loadable.{k}" for k in ("name", "dot", "new", "save", "as")}
-    keys = sorted(items)
-    for i, a in enumerate(keys):
-        assert items[a][2] <= page_right + 1, a
-        for b in keys[i + 1:]:
-            assert not _overlap(items[a], items[b]), (a, b)
-    assert not any(k.startswith("strip.") and not k.startswith("strip.loadable.") for k in rects)
 
 
 @pytest.mark.parametrize("width", [258.0, 340.0, 600.0])
@@ -372,36 +194,6 @@ def test_new_then_save_never_writes_over_a_loadable_named_untitled(rig):  # noqa
     assert not lib.loaded_patch.unsaved
 
 
-def test_the_routing_head_draws_save_and_as_over_the_loadables(rig):  # noqa: F811
-    """ROUTING's head is the preset strip's save / as… over the same
-    `presets` group (ui_routing.head): the same words, lit while dirty,
-    `Library.overwrite` on a click; its as… is the strip's name field
-    under the head's own key."""
-    from hyperspace import ui_routing
-
-    panel, lib = rig.panel, rig.lib
-    lib.load("loadable", "BIG BLUE WAVE")
-    page_frame(panel, "routing")
-    page_frame(panel)
-    st = ui_loadable._state(panel)
-    assert st["save"]["head"] == ("save", False) and "head.save" in st["rects"]
-    assert "head.dot" not in st["rects"]
-    _dirty(rig)
-    page_frame(panel)
-    page_frame(panel)
-    assert st["save"]["head"] == ("save", True) and "head.dot" in st["rects"]
-    _click(panel, st["rects"]["head.save"])
-    assert not lib.is_dirty("loadable") and lib.status == "patch: saved BIG BLUE WAVE"
-    page_frame(panel)
-    assert st["save"]["head"] == ("save", False) and "head.dot" not in st["rects"]
-    ui_loadable._begin_naming(panel, ui_routing.NAMING, "Mine")
-    page_frame(panel)
-    ui_routing._save_as(panel, "Mine")
-    st["naming"] = None
-    page_frame(panel)
-    assert lib.current("loadable") == "Mine" and (lib.home / "loadable" / "mine.json").is_file()
-
-
 # ------------------------------------------------------------ the trash
 
 def _trash_view(panel):
@@ -426,64 +218,6 @@ def test_old_trash_rows_say_so_and_nothing_to_empty_draws_no_chip(rig, monkeypat
     assert view["rows"] == [("loadable", "GONE", "Oct 1 12:00")]
     assert view["tags"] == ["patch · library"] and view["old"] == 1
     assert view["empty"] is None and "empty" not in view["rects"]
-
-
-def test_empty_asks_once_and_disarms(rig, tmp_path):  # noqa: F811
-    """"empty trash…" asks once, in place, no modal: one click arms it —
-    "delete N files for good? — click again" — and empties nothing; a
-    second click within four seconds empties. The time running out, any
-    other click, or the popup closing disarms it. Real clicks on the trash
-    popup, opened from the list's foot."""
-    panel, lib = rig.panel, rig.lib
-    io = imgui.get_io()
-    imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-
-    def fill():
-        lib.load("loadable", "TRIP")
-        lib.save_as("loadable", "A MINE")
-        lib.delete("loadable", "A MINE")
-        ui_loadable.invalidate(panel, "loadable")
-
-    fill()
-    st, view = _trash_view(panel)
-    assert view["rows"] and view["empty"] == "empty trash…"
-    files = [t.path for t in lib.trash()]
-    _click(panel, view["rects"]["empty"])
-    view = st["trash_view"]
-    assert view["empty"] == "delete 1 file for good? — click again"
-    assert all(p.exists() for p in files)                     # one click empties nothing
-    # the time runs out
-    io.delta_time = ui_loadable.EMPTY_S + 0.5
-    page_frame(panel)
-    io.delta_time = 1 / 60
-    page_frame(panel)
-    assert st["trash_view"]["empty"] == "empty trash…"
-    _click(panel, st["trash_view"]["rects"]["empty"])         # armed again, not emptied
-    assert all(p.exists() for p in files)
-    # any other click disarms (the popup's own header, nothing there)
-    rows = st["trash_view"]["rects"]["rows"]
-    _click(panel, (rows[0], rows[1] - 18, rows[0] + 40, rows[1] - 6))
-    assert st["trash_view"]["empty"] == "empty trash…" and all(p.exists() for p in files)
-    # closing the popup disarms
-    _click(panel, st["trash_view"]["rects"]["empty"])
-    assert st["trash_view"]["empty"].startswith("delete 1 file")
-    io.add_key_event(imgui.Key.escape, True)
-    page_frame(panel)
-    io.add_key_event(imgui.Key.escape, False)
-    page_frame(panel)
-    _click(panel, (5, 5, 6, 6))                               # outside the popup
-    page_frame(panel)
-    assert st.get("empty_armed") is None
-    st, view = _trash_view(panel)
-    assert view["empty"] == "empty trash…"
-    # two clicks within the time: emptied
-    _click(panel, view["rects"]["empty"])
-    _click(panel, st["trash_view"]["rects"]["empty"])
-    assert not any(p.exists() for p in files) and lib.trash() == []
-    assert lib.status == "trash: 1 file deleted for good"
-    page_frame(panel)
-    page_frame(panel)
-    assert st["page"]["foot"] == []
 
 
 def test_the_patches_fold_lists_patches_with_rename_and_cross_and_no_pick(
@@ -536,154 +270,11 @@ def test_the_patches_fold_lists_patches_with_rename_and_cross_and_no_pick(
 
 # ------------------------------------------------------------ the show line
 
-def test_the_show_line_names_the_show_and_its_dot(rig, monkeypatch):  # noqa: F811
-    """One line says what a show is; then its name in the readout face and
-    a red ● only while it differs from its file."""
-    panel, lib, reg = rig.panel, rig.lib, rig.reg
-    texts, _ = _drawn(monkeypatch)
-    st = _page(panel)
-    assert ui_loadable.SHOW_LINE in texts and "party" in texts
-    assert "●" not in texts and "show.dot" not in st["rects"]
-    assert not lib.install.is_dirty()
-    reg["master.gain"].set(reg["master.gain"].value + 1.0)      # a meta controller move
-    texts.clear()
-    page_frame(panel)
-    assert lib.install.is_dirty() and "●" in texts and "show.dot" in st["rects"]
-    name, dot = st["rects"]["show.name"], st["rects"]["show.dot"]
-    assert name[2] <= dot[0] and not _overlap(name, dot)
-
-
-def test_open_lists_the_librarys_shows_and_picks_one(rig, monkeypatch):  # noqa: F811
-    """The open ▾ combo lists `Install.list()` — the library's shows — and
-    a pick opens that show with its startup loadable patch."""
-    panel, lib = rig.panel, rig.lib
-    assert lib.install.list() == ["house", "party"]
-    st = _page(panel)
-    assert lib.install.name == "party" and lib.current("loadable") is None
-    seen: list[str] = []
-    real = imgui.selectable
-    monkeypatch.setattr(imgui, "selectable", lambda label, *a, **k: (
-        seen.append(label), real(label, *a, **k))[1])
-    _click(panel, st["rects"]["show.menu"])                      # the combo opens
-    seen.clear()
-    page_frame(panel)
-    assert [s for s in seen if "##" not in s] == ["house", "party"]
-    monkeypatch.setattr(imgui, "selectable", lambda label, *a, **k: (
-        (True, True) if label == "house" else real(label, *a, **k)))
-    page_frame(panel)
-    assert lib.install.name == "house" and lib.install.stem == "house"
-    assert lib.current("loadable") == "BIG BLUE WAVE"             # the house show's startup
-    assert lib.install.bank[0] == "BIG BLUE WAVE" and not lib.install.is_dirty()
-
-
-def test_save_as_and_new_work_the_show(rig, tmp_path):  # noqa: F811
-    """save writes the show's file; as… is the name field under the show's
-    key, and its commit writes under the new name; new starts an unsaved
-    `untitled` show with every pad empty and nothing to start on."""
-    panel, lib, reg = rig.panel, rig.lib, rig.reg
-    proj = lib.install
-    show = tmp_path / "installs" / "party.json"
-    st = _page(panel)
-    reg["master.gain"].set(reg["master.gain"].value + 1.0)
-    assert proj.is_dirty()
-    _click(panel, st["rects"]["show.save"])
-    assert not proj.is_dirty() and lib.status == "install: saved party"
-    assert json.loads(show.read_text())["tuning"]["master.gain"] == reg["master.gain"].value
-    _click(panel, st["rects"]["show.save_as"])
-    assert st["naming"] == ui_loadable.PROJECT and st["buf"] == "party"
-    page_frame(panel)                                              # the field stands in for the row
-    ui_loadable._project_save_as(panel, "FRIDAY")
-    st["naming"] = None
-    page_frame(panel)
-    assert proj.name == "FRIDAY" and proj.path == tmp_path / "installs" / "friday.json"
-    assert proj.path.is_file() and not proj.is_dirty()
-    assert ui_loadable.names(panel, ui_loadable.PROJECT) == ["friday", "house", "party"]
-    assert (tmp_path / "last_install").read_text() == "friday\n"
-    _click(panel, st["rects"]["show.new"])
-    assert proj.name == "untitled" and proj.path is None and proj.is_dirty()
-    assert proj.bank == [None] * 24 and proj.startup is None
-    page_frame(panel)
-    page_frame(panel)
-    assert "show.dot" in st["rects"]                             # unsaved: the dot
-
 
 # ------------------------------------------------------------ the page's words
 
-def test_nothing_on_the_page_says_starts_on_f_keys_hidden_or_factory(rig, monkeypatch):  # noqa: F811
-    """No "starts on", no F-key, no hidden, no
-    factory, no slot — in any text the page draws, any hover, any widget
-    label, any rect key — with a loadable patch loaded, the trash holding a file,
-    a patch in its fold and the show line drawn. The page says show and
-    loadable patch, never project or startup."""
-    panel, lib = rig.panel, rig.lib
-    lib.load("loadable", "TRIP")
-    lib.delete("loadable", "DIAL")
-    ui_loadable.invalidate(panel, "loadable")
-    (lib.home / PATCHES).mkdir(parents=True, exist_ok=True)
-    (lib.home / PATCHES / "acid-wash.json").write_text(ACID_WASH.read_text())
-    _open_patches(monkeypatch)
-    texts, previews = _drawn(monkeypatch)
-    got = _labels(monkeypatch)
-    tips: list[str] = []
-    monkeypatch.setattr(ui, "tooltip", tips.append)
-    monkeypatch.setattr(imgui, "is_item_hovered", lambda *a: True)
-    st = _page(panel, 3)
-    assert st["page"]["foot"] == ["trash (1) ▸"] and st["patches"]["rows"]
-    words = [*texts, *previews, *tips, *got["hint"], *got["header"],
-             *(label.split("##")[0] for label in got["button"]),
-             *(label.split("##")[0] for label, _ in got["selectable"]),
-             *st["rects"], *st["page"]["rects"], *st["patches"]["rects"],
-             *st.get("names", {}).values()]      # the kit's strip draws its name itself
-    assert len(words) > 40 and "TRIP" in words and "party" in words
-    said = "\n".join(words).lower()
-    assert re.search(BANNED, said) is None, re.search(BANNED, said)
-    assert "show" in said and "preset" in said and "trash" in said and "patches" in said
-
 
 # ------------------------------------------------------------ the footer's library lines
-
-def test_the_footer_says_a_library_line_again(rig, monkeypatch):  # noqa: F811
-    """The footer's slot shows a library line when its words
-    change — and, for a line set through `Library.say`, when it is said
-    again in the same words: a save-as that meets a full bank twice, a
-    pad cleared, refilled and cleared again."""
-    panel, lib = rig.panel, rig.lib
-    proj = lib.install
-    clock = [1000.0]
-    monkeypatch.setattr(ui.time, "monotonic", lambda: clock[0])
-    page_frame(panel, "view")                                      # the first look only remembers
-    assert panel._message() == ("", False)
-    proj.clear_slot(5)
-    said = lib.status
-    assert said == "F6: cleared — ACID is still in the patch list"
-    assert panel._message() == (said, False)
-    clock[0] += ui.MESSAGE_S + 1
-    assert panel._message() == ("", False)                    # …and it goes
-    proj.bank[5] = "ACID"                                     # (not through the desk: no line)
-    proj.clear_slot(5)
-    assert lib.status == said and panel._message() == (said, False)   # the same words, shown again
-    # a warning said again shows again, and an old warning is not dragged
-    # back by a later status
-    clock[0] += ui.MESSAGE_S + 1
-    lib.say(warning="saved TRIP 9 — the bank is full: it is in the patch list")
-    assert panel._message() == (lib.warning, True)
-    clock[0] += ui.MESSAGE_S + 1
-    lib.say(warning=lib.warning)
-    assert panel._message() == (lib.warning, True)
-    clock[0] += ui.MESSAGE_S + 1
-    lib.say("show: something else")
-    assert panel._message() == ("show: something else", False)
-    # a plain assignment of the same words stays quiet, as before
-    clock[0] += ui.MESSAGE_S + 1
-    lib.status = "show: something else"
-    assert panel._message() == ("", False)
-    # a panel kept across a hot reload remembers the lines as plain strings:
-    # they are not news
-    panel._msg["seen"] = {"status": lib.status, "warning": lib.warning,
-                          "undo": panel._msg["seen"]["undo"]}
-    assert lib.warning and panel._message() == ("", False)
-    lib.say("show: after the reload")
-    assert panel._message() == ("show: after the reload", False)
 
 
 def test_a_line_said_twice_shows_twice(rig, monkeypatch):  # noqa: F811

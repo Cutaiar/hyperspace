@@ -9,7 +9,6 @@ from __future__ import annotations
 from types import SimpleNamespace as NS
 
 import numpy as np
-from conftest import seed
 from test_thumbnails import SIZE, S, _px, _renderer, _views
 from test_ui_shell import frame
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
@@ -99,7 +98,6 @@ def test_wire_px_is_the_box_in_framebuffer_px():
 def test_only_the_shape_nodes_details_ask_for_the_wireframe(shell_rig, monkeypatch):  # noqa: F811
     """The shape node selected on GRAPH asks the canvas's renderer for its
     wireframe at the box's size; another node's details do not."""
-    seed(shell_rig.lib.home)
     panel = shell_rig.panel
     frame(panel, "graph")
     st = ui_graph._state(panel)

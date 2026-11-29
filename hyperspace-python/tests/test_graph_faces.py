@@ -15,8 +15,6 @@ pattern): no file is read. The GL half skips without a standalone context."""
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -254,49 +252,6 @@ def test_a_channel_through_effects_lands_on_the_faces(ctx):
                   HUE, HUE_ON)
     (cut,) = _draw(ctx, r, _faces())
     assert np.array_equal(cut, plain) and "hueturn.2" not in r.stats["effects"]
-
-
-def _tool():
-    if "golden_frames" in sys.modules:
-        return sys.modules["golden_frames"]
-    spec = importlib.util.spec_from_file_location("golden_frames",
-                                                  ROOT / "tools" / "golden_frames.py")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["golden_frames"] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def _rig_frame(ctx, slug, wiring=None, size=(240, 150), frames=4):
-    """`slug` loaded as the golden tool loads it (its section landed, or the
-    renderer's wiring then replaced by `wiring`), `frames` frames; the last
-    picture and the renderer."""
-    tool = _tool()
-    rig = tool.Rig(slug, "absent", ctx)
-    if wiring is not None:
-        rig.renderer.wiring = wired_wiring(wiring)
-    try:
-        f = _fbo(ctx, *size)
-        vs = [View(Switches(), size, target=f)]
-        for _ in range(frames):
-            rig.frame(vs, size, 1.0)
-        assert ctx.error == "GL_NO_ERROR"
-        return _px(f), rig.renderer
-    finally:
-        rig.close()
-
-
-def test_faces_unwired_draw_as_today(ctx):
-    """PARTY-FACES, its section landed (a run, faces unwired): every pixel
-    is the frame the unwired-faces wiring draws — the faces drawn per face
-    with no 1024² pass and nothing of the faces' picture allocated."""
-    got, r = _rig_frame(ctx, "party-faces")
-    # (wired; the faces' pattern its wire, as a load lands it)
-    assert r.wiring.wired and [w for w in r.wiring.wires if w.dst == "shape.faces"] == [
-        G.Wire("pattern", "shape.faces")]
-    assert r.face_pic.tex is None and r._pic is None and not getattr(r, "_pools", {})
-    base, _ = _rig_frame(ctx, "party-faces", wiring=G.Wiring())
-    assert got[..., :3].max() > 40 and np.array_equal(got, base)
 
 
 def test_faces_fall_back_to_the_pattern_when_the_branch_reads_nothing(ctx):

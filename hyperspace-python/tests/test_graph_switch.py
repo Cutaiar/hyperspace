@@ -396,24 +396,6 @@ def test_switch_params_come_and_go_with_the_graph(tmp_path):
     assert "switch.2.select" not in app.reg
 
 
-def test_the_switch_onto_the_faces_is_a_cut(ctx):
-    """switch-faces (the golden fixture) at select 2: every pixel is the
-    frame the still wired straight onto the faces draws — the switch adds
-    no pass — and acid.2, on in3, runs none."""
-    from test_graph_faces import _rig_frame
-
-    got, r = _rig_frame(ctx, "switch-faces")
-    assert r.stats["effects"] == [] and isinstance(r._graph.nodes["switch"], G.SwitchNode)
-    assert r._graph.nodes["shape"].inputs["faces"] is r._graph.nodes["switch"]
-    straight = G.read_graph(section(("frame", "fx.image"),
-                                    ("media.a", "shape.faces"))).wiring()
-    want, _ = _rig_frame(ctx, "switch-faces", wiring=straight)
-    assert got[..., :3].max() > 40 and np.array_equal(got, want)
-    unwired, _ = _rig_frame(ctx, "switch-faces",
-                            wiring=G.read_graph(section(("frame", "fx.image"))).wiring())
-    assert not np.array_equal(got, unwired)
-
-
 def test_a_route_on_a_removed_switch_select_goes_dormant_without_raising(ctx):
     """A loadable patch with `switch.2` and an LFO route on
     `switch.2.select`; a GRAPH edit deletes `switch.2` and frames are

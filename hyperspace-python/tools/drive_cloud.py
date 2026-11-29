@@ -2,8 +2,7 @@
 device named, wired into the scene, then four copies of it on the shape's lattice.
 
 Needs a home whose config.toml lists the fixture as a cloud device, role ``scan``
-(``tests/fixtures/clouds/knot.npz`` copied to ``<home>/clouds/``), the corpus seeded
-into ``<home>/library``:
+(``tests/fixtures/clouds/knot.npz`` copied to ``<home>/clouds/``):
 
     uv run python tools/app_driver.py tools/drive_cloud.py --out <scratch>/run --home <home>
 
