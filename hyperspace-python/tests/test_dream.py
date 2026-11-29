@@ -23,7 +23,7 @@ import pytest
 
 from hyperspace import config, dreamhook
 from hyperspace.dreamhook import params_of
-from hyperspace.view import ViewState
+from hyperspace.view import RESIZE_SIDES, ResizeState, ViewState
 
 
 def blob(h, w, level=200):
@@ -476,8 +476,11 @@ def test_a_layer_change_reads_no_weights_twice(dream_mod, monkeypatch, tmp_path)
 @pytest.mark.slow
 def test_end_to_end_offscreen(dream_mod, tmp_path):
     """Renderer + the dream effect + DreamWorker on a rotating 24-cell at the
-    effect's defaults (`scene → dream → output.all.image`, no look-back
-    anywhere): the dream shows and the worker keeps up."""
+    effect's defaults (`scene → resize → dream → output.all.image`, no
+    look-back anywhere): the dream shows and the worker keeps up. The dream
+    works at its input's size, so a resize in front sets it — 512 on the
+    long side, as a saved dream is opened with (a job's time goes with its
+    pixels: about 185 ms at the frame's own 1280 × 820 on an M3 Max)."""
     torch = pytest.importorskip("torch")
     moderngl = pytest.importorskip("moderngl")
     if not torch.backends.mps.is_available():
@@ -494,9 +497,11 @@ def test_end_to_end_offscreen(dream_mod, tmp_path):
 
     W, H = 1280, 820
 
-    alone = G.read_graph({"frame": "wired", "nodes": [{"kind": "effect", "file": "dream"}],
+    alone = G.read_graph({"frame": "wired",
+                          "nodes": [{"kind": "resize"}, {"kind": "effect", "file": "dream"}],
                           "wires": [{"from": "shape", "to": "scene.geometry"},
-                                    {"from": "scene", "to": "dream.image"},
+                                    {"from": "scene", "to": "resize.image"},
+                                    {"from": "resize", "to": "dream.image"},
                                     {"from": "dream", "to": "output.all.image"}]},
                          effects=set(FxState().specs))
     assert not alone.notes, alone.notes
@@ -509,6 +514,7 @@ def test_end_to_end_offscreen(dream_mod, tmp_path):
         s = ViewState(shape=10, faces=True, pattern=2, bright=1.3, speed=3.0)
         s.ang = [0.3, 0.7, 1.1, 0.5, 0.9, 1.3]
         s.yaw, s.pitch = 0.4, 0.25
+        s.resize["resize"] = ResizeState(size=RESIZE_SIDES.index(512))
         return fbo, r, s
 
     def run(fbo, r, s, worker, frames=90):

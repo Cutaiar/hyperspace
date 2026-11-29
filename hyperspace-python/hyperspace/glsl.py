@@ -96,6 +96,15 @@ float key_measure(int measure, vec3 rgb) {
 float key_between(float lo, float hi, float width, float m, int ramp) {
     return ramp == 1 ? clamp((m - lo) / width, 0.0, 1.0) : smoothstep(lo, hi, m);
 }
+// the same ramp from where along it a value is, `t` (0 at its low edge, 1 at
+// its high one): for a ramp centred on a value, `t` is measured from that
+// value, so no rounded edge enters — Apple's compiler folds the width of
+// `smoothstep(c − s, c + s, m)` back to an exact 2·s while the rounded edge
+// stays, and a narrow ramp drifts off centre
+float key_shape(float t, int ramp) {
+    t = clamp(t, 0.0, 1.0);
+    return ramp == 1 ? t : t * t * (3.0 - 2.0 * t);
+}
 """
 
 KEY_RAMP = """

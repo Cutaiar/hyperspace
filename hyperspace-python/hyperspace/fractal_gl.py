@@ -412,16 +412,32 @@ def probe(ctx: moderngl.Context, wk: fractal.Walk, X: np.ndarray,
     """`FRAC_PLACE` of points X (n, 4, the shape's own frame) in each cell
     of `rows` (`fractal.instances`'s), cell by cell, by transform feedback:
     (cells · n, 6) float32 — P, the divisor, the cue, the fade. What the
-    parity test holds against `Walk.place`."""
+    parity test holds against `Walk.place`.
+
+    The transform runs with a framebuffer of its own bound: a standalone
+    context on macOS has no default one, and there Apple's GL refuses the
+    draw (GL_INVALID_FRAMEBUFFER_OPERATION) and writes nothing. The output
+    starts as NaN and a GL error raises, so a skipped draw never reads as
+    numbers."""
     prog = ctx.program(vertex_shader=PROBE_VS, varyings=("o_P", "o_w4", "o_pd", "o_along"))
     vb = ctx.buffer(np.ascontiguousarray(X, dtype="f4").tobytes())
     ib = ctx.buffer(np.ascontiguousarray(rows, dtype="f4").tobytes())
-    out = ctx.buffer(reserve=len(X) * len(rows) * 6 * 4)
+    out = ctx.buffer(np.full(len(X) * len(rows) * 6, np.nan, dtype="f4").tobytes())
     vao = ctx.vertex_array(prog, [(vb, "4f", "in_pos"), (ib, INST_FORMAT, "in_cell", "in_cr")])
+    tex = ctx.texture((1, 1), 4)
+    fbo = ctx.framebuffer(color_attachments=[tex])
+    was = ctx.fbo
     try:
+        fbo.use()
         view_uniforms(prog, wk, 0.0, 1.0)
+        before = ctx.error
         vao.transform(out, mode=moderngl.POINTS, vertices=len(X), instances=len(rows))
+        after = ctx.error
+        if after != "GL_NO_ERROR":
+            raise RuntimeError(f"the probe's transform: {after} (before it: {before})")
         return np.frombuffer(out.read(), dtype="f4").reshape(-1, 6).copy()
     finally:
-        for res in (vao, out, ib, vb, prog):
+        if was is not None and not isinstance(was.mglo, moderngl.InvalidObject):
+            was.use()                         # (the one bound before, unless released)
+        for res in (vao, out, ib, vb, prog, fbo, tex):
             res.release()
