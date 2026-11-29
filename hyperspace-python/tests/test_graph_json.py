@@ -383,6 +383,21 @@ def test_an_unknown_node_kind_is_a_note_and_the_default_graph(tmp_path):
     assert not rig.lib.is_dirty(LOADABLE)
 
 
+@pytest.mark.parametrize("section", [{"frame": "wired"},
+                                     {"frame": "wired", "nodes": [], "wires": []}])
+def test_an_empty_wired_frame_is_said_however_it_is_written(tmp_path, section):
+    """A wired frame with nothing in it is black and says so, whether its
+    `nodes` and `wires` are left out or written as empty lists (the
+    migration ladder writes the lists out)."""
+    rig = boot(tmp_path)
+    stub = Stub()
+    rig.loaded_patch.graph.attach(stub)
+    put(rig.home, "Bare", values={"view.bright": 2.0}, graph=section)
+    rig.lib.load(LOADABLE, "Bare")
+    assert stub.wiring == G.EMPTY
+    assert rig.loaded_patch.notes == [loadable.NO_GRAPH_SAID]
+
+
 def test_a_loadable_says_two_acids_in_data_and_carries_the_seconds_values(tmp_path):
     """The proof of the naming rule for effects: a loadable patch whose graph
     holds the acid twice carries `fx.acid.2.*` in its values, which land
