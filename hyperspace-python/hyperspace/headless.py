@@ -106,7 +106,7 @@ def show_seed(doc: dict | None, eye: dict | None = None,
     `/2` show, so the app reads it as the old show it stands for
     (`Install.old_eye`, `old_look`, `old_cuts`). None when there is
     nothing: an old loadable patch takes the build's defaults."""
-    from .graphmigrate import CAMERA_NODE
+    from .framewords import CAMERA_NODE
     from .library import PROJECT_V2, RIG, show_eye, show_look
     own_eye, own_at = show_eye(doc)
     own_look, own_cuts = show_look(doc)

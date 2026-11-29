@@ -121,11 +121,22 @@ from typing import Any
 
 from . import envelope as envmod
 from . import graph as rgraph
-from . import graphmigrate, modbank, modgraph, patches
 from . import learn as learnmod
+from . import modbank, modgraph, patches
 from . import modifiers as modmod
 from . import sequencer as seqmod
 from .devices import SCHEME_ROLE
+from .framewords import (
+    COVER_PIN,
+    DEPTH_PIN,
+    DREAM_GROUP,
+    DREAM_KEY,
+    DREAM_LEVEL,
+    DREAM_SIZE,
+    LB_GROUP,
+    merge_entries,
+    through_wires,
+)
 from .groupwords import group_title
 from .params import PATCH_GROUPS, Kind, Param, Registry, eye_prefix, rename_keys
 from .routing import (
@@ -148,6 +159,7 @@ from .routing import (
     meta_row_refusal,
     row_words,
 )
+from .schema import group_number
 
 # signal kinds a port and a cable carry: values and triggers, then image,
 # geometry and mask
@@ -4900,7 +4912,7 @@ class Edit:
             raise ValueError(NO_LOADABLE_GROUPS)
         high = getattr(self.loaded_patch, "group_high", None)
         if high is None:
-            high = max((graphmigrate.group_number(g.get("id")) for g in groups), default=0)
+            high = max((group_number(g.get("id")) for g in groups), default=0)
         n = int(high) + 1
         self.loaded_patch.group_high = n
         g = {"id": f"group.{n}", "name": str(entry.get("name") or f"group {n}")}
@@ -5925,8 +5937,8 @@ def _drawn_edge(x: dict) -> bool:
     src, dst = x["from"], x["to"]
     node, _, port = dst.rpartition(".")
     return ((src, dst) == ("pattern", "shape.faces")
-            or (src, dst) == (graphmigrate.COVER_PIN, "lookback.cover")
-            or (src == graphmigrate.DEPTH_PIN and port == rgraph.DEPTH_PORT)
+            or (src, dst) == (COVER_PIN, "lookback.cover")
+            or (src == DEPTH_PIN and port == rgraph.DEPTH_PORT)
             or (port == "hands" and kind_of(node) in ("layer", "guide")
                 and kind_of(src) == "hands"))
 
@@ -6531,18 +6543,17 @@ def render_starter(edit: Edit, which: str = "scene", cable=None) -> str | None:
         _set_delay_after_landing(edit, order[0], depth=TRACERS_DEPTH, every=1, hz=TRACERS_HZ)
     if dream_parts is not None:
         resize, dream, fade = dream_parts
-        gm = graphmigrate
         _set_after_landing(edit, dream, on=True, mix=1.0, blend=0)
-        _set_delay_after_landing(edit, resize, size=gm.DREAM_RESIZE[gm.DREAM_DEFAULTS["res"]],
+        _set_delay_after_landing(edit, resize, size=DREAM_SIZE,
                                  aspect=0, fit=0, filter=0)
         if fade is not None:
-            _set_after_landing(edit, fade, on=True, mix=1.0, level=gm.DREAM_DEFAULTS["mix"])
+            _set_after_landing(edit, fade, on=True, mix=1.0, level=DREAM_LEVEL)
             _set_params_after_landing(edit, {f"key.{resize}.{k}": x
-                                             for k, x in gm.DREAM_KEY.items()})
+                                             for k, x in DREAM_KEY.items()})
     # (one primitive, picture in and picture out, folded
     # as a migrated look-back or dream is — "trail", or "dream" with a dream)
     if edit._groups() is not None:
-        edit.land_group({"name": graphmigrate.DREAM_GROUP if dreams else graphmigrate.LB_GROUP,
+        edit.land_group({"name": DREAM_GROUP if dreams else LB_GROUP,
                          "nodes": [f"render:{m}" for m in order]})
     return None
 
@@ -7621,7 +7632,7 @@ def is_through(spec, n: int, bus_cuts=None) -> bool:
 
 def _drop_through(doc: dict, n: int) -> bool:
     """Window `n`'s "hands through the effects" taken out of section `doc`
-    (the inverse of `graphmigrate.through_wires`): the wire into
+    (the inverse of `framewords.through_wires`): the wire into
     its picture, the chain of slots back to the
     composite and the composite — each that nothing else reads, with its
     entry (a slot: its effect's `slots` one down, `drop_slots`) and its
@@ -7716,7 +7727,7 @@ def through_refusal(spec, n: int, slots=(), bus_cuts=None) -> str | None:
 
 def set_through(edit: Edit, n: int, on: bool) -> str | None:
     """OUTPUT's "hands through the effects" on window `n`, as wiring — the
-    wires it names and nothing else (no `_Wiring._put` rule): on, `graphmigrate.through_wires` — a
+    wires it names and nothing else (no `_Wiring._put` rule): on, `framewords.through_wires` — a
     composite laying All outputs' hands layer on its picture's head and a
     new slot of each effect of its run, into `output.n.image` (with the
     window's picture `ground`, the hands alone through), and `ground` into
@@ -7742,11 +7753,11 @@ def set_through(edit: Edit, n: int, on: bool) -> str | None:
     if why is not None:
         return why
     try:
-        got = graphmigrate.through_wires(spec, n, bus_cuts)
+        got = through_wires(spec, n, bus_cuts)
     except ValueError as e:                 # (an effect at its most slots)
         return str(e)
     port = f"output.{n}."
-    doc["nodes"] = graphmigrate.merge_entries(doc.get("nodes", []),
+    doc["nodes"] = merge_entries(doc.get("nodes", []),
                                               [x for x in got if "kind" in x])
     doc["wires"] = [x for x in doc.get("wires", [])
                     if x["to"] not in (port + "image", port + "hands")]

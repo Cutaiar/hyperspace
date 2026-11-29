@@ -55,8 +55,33 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from . import graph as G
+from .framewords import (
+    CAMERA_NODE,
+    COVER_PIN,
+    DEPTH_PIN,
+    DREAM_GROUP,
+    DREAM_KEY,
+    LB_GROUP,
+    merge_entries,
+    named,
+    next_composite,
+    next_slots,
+    src_into,
+    wire,
+)
 from .outputs import MAX_OUTPUTS
 from .routing_sources import nsew
+from .schema import (
+    BUS_KEY,
+    GROUPS_KEY,
+    LOADABLE_KIND,
+    effect_of,
+    group_number,
+    schema_version,
+    wire_end,
+    wired_kind,
+)
+from .schema import section_effects as _wired_effects_of
 
 FREE_SCHEMA = "hyperspace.preset/5"
 # `/6` is `/5` with the wired frame in the new ids; `/5` and below are
@@ -70,7 +95,6 @@ WIRED_SCHEMA = "hyperspace.preset/7"
 SEVEN = 7
 # `/8` is `/7` plus the GRAPH page's groups (`groups`, loadable.GROUPS_KEY)
 GROUPS_SCHEMA = "hyperspace.preset/8"
-GROUPS_KEY = "groups"
 # `/9` is `/8` with the one orbit camera — the eye (`eye.fov`,
 # `eye.distance`) in `values` beside `camera.*`, and the spin's pose
 # (`pose`: the six `rot.phase.*`, `params.POSE_IDS`). `/7` and `/8` are
@@ -88,7 +112,6 @@ LOOK_SCHEMA = "hyperspace.preset/10"
 # ladder read through (`eleven`), in `<library>/loadable/`. A load reads
 # both kinds.
 OLD_KIND = "hyperspace.preset"
-LOADABLE_KIND = "hyperspace.loadable"
 ELEVEN_SCHEMA = f"{LOADABLE_KIND}/11"
 ELEVEN = 11
 TEN = 10
@@ -105,7 +128,6 @@ TWELVE = 12
 THIRTEEN_SCHEMA = f"{LOADABLE_KIND}/13"
 THIRTEEN = 13
 SAVE_SCHEMA = THIRTEEN_SCHEMA
-BUS_KEY = "bus"
 # the keys `/10` retired: the module labels and the desk templates
 TEN_RETIRED = ("modules", "desk_template")
 # the look a /2 show held that /10 makes the loadable patch's (one id set,
@@ -121,23 +143,8 @@ def is_look_id(pid: Any) -> bool:
     return (isinstance(pid, str) and pid.partition(".")[0] in LOOK_GROUPS
             and pid.rpartition(".")[2] != "mirror")
 EYE_IDS = ("eye.fov", "eye.distance")
-CAMERA_NODE = "render:camera"      # the camera's canvas id (`graphview.CAMERA`'s node)
 # …and every id a file may hold it under: today's and the old canvas's
 CAMERA_NODES = (CAMERA_NODE, "render:eye")
-
-
-def groups_of(doc: Any) -> list:
-    """The one step from `/7` to `/8`: the key is absent → no
-    groups (a `/7`, a migrated older file and a `/8` without one alike)."""
-    return list(doc.get(GROUPS_KEY) or []) if isinstance(doc, dict) else []
-
-
-def group_number(gid: Any) -> int:
-    """`group.3` → 3; 0 for anything else (a group's id, read by
-    the loadable patch's load and by GRAPH's Group — the one rule, kept here, a
-    leaf both import)."""
-    head, dot, n = gid.partition(".") if isinstance(gid, str) else ("", "", "")
-    return int(n) if head == "group" and dot and n.isdecimal() and int(n) >= 1 else 0
 
 
 # `backdrop.history` is the capture wire now
@@ -176,16 +183,6 @@ def retired(pid: str) -> bool:
     `view.media`, `backdrop.channel`, an effect's `order` and `target` —
     and `backdrop.history`, the capture wire now."""
     return pid in RETIRED or bool(_RETIRED_FX.fullmatch(pid))
-
-
-def effect_of(pid: str) -> str | None:
-    """The effect instance an `fx.<name>.<key>` id belongs to (`fx.acid.mix`
-    → `acid`, `fx.acid.2.mix` → `acid.2`); None for anything else,
-    `fx.on` and `fx.mix` included."""
-    parts = pid.split(".")
-    if parts[0] != "fx" or len(parts) < 3:
-        return None
-    return ".".join(parts[1:-1])
 
 
 # ---------------------------------------------------------------- what drives what
@@ -649,10 +646,6 @@ class Shows:
     through: bool = False
 
 
-def _w(src: str, dst: str) -> dict:
-    return {"from": src, "to": dst}
-
-
 def _layer_of(n: int) -> str:
     """The n-th hands node's layer in the new ids: `hands.layer`, `hands.2.layer`."""
     return f"{G.wired_hands_name(n)}.layer"
@@ -661,72 +654,6 @@ def _layer_of(n: int) -> str:
 def _guide_of(n: int) -> str:
     """The n-th hands node's guide in the new ids: `hands.guide`, `hands.2.guide`."""
     return f"{G.wired_hands_name(n)}.guide"
-
-
-def _named(kind: str, n: int) -> str:
-    return kind if n == 1 else f"{kind}.{n}"
-
-
-def _held(spec: G.GraphSpec, kind: str) -> set[int]:
-    """The instances of `kind` (`composite`) `spec` holds: by an entry or
-    by a wire's end."""
-    got = {o.n for k, o in spec.others if k == kind}
-    for name in (x for w in spec.wires for x in (w.src, w.node)):
-        head, _, n = name.partition(".")
-        if head == kind and (not n or n.isdigit()):
-            got.add(int(n) if n else 1)
-    return got
-
-
-def _next_composite(spec: G.GraphSpec) -> int:
-    """The lowest composite instance no entry or wire of `spec` holds: the
-    frame's composites are numbered so, the same every time (the round
-    trip's canonical choice)."""
-    held = _held(spec, "composite")
-    return next(k for k in range(1, len(held) + 2) if k not in held)
-
-
-def _next_slots(spec: G.GraphSpec, run: list[str]) -> tuple[list[dict], list[str]]:
-    """A new slot of each effect of `run` (what copies were), in order: (the effect
-    entries that declare them — each effect's entry with its `slots` one up, `merge_entries` joins them to a
-    section — and the slots' names). An effect at `graph.MAX_SLOTS` is a
-    ValueError, in words."""
-    have = {e.name: e for e in spec.effects}
-    entries: dict[str, dict] = {}
-    names: list[str] = []
-    for name in run:
-        at = have.get(name)
-        if name in entries:
-            k = entries[name]["slots"] + 1
-        else:
-            k = (at.slots if at is not None else 1) + 1
-        file, n = G.split_instance(name)
-        e = G.EffectAt(file, n, slots=k)          # (raises past MAX_SLOTS, in words)
-        entry = {"kind": "effect", "file": file, **({"instance": n} if n != 1 else {}),
-                 "slots": e.slots}
-        entries[name] = entry
-        names.append(G.slot_name(name, k))
-    return list(entries.values()), names
-
-
-def merge_entries(nodes: list, adds: list) -> list:
-    """Section `nodes` with entries `adds` joined: an effect entry
-    for an instance the nodes already declare raises that entry's `slots`
-    to the added one's (the rest of the entry as it is); any other is
-    appended. A new list; the entries in it are new dicts where changed."""
-    out = list(nodes)
-    for add in adds:
-        if add.get("kind") == "effect":
-            key = (add.get("file"), add.get("instance", 1))
-            i = next((i for i, e in enumerate(out) if isinstance(e, dict)
-                      and e.get("kind") == "effect"
-                      and (e.get("file"), e.get("instance", 1)) == key), None)
-            if i is not None:
-                slots = max(out[i].get("slots", 1), add.get("slots", 1))
-                out[i] = {**out[i], **({"slots": slots} if slots != 1 else {})}
-                continue
-        out.append(add)
-    return out
 
 
 def frame_wires(spec: G.GraphSpec, *, backdrop_history: bool = False
@@ -751,37 +678,37 @@ def frame_wires(spec: G.GraphSpec, *, backdrop_history: bool = False
     layer = _layer_of(wiring.layer_node().n)
     backdrop = bool(wiring.backdrop) or any(w.dst == "backdrop.image" for w in wiring.wires)
     own_image = any(w.dst == "history.image" for w in spec.wires)
-    wires = [_w(G.wired_hands_name(h.n), "scene.geometry") for h in inside]
-    wires.append(_w("shape", "scene.geometry"))
+    wires = [wire(G.wired_hands_name(h.n), "scene.geometry") for h in inside]
+    wires.append(wire("shape", "scene.geometry"))
     if backdrop:
-        wires.append(_w("scene", "backdrop.scene"))
+        wires.append(wire("scene", "backdrop.scene"))
     if not own_image:
-        wires.append(_w("backdrop" if backdrop else "scene", "lookback.image"))
+        wires.append(wire("backdrop" if backdrop else "scene", "lookback.image"))
     if backdrop and not backdrop_history:
         # (over a backdrop the look-back keeps out of, the scene alone
         # holds the wake back)
-        wires.append(_w("scene", "lookback.occluder"))
+        wires.append(wire("scene", "lookback.occluder"))
     run = list(wiring.run or ())
     chain = ["lookback", *run]
-    wires += [_w(a, f"{b}.image") for a, b in zip(chain, run)]
-    wires.append(_w(chain[-1], "output.all.image"))
+    wires += [wire(a, f"{b}.image") for a, b in zip(chain, run)]
+    wires.append(wire(chain[-1], "output.all.image"))
     if not inside:
-        wires += [_w(layer, "output.all.hands"), _w(layer, "output.all.guide")]
+        wires += [wire(layer, "output.all.hands"), wire(layer, "output.all.guide")]
     else:
         # the guide of an output that shows the hands inside its scene: the
         # first in-scene node's (its layer itself while that is built:
         # `build_graph`, as `default_graph`'s `scene_readout`)
-        wires.append(_w(_guide_of(inside[0].n), "output.all.guide"))
+        wires.append(wire(_guide_of(inside[0].n), "output.all.guide"))
     entries: list[dict] = []
     held = "backdrop" if backdrop and backdrop_history else "scene"
     if wiring.history == "scene+hands" and not inside:
-        k = _next_composite(spec)
-        comp = _named("composite", k)
+        k = next_composite(spec)
+        comp = named("composite", k)
         entries.append(G.CompositeAt(k, wiring.blend).to_json())
-        wires += [_w(held, f"{comp}.under"), _w(layer, f"{comp}.over"),
-                  _w(comp, "lookback.capture")]
+        wires += [wire(held, f"{comp}.under"), wire(layer, f"{comp}.over"),
+                  wire(comp, "lookback.capture")]
     else:
-        wires.append(_w(held, "lookback.capture"))
+        wires.append(wire(held, "lookback.capture"))
     return entries, wires
 
 
@@ -846,7 +773,6 @@ def renamed_layout(layout: dict[str, Any]) -> dict[str, Any]:
             continue                    # (a dissolved node's: nowhere to put it)
         out.setdefault(nk, xy)
     return out
-
 
 
 def renamed(section: Any) -> Any:
@@ -919,9 +845,6 @@ def _output_wires_into(section: dict, n: int, shows: Shows) -> dict:
 # own edge, a cloud in the scene, is the meta controller's wire in a file before `/13`:
 # `thirteen` makes each a node and a wire of the patch's own.)
 
-DEPTH_PIN = "scene.depth"
-COVER_PIN = "scene.cover"
-
 
 def _pictures_of(section: dict, spec: G.GraphSpec) -> list[str]:
     """Every hands layer and guide `section` names, by a wire's end or an
@@ -929,17 +852,13 @@ def _pictures_of(section: dict, spec: G.GraphSpec) -> list[str]:
     names: list[str] = []
     for w in section.get("wires") or []:
         if isinstance(w, dict):
-            for x in (w.get("from"), _wire_end(w.get("to"))):
-                if _kind(x) in ("layer", "guide") and x not in names:
+            for x in (w.get("from"), wire_end(w.get("to"))):
+                if wired_kind(x) in ("layer", "guide") and x not in names:
                     names.append(x)
     for e in spec.frame_nodes:
         if isinstance(e, (G.LayerAt, G.GuideAt)) and e.name not in names:
             names.append(e.name)
     return names
-
-
-def _wire_end(dst: Any) -> str | None:
-    return dst.rpartition(".")[0] if isinstance(dst, str) and "." in dst else None
 
 
 def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = True) -> Any:
@@ -975,7 +894,7 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
     def put(src: str, dst: str) -> None:
         if dst not in into:
             into.add(dst)
-            add.append(_w(src, dst))
+            add.append(wire(src, dst))
 
     if "shape" in reach:
         put("pattern", "shape.faces")
@@ -990,7 +909,7 @@ def drawn_edges(section: Any, files: set[str] | None = None, *, guard: bool = Tr
             if c.blend == "depth":
                 put(DEPTH_PIN, f"{c.name}.{G.DEPTH_PORT}")
         for w in spec.wires:
-            if _kind(w.node) == "output" and w.port == "hands" and w.src != G.GROUND:
+            if wired_kind(w.node) == "output" and w.port == "hands" and w.src != G.GROUND:
                 put(DEPTH_PIN, f"{w.node}.{G.DEPTH_PORT}")
     if not add:
         return section
@@ -1133,7 +1052,7 @@ def section_of(wiring: G.Wiring) -> dict:
     out = {"nodes": spec.to_json()["nodes"],
            "wires": _chain("frame", list(wiring.run or ()), "fx.image")}
     if wiring.backdrop:
-        out["wires"].append(_w(f"media.{wiring.backdrop}", "backdrop.image"))
+        out["wires"].append(wire(f"media.{wiring.backdrop}", "backdrop.image"))
     out["wires"] += [w.to_json() for w in wiring.wires]
     return out
 
@@ -1217,7 +1136,7 @@ def _insert_on(wires: list, src: str, port: str, name: str) -> list:
     becomes `src → name.image`, then `name → port`."""
     at = next((k for k, w in enumerate(wires) if isinstance(w, dict)
                and (w.get("from"), w.get("to")) == (src, port)), None)
-    new = [_w(src, f"{name}.image"), _w(name, port)]
+    new = [wire(src, f"{name}.image"), wire(name, port)]
     if at is None:
         return [*wires, *new]
     return [*wires[:at], *new, *wires[at + 1:]]
@@ -1300,7 +1219,7 @@ def placed_wires(section: Any, files: set[str] | None = None,
                 for k in read:
                     wires[k] = {**wires[k], "from": e.name}
                 at = read[0] if read else len(wires)
-                wires.insert(at, _w(node, f"{e.name}.image"))
+                wires.insert(at, wire(node, f"{e.name}.image"))
     nodes = [{k: v for k, v in n.items() if k not in G.PLACE_KEYS}
              if isinstance(n, dict) and n.get("kind") == "effect" else n
              for n in section.get("nodes") or []]
@@ -1309,22 +1228,16 @@ def placed_wires(section: Any, files: set[str] | None = None,
 
 # ---------------------------------------------------------------- the one-way migration to /7
 
-def schema_version(doc: Any) -> int | None:
-    """The `n` of a loadable patch document's `hyperspace.preset/<n>`, else None."""
-    schema = doc.get("schema") if isinstance(doc, dict) else None
-    if not isinstance(schema, str):
-        return None
-    _, _, v = schema.rpartition("/")
-    return int(v) if v.isdigit() else None
-
 
 def section_effects(section: Any) -> set[str]:
-    """Every effect instance a wired `section` names — by an entry, a wire's
-    end, or (a section not yet through `twelve`) a copy's `of` — the effects
-    that exist in its loadable patch."""
-    out: set[str] = set()
-    if not isinstance(section, dict):
-        return out
+    """Every effect instance a `section` names — by an entry, a wire's
+    end (`schema.section_effects`), or (a section not yet through `twelve`)
+    a copy's `of` — the effects that exist in its loadable patch."""
+    out = _wired_effects_of(section)
+    for e in (section.get("nodes") or []) if isinstance(section, dict) else []:
+        if isinstance(e, dict) and e.get("kind") == "copy" and isinstance(e.get("of"), str):
+            out.add(e["of"])
+    return out
     for e in section.get("nodes") or []:
         if not isinstance(e, dict):
             continue
@@ -1335,8 +1248,8 @@ def section_effects(section: Any) -> set[str]:
             out.add(e["of"])
     for w in section.get("wires") or []:
         if isinstance(w, dict):
-            for name in (w.get("from"), _wire_end(w.get("to"))):
-                if _kind(name) == "effect":
+            for name in (w.get("from"), wire_end(w.get("to"))):
+                if wired_kind(name) == "effect":
                     out.add(name)
     return out
 
@@ -1547,21 +1460,21 @@ def split_lookback(section: Any, look: str) -> Any:
     # picture under it was wired, the record where the capture was, the
     # cover where it was
     lay: list[dict] = []
-    record = [_w(held, "lookback.image")] if (live or ring_read) and held is not None else []
-    covered = [_w(cover, "lookback.cover")] if live and cover is not None else []
+    record = [wire(held, "lookback.image")] if (live or ring_read) and held is not None else []
+    covered = [wire(cover, "lookback.cover")] if live and cover is not None else []
     head = under
     if live:
         if occ or under:
-            lay.append(_w(occ or under, "lookback.occluder"))
+            lay.append(wire(occ or under, "lookback.occluder"))
         k = _next_composite_of(nodes)
         comp = G.CompositeAt(k, "add")
         nodes.append(comp.to_json())
         if under is not None:
-            lay.append(_w(under, f"{comp.name}.under"))
+            lay.append(wire(under, f"{comp.name}.under"))
         if look == "dream":
-            lay += [_w("lookback", "dream.image"), _w("dream", f"{comp.name}.over")]
+            lay += [wire("lookback", "dream.image"), wire("dream", f"{comp.name}.over")]
         else:
-            lay.append(_w("lookback", f"{comp.name}.over"))
+            lay.append(wire("lookback", f"{comp.name}.over"))
         head = comp.name
     if dreaming and not any(w.get("to") == "dream.image" for w in lay):
         # (the old dream read the buffer of what was
@@ -1569,7 +1482,7 @@ def split_lookback(section: Any, look: str) -> Any:
         # itself; with one drawn, its trail)
         src = "lookback" if (live or ring_read) else (held or under)
         if src is not None:
-            lay.append(_w(src, "dream.image"))
+            lay.append(wire(src, "dream.image"))
     if dreaming and not dreams:
         nodes.append({"kind": "dream"})      # (an old dream: `dreams` makes it its parts)
     at = {"lookback.image": lay, "lookback.capture": record, "lookback.cover": covered}
@@ -1643,14 +1556,6 @@ def seven(doc: dict, specs: Specs, *, desk: list | None = None) -> tuple[dict, l
     return out, notes
 
 
-def _src_into(wires, dst: str) -> str | None:
-    return next((w.src for w in wires if w.dst == dst), None)
-
-
-def _kind(name: str | None) -> str | None:
-    return G.wire_node_kind(name, wired=True) if name is not None else None
-
-
 def output_wires(spec: G.GraphSpec, n: int, shows: Shows) -> list[dict]:
     """Output `n`'s overrides of All outputs under `shows`:
     exactly the picture, hands and guide the retired `default_graph` gave output `n`
@@ -1680,11 +1585,11 @@ def output_wires(spec: G.GraphSpec, n: int, shows: Shows) -> list[dict]:
     # the run: All outputs' picture back through its effects to its head
     run: list[str] = []
     head = allp.get("image")
-    while _kind(head) == "effect" and head not in run:
+    while wired_kind(head) == "effect" and head not in run:
         run.insert(0, head)
-        head = _src_into(pictures, f"{head}.image")
-    inside = [w.src for w in wires if w.dst == "scene.geometry" and _kind(w.src) == "hands"]
-    if _kind(allp.get("hands")) == "layer":
+        head = src_into(pictures, f"{head}.image")
+    inside = [w.src for w in wires if w.dst == "scene.geometry" and wired_kind(w.src) == "hands"]
+    if wired_kind(allp.get("hands")) == "layer":
         layer = allp["hands"]
     else:
         # the node `into` "layer" was the one not in the scene, else the first
@@ -1715,9 +1620,9 @@ def output_wires(spec: G.GraphSpec, n: int, shows: Shows) -> list[dict]:
             if image in ("SH", "H"):
                 image = "S" if image == "SH" else None
             over = src = w.src
-            while _kind(src) in ("effect", "slot"):
-                src = _src_into(pictures, f"{src}.image")
-            if guide is None and _kind(src) == "layer":
+            while wired_kind(src) in ("effect", "slot"):
+                src = src_into(pictures, f"{src}.image")
+            if guide is None and wired_kind(src) == "layer":
                 guide = src
         elif w.port == "guide":
             guide = w.src
@@ -1726,87 +1631,32 @@ def output_wires(spec: G.GraphSpec, n: int, shows: Shows) -> list[dict]:
     port = f"output.{n}."
     if image is None:
         if allp.get("image") is not None:
-            out.append(_w(G.GROUND, port + "image"))
+            out.append(wire(G.GROUND, port + "image"))
     elif isinstance(image, tuple):
-        out.append(_w(image[1], port + "image"))
+        out.append(wire(image[1], port + "image"))
     elif image in ("SH", "H"):
-        k = _next_composite(spec)
-        comp = _named("composite", k)
+        k = next_composite(spec)
+        comp = named("composite", k)
         entries.append(G.CompositeAt(k, spec.laid).to_json())
         if image == "SH" and head is not None:
-            out.append(_w(head, f"{comp}.under"))
-        out.append(_w(layer, f"{comp}.over"))
+            out.append(wire(head, f"{comp}.under"))
+        out.append(wire(layer, f"{comp}.over"))
         src = comp
         aux = {w.node: w.src for w in wires if w.port == G.AUX}
-        made, slots = _next_slots(spec, run)
+        made, slots = next_slots(spec, run)
         entries += made
         for e, name in zip(run, slots):
-            out.append(_w(src, f"{name}.image"))
+            out.append(wire(src, f"{name}.image"))
             if e in aux:
-                out.append(_w(aux[e], f"{name}.aux"))
+                out.append(wire(aux[e], f"{name}.aux"))
             src = name
-        out.append(_w(src, port + "image"))
+        out.append(wire(src, port + "image"))
     said = {w.port for w in own}
     for p, want in (("hands", over), ("guide", guide)):
         # (a port the section wires itself keeps its wire though
         # All outputs' says the same — it is an override, and stays one)
         if want != allp.get(p) or (p in said and want is not None):
-            out.append(_w(want if want is not None else G.GROUND, port + p))
-    return [*entries, *out]
-
-
-
-def through_wires(spec: G.GraphSpec, n: int, bus_cuts: G.BusCuts | None = None) -> list[dict]:
-    """OUTPUT's "hands through the effects" on window `n` as the wires it
-    names (the live edit — `output_wires` stays the migration's
-    word for the retired switch): a `composite.k` (the lowest free
-    instance, its blend the hands' `laid`) laying All outputs' hands layer
-    `over` the head of All outputs' picture (behind its run; nothing
-    `under` while the window's picture is `ground`: the hands alone), one
-    new slot of each effect of that run, each with its effect's
-    aux wire, `composite.k → acid.slot.k → … → output.<n>.image` (the
-    effects' entries carrying the slots: `merge_entries`), and `ground →
-    output.<n>.hands` — the layer goes through, not over again. Nothing
-    else: the guide, and every other wire of `spec`, are left as they are.
-    Entries first (the dicts with `kind`), then the wires. `spec` is a
-    wired frame whose All outputs lays a hands layer on (the page refuses
-    otherwise, `graphview.through_refusal`). `rig`: the bus
-    cables standing — a window with no picture of its own and its picture
-    cable cut counts as `ground` (the page refuses that too)."""
-    wires = spec.wires
-    allp = {w.port: w.src for w in wires if w.node == G.ALL_OUTPUTS}
-    pictures = [w for w in wires if w.port == "image"]
-    # (All outputs' run back through its effects and their slots —
-    # each pass by its own name, for its own input and aux wire)
-    run: list[str] = []
-    head = allp.get("image")
-    while _kind(head) in ("effect", "slot") and head not in run:
-        run.insert(0, head)
-        head = _src_into(pictures, f"{head}.image")
-    port = f"output.{n}."
-    own = _src_into(wires, port + "image")
-    alone = own == G.GROUND or (own is None and bus_cuts is not None
-                                and not bus_cuts.has(G.bus_wire(n, "image")))
-    k = _next_composite(spec)
-    comp = _named("composite", k)
-    entries = [G.CompositeAt(k, spec.laid).to_json()]
-    out: list[dict] = []
-    if head is not None and not alone:
-        out.append(_w(head, f"{comp}.under"))
-    out.append(_w(allp["hands"], f"{comp}.over"))
-    if spec.laid == "depth" and "scene" in G._wired_reach(wires):
-        # laid depth-aware against the scene's depth, as a wire
-        out.append(_w(DEPTH_PIN, f"{comp}.{G.DEPTH_PORT}"))
-    src = comp
-    aux = {w.node: w.src for w in wires if w.port == G.AUX}
-    made, slots = _next_slots(spec, [G.effect_of(p) for p in run])
-    entries += made
-    for e, name in zip(run, slots):
-        out.append(_w(src, f"{name}.image"))
-        if e in aux:
-            out.append(_w(aux[e], f"{name}.aux"))
-        src = name
-    out += [_w(src, port + "image"), _w(G.GROUND, port + "hands")]
+            out.append(wire(want if want is not None else G.GROUND, port + p))
     return [*entries, *out]
 
 
@@ -1852,8 +1702,8 @@ def slots_of_copies(section: Any) -> tuple[Any, dict[str, str], list[str]]:
     held = {G.instance_name(e["file"], e.get("instance", 1)) for e in section["nodes"]
             if isinstance(e, dict) and e.get("kind") == "effect" and isinstance(e.get("file"), str)
             and isinstance(e.get("instance", 1), int)}
-    held |= {name for w in wires for name in (w.get("from"), _wire_end(w.get("to")))
-             if _kind(name) == "effect"}
+    held |= {name for w in wires for name in (w.get("from"), wire_end(w.get("to")))
+             if wired_kind(name) == "effect"}
     notes: list[str] = []
     renames: dict[str, str] = {}
     dropped: set[str] = set()
@@ -1874,7 +1724,7 @@ def slots_of_copies(section: Any) -> tuple[Any, dict[str, str], list[str]]:
         name, of = copy_name(e), e.get("of")
         if name is None:
             continue                        # (no copy the read ever made: its wires named nothing)
-        if not isinstance(of, str) or of not in held or _kind(of) != "effect":
+        if not isinstance(of, str) or of not in held or wired_kind(of) != "effect":
             notes.append(COPY_DROPPED.format(name=name, of=of))
             dropped.add(name)
             continue
@@ -1901,7 +1751,7 @@ def slots_of_copies(section: Any) -> tuple[Any, dict[str, str], list[str]]:
             new_wires.append(w)
             continue
         src, dst = w.get("from"), w.get("to")
-        node = _wire_end(dst)
+        node = wire_end(dst)
         if src in dropped or node in dropped:
             continue
         w = dict(w)
@@ -2317,10 +2167,6 @@ LB_RESIZE = 5                    # `view.RESIZE_SIDES[5]`: 512 on the long side
 LB_MATTE = {"from": 3, "key": 0.125, "soft": 0.125, "ramp": 1, "invert": False, "feather": 0.0}
 LB_KEY = {"measure": 0, "level": 0.0, "soft": 1.0, "keep": True, "feather": 0.0,
           "invert": False, "ramp": 1}
-# a look-back's parts land folded in one group of that
-# name — detail on demand, picture in and picture out (a loadable patch's
-# `groups`; a fragment's spawn groups what it lands itself)
-LB_GROUP = "trail"
 LB_ROLES = ("curve", "fade", "resize", "delay", "deep", "trail", "matte", "cut", "cover_cut")
 LOOKBACK_NOTE = ("{old} is public parts now: {chain} — the same look, what it keeps "
                  "at 512 on the long side; save to keep it")
@@ -2519,25 +2365,25 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
         heads[old] = {"image": f"{first}.image", "capture": f"{first}.image"}
         wl: list[dict] = []
         if src is not None:
-            wl.append(_w(src, f"{first}.image"))
+            wl.append(wire(src, f"{first}.image"))
         if curve_on:
-            wl.append(_w(role["curve"], f"{role['fade']}.image"))
-        wl += [_w(role["fade"], f"{role['resize']}.image"),
-               _w(role["resize"], f"{role['delay']}.image")]
+            wl.append(wire(role["curve"], f"{role['fade']}.image"))
+        wl += [wire(role["fade"], f"{role['resize']}.image"),
+               wire(role["resize"], f"{role['delay']}.image")]
         end = None
         if read_out:
             role["trail"] = free("trail")
             out_nodes.append(entry("trail", role["trail"], True))
             chain.append(f"Trail ({role['trail']})")
-            wl.append(_w(role["delay"], f"{role['trail']}.stack"))
+            wl.append(wire(role["delay"], f"{role['trail']}.stack"))
             end = role["trail"]
             if occ is not None:
                 role["matte"], role["cut"] = free("matte"), free("cut")
                 out_nodes += [entry("matte", role["matte"], False),
                               entry("cut", role["cut"], False)]
                 chain += [f"Cut ({role['cut']}) by a Matte of its occluder ({role['matte']})"]
-                wl += [_w(end, f"{role['cut']}.image"), _w(occ, f"{role['matte']}.image"),
-                       _w(role["matte"], f"{role['cut']}.mask")]
+                wl += [wire(end, f"{role['cut']}.image"), wire(occ, f"{role['matte']}.image"),
+                       wire(role["matte"], f"{role['cut']}.mask")]
                 heads[old]["occluder"] = f"{role['matte']}.image"
                 end = role["cut"]
             if cover is not None or any(isinstance(p, dict) and _lb_of(p.get("to")) == (
@@ -2545,9 +2391,9 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
                 role["cover_cut"] = free("cut")
                 out_nodes.append(entry("cut", role["cover_cut"], False))
                 chain.append(f"Cut ({role['cover_cut']}) by its cover")
-                wl.append(_w(end, f"{role['cover_cut']}.image"))
+                wl.append(wire(end, f"{role['cover_cut']}.image"))
                 if cover is not None:
-                    wl.append(_w(cover, f"{role['cover_cut']}.mask"))
+                    wl.append(wire(cover, f"{role['cover_cut']}.mask"))
                 heads[old]["cover"] = f"{role['cover_cut']}.mask"
                 end = role["cover_cut"]
             ends[old] = end
@@ -2555,12 +2401,12 @@ def retire_lookbacks(nodes: list, wires: list, rest: dict, ports: list | None = 
         if deep:
             role["deep"] = free("delay")
             out_nodes.append(entry("delay", role["deep"], False))
-            wl.append(_w(role["resize"], f"{role['deep']}.image"))
+            wl.append(wire(role["resize"], f"{role['deep']}.image"))
         for k in ks:
             read = free("read")
             out_nodes.append(entry("read", read, True))
             maker = role["deep"] if k > depth else role["delay"]
-            wl.append(_w(maker, f"{read}.stack"))
+            wl.append(wire(maker, f"{read}.stack"))
             pins[(old, k)] = read
             values[f"fx.{read}.on"] = True
             values[f"fx.{read}.at"] = float(k - 1)
@@ -2947,14 +2793,7 @@ OLD_HUE = (-180.0, 180.0)
 # the old res (the short side: 128, 192, 256, 384) at the rig's 16 : 10 → the
 # Resize's long side nearest it (`view.RESIZE_SIDES`: 4 is 256, 5 is 512)
 DREAM_RESIZE = {0: 4, 1: 4, 2: 5, 3: 5}
-# the old mask was clamp(4 · blur(brightness)): black is clear on the peak, linear,
-# from 0 to a quarter — premultiplied (keep colour off): the copy laid over its own
-# source by its alpha is that source again, so a dream with no result (off, no
-# worker, waiting) leaves its picture as it was; the old output was
-# the dream × its mask, premultiplied too
-DREAM_KEY = {"measure": 0, "level": 0.0, "soft": 0.25, "keep": False, "feather": 0.0,
-             "invert": False, "ramp": 1}
-DREAM_GROUP = "dream"
+# the old mask (the dream × its mask, premultiplied) is the Resize's key, `DREAM_KEY`
 DREAM_ROLES = ("resize", "dream", "hueturn", "palette", "curve", "darken", "fade", "composite")
 DREAM_NOTE = ("{old} is public parts now: {chain} — the dream on a picture of its "
               "own size, its colour and grade on it alone, laid over its input at its mix; "
@@ -3136,11 +2975,11 @@ def retire_dreams(nodes: list, wires: list, rest: dict, ports: list | None = Non
         chain = [r for r in ("resize", "dream", "hueturn", "palette", "curve", "darken", "fade")
                  if r in role]
         for a, b in itertools.pairwise(chain):
-            new_wires.append(_w(role[a], f"{role[b]}.image"))
-        new_wires.append(_w(role["fade"], f"{role['composite']}.over"))
+            new_wires.append(wire(role[a], f"{role[b]}.image"))
+        new_wires.append(wire(role["fade"], f"{role['composite']}.over"))
         if src is not None:
-            new_wires = [_w(src, f"{role['resize']}.image"),
-                         _w(src, f"{role['composite']}.under"), *new_wires]
+            new_wires = [wire(src, f"{role['resize']}.image"),
+                         wire(src, f"{role['composite']}.under"), *new_wires]
         keys = sorted({*(keys or []), role["resize"]})
         # (the parts' values)
         r, d, f = role["resize"], role["dream"], role["fade"]
@@ -3455,7 +3294,7 @@ def thirteen(doc: dict, clouds: tuple[str, ...] | list[str] = ()) -> tuple[dict,
             if G.Wire(name, "scene.geometry") in old_cut or n in held:
                 continue
             add_nodes.append(G.CloudAt(n, str(role)).to_json())
-            add_wires.append(_w(name, "scene.geometry"))
+            add_wires.append(wire(name, "scene.geometry"))
             made.append(name)
         if made:
             out["graph"] = {**section, "nodes": [*nodes, *add_nodes],
