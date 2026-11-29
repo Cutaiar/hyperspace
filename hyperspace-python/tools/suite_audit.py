@@ -1,37 +1,31 @@
 #!/usr/bin/env python3
-"""The facts the test-suite audit works from, and the checks that hold it to them.
+"""The facts the test-suite audit works from, and the checks that hold its agents to them.
 
     .venv/bin/python tools/suite_audit.py inventory <dir>        every test, its tier, its doc references
     .venv/bin/python tools/suite_audit.py coverage <dir> [-n N] [pytest args...]
                                                                what each test runs (one coverage context a test)
-    python3 tools/suite_audit.py clusters <dir> [--size 250]     the work list: families of tests, one file each
-    python3 tools/suite_audit.py validate <dir> <file.json>      a proposal or verdict file, against the inventory
-    python3 tools/suite_audit.py plan <dir>                      proposals + verdicts -> plan.json and its totals
-    .venv/bin/python tools/suite_audit.py check <dir> <cluster> --noise [--base REF]
-                                                               before consolidating: lines run order alone misses
-    .venv/bin/python tools/suite_audit.py check <dir> <cluster> [--base REF] [new test files]
-                                                               after consolidating: no line the cluster ran is lost
+    python3 tools/suite_audit.py areas <dir> [--size 200]        each test under the architecture part it drives,
+                                                               split into units an agent reads at once
+    python3 tools/suite_audit.py validate <dir> <file.json>      a spec, reading, challenge or rebuild file
+    python3 tools/suite_audit.py tally <dir>                     readings + challenges -> verdicts.json and totals
 
-`coverage` and `check` need pytest-cov, which the project doesn't depend on:
+`coverage` needs pytest-cov, which the project doesn't depend on:
 `uv pip install --python .venv/bin/python pytest-cov` (the next `uv sync` drops it).
-A worktree runs the main checkout's `.venv/bin/python`; this checkout's package is put
-first on the path, so it is the one tested and measured.
 
-`<dir>` is the audit's working folder, outside the repository (a worktree must be
-able to read it by an absolute path). The `.claude/workflows/test-audit.js` workflow
-reads and writes it; the method is in its header.
+`<dir>` is the audit's working folder, outside the repository. The
+`.claude/workflows/test-audit.js` workflow reads and writes it; the method is in its header.
 
-`coverage` runs the suite under pytest-cov with `--cov-context=test`, so every line
-of `hyperspace/` knows which tests ran it. That is a footprint, not proof: two tests
-with one footprint can assert different things. The audit's agents read it as a hint
-("these three tests drive the same code"), never as a verdict.
+The audit asks of every test what it protects, not what it happens to run. Coverage is
+used twice and decides nothing: to file each test under the architecture part whose
+code it drives (`areas`), and as hints in the unit files (`unique` lines no other test
+reaches, `same_as` tests with the identical footprint).
 
-`check` is the one hard rule of applying the plan: the cluster's surviving tests,
-run under coverage in the changed tree, still reach every line the cluster's
-original tests reached. The app's code must be untouched (`--base`, default
-`origin/main`), so the line numbers still mean the same lines.
+Every file an agent writes goes through `validate`, which checks it against the
+inventory: real test ids, every test of a unit judged exactly once, outcome ids that
+exist in the part's spec. `tally` applies the challenges to the readings and is the
+only place a verdict is decided.
 
-Standard library only, except `coverage` and `check`, which import coverage.
+Standard library only, except `coverage`, which runs pytest-cov.
 """
 
 from __future__ import annotations
@@ -42,16 +36,66 @@ import re
 import sqlite3
 import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 TESTS = ROOT / "tests"
-ACTIONS = {"delete", "merge", "parametrize", "demote", "speedup", "rewrite"}
-REDUCING = {"delete", "merge", "parametrize", "demote"}
-SCORES = ("veracity", "effectiveness", "relevance", "gravity")
-LENSES = ("behavior", "history")
+
+# The parts of ARCHITECTURE.md §1, by module. The first matching prefix wins, so a
+# package's exception comes before the package.
+AREAS: list[tuple[str, tuple[str, ...]]] = [
+    ("panel", ("hyperspace/hands/panel.py", "hyperspace/ui", "hyperspace/dkit/", "hyperspace/control.py",
+               "hyperspace/graphview.py", "hyperspace/imgui_gl.py", "hyperspace/nodemode.py",
+               "hyperspace/seq_page.py", "hyperspace/node_desk.py", "hyperspace/groupwords.py")),
+    ("registry", ("hyperspace/params.py", "hyperspace/tapers.py", "hyperspace/writes.py")),
+    ("routing", ("hyperspace/routing", "hyperspace/modgraph.py", "hyperspace/modifiers.py",
+                 "hyperspace/motion.py", "hyperspace/players.py", "hyperspace/pointer.py",
+                 "hyperspace/pinch.py")),
+    ("learn", ("hyperspace/learn.py",)),
+    ("devices", ("hyperspace/devices.py", "hyperspace/devicelist.py", "hyperspace/midi",
+                 "hyperspace/apc40.py", "hyperspace/generic.py", "hyperspace/idle_lights.py",
+                 "hyperspace/gamepad.py", "hyperspace/pads/", "hyperspace/hands/",
+                 "hyperspace/bridge.py", "hyperspace/osc.py", "hyperspace/kinect.py",
+                 "hyperspace/hotplug.py", "hyperspace/poi", "hyperspace/totem.py")),
+    ("audio", ("hyperspace/audio.py", "hyperspace/analy", "hyperspace/bands.py",
+               "hyperspace/offline.py")),
+    ("modulators", ("hyperspace/modbank.py", "hyperspace/lfo.py", "hyperspace/envelope.py",
+                    "hyperspace/sequencer.py", "hyperspace/tempo.py")),
+    ("world", ("hyperspace/world.py", "hyperspace/grip.py")),
+    ("graph", ("hyperspace/graph.py",)),
+    ("media", ("hyperspace/media", "hyperspace/media_tex.py")),
+    ("library", ("hyperspace/library.py", "hyperspace/loadable.py", "hyperspace/patches.py",
+                 "hyperspace/config.py", "hyperspace/graphmigrate.py", "hyperspace/sharedfile.py",
+                 "hyperspace/playlist.py", "hyperspace/scenes", "hyperspace/palettecompat.py")),
+    ("undo", ("hyperspace/undo.py",)),
+    ("render", ("hyperspace/geometry.py", "hyperspace/fractal", "hyperspace/mandel.py",
+                "hyperspace/shapeframe.py", "hyperspace/view.py", "hyperspace/field.py",
+                "hyperspace/render.py", "hyperspace/glsl.py", "hyperspace/fx.py",
+                "hyperspace/masks.py", "hyperspace/lookback.py", "hyperspace/dream",
+                "hyperspace/segment.py", "hyperspace/ghost.py", "hyperspace/handmesh.py",
+                "hyperspace/outputs.py", "hyperspace/overlay.py", "hyperspace/patterns.py",
+                "hyperspace/previews.py", "hyperspace/stack.py", "hyperspace/shaders")),
+    ("host", ("hyperspace/app.py", "hyperspace/hotreload.py", "hyperspace/hot_slots.py",
+              "hyperspace/placement.py", "hyperspace/watchdog.py", "hyperspace/headless.py",
+              "hyperspace/deck.py", "hyperspace/displays.py", "hyperspace/pacing.py",
+              "hyperspace/replay.py")),
+]
+# A test that runs no line of hyperspace/: it checks the repository itself (docs,
+# tools, CI, the type ratchet) or code outside the package.
+CONTRACTS = "contracts"
+AREA_NAMES = [a for a, _ in AREAS] + [CONTRACTS]
+
+VERDICTS = ("keep", "cut", "rewrite")
+CUT_REASONS = {
+    "dead": "its subject is gone from the app, or lives only under tests/",
+    "history": "guards how the code got here: a finished migration, a retired name's absence, a plan's step",
+    "detail": "pins an internal choice no outcome depends on; a correct refactor breaks it",
+    "duplicate": "another kept test proves the same outcome (covered_by names it)",
+    "insolvent": "cannot fail, or its body does not check what its name claims",
+}
+LENSES = ("cuts", "keeps")
 
 
 # --------------------------------------------------------------------------- pytest plugin
@@ -101,11 +145,6 @@ def _base(test_id: str) -> str:
 
 def _short(param: str, n: int = 48) -> str:
     return param if len(param) <= n else param[: n - 1] + "…"
-
-
-def _family(file: str) -> str:
-    stem = Path(file).stem.removeprefix("test_")
-    return stem.split("_", 1)[0]
 
 
 def _pytest(args: list[str], env_extra: dict | None = None) -> int:
@@ -249,320 +288,425 @@ def _rel(p: str) -> str:
     return p[i + len("/hyperspace-python/"):] if i >= 0 else p
 
 
-# --------------------------------------------------------------------------- clusters
+# --------------------------------------------------------------------------- areas
 
-def cmd_clusters(d: Path, size: int) -> None:
+def area_of(path: str) -> str | None:
+    for name, prefixes in AREAS:
+        if any(path.startswith(p) for p in prefixes):
+            return name
+    return None
+
+
+def cmd_areas(d: Path, size: int) -> None:
     inv = _load(d, "inventory.json")["tests"]
     fp_path = d / "footprints.json"
-    fps = json.loads(fp_path.read_text()) if fp_path.exists() else {}
+    if not fp_path.exists():
+        sys.exit("no footprints.json: run `coverage` first; a test's part is read from what it runs")
+    fps = json.loads(fp_path.read_text())
     file_names = fps.pop("__files__", {})
-    if not fps:
-        print("no footprints.json: clusters carry no coverage hints (run `coverage` first for them)",
-              file=sys.stderr)
     secs = _durations(d)
     sets = {t: frozenset(v) for t, v in fps.items()}
 
-    # families (test_desk_*.py -> "desk") packed into clusters of about `size` tests;
-    # a family over twice the size is split by file, a file is never split
-    fam = defaultdict(lambda: defaultdict(list))
-    for it in inv:
-        fam[_family(it["file"])][it["file"]].append(it)
-    units = []
-    for name, files in sorted(fam.items()):
-        n = sum(len(v) for v in files.values())
-        if n > 2 * size:
-            units += [(f"{name}:{Path(f).stem}", {f: v}) for f, v in sorted(files.items())]
-        else:
-            units.append((name, dict(files)))
-    clusters, cur, cur_n = [], [], 0
-    for name, files in units:
-        n = sum(len(v) for v in files.values())
-        if cur and cur_n + n > size * 1.3:
-            clusters.append(cur)
-            cur, cur_n = [], 0
-        cur.append((name, files))
-        cur_n += n
-    if cur:
-        clusters.append(cur)
-
-    # One row a test function: its parametrized cases fold into it, because an id can
-    # be enormous (a fuzz case is its input: 200 KB) and an agent reasons about a
-    # function and its cases, not case by case. The case ids go in <cid>.cases.json,
-    # which only this tool reads.
     case_ids = defaultdict(list)
     for it in inv:
         case_ids[_base(it["id"])].append(it["id"])
     fsets = {}
     for b, cs in case_ids.items():
         got = [sets[c] for c in cs if c in sets]
-        if got:
-            fsets[b] = frozenset().union(*got)
-    fhits = defaultdict(int)
-    for fs in fsets.values():
-        for k in fs:
-            fhits[k] += 1
-    by_hash = defaultdict(list)
+        fsets[b] = frozenset().union(*got) if got else frozenset()
+    fhits = Counter(k for fs in fsets.values() for k in fs)
+    by_set = defaultdict(list)
     for b, fs in fsets.items():
         if fs:
-            by_hash[hash(fs)].append(b)
+            by_set[fs].append(b)
 
-    out_dir = d / "clusters"
+    # A test file named for a module (test_deck_crossfade.py -> deck.py) belongs to that
+    # module's part: what a test sets up with runs as many lines as what it checks.
+    # Otherwise a test belongs to the part whose lines it runs, each line weighted by
+    # how few tests run it: the registry's build runs under nearly every test.
+    named = {}
+    for it in inv:
+        if it["file"] not in named:
+            named[it["file"]] = _named_area(it["file"])
+    unmapped = Counter()
+    area = {}
+    for b, fs in fsets.items():
+        file = b.split("::", 1)[0]
+        if named.get(file):
+            area[b] = named[file]
+            continue
+        score = defaultdict(float)
+        for k in fs:
+            path = file_names.get(str(k // 100000), "?")
+            a = area_of(path)
+            if a is None:
+                unmapped[path] += 1
+                continue
+            score[a] += 1.0 / fhits[k]
+        area[b] = max(score, key=score.get) if score else CONTRACTS
+
+    first = {}
+    for it in inv:
+        first.setdefault(_base(it["id"]), it)
+    by_area = defaultdict(list)
+    for b in case_ids:
+        by_area[area[b]].append(b)
+
+    out_dir = d / "units"
     out_dir.mkdir(exist_ok=True)
+    for old in out_dir.glob("*.json"):
+        old.unlink()
     index = []
-    for i, group in enumerate(clusters):
-        cid = f"c{i:02d}"
-        tests = [it for _, files in group for v in files.values() for it in v]
-        bases = list(dict.fromkeys(_base(t["id"]) for t in tests))
-        first = {}
-        for t in tests:
-            first.setdefault(_base(t["id"]), t)
-        members = [b for b in bases if b in fsets]
-        rows, secs_total = [], 0.0
-        for b in bases:
-            t, cs = first[b], case_ids[b]
-            sec = round(sum(secs.get(c, 0.0) for c in cs), 3)
-            secs_total += sec
-            row = {"id": b, "line": t["line"]}
-            if len(cs) > 1:
-                row["cases"] = len(cs)
-                row["params"] = [_short(c[len(b):]) for c in cs[:4]]
-            for k in ("tiers", "refs"):
-                if t.get(k):
-                    row[k] = t[k]
-            if sec:
-                row["seconds"] = sec
-            fs = fsets.get(b)
-            if fs is not None:
-                cov = {"lines": len(fs), "unique": sum(1 for k in fs if fhits[k] == 1)}
-                if len(cs) > 1:
-                    cov["footprints"] = len({sets[c] for c in cs if c in sets})
-                same = [o for o in by_hash.get(hash(fs), []) if o != b and fsets[o] == fs][:6]
-                inside = [o for o in members if o != b and len(fsets[o]) > len(fs)
-                          and fs <= fsets[o]][:4]
-                if same:
-                    cov["same_as"] = same
-                if inside:
-                    cov["inside"] = inside
-                row["cov"] = cov
-            rows.append(row)
-        targets = defaultdict(int)
-        for b in members:
-            for k in fsets[b]:
-                targets[file_names.get(str(k // 100000), "?")] += 1
-        top = [f for f, _ in sorted(targets.items(), key=lambda kv: -kv[1])[:8]]
-        files = sorted({t["file"] for t in tests})
-        head = {"cluster": cid, "families": [n for n, _ in group], "files": files,
-                "targets": top, "functions": len(rows), "cases": len(tests)}
-        # one row a line: small, and readable a page at a time
-        body = ",\n".join(json.dumps(r, separators=(",", ":")) for r in rows)
-        (out_dir / f"{cid}.json").write_text(
-            json.dumps(head, separators=(",", ":"))[:-1] + ',"tests":[\n' + body + "\n]}\n")
-        (out_dir / f"{cid}.cases.json").write_text(json.dumps({b: case_ids[b] for b in bases}))
-        index.append({"id": cid, "families": [n for n, _ in group], "files": files,
-                      "tests": len(tests), "functions": len(rows), "seconds": round(secs_total, 1)})
-    (d / "clusters.json").write_text(json.dumps(index, indent=1))
-    print(f"{len(inv)} tests -> {len(index)} clusters of about {size} -> {d / 'clusters.json'}")
+    for a in AREA_NAMES:
+        bases = sorted(by_area.get(a, []), key=lambda b: (first[b]["file"], first[b]["line"] or 0))
+        if not bases:
+            continue
+        # units of about `size` functions; a file is split only when it alone is larger
+        units, cur = [], []
+        for f, grp in _group_by_file(bases, first):
+            if cur and len(cur) + len(grp) > size * 1.3:
+                units.append(cur)
+                cur = []
+            while len(grp) > size * 1.3:
+                units.append(grp[:size])
+                grp = grp[size:]
+            cur += grp
+        if cur:
+            units.append(cur)
+        for i, ub in enumerate(units, 1):
+            uid = f"{a}-{i}"
+            rows = [_row(b, first[b], case_ids[b], secs, fsets, fhits, by_set) for b in ub]
+            files = sorted({first[b]["file"] for b in ub})
+            targets = Counter()
+            for b in ub:
+                for k in fsets[b]:
+                    targets[file_names.get(str(k // 100000), "?")] += 1
+            head = {"unit": uid, "area": a, "files": files,
+                    "targets": [f for f, _ in targets.most_common(8)],
+                    "functions": len(rows), "cases": sum(len(case_ids[b]) for b in ub)}
+            body = ",\n".join(json.dumps(r, separators=(",", ":")) for r in rows)
+            (out_dir / f"{uid}.json").write_text(
+                json.dumps(head, separators=(",", ":"))[:-1] + ',"tests":[\n' + body + "\n]}\n")
+            index.append({"unit": uid, "area": a, "files": files, "functions": len(rows),
+                          "cases": head["cases"],
+                          "seconds": round(sum(r.get("seconds", 0.0) for r in rows), 1)})
+    areas = {}
+    for u in index:
+        s = areas.setdefault(u["area"], {"area": u["area"], "units": [], "functions": 0, "cases": 0})
+        s["units"].append(u["unit"])
+        s["functions"] += u["functions"]
+        s["cases"] += u["cases"]
+    (d / "areas.json").write_text(json.dumps({"areas": list(areas.values()), "units": index}, indent=1))
+    for s in areas.values():
+        print(f"{s['area']:<11} {s['cases']:>6} tests  {s['functions']:>5} functions  {len(s['units'])} units")
+    print(f"{len(inv)} tests -> {len(index)} units in {len(areas)} parts -> {d / 'areas.json'}")
+    if unmapped:
+        print("lines in modules no part names (add them to AREAS):",
+              ", ".join(f"{p} ({n})" for p, n in unmapped.most_common(12)), file=sys.stderr)
+
+
+def _named_area(file: str) -> str | None:
+    """The part of the module a test file is named for, the longest name first:
+    test_ui_desk_lights.py tries ui_desk_lights, ui_desk, then ui."""
+    parts = Path(file).stem.removeprefix("test_").split("_")
+    for n in range(len(parts), 0, -1):
+        name = "_".join(parts[:n])
+        for rel in (f"hyperspace/{name}.py", f"hyperspace/{name}/"):
+            if (ROOT / rel).exists():
+                return area_of(rel)
+    return None
+
+
+def _group_by_file(bases, first):
+    out = []
+    for b in bases:
+        f = first[b]["file"]
+        if out and out[-1][0] == f:
+            out[-1][1].append(b)
+        else:
+            out.append((f, [b]))
+    return out
+
+
+def _row(b, t, cs, secs, fsets, fhits, by_set) -> dict:
+    """One row a test function: its parametrized cases fold into it, because an id can
+    be enormous (a fuzz case is its input) and an agent judges a function, not a case."""
+    row = {"id": b, "line": t["line"]}
+    if len(cs) > 1:
+        row["cases"] = len(cs)
+        row["params"] = [_short(c[len(b):]) for c in cs[:4]]
+    for k in ("tiers", "refs"):
+        if t.get(k):
+            row[k] = t[k]
+    sec = round(sum(secs.get(c, 0.0) for c in cs), 3)
+    if sec:
+        row["seconds"] = sec
+    fs = fsets.get(b)
+    if fs:
+        cov = {"lines": len(fs), "unique": sum(1 for k in fs if fhits[k] == 1)}
+        same = [o for o in by_set.get(fs, []) if o != b][:6]
+        if same:
+            cov["same_as"] = same
+        row["cov"] = cov
+    return row
 
 
 # --------------------------------------------------------------------------- validate
 
-def _known(d: Path) -> dict[str, str]:
-    """test id -> cluster id."""
-    out = {}
-    for p in sorted((d / "clusters").glob("c??.json")):
-        c = json.loads(p.read_text())
-        for t in c["tests"]:
-            out[t["id"]] = c["cluster"]
-    return out
+def _units(d: Path) -> dict[str, dict]:
+    return {p.stem: json.loads(p.read_text()) for p in sorted((d / "units").glob("*.json"))}
+
+
+def _all_ids(units: dict[str, dict]) -> dict[str, str]:
+    """test function id -> unit id."""
+    return {t["id"]: uid for uid, u in units.items() for t in u["tests"]}
+
+
+def _spec_ids(d: Path, area: str) -> set[str]:
+    p = d / "spec" / f"{area}.json"
+    return {o["id"] for o in json.loads(p.read_text()).get("outcomes", [])} if p.exists() else set()
 
 
 def cmd_validate(d: Path, file: Path) -> int:
-    known = _known(d)
     doc = json.loads(file.read_text())
+    units = _units(d)
     errs = []
-    cid = doc.get("cluster")
-    if "lens" in doc:                                   # a verdict file
-        if doc["lens"] not in LENSES:
-            errs.append(f"lens {doc['lens']!r} is not one of {LENSES}")
-        prop = d / "proposals" / f"{cid}.json"
-        want = set()
-        if prop.exists():
-            want = {p["id"] for p in json.loads(prop.read_text())["proposals"]
-                    if p["action"] in REDUCING}
-        got = {v.get("id") for v in doc.get("verdicts", [])}
-        for v in doc.get("verdicts", []):
-            if not isinstance(v.get("upheld"), bool) or not v.get("reason"):
-                errs.append(f"verdict {v.get('id')}: needs upheld (true/false) and a reason")
-        if want - got:
-            errs.append(f"no verdict for: {sorted(want - got)}")
-        if got - want:
-            errs.append(f"verdicts for proposals that aren't reducing ones of {cid}: {sorted(got - want)}")
-    else:                                               # a proposal file
-        seen_tests, seen_ids = {}, set()
-        for p in doc.get("proposals", []):
-            pid = p.get("id", "?")
-            if pid in seen_ids:
-                errs.append(f"{pid}: id used twice")
-            seen_ids.add(pid)
-            if not str(pid).startswith(f"{cid}-"):
-                errs.append(f"{pid}: ids start with '{cid}-'")
-            if p.get("action") not in ACTIONS:
-                errs.append(f"{pid}: action {p.get('action')!r} is not one of {sorted(ACTIONS)}")
-            if not p.get("tests"):
-                errs.append(f"{pid}: names no tests")
-            for t in p.get("tests", []):
-                if t not in known:
-                    errs.append(f"{pid}: {t!r} is not a collected test id (copy ids from the cluster file)")
-                elif known[t] != cid:
-                    errs.append(f"{pid}: {t} is in cluster {known[t]}, not {cid}: put it under cross_cluster")
-                elif t in seen_tests:
-                    errs.append(f"{pid}: {t} is already in {seen_tests[t]}")
-                else:
-                    seen_tests[t] = pid
-            sc = p.get("scores", {})
-            for k in SCORES:
-                if not isinstance(sc.get(k), int) or not 0 <= sc[k] <= 3:
-                    errs.append(f"{pid}: scores.{k} must be an integer 0-3")
-            if p.get("action") in {"merge", "parametrize"} and not p.get("into"):
-                errs.append(f"{pid}: a {p['action']} says what it becomes (into)")
-            if not isinstance(p.get("after"), int) or p["after"] < 0:
-                errs.append(f"{pid}: after (test cases left once applied) must be an integer >= 0")
-            for k in ("rationale", "assurance_kept", "risk"):
-                if not p.get(k):
-                    errs.append(f"{pid}: {k} is empty")
-        for w in doc.get("weak", []):
-            if w.get("test") not in known:
-                errs.append(f"weak: {w.get('test')!r} is not a collected test id")
-    for e in errs:
+    kind = file.parent.name
+    if kind == "spec":
+        errs = _check_spec(doc, file.stem)
+    elif kind == "readings":
+        errs = _check_reading(d, doc, units, file.stem)
+    elif kind == "challenges":
+        errs = _check_challenge(d, doc, units, file.stem)
+    elif kind == "rebuild":
+        errs = _check_rebuild(d, doc, units, file.stem)
+    else:
+        errs = [f"{file} is not under spec/, readings/, challenges/ or rebuild/ of the audit folder"]
+    for e in errs[:60]:
         print("✗", e)
+    if len(errs) > 60:
+        print(f"... {len(errs) - 60} more")
     print("ok" if not errs else f"{len(errs)} problem(s) in {file}")
     return 1 if errs else 0
 
 
-# --------------------------------------------------------------------------- plan
+def _check_spec(doc, area) -> list[str]:
+    errs = []
+    if doc.get("area") != area:
+        errs.append(f"area must be {area!r}")
+    seen = set()
+    for o in doc.get("outcomes", []):
+        oid = o.get("id", "")
+        if not re.fullmatch(rf"{re.escape(area)}\.\d+", oid):
+            errs.append(f"outcome id {oid!r}: ids are {area}.<n>")
+        if oid in seen:
+            errs.append(f"{oid}: used twice")
+        seen.add(oid)
+        if o.get("severity") not in (1, 2, 3):
+            errs.append(f"{oid}: severity is 1, 2 or 3")
+        for k in ("outcome", "breaks_as", "where"):
+            if not o.get(k):
+                errs.append(f"{oid}: {k} is empty")
+    if not seen:
+        errs.append("no outcomes")
+    return errs
 
-def cmd_plan(d: Path) -> None:
-    index = _load(d, "clusters.json")
-    total_before = sum(c["tests"] for c in index)
-    secs_by_test, cases = {}, {}
-    for p in (d / "clusters").glob("c??.json"):
-        for t in json.loads(p.read_text())["tests"]:
-            secs_by_test[t["id"]] = t.get("seconds", 0.0)
-            cases[t["id"]] = t.get("cases", 1)
-    plan = {"clusters": {}, "weak": [], "cross_cluster": [], "missing": []}
-    removed = saved = 0.0
-    for c in index:
-        cid = c["id"]
-        pp = d / "proposals" / f"{cid}.json"
-        if not pp.exists():
-            plan["missing"].append(cid)
+
+def _check_reading(d, doc, units, uid) -> list[str]:
+    errs = []
+    if uid not in units:
+        return [f"no unit {uid} in {d / 'units'}"]
+    unit = units[uid]
+    ids = _all_ids(units)
+    spec = _spec_ids(d, unit["area"])
+    if not spec:
+        errs.append(f"no spec/{unit['area']}.json: the spec is written before the readings")
+    new = {f"new.{i}" for i in range(1, len(doc.get("spec_missing", [])) + 1)}
+    for i, m in enumerate(doc.get("spec_missing", []), 1):
+        if not m.get("outcome") or m.get("severity") not in (1, 2, 3):
+            errs.append(f"spec_missing new.{i}: needs an outcome and a severity 1-3")
+    want = [t["id"] for t in unit["tests"]]
+    got = Counter(r.get("id") for r in doc.get("tests", []))
+    for t in want:
+        if got[t] == 0:
+            errs.append(f"{t}: not judged")
+        elif got[t] > 1:
+            errs.append(f"{t}: judged {got[t]} times")
+    for t in got:
+        if t not in set(want):
+            errs.append(f"{t!r}: not a test function of {uid} (copy ids from the unit file)")
+    for r in doc.get("tests", []):
+        t, v = r.get("id"), r.get("verdict")
+        if v not in VERDICTS:
+            errs.append(f"{t}: verdict is one of {VERDICTS}")
             continue
-        props = json.loads(pp.read_text())
-        verdicts = {}
-        for lens in LENSES:
-            vp = d / "verdicts" / f"{cid}.{lens}.json"
-            if vp.exists():
-                for v in json.loads(vp.read_text()).get("verdicts", []):
-                    verdicts.setdefault(v["id"], {})[lens] = v
-        approved, rejected = [], []
-        for p in props["proposals"]:
-            vs = verdicts.get(p["id"], {})
-            if p["action"] in REDUCING:
-                ok = len(vs) == len(LENSES) and all(v["upheld"] for v in vs.values())
+        if not r.get("why"):
+            errs.append(f"{t}: why is empty")
+        if v in ("keep", "rewrite"):
+            oc = r.get("outcomes") or []
+            if not oc:
+                errs.append(f"{t}: a {v} names the outcome(s) it protects")
+            for o in oc:
+                if o not in spec and o not in new:
+                    errs.append(f"{t}: outcome {o!r} is not in spec/{unit['area']}.json or spec_missing")
+            if v == "rewrite" and not r.get("rewrite"):
+                errs.append(f"{t}: a rewrite says what the test should assert instead (rewrite)")
+        else:
+            if r.get("reason") not in CUT_REASONS:
+                errs.append(f"{t}: a cut's reason is one of {sorted(CUT_REASONS)}")
+            if r.get("reason") == "duplicate" and r.get("covered_by") not in ids:
+                errs.append(f"{t}: a duplicate's covered_by is a collected test function id")
+    return errs
+
+
+def _check_challenge(d, doc, units, stem) -> list[str]:
+    uid, _, lens = stem.rpartition(".")
+    if lens not in LENSES:
+        return [f"challenge files are <unit>.<lens>.json, lens one of {LENSES}"]
+    rp = d / "readings" / f"{uid}.json"
+    if not rp.exists():
+        return [f"no readings/{uid}.json"]
+    readings = {r["id"]: r for r in json.loads(rp.read_text())["tests"]}
+    side = {"cut"} if lens == "cuts" else {"keep", "rewrite"}
+    want = {t for t, r in readings.items() if r["verdict"] in side}
+    errs = []
+    got = Counter(v.get("id") for v in doc.get("verdicts", []))
+    for t in sorted(want - set(got)):
+        errs.append(f"{t}: no verdict")
+    for t in sorted(set(got) - want):
+        errs.append(f"{t}: not a {'cut' if lens == 'cuts' else 'keep or rewrite'} in readings/{uid}.json")
+    for t, n in got.items():
+        if n > 1:
+            errs.append(f"{t}: {n} verdicts")
+    spec = _spec_ids(d, units[uid]["area"]) if uid in units else set()
+    for v in doc.get("verdicts", []):
+        t = v.get("id")
+        if not isinstance(v.get("overturn"), bool) or not v.get("why"):
+            errs.append(f"{t}: needs overturn (true/false) and why")
+            continue
+        if v["overturn"] and lens == "cuts":
+            if not v.get("break"):
+                errs.append(f"{t}: overturning a cut names the break that would get through (break)")
+            if not v.get("outcomes") or any(o not in spec for o in v["outcomes"]):
+                errs.append(f"{t}: overturning a cut names the spec outcome(s) that break would hurt")
+        if v["overturn"] and lens == "keeps" and v.get("reason") not in CUT_REASONS:
+            errs.append(f"{t}: overturning a keep gives a cut reason, one of {sorted(CUT_REASONS)}")
+    return errs
+
+
+def _final(d: Path, uid: str) -> dict[str, dict]:
+    """The verdict on every test function of a unit once its challenges are applied."""
+    rp = d / "readings" / f"{uid}.json"
+    if not rp.exists():
+        return {}
+    out = {r["id"]: dict(r, overturned=False) for r in json.loads(rp.read_text())["tests"]}
+    for lens in LENSES:
+        cp = d / "challenges" / f"{uid}.{lens}.json"
+        if not cp.exists():
+            continue
+        for v in json.loads(cp.read_text()).get("verdicts", []):
+            r = out.get(v.get("id"))
+            if not r or not v.get("overturn"):
+                continue
+            r["overturned"] = True
+            r["challenge"] = v.get("why")
+            if lens == "cuts":
+                r["verdict"], r["outcomes"] = "keep", v.get("outcomes", [])
+                r["break"] = v.get("break")
             else:
-                ok = True                               # speedup / rewrite keep the test
-            entry = dict(p, verdicts=vs)
-            (approved if ok else rejected).append(entry)
-            if ok and p["action"] in REDUCING:
-                n = sum(cases.get(t, 1) for t in p["tests"])     # a function counts its cases
-                removed += n - p["after"]
-                # a demoted test still runs, just not in the merge gate
-                share = 1.0 if p["action"] in {"delete", "demote"} else \
-                    (1 - p["after"] / max(1, n))
-                saved += share * sum(secs_by_test.get(t, 0.0) for t in p["tests"])
-        plan["clusters"][cid] = {"approved": approved, "rejected": rejected,
-                                 "reviewed": props.get("tests_reviewed")}
-        plan["weak"] += [dict(w, cluster=cid) for w in props.get("weak", [])]
-        plan["cross_cluster"] += [dict(x, cluster=cid) for x in props.get("cross_cluster", [])]
-    plan["totals"] = {
-        "before": total_before,
-        "after_if_applied": int(total_before - removed),
-        "approved": sum(len(v["approved"]) for v in plan["clusters"].values()),
-        "rejected": sum(len(v["rejected"]) for v in plan["clusters"].values()),
-        "seconds_saved_under_coverage": round(saved, 1),
-        "seconds_total_under_coverage": round(sum(secs_by_test.values()), 1),
-    }
-    (d / "plan.json").write_text(json.dumps(plan, indent=1))
-    print(json.dumps(plan["totals"], indent=1))
-    if plan["missing"]:
-        print(f"clusters with no proposals file: {plan['missing']}")
+                r["verdict"], r["reason"] = "cut", v.get("reason")
+    return out
 
 
-# --------------------------------------------------------------------------- check
+def _check_rebuild(d, doc, units, area) -> list[str]:
+    errs = []
+    if doc.get("area") != area:
+        errs.append(f"area must be {area!r}")
+    spec = _spec_ids(d, area)
+    survivors, cut = set(), set()
+    for uid, u in units.items():
+        if u["area"] != area:
+            continue
+        fin = _final(d, uid)
+        if not fin:
+            errs.append(f"no readings/{uid}.json")
+        for t, r in fin.items():
+            (survivors if r["verdict"] != "cut" else cut).add(t)
+    placed = Counter()
+    news = set()
+    for f in doc.get("files", []):
+        p = f.get("path", "")
+        if not p.startswith(f"tests/{area}/") or not p.endswith(".py"):
+            errs.append(f"file {p!r}: the rebuilt part's files are tests/{area}/test_<topic>.py")
+        for t in f.get("tests", []):
+            name = t.get("name", "?")
+            if t.get("how") not in ("as-is", "merge", "rewrite", "new"):
+                errs.append(f"{p}::{name}: how is as-is, merge, rewrite or new")
+            for o in t.get("outcomes") or []:
+                if o not in spec:
+                    errs.append(f"{p}::{name}: outcome {o!r} is not in spec/{area}.json")
+                news.add(o)
+            if not t.get("outcomes"):
+                errs.append(f"{p}::{name}: names the outcome(s) it proves")
+            if t.get("how") != "new" and not t.get("from"):
+                errs.append(f"{p}::{name}: says which kept tests it is built from (from)")
+            for s in t.get("from") or []:
+                placed[s] += 1
+                if s in cut:
+                    errs.append(f"{p}::{name}: built from {s}, which was cut")
+                elif s not in survivors:
+                    errs.append(f"{p}::{name}: {s!r} is not a test function of this part")
+    for s in sorted(survivors - set(placed)):
+        errs.append(f"{s}: kept, but no rebuilt test is built from it")
+    for s, n in placed.items():
+        if n > 1:
+            errs.append(f"{s}: built into {n} tests; each kept test lands in one")
+    gaps = set(doc.get("gaps") or [])
+    for o in sorted(spec - news - gaps):
+        errs.append(f"outcome {o}: no rebuilt test proves it and it is not listed under gaps")
+    return errs
 
-def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = False) -> int:
-    _need_cov()
-    diff = subprocess.run(["git", "diff", "--name-only", base, "--", "hyperspace/"],
-                          cwd=ROOT, capture_output=True, text=True, check=False)
-    if diff.returncode != 0:
-        print(diff.stderr.strip())
-        return 2
-    if diff.stdout.strip():
-        print("the app's code changed; consolidating touches tests only:\n" + diff.stdout)
-        return 2
-    cluster = json.loads((d / "clusters" / f"{cid}.json").read_text())
-    base_fp = json.loads((d / "footprints.json").read_text())
-    names = base_fp.pop("__files__")
-    before = set()
-    for ids in json.loads((d / "clusters" / f"{cid}.cases.json").read_text()).values():
-        for t in ids:
-            before.update(base_fp.get(t, []))
-    files = [f for f in cluster["files"] if (ROOT / f).exists()] + extra
-    scratch = d / "check" / cid
-    scratch.mkdir(parents=True, exist_ok=True)
-    cov = scratch / ".coverage"
-    if cov.exists():
-        cov.unlink()
-    rc = _pytest(["--all", "-q", "-n", "2", "--cov=hyperspace", "--cov-context=test",
-                  "--cov-report=", "--timeout=300", *files], env_extra=_cov_env(cov))
-    if not cov.exists() or not cov.stat().st_size:
-        print(f"no coverage data (pytest exit {rc})")
-        return 2
-    now = _footprints(cov)
-    now_names = now.pop("__files__")
-    # the file index is by sorted path, so map both through the path
-    def keyed(keys, table):
-        return {(table.get(str(k // 100000)), k % 100000) for k in keys}
-    after = set()
-    for v in now.values():
-        after |= keyed(v, now_names)
-    lost = keyed(before, names) - after
-    # Lines an unchanged tree misses too: run order (a cache warmed by whichever test
-    # came first, on whichever worker). `--noise` on the untouched tree records them.
-    noise_file = d / "noise" / f"{cid}.json"
-    if noise_run:
-        noise_file.parent.mkdir(exist_ok=True)
-        noise_file.write_text(json.dumps(sorted([f, n] for f, n in lost)))
-        print(f"pytest exit {rc}; cluster {cid}: {len(lost)} lines missed by the unchanged tree "
-              f"(run order) -> {noise_file}")
-        return 0 if rc == 0 else 1
-    noise = {tuple(x) for x in json.loads(noise_file.read_text())} if noise_file.exists() else set()
-    if not noise_file.exists():
-        print(f"no {noise_file}: run `check {cid} --noise` on the unchanged tree first")
-    lost = sorted(lost - noise)
-    print(f"pytest exit {rc}; cluster {cid}: {len(before)} lines before, {len(lost)} no longer "
-          f"reached ({len(noise)} order-dependent lines ignored)")
-    by_file = defaultdict(list)
-    for f, n in lost:
-        by_file[f].append(n)
-    for f, ns in sorted(by_file.items()):
-        src = (ROOT / f).read_text().splitlines() if f and (ROOT / f).exists() else []
-        print(f"\n{f}")
-        for n in ns[:40]:
-            print(f"  {n:5d}  {src[n - 1].strip() if 0 < n <= len(src) else ''}")
-        if len(ns) > 40:
-            print(f"  ... {len(ns) - 40} more")
-    return 0 if not lost and rc == 0 else 1
+
+# --------------------------------------------------------------------------- tally
+
+def cmd_tally(d: Path) -> None:
+    units = _units(d)
+    out = {"areas": {}, "missing": []}
+    tot = Counter()
+    for uid, u in units.items():
+        fin = _final(d, uid)
+        if not fin:
+            out["missing"].append(uid)
+            continue
+        cases = {t["id"]: t.get("cases", 1) for t in u["tests"]}
+        a = out["areas"].setdefault(u["area"], {"functions": Counter(), "cases": Counter(),
+                                                "cut_reasons": Counter(), "overturned": Counter(),
+                                                "tests": {}})
+        for t, r in fin.items():
+            v = r["verdict"]
+            a["functions"][v] += 1
+            a["cases"][v] += cases.get(t, 1)
+            tot[v] += cases.get(t, 1)
+            if v == "cut":
+                a["cut_reasons"][r.get("reason", "?")] += cases.get(t, 1)
+            if r["overturned"]:
+                a["overturned"]["to_" + v] += 1
+            a["tests"][t] = r
+    before = sum(t.get("cases", 1) for u in units.values() for t in u["tests"])
+    judged = sum(tot.values())
+    out["totals"] = {"tests_before": before, "tests_judged": judged,
+                     "keep": tot["keep"], "rewrite": tot["rewrite"], "cut": tot["cut"],
+                     "units_missing": len(out["missing"])}
+    # parts finish at different times and each tallies: replace the file whole
+    tmp = d / f"verdicts.json.{os.getpid()}"
+    tmp.write_text(json.dumps(out, indent=1, default=dict))
+    tmp.replace(d / "verdicts.json")
+    print(json.dumps(out["totals"], indent=1))
+    for name, a in out["areas"].items():
+        print(f"{name:<11} keep {a['cases']['keep']:>5}  rewrite {a['cases']['rewrite']:>4}  "
+              f"cut {a['cases']['cut']:>5}  {dict(a['cut_reasons'])}")
+    if out["missing"]:
+        print(f"units with no readings: {', '.join(out['missing'])}")
 
 
 # --------------------------------------------------------------------------- main
@@ -576,17 +720,13 @@ def main(argv: list[str]) -> int:
         cmd_inventory(d)
     elif cmd == "coverage":
         cmd_coverage(d, rest)
-    elif cmd == "clusters":
-        size = int(rest[rest.index("--size") + 1]) if "--size" in rest else 250
-        cmd_clusters(d, size)
+    elif cmd == "areas":
+        size = int(rest[rest.index("--size") + 1]) if "--size" in rest else 200
+        cmd_areas(d, size)
     elif cmd == "validate":
-        return cmd_validate(d, Path(rest[0]))
-    elif cmd == "plan":
-        cmd_plan(d)
-    elif cmd == "check":
-        base = rest[rest.index("--base") + 1] if "--base" in rest else "origin/main"
-        extra = [a for a in rest[1:] if a not in ("--base", base, "--noise")]
-        return cmd_check(d, rest[0], base, extra, noise_run="--noise" in rest)
+        return cmd_validate(d, Path(rest[0]).resolve())
+    elif cmd == "tally":
+        cmd_tally(d)
     else:
         print(__doc__)
         return 1
