@@ -42,8 +42,7 @@ folders takes those files as well. Each Mac's ``bindings.json`` moves at its own
 by the road it already has; ``last_show`` is read into ``last_install`` the same way.
 
 ``--to FOLDER`` writes each loadable patch that passed into FOLDER under its own file name:
-the library is read, never written, and no backup is made. The test corpus was made so, with
-``$HYPERSPACE_HOME`` pointed at a scratch folder.
+the library is read, never written, and no backup is made.
 
 The library is ``--library``, else the config's ``[library] path``, else the machine home.
 Exit status: 0 when every file is (or would be) migrated or already was, 1 when any was (or

@@ -193,8 +193,8 @@ tiers that `tests/conftest.py` marks by name:
   names, so they run on one worker and can fail under heavy load. Plan
   39's two real-model tests are here too (Apple Vision and torchvision,
   once each on a made-up frame: `uv run pytest -q --all tests/test_segment.py`).
-- `sweep`: a test that walks a whole library of content (every effect, knob,
-  shape or corpus loadable patch), a soak, or a finished migration's old-way
+- `sweep`: a test that walks a whole library of content (every effect, knob
+  or shape), a soak, or a finished migration's old-way
   check (row 870). Run them while changing that content: `uv run pytest -m sweep`.
   CI runs them on a runner of their own when a PR touches what they walk
   (`.github/workflows/sweeps.yml`), never in the merge gate.
@@ -2440,7 +2440,7 @@ always six-sided, whatever shape a face is.
 
 #### L66. The factory presets with music
 
-**Superseded (2026-10-28):** no preset ships: the house and party presets live in `tests/corpus/` only. Run this with your own presets with faces on.
+**Superseded (2026-10-28):** no preset ships. Run this with your own presets with faces on.
 
 **Needs:** laptop, music with quiet and loud passages.
 
@@ -2532,10 +2532,10 @@ on the hands entry), with **Ghost hands** ticked on the HANDS page.
 (it takes under a minute; it uses a throwaway home folder, never yours). Then
 open a few pictures in `tests/golden/frames/png/`.
 
-**Right if:** it ends "all 789 frames match their goldens (Apple M3 Max,
-4.1 Metal - 90.5)", 789 on 2026-11-06 and more after a build that adds some (after a macOS update it may add a note naming two
-versions); the pictures show the presets, some with two made-up hands
-(the left open, the right a fist).
+**Right if:** it ends "all <n> frames match their goldens (Apple M3 Max,
+…)" (after a macOS update it may add a note naming two versions); the
+pictures show the fixture presets with two made-up hands (the left open,
+the right a fist).
 
 **Wrong if:** a list of `MOVED …` lines and a picture sheet under
 `docs/plans/assets/26-render-graph/`: write down the names, then delete
@@ -8052,9 +8052,9 @@ wired pad's stick turns the camera.
 
 #### F7. The sticks' dials: a preset keeps petal / blend
 
-**Needs:** a pad, and `tests/corpus/presets/dial.json` copied into the library's `presets/`.
+**Needs:** a pad, and a preset of your own with a stick routed as a dial.
 
-**Do:** load DIAL. Open GRAPH and click the **pad** node. Move each stick round the rim and watch
+**Do:** load it. Open GRAPH and click the **pad** node. Move each stick round the rim and watch
 its details. Set Left dial to blend and Right dial to petal, save the preset as a new one, load
 another, then the new one. Press ⌘Z. Open SYSTEM. Then with the panel on the deck off air, load
 that new preset there while DIAL is on air, and push the left stick.
@@ -8420,9 +8420,7 @@ preset changes them.
 **FACES page** — the page for the faces' pattern and colours.
 
 **Factory** — *superseded 2026-10-28*: nothing ships with the app any
-more. Every preset in the library is yours, listed alike, and the
-twenty-five the build once shipped live on only as test data
-(`tests/corpus/`).
+more. Every preset in the library is yours, listed alike.
 
 **FL Studio** — music software (a DAW) that the app can exchange MIDI
 with.
@@ -8489,7 +8487,7 @@ presets, shows, mapping file and logs; another folder can be used with
 runs.
 
 **House mood** — one of the eight presets of the old `house` show
-(BIG BLUE WAVE…); test corpus only since 2026-10-28.
+(BIG BLUE WAVE…); gone since 2026-10-28.
 
 **IAC bus** — the Mac's built-in virtual MIDI cable (Audio MIDI Setup →
 IAC Driver), used to connect the app to FL Studio with no hardware.
@@ -8565,7 +8563,7 @@ presets 9–24.
 
 **Party show** — the show the app used to open with (F1 TUMBLE, F2
 FACES, F3 FIELD, F4 WAKE, F5 TRIP, F6 ACID, F7 MANDALA, F8 NOITA, slot 9
-TRACER); test corpus only since 2026-10-28, with the **house show**. A
+TRACER); gone since 2026-10-28, with the **house show**. A
 fresh library opens an unsaved show called `untitled`; the owner's own
 shows are in the Drive library.
 

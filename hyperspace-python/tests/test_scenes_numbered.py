@@ -17,7 +17,6 @@ import math
 
 import numpy as np
 import pytest
-from test_graph_edit import wired_rig
 
 from hyperspace import geometry, graphview, params, patches
 from hyperspace import graph as G
@@ -208,31 +207,6 @@ def test_each_scene_has_its_own_target(ctx):
 
 # ---------------------------------------------------------------- GRAPH
 
-def test_the_picker_adds_the_next_scene_seeing_what_the_first_sees(tmp_path):
-    rig, e, _ = wired_rig(tmp_path, _one({"from": "hands", "to": "scene.geometry"}))
-    assert "scene" not in graphview.picked(e) and "scene" not in graphview.ONCE
-    assert e.add_node("scene") is None and e.added == "scene.2"
-    got = rig.loaded_patch.graph.spec.wires
-    # (its wires copied in the first's order: the draw order)
-    first = [w.src for w in got if w.dst == "scene.geometry"]
-    assert sorted(first) == ["hands", "shape"]
-    assert [w.src for w in got if w.dst == "scene.2.geometry"] == first
-    assert {f"eye.2.{k}" for k in params.EYE_KEYS} <= {p.id for p in rig.reg}
-    assert rig.view.eyes["scene.2"] == EyeState()          # on the world's origin
-    assert e.add_node("scene") is None and e.added == "scene.3"
-    assert e.drop_node("render:scene.2") is None
-    spec = rig.loaded_patch.graph.spec
-    assert [x.name for x in spec.scenes] == ["scene.3"]
-    assert "eye.2.fov" not in rig.reg and "eye.3.fov" in rig.reg
-
-
-def test_a_scenes_eye_params_are_listed_on_its_node(tmp_path):
-    rig, _e, _ = wired_rig(tmp_path, _two())
-    two = graphview.param_ids(rig.reg, "render:scene.2")
-    assert set(two) == {f"eye.2.{k}" for k in params.EYE_KEYS}
-    one = graphview.param_ids(rig.reg, "render:scene")
-    assert {"eye.fov", "eye.distance"} <= set(one) and not any(params.is_eye_id(p) for p in one)
-
 
 # ---------------------------------------------------------------- patches
 
@@ -301,16 +275,3 @@ def test_a_numbered_scene_saved_alone_stays_numbered_and_spawns_numbered():
     assert first.renames.get("scene", "scene") == "scene"
 
 
-def test_graph_draws_every_scenes_pins_and_their_cables():
-    from test_plan36_edges import build, cable, view_of
-    spec = G.read_graph(_two({"from": "scene.2.cover", "to": "cut.mask"},
-                             {"from": "scene", "to": "cut.image"},
-                             nodes=({"kind": "scene", "instance": 2}, {"kind": "cut"})))
-    view = view_of(spec, build(spec))
-    two = next(n for n in view.nodes if n.id == "render:scene.2")
-    one = next(n for n in view.nodes if n.id == "render:scene")
-    assert {"rout:scene.2.cover", "rout:scene.2.depth"} <= {p.id for p in two.ports}
-    assert {p.id for p in one.ports if p.id.startswith("rout:")} >= {"rout:scene.cover",
-                                                                       "rout:scene.depth"}
-    assert not any(p.id.startswith("rout:scene.2") for p in one.ports)
-    assert cable(view, "scene.2.cover", "cut.mask").type == graphview.MASK

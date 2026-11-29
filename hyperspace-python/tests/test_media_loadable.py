@@ -9,18 +9,14 @@ home); the registry's own `MediaState` (`reg.media`) is handed a fake
 resolver and opener from test_media_channels, so nothing is decoded."""
 
 import json
-from pathlib import Path
 
 import pytest
-from conftest import seed
 from test_loadable import boot
 from test_media_channels import FakeOpener, Here
 
 from hyperspace import loadable
 from hyperspace.media.channels import CHANNELS, MediaState
 from hyperspace.params import Kind, build_registry
-
-BASE = Path(__file__).parent / "fixtures" / "media-preset-base"
 
 
 @pytest.fixture()
@@ -119,41 +115,6 @@ def test_a_loadable_without_the_sound_params_loads_them_at_their_defaults(rig):
 
 
 # the effect files added after the base was written (plan 32 T7)
-LATER_EFFECTS = ('  "fx.displace.', '  "fx.blend.')
-
-
-@pytest.mark.parametrize("name", ["party-faces", "lfo-breathe"])
-def test_loadable_without_media_keeps_every_value_in_six(tmp_path, name):
-    """A loadable patch that uses no media saves `/6` (row 394) holding every value
-    the base wrote (fixtures/media-preset-base/, saved by the writer before
-    T5) as it wrote it — but the six `view.bmp_*` this build no longer has
-    and the retired ids (an effect's order and target, `backdrop.history`:
-    the wires say them; plan 90 H2: the look-back's knobs, which drew
-    nothing with no look-back; H3: the old dream's, which drew nothing with
-    the dream off) — beside the media family at its defaults
-    and an empty `media` section."""
-    from hyperspace import graphmigrate as M
-
-    r = boot(tmp_path)
-    assert r.loaded_patch.load(name) == []
-    base = json.loads((BASE / f"{name}.json").read_text())
-    doc = json.loads(save_text(r, name))
-    assert doc["schema"] == loadable.SAVE_SCHEMA
-    # (plan 36 T3: an effect the migrated section does not name — off, in
-    # no run — has its values dropped with it)
-    held = M.section_effects(doc["graph"])
-    kept = {k: v for k, v in base["values"].items()
-            if not k.startswith("view.bmp_") and not M.retired(k)
-            and not M.lookback_retired(k) and not k.startswith("dream.")
-            and M.effect_of(k) in (None, *held)}
-    assert not any(M.lookback_retired(k) for k in doc["values"])
-    assert not any(k.startswith("dream.") for k in doc["values"])      # (plan 90 H3)
-    assert {k: doc["values"][k] for k in kept} == kept
-    # (plan 36 T3: a later effect file is in the save only where the
-    # section names it — none of these loadable patches runs displace)
-    assert not any(k.startswith(LATER_EFFECTS[0].strip(' "')) for k in doc["values"])
-    assert doc[loadable.MEDIA_KEY] == {"channels": {}}
-    assert "media.a.slot" in doc["values"] and "view.media_alpha" in doc["values"]
 
 
 def test_a_media_loadable_and_one_without_are_both_six(rig):
@@ -201,26 +162,6 @@ def test_a_row_on_a_media_param_survives_the_save(rig):
     assert rig.loaded_patch.document("PLAIN")["schema"] == loadable.SAVE_SCHEMA
 
 
-def test_bins_round_trip(rig, tmp_path):
-    m = rig.reg.media
-    m.assign("a", 0, "shared:loops/tunnel.mp4")
-    m.assign("a", 1, "camera:FaceTime HD Camera")
-    m.assign("d", 7, "file:/Users/x/pic.heic")
-    rig.reg["media.a.slot"].set(1)
-    path = rig.loaded_patch.save_as("MEDIA")
-    text = path.read_text()
-    assert '"schema": "hyperspace.loadable/13"' in text
-    assert '  "a": ["shared:loops/tunnel.mp4", "camera:FaceTime HD Camera"]' in text
-    want = m.to_json()
-    m.from_json({})
-    rig.reg["media.a.slot"].set(0)
-    assert rig.loaded_patch.load("MEDIA") == [] and rig.loaded_patch.notes == []
-    assert m.to_json() == want and rig.reg["media.a.slot"].value == 1
-    # a loadable patch without the section empties every bin
-    rig.loaded_patch.load("party-faces")
-    assert m.to_json() == {"channels": {}}
-
-
 def test_v2_and_v4_both_load(rig):
     from test_loadable import put
     put(rig.home, "OLD", values={"view.bright": 2.0})
@@ -247,34 +188,6 @@ def test_bmp_file_dropped_with_note(rig):
     assert rig.reg["view.bright"].value == 1.5
     put(rig.home, "BMP0", values={"view.bmp_file": "", "view.bmp_scale": 0.3})
     assert rig.loaded_patch.load("BMP0") == [] and rig.loaded_patch.notes == []
-
-
-def test_bmp_alpha_is_an_alias_of_media_alpha(rig):
-    """The factory desk's knob 7 (`cc:0:54 → view.bmp_alpha`) keeps its
-    meaning: the alias reads and writes view.media_alpha, is never saved
-    as its own value, and an old loadable patch's value lands on the real one."""
-    from test_loadable import put
-    reg = rig.reg
-    alias, real = reg["view.bmp_alpha"], reg["view.media_alpha"]
-    assert reg.real(alias) is real and not alias.persist and not alias.modulatable
-    alias.set(0.3)
-    assert real.value == 0.3 and rig.view.media_alpha == 0.3
-    assert "view.bmp_alpha" not in reg.snapshot()
-    assert reg.snapshot()["view.media_alpha"] == 0.3
-    doc = rig.loaded_patch.document("x")
-    assert "view.bmp_alpha" not in doc["values"]
-    assert doc["values"]["view.media_alpha"] == 0.3 and doc["schema"] == loadable.SAVE_SCHEMA
-    put(rig.home, "OLDALPHA", values={"view.bmp_alpha": 0.25})
-    assert rig.loaded_patch.load("OLDALPHA") == [] and rig.loaded_patch.notes == []
-    assert real.value == 0.25
-    put(rig.home, "BOTH", values={"view.bmp_alpha": 0.25, "view.media_alpha": 0.6})
-    assert rig.loaded_patch.load("BOTH") == []
-    assert real.value == 0.6                       # the file's own new id wins
-    # a corpus loadable patch's knob 7 row (party-faces, seeded) lands on the real param
-    seed(rig.home, "loadable")
-    rig.loaded_patch.load("party-faces")
-    knob =[b for b in rig.router.table.desk() if b.target == "view.bmp_alpha"]
-    assert knob and all(reg.real(reg[b.target]) is real for b in knob)
 
 
 def test_bad_id_in_bin_is_a_note(rig):

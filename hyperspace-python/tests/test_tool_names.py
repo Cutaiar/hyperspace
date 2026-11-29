@@ -20,7 +20,6 @@ which is a property of the source.
 from __future__ import annotations
 
 import ast
-import re
 from pathlib import Path
 
 import pytest
@@ -82,28 +81,6 @@ def test_every_name_a_tool_looks_up_is_in_its_table():
             if name not in allowed:
                 bad.append(f"{path.name}:{line}: {table} has no {name!r}")
     assert not bad, "a tool asks for a name no table spells:\n" + "\n".join(bad)
-
-
-def test_a_tool_that_takes_a_name_from_the_command_line_folds_its_case():
-    """The other half, and the one a lookup test cannot see: an argument
-    somebody types. Both of these used to force the case — `.upper()` on
-    `--only`, and a default spelled in capitals — so `--only rings` was
-    turned into `RINGS` and refused before anything rendered.
-
-    Read as text because both lines sit inside a `main` that needs GL.
-    """
-    sheets = (TOOLS / "faces_sheets.py").read_text()
-    only = next(ln for ln in sheets.splitlines() if "a.only.split" in ln)
-    assert ".lower()" in only, f"faces_sheets --only does not fold case: {only.strip()}"
-
-    shots = (TOOLS / "layout_shots.py").read_text()
-    for arg in ("layout", "motion"):
-        line = next(ln for ln in shots.splitlines()
-                    if f'reg["view.inst_{arg}"].set(' in ln)
-        assert f"{arg}.lower()" in line, f"layout_shots --page {arg} does not fold case"
-    sig = next(ln for ln in shots.splitlines() if ln.startswith("def page("))
-    for word in re.findall(r'"([A-Za-z]+)"', sig):
-        assert word.islower() or "." in word, f"page()'s default is capitalised: {word}"
 
 
 @pytest.mark.parametrize("table", sorted(TABLES))

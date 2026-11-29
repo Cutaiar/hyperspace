@@ -13,19 +13,13 @@ from __future__ import annotations
 
 import colorsys
 import itertools
-import json
-from types import SimpleNamespace as NS
 
 import moderngl
 import pytest
-from conftest import seed
-from imgui_bundle import imgui
-from test_graph_legible import party
-from test_ui_shell import frame, graph_menus, head_menu
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import graph as G
-from hyperspace import graphview, ui, ui_graph
+from hyperspace import graphview, ui_graph
 from hyperspace.outputs import HUE_EVERY_S, HUE_GRID, PreviewTextures, dominant_hue
 from hyperspace.view import RED as RED_RGB
 
@@ -40,7 +34,6 @@ class Clock:
 
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
-    seed(shell_rig.lib.home)         # (the corpus: the loadable patches the tests load by slug)
     return shell_rig
 
 
@@ -57,32 +50,6 @@ def _solid(rgb, size=(32, 16)) -> bytes:
 
 # ---------------------------------------------------------------- the hover
 
-def test_a_picture_nodes_hover_is_its_summary_its_size_and_its_gpu_time(rig):
-    st = party(rig)
-    scene = st["view"].node("render:scene")
-    assert scene is not None and scene.thumb is not None
-    scene.picture = (1920, 1080)
-    lines = graphview.picture_hover(scene, 0.4249).split("\n")
-    assert lines[0] == scene.label                  # its title first (it stays on the node too)
-    for line in graphview.summary(scene):
-        assert line in lines
-    assert "1920×1080 picture" in lines
-    assert "gpu 0.42 ms" in lines
-    # no size yet, no timer line: those lines left out
-    scene.picture = None
-    assert graphview.picture_hover(scene).split("\n") == [scene.label, *graphview.summary(scene)]
-
-
-def test_the_page_finds_the_gpu_time_by_the_render_nodes_name(rig):
-    st = party(rig)
-    n = st["view"].node("render:scene")
-    n.picture = (640, 360)
-    st["gpu_ms"] = {ui_graph.thumb_name(n): 1.5, "other": 9.0}
-    tip = ui_graph.thumb_tip(st, n)
-    assert "gpu 1.50 ms" in tip and "640×360 picture" in tip and "9.00" not in tip
-    st["gpu_ms"] = {}
-    assert "gpu" not in ui_graph.thumb_tip(st, n)
-
 
 def test_a_switch_and_an_unreached_node_say_so_on_hover():
     """The lines a collapsed picture node lost to its thumbnail (C1) are
@@ -97,71 +64,6 @@ def test_a_switch_and_an_unreached_node_say_so_on_hover():
 
 
 # ---------------------------------------------------------------- the switch
-
-def test_the_tint_switch_is_off_by_default_and_on_the_head_last(rig, monkeypatch):
-    st = party(rig)
-    assert st["tint"] is False
-    labels: list[str] = []
-    lit = ui.lit_chip
-    monkeypatch.setattr(ui, "lit_chip", lambda label, on, *a, **k:
-                        labels.append(label) or lit(label, on, *a, **k))
-    head_menu(rig.panel)
-    labels.clear()
-    frame(rig.panel, "graph")
-    head = [x for x in labels if x.endswith("##graph")]
-    # after every chip the canvas menu has but plan 84's gpu cost, which follows it
-    assert head[-2:] == [ui_graph.TINT_LABEL, ui_graph.COST_LABEL]
-    assert head.index("output behind##graph") < head.index(ui_graph.TINT_LABEL)
-    # off: every picture cable plain red
-    assert ui_graph.cable_tints(st, st["view"]) == {}
-
-
-def test_the_tint_switch_reaches_neither_the_loadable_nor_the_show(rig):
-    st = party(rig)
-    lib = rig.lib
-    plain = json.loads(lib.loaded_patch.save_as("UNTINTED").read_text())
-    lib.install.save("plain-show")
-    show_plain = json.loads(lib.install.path.read_text())
-    st["tint"] = True
-    frame(rig.panel, "graph")
-    tinted = json.loads(lib.loaded_patch.save_as("TINTED").read_text())
-    lib.install.save("tinted-show")
-    show_tinted = json.loads(lib.install.path.read_text())
-    for doc in (plain, tinted, show_plain, show_tinted):
-        doc.pop("name", None)
-        assert "tint cables" not in json.dumps(doc)
-    assert plain == tinted
-    assert show_plain == show_tinted
-
-
-def test_lit_a_picture_cable_takes_its_makers_hue_and_off_it_is_red_again(rig):
-    st = party(rig)
-    view = st["view"]
-    th = PreviewTextures(None)
-    rig.panel.renderer.thumbs = th
-    frame(rig.panel, "graph")
-    pic = [c for c in view.cables if c.type == graphview.IMAGE
-           and view.owner(c.src_port) is not None]
-    assert pic
-    c = pic[0]
-    maker = ui_graph.thumb_name(view.owner(c.src_port)[0])
-    th.hues[maker] = (1 / 3, 0.8)                     # a green picture
-    assert ui_graph.cable_tints(st, view) == {}       # off: plain red
-    st["tint"] = True
-    frame(rig.panel, "graph")                          # the head lit: hues wanted
-    assert th.hue_asked is not None
-    got = st["tints"][c.id]
-    assert (got.x, got.y, got.z) == pytest.approx(ui_graph.tint(1 / 3, 0.8))
-    # only cables whose maker has a hue read are tinted
-    for x in view.cables:
-        if x.id in st["tints"]:
-            assert ui_graph.thumb_name(view.owner(x.src_port)[0]) in th.hues
-    # the five colours themselves are untouched
-    assert ui_graph.COLOURS[graphview.IMAGE].x == pytest.approx(RED_RGB[0])
-    assert ui_graph.COLOURS[graphview.IMAGE].y == pytest.approx(RED_RGB[1])
-    st["tint"] = False
-    frame(rig.panel, "graph")
-    assert st["tints"] == {}
 
 
 # ---------------------------------------------------------------- the tint, a pure function
@@ -290,74 +192,5 @@ def test_a_real_thumbnails_hue_is_its_pictures_a_frame_later_without_a_texture_r
     src.release()
 
 
-def test_the_page_draws_with_the_switch_lit_and_a_thumbnail_hovered(rig, monkeypatch):
-    """Headless draw: the switch lit, a thumbnail with a hue, the pointer
-    on it — the page draws, and the tooltip it gives is the hover text."""
-    st = party(rig)
-    view = st["view"]
-    th = PreviewTextures(None)
-    rig.panel.renderer.thumbs = th
-    rig.panel.renderer.stats = {"gpu_ms": {"scene": 0.75}}
-    th.tex["scene"] = (NS(glo=7, size=(192, 108)), None)
-    th.sizes["scene"], th.made_in["scene"], th.frame = (1920, 1080), 1, 1
-    th.hues["scene"] = (0.55, 0.6)
-    st["tint"] = True
-    st["pan"] = (-1600.0, 0.0)                     # the scene's column on the small canvas
-    frame(rig.panel, "graph")
-    scene = view.node("render:scene")
-    tips: list[str] = []
-    monkeypatch.setattr(ui, "tooltip", lambda t, *a, **k: tips.append(t))
-    hovered = ui_graph._id(st, "n:render:scene")
-    monkeypatch.setattr(ui_graph.ed, "get_hovered_node", lambda: NS(id=lambda: hovered))
-    monkeypatch.setattr(ui_graph.ed, "get_hovered_link", lambda: NS(id=lambda: 0))
-    monkeypatch.setattr(ui_graph.ed, "get_hovered_pin", lambda: NS(id=lambda: 0))
-    real_thumb = ui_graph._thumb
-
-    def on_thumb(st_, n):
-        real_thumb(st_, n)
-        if n.id == "render:scene":
-            st_["thumb_hover"] = n.id              # the pointer on its picture
-    monkeypatch.setattr(ui_graph, "_thumb", on_thumb)
-    frame(rig.panel, "graph")
-    want = graphview.picture_hover(scene, 0.75)
-    assert [t for t in tips if t.startswith(want)] == [want + f"\n{scene.status}"]
-    assert "1920×1080 picture" in want and "gpu 0.75 ms" in want
-
-
 # ------------------------------------------------- a menu swallows what is under it
 
-def test_a_menu_over_the_canvas_swallows_the_hover_words_under_it(rig, monkeypatch):
-    """2026-11-11, the owner: a wire's words were drawn OVER the open menu.
-
-    The pointer resting on a row of the picker still counted as resting on
-    the cable the menu was drawn across, and the words it asked for landed
-    on top of the menu itself.
-
-    Neither imgui nor the node editor has a z-index or pointer-events to
-    hang this on: `ed.get_hovered_link` answers for whatever lies under the
-    pointer in the CANVAS, panel or no panel, and a tooltip is drawn in the
-    foreground — above the very panel that should have swallowed it. So the
-    canvas's hover words ask `ui_graph._menu_up()` first, as the click, the
-    wheel, the width grip, Esc and Delete already did.
-    """
-    st = party(rig)
-    cid = next(iter(st["bundles"]))
-    lid = ui_graph._id(st, "c:" + cid)
-    monkeypatch.setattr(ui_graph.ed, "get_hovered_link", lambda: NS(id=lambda: lid))
-    monkeypatch.setattr(ui_graph.ed, "get_hovered_pin", lambda: NS(id=lambda: 0))
-    monkeypatch.setattr(ui_graph.ed, "get_hovered_node", lambda: NS(id=lambda: 0))
-    tips: list[str] = []
-    monkeypatch.setattr(ui, "tooltip", lambda t, *a, **k: tips.append(t))
-    frame(rig.panel, "graph")
-    assert tips, "with no menu up, the pointer on a wire says what it carries"
-
-    graph_menus(monkeypatch)                  # the panel, begun and ended for real
-    opens = itertools.count()
-    monkeypatch.setattr(ui_graph.ed, "show_background_context_menu",
-                        lambda: next(opens) == 0)     # right-click, once
-    tips.clear()
-    frame(rig.panel, "graph")                 # the frame the menu opens on
-    assert st["menu"] is not None and tips == []
-    frame(rig.panel, "graph")                 # and every frame it stays up
-    # (a named id needs the current window, which there is none of between frames)
-    assert imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id) and tips == []

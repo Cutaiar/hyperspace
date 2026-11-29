@@ -242,17 +242,6 @@ def test_the_ladder_runs_it_last():
     assert any("public parts" in n for n in fw.migrate_notes)
 
 
-def test_party_wake_opens_whole():
-    raw = json.loads((HERE / "corpus/loadable/party-wake.json").read_text())
-    fw = GM.forward(raw, {})
-    g = fw.doc["graph"]
-    assert "hueturn" in node_files(g)                  # its sat 1.2
-    spec = G.read_graph(g, effects={"dream", "fade", "hueturn", "trail", "read", "curve",
-                                    "palette", *(e["file"] for e in g["nodes"]
-                                                 if e.get("kind") == "effect")})
-    assert not [n for n in spec.notes if "dream" in n], spec.notes
-
-
 def test_a_fragment_holding_a_dream_is_its_parts():
     frag = {"schema": patches.SCHEMA, "name": "f",
             "nodes": [{"kind": "dream"}],
@@ -310,27 +299,8 @@ def test_an_old_frame_as_the_whole_ladder_ends_it_has_its_dream_as_parts():
     assert "resize" in files and "composite" in files
 
 
-def test_an_old_dream_file_loads_whole_through_the_library(tmp_path):
-    """End to end (REVIEW.md: a format change opens an old file whole): the
-    corpus's party-wake, through the library's own load and save, no unknown
-    id, no `dream.*` left; saved again, the same bytes and nothing said."""
-    from hyperspace import headless
-    raw, notes, _ = headless.resave(HERE / "corpus/loadable/party-wake.json", tmp_path / "a")
-    assert any("dream is public parts" in n for n in notes)
-    assert not any("unknown id" in n or n.startswith("graph:") for n in notes), notes
-    doc = json.loads(raw)
-    assert not [k for k in doc["values"] if k.startswith("dream.")]
-    assert {"kind": "dream"} not in doc["graph"]["nodes"]
-    assert {"kind": "effect", "file": "dream"} in doc["graph"]["nodes"]
-    assert [g["name"] for g in doc["groups"]] == ["trail", "dream"]
-    again = tmp_path / "again.json"
-    again.write_bytes(raw)
-    raw2, notes2, _ = headless.resave(again, tmp_path / "b")
-    assert raw2 == raw and notes2 == []
-
-
-@pytest.mark.parametrize("path", sorted((HERE / "corpus/loadable").glob("*.json")) + sorted(
-    (HERE.parent / "loadable").rglob("*.json")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", sorted((HERE.parent / "loadable").rglob("*.json")),
+                         ids=lambda p: p.stem)
 def test_every_saved_look_migrates_to_no_old_dream(path):
     fwd = GM.forward(json.loads(path.read_text()), {})
     assert {"kind": "dream"} not in fwd.doc["graph"]["nodes"]

@@ -48,29 +48,17 @@ _SLOW_TESTS = {
     "test_media_channels.py::test_rapid_switching_with_slow_closes_stays_fast_and_balances",
     "test_media_channels.py::test_a_video_stuck_opening_never_jams_the_closer",
     "test_media_channels.py::test_a_slow_close_never_holds_the_frame_thread",
-    "test_graph_free.py::test_every_old_loadable_saves_as_six_and_is_a_fixed_point",
-    "test_undo.py::test_an_idle_app_makes_no_step",
-    "test_undo.py::test_a_performers_round_off_lights_no_dot",
-    "test_graph_areas.py::test_every_node_has_one_area_and_the_three_concerns_are_separate",
     "test_ghost.py::test_tethers_draw_only_when_toggled_and_keep_the_alpha",
     "test_ghost.py::test_a_style_never_draws_the_guide",
     "test_analyzer.py::test_manual_normalisation_makes_trim_monotonic",
     "test_geometry.py::test_warm_all_fills_every_shapes_caches",
     "test_app_boundary.py::test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck",
-    "test_graph_legible.py::test_every_node_has_a_label_and_a_hover",
-    "test_routing.py::test_every_factory_loadable_lands_the_same_values_one_frame_earlier",
-    "test_graph_delay.py::test_nothing_of_plan_33_has_an_own_size",
-    "test_plan12_presets.py::test_each_hand_axis_moves_its_target_as_the_table_says",
-    "test_migrate_library.py::test_the_real_picture_check_passes_an_old_loadable",
     "test_watchdog.py::test_a_stall_that_holds_the_gil_is_caught_by_the_c_backstop",
     "test_render.py::test_nothing_aimed_at_the_faces_is_the_old_frame_exactly",
     "test_render.py::test_every_layout_and_motion_draws_any_count",
-    "test_desk_coverage.py::test_the_committed_report_is_fresh_and_regenerates_byte_identical",
-    "test_loadable.py::test_each_orbit_axis_moves_its_camera_param_as_its_row_says",
 }
 
 # The sweep tier (row 870): a test that walks a whole library of content (every
-# effect, knob, shape or corpus loadable patch), a long soak, or a check that a
 # finished migration still lands as the old way did. Its use is while that content
 # changes, not on every merge, so it is out of the fast tier and of `tests.yml`:
 # `pytest -m sweep` runs it, `--all` too, and `.github/workflows/sweeps.yml` runs it
@@ -82,31 +70,14 @@ _SWEEP_TESTS = {
     "test_analyzer.py::test_legacy_layout_is_bit_exact",
     "test_catalog.py::test_a_catalog_shape_is_well_formed",
     "test_catalog.py::test_a_shortlisted_polytope_has_the_counts_plan_22_measured",
-    "test_deck.py::test_a_deck_beside_changes_nothing_on_air_and_lands_what_one_deck_lands",
-    "test_deck.py::test_a_deck_built_the_old_way_and_the_new_way_reach_the_same_state",
-    "test_deck.py::test_one_sources_fed_once_drives_two_routers_as_one_router_did",
-    "test_deck_crossfade.py::test_copy_then_every_patch_param_of_both_decks_equal_each_frame",
-    "test_deck_crossfade.py::test_copy_then_xfade_1_is_deck_1_at_0",
-    "test_deck_fade.py::test_deck_2_at_xfade_1_is_deck_1_on_the_same_loadable_byte_for_byte",
     "test_fx.py::test_each_effect_changes_the_frame",
     "test_fx.py::test_every_effect_runs_on_the_face_target",
     "test_fx_palette.py::test_the_defaults_leave_every_frame_byte_identical",
     "test_ghost.py::test_the_guide_on_the_hand_reads_the_same_in_every_style_but_hands",
-    "test_graph_areas.py::test_no_cable_runs_backwards_across_areas",
-    "test_graph_frame.py::test_the_wired_frame_builds_what_default_graph_builds",
-    "test_graph_groups.py::test_groups_keep_their_invariants_over_the_corpus",
-    "test_graph_migrate.py::test_every_section_loads_as_a_wired_frame",
-    "test_lookback.py::test_every_corpus_loadable_renders_opaque_in_window_mode",
     "test_media_faces_aux.py::test_old_effects_still_compile",
-    "test_meta_controller.py::test_every_pointer_on_deck_1_lands_every_corpus_loadable_as_before",
-    "test_nodemode.py::test_node_mode_round_trips_over_the_corpus",
     "test_outputs.py::test_every_style_behaves_as_the_hands_in_every_state",
     "test_patterns.py::test_every_input_moves_every_mode_from_1_to_2_6",
-    "test_plan36_seven.py::test_every_corpus_loadable_is_its_sources_seven_and_round_trips",
-    "test_players.py::test_every_corpus_loadable_lands_as_before_with_players_and_a_list",
-    "test_playlist.py::test_a_long_run_keeps_the_undo_stacks_bounded",
     "test_render.py::test_shape_renders",
-    "test_routing.py::test_legacy6_reproduces_planedrive_and_u_bands",
     "test_shapes4d.py::test_every_4d_shape_clears_the_volume_floor",
     "test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing",
     "test_step_continuity.py::test_every_knob_of_every_effect_steps_the_same_an_hour_in",
@@ -469,10 +440,8 @@ def leave_no_undo() -> None:
     undo._loading = None
 
 
-def opened_last(home, show: str = "house"):
-    """A home whose last opened show is `show` (library.LAST_INSTALL) — what
-    the tests written against the house moods, the default show until plan
-    14 WP3 made the party show the one a fresh home opened, stand on."""
+def opened_last(home, show: str):
+    """A home whose last opened show is `show` (library.LAST_INSTALL)."""
     from pathlib import Path
 
     home = Path(home)
@@ -481,57 +450,13 @@ def opened_last(home, show: str = "house"):
     return home
 
 
-# ------------------------------------------------ the corpus: what the build once shipped
-
-CORPUS = Path(__file__).resolve().parent / "corpus"
-# the groups the corpus holds: the twenty-five loadable patches, the three dream
-# patches of one group (plan 50: what the module presets were, under
-# patches/dream/), and the two shows (party, house) whose banks name them
-CORPUS_GROUPS = ("loadable", "dream", "installs")
-# (each laid out as a library lays it out: `library.group_folder`, the one table)
-
-
-def seed(home, *groups: str, last_show: str | None = "party"):
-    """Copy the corpus into `home` — every file of each group in `groups`
-    (all of CORPUS_GROUPS by default), never over a file already there —
-    and, unless `last_show` is None, name the show a launch opens
-    (`library.LAST_INSTALL`) when nothing names one yet. Returns `home`.
-
-    The library has one tier since 2026-10-28: nothing ships with the app,
-    a fresh home is empty and opens an unsaved show. The tests written
-    against the shipped loadable patches (TUMBLE, WAKE, the party show's bank…)
-    stand on this seed instead — `boot_home` seeds by default."""
-    import shutil
-
-    from hyperspace.library import group_folder
-
-    home = Path(home)
-    for group in groups or CORPUS_GROUPS:
-        src = CORPUS / group_folder(group)
-        if not src.is_dir():
-            raise FileNotFoundError(f"no corpus group {group!r} under {CORPUS}")
-        dst = home / group_folder(group)
-        dst.mkdir(parents=True, exist_ok=True)
-        for f in sorted(src.glob("*.json")):
-            if not (dst / f.name).exists():
-                shutil.copyfile(f, dst / f.name)
-    mark = home / "last_install"
-    if last_show and "installs" in (groups or CORPUS_GROUPS) and not mark.exists():
-        mark.write_text(f"{last_show}\n")
-    return home
-
-
 # ------------------------------------------------ plan 19: a home like the owner's
 
-# the three loadable patches `owner_home` holds, saved through `LoadedPatch.save_as`
-OWNER_LOADABLES = ("NIGHT ONE", "NIGHT TWO", "NIGHT THREE")
 # in NIGHT TWO: a pad of clip row 4 the owner re-aimed, as its desk row,
 # and a device knob the owner learned (knob 1–8, target)
 OWNER_PAD = {"source": "note:2:56", "target": "fx.acid.on", "op": "toggle", "feedback": "led"}
-OWNER_KNOB = (3, "fx.mix")
 # the meta row of bindings.json the owner changed: (source, new target)
 OWNER_ROW = ("cc:0:15", "master.gain")
-OWNER_SHOWS = ("mine", "party")           # each with an eight-name bank
 
 
 def old_shape_pads() -> list[dict]:
@@ -548,12 +473,10 @@ def old_shape_pads() -> list[dict]:
         for row in range(2) for k in range(8))
 
 
-def boot_home(home, *, corpus: bool = True):
-    """The app's construction order (app.main), headless, over `home` —
-    seeded with the corpus first unless `corpus` is off (`seed`: the
-    shipped loadable patches and the party show, which a fresh home then opens as
-    it did until 2026-10-28): the library, the registry, the table from
-    `<home>/bindings.json`, the router, the loadable patches and the startup loadable patch."""
+def boot_home(home):
+    """The app's construction order (app.main), headless, over `home`: the
+    library, the registry, the table from `<home>/bindings.json`, the router,
+    the loadable patches and the startup loadable patch."""
     from types import SimpleNamespace
 
     from hyperspace import lfo, loadable, routing, tempo
@@ -565,8 +488,6 @@ def boot_home(home, *, corpus: bool = True):
     from hyperspace.params import build_registry
     from hyperspace.view import ViewState
 
-    if corpus:
-        seed(home)
     chain = Analyzer(Analyser())
     control = Control(chain)
     view = ViewState()
@@ -590,145 +511,12 @@ def boot_home(home, *, corpus: bool = True):
                            router=router, loaded_patch=loaded_patch, clock=clock, home=home)
 
 
-def _with_old_pads(path, re_aimed: dict | None = None) -> None:
-    """A loadable patch file as a build from before plan 19 WP2 saved it: every one
-    of the sixteen pads of clip rows 4 and 5 has its row in `desk` — the
-    old shape row, or `re_aimed` on its pad. Today's writer puts them there
-    itself and the file is left alone; once the desk stops mapping those
-    pads (WP2) they are written in, in the kind's own text."""
-    import json
-
-    from hyperspace import apc40, loadable
-
-    doc = json.loads(path.read_text())
-    # (the fresh layer's device knobs, apc40.SCENE, came with plan 19 WP3:
-    # a loadable patch saved before it had none — its knobs dark, or what was learned)
-    scene = loadable.desk_json(b for b in loadable.fresh_desk()
-                             if b.kind == "cc" and b.number in apc40.DEVICE_KNOBS)
-    desk = [row for row in doc.get("desk") or [] if row not in scene]
-    have = {row["source"] for row in desk}
-    want = [re_aimed if re_aimed and row["source"] == re_aimed["source"] else row
-            for row in old_shape_pads()]
-    missing = [row for row in want if row["source"] not in have]
-    if missing or len(desk) != len(doc.get("desk") or []):
-        doc["desk"] = desk + missing
-        path.write_text(loadable.dumps(doc))
-
-
 def far_pads() -> list[str]:
     """The sources of the bank's sixteen pads on clip rows 4 and 5 (slots
     9–24), in slot order."""
     from hyperspace import apc40, library
 
     return [f"note:{ch}:{n}" for n, ch in apc40.BANK_PADS[library.F_KEYS:]]
-
-
-def _without_bank_pads(path) -> None:
-    """A bindings.json as a build from before plan 19 WP2 wrote it: no row
-    on the pads of clip rows 4 and 5 (they were the patch layer's shape
-    pads, which the meta controller file never held). Today's writer puts the
-    bank's sixteen rows there, so they are taken out again, in the table's
-    own text — the rest of the file is byte for byte what was written."""
-    import json
-
-    from hyperspace import routing
-
-    doc = json.loads(path.read_text())
-    far = set(far_pads())
-    rows = [row for row in doc["bindings"]
-            if not (row["source"] in far and row["target"] == "preset.select")]
-    if len(rows) != len(doc["bindings"]):
-        path.write_text(routing.dumps_doc(dict(doc, bindings=rows)))
-
-
-@pytest.fixture()
-def owner_home(tmp_path):
-    """`build_owner_home` in a temp folder of the test's own: a home shaped
-    like the owner's, for a rule about the owner's files proved "on a
-    copy". Returns the home's path, with ``HYPERSPACE_HOME`` pointing at
-    it. A test opens it with `boot_home(owner_home)` and compares what its
-    rule says is untouched byte for byte (`tree`)."""
-    home = tmp_path / "owner-home"
-    os.environ["HYPERSPACE_HOME"] = str(home)       # (the autouse fixture puts it back)
-    return build_owner_home(home)
-
-
-def build_owner_home(home):
-    """Make `home` (a folder that does not exist yet) a home shaped like
-    the owner's after a night on the build from before plan 19, by running
-    the writers (`LoadedPatch.save_as`, `Install.save`, `Bindings.write`,
-    `placement.save`, `to_trash`), not by hand-written JSON, so it tracks
-    the formats (tools/bank_demo.py builds its home here too):
-
-    - ``projects/mine.json`` and ``projects/party.json`` (a user
-      copy of the party show), each with an **eight-name** bank; ``mine``
-      names the three loadable patches below and is the show opened last;
-    - ``loadable/``: NIGHT ONE, NIGHT TWO, NIGHT THREE (`OWNER_LOADABLES`),
-      each with a `desk` holding the sixteen shape pads of clip rows 4–5
-      (`old_shape_pads`); NIGHT TWO has one of those pads re-aimed
-      (`OWNER_PAD`) and a learned device knob (`OWNER_KNOB`);
-    - ``bindings.json`` as the table wrote it before plan 19 WP2 — no row
-      on clip rows 4 and 5 (`_without_bank_pads`) — one meta row changed
-      (`OWNER_ROW`);
-    - ``last_show``, ``windows.json``, a ``stall.log``, a file under
-      ``weights/`` and one file already in ``trash/loadable/``.
-
-    Returns `home`. Never run on a real home: it is built from nothing."""
-    import json
-    from pathlib import Path
-
-    from hyperspace import library, loadable, placement
-    from hyperspace.routing import Binding
-
-    home = Path(home)
-    if home.exists():
-        raise FileExistsError(f"{home}: an owner-like home is built in a new folder")
-    r = boot_home(home)                             # a fresh home: the factory party show
-    reg, pr, table = r.reg, r.lib.install, r.router.table
-    one, two, three = OWNER_LOADABLES
-    # NIGHT ONE: TUMBLE, dimmer
-    reg["view.bright"].set(reg["view.bright"].value * 0.8)
-    r.loaded_patch.save_as(one)
-    # NIGHT TWO: a pad of row 4 re-aimed and a device knob learned
-    rows = [b for b in table.desk() if b.source != OWNER_PAD["source"]]
-    rows.append(Binding.from_json({**OWNER_PAD, "layer": "preset"}))
-    rows.append(loadable.device_knob(*OWNER_KNOB))
-    table.set_desk(rows, load=False)
-    reg["view.speed"].set(reg["view.speed"].value * 0.5)
-    r.loaded_patch.save_as(two)
-    # NIGHT THREE: WAKE with its eight device knobs, the trail longer
-    r.loaded_patch.load("WAKE")
-    reg["fx.trail.fade"].set_norm(0.7)            # (plan 90 H2: the look-back's trail)
-    r.loaded_patch.save_as(three)
-    folder = home / library.LOADABLE
-    for name in OWNER_LOADABLES:
-        _with_old_pads(folder / f"{library.slug(name)}.json",
-                       OWNER_PAD if name == two else None)
-    # the user copy of the party show, with the eight names it had before
-    # plan 19 gave the factory one a ninth
-    pr.load("party", startup=False)
-    pr.bank[library.F_KEYS:] = [None] * (len(pr.bank) - library.F_KEYS)
-    pr.save()
-    # mine: the three loadable patches and five of the party's, starting on NIGHT ONE
-    pr.bank[:3] = [one, two, three]
-    pr.startup = one
-    pr.save("mine")
-    # bindings.json: the meta controller's rows, one of them the owner's own
-    source, target = OWNER_ROW
-    row = next(b for b in table.bindings if b.source == source and b.layer != "preset")
-    row.target = target
-    table.write()
-    _without_bank_pads(table.path)
-    placement.save(home, (40, 60, 960, 900), [(1040, 60, 1280, 720)],
-                   [placement.Screen("test", 0, 0, 2560, 1440)])
-    (home / "stall.log").write_text("2026-10-03 23:58:01 stall 2.4 s in frame (dream)\n")
-    (home / "weights").mkdir()
-    (home / "weights" / "model.safetensors").write_bytes(bytes(range(256)) * 4)
-    assert library.to_trash(folder / f"{library.slug(one)}.json", home) is not None
-    for show in OWNER_SHOWS:
-        doc = json.loads((home / "installs" / f"{show}.json").read_text())
-        assert len(doc["bank"]) == library.F_KEYS, show
-    return home
 
 
 def tree(home, *, but: tuple[str, ...] = ()) -> dict:

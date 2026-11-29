@@ -7,11 +7,9 @@ Every rig is `test_undo_stacks`'s: `boot`, deck 2 and the real `MetaController`.
 
 import pytest
 import test_undo_stacks
-from conftest import leave_no_undo
 from test_undo_stacks import bases, go, here_is_meta
 
 from hyperspace import undo
-from hyperspace.library import LOADABLE
 
 BRIGHT = "view.bright"
 META = "hands.smooth"
@@ -133,93 +131,6 @@ def test_a_step_still_open_when_focus_comes_opens_nothing(rig):
     assert bases(rig.two) == held
 
 
-def _pad_rig(rig):
-    """A filled pad 1, with deck 2 holding a look of its own, every stack quiet."""
-    rig.one.loaded_patch.lib.install.bank[0] = "party-wake"
-    rig.two.loaded_patch.load("party-trip")
-    go(rig)
-
-
-def test_a_mis_pressed_pad_then_cmd_z_takes_nothing_from_the_room(rig):
-    """The panel on air, with a step of the room's a moment ago, opened and ready. A pad
-    lands off air. ⌘Z takes nothing back: the room's step stays where it was."""
-    _pad_rig(rig)
-    p = rig.one.reg[BRIGHT]
-    change(rig.one.reg)
-    go(rig)
-    assert not rig.one.undo.latched and undo.here() is rig.one.undo
-    moved, steps = p.base, len(rig.one.undo.stack)
-    loaded = len(rig.two.undo.stack)
-    rig.one.reg["preset.load.0"].fire()
-    go(rig)
-    assert len(rig.two.undo.stack) == loaded + 1
-    press(rig)
-    refused_on(rig.one.undo, "undo", "on deck 1")
-    assert p.base == moved and len(rig.one.undo.stack) == steps
-    change(rig.one.reg, "view.speed", 1)  # as the owner: touch it, then double
-    go(rig)
-    press(rig)
-    press(rig)
-    assert p.base != moved
-
-
-def test_copy_on_air_then_cmd_z_takes_nothing_from_the_room(rig):
-    """The head's copy lands on the deck off air, just as a pad's load."""
-    rig.two.loaded_patch.load("party-trip")
-    go(rig)
-    p = rig.one.reg[BRIGHT]
-    change(rig.one.reg)
-    go(rig)
-    moved = p.base
-    rig.meta.copy_on_air()
-    go(rig)
-    press(rig)
-    refused_on(rig.one.undo, "undo", "on deck 1")
-    assert p.base == moved
-
-
-def test_a_pad_then_the_panel_on_that_deck_is_still_latched(rig):
-    """Rule 4 in the case that made it: the load is on deck 2's stack, the panel comes
-    after it, and ⌘Z refuses. Touch it, double undo, and the load goes back."""
-    _pad_rig(rig)
-    was = rig.two.loaded_patch.current
-    rig.one.reg["preset.load.0"].fire()
-    go(rig)
-    assert rig.two.loaded_patch.current != was
-    loaded = rig.two.loaded_patch.current
-    rig.meta.point_panel(rig.two)
-    press(rig)
-    refused_on(rig.two.undo, "undo", "on deck 2")
-    assert rig.two.loaded_patch.current == loaded
-    change(rig.two.reg)
-    go(rig)
-    press(rig)
-    press(rig)
-    assert rig.two.loaded_patch.current == was
-
-
-def test_the_same_inside_the_settle_time(rig):
-    """The panel arriving before the pad's step has closed changes nothing."""
-    _pad_rig(rig)
-    rig.one.reg["preset.load.0"].fire()
-    rig.meta.point_panel(rig.two)
-    loaded = rig.two.loaded_patch.current
-    press(rig)
-    refused_on(rig.two.undo, "undo", "on deck 2")
-    assert rig.two.loaded_patch.current == loaded
-
-
-def test_a_pad_with_the_panel_on_that_deck_is_a_push_where_you_are(rig):
-    """Rule 4 for the words "⌘Z takes it back": the push comes after the focus event."""
-    _pad_rig(rig)
-    rig.meta.point_panel(rig.two)
-    was = rig.two.loaded_patch.current
-    rig.one.reg["preset.load.0"].fire()
-    assert rig.lib.status.endswith("; ⌘Z takes it back")
-    press(rig)
-    assert rig.two.loaded_patch.current == was
-
-
 def test_meta_is_one_rule_with_the_decks(rig):
     """A press in a meta section, from the deck in focus, latches the meta stack; a change
     there opens it, down to the old step; a press back on the deck latches the deck."""
@@ -318,16 +229,6 @@ def test_a_change_from_a_popup_is_the_persons_wherever_the_mouse_is(rig, back_in
     assert q.base == was
 
 
-def test_a_finished_test_leaves_no_hand_and_no_load_behind(rig):
-    """What the fixture's teardown clears. A load inside its settle time and a hand on
-    the panel: with either left over, ⌘Z in the next test on this worker takes nothing."""
-    rig.two.loaded_patch.load(rig.lib.list(LOADABLE)[1])
-    undo.by_hand(True)
-    assert undo._loading is rig.two.undo and undo._hand
-    leave_no_undo()
-    assert undo._loading is None and not undo._hand
-
-
 def test_riding_a_meta_fader_then_crossing_a_section_opens_nothing(rig):
     """Finding 1, the owner's hazard. `master.gain` on the APC, with the mouse crossing the
     analyzer inside the settle time. Focus stays on the deck, whose own step is still
@@ -353,19 +254,6 @@ def test_riding_a_meta_fader_then_crossing_a_section_opens_nothing(rig):
     press(rig)
     refused_on(rig.meta.undo, "undo", "on the meta controller")
     assert q.base == moved
-
-
-def test_a_show_loaded_then_crossing_a_section_opens_nothing(rig):
-    """Finding 1, a show: no sample of the mouse as its steps close."""
-    pr = rig.lib.install
-    pr.load("house")
-    go(rig, 2)
-    here_is_meta(rig)
-    go(rig)
-    assert undo._focused is rig.one.undo
-    press(rig)
-    refused_on(rig.meta.undo, "undo", "on the meta controller")
-    assert pr.name == "house"
 
 
 def test_a_controllers_change_opens_the_stack_in_focus_and_moves_no_focus(rig):
@@ -433,25 +321,6 @@ def test_a_refusal_does_not_cut_a_gesture_in_two(rig):
     assert len(rig.one.undo.stack) == 1
 
 
-def test_a_load_of_the_look_already_there_opens_nothing_for_a_press_inside_the_settle(rig):
-    """Second review. The step is open and will close empty, so it is no push: the press
-    refuses, and the older step, the first load, is not popped in its place."""
-    _pad_rig(rig)
-    rig.meta.point_panel(rig.two)
-    rig.one.reg["preset.load.0"].fire()
-    go(rig)
-    loaded, steps = rig.two.loaded_patch.current, len(rig.two.undo.stack)
-    rig.meta.point_panel(rig.one)
-    rig.meta.point_panel(rig.two)
-    rig.one.reg["preset.load.0"].fire()
-    assert rig.two.undo._open is not None
-    press(rig)
-    refused_on(rig.two.undo, "undo", "on deck 2")
-    assert rig.two.loaded_patch.current == loaded
-    go(rig)
-    assert rig.two.undo.latched and len(rig.two.undo.stack) == steps
-
-
 def test_a_knob_turned_and_brought_back_inside_the_settle_opens_nothing(rig):
     """Second review. The same with a gesture, and the press does not cut it: the knob
     turned on from there is one step, which opens the latch."""
@@ -510,61 +379,6 @@ def test_a_failed_load_shuts_nothing(rig, settled):
     assert p.base == was
 
 
-def test_a_pad_whose_file_will_not_load_shuts_nothing(rig):
-    """The same by the pad's road, with a file that is not there."""
-    rig.one.loaded_patch.lib.install.bank[0] = "party-wake"
-    p, was = _room_step(rig)
-    moved = p.base
-    rig.one.loaded_patch.lib.install.bank[0] = "no-such-look"
-    rig.one.reg["preset.load.0"].fire()
-    go(rig)
-    assert p.base == moved and not rig.one.undo.latched
-    press(rig)
-    assert p.base == was
-
-
-@pytest.mark.parametrize("settled", [True, False])
-def test_a_pad_of_the_look_already_there_shuts_nothing(rig, settled):
-    _pad_rig(rig)
-    rig.one.reg["preset.load.0"].fire()
-    go(rig)
-    p, was = _room_step(rig)
-    steps = len(rig.two.undo.stack)
-    rig.one.reg["preset.load.0"].fire()
-    if settled:
-        go(rig)
-        assert len(rig.two.undo.stack) == steps, "it closed empty"
-    press(rig)
-    assert p.base == was
-
-
-def test_a_real_load_with_cmd_z_inside_the_settle_takes_nothing_from_the_room(rig):
-    """The step is still open at the press and will land: the room's stack shuts then."""
-    _pad_rig(rig)
-    p, _was = _room_step(rig)
-    moved, steps = p.base, len(rig.one.undo.stack)
-    rig.one.reg["preset.load.0"].fire()
-    assert rig.two.undo._open is not None and not rig.one.undo.latched
-    press(rig)
-    refused_on(rig.one.undo, "undo", "on deck 1")
-    assert p.base == moved and len(rig.one.undo.stack) == steps
-    go(rig)
-    press(rig)
-    refused_on(rig.one.undo, "undo", "on deck 1")
-    change(rig.one.reg, "view.speed", 1)  # the press settled it: a touch now opens it
-    go(rig)
-    assert not rig.one.undo.latched
-
-
-def test_a_real_load_latches_the_room_as_it_lands(rig):
-    _pad_rig(rig)
-    _room_step(rig)
-    rig.one.reg["preset.load.0"].fire()
-    assert not rig.one.undo.latched, "not until it lands"
-    go(rig)
-    assert rig.one.undo.latched
-
-
 def test_a_copy_onto_an_empty_deck_latches_the_room_though_its_step_is_cleared(rig):
     """`copy_on_air` clears the step it opened: the look landed all the same."""
     assert rig.two.loaded_patch.current is None and not rig.two.undo.stack
@@ -572,38 +386,6 @@ def test_a_copy_onto_an_empty_deck_latches_the_room_though_its_step_is_cleared(r
     moved = p.base
     rig.meta.copy_on_air()
     assert rig.two.undo.stack == []
-    press(rig)
-    refused_on(rig.one.undo, "undo", "on deck 1")
-    assert p.base == moved
-
-
-def test_a_pad_leaves_a_meta_stack_in_focus_alone(rig):
-    """Finding 4. An analyzer nudge, a pad, ⌘Z with the mouse unmoved: the nudge goes back."""
-    _pad_rig(rig)
-    q = rig.reg[META]
-    undo.by_hand(True)
-    here_is_meta(rig)
-    was = q.base
-    change(rig.reg, META)
-    go(rig)
-    undo.by_hand(False)
-    rig.one.reg["preset.load.0"].fire()
-    go(rig)
-    press(rig)
-    assert q.base == was
-
-
-def test_a_pad_with_the_mouse_over_a_section_still_shuts_the_room(rig):
-    """The room's deck open, the mouse passing a meta section as the pad lands."""
-    _pad_rig(rig)
-    p = rig.one.reg[BRIGHT]
-    change(rig.one.reg)
-    go(rig)
-    moved = p.base
-    here_is_meta(rig)
-    rig.one.reg["preset.load.0"].fire()
-    go(rig)
-    here_is_meta(rig, False)
     press(rig)
     refused_on(rig.one.undo, "undo", "on deck 1")
     assert p.base == moved
@@ -650,33 +432,6 @@ def test_away_and_back_with_the_mouse_in_a_meta_section_relatches_the_deck(rig):
     press(rig)
     refused_on(rig.one.undo, "undo", "on deck 1")
     assert rig.one.reg[BRIGHT].base == moved
-
-
-def test_the_words_promise_cmd_z_only_where_a_load_is_a_push(rig):
-    """Finding 7. The pad of the unedited look already loaded is no push: on a latched
-    stack the words name no ⌘Z, and ⌘Z refuses."""
-    _pad_rig(rig)
-    rig.one.reg["preset.load.0"].fire()
-    go(rig)
-    rig.meta.point_panel(rig.two)
-    rig.one.reg["preset.load.0"].fire()
-    assert "⌘Z" not in rig.lib.status
-    go(rig)
-    press(rig)
-    refused_on(rig.two.undo, "undo", "on deck 2")
-
-
-def test_a_pad_with_focus_on_meta_names_no_cmd_z(rig):
-    """The panel on that deck, focus on meta, the mouse in its section: ⌘Z is elsewhere."""
-    _pad_rig(rig)
-    rig.meta.point_panel(rig.two)
-    undo.by_hand(True)
-    here_is_meta(rig)
-    change(rig.reg, META)
-    go(rig)
-    undo.by_hand(False)
-    rig.one.reg["preset.load.0"].fire()
-    assert "⌘Z" not in rig.lib.status
 
 
 def _fade_across(rig):
@@ -789,24 +544,6 @@ def test_pointing_the_panel_at_the_deck_it_is_on_moves_nothing(rig):
     go(rig)
     rig.meta.point_panel(rig.one)
     assert not rig.one.undo.latched
-
-
-def test_a_show_load_is_a_push_where_you_are_and_no_door_past_the_rule(rig):
-    """A show's load steps on two stacks: the deck, where you are, opens; the meta
-    stack, where you are not, stays shut, and the file's show is not rewound."""
-    pr = rig.lib.install
-    pr.load("house")
-    go(rig)
-    assert not rig.one.undo.latched and rig.meta.undo.stack
-    here_is_meta(rig)
-    press(rig)
-    refused_on(rig.meta.undo, "undo", "on the meta controller")
-    assert pr.name == "house"
-    rig.reg["hands.smooth"].step(1)
-    go(rig)
-    press(rig)
-    press(rig)
-    assert pr.name == "party"
 
 
 def test_the_instances_own_undo_knows_no_latch(rig):

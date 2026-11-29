@@ -12,7 +12,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from conftest import seed
 from walls import family
 
 from hyperspace import app, config, devices
@@ -1167,64 +1166,6 @@ def _launch(home):
     LoadedPatch(lib, reg, router)
     lib.install.load_startup()
     return SimpleNamespace(lib=lib, reg=reg, table=table, show=lib.install)
-
-
-def test_the_app_starts_with_knob_smoothing_at_80_ms_and_a_show_keeps_its_own(tmp_path):
-    """Fork 12 as settled: a bare table is at 0 and the app's is at
-    `routing.SLEW_DEFAULT_S` before the show lands. The party show, which
-    names no smoothing, opens at 80 ms and is not unsaved because of it;
-    a show that saved a number keeps it — 0 included — with no unknown-id
-    warning, since the param exists when the meta controller values land (`main`
-    makes the table before `library.attach`); a show file from before the
-    param opens at 80 ms, clean; and a new show goes back to 80 ms."""
-    import inspect
-    import json
-
-    from hyperspace import routing
-
-    assert routing.Bindings().slew == 0.0 and routing.SLEW_DEFAULT_S == 0.08
-    # main's table hook (plan 44 D1) is what `Deck.build` reads it with,
-    # before the library attaches; the router after
-    src, build = inspect.getsource(app.main), _deck_build_src()
-    assert 0 < src.index("_desk_table(reg, Bindings.load(") < src.index("table=load_table")
-    assert build.index("bindings = table(reg)") < build.index("library.attach(reg)")
-    assert build.index("library.attach(reg)") < build.index("Router(reg, bindings, sources=sources)")
-
-    home = seed(tmp_path / "home")                      # the corpus: the party show opens
-    r = _launch(home)
-    slew = r.reg["desk.slew"]
-    assert r.show.name == "party"
-    assert r.table.slew == 0.08 and slew.text() == "80 ms"
-    assert not r.show.is_dirty() and not r.lib.is_dirty("desk") and not r.lib.warning
-    assert r.show.session["desk.slew"] == 0.08          # the reference the dot compares with
-    slew.set(0.0)                                       # the owner turns it off: the show's to save
-    assert r.show.is_dirty()
-    slew.set(0.08)
-    assert not r.show.is_dirty()
-    slew.set(0.0)
-    r.show.save("mine")
-    assert not r.show.is_dirty()
-
-    r = _launch(home)                                   # the next launch opens that show
-    assert r.show.name == "mine"
-    assert r.table.slew == 0.0 and r.reg["desk.slew"].text() == "off"
-    assert not r.show.is_dirty() and not r.lib.warning
-    r.reg["desk.slew"].set(0.2)
-    r.show.save()
-    r = _launch(home)
-    assert r.table.slew == 0.2 and not r.show.is_dirty() and not r.lib.warning
-
-    r.show.new()                                        # a new show: the app's default again
-    assert r.table.slew == 0.08
-
-    # a show saved before the param existed: no key, 80 ms, clean
-    path = home / "installs" / "mine.json"
-    doc = json.loads(path.read_text())
-    assert doc["tuning"].pop("desk.slew") == 0.2
-    path.write_text(json.dumps(doc))
-    r = _launch(home)
-    assert r.show.name == "mine" and r.table.slew == 0.08
-    assert not r.show.is_dirty() and not r.lib.warning
 
 
 # ---- plan 21 WP3: the output list — windows, presenters, swaps ----

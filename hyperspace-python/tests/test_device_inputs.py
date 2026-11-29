@@ -19,8 +19,8 @@ fake bus, so a desk can be missing at launch and plugged in later):
   hands feed `hand` and `hands` through `hands/device.py`;
 - **schemes from the registry**: the router's continuous schemes and their
   order, the learn's wants, the referee's row schemes;
-- **nothing old moves**: a pre-run `bindings.json` and every corpus loadable patch
-  load with no note and no dirt with two desks listed.
+- **nothing old moves**: a pre-run `bindings.json` loads with no note and no
+  dirt with two desks listed.
 """
 
 from __future__ import annotations
@@ -28,11 +28,10 @@ from __future__ import annotations
 from types import SimpleNamespace as NS
 
 import pytest
-from conftest import seed
 from test_midi import cc, note
 
 import hyperspace.gamepad as gp
-from hyperspace import apc40, devices, hands, learn, lfo, midi, routing, tempo, ui, ui_routing
+from hyperspace import apc40, devices, hands, lfo, midi, routing, tempo, ui, ui_routing
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
@@ -149,7 +148,6 @@ def build(tmp_path, monkeypatch):
         chain = Analyzer(Analyser())
         control = Control(chain)
         audio = NS(chain=chain, on=False)
-        seed(tmp_path)                 # the corpus: the shipped loadable patches, the party show
         lib = Library(tmp_path)
         reg = build_registry(ViewState(), control, audio, lib.install)
         lib.attach(reg)
@@ -281,75 +279,6 @@ def test_two_desks_open_each_with_its_profile_and_its_own_rows(build):
     r.devices.close()
     assert r.bus.ports[LAUNCH].sent == []                          # not even a leave
     assert r.bus.ports[APC].sent[-1].type == "sysex"               # the APC40's leave
-
-
-def test_a_generic_desk_maps_on_the_desks_learn_with_no_code(build):
-    """The acceptance: Learn desk, a knob on the second controller — the
-    row is `cc@launch:…`, a patch-layer `abs` row with soft pickup and no
-    feedback, into the loaded patch (dirty, no file written) — and from
-    then on that knob drives the param while the same CC on the APC40 does
-    not, and the reverse. A note learns as a toggle; the same Learn
-    completes from the APC40 too."""
-    r = build(entries())
-    lib, t = r.lib, r.table
-    lib.load("loadable", lib.list("loadable")[0])
-    assert not lib.is_dirty("loadable")
-    before = r.path.read_bytes() if r.path.exists() else None
-    knob = Binding(f"cc:0:{apc40.DEVICE_KNOBS[7]}", "view.inst_amp", "abs", layer="preset")
-    t.bind(knob, write=False)                      # the param's knob on the APC40…
-    r.learn.arm("view.inst_amp", "desk")
-    push(r, LAUNCH, cc(21, 90))
-    assert r.learn.learning == "view.inst_amp"     # a generic desk listens first…
-    listened(r)                                    # …then writes the row
-    assert any(x is knob for x in t.bindings)      # …stays: one knob per param per desk
-    (b,) = [b for b in t.bindings if b.target == "view.inst_amp" and b.device]
-    assert (b.source, b.op, b.layer, b.feedback, b.pickup) == (
-        "cc@launch:0:21", "abs", "preset", None, True)
-    assert r.learn.learning is None and "learned view.inst_amp" in r.learn.last
-    assert lib.is_dirty("loadable")                                 # into the loadable patch…
-    assert (r.path.read_bytes() if r.path.exists() else None) == before   # …not the file
-    amp = r.reg["view.inst_amp"]
-    for v in (60, 40):                     # soft pickup: crossing the base catches it
-        push(r, LAUNCH, cc(21, v))
-    push(r, LAUNCH, cc(21, 30))
-    assert amp.norm == pytest.approx(30 / 127, abs=0.01)
-    push(r, APC, cc(21, 127))              # the APC40's CC 21 is not that row
-    assert amp.norm == pytest.approx(30 / 127, abs=0.01)
-    r.learn.arm("view.points", "desk")
-    push(r, LAUNCH, note(40), note(40, 0))
-    (n,) = [x for x in t.bindings if x.source == "note@launch:0:40"]
-    assert (n.target, n.op, n.layer) == ("view.points", "toggle", "preset")
-    pts = r.reg["view.points"].value
-    push(r, LAUNCH, note(40), note(40, 0))
-    assert r.reg["view.points"].value != pts
-    assert r.bus.ports[LAUNCH].sent == []          # still nothing sent to it
-    # the loadable patch's desk carries the qualified rows through a save and a load
-    rows = [x.to_json() for x in t.desk()]
-    assert {"source": "cc@launch:0:21", "target": "view.inst_amp", "op": "abs",
-            "layer": "preset"} in rows
-    assert t.set_desk(rows) == [] and any(x.source == "cc@launch:0:21" for x in t.desk())
-
-
-def test_learn_for_the_second_desk_takes_its_fader_and_not_the_apc40(build):
-    """Learn ▸ Learn Player 1 ▸ <the second desk> (2026-11-07, the DDJ-FLX4 on the
-    rig): the real registry's MIDI desk keeps bare schemes and qualifies each
-    message as it arrives (``cc@launch:…``), so the learn armed for it
-    (``@launch``) is completed by its own fader pair — a 14-bit row — and never
-    by the APC40's bare CC, which a fake with qualified schemes hid."""
-    r = build(entries())
-    lib, t = r.lib, r.table
-    lib.load("loadable", lib.list("loadable")[0])
-    want = learn.only_want("launch")
-    assert learn.source_heads(r.devices.get("launch")) >= {"cc@launch", "note@launch"}
-    assert "cc" in learn.source_heads(r.devices.get("apc40"))
-    r.learn.arm("view.inst_amp", want)
-    push(r, APC, cc(apc40.DEVICE_KNOBS[0], 70))     # the APC40: not this learn's
-    listened(r, "apc40")
-    assert r.learn.learning == "view.inst_amp"
-    push(r, LAUNCH, cc(19, 64), cc(51, 3), cc(19, 64), cc(51, 9))   # its fader, MSB + LSB
-    listened(r)
-    (b,) = [b for b in t.bindings if b.target == "view.inst_amp" and b.device == "launch"]
-    assert (b.source, b.op) == ("cc@launch:0:19", "abs14")
 
 
 def test_the_latch_is_per_role(build):
@@ -524,8 +453,7 @@ def test_schemes_wants_and_row_schemes_come_from_the_registry(build):
 def test_a_pre_run_bindings_json_and_every_loadable_load_quietly_with_two_desks(build):
     """The acceptance's other half: a `bindings.json` written before plan
     27 (today's factory file) loads with no note, no rewrite, nothing
-    said; every corpus loadable patch then loads with no desk note and no dirt
-    with two desks and the pad listed; the APC40's rows are exactly the
+    said, with two desks and the pad listed; the APC40's rows are exactly the
     file's, unqualified."""
     text = routing.FACTORY_FILE.read_text()
     r = build(entries() + [{"role": "pad", "kind": "gamepad", "enabled": True, "usb": False}],
