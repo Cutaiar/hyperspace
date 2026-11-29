@@ -43,8 +43,10 @@ PREWARM_PROCS = 4   # a runner's cores
 
 
 def test_files(root: Path = ROOT) -> list[str]:
-    """Every test module pytest collects (`testpaths = ["tests"]`, `test_*.py`)."""
-    return sorted(p.relative_to(root).as_posix() for p in (root / "tests").glob("test_*.py"))
+    """Every test module pytest collects (`testpaths = ["tests"]`, `test_*.py`), at the top
+    of tests/ or in a part's folder under it (tests/<part>/, the rebuilt suite's layout)."""
+    return sorted(p.relative_to(root).as_posix() for p in (root / "tests").rglob("test_*.py")
+                  if "__pycache__" not in p.parts)
 
 
 def read_durations(path: Path = DURATIONS) -> dict:

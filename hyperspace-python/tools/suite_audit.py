@@ -9,6 +9,12 @@
                                                                parts already read as they were
     python3 tools/suite_audit.py validate <dir> <file.json>      a spec, reading, challenge or rebuild file
     python3 tools/suite_audit.py tally <dir>                     readings + challenges -> verdicts.json and totals
+    python3 tools/suite_audit.py buildplan <dir> [--batch 60] [--helpers 8]
+                                                               rebuild/*.json -> build/batches/<part>-<n>.json,
+                                                               the kept bodies as they are on disk now
+    python3 tools/suite_audit.py buildinit <dir>                 tests/support/ and tests/<part>/ as packages
+    python3 tools/suite_audit.py buildcheck <dir> <batch|part|all>  what a builder wrote, against its plan
+    python3 tools/suite_audit.py switchlist <dir>                the old test files the rebuilt suite replaces
 
 `coverage` needs pytest-cov, which the project doesn't depend on:
 `uv pip install --python .venv/bin/python pytest-cov` (the next `uv sync` drops it).
@@ -31,6 +37,7 @@ Standard library only, except `coverage`, which runs pytest-cov.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -719,6 +726,301 @@ def cmd_tally(d: Path) -> None:
         print(f"units with no readings: {', '.join(out['missing'])}")
 
 
+# --------------------------------------------------------------------------- build
+
+# The rebuild (.claude/workflows/test-rebuild.js) writes tests/<part>/ from rebuild/<part>.json.
+# These commands are its facts and its checks: what each builder writes from (the bodies of
+# the kept tests as they are on disk now), and whether what it wrote is the plan.
+
+TIERS = ("slow", "live", "golden", "sweep")
+
+
+def _defs(path: Path) -> dict[str, tuple[int, int]]:
+    """Test-shaped functions of a file -> (first line incl. decorators, last line).
+    Methods of a class are keyed Class::name, as pytest ids are."""
+    try:
+        tree = ast.parse(path.read_text())
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return {}
+    out = {}
+
+    def span(n):
+        first = min([n.lineno] + [x.lineno for x in n.decorator_list])
+        return first, n.end_lineno
+
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            out[n.name] = span(n)
+        elif isinstance(n, ast.ClassDef):
+            for m in n.body:
+                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    out[f"{n.name}::{m.name}"] = span(m)
+    return out
+
+
+def _on_disk(root: Path, tid: str, cache: dict) -> tuple[str, tuple[int, int]] | None:
+    """Where a kept test's body is now, or None when it is gone from the tree."""
+    f, _, name = tid.partition("::")
+    if f not in cache:
+        cache[f] = _defs(root / f)
+    span = cache[f].get(name.split("[")[0])
+    return (f, span) if span else None
+
+
+def _helper_imports(root: Path) -> dict[str, dict]:
+    """Old test modules other test files import from: module -> names, importers."""
+    out: dict[str, dict] = {}
+    for p in sorted((root / "tests").glob("test_*.py")):
+        try:
+            tree = ast.parse(p.read_text())
+        except SyntaxError:
+            continue
+        for n in ast.walk(tree):
+            mods = []
+            if isinstance(n, ast.ImportFrom) and n.module and n.module.split(".")[0].startswith("test_"):
+                mods = [(n.module.split(".")[0], [a.name for a in n.names])]
+            elif isinstance(n, ast.Import):
+                mods = [(a.name.split(".")[0], ["*module*"]) for a in n.names
+                        if a.name.split(".")[0].startswith("test_")]
+            for m, names in mods:
+                if m == p.stem:
+                    continue
+                e = out.setdefault(m, {"module": m, "names": set(), "importers": set()})
+                e["names"].update(names)
+                e["importers"].add(p.name)
+    return {m: {"module": m, "names": sorted(e["names"]), "importers": sorted(e["importers"])}
+            for m, e in sorted(out.items())}
+
+
+def cmd_buildplan(d: Path, size: int, helper_batch: int) -> None:
+    """rebuild/<part>.json -> build/batches/<part>-<n>.json, one a builder, and build/plan.json."""
+    root = Path(__file__).resolve().parent.parent
+    out_dir = d / "build" / "batches"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cache: dict = {}
+    plan = {"root": str(root), "parts": [], "helpers": [], "unaudited": []}
+    for rp in sorted((d / "rebuild").glob("*.json")):
+        area = rp.stem
+        doc = json.loads(rp.read_text())
+        spec = {o["id"]: {k: o[k] for k in ("id", "outcome", "severity") if k in o}
+                for o in json.loads((d / "spec" / f"{area}.json").read_text())["outcomes"]}
+        batches, cur, n_cur = [], [], 0
+        dropped, built_outcomes, all_outcomes = [], set(), set()
+        for f in doc["files"]:
+            tests = []
+            for t in f["tests"]:
+                live, gone = [], []
+                for s in t.get("from") or []:
+                    w = _on_disk(root, s, cache)
+                    if w:
+                        live.append({"id": s, "file": w[0], "lines": list(w[1])})
+                    else:
+                        gone.append(s)
+                all_outcomes.update(t["outcomes"])
+                if t["how"] != "new" and not live:
+                    dropped.append({"path": f["path"], "name": t["name"], "outcomes": t["outcomes"],
+                                    "gone": gone})
+                    continue
+                built_outcomes.update(t["outcomes"])
+                row = {"name": t["name"], "how": t["how"], "tier": t.get("tier", "fast"),
+                       "asserts": t.get("asserts", ""),
+                       "outcomes": [spec.get(o, {"id": o}) for o in t["outcomes"]],
+                       "sources": live}
+                if gone:
+                    row["gone"] = gone
+                if t.get("rewrite"):
+                    row["rewrite"] = t["rewrite"]
+                tests.append(row)
+            if not tests:
+                continue
+            if cur and n_cur + len(tests) > size:
+                batches.append(cur)
+                cur, n_cur = [], 0
+            cur.append({"path": f["path"], "topic": f.get("topic", ""), "tests": tests})
+            n_cur += len(tests)
+        if cur:
+            batches.append(cur)
+        ids = []
+        for i, files in enumerate(batches, 1):
+            bid = f"{area}-{i}"
+            ids.append(bid)
+            (out_dir / f"{bid}.json").write_text(json.dumps(
+                {"batch": bid, "area": area, "files": files}, indent=1))
+        lost = sorted(all_outcomes - built_outcomes)
+        plan["parts"].append({
+            "area": area, "batches": ids,
+            "tests": sum(len(f["tests"]) for b in batches for f in b),
+            "files": sum(len(b) for b in batches),
+            "dropped": dropped,
+            "outcomes_lost": lost,        # every planned test of these was built only from gone tests
+            "gaps": doc.get("gaps") or []})
+    helpers = list(_helper_imports(root).values())
+    plan["helpers"] = [helpers[i:i + helper_batch] for i in range(0, len(helpers), helper_batch)]
+    help_dir = d / "build" / "helpers"
+    help_dir.mkdir(parents=True, exist_ok=True)
+    for i, mods in enumerate(plan["helpers"], 1):
+        (help_dir / f"helpers-{i}.json").write_text(json.dumps(
+            {"batch": f"helpers-{i}", "modules": mods}, indent=1))
+    audited = set()
+    for u in _units(d).values():
+        audited.update(t["id"] for t in u["tests"])
+    for p in sorted((root / "tests").glob("test_*.py")):
+        rel = f"tests/{p.name}"
+        for name in _defs(p):
+            if name.split("::")[-1].startswith("test_") and f"{rel}::{name}" not in audited:
+                plan["unaudited"].append(f"{rel}::{name}")
+    # tests added after the audit's snapshot: carried into tests/<part>/ as they are, for the
+    # next audit to judge, in batches of about `size // 2`
+    by_file: dict[str, list] = {}
+    for tid in plan["unaudited"]:
+        f, _, name = tid.partition("::")
+        w = _on_disk(root, tid, cache)
+        by_file.setdefault(f, []).append({"name": name, "lines": list(w[1]) if w else None})
+    carry_dir = d / "build" / "carry"
+    carry_dir.mkdir(parents=True, exist_ok=True)
+    plan["carry"], cur, n_cur = [], [], 0
+    for f, tests in sorted(by_file.items()):
+        if cur and n_cur + len(tests) > max(size // 2, 1):
+            plan["carry"].append(cur)
+            cur, n_cur = [], 0
+        cur.append({"file": f, "tests": tests})
+        n_cur += len(tests)
+    if cur:
+        plan["carry"].append(cur)
+    for i, files in enumerate(plan["carry"], 1):
+        (carry_dir / f"carry-{i}.json").write_text(json.dumps(
+            {"batch": f"carry-{i}", "files": files}, indent=1))
+    (d / "build" / "plan.json").write_text(json.dumps(plan, indent=1))
+    print(json.dumps({
+        "root": plan["root"],
+        "parts": [{"area": p["area"], "batches": p["batches"], "tests": p["tests"],
+                   "files": p["files"], "dropped": len(p["dropped"]),
+                   "outcomes_lost": p["outcomes_lost"]} for p in plan["parts"]],
+        "helper_batches": [f"helpers-{i}" for i in range(1, len(plan["helpers"]) + 1)],
+        "unaudited": len(plan["unaudited"]),
+        "carry_batches": [f"carry-{i}" for i in range(1, len(plan["carry"]) + 1)]}))
+
+
+def cmd_buildinit(d: Path) -> None:
+    """The packages the rebuilt suite lives in: tests/support/ and tests/<part>/, each with an
+    __init__.py, so a part's test_keys.py is the module <part>.test_keys and never collides
+    with another part's or an old top-level file's."""
+    root = Path(__file__).resolve().parent.parent
+    made = []
+    for name in ["support"] + [p.stem for p in sorted((d / "rebuild").glob("*.json"))]:
+        init = root / "tests" / name / "__init__.py"
+        if not init.exists():
+            init.parent.mkdir(parents=True, exist_ok=True)
+            init.write_text("")
+            made.append(str(init.relative_to(root)))
+    print(json.dumps({"made": made}))
+
+
+def _marked(fn: ast.AST, module_marks: set[str]) -> set[str]:
+    got = set(module_marks)
+    for dec in getattr(fn, "decorator_list", []):
+        src = ast.unparse(dec)
+        got.update(t for t in TIERS if f"mark.{t}" in src)
+    return got
+
+
+def cmd_buildcheck(d: Path, what: str) -> int:
+    """A built batch (render-3), a part (render) or all of them, against the plan."""
+    root = Path(__file__).resolve().parent.parent
+    bdir = d / "build" / "batches"
+    if what == "all":
+        paths = sorted(bdir.glob("*.json"))
+    elif (bdir / f"{what}.json").exists():
+        paths = [bdir / f"{what}.json"]
+    else:
+        paths = sorted(bdir.glob(f"{what}-*.json"))
+    if not paths:
+        print(f"no batch or part {what!r} under {bdir} (run buildplan)")
+        return 1
+    errs, n = [], 0
+    for bp in paths:
+        b = json.loads(bp.read_text())
+        if not (root / "tests" / b["area"] / "__init__.py").exists():
+            errs.append(f"tests/{b['area']}/__init__.py is missing")
+        for f in b["files"]:
+            p = root / f["path"]
+            if not p.exists():
+                errs.append(f"{f['path']}: not written")
+                continue
+            src = p.read_text()
+            try:
+                tree = ast.parse(src)
+            except SyntaxError as e:
+                errs.append(f"{f['path']}: does not parse ({e})")
+                continue
+            for node in ast.walk(tree):
+                mod = None
+                if isinstance(node, ast.ImportFrom) and node.module:
+                    mod = node.module
+                elif isinstance(node, ast.Import):
+                    mod = node.names[0].name
+                if mod and mod.split(".")[0].startswith("test_"):
+                    errs.append(f"{f['path']}:{node.lineno}: imports from the old test module {mod}; "
+                                "shared helpers come from tests/support/")
+            module_marks = set()
+            for node in tree.body:
+                if isinstance(node, ast.Assign) and any(
+                        isinstance(t, ast.Name) and t.id == "pytestmark" for t in node.targets):
+                    module_marks.update(t for t in TIERS if f"mark.{t}" in ast.unparse(node.value))
+            fns = {}
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    fns[node.name] = node
+                elif isinstance(node, ast.ClassDef):
+                    for m in node.body:
+                        if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                            fns[m.name] = m
+            planned = {t["name"]: t for t in f["tests"]}
+            for name, t in planned.items():
+                n += 1
+                fn = fns.get(name)
+                if fn is None:
+                    errs.append(f"{f['path']}::{name}: planned, not written")
+                    continue
+                marks = _marked(fn, module_marks)
+                want = t["tier"] if t["tier"] in TIERS else None
+                if want and want not in marks:
+                    errs.append(f"{f['path']}::{name}: planned {want}, has no pytest.mark.{want}")
+                if not want and marks:
+                    errs.append(f"{f['path']}::{name}: planned fast, marked {sorted(marks)}")
+            for name in fns:
+                if name.startswith("test_") and name not in planned:
+                    errs.append(f"{f['path']}::{name}: not in the plan")
+    for e in errs[:80]:
+        print("✗", e)
+    if len(errs) > 80:
+        print(f"... {len(errs) - 80} more")
+    print(f"ok: {n} tests in {len(paths)} batch(es)" if not errs else f"{len(errs)} problem(s)")
+    return 1 if errs else 0
+
+
+def cmd_switchlist(d: Path) -> None:
+    """Old tests/test_*.py files the rebuilt suite replaces: every function in them was cut,
+    planned into tests/<part>/, or (added after the audit) carried there. A file still holding
+    a test the audit never saw and nobody carried stays, named."""
+    root = Path(__file__).resolve().parent.parent
+    plan = json.loads((d / "build" / "plan.json").read_text())
+    unaudited = set(plan["unaudited"])
+    carried = set()                   # an unaudited test is carried once tests/<part>/ defines it
+    for p in (root / "tests").glob("*/test_*.py"):
+        carried.update(n.split("::")[-1] for n in _defs(p))
+    delete, keep = [], {}
+    for p in sorted((root / "tests").glob("test_*.py")):
+        rel = f"tests/{p.name}"
+        mine = [f"{rel}::{n}" for n in _defs(p) if n.split("::")[-1].startswith("test_")]
+        left = [t for t in mine if t in unaudited and t.split("::")[-1] not in carried]
+        if left:
+            keep[rel] = [t.split("::", 1)[1] for t in left]
+        else:
+            delete.append(rel)
+    print(json.dumps({"delete": delete, "keep_unaudited": keep}, indent=1))
+
+
 # --------------------------------------------------------------------------- main
 
 def main(argv: list[str]) -> int:
@@ -738,6 +1040,16 @@ def main(argv: list[str]) -> int:
         return cmd_validate(d, Path(rest[0]).resolve())
     elif cmd == "tally":
         cmd_tally(d)
+    elif cmd == "buildplan":
+        size = int(rest[rest.index("--batch") + 1]) if "--batch" in rest else 60
+        hb = int(rest[rest.index("--helpers") + 1]) if "--helpers" in rest else 8
+        cmd_buildplan(d, size, hb)
+    elif cmd == "buildinit":
+        cmd_buildinit(d)
+    elif cmd == "buildcheck":
+        return cmd_buildcheck(d, rest[0] if rest else "all")
+    elif cmd == "switchlist":
+        cmd_switchlist(d)
     else:
         print(__doc__)
         return 1
