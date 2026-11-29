@@ -4,8 +4,9 @@
     .venv/bin/python tools/suite_audit.py inventory <dir>        every test, its tier, its doc references
     .venv/bin/python tools/suite_audit.py coverage <dir> [-n N] [pytest args...]
                                                                what each test runs (one coverage context a test)
-    python3 tools/suite_audit.py areas <dir> [--size 200]        each test under the architecture part it drives,
-                                                               split into units an agent reads at once
+    python3 tools/suite_audit.py areas <dir> [--size 100] [--keep a,b]  each test under its architecture part,
+                                                               in units an agent reads at once; --keep leaves
+                                                               parts already read as they were
     python3 tools/suite_audit.py validate <dir> <file.json>      a spec, reading, challenge or rebuild file
     python3 tools/suite_audit.py tally <dir>                     readings + challenges -> verdicts.json and totals
 
@@ -297,7 +298,7 @@ def area_of(path: str) -> str | None:
     return None
 
 
-def cmd_areas(d: Path, size: int) -> None:
+def cmd_areas(d: Path, size: int, keep: list[str]) -> None:
     inv = _load(d, "inventory.json")["tests"]
     fp_path = d / "footprints.json"
     if not fp_path.exists():
@@ -352,12 +353,21 @@ def cmd_areas(d: Path, size: int) -> None:
     for b in case_ids:
         by_area[area[b]].append(b)
 
+    # a part already read keeps its units: its readings and challenges name them
     out_dir = d / "units"
     out_dir.mkdir(exist_ok=True)
+    prev = json.loads((d / "areas.json").read_text())["units"] if (d / "areas.json").exists() else []
+    kept = [u for u in prev if u["area"] in keep]
+    missing = set(keep) - {u["area"] for u in kept}
+    if missing:
+        sys.exit(f"--keep {', '.join(sorted(missing))}: no units of that part in {d / 'areas.json'}")
     for old in out_dir.glob("*.json"):
-        old.unlink()
-    index = []
+        if old.name.split(".")[0].rsplit("-", 1)[0] not in keep:
+            old.unlink()
+    index = list(kept)
     for a in AREA_NAMES:
+        if a in keep:
+            continue
         bases = sorted(by_area.get(a, []), key=lambda b: (first[b]["file"], first[b]["line"] or 0))
         if not bases:
             continue
@@ -721,8 +731,9 @@ def main(argv: list[str]) -> int:
     elif cmd == "coverage":
         cmd_coverage(d, rest)
     elif cmd == "areas":
-        size = int(rest[rest.index("--size") + 1]) if "--size" in rest else 200
-        cmd_areas(d, size)
+        size = int(rest[rest.index("--size") + 1]) if "--size" in rest else 100
+        keep = rest[rest.index("--keep") + 1].split(",") if "--keep" in rest else []
+        cmd_areas(d, size, keep)
     elif cmd == "validate":
         return cmd_validate(d, Path(rest[0]).resolve())
     elif cmd == "tally":

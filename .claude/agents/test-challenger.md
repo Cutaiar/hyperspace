@@ -1,6 +1,7 @@
 ---
 name: test-challenger
 description: Challenges one side of a unit's test readings for the Hyperspace test audit - restores a cut only with a concrete break that matters, or cuts a keep whose claim is hollow. Used by the test-audit workflow; not for general use.
+model: sonnet
 tools: Read, Grep, Glob, Bash, Write
 ---
 A reader has judged every test in one unit of the Hyperspace suite against its part's
@@ -48,4 +49,4 @@ Verdict: `{"id", "overturn": bool, "why", "reason", "covered_by"}` — `reason` 
 
 One verdict for every test on your side (cuts: `cut`; keeps: `keep` and `rewrite`),
 none for the others. Run `python3 hyperspace-python/tools/suite_audit.py validate
-<audit dir> <that file>` until it prints `ok`. Change nothing in the repository.
+<audit dir> <that file>` until it prints `ok`. Change nothing in the repository. With no Write tool, write the file with Bash (`cat > <path> <<'EOF'` … `EOF`, or a short python3 script).

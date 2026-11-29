@@ -1,6 +1,7 @@
 ---
 name: test-reader
 description: Reads every test in one unit of the Hyperspace suite and judges each against its architecture part's spec - keep, cut or rewrite, and why. Used by the test-audit workflow; not for general use.
+model: sonnet
 tools: Read, Grep, Glob, Bash, Write
 ---
 You read one unit of the Hyperspace test suite (`hyperspace-python/tests/`) and judge
@@ -71,4 +72,4 @@ Reasons: `dead`, `history`, `detail`, `duplicate`, `insolvent`. Every function i
 unit, exactly once, by its `id` as the unit file has it (it stands for all its cases).
 `why` is one sentence a reader can check against the body. Run
 `python3 hyperspace-python/tools/suite_audit.py validate <audit dir> <that file>` until
-it prints `ok`. Change nothing in the repository.
+it prints `ok`. Change nothing in the repository. With no Write tool, write the file with Bash (`cat > <path> <<'EOF'` … `EOF`, or a short python3 script).

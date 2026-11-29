@@ -26,7 +26,11 @@
 //   3. Report: docs/TEST-AUDIT-<yyyy-mm>.md. Building the new suite is a later step,
 //      after the owner has read the report.
 //
-// The roles are .claude/agents/test-{spec,reader,challenger,designer}.md.
+// The roles are .claude/agents/test-{spec,reader,challenger,designer}.md, read by each agent
+// from its prompt. Readers and challengers, the many, run on Sonnet as the Explore type: it
+// starts at about 20k tokens where a default workflow agent starts at about 42k, and it
+// can write its file through Bash. Spec, design and report, three a part, run on the
+// session's model.
 //
 // args: { auditDir: "/abs/path", areas?: ["library", ...] }
 
@@ -48,6 +52,7 @@ const A = args || {}
 if (!A.auditDir) throw new Error('args.auditDir (absolute path to the audit folder) is required')
 if (A.mode && A.mode !== 'assess') throw new Error('only the assessment is built; the rebuild comes after the report is read')
 const D = A.auditDir
+const LEAN = { agentType: 'Explore', model: 'sonnet' }
 
 const LOAD = {
   type: 'object',
@@ -115,7 +120,7 @@ const results = await pipeline(areas,
       role('reader') +
       `Unit: ${u}. Unit file: ${D}/units/${u}.json\nSpec: ${D}/spec/${a.area}.json\n` +
       `Repository: ${R}\nAudit dir: ${D}\nWrite: ${D}/readings/${u}.json\n` + check(`${D}/readings/${u}.json`),
-      { phase: 'Read', label: `read:${u}`, schema: DONE })
+      { phase: 'Read', label: `read:${u}`, schema: DONE, ...LEAN })
       .then(rd => {
         if (!rd || !rd.validated) {
           log(`${u}: the readings did not validate; the unit counts as unread`)
@@ -126,7 +131,7 @@ const results = await pipeline(areas,
           `Lens: ${lens}. Unit: ${u}. Readings: ${D}/readings/${u}.json\nUnit file: ${D}/units/${u}.json\n` +
           `Spec: ${D}/spec/${a.area}.json\nRepository: ${R}\nAudit dir: ${D}\n` +
           `Write: ${D}/challenges/${u}.${lens}.json\n` + check(`${D}/challenges/${u}.${lens}.json`),
-          { phase: 'Challenge', label: `${lens}:${u}`, schema: DONE })))
+          { phase: 'Challenge', label: `${lens}:${u}`, schema: DONE, ...LEAN })))
           .then(ch => ({ unit: u, read: rd, challenged: ch.filter(Boolean) }))
       })))
       .then(units => ({ area: a.area, spec, units: units.filter(Boolean) }))
@@ -146,7 +151,8 @@ const done = results.filter(Boolean)
 phase('Report')
 const report = await agent(
   `Run \`python3 ${TOOL} tally ${D}\`. Read ${D}/verdicts.json, ${D}/spec/*.json and ` +
-  `${D}/rebuild/*.json and *.md for the parts ${done.map(r => r.area).join(', ')}.\n` +
+  `${D}/rebuild/*.json and *.md: every part with a rebuild file, whether this pass ` +
+  `(${done.map(r => r.area).join(', ')}) or an earlier one designed it. Rewrite the report whole.\n` +
   `Write ${R}/hyperspace-python/docs/TEST-AUDIT-<yyyy-mm>.md (\`date +%Y-%m\`). It is for the ` +
   `owner, who believes most of the suite is baggage and wants the tests rebuilt around the ` +
   `app as it is. Open with the numbers: tests before, kept, rewritten, cut, by part and in ` +
