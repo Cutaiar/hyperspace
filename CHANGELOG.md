@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3 — 2026-11-27
+## v1.3 — 2026-11-28
 
 ### Panel
 
@@ -141,6 +141,10 @@
 - The dream is an effect: **Dream** on any picture, with its knobs under `fx.dream.*` and a new **Hold**; a saved dream opens as its chain (Resize → Dream → colour → Fade → Composite) folded in a **dream** group, "dream on a picture" and "tracers + dream" starters land it the same way, and only one dream runs live at a time — a second passes its picture through and says so (#523)
 - The LOOKBACK page is gone, and the old dream presets in `patches/dream/` stay on disk but are no longer listed or opened (#522, #523)
 - New **Curve** effect remaps a picture's brightness (Shape; the old look-back contrast), **black is clear** gains a **linear** ramp beside smooth, and Matte can measure **peak** with a smooth or linear ramp (#519, #520)
+- Any number of backdrops: the picker, the backdrop starter and a cable's menu add `backdrop.2`, `backdrop.3` …, each with its own alpha on its node, and a patch's backdrop lands as the next one (#527)
+- Any number of cameras onto one world: add another scene from the picker and it gets its own eye (`eye.2.fov`, `.distance`, `.yaw`, `.pitch`) and its own cover and depth pins, and starts out seeing what the first scene sees; the shape is posed once and drawn through each eye (#528)
+- A **point cloud** node (scene ▸ point cloud) draws the cloud or Kinect device you pick on its menu (device ▸), only where it is wired into a scene, with its own size, look, pose and copies (`cloud.2.*` for a second); an old show gains a cloud node for each listed device it drew, and the first save keeps a `.bak-v12-clouds` backup (#525)
+- A narrow, soft matte keeps its edges on the Mac's GPU too, and an empty wired frame says "no graph: nothing is wired" again (#534, #535)
 
 ### Shapes
 
@@ -177,6 +181,7 @@
 - `ghost.material` beside the style: PLAIN, BONE, GLASS or EMBER, with GLASS letting the scene show through and the guide always drawn plain (#449, #450)
 - The ghost hands' show look is on, BONES, PLAIN, at 50 %, and a new hands node starts from it; `tools/set_hands_look.py` sets the library's patches to it (a dry run unless `--apply`, which backs the library up first) (#459)
 - The HANDS page's "setup ◀ ▶" strip is retired; a show that names a hands setup ignores it, and `hands.json` (the room's calibration) is untouched (#485)
+- A **Hand mask** node (masks ▸) is the shape the tips of both thumbs and index fingers make on screen: wire a hands node in and its output into a cut's mask, tune `eye`, `grow`, `feather` and `invert`; with a hand missing it passes nothing and says why; not yet tried on a real sensor (#526)
 
 ### For developers
 
@@ -218,6 +223,8 @@
 - `graph.runs_unfed` is the one rule for running with no input, `graph.hungry` replaces `hungry_fields`, and `graph.FED_BY_NOTHING` (#501); a wired knob's pass gets its own program reading `knob_at`, `graphview.knob_pin`, and an optional `"depth"` on a wire (#497); `graphmigrate.hue_turns` / `retire_hue_cycle`, with `huecycle.glsl` kept in `shaders/fx/retired/` as the oracle (#509)
 - `ui_graph.Sketch` and `FAR_PX` (#507); `outputs.THUMB_HZ` and `PreviewTextures.due` (#508); `ui_graph.cost_badge_rect` (#496); `kinect.py` (libfreenect through ctypes, `KinectDevice.request`, a frozen `Telemetry`) and `ui_kinect.py` (#503, #513); `view.DelayState`, `graph.delay_due`, `params.declare_delays` and `DELAY_GROUP` (#514)
 - Plan 90 is built: `stack.DelayStack` (a half-float texture array, made only when read, 1 GiB cap), `graph.STACK` / `fx.STACK` and `// @takes stack stack` (#519); `glsl.KEY_SHAPE` shared by Key and Matte (#520); `Delay.read_as_stack` and `render._draw_cover` (#521); `graphmigrate.lookbacks` / `dreams` / `master_switch` and `patches._retire_lookbacks` / `_retire_dreams`, with `Lookback`, `History`, `EchoNode`, `DreamNode`, `Dreamer` and the `dream.*` params deleted (#522, #523); `shaders/fx/dream.glsl` with `// @hook dream` and `dreamhook.py` (#523); `tests/test_time_displace_488.py` proves #488's shader equals Line → `read.at` (#524)
+- `graph.CloudAt`, `params.declare_clouds` and loadables `/13` (`graphmigrate.thirteen`), with the standing cloud wire and `Graph.clouds` gone (#525); `graph.HandMaskAt`, `hand_polygon` and `masks.POLYGON_FS` (#526); `graph.BackdropAt`, `NUMBERED_FRAME_KINDS` and `entry_declares`, with the conflict sheet's replace rows removed (#527); `graph.SceneAt`, `render.ScenePass` and `Renderer.pose_shape` / `draw_posed` (#528); plan 94, a body skeleton from the Kinect, is written (#529)
+- The test corpus is cut (10,046 → about 8,200 tests), `tests/built.py` builds patches and shows in code, and 64 golden frames are recorded for the eight fixtures (#533, #535); `tools/suite_audit.py` and the test-audit workflow judge every test against its architecture part (#532, #536); comments lose plan references, with `CLAUDE.md` and `docs/DEBT.md` (#530); full-suite fixes for Linux and Mac GL, `fractal_gl.probe` binding its own framebuffer (#531, #534)
 
 ## v1.2 — 2026-11-02
 
