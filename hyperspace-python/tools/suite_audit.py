@@ -689,12 +689,15 @@ def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = 
     missed_before = {tuple(x) for x in noise["missed"]}
     was = noise["outcomes"]
     # Failing now is new unless the same test failed before: a test that skipped before
-    # and fails now, or a new name, is a failure. Skipping now is new only where the same
-    # test is recorded as passing: a skip hides a failure, but a case renamed by a
-    # parametrize has no record, and its skip is the platform's, not the change's.
+    # and fails now, or a new name, is a failure. Skipping now is new where the same test
+    # passed, and under a new name unless its function already skipped cases here: a
+    # parametrize renames a function's platform-skipped cases, but a skip in a function
+    # that never skipped on this host is the change's, and hides its assertions.
+    skipping_funcs = {_base(t) for t, o in was.items() if o == "skipped"}
     new_failures = sorted(t for t, o in ran.items()
                           if (o == "failed" and was.get(t) != "failed")
-                          or (o == "skipped" and was.get(t) == "passed"))
+                          or (o == "skipped" and (was.get(t) == "passed" or (
+                              t not in was and _base(t) not in skipping_funcs))))
     # A line is excused only if this host's unchanged tree missed it too, and every test
     # that reached it in the baseline is still here with the outcome it had: a skip moved
     # earlier, past lines the unchanged tree still reached, is a loss.
