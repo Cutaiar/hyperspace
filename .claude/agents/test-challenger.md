@@ -28,6 +28,7 @@ Verdict: `{"id", "overturn": bool, "why", "break": "<the change and what goes wr
 
 ## Lens `keeps`
 
+Read the unit's test files whole, fixtures and helpers included, before you judge.
 For each test the reader kept or marked for rewrite, check the claim: read the body
 and the outcome it names. Overturn when the body does not in fact protect that
 outcome (it asserts an internal value the outcome doesn't depend on, it can't fail,
@@ -49,4 +50,4 @@ Verdict: `{"id", "overturn": bool, "why", "reason", "covered_by"}` — `reason` 
 
 One verdict for every test on your side (cuts: `cut`; keeps: `keep` and `rewrite`),
 none for the others. Run `python3 hyperspace-python/tools/suite_audit.py validate
-<audit dir> <that file>` until it prints `ok`. Change nothing in the repository. With no Write tool, write the file with Bash (`cat > <path> <<'EOF'` … `EOF`, or a short python3 script).
+<audit dir> <that file>` until it prints `ok`. Change nothing in the repository.

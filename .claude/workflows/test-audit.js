@@ -26,11 +26,11 @@
 //   3. Report: docs/TEST-AUDIT-<yyyy-mm>.md. Building the new suite is a later step,
 //      after the owner has read the report.
 //
-// The roles are .claude/agents/test-{spec,reader,challenger,designer}.md, read by each agent
-// from its prompt. Readers and challengers, the many, run on Sonnet as the Explore type: it
-// starts at about 20k tokens where a default workflow agent starts at about 42k, and it
-// can write its file through Bash. Spec, design and report, three a part, run on the
-// session's model.
+// Each stage runs as its own agent type, .claude/agents/test-{spec,reader,challenger,designer}.md:
+// a few tools and its role as the system prompt, so it starts small (a default workflow
+// agent starts at about 42k tokens). The types register when a session starts, from the
+// directory it starts in: start the session in this checkout. Readers and challengers, the
+// many, are Sonnet (their frontmatter); spec and design take the session's model.
 //
 // args: { auditDir: "/abs/path", areas?: ["library", ...] }
 
@@ -52,7 +52,6 @@ const A = args || {}
 if (!A.auditDir) throw new Error('args.auditDir (absolute path to the audit folder) is required')
 if (A.mode && A.mode !== 'assess') throw new Error('only the assessment is built; the rebuild comes after the report is read')
 const D = A.auditDir
-const LEAN = { agentType: 'Explore', model: 'sonnet' }
 
 const LOAD = {
   type: 'object',
@@ -95,7 +94,7 @@ const loaded = await agent(
 if (!loaded || !loaded.areas.length) throw new Error(`nothing to do: no ${D}/areas.json (run tools/suite_audit.py areas)`)
 const R = loaded.repo
 const TOOL = `${R}/hyperspace-python/tools/suite_audit.py`
-const role = r => `Your role is defined in ${R}/.claude/agents/test-${r}.md: read it first and follow it.\n`
+const role = r => ({ agentType: `test-${r}` })
 const check = f => `Validate with: python3 ${TOOL} validate ${D} ${f}\n`
 let areas = loaded.areas
 if (A.areas && A.areas.length) areas = areas.filter(a => A.areas.includes(a.area))
@@ -104,46 +103,42 @@ log(`${areas.length} parts, ${areas.reduce((n, a) => n + a.units.length, 0)} uni
 
 const results = await pipeline(areas,
   a => agent(
-    role('spec') +
     `Part: ${a.area}. Its modules (path prefixes): ${a.modules.length ? a.modules.join(', ') :
       'none: these tests run no line of hyperspace/; they check the repository itself (docs, tools, ' +
       'CI, the type ratchet, test helpers). Write the outcomes the repository must hold for the app ' +
       'to stay changeable, from docs/ENGINEERING.md, REVIEW.md and tools/'}.\n` +
     `Repository: ${R}\nAudit dir: ${D}\nWrite: ${D}/spec/${a.area}.json\n` + check(`${D}/spec/${a.area}.json`),
-    { phase: 'Spec', label: `spec:${a.area}`, schema: DONE }),
+    { phase: 'Spec', label: `spec:${a.area}`, schema: DONE, ...role('spec') }),
   (spec, a) => {
     if (!spec || !spec.validated) {
       log(`${a.area}: no valid spec, so its tests were not read`)
       return null
     }
     return parallel(a.units.map(u => () => agent(
-      role('reader') +
       `Unit: ${u}. Unit file: ${D}/units/${u}.json\nSpec: ${D}/spec/${a.area}.json\n` +
       `Repository: ${R}\nAudit dir: ${D}\nWrite: ${D}/readings/${u}.json\n` + check(`${D}/readings/${u}.json`),
-      { phase: 'Read', label: `read:${u}`, schema: DONE, ...LEAN })
+      { phase: 'Read', label: `read:${u}`, schema: DONE, ...role('reader') })
       .then(rd => {
         if (!rd || !rd.validated) {
           log(`${u}: the readings did not validate; the unit counts as unread`)
           return { unit: u, read: rd, challenged: [] }
         }
         return parallel(['cuts', 'keeps'].map(lens => () => agent(
-          role('challenger') +
           `Lens: ${lens}. Unit: ${u}. Readings: ${D}/readings/${u}.json\nUnit file: ${D}/units/${u}.json\n` +
           `Spec: ${D}/spec/${a.area}.json\nRepository: ${R}\nAudit dir: ${D}\n` +
           `Write: ${D}/challenges/${u}.${lens}.json\n` + check(`${D}/challenges/${u}.${lens}.json`),
-          { phase: 'Challenge', label: `${lens}:${u}`, schema: DONE, ...LEAN })))
+          { phase: 'Challenge', label: `${lens}:${u}`, schema: DONE, ...role('challenger') })))
           .then(ch => ({ unit: u, read: rd, challenged: ch.filter(Boolean) }))
       })))
       .then(units => ({ area: a.area, spec, units: units.filter(Boolean) }))
   },
   (r, a) => !r ? null : agent(
-    role('designer') +
     `Part: ${a.area}. First run \`python3 ${TOOL} tally ${D}\` (it writes ${D}/verdicts.json).\n` +
     `Spec: ${D}/spec/${a.area}.json\nVerdicts: ${D}/verdicts.json (areas.${a.area}.tests)\n` +
     `Unit files: ${a.units.map(u => `${D}/units/${u}.json`).join(', ')}\n` +
     `Repository: ${R}\nAudit dir: ${D}\nWrite: ${D}/rebuild/${a.area}.json and ${D}/rebuild/${a.area}.md\n` +
     check(`${D}/rebuild/${a.area}.json`),
-    { phase: 'Design', label: `design:${a.area}`, schema: DONE })
+    { phase: 'Design', label: `design:${a.area}`, schema: DONE, ...role('designer') })
     .then(design => ({ ...r, design })))
 
 const done = results.filter(Boolean)

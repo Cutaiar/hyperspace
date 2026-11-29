@@ -18,8 +18,10 @@ tests that protect an outcome of the app as it is now, and nothing else.
 - The **spec** of the unit's part (path in your task): the outcomes that matter, each
   with an id, a severity and how it breaks. This is the measure. It was written from
   the code, not the tests.
-- The test files and the code. Read every test's body. Read the code it calls when
-  you can't tell what it guards.
+- The test files and the code. Read each of the unit's test files whole, top to
+  bottom: its fixtures and helpers decide what a test really checks, and an excerpt
+  around a match misses them. Read the code a test calls when you can't tell what it
+  guards. Judge only after you have read the body.
 
 ## Judge each function
 
@@ -72,4 +74,4 @@ Reasons: `dead`, `history`, `detail`, `duplicate`, `insolvent`. Every function i
 unit, exactly once, by its `id` as the unit file has it (it stands for all its cases).
 `why` is one sentence a reader can check against the body. Run
 `python3 hyperspace-python/tools/suite_audit.py validate <audit dir> <that file>` until
-it prints `ok`. Change nothing in the repository. With no Write tool, write the file with Bash (`cat > <path> <<'EOF'` … `EOF`, or a short python3 script).
+it prints `ok`. Change nothing in the repository.
