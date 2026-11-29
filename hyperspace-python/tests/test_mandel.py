@@ -1121,3 +1121,18 @@ def test_switched_off_after_drawing_unwired_it_leaves_the_ground(ctx, flip):
     assert _drawn(ctx, r, s, vs).max() > 100
     r.fx.state.values["mandel"]["on"] = False
     assert _drawn(ctx, r, s, vs).max() < 5
+
+
+def test_a_new_values_dict_never_takes_a_freed_ones_measure():
+    """The measure is cached by the values dict's id, and a freed dict's id
+    is handed to the next one: a stale entry under the new dict's id, left
+    there as a freed dict would leave it, is not that dict's, and its drive
+    moves at the rate measured for it."""
+    spec = FxState().specs["mandel"]
+    want = values(**dict(JULIA, c_drive_x=1.0))
+    M.advance(spec, want, 1 / 60)
+    v = values(**dict(JULIA, c_drive_x=1.0))
+    M._sens[id(v)] = {"of": {}, "key": (int(v["power"]), float(v["slice"])), "t": 0.0,
+                      "want": {"c_x": math.log(1e-6)}, "now": {"c_x": math.log(1e-6)}}
+    M.advance(spec, v, 1 / 60)
+    assert v["c_x"] - JULIA["c_x"] == pytest.approx(want["c_x"] - JULIA["c_x"], rel=1e-9)

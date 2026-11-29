@@ -432,8 +432,9 @@ SENS_STEPS = 192        # … iterated at most this far
 SENS_EVERY = 0.25       # seconds of a running drive between measurements
 SENS_SOON = 0.05        # … or this soon after the slice or the power moved
 SENS_EASE = 0.5         # s: a faster rate is eased into (a slower one is taken at once)
-_sens: dict[int, dict] = {}     # id(values) → the cache (a hot reload of this module
-                                # starts it again)
+_sens: dict[int, dict] = {}     # id(values) → the cache, which holds its values (a
+                                # freed dict's id is reused: an entry is that dict's only
+                                # while `of` is it); a hot reload of this module starts it again
 
 
 def sensitivity(v: dict, w: int = SENS_GRID[0], h: int = SENS_GRID[1],
@@ -493,11 +494,11 @@ def term_scale(v: dict, dt: float) -> dict[str, float]:
     slice or the power moved). Applied in log: a slower rate at once, a
     faster one eased in over `SENS_EASE`, so a drive never lurches."""
     got = _sens.get(id(v))
-    if got is None:
+    if got is None or got["of"] is not v:
         if len(_sens) > 64:       # instances come and go: keep the cache small
             for k in list(_sens)[:-32]:
                 _sens.pop(k, None)
-        got = _sens[id(v)] = {"key": None, "t": math.inf, "want": {}, "now": {}}
+        got = _sens[id(v)] = {"of": v, "key": None, "t": math.inf, "want": {}, "now": {}}
     key = (int(v["power"]), float(v["slice"]))
     got["t"] += dt
     if got["t"] >= (SENS_SOON if key != got["key"] else SENS_EVERY):
