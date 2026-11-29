@@ -119,8 +119,7 @@ def build_rig(tmp_path, renderer=None):
     # nothing landed is the empty frame (every output black); the
     # app always lands its startup loadable patch — here today's frame, as one would
     from hyperspace import graph as G
-    from hyperspace import graphmigrate as M
-
+    from tools.migration import graphmigrate as M
     today = G.read_graph(M.wired_of(G.Wiring()))
     loaded_patch.graph.land(today, today.to_json())
     panel.router = router

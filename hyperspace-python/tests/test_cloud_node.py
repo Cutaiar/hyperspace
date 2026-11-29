@@ -25,11 +25,11 @@ from test_outputs import H, W, px, rig, views
 
 from hyperspace import devices
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
 from hyperspace import outputs as O
 from hyperspace.geometry import EYE_DISTANCE, EYE_FOV, eye_matrix, turn_matrix
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.view import CloudState, ViewState
+from tools.migration import graphmigrate as M
+from tools.migration.graphmigrate import wired_wiring
 
 FIXTURE = Path(__file__).parent / "fixtures" / "clouds" / "knot.npz"
 S = O.Switches

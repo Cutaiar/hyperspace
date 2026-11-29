@@ -20,10 +20,11 @@ rig is reused: a scratch library):
   which layer.
 """
 
-import shutil
+import json
 from pathlib import Path
 
 import pytest
+from lifted import lifted
 from test_midi import cc, leds, note, push, rig, shift  # noqa: F401 — the fixture
 
 from hyperspace import apc40, midi, routing
@@ -149,7 +150,8 @@ def test_an_older_loadables_toggle_rows_drop_quietly_and_an_owners_row_with_a_no
     library from tests/fixtures/desk-trust/."""
     lib, t = rig.loaded_patch.lib, rig.midi.table
     (lib.home / "loadable").mkdir(parents=True, exist_ok=True)
-    shutil.copy(FIXTURES / "old-desk.json", lib.home / "loadable" / "old-desk.json")
+    (lib.home / "loadable" / "old-desk.json").write_text(
+        json.dumps(lifted(json.loads((FIXTURES / "old-desk.json").read_text()))))
     lib.loaded_patch.load("OLD DESK")
     assert lib.current("loadable") == "OLD DESK"
     assert lib.loaded_patch.desk_notes == [

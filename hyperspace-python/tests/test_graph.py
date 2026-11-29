@@ -23,8 +23,8 @@ import pytest
 from wiredframe import Shows, Thru, graph, wire_switches
 
 from hyperspace import graph as G
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.outputs import Switches, View
+from tools.migration.graphmigrate import wired_wiring
 
 # ---------------------------------------------------------------- no GL
 
@@ -49,8 +49,7 @@ def test_no_loadable_draws_the_factory_frame():
     writes it (`graphmigrate.wired_wiring` of the old words, `Wiring()`);
     nothing landed is the empty frame — the outputs alone — and a wired
     wiring is itself."""
-    from hyperspace import graphmigrate as M
-
+    from tools.migration import graphmigrate as M
     entries, wires = M.frame_wires(G.read_graph({}))
     # (with the hidden edges' wires, `drawn_edges`; its
     # look-back split as the old words' off had it: none drawn)

@@ -1002,9 +1002,10 @@ zero-safe log taper (`fx.amount_taper`: 0 off, then ten doublings up to
 `hi`). The fourteen amount-type params PR #304 calmed carry the flag; the
 shape params (`reach`, `scale`, `cells`, …) stay `log`, and `mix` linear.
 A route's depth onto one of these is measured along the taper, so an
-older file's depths are converted at load (`params.retaper_depths`, the
-marker `units["fx.depth"]`) and **the owner runs
-`tools/retaper_routes.py` on the library before the next show** (below). `// @order <n>`
+older file's depths are converted by the migration tool
+(`params.retaper_depths`, the marker `units["fx.depth"]`; `bindings.json` at its
+own load) and **the owner runs `tools/migrate_library.py` on the library
+before the next show** (below). `// @order <n>`
 is still parsed (`EffectSpec.order`) and read only by `graphmigrate`, to
 give an old loadable patch's effect without a saved order its place in that
 loadable patch's run; where an effect sits now is its wires. A new effect file
@@ -1072,9 +1073,8 @@ the whole cylinder, so on at mix 1 changes nothing on an opaque ground
 (on a see-through one the premultiplied colour is scaled by alpha once
 more). A document with the fold's old ids (`centre`/`width`,
 `sat_lo`/`_hi`, `val_lo`/`_hi`) — values, routes, desk rows, macros — is
-read as the slice on load (`palettecompat.palette_slice`, a leaf, from
-`LoadedPatch.load_doc` and `library._module_values`; a row on the centre
-goes to `hue_turn`). **gradient** maps brightness through the
+lifted to the slice by the migration tool (`tools/migration/palettecompat.py`;
+a row on the centre goes to `hue_turn`). **gradient** maps brightness through the
 first `anchors` (2–4) of four anchor colours, `a1`–`a4` hue / sat / val,
 a grey ramp by default.
 On a see-through ground the result is scaled by the pixel's alpha. A
@@ -1188,8 +1188,9 @@ effect's always did), so it can jump phase when it comes back; an
 effect behind an unselected switch input stands still.
 
 **Loadable patches and the free graph** (plan 33, rows 343 and 346–347;
-`hyperspace/graphmigrate.py`, `loadable.py`). **Load:** `LoadedPatch.load_doc`
-runs `graphmigrate.migrate(doc, specs, desk=)` on every document. A
+`tools/migration/graphmigrate.py`). **Migration:** the tool
+(`tools/migration/loadables.py`) runs `graphmigrate.migrate(doc, specs, desk=)`
+on every old document; the app loads only the result. A
 section with no `frame`/`fx.image` run is given one: the effects that are
 `on` and either at `mix > 0` or driven by a route, desk row, macro,
 modifier or step (`graphmigrate.targets`), in `(@order or saved order,
@@ -1213,12 +1214,12 @@ untouched `/2`–`/4` loadable patch saved byte-identical; that save side
 with a switch.
 
 **Loadable patches and the wired frame** (plan 35, rows 372–393;
-`graphmigrate.py`, `loadable.py`, `graph.py`). **The marker.** A graph
+`tools/migration/graphmigrate.py`, `loadable.py`, `graph.py`). **The marker.** A graph
 section that says `"frame": "wired"` is a wired frame: its nodes and
 wires are everything the renderer builds (`graph.build_graph`), and the
 key is the section's own marker (`read_graph` knows no schema). Every
-readable section becomes one on load: `LoadedPatch.load_doc` runs
-`graphmigrate.migrate`, which runs plan 33's steps, then `renamed`, then
+readable old section becomes one when the tool lifts it:
+`migration.loadables.migrate` runs `graphmigrate.migrate`, which runs plan 33's steps, then `renamed`, then
 `wired_section`, and writes the frame `frame_wires` gives (today's frame
 for the default switches) once into `output.all`. A window's mutes are
 not in the file. `backdrop.history` is retired into the capture wire
@@ -1235,14 +1236,14 @@ refused in words, and saved canvas positions follow the rename
 `render:fx`, `render:capture` … — is dropped, so a re-read is the
 identity). **Save (row 394, the owner, 2026-10-25: "anytime we update a
 schema, both machines will comply with that"):** every performance loadable patch
-save is `hyperspace.preset/6` (`loadable.WIRED_SCHEMA`; `LoadedPatch.document`)
+save is the newest schema, `hyperspace.loadable/13` today (`loadable.SAVE_SCHEMA`; `LoadedPatch.document`)
 in today's words — the wired frame the load or the GRAPH page landed (with
 nothing loaded, the factory frame `framewords.factory_wiring()`),
 today's node and canvas ids, every value the registry holds (the media
 family, the envelopes and the sequencer included), the `media` section,
-no retired id. An untouched `/2`–`/5` file therefore saves as `/6`, and
-the `/6` is a fixed point: loaded and saved untouched again it is the same
-bytes. Every reader stays: `VERSIONS = (2, 3, 4, 5, 6)`, each migrated on load.
+no retired id; loaded and saved untouched again a file is the same bytes. A
+load reads that one schema (`VERSIONS = (13,)`) and refuses any other
+whole, in words naming the tool (`schema.refusal`).
 What wrote older words — D1's lowest-schema rule (`schema_of`), R10's
 round trip (`unwired`, `legacy_section`, `legacy_values`, `with_retired`,
 `with_history`), R15's old canvas ids (`old_layout`) — is removed. **An
@@ -1250,10 +1251,10 @@ older build refuses a `/6` file by the ladder's words**, so both Macs run
 the newest build (row 394 assumes it). **Migrating a library:**
 `tools/migrate_library.py` (dry run by default; `--apply` backs the
 library up to `~/Hyperspace/library-backup-<stamp>/` first, then rewrites
-each loadable patch in place, atomically, through `headless.resave` — the app's
-own load and save — only where it loads, its `/6` is a fixed point and it
-draws the same picture on the golden rig (`golden_frames.picture`);
-`--force NAME` writes one anyway). **A new loadable patch**
+each loadable patch in place, atomically: migrated by `tools/migration/`,
+then loaded and saved by the app (`headless.resave`), written only where it
+loads, is a fixed point and draws what the migrated file draws on the golden
+rig (`golden_frames.picture`); `--force NAME` writes one anyway). **A new loadable patch**
 (`LoadedPatch.new`) is the library's fresh values, routes cleared, the desk
 written as the default patch layer (`fresh_desk()`), and
 `{"frame": "wired"}`; it is named `untitled` and dirty until saved. **Tools:**
@@ -1467,10 +1468,10 @@ root and `Library.machine` the home.
 
 | Path | What it is | Format |
 |---|---|---|
-| `presets/<slug>.json`, `presets/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `presets/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.preset/10` (every save, plan 44 D3; older ones are read and migrated on load) |
-| `projects/<slug>.hyp.json` | Your shows (the code calls them projects): the meta controller, the pads, `startup`. | `hyperspace.project/3` (plan 44 D3; a `/2` is read once, kept as `.bak-v2-look` beside it at its first write) |
-| `patches/<slug>.json` | Your patches (plan 40): a group of GRAPH nodes and its boundary, spawned into a loadable patch, never loaded. Written only by **save as patch…** / **update patch**. | `hyperspace.patch/1` |
-| `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). An `fx/` folder from before plan 40 is ignored: the fx module presets are retired (`library.RETIRED_MODULES`). | `hyperspace.preset/1` |
+| `presets/<slug>.json`, `presets/<folder>/…/<slug>.json` | Your loadable patches (§10), in folders you make in Finder if you like (plan 48): one in `presets/party/` is named `party/<its name>`. A hidden folder (`.cache`) is not read. | `hyperspace.loadable/13` (every save, the one the app reads; older ones are lifted by `tools/migrate_library.py`) |
+| `projects/<slug>.hyp.json` | Your shows (the code calls them projects): the meta controller, the pads, `startup`. | `hyperspace.project/2` or `/3`: not read by the app; `tools/migrate_library.py` writes each as `installs/<stem>.json` (`hyperspace.install/1`) |
+| `patches/<slug>.json` | Your patches (plan 40): a group of GRAPH nodes and its boundary, spawned into a loadable patch, never loaded. Written only by **save as patch…** / **update patch**. | `hyperspace.patch/4` |
+| `<group>/<slug>.json` | Module presets, one registry group each (`band/`, `dream/`, `hands/`, `view/` …). An `fx/` folder from before plan 40 is ignored: the fx module presets are retired (`library.RETIRED_MODULES`). | `hyperspace.preset/1`, lifted by the tool to a patch of its group (`patches/<group>/`) |
 | `trash/…` | Only in a library from before plan 48: the trash every Mac shared. Listed at the foot of the trash popup (marked old); a restore copies a file back and leaves it there; never written, never emptied by the app — clear it in Finder. | as the original |
 
 **The home** (`Library.machine`; never in a shared folder):
@@ -1555,34 +1556,31 @@ once (never over a file) and prints the two lines to add;
 - **iCloud / Dropbox.** Mark the folder "Keep Downloaded" / "Available
   offline": an evicted file is invisible to the app.
 - **Both Macs on one library run the newest build** (row 394, the
-  owner's 2026-10-25 decision). Every save is **`hyperspace.preset/10`**
-  (plan 44 D3: `/9`'s eye and pose, and the hands' and clouds' looks in
-  `values`, the bus cuts in `bus`, no `modules`, no `desk_template`) and
-  every show **`hyperspace.project/3`**; an older build refuses them with
-  "schema … is not a hyperspace.preset" (or "newer than this build")
-  rather than load them and strip what it does not know on its next save.
-  This build reads every older schema (`/2`–`/9`, a `/2` show) and
-  migrates it on load (an old loadable patch takes the eye, the hands' and clouds'
-  looks and the bus cuts its old show held). To move a whole library at
-  once — **between shows, both Macs updated together, a backup first** —
-  `uv run python tools/migrate_library.py` (a dry run: the meta controller's show and
-  its eye, looks and cuts, the retaper, every loadable patch's round-trip picture),
-  then `--apply`: it backs the library up to
-  `~/Hyperspace/library-backup-<stamp>/`, measures the unmarked route
-  depths along the effect tapers first (wave 0 T1, register row 561),
-  writes every loadable patch — every folder down — as `/10` with the show's eye,
-  looks and cuts (one pass: a library not yet at `/9` takes that step in
-  the same load), and rewrites every show as `/3` (`.bak-v2-look` beside a
-  `/2`, `.bak-v2-eye` beside a `/3` that still held the eye).
+  owner's 2026-10-25 decision). Every save is the newest schema — a
+  loadable patch **`hyperspace.loadable/13`**, a patch
+  **`hyperspace.patch/4`**, an install **`hyperspace.install/1`** — and
+  the app reads those only: an older file is refused whole, in words naming
+  `tools/migrate_library.py`, and left as it is; a newer one says to update
+  this build. To move a whole library — **between shows, both Macs updated
+  together, a backup first** — `uv run python tools/migrate_library.py`
+  (a dry run: the meta controller's show and its eye, looks and cuts, the
+  retaper, every loadable patch's check), then `--apply`: it backs the
+  library up to `~/Hyperspace/library-backup-<stamp>/`, measures the
+  unmarked route depths along the effect tapers first, lifts every older
+  patch and module preset to `patch/4`, writes every loadable patch —
+  every folder down — as `/13` with the show's eye, looks and cuts, and
+  writes every show as its install file. The steps that lift each schema
+  live in `tools/migration/`, and the app imports none of them.
 
-| Schema | What it added | Read | Written |
+| Schema | What it added | Read by the app | Written |
 |---|---|---|---|
-| `hyperspace.preset/2` | the loadable patch (plan 13) | migrated to `/7` on load | never |
-| `/3`, `/4` | the envelopes and the sequencer (plan 31); media (plan 32) | migrated to `/7` on load | never |
-| `/5`, `/6` | the free graph (plan 33); the wired frame in the new ids (plan 35) | migrated to `/7` on load | never |
-| `/7` | the frame that says everything (plan 36) | as it is, the eye filled in (`graphmigrate.nine`) | never |
-| `/8` | `groups` (plan 40) | as it is, the eye filled in | never |
-| **`/9`** | the one orbit camera: `eye.*` in `values`, the spin's `pose` (plan 43 C2) | as it is | **every save** |
+| `hyperspace.preset/2` | the loadable patch (plan 13) | no: lifted by the tool | never |
+| `/3`, `/4` | the envelopes and the sequencer (plan 31); media (plan 32) | no: lifted by the tool | never |
+| `/5`, `/6` | the free graph (plan 33); the wired frame in the new ids (plan 35) | no: lifted by the tool | never |
+| `/7`, `/8` | the frame that says everything (plan 36); `groups` (plan 40) | no: lifted by the tool, the eye filled in (`graphmigrate.nine`) | never |
+| `/9`, `/10` | the one orbit camera (plan 43 C2); the look made whole (plan 44) | no: lifted by the tool | never |
+| `hyperspace.loadable/11`, `/12` | the new kind; an effect's copies as slots (plan 89) | no: lifted by the tool | never |
+| **`hyperspace.loadable/13`** | the point clouds the patch's own nodes (plan 93) | **as it is** | **every save** |
 
 The macro candidates to audition (plan 22) are in the owner's library;
 [`plans/22-macro-candidates.md`](plans/22-macro-candidates.md) says what

@@ -18,9 +18,10 @@ import shutil
 from pathlib import Path
 
 import pytest
+from lifted import lifted
 
 from hyperspace import graph as G
-from hyperspace.graphmigrate import wired_wiring
+from tools.migration.graphmigrate import wired_wiring
 
 REFUSAL = ("fx.image takes the run from frame; to replace an output's picture wire it "
            "into output.N.image")
@@ -158,8 +159,7 @@ def _six(raw: bytes, name: str) -> dict:
     assert doc["schema"] == "hyperspace.loadable/13", name
     graph = doc.get("graph")
     assert isinstance(graph, dict) and graph.get(G.FRAME_KEY) == G.WIRED_FRAME, name
-    from hyperspace import graphmigrate as M
-
+    from tools.migration import graphmigrate as M
     assert not [k for k in doc["values"] if M.retired(k)], name
     lay = doc.get("layout") or {}
     assert lay == M.renamed_layout(lay), name            # today's canvas ids
@@ -177,13 +177,17 @@ def test_the_driven_channel_sources_keep_their_switches_through_six(tmp_path):
 
 
 def saved_bytes(home: Path, kind: str, path: Path) -> bytes:
-    """`path` loaded into a scratch library at `home` (copied in as a
-    loadable patch of its own, whatever `kind`) and saved untouched under the name
-    it loaded as: the bytes on disk (`headless.resave`, the road
-    tools/migrate_library.py takes)."""
-    from hyperspace import headless
+    """`path` lifted by the tool, loaded into a scratch library at `home`
+    (copied in as a loadable patch of its own, whatever `kind`) and saved
+    untouched under the name it loaded as: the bytes on disk (the road
+    tools/migrate_library.py takes: `migration.loadables`, then
+    `headless.resave`)."""
+    from hyperspace import headless, loadable
 
-    raw, _, _ = headless.resave(path, home)
+    up = home / "lifted" / path.name
+    up.parent.mkdir(parents=True, exist_ok=True)
+    up.write_text(loadable.dumps(lifted(json.loads(path.read_text()))))
+    raw, _, _, _ = headless.resave(up, home / "scratch")
     return raw
 
 
@@ -226,7 +230,7 @@ def test_the_missing_effects_wires_survive_a_save(tmp_path):
     app = make_app(tmp_path)
     doc = {"schema": "hyperspace.preset/5", "name": "t", "graph": section(*MISSING_RUN),
            "values": {"fx.acid.on": True}}
-    assert app.loaded_patch.load_doc(doc) == [] and app.loaded_patch.notes == []
+    assert app.loaded_patch.load_doc(lifted(doc)) == [] and app.loaded_patch.notes == []
     assert main_run(app.loaded_patch.graph.spec) == ("foo", "acid")
     out = app.loaded_patch.document("t")
     assert out["schema"] == "hyperspace.loadable/13"
@@ -246,7 +250,7 @@ def _loaded(ctx, tmp_path, slug: str | None = None, doc: dict | None = None):
     if slug is not None:
         app.lib.load("loadable", slug)
     if doc is not None:
-        assert app.loaded_patch.load_doc(doc) == []
+        assert app.loaded_patch.load_doc(lifted(doc)) == []
     return app, r
 
 

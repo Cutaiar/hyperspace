@@ -31,9 +31,9 @@ def state(tmp_path, *, palette: bool = True) -> FxState:
 
 
 def frame(ctx, fx: FxState, frames: int = 3) -> np.ndarray:
-    from hyperspace.graphmigrate import wiring_of
     from hyperspace.render import Renderer
     from hyperspace.view import ViewState
+    from tools.migration.graphmigrate import wiring_of
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H))])
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)        # its run, as a load lands it

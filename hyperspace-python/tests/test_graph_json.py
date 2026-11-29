@@ -23,12 +23,12 @@ from test_loadable import boot, put
 from wiredframe import Shows, graph, unwired, wire_switches, wiring
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
 from hyperspace import loadable
 from hyperspace.fx import FxState, SpecError, instance_of_name, parse
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.library import LOADABLE
 from hyperspace.outputs import Switches, View
+from tools.migration import graphmigrate as M
+from tools.migration.graphmigrate import wired_wiring
 
 S = Switches
 DEFAULT = G.Wiring()
@@ -335,7 +335,7 @@ def test_a_second_acid_is_its_own_params_clock_and_place_in_the_chain():
     assert fx.phase["acid.2"] == 2 * fx.phase["acid"] > 0
     # no order of its own: where it runs is its wires; both on, a load
     # lands them in the run by their file's @order, then by name
-    from hyperspace.graphmigrate import specs_of, state_values, wiring_for
+    from tools.migration.graphmigrate import specs_of, state_values, wiring_for
     assert wiring_for(state_values(fx), specs_of(fx), wired=False).run == ("acid", "acid.2")
     assert "fx.acid.2.order" not in reg
     # a hot edit re-declares the acid file: the second keeps its ids
@@ -420,7 +420,7 @@ def test_a_loadable_says_two_acids_in_data_and_carries_the_seconds_values(tmp_pa
     # an id of an instance the graph does not hold is unknown, as ever
     # an old file's is dropped by the migration, the instance being in no
     # section; a `/7`'s is unknown
-    put(rig.home, "Stray", values={"fx.acid.3.twist": 1.0})
+    put(rig.home, "Stray", schema="hyperspace.preset/2", values={"fx.acid.3.twist": 1.0})
     assert rig.lib.load(LOADABLE, "Stray") == [] and "fx.acid.3.twist" not in rig.reg
     put(rig.home, "Stray7", schema="hyperspace.preset/7", values={"fx.acid.3.twist": 1.0})
     assert rig.lib.load(LOADABLE, "Stray7") == ["fx.acid.3.twist"]
@@ -486,7 +486,7 @@ def test_two_acids_run_in_one_chain_on_one_program(ctx):
     import numpy as np
     from test_outputs import rig, run, views
 
-    from hyperspace.graphmigrate import wiring_of
+    from tools.migration.graphmigrate import wiring_of
 
     one = rig(ctx, effects=("acid",), hands=False)
     a = run(ctx, one, views(ctx, S()))[0]

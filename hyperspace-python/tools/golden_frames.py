@@ -120,7 +120,7 @@ import fake_hands
 import moderngl
 import numpy as np
 
-from hyperspace import envelope, graphmigrate, lfo, sequencer, tempo
+from hyperspace import envelope, lfo, sequencer, tempo
 from hyperspace import graph as G
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer, legacy_layout
@@ -141,6 +141,7 @@ from hyperspace.params import build_registry
 from hyperspace.render import Renderer
 from hyperspace.routing import Bindings, Router
 from hyperspace.view import ViewState
+from tools.migration import graphmigrate
 
 
 def renderer_name(ctx: moderngl.Context) -> str:
@@ -237,15 +238,12 @@ class Rig:
     the hands chain, the renderer."""
 
     def __init__(self, slug: str, hands: str, ctx: moderngl.Context, *,
-                 source: Path | None = None, library: Path | None = None,
-                 show: dict | None = None):
+                 source: Path | None = None, library: Path | None = None):
         """A fixture by its slug (`FIXTURE_LOADABLES`):
         copied into the scratch library first and loaded from there. Or
         any loadable patch file `source`, copied in as `slug` — with
         `library`'s desk templates and module presets beside it
-        (`headless.SHARED_FOLDERS`) — for `picture`; and `show`
-        (`headless.show_seed`, an old show's eye) open, as the migration's
-        resave opens it."""
+        (`headless.SHARED_FOLDERS`) — for `picture`."""
         self.t = T0
         self.view, self.fx, self.ghost = ViewState(), FxState(), GhostState()
         chain = Analyzer(Analyser(48_000), default_params(), layout=legacy_layout())
@@ -271,10 +269,9 @@ class Rig:
             own.mkdir(parents=True, exist_ok=True)
             (own / f"{slug}.json").write_bytes(Path(source).read_bytes())
         # (only a golden fixture's extra hands node is held at the neutral
-        # look — a library patch drawn here, `migrate_library`'s check with a show,
-        # keeps what its load gives it)
+        # look — a library patch drawn here keeps what its load gives it)
         self.set_by_file = (_value_ids(source) if slug in FIXTURE_LOADABLES and library is None
-                            and not show else None)
+                            else None)
         if library is not None:
             import shutil
 
@@ -284,9 +281,6 @@ class Rig:
                     shutil.copytree(Path(library) / folder, Path(self._home.name) / folder,
                                     dirs_exist_ok=True,
                                     ignore=shutil.ignore_patterns(".*", "Icon*"))
-        if show:
-            from hyperspace.headless import seed
-            seed(Path(self._home.name), Path(self._home.name), show)
         lib = Library(Path(self._home.name))
         lib.attach(reg)
         self.router = Router(reg, Bindings())
@@ -721,7 +715,7 @@ def _value_ids(source) -> set[str]:
 
 
 def picture(source: Path, *, slug: str = "picture", library: Path | None = None,
-            states=STATES, hands: str = "present", show: dict | None = None
+            states=STATES, hands: str = "present"
             ) -> tuple[list[str], list[str]]:
     """Loadable patch file `source` drawn on the
     golden rig — copied into a scratch library as `slug`, loaded like a
@@ -730,8 +724,6 @@ def picture(source: Path, *, slug: str = "picture", library: Path | None = None,
     the pinned clock — and (each output's SHA-256, the load's notes). Two
     files that draw the same have the same hashes; the frame is never
     asserted on, so a loadable patch this build reads with a note still draws.
-    `show` (`headless.show_seed`) is open while it loads — the
-    old show's eye an old loadable patch takes.
 
     Collected here, not in `_picture`: while its frame runs it still holds
     the rig, whose GL objects (`gc_mode` auto, a rig is full of cycles) would
@@ -739,14 +731,14 @@ def picture(source: Path, *, slug: str = "picture", library: Path | None = None,
     collection deletes that context's objects of the same names."""
     try:
         with shared_programs(context()):
-            return _picture(source, slug, library, states, hands, show)
+            return _picture(source, slug, library, states, hands)
     finally:
         gc.collect()
 
 
-def _picture(source, slug, library, states, hands, show=None) -> tuple[list[str], list[str]]:
+def _picture(source, slug, library, states, hands) -> tuple[list[str], list[str]]:
     ctx = context()
-    rig = Rig(slug, hands, ctx, source=source, library=library, show=show)
+    rig = Rig(slug, hands, ctx, source=source, library=library)
     try:
         section = rig_section(rig, slug, states)
         rig.renderer.wiring = read_graph(

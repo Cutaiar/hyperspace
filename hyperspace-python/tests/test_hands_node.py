@@ -26,8 +26,8 @@ from wiredframe import Thru, wire_switches
 from hyperspace import ghost as G
 from hyperspace import outputs as O
 from hyperspace.graph import HandsAt, Wiring
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.hands import core as hc
+from tools.migration.graphmigrate import wired_wiring
 
 S = O.Switches
 

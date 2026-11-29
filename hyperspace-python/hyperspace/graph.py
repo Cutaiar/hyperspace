@@ -438,7 +438,7 @@ class GraphError(ValueError):
 # the names a placed effect may sit after or into — the graph's
 # own node names, the words the OUTPUT and SYSTEM pages use: the scene, a
 # hands' layer, the history, an output, an effect instance
-PLACE_KEYS = ("after", "into")
+PLACE_KEYS = ("after", "into")   # DEBT: graph-reads-old-sections
 _INSTANCE = r"(?:[2-9]|[1-9][0-9]+)"
 MAX_SLOTS = 8         # the most pictures one effect node draws on (as a switch's eight)
 # (and the new ids a wired frame places on — `lookback`, the layers

@@ -178,8 +178,8 @@ def main() -> None:
     import moderngl
 
     from hyperspace.graph import Wiring
-    from hyperspace.graphmigrate import wired_wiring
     from hyperspace.render import Renderer
+    from tools.migration.graphmigrate import wired_wiring
 
     ctx = moderngl.create_context(standalone=True)
     renderer = Renderer(ctx)

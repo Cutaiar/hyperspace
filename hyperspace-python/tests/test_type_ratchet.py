@@ -425,7 +425,7 @@ def test_a_relative_import_resolves_from_where_the_file_sits(pkg):
 
 @pytest.mark.parametrize("stem", ["audio", "analysis", "analyzer", "bands", "offline", "envelope",
                                   "tempo", "lfo", "routing", "routing_sources", "library", "hands",
-                                  "graphmigrate", "schema", "framewords", "loadable", "patches"])
+                                  "schema", "framewords", "loadable", "patches"])
 def test_every_module_a_wall_names_is_there(stem):
     """A rename takes its wall with it, or fails here by name."""
     assert all(f.is_file() for f in family(stem))

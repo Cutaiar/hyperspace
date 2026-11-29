@@ -25,8 +25,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate
 from hyperspace.fx import FX_DIR, FxState
+from tools.migration import fragments, graphmigrate
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -206,7 +206,7 @@ def test_a_patch_fragment_is_retired_through_its_ladder():
            "ports": [{"id": "in", "type": "image", "to": "huecycle.image", "was": "scene"},
                      {"id": "out", "type": "image", "from": "huecycle", "was": "output.all.image"}],
            "values": {"fx.huecycle.spread": 0.5}}
-    got = patches.forward(doc)
+    got = fragments.forward(doc)
     assert "huecycle" not in json.dumps(got)
     assert got["ports"][0]["to"] == "hueturn.image" and got["ports"][1]["from"] == "hueturn"
     assert {"from": "scale.3", "to": "hueturn.turn", "depth": 360.0} in got["wires"]

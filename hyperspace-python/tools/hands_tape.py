@@ -192,10 +192,10 @@ def _shots(args) -> None:
     from PIL import Image
 
     from hyperspace.fx import FxState
-    from hyperspace.graphmigrate import wiring_of
     from hyperspace.hands import HandSettings, HandsIO
     from hyperspace.render import Renderer
     from hyperspace.view import ViewState
+    from tools.migration.graphmigrate import wiring_of
 
     w, h = (int(v) for v in args.size.split("x"))
     clock = _Clock()

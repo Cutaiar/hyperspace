@@ -80,3 +80,44 @@ def section_effects(section: Any) -> set[str]:
                 if isinstance(name, str) and wired_kind(name) == "effect":
                     out.add(name)
     return out
+
+
+# the kind a loadable patch was saved under before `hyperspace.loadable`, and
+# the versions each kind wrote before this build's (`/1` was a module preset)
+OLD_LOADABLE_KIND = "hyperspace.preset"
+OLD_VERSIONS = {OLD_LOADABLE_KIND: range(2, 11), LOADABLE_KIND: range(11, SAVE_VERSION)}
+# the tool that lifts an old library's files to the schemas this build reads
+MIGRATE_TOOL = "tools/migrate_library.py"
+OLD_WORDS = ("{file} is a {schema} file: this build reads {current} only — run "
+             f"{MIGRATE_TOOL}. The file is untouched")
+NEWER_WORDS = ("{file} was saved by a newer build ({schema}): on this Mac run git pull and "
+               "uv sync, then restart. The file is untouched")
+NOT_KIND_WORDS = "{file}: schema {schema!r} is not a {kind}"
+
+
+def old_words(file: str, schema: Any, current: str) -> str:
+    """What a door says of a file of an older schema than `current`: what
+    it is, what this build reads, and the tool that lifts it."""
+    return OLD_WORDS.format(file=file, schema=schema, current=current)
+
+
+def is_old(schema: Any) -> bool:
+    """Whether `schema` is a loadable patch schema an earlier build wrote."""
+    kind, _, v = schema.rpartition("/") if isinstance(schema, str) else ("", "", "")
+    return kind in OLD_VERSIONS and v.isdigit() and int(v) in OLD_VERSIONS[kind]
+
+
+def refusal(doc: Any, *, where: str) -> str | None:
+    """Why loadable patch document `doc` (the file `where`) is not one this
+    build reads, in words — None when it is a ``SAVE_SCHEMA`` file. An older
+    one (either kind) names the tool that lifts it; a newer one says to
+    update this build."""
+    got = doc.get("schema") if isinstance(doc, dict) else None
+    if got == SAVE_SCHEMA:
+        return None
+    kind, _, v = got.rpartition("/") if isinstance(got, str) else ("", "", "")
+    if kind == LOADABLE_KIND and v.isdigit() and int(v) > SAVE_VERSION:
+        return NEWER_WORDS.format(file=where, schema=got)
+    if is_old(got):
+        return old_words(where, got, SAVE_SCHEMA)
+    return NOT_KIND_WORDS.format(file=where, schema=got, kind=LOADABLE_KIND)

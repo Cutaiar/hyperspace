@@ -20,8 +20,12 @@ import math
 import pytest
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate, patches
+from hyperspace import patches
 from hyperspace.fx import FxState
+from tools.migration import fragments, graphmigrate
+
+# a fragment from before `/4`: the one the tool lifts, its retired words with it
+OLD_FRAGMENT = "hyperspace.patch/3"
 
 
 def _doc(wires, values=None, nodes=(), **rest):
@@ -205,13 +209,13 @@ def test_a_patch_naming_none_is_handed_back():
 
 
 def test_a_fragment_retires_its_look_back_and_its_ports():
-    doc = {"schema": patches.SCHEMA, "name": "f",
+    doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
            "wires": [{"from": "lookback", "to": "composite.over"}],
            "ports": [{"name": "in", "to": "lookback.image"},
                      {"name": "out", "from": "composite"}],
            "values": {"dream.echoes": 4}}
-    got = patches.forward(doc)
+    got = fragments.forward(doc)
     assert {"from": "trail", "to": "composite.over"} in got["wires"]
     assert {"name": "in", "to": "fade.image"} in got["ports"]
     assert got["values"]["delay.depth"] == 4 and got["keys"] == ["fade"]
@@ -292,7 +296,7 @@ def test_a_fragment_with_no_dream_keeps_none_of_the_dreams_values():
     contrast, res) from its lift; with no dream node in it they are the
     host's, and `patches.check` refuses a fragment setting them — so they go
     with the look-back (its parts hold the converted copies)."""
-    doc = {"schema": patches.SCHEMA, "name": "f",
+    doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
            "wires": [{"from": "lookback", "to": "composite.over"}],
            "ports": [{"id": "in", "type": "image", "to": "lookback.image", "was": "scene"},
@@ -300,7 +304,7 @@ def test_a_fragment_with_no_dream_keeps_none_of_the_dreams_values():
                       "was": "output.all.image"}],
            "values": {"dream.echoes": 4, "dream.darken": 0.2, "dream.contrast": 1.0,
                       "dream.res": 2}}
-    got = patches.forward(doc)
+    got = fragments.forward(doc)
     assert not [k for k in got["values"] if k.startswith("dream.")], got["values"]
     assert got["values"]["fx.fade.level"] == pytest.approx(0.8)
     assert patches.check(got) == []
@@ -350,7 +354,7 @@ def test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream():
     Curve it now drives too. The host's dream has no contrast
     (an effect, `fx.dream.*`), so that copy is left out, said — the row drives the
     Curve alone."""
-    doc = {"schema": patches.SCHEMA, "name": "f",
+    doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
            "wires": [{"from": "lookback", "to": "composite.over"}],
            "ports": [{"id": "in", "type": "image", "to": "lookback.image", "was": "scene"},
@@ -360,7 +364,7 @@ def test_a_fragment_with_no_dream_keeps_its_rows_onto_the_hosts_dream():
            "routes": [{"source": "lfo:0", "target": "dream.contrast", "op": "push",
                        "value": 0.2}],
            "values": {"dream.echoes": 4, "dream.contrast": 1.0}}
-    got = patches.forward(doc)
+    got = fragments.forward(doc)
     targets = sorted(r["target"] for r in got["routes"])
     assert targets == ["fx.curve.shape"], got["routes"]
     assert "dream.contrast" not in got["values"]
@@ -372,7 +376,7 @@ def test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream():
     own (a desk knob) onto the host's dream is nothing of the patch's —
     `patches.check` refused the whole file. It goes; its copy onto the part
     stays, and a row from the fragment's own LFO keeps both (above)."""
-    doc = {"schema": patches.SCHEMA, "name": "f",
+    doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
            "wires": [{"from": "lookback", "to": "composite.over"}],
            "ports": [{"id": "in", "type": "image", "to": "lookback.image", "was": "scene"},
@@ -380,7 +384,7 @@ def test_a_fragment_with_no_dream_drops_a_desk_row_onto_the_hosts_dream():
                       "was": "output.all.image"}],
            "desk": [{"source": "cc:0:48", "target": "dream.contrast", "op": "abs"}],
            "values": {"dream.echoes": 4, "dream.contrast": 1.0}}
-    got = patches.forward(doc)
+    got = fragments.forward(doc)
     assert [r["target"] for r in got["desk"]] == ["fx.curve.shape"], got["desk"]
     assert patches.check(got) == []
 
@@ -391,12 +395,12 @@ def test_a_malformed_fragment_migrates_and_is_refused_by_check(bad):
     """The filter of rows onto the host's dream
     reads the file before `check` does — a malformed one must pass through
     to be refused in words (a LibraryError), never raise and stop the list."""
-    doc = {"schema": patches.SCHEMA, "name": "f",
+    doc = {"schema": OLD_FRAGMENT, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
            "wires": [{"from": "lookback", "to": "composite.over"}],
            "ports": [{"id": "in", "type": "image", "to": "lookback.image", "was": "scene"},
                      {"id": "out", "type": "image", "from": "composite",
                       "was": "output.all.image"}],
            "values": {"dream.echoes": 4}, **bad}
-    got = patches.forward(doc)
+    got = fragments.forward(doc)
     assert patches.check(got) != []

@@ -12,10 +12,10 @@ import numpy as np
 import pytest
 
 from hyperspace import graph as G
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.media.channels import MediaState
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from tools.migration.graphmigrate import wired_wiring
 
 RED = (255, 0, 0)
 

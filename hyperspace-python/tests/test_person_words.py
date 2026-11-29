@@ -35,8 +35,7 @@ SAVED_SHOW_KEY = "a key of a saved show file; goes with the one migration"
 # (file, the whole string): how many times it stands in that file, and why it stays. A
 # count and no line numbers: others move lines, and a new use has to come through here.
 LEFT: dict[tuple[str, str], tuple[int, str]] = {
-    ("headless.py", "session"): (1, SAVED_SHOW_KEY),
-    ("library.py", "session"): (11, SAVED_SHOW_KEY),
+    ("library.py", "session"): (2, SAVED_SHOW_KEY),
 }
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import graphmigrate, loadable, patches, playlist, schema
+from hyperspace import loadable, patches, playlist, schema
 from hyperspace.library import (
     INSTALL_SCHEMA,
     LAST_INSTALL,
@@ -20,11 +20,12 @@ from hyperspace.library import (
     NEWER_WORDS,
     Library,
     LibraryError,
-    install_doc,
     install_files,
     loadable_dir,
     without_unsaved,
 )
+from tools.migration import graphmigrate
+from tools.migration.shows import install_doc
 
 ROOT = Path(__file__).resolve().parents[1]
 SHOW = {"schema": "hyperspace.project/3", "name": "party", "note": "n", "startup": "TRIP",

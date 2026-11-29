@@ -16,9 +16,9 @@ import pytest
 from test_cloud_node import registry
 from test_outputs import H, W, px, views
 
-from hyperspace import graphmigrate as M
 from hyperspace.headless import make_app
 from hyperspace.outputs import Switches
+from tools.migration import graphmigrate as M
 
 
 def _app(tmp_path, ctx=None, roles=("scan",)):

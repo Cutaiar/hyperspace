@@ -24,9 +24,9 @@ from wiredframe import wiring as wired_for
 
 from hyperspace import devices, graphview, ui_graph, ui_routing
 from hyperspace import graph as G
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.outputs import Switches, View
 from hyperspace.ui import PAGE_KEYS
+from tools.migration.graphmigrate import wired_wiring
 
 PKG = Path(__file__).resolve().parents[1] / "hyperspace"
 

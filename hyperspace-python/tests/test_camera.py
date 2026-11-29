@@ -10,11 +10,11 @@ renderer's old path, and `project`'s, the parity oracle — puts it.
 
 import json
 import math
-import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
+from lifted import lifted, lifted_patch
 from test_loadable import boot
 
 from hyperspace import geometry as G
@@ -22,6 +22,7 @@ from hyperspace import ghost, loadable
 from hyperspace.hands import core as hc
 from hyperspace.params import EYE_DISTANCE_RANGE, EYE_FOV_RANGE, PAN_RANGE, part_of
 from hyperspace.view import ViewState
+from tools.migration import loadables
 
 GOLDEN = Path(__file__).parent / "golden" / "geometry"
 FIXTURES = Path(__file__).parent / "fixtures" / "camera"
@@ -292,15 +293,24 @@ def test_a_shape_through_the_eye_draws_without_error(ctx):
 
 # ------------------------------------------------------- the pan's migration
 
+def _lifted_into(folder: Path, name: str, doc: dict) -> None:
+    """`doc` (an old loadable patch, or an old camera module when `folder`
+    is a group's) written into `folder` as the tool lifts it."""
+    folder.mkdir(parents=True, exist_ok=True)
+    out = lifted_patch(doc) if folder.parent.name == "patches" else lifted(doc)
+    (folder / f"{name}.json").write_text(json.dumps(out))
+
+
 def test_a_loadable_2_pan_in_px_is_read_in_world_units(tmp_path):
-    """The fixture is a preset/2 file (its pan 162, −81 px),
-    loaded through a scratch library: the pan lands in world units through
-    the default eye on the 1080p screen (324 px a unit), the route's depth
-    is the file's (a fraction of the range), and the loadable patch is clean."""
+    """The fixture is a preset/2 file (its pan 162, −81 px), lifted by the
+    tool and loaded through a scratch library: the pan lands in world units
+    through the default eye on the 1080p screen (324 px a unit), the route's
+    depth is the file's (a fraction of the range), and the loadable patch is
+    clean."""
     rig = boot(tmp_path)
     lib = rig.lib
-    (lib.home / "loadable").mkdir(parents=True, exist_ok=True)
-    shutil.copy(FIXTURES / "pan-px.json", lib.home / "loadable" / "pan-px.json")
+    _lifted_into(lib.home / "loadable", "pan-px",
+                 json.loads((FIXTURES / "pan-px.json").read_text()))
     lib.loaded_patch.load("PAN PX")
     assert rig.reg["camera.pan.x"].value == pytest.approx(0.5)
     assert rig.reg["camera.pan.y"].value == pytest.approx(-0.25)
@@ -329,13 +339,13 @@ def test_a_saved_loadable_says_its_pan_is_in_world_units_and_loads_as_saved(tmp_
 
 def test_pan_world_leaves_a_marked_or_panless_document_alone():
     marked = {"values": {"camera.pan.x": 3.0}, "units": {"camera.pan": "world"}}
-    assert loadable.pan_world(marked) == (marked, False)
+    assert loadables.pan_world(marked) == (marked, False)
     plain = {"values": {"view.bright": 1.0}, "macros": {}}
-    assert loadable.pan_world(plain) == (plain, False)
+    assert loadables.pan_world(plain) == (plain, False)
     sub = {"base": "camera.pan.x", "from": 0.25, "to": 0.75}
     old = {"values": {"camera.pan.x": 324.0, "camera.pan.y": 0.0},
            "macros": {"macro.1": {"label": "", "subs": [dict(sub)]}}}
-    new, changed = loadable.pan_world(old)
+    new, changed = loadables.pan_world(old)
     assert changed and new["values"] == {"camera.pan.x": 1.0, "camera.pan.y": 0.0}
     # a subscriber's ends are fractions of the range (`Sub.at` lands a norm)
     assert new["macros"]["macro.1"]["subs"] == [sub]
@@ -457,15 +467,15 @@ def test_ghost_mirror_flips_the_hands_in_the_shared_camera_too():
 # ------------------------------------------- camera module presets (review fix 1)
 
 def _old_module(lib, name="off-right"):
-    (lib.home / "patches" / "camera").mkdir(parents=True, exist_ok=True)
-    shutil.copy(FIXTURES / "old-camera-module.json", lib.home / "patches" / "camera" / f"{name}.json")
+    _lifted_into(lib.home / "patches" / "camera", name,
+                 json.loads((FIXTURES / "old-camera-module.json").read_text()))
 
 
 def test_an_old_camera_module_loads_at_its_converted_pan(tmp_path):
     """A camera module preset saved before the units key (the CAMERA page's strip;
-    fixture `old-camera-module.json`, pan 190, −81 px, no marker) lands at
-    the converted pan through a scratch library — not at 190 radii clamped
-    to 12 — and is clean."""
+    fixture `old-camera-module.json`, pan 190, −81 px, no marker), lifted by
+    the tool, lands at the converted pan through a scratch library — not at
+    190 radii clamped to 12 — and is clean."""
     rig = boot(tmp_path)
     _old_module(rig.lib)
     rig.lib.load("camera", "Off Right")
@@ -487,8 +497,7 @@ def test_an_old_camera_default_fills_a_loadable_at_its_converted_pan(tmp_path):
     for pid in ("camera.pan.x", "camera.pan.y"):
         del doc["values"][pid]
     doc["name"] = "NO PAN"
-    (rig.lib.home / "loadable").mkdir(parents=True, exist_ok=True)
-    (rig.lib.home / "loadable" / "no-pan.json").write_text(json.dumps(doc))
+    _lifted_into(rig.lib.home / "loadable", "no-pan", doc)
     rig.lib.loaded_patch.load("NO PAN")
     assert rig.view.pan == pytest.approx([0.0, 0.0])
 
@@ -509,14 +518,13 @@ def test_a_camera_module_saved_now_says_its_pan_is_in_world_units(tmp_path):
 def test_a_hand_edited_units_that_is_no_object_is_no_marker(tmp_path):
     """`"units": "world"` (a string) neither raises nor counts as the
     marker: the loadable patch loads and its pan is read in px."""
-    out, _ = loadable.pan_world({"units": "world", "values": {"camera.pan.x": 324.0}})
+    out, _ = loadables.pan_world({"units": "world", "values": {"camera.pan.x": 324.0}})
     assert out["values"]["camera.pan.x"] == pytest.approx(1.0)
     odd = {"units": None, "values": None}
-    assert loadable.pan_world(odd) == (odd, False)
+    assert loadables.pan_world(odd) == (odd, False)
     rig = boot(tmp_path)
     doc = json.loads((FIXTURES / "pan-px.json").read_text())
     doc.update(name="ODD UNITS", units="world")
-    (rig.lib.home / "loadable").mkdir(parents=True, exist_ok=True)
-    (rig.lib.home / "loadable" / "odd-units.json").write_text(json.dumps(doc))
+    _lifted_into(rig.lib.home / "loadable", "odd-units", doc)
     rig.lib.loaded_patch.load("ODD UNITS")
     assert rig.view.pan == pytest.approx([0.5, -0.25])

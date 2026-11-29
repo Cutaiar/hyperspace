@@ -14,8 +14,11 @@ from pathlib import Path
 import pytest
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate as GM
-from hyperspace import patches
+from tools.migration import fragments
+from tools.migration import graphmigrate as GM
+
+# a fragment from before `/4`: the one the tool lifts, its retired words with it
+OLD_FRAGMENT = "hyperspace.patch/3"
 
 HERE = Path(__file__).parent
 
@@ -243,14 +246,14 @@ def test_the_ladder_runs_it_last():
 
 
 def test_a_fragment_holding_a_dream_is_its_parts():
-    frag = {"schema": patches.SCHEMA, "name": "f",
+    frag = {"schema": OLD_FRAGMENT, "name": "f",
             "nodes": [{"kind": "dream"}],
             "wires": [],
             "ports": [{"id": "in", "type": "image", "to": "dream.image", "was": "scene"},
                       {"id": "out", "type": "image", "from": "dream",
                        "was": "output.all.image"}],
             "values": {"dream.on": True, "dream.mix": 0.5}}
-    out = patches.forward(frag)
+    out = fragments.forward(frag)
     assert {"kind": "dream"} not in out["nodes"]
     ins = [p for p in out["ports"] if "to" in p]
     assert {p["to"] for p in ins} == {"resize.image", "composite.under"}

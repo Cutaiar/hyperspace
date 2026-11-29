@@ -10,6 +10,7 @@ resolver and opener from test_media_channels, so nothing is decoded."""
 import json
 
 import pytest
+from lifted import lifted
 from test_loadable import boot
 from test_media_channels import FakeOpener, Here
 
@@ -102,12 +103,12 @@ def test_a_loadable_without_the_sound_params_loads_them_at_their_defaults(rig):
     assert doc["values"]["media.a.audio"] is False and doc["values"]["media.a.gain"] == 1.0
     on = json.loads(json.dumps(doc))
     on["values"]["media.a.audio"], on["values"]["media.a.gain"] = True, 0.5
-    assert rig.loaded_patch.load_doc(on) == [] and rig.loaded_patch.notes == []
+    assert rig.loaded_patch.load_doc(lifted(on)) == [] and rig.loaded_patch.notes == []
     assert rig.reg["media.a.audio"].value is True and rig.reg["media.a.gain"].value == 0.5
     old = json.loads(json.dumps(doc))
     for c in CHANNELS:
         del old["values"][f"media.{c}.audio"], old["values"][f"media.{c}.gain"]
-    assert rig.loaded_patch.load_doc(old) == [] and rig.loaded_patch.notes == []
+    assert rig.loaded_patch.load_doc(lifted(old)) == [] and rig.loaded_patch.notes == []
     assert rig.reg["media.a.audio"].value is False and rig.reg["media.a.gain"].value == 1.0
     # the same schema the build writes, whatever it is: the ids did not move it
     assert json.loads(save_text(rig, "y"))["schema"] == old["schema"]
@@ -164,7 +165,7 @@ def test_a_row_on_a_media_param_survives_the_save(rig):
 def test_v2_and_v4_both_load(rig):
     from test_loadable import put
     put(rig.home, "OLD", values={"view.bright": 2.0})
-    put(rig.home, "NEW", schema=loadable.MEDIA_SCHEMA, values={"backdrop.channel": 2},
+    put(rig.home, "NEW", schema="hyperspace.preset/4", values={"backdrop.channel": 2},
         media={"channels": {"b": ["shared:x.png"]}})
     assert rig.loaded_patch.load("OLD") == []
     assert rig.reg["view.bright"].value == 2.0
@@ -191,7 +192,7 @@ def test_bmp_file_dropped_with_note(rig):
 
 def test_bad_id_in_bin_is_a_note(rig):
     from test_loadable import put
-    put(rig.home, "BAD", schema=loadable.MEDIA_SCHEMA,
+    put(rig.home, "BAD", schema="hyperspace.preset/4",
         media={"channels": {"a": ["shared:ok.png", "nonsense", None, "local:y.png"]}})
     assert rig.loaded_patch.load("BAD") == []
     assert rig.reg.media.channels["a"].bin[:4] == ["shared:ok.png", None, None, "local:y.png"]
@@ -237,7 +238,7 @@ def test_undo_of_a_load_puts_the_bins_back(tmp_path):
     m = r.reg.media
     m.assign("a", 0, "shared:before.png")
     settle(r)
-    put(r.home, "NEW", schema=loadable.MEDIA_SCHEMA,
+    put(r.home, "NEW", schema="hyperspace.preset/4",
         media={"channels": {"a": ["shared:after.png"]}})
     r.loaded_patch.load("NEW")
     frames(r)

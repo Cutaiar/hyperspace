@@ -35,15 +35,15 @@ for p in (ROOT, ROOT / "tests"):
 
 from fake_hands import hand  # tests/fake_hands.py
 
-from hyperspace import graphmigrate as M
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
 from hyperspace.ghost import _font
 from hyperspace.graph import read_graph
-from hyperspace.graphmigrate import wiring_of
 from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
+from tools.migration import graphmigrate as M
+from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "21-outputs-and-the-hands"
 FW, FH = 640, 400            # the frame: the first output's size

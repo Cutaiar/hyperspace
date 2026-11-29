@@ -18,12 +18,14 @@ from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.bands import BANDS
 from hyperspace.control import SCENES, SCENES_DIR, Control
-from hyperspace.library import Library, LibraryError, migrate_doc, scene_doc, slug
+from hyperspace.library import Library, LibraryError, scene_doc, slug
 from hyperspace.loadable import LoadedPatch
 from hyperspace.params import build_registry
 from hyperspace.routing import Bindings as _Bindings
 from hyperspace.routing import Router as _Router
 from hyperspace.view import ViewState
+from tools.migration import shows
+from tools.migration.shows import migrate_doc
 
 _clock = [1_000_000_000.0]
 
@@ -119,10 +121,9 @@ def test_the_band_scenes_ship_in_the_package():
     names = {json.loads(p.read_text())["name"] for p in SCENES_DIR.glob("*.json")}
     assert names == set(SCENES)
     doc = json.loads((SCENES_DIR / "balanced.json").read_text())
-    assert doc["schema"] == "hyperspace.patch/3" and doc["group"] == "band"
-    # read as a patch of the band group, through the one ladder
-    assert scene_doc(SCENES_DIR / "balanced.json") == patches.forward(doc)
-    assert patches.forward(doc)["schema"] == "hyperspace.patch/3"
+    assert doc["schema"] == patches.SCHEMA and doc["group"] == "band"
+    # read as a patch of the band group, in the one patch schema
+    assert scene_doc(SCENES_DIR / "balanced.json") == patches.forward(doc) == doc
     with pytest.raises(LibraryError, match="no scene file"):
         scene_doc(SCENES_DIR / "no-such.json")
     # the analyzer contract: a layout next to the flat band.{i}.* values
@@ -169,7 +170,7 @@ def test_load_fills_missing_ids_from_the_default_loadable(rig, tmp_path):
     lib = rig.lib
     band(tmp_path, "Balanced", "Kick & Sizzle")
     (tmp_path / "patches" / "band" / "sparse.json").write_text(json.dumps({
-        "schema": "hyperspace.preset/1", "group": "band", "name": "Sparse",
+        "schema": patches.SCHEMA, "group": "band", "name": "Sparse",
         "values": {"band.3.atk": 0.9, "band.9.atk": 1.0},
     }))
     lib.load("band", "Kick & Sizzle")
@@ -380,7 +381,7 @@ def test_bad_files_are_reported_not_fatal(rig, tmp_path):
     (d / "broken.json").write_text("{not json")
     (d / "future.json").write_text(json.dumps({"schema": "hyperspace.preset/11", "name": "F",
                                                "group": "view", "values": {}}))
-    (d / "other.json").write_text(json.dumps({"schema": "hyperspace.preset/1", "name": "O",
+    (d / "other.json").write_text(json.dumps({"schema": patches.SCHEMA, "name": "O",
                                               "group": "camera", "values": {}}))
     assert lib.list("view") == ["broken", "F", "O"]  # listed by name, or by file
     with pytest.raises(LibraryError, match="broken.json"):
@@ -402,15 +403,15 @@ def test_schema_migration_table():
         migrate_doc({"schema": "hyperspace.preset/1"}, "hyperspace.project")
     with pytest.raises(LibraryError, match="no ladder for hyperspace.preset"):
         migrate_doc({"schema": "hyperspace.preset/1"}, "hyperspace.preset")
-    assert set(library.CURRENT) == {"hyperspace.project"}
-    library.MIGRATIONS[("hyperspace.project", 0)] = lambda d: {"schema": d["schema"], "v": 1}
-    library.MIGRATIONS[("hyperspace.project", 1)] = lambda d: {**d, "w": 2}
+    assert set(shows.CURRENT) == {"hyperspace.project"}
+    shows.MIGRATIONS[("hyperspace.project", 0)] = lambda d: {"schema": d["schema"], "v": 1}
+    shows.MIGRATIONS[("hyperspace.project", 1)] = lambda d: {**d, "w": 2}
     try:
         out = migrate_doc({"schema": "hyperspace.project/0"}, "hyperspace.project")
         assert out["schema"] == "hyperspace.project/3" and out["v"] == 1 and out["w"] == 2
     finally:
-        del library.MIGRATIONS[("hyperspace.project", 0)]
-        del library.MIGRATIONS[("hyperspace.project", 1)]
+        del shows.MIGRATIONS[("hyperspace.project", 0)]
+        del shows.MIGRATIONS[("hyperspace.project", 1)]
     with pytest.raises(LibraryError, match="no migration"):
         migrate_doc({"schema": "hyperspace.project/0"}, "hyperspace.project")
 
@@ -420,8 +421,8 @@ def test_schema_migration_table():
 
 def test_project_unknown_ids_and_a_short_bank(rig, tmp_path):
     p = tmp_path / "installs" / "odd.json"
-    p.write_text(json.dumps({"schema": "hyperspace.project/2", "name": "Odd",
-                             "session": {"master.gain": 2.0, "warp.core": 1},
+    p.write_text(json.dumps({"schema": library.INSTALL_SCHEMA, "name": "Odd",
+                             "tuning": {"master.gain": 2.0, "warp.core": 1},
                              "bank": ["ONE"]}))
     assert rig.lib.install.load("odd") == ["warp.core"]
     assert rig.chain.gain == 2.0
@@ -442,7 +443,7 @@ def test_editing_the_loaded_loadable_reflects_in_the_app(rig, tmp_path):
     assert rig.view.bright == 3.0 and "view/Live" in lib.status
     # a file for a loadable patch that is not loaded changes nothing but the listing
     other = tmp_path / "patches" / "view" / "other.json"
-    other.write_text(json.dumps({"schema": "hyperspace.preset/1", "group": "view",
+    other.write_text(json.dumps({"schema": patches.SCHEMA, "group": "view",
                                  "name": "Other", "values": {"view.bright": 0.1}}))
     touch(other)
     assert lib.poll(now=4.0)
@@ -649,8 +650,8 @@ def spring_baks(show):
     return sorted(show.parent.glob(f"{show.name}.bak-v{library.SPRING_BACKUP}*"))
 
 
-def test_an_old_shows_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it(tmp_path):
-    """A show saved before the stick spring's knobs became duration and
+def test_an_old_stick_spring_opens_as_it_was_and_is_kept_before_a_save_drops_it(tmp_path):
+    """An install saved before the stick spring's knobs became duration and
     bounce holds `desk.pad.hz` / `.damp`: it opens with no unknown ids and
     the same spring, and the first save keeps the old file beside it,
     `<file>.bak-v2-spring`, before writing today's ids — once. No backup,
@@ -660,10 +661,9 @@ def test_an_old_shows_stick_spring_opens_as_it_was_and_is_kept_before_a_save_dro
     pr.save("old")
     show = pr.path
     doc = json.loads(show.read_text())
-    doc = {**doc, "schema": "hyperspace.project/3", "session": doc.pop("tuning")}
     for k in ("desk.pad.duration", "desk.pad.bounce"):
-        doc["session"].pop(k)
-    doc["session"].update({"desk.pad.hz": 4.0, "desk.pad.damp": 0.3, "desk.pad.feel": 2})
+        doc["tuning"].pop(k)
+    doc["tuning"].update({"desk.pad.hz": 4.0, "desk.pad.damp": 0.3, "desk.pad.feel": 2})
     show.write_text(json.dumps(doc))
     old = show.read_bytes()
     lib.warning = ""

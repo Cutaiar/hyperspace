@@ -14,9 +14,10 @@ still read as the migration reads them."""
 from __future__ import annotations
 
 import pytest
+from lifted import lifted
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
+from tools.migration import graphmigrate as M
 
 WIRED = {"frame": "wired"}
 
@@ -335,7 +336,7 @@ def test_a_full_wired_frame_saves_as_it_stands(tmp_path):
     want = G.read_graph(section).to_json()
     app = make_app(tmp_path)
     doc = {"schema": M.WIRED_SCHEMA, "name": "full", "values": {}, "graph": section}
-    assert app.loaded_patch.load_doc(doc) == []
+    assert app.loaded_patch.load_doc(lifted(doc)) == []
     out = app.loaded_patch.document("full")
     assert out["schema"] == M.SAVE_SCHEMA and out["graph"] == want
-    assert app.loaded_patch.load_doc(out) == [] and app.loaded_patch.document("full") == out
+    assert app.loaded_patch.load_doc(lifted(out)) == [] and app.loaded_patch.document("full") == out

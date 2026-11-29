@@ -1,16 +1,15 @@
 """The loadable patch: one file that holds everything a performance moment is.
-A save writes ``hyperspace.loadable/12`` (`SAVE_SCHEMA`); the ladder below it
-is ``hyperspace.preset/2`` to ``/10`` and ``hyperspace.loadable/11``.
+A save writes ``hyperspace.loadable/13`` (`SAVE_SCHEMA`), and a load reads
+that schema only.
 
-  {"schema": "hyperspace.preset/2", "name": "TRIP", "note": "…",
+  {"schema": "hyperspace.loadable/13", "name": "TRIP", "note": "…",
    "values": {id: base, …},            the patch part (params.PARTS)
    "routes": [row, …],                 the performer rows (routing.Binding)
    "desk":   [row, …],                 the APC40's patch layer (routing.Binding)
    "macros": {"macro.1": {…}, …}}     the macros' labels and subscribers
 
-``/10`` retires the module labels ``modules`` and ``desk_template``: a load of
-an older file drops both (`graphmigrate.ten`). ``"bus": {"cut": [{"from",
-"to"}, …]}`` is the loadable patch's bus cuts, `BUS_KEY`, below.
+``"bus": {"cut": [{"from", "to"}, …]}`` is the loadable patch's bus cuts,
+`BUS_KEY`, below.
 
 ``"node_mode": [{"player", "controller", "node"}, …]`` is what each player's
 controller points at: `nodemode`. It is optional, so a loadable patch with
@@ -26,17 +25,10 @@ wired frame that says everything (every edge a wire, the hands entries and
 and canvas ids, every value the registry holds (the media family, the
 envelopes and the sequencer, the eye), the groups where there are any, the
 spin's pose, no retired id written back. Both Macs run the same build, so
-nothing is written for an older one. A ``/7`` or ``/8`` is read as it is (one
-with no graph section is black), but for the eye, which it never named
-(`graphmigrate.nine`: the open show's, else the build's). Every older schema
-(`VERSIONS`) is read only through the one-way migration to ``/7``
-(`graphmigrate.seven`), with a note: ``/2`` is the format above, ``/3`` adds
-the envelopes and the sequencer, ``/4`` media, ``/5`` the free graph, ``/6``
-the wired frame, ``/8`` the groups, ``/9`` the one orbit camera, ``/10`` the
-look made whole (the hands' and clouds' looks in ``values``, the bus cuts in
-``bus``, read from the open show for an older file: `graphmigrate.ten`). A
-re-save is the newest. tools/migrate_library.py rewrites a library's loadable
-patches that way, once.
+nothing is written for an older one. **A file of any other schema is refused
+whole**, in words that name the tool (`schema.old_words`): nothing lands and
+the file is untouched. tools/migrate_library.py lifts an old library's files
+to this schema, once (`tools/migration/`).
 
 **The look made whole**: the hands' look (``ghost.*`` but ``ghost.mirror``,
 the room's) and the clouds' (``cloud.*``) are patch params, saved and landed
@@ -54,8 +46,8 @@ pose**: every save writes the six `rot.phase.*` (`params.POSE_IDS`) under
 ``"pose"`` (`POSE_KEY`, beside ``values``, which stays the bases: a phase is
 no base), `view.body` folded in (`ViewState.pose`), and a load **sets** the
 turn there (`set_pose`), so the same loadable patch opens on the same turn. A
-file with no pose (every file before ``/9``, and every file the migration
-rewrote: `headless.resave`) leaves the turn spinning.
+file with no pose (one the migration rewrote: `headless.resave`) leaves the
+turn spinning.
 
 One file per loadable patch, ``<library>/loadable/<slug>.json``: one tier,
 every loadable patch the user's (nothing ships, nothing is "factory", nothing
@@ -111,9 +103,8 @@ an Unbind or a ROUTING-page edit, which change the table and write no
 file, shows as the loaded patch edited; only a save (⇧F, a pad, the
 strip's save / as…) writes it.
 
-The golden frames' corpus is tests/corpus/presets/ (made by
-tools/golden_frames.py), and the migration tests' old-schema inputs are
-tests/fixtures/factory-sources/; the app reads neither.
+The golden frames' fixtures are tests/fixtures/presets/ (drawn by
+tools/golden_frames.py).
 """
 
 from __future__ import annotations
@@ -128,7 +119,6 @@ from typing import Any
 from . import (
     apc40,
     fractal,
-    graphmigrate,
     graphview,
     modifiers,
     nodemode,
@@ -152,26 +142,18 @@ from .graph import (
     GraphSpec,
     Wiring,
     channel_name,
-    cloud_roles,
     read_graph,
 )
 from .library import (
     LOADABLE,
-    LOADABLE_SCHEMA,
     RETIRED_MODULES,
     DocKind,
+    LibraryError,
     read_positions,
-)
-from .lookback import (
-    LEGACY,
-    fade_depth,
-    migrate_row,
-    migrate_values,
 )
 from .media import channels as media_channels
 from .modifiers import Modifier
-from .palettecompat import palette_slice
-from .params import (  # noqa: F401 — pan_world, UNITS…: re-exported, loadable.* names
+from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadable.* names
     CUT_GROUP,
     DELAY_GROUP,
     DEPTH_TAPER,
@@ -199,7 +181,6 @@ from .params import (  # noqa: F401 — pan_world, UNITS…: re-exported, loadab
     declare_scenes,
     declare_segments,
     declare_switches,
-    fx_files,
     is_backdrop_id,
     is_cloud_id,
     is_cut_id,
@@ -213,36 +194,15 @@ from .params import (  # noqa: F401 — pan_world, UNITS…: re-exported, loadab
     is_resize_id,
     is_segment_id,
     is_switch_id,
-    pan_world,
     part_of,
     part_of_id,
-    retaper_depths,
 )
 from .routing import MOD_OPS, Binding, is_continuous, meta_row_refusal
 
-SCHEMA = LOADABLE_SCHEMA
-# the schemas a load reads (each migrated on load; a save writes
-# `SAVE_SCHEMA` only). /3 is /2 plus the envelopes and the sequencer, /4 /3
-# plus media, /5 /4 plus the free graph, /6 /5 with the wired frame in the
-# new ids
-SCHEMA_V3 = f"{SCHEMA.rpartition('/')[0]}/3"
-MEDIA_SCHEMA = f"{SCHEMA.rpartition('/')[0]}/4"
-FREE_SCHEMA = graphmigrate.FREE_SCHEMA
-WIRED_SCHEMA = graphmigrate.WIRED_SCHEMA
-# `/8` is `/7` plus `groups`
-GROUPS_SCHEMA = graphmigrate.GROUPS_SCHEMA
-# `/9` is `/8` with the eye and the pose
-EYE_SCHEMA = graphmigrate.EYE_SCHEMA
-# `/10` is `/9` with the look made whole — the
-# hands' and clouds' looks in `values`, the bus cuts in `bus`, no module
-# labels, no desk template
-LOOK_SCHEMA = graphmigrate.LOOK_SCHEMA
-# `/11` is `/10` under `hyperspace.loadable`; `/12` is
-# `/11` with an effect's copies as its slots; `/13` is `/12` with the
-# point clouds the patch's own nodes — what every save writes
+# what every save writes and the one schema a load reads
 SAVE_SCHEMA = schema.SAVE_SCHEMA
 KIND = schema.LOADABLE_KIND
-VERSIONS = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+VERSIONS = (schema.SAVE_VERSION,)
 # the loadable patch's bus cuts, `{"cut": [{"from", "to"}, …]}` — the
 # meta controller's cables from All outputs into a window that this loadable patch cuts
 # (`graph.BusCuts`); no key: every cable stands
@@ -250,9 +210,6 @@ BUS_KEY = schema.BUS_KEY
 # what the controllers point at, `nodemode.NodeMode`'s JSON; no
 # key: nothing does
 NODE_MODE_KEY = nodemode.KEY
-# what a load says of a file naming a desk template (retired; said by the
-# one ladder)
-TEMPLATE_RETIRED = graphmigrate.TEMPLATE_RETIRED
 # the spin's pose, `{"rot.phase.XY": angle, …}` — the
 # six `POSE_IDS` in radians — beside `values` (a phase moves every frame: it
 # is no base, so `values` stays the bases' snapshot)
@@ -288,12 +245,12 @@ NEW_SAID = "new patch: default values, shape → scene → All outputs — a sha
 # a `/7` with no graph section, or an empty one — the strip says so
 NO_GRAPH_SAID = "no graph: nothing is wired — black until something is wired to an output"
 # … and one whose section is not a wired frame (no `"frame": "wired"`)
-UNWIRED_SAID = ("graph: a /7 section is a wired frame (\"frame\": \"wired\"); this one is "
+UNWIRED_SAID = ("graph: a section is a wired frame (\"frame\": \"wired\"); this one is "
                 "not read — black")
 
 # the media section
 MEDIA_KEY = "media"
-BMP_PREFIX = "view.bmp_"          # the one bitmap file's params, no longer read
+BMP_PREFIX = "view.bmp_"          # DEBT: install-tuning-old-ids
 
 
 # the largest saved angle: π rounded *down* to the file's six places, so a
@@ -364,14 +321,13 @@ class GraphSection:
 
     A loadable patch may carry the render graph it wants as plain JSON
     (`graph.GraphSpec`: node instances and their wiring — never a param).
-    The section is all there is. A `/7` with none (or an
+    The section is all there is. A file with none (or an
     empty one) is the empty frame — black, said (`NO_GRAPH_SAID`); a
     refused wire is dropped, said, never replaced by a default; a section
     this build cannot read at all (an unknown node kind, a bad value) is a
     note and black, never a crash — and that section is kept as the file
     had it, so a save does not throw away what a newer build wrote. (An
-    old file reaches here only through the one-way migration,
-    `graphmigrate.seven`.)
+    old file never reaches here: the tool lifts it first.)
 
     Landing a graph (`land`) is a scene-setter over three objects:
 
@@ -453,13 +409,6 @@ class GraphSection:
             # (an old file's words: only the migration reads them)
             return None, copy.deepcopy(section), [UNWIRED_SAID]
         return spec, spec.to_json(), [f"graph: {n}; dropped" for n in spec.notes]
-
-    def specs(self) -> dict[str, tuple[int, float]]:
-        """Each effect file's and held instance's defaults, `(@order,
-        @mix)` — what the migration to the free graph reads an absent value
-        as (`graphmigrate.Specs`); none with no FxState to ask.
-        Every file on disk, held by the last graph or not."""
-        return graphmigrate.specs_of(getattr(self, "fx", None))
 
     def files(self) -> set[str] | None:
         """The effect files on disk (None: no FxState to ask) — what a
@@ -770,79 +719,6 @@ def dumps(doc: dict) -> str:
     return "{\n" + ",\n".join(parts) + "\n}\n"
 
 
-# what a load says when a file has no depth-units marker and its
-# depths onto the effects' speed and amount params are rescaled as an old file's
-# (a hand-written 0.12 would otherwise read as 0.28)
-RETAPER_NOTE = (f'no "{UNITS_KEY}" marker, so read as a file from before the effect '
-                "tapers: {count} rescaled ({rows}). A save writes the marker; a file "
-                f'written by hand wants "{UNITS_KEY}": {{{{"{DEPTH_UNIT}": "{DEPTH_TAPER}"}}}}')
-
-
-def retaper_note(moved: list[str]) -> str:
-    """The note for the depths `params.retaper_depths` moved: every row, with its
-    old and new depth, since a hand-written file's author meant the old number."""
-    count = f"{len(moved)} depth" + ("s" if len(moved) != 1 else "")
-    return RETAPER_NOTE.format(count=count, rows="; ".join(moved))
-
-
-def echo_seconds(doc: dict) -> tuple[dict, list[str]]:
-    """A loadable patch document with the look-back's per-frame ids read as 60 Hz
-    frames and written in seconds (`lookback.LEGACY`): its
-    values, every route and desk row on one, a macro's base subscriber on
-    one (its from / to converted too) and a depth subscriber naming such a
-    route. Returns (a copy, a note per change); the document itself when
-    it names none."""
-    text = json.dumps(doc)
-    if not any(k in text for k in LEGACY):
-        return doc, []
-    out = copy.deepcopy(doc)
-    values, notes = migrate_values(dict(out.get("values") or {}))
-    if "values" in out:
-        out["values"] = values
-    for key in ("routes", "desk"):
-        rows = []
-        for row in out.get(key) or []:
-            new, note = migrate_row(row, doc.get("values") or {}) \
-                if isinstance(row, dict) else (row, None)
-            if note:
-                notes.append(f"{key}: {note}")
-            rows.append(new)
-        if key in out:
-            out[key] = rows
-    for mid, m in (out.get("macros") or {}).items():
-        for s in (m.get("subs") or []) if isinstance(m, dict) else []:
-            if not isinstance(s, dict):
-                continue
-            # a subscriber's from / to default to 0 and 1 (routing.Sub):
-            # written out, so the converted ends are the file's own
-            base = s.get("base")
-            if base in LEGACY:
-                new, conv = LEGACY[base]
-                s["base"] = new
-                for end, default in (("from", 0.0), ("to", 1.0)):
-                    try:
-                        s[end] = conv(s.get(end, default))
-                    except (TypeError, ValueError):
-                        notes.append(f"{mid}: base {base} {end} {s.get(end)!r} not a number")
-                notes.append(f"{mid}: base {base} → {new}")
-            dep = s.get("depth")
-            if isinstance(dep, dict) and dep.get("target") in LEGACY:
-                old = dep["target"]
-                dep["target"] = LEGACY[old][0]
-                notes.append(f"{mid}: depth on {old} → {dep['target']}")
-                # the subscriber sets the route's depth: its ends move to
-                # fade's units the way the route's own depth did
-                if old == "dream.decay":
-                    for end, default in (("from", 0.0), ("to", 1.0)):
-                        d = fade_depth(s.get(end, default), dep.get("source"),
-                                       doc.get("values") or {})
-                        if d is None:
-                            notes.append(f"{mid}: depth {end} {s.get(end)!r} not a number")
-                        else:
-                            s[end] = d
-    return out, notes
-
-
 GRIP_PREFIX = "grip."
 
 
@@ -895,7 +771,6 @@ class LoadedPatch:
                             if first and hasattr(base, "install") else -1)
         self.note = ""
         self.notes: list[str] = []       # step 1's notes from the last load
-        self.migrated = ""               # "/N migrated to /12" when that load was old
         self.desk_notes: list[str] = []  # the desk rows the last load dropped (set_desk)
         # the GRAPH page's positions of the look's nodes
         self.layout: dict[str, list[float]] = {}
@@ -1039,66 +914,13 @@ class LoadedPatch:
         Returns the unknown ids; the notes land in `notes`."""
         lib, reg, table = self.lib, self.reg, self.router.table
         notes: list[str] = []
-        # 0. the look-back's per-frame ids, read as 60 Hz frames — a file the
-        #    launch's migration has not rewritten
-        doc, converted = echo_seconds(doc)
-        if converted:
-            notes.append(f"look-back read in seconds ({converted[0]}"
-                         + (f", +{len(converted) - 1}" if len(converted) > 1 else "")
-                         + "); save to keep it")
-        # 0. and its camera.pan in world units: a file from
-        #    before stored px. Silent — the shape lands where it was
-        doc, _ = pan_world(doc)
-        # 0. and its palette as a slice of the HSV cylinder: a
-        #    file from before stored the fold's centre/width and sat/val
-        #    lo/hi. Silent, as the pan is, but for a fold wider than the
-        #    slice reproduces
-        doc, palette_notes = palette_slice(doc)
-        notes += palette_notes
-        # 0. and its depths onto the effects' speed and amount params along
-        #    their tapers: a file from before measured them along
-        #    the linear range. Each row's real-unit reach is kept about its
-        #    base (`params.retaper_depths`); a save writes the marker
-        #    (`UNITS`), and tools/retaper_routes.py rewrites a library once.
-        #    Measured against this meta controller's own effect files
-        #    (`self.fx`), the registry's when there is no state. Said: a file
-        #    written by hand without the marker is read as an old one, and its
-        #    depths move under it
-        doc, retapered = retaper_depths(doc, self._effect_files())
-        if retapered:
-            notes.append(retaper_note(retapered))
-        # 0. and its render graph: read, not yet landed. A `/7` is read as it
-        #    is — no section is the empty frame, black, said; nothing is filled in. An older file is
-        #    first rewritten as its `/7` by the one-way migration
-        #    (`graphmigrate.seven`, said): the free graph, the
-        #    wired frame in the new ids, every hidden edge and placement
-        #    as its wire, the values of an effect the section does
-        #    not name dropped — a desk template's rows counted as the desk
-        #    they expand to — and a save writes that `/7` as the newest
-        #    0. and the one orbit camera: a file before `/9`
-        #    never named the eye — it drew through the open show's — so it
-        #    takes the eye an old show's session held (`Install.old_eye`)
-        #    and the camera node's GRAPH position that show kept
-        #    (`camera_at`), silent; and the look made whole: a
-        #    file before `/10` takes what an old show's session and `rig`
-        #    held (`Install.old_look`, `old_cuts`), its module labels and
-        #    its desk template's name dropped — the template said.
-        #    These steps are the one ladder, `graphmigrate.forward`
-        #    (a fragment's is `patches.forward`). What the show handed on
-        #    for a node this loadable patch's graph does not declare — another
-        #    loadable patch's `ghost.2.*` — is the show's leftover, dropped quietly
-        #    below, never an "unknown id"; the migrated
-        #    line is said on the strip (`_warn`), not one of `notes`
+        # 0. the schema: this build reads its own and nothing else — an
+        #    older file is refused whole, in words naming the tool that lifts
+        #    it; nothing lands and the file is untouched
+        refused = schema.refusal(doc, where=path.name if path is not None else "the patch")
+        if refused:
+            raise LibraryError(refused)
         gs = self._graph_section()
-        show = getattr(lib, "install", None)
-        fwd = graphmigrate.forward(doc, gs.specs(), eye=getattr(show, "old_eye", None),
-                                   camera_at=getattr(show, "camera_at", None),
-                                   look=getattr(show, "old_look", None),
-                                   cuts=getattr(show, "old_cuts", None),
-                                   clouds=self._cloud_roles(gs))
-        doc, migrated, from_show = fwd.doc, fwd.migrated, set(fwd.from_show)
-        migrate_notes = list(fwd.migrate_notes)
-        notes += fwd.notes
         spec, section, graph_notes = gs.read(doc.get(GRAPH_KEY))
         notes += graph_notes
         # 1. what the file names that a loadable patch may not carry — all parsed
@@ -1144,8 +966,7 @@ class LoadedPatch:
                 # effect's — instance 1 exists only where its graph names it)
                 later[pid] = v
             elif p is None:
-                if pid not in from_show:
-                    unknown.append(pid)
+                unknown.append(pid)
             elif part_of(p) == "shared_meta":
                 notes.append(f"{pid} is the meta controller's, ignored")
             elif part_of(p) != "patch" or not p.persist:
@@ -1265,8 +1086,7 @@ class LoadedPatch:
                     # (`ghost.<n>.mirror`, no param now, in an old file)
                     notes.append(f"{pid} is the meta controller's, ignored")
                 elif p is None:
-                    if pid not in from_show:
-                        late.append(pid)
+                    late.append(pid)
                 elif part_of(p) == "shared_meta":
                     notes.append(f"{pid} is the meta controller's, ignored")
                 elif part_of(p) != "patch" or not p.persist:
@@ -1345,16 +1165,6 @@ class LoadedPatch:
         #    subscriber on a shared meta param is dropped with a note
         notes += table.set_macros(macros, reg)
         self.router.follow_macros(force=True)
-        # 5½. an effect the migration left out of the run, said
-        #     only while a row that landed drives it (a desk row on an
-        #     invariant control, dropped above, drives nothing)
-        driven = graphmigrate.targets({"routes": [b.to_json() for b in table.routes()],
-                                       "desk": desk_json(table.desk()),
-                                       "macros": table.macros_doc()})
-        for note in migrate_notes:
-            name = graphmigrate.left_out_of(note)
-            if name is None or any(schema.effect_of(t) == name for t in driven):
-                notes.append(note)
         self.note = str(doc.get("note") or "")
         # 6. each patch group's strip clean against what landed, naming
         #    no module preset (the labels are retired)
@@ -1366,10 +1176,8 @@ class LoadedPatch:
         self.bus = BusCuts.read(doc.get(BUS_KEY))
         # 6½. where the GRAPH page's nodes sit: none is the
         #     automatic layout; an entry that is not a name and two numbers
-        #     is dropped with a note; an old canvas id is read in today's
-        #     and a save writes today's
-        positions, bad = read_positions(doc.get(LAYOUT_KEY))
-        self.layout = graphmigrate.renamed_layout(positions)
+        #     is dropped with a note
+        self.layout, bad = read_positions(doc.get(LAYOUT_KEY))
         if bad:
             notes.append(f"layout: {bad} entr{'y' if bad == 1 else 'ies'} unreadable, ignored")
         #     and its groups — a member the graph does not
@@ -1391,7 +1199,6 @@ class LoadedPatch:
         self.node_mode = mode.kept_in(canvas)
         # 7. the notes, for the panel
         self.notes = notes
-        self.migrated = migrated            # the one-way migration's word
         self._warn(str(doc.get("name") or (path.stem if path else "patch")))
         return unknown
 
@@ -1610,23 +1417,6 @@ class LoadedPatch:
         own = self.router.table.modifiers_doc(self.reg)
         return {MODIFIERS_KEY: own} if own else {}
 
-    def _effect_files(self) -> dict:
-        """The effect files a document's depths are measured against (`params.retaper_depths`):
-        this meta controller's own `FxState`'s (the graph section's,
-        `GraphSection.fx`), else the registry's, else the shader folder's
-        once."""
-        state = self._graph_section().fx
-        return fx_files(state if state is not None else self.reg)
-
-    def _cloud_roles(self, gs) -> tuple[str, ...]:
-        """This Mac's cloud devices' roles, in list order (what an old
-        file's clouds are made nodes for, `graphmigrate.thirteen`): the
-        renderer's device registry's (`cloud_source`), else what a tool with
-        no registry said (`migrate_clouds`: `headless.resave`), else none."""
-        r = getattr(gs, "renderer", None)
-        got = cloud_roles(getattr(r, "cloud_source", None))
-        return got or tuple(self.__dict__.get("migrate_clouds", ()))
-
     def _graph_section(self) -> GraphSection:
         """The graph section's lander; made here for a `LoadedPatch` made
         before it had one (a hot reload re-classes, never re-inits)."""
@@ -1795,14 +1585,10 @@ class LoadedPatch:
     # ---- internals ----
 
     def _warn(self, name: str) -> None:
-        """The strip's warning line: the load's first note — else
-        that an old file was migrated to the newest schema on load,
-        until it is saved."""
+        """The strip's warning line: the load's first note."""
         if self.notes:
             more = f" (+{len(self.notes) - 1} more)" if len(self.notes) > 1 else ""
             self.lib.say(warning=f"patch {name}: {self.notes[0]}{more}")
-        elif getattr(self, "migrated", ""):
-            self.lib.say(warning=f"patch {name}: {self.migrated}")
 
     def _landed(self, name: str | None) -> None:
         """The library's load hook: the bank lights the slot that names

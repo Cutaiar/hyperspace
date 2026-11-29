@@ -24,8 +24,8 @@ from test_loadable import boot, put
 from hyperspace import ui_fx
 from hyperspace.fx import FX_DIR, FxChain, FxState, SpecError, parse
 from hyperspace.library import LOADABLE
-from hyperspace.palettecompat import palette_slice
 from hyperspace.params import Kind
+from tools.migration.palettecompat import palette_slice
 
 moderngl = pytest.importorskip("moderngl")
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "presets"
@@ -337,7 +337,7 @@ def test_a_full_snapshot_from_before_loads_with_no_note_and_no_dot(tmp_path):
                 "fx.palette.val_lo": 0.0, "fx.palette.val_hi": 1.0})
     assert not any(k.endswith(("hue_from", "hue_to", "hue_turn", "_from", "_to"))
                    for k in old if k.startswith("fx.palette."))
-    put(rig.home, "before-n8", values=old)
+    put(rig.home, "before-n8", schema="hyperspace.preset/2", values=old)
     assert rig.lib.load(LOADABLE, "before-n8") == [] and rig.loaded_patch.notes == []
     assert not rig.lib.is_dirty(LOADABLE)
     # (the palette off, in no run, is not in the section — so
@@ -405,11 +405,13 @@ def test_a_centre_set_outright_becomes_the_turn():
 
 
 def test_an_old_loadable_loads_as_the_same_slice(tmp_path):
-    """A loadable patch saved with centre 200 / width 60 loads with no note, its
+    """A loadable patch saved with centre 200 / width 60, lifted by the tool,
+    loads with no note, its
     palette at 170 → 230, its centre route on the turn and its macro with
     it; the next save writes the new keys only."""
     rig = boot(tmp_path)
-    put(rig.home, "old-fold", values={"fx.palette.on": True, "fx.palette.mix": 1.0,
+    put(rig.home, "old-fold", schema="hyperspace.preset/2",
+        values={"fx.palette.on": True, "fx.palette.mix": 1.0,
                                       "fx.palette.centre": 200.0, "fx.palette.width": 60.0,
                                       "fx.palette.sat_lo": 0.25},
         routes=[{"source": "lane:0", "target": "fx.palette.centre", "op": "push",

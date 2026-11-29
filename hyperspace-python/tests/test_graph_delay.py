@@ -36,9 +36,9 @@ from test_graph_faces import (
 
 from hyperspace import graph as G
 from hyperspace import media_tex
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
+from tools.migration.graphmigrate import wired_wiring
 
 RED, BLUE, GREEN = (255, 0, 0), (0, 0, 255), (0, 255, 0)
 DELAY = [{"kind": "delay"}]

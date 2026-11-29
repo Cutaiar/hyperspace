@@ -330,7 +330,7 @@ def test_an_opaque_pick_over_a_keyed_under_covers_its_holes(ctx):
     so no blue bleeds through: red, never magenta."""
     from test_media_render import _draw, _rgba
 
-    from hyperspace.graphmigrate import wired_wiring
+    from tools.migration.graphmigrate import wired_wiring
     half = _rgba(16, 9, (0, 0, 0), (255, 255, 255))           # black top, white bottom
     m = _media(a=Still(half), b=Still(_rgba(16, 9, (255, 0, 0))),
                c=Still(_rgba(16, 9, (0, 0, 255))))
@@ -647,7 +647,7 @@ def test_a_keyed_effect_lets_the_scene_through_its_black(ctx):
     shows where the card is black — the whole draw, through `KeyNode`."""
     from test_media_render import _draw, _shape
 
-    from hyperspace.graphmigrate import wired_wiring
+    from tools.migration.graphmigrate import wired_wiring
     r = _renderer(ctx, None)
     st = r.fx.state
     st.values["testcard"].update(on=True, mix=1.0)
@@ -710,7 +710,7 @@ def test_a_keyed_picture_keeps_its_alpha_through_an_effect(ctx):
     painted into Fade's input."""
     from test_media_render import _draw, _rgba
 
-    from hyperspace.graphmigrate import wired_wiring
+    from tools.migration.graphmigrate import wired_wiring
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9))))
     r.media.channels["a"].fit = 2
     for f in ("testcard", "fade"):

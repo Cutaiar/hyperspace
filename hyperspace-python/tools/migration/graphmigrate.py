@@ -54,8 +54,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from . import graph as G
-from .framewords import (
+from hyperspace import graph as G
+from hyperspace.framewords import (
     CAMERA_NODE,
     COVER_PIN,
     DEPTH_PIN,
@@ -69,9 +69,9 @@ from .framewords import (
     src_into,
     wire,
 )
-from .outputs import MAX_OUTPUTS
-from .routing_sources import nsew
-from .schema import (
+from hyperspace.outputs import MAX_OUTPUTS
+from hyperspace.routing_sources import nsew
+from hyperspace.schema import (
     BUS_KEY,
     GROUPS_KEY,
     LOADABLE_KIND,
@@ -81,7 +81,7 @@ from .schema import (
     wire_end,
     wired_kind,
 )
-from .schema import section_effects as _wired_effects_of
+from hyperspace.schema import section_effects as _wired_effects_of
 
 FREE_SCHEMA = "hyperspace.preset/5"
 # `/6` is `/5` with the wired frame in the new ids; `/5` and below are

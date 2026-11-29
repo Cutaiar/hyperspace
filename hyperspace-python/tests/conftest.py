@@ -394,7 +394,7 @@ def _renderers_draw_todays_frame(request, monkeypatch):
         return
     from hyperspace import render
     from hyperspace.graph import Wiring
-    from hyperspace.graphmigrate import wired_wiring
+    from tools.migration.graphmigrate import wired_wiring
 
     init = render.Renderer.__init__
 

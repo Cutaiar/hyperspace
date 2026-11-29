@@ -6,16 +6,15 @@ from __future__ import annotations
 
 import copy
 import json
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from lifted import lifted
 from test_modulator_wiring import make_app
 
-from hyperspace import fx, loadable
+from hyperspace import fx
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
-from hyperspace.library import LibraryError
+from tools.migration import graphmigrate as M
 
 ROOT = Path(__file__).parent.parent / "hyperspace"
 # the loadable patches written before the wired frame (a `/5` fixture
@@ -145,41 +144,20 @@ BRANCH = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
 
 
 def test_a_branch_saves_as_v6_and_reloads(tmp_path):
-    """A branch saves `/6` (every save does), its graph the wired
-    frame the load made of it, and it reloads as it saved."""
+    """A branch, lifted by the tool, saves the current schema (every save
+    does), its graph the wired frame the migration made of it, and it
+    reloads as it saved."""
     doc = {"schema": "hyperspace.preset/2", "name": "t", "graph": BRANCH, "values": {}}
     assert G.read_graph(copy.deepcopy(BRANCH)).to_json() == BRANCH
     app = make_app(tmp_path)
-    assert app.loaded_patch.load_doc(copy.deepcopy(doc)) == []
+    assert app.loaded_patch.load_doc(lifted(copy.deepcopy(doc))) == []
     saved = app.loaded_patch.document("t")
-    wired, _ = M.seven(doc, app.loaded_patch.graph.specs())
+    wired, _ = M.seven(doc, M.specs_of(app.loaded_patch.graph.fx))
     assert saved["schema"] == M.SAVE_SCHEMA
     assert saved["graph"] == G.read_graph(wired["graph"]).to_json()     # (hands)
     assert saved["graph"][G.FRAME_KEY] == G.WIRED_FRAME
-    assert app.loaded_patch.load_doc(copy.deepcopy(saved)) == []
+    assert app.loaded_patch.load_doc(lifted(copy.deepcopy(saved))) == []
     assert app.loaded_patch.document("t") == saved                 # and reloads as it saved
-
-
-def test_v6_is_refused_by_the_ladder_below(tmp_path):
-    """A `/6` save (a frame only a wired one says: a channel into
-    All outputs) is refused, values and all, by an older build's ladder
-    (2 … 5) in its own words."""
-    app = make_app(tmp_path)
-    app.loaded_patch.load_doc({"schema": "hyperspace.preset/6", "name": "six", "values": {},
-                          "graph": {"frame": "wired", "nodes": [],
-                                    "wires": [{"from": "channel.a",
-                                               "to": "output.all.image"}]}})
-    app.loaded_patch.save_as("six")
-    lib = app.lib
-    assert lib.read("loadable", "six")["schema"] == M.SAVE_SCHEMA
-    kinds = lib._kinds
-    assert loadable.VERSIONS == (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
-    try:
-        kinds["loadable"] = replace(kinds["loadable"], versions=(2, 3, 4, 5))
-        with pytest.raises(LibraryError, match="git pull and uv sync"):
-            lib.read("loadable", "six")
-    finally:
-        kinds["loadable"] = replace(kinds["loadable"], versions=loadable.VERSIONS)
 
 
 def test_an_empty_run_is_written_as_frame_to_fx():

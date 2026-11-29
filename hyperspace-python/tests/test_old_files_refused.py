@@ -1,0 +1,130 @@
+"""The app reads the current schema of each file and nothing else: a
+loadable patch of an older schema, an older patch or module preset, and a
+show from before install files are each refused whole, in words naming
+tools/migrate_library.py — nothing lands, nothing is rewritten, the file is
+byte for byte as it was, and the app goes on. A newer build's file says to
+update this one; a schema no build wrote is no file of the kind."""
+
+from __future__ import annotations
+
+import json
+import os
+
+import pytest
+
+from hyperspace import headless, loadable, patches, schema
+from hyperspace.library import INSTALLS, LOADABLE, PATCHES, LibraryError
+
+TOOL = "run tools/migrate_library.py"
+OLD_LOADABLES = ("hyperspace.preset/2", "hyperspace.preset/7", "hyperspace.preset/10",
+                 "hyperspace.loadable/11", "hyperspace.loadable/12")
+
+
+def _write(path, doc) -> tuple[bytes, int]:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc))
+    os.utime(path, ns=(1_000_000_000, 1_000_000_000))
+    return path.read_bytes(), path.stat().st_mtime_ns
+
+
+def _as_it_was(path, was: tuple[bytes, int]) -> bool:
+    return (path.read_bytes(), path.stat().st_mtime_ns) == was
+
+
+@pytest.mark.parametrize("old", OLD_LOADABLES)
+def test_an_old_loadable_is_refused_whole_and_left_untouched(tmp_path, old):
+    app = headless.make_app(tmp_path)
+    app.reg["view.bright"].set(0.7)
+    path = tmp_path / LOADABLE / "old.json"
+    was = _write(path, {"schema": old, "name": "OLD", "values": {"view.bright": 1.9}})
+    before = app.reg.snapshot(part="patch")
+    with pytest.raises(LibraryError) as e:
+        app.lib.load(LOADABLE, "OLD")
+    assert str(e.value) == (f"old.json is a {old} file: this build reads "
+                            f"{loadable.SAVE_SCHEMA} only — {TOOL}. The file is untouched")
+    assert app.reg.snapshot(part="patch") == before            # nothing landed
+    assert _as_it_was(path, was)                                # nothing rewritten
+    # and the app goes on: a current file loads
+    _write(tmp_path / LOADABLE / "now.json", {"schema": loadable.SAVE_SCHEMA, "name": "NOW",
+                                              "graph": {"frame": "wired"},
+                                              "values": {"view.bright": 1.2}})
+    app.lib._sync()
+    assert app.lib.load(LOADABLE, "NOW") == [] and app.reg["view.bright"].value == 1.2
+
+
+def test_load_doc_refuses_an_old_document_in_the_same_words(tmp_path):
+    """The one door every road comes through (an undo, a hot file, a tool's
+    resave): an old document handed straight to the loader is refused."""
+    app = headless.make_app(tmp_path)
+    with pytest.raises(LibraryError, match=f"a hyperspace.preset/6 file: .* {TOOL}"):
+        app.loaded_patch.load_doc({"schema": "hyperspace.preset/6", "name": "x", "values": {}})
+
+
+@pytest.mark.parametrize("doc, words", [
+    ({"schema": f"{schema.LOADABLE_KIND}/{schema.SAVE_VERSION + 1}"}, "saved by a newer build"),
+    ({"schema": "hyperspace.preset/11"}, "is not a hyperspace.loadable"),
+    ({"schema": "hyperspace.patch/4"}, "is not a hyperspace.loadable"),
+    ({}, "is not a hyperspace.loadable"),
+])
+def test_a_newer_or_unknown_loadable_is_refused_in_its_words(tmp_path, doc, words):
+    app = headless.make_app(tmp_path)
+    path = tmp_path / LOADABLE / "odd.json"
+    was = _write(path, {"name": "ODD", "values": {}, **doc})
+    with pytest.raises(LibraryError, match=words):
+        app.lib.load(LOADABLE, "ODD")
+    assert _as_it_was(path, was)
+
+
+@pytest.mark.parametrize("old", ["hyperspace.patch/1", "hyperspace.patch/2",
+                                 "hyperspace.patch/3"])
+def test_an_old_patch_is_refused_at_the_spawn_door_and_left_untouched(tmp_path, old):
+    app = headless.make_app(tmp_path)
+    path = tmp_path / PATCHES / "old.json"
+    was = _write(path, {"schema": old, "name": "old", "nodes": [], "wires": []})
+    with pytest.raises(LibraryError, match=TOOL):
+        app.lib.read_patch("old")
+    assert _as_it_was(path, was)
+    assert old != patches.SCHEMA
+
+
+def test_an_old_module_preset_is_refused_at_its_groups_strip_and_left_untouched(tmp_path):
+    app = headless.make_app(tmp_path)
+    zoom = app.reg["camera.zoom"].value
+    path = tmp_path / PATCHES / "camera" / "wide.json"
+    was = _write(path, {"schema": "hyperspace.preset/1", "group": "camera", "name": "Wide",
+                        "values": {"camera.zoom": 0.3}})
+    with pytest.raises(LibraryError, match=TOOL):
+        app.lib.load("camera", "Wide")
+    assert app.reg["camera.zoom"].value == zoom and _as_it_was(path, was)
+
+
+@pytest.mark.parametrize("old", ["hyperspace.project/2", "hyperspace.project/3"])
+def test_an_old_show_is_refused_whole_and_left_untouched(tmp_path, old):
+    app = headless.make_app(tmp_path)
+    tuning = app.lib.install.session
+    path = tmp_path / INSTALLS / "old.json"
+    was = _write(path, {"schema": old, "name": "old", "bank": ["X"],
+                        "session": {"tempo.bpm": 99.0}})
+    with pytest.raises(LibraryError) as e:
+        app.lib.install.load("old")
+    assert str(e.value) == (f"old.json is a {old} file: this build reads "
+                            f"hyperspace.install/1 only — {TOOL}. The file is untouched")
+    assert app.lib.install.session == tuning and app.lib.install.bank[0] is None
+    assert _as_it_was(path, was)
+
+
+def test_a_save_never_writes_over_an_old_show(tmp_path):
+    """Saving an install under an old show's name (its file the one the name
+    finds) is refused in the same words: the old show stays, byte for byte,
+    for the tool, and the open install keeps its own name and file."""
+    app = headless.make_app(tmp_path)
+    path = tmp_path / "projects" / "room.hyp.json"
+    was = _write(path, {"schema": "hyperspace.project/2", "name": "Room", "bank": ["X"],
+                        "session": {"tempo.bpm": 99.0}})
+    pr = app.lib.install
+    held = (pr.name, pr.path)
+    assert pr.path_for("Room") == path
+    with pytest.raises(LibraryError, match=f"not written: room.hyp.json is a "
+                                           f"hyperspace.project/2 file: .* {TOOL}"):
+        pr.save("Room")
+    assert _as_it_was(path, was) and (pr.name, pr.path) == held

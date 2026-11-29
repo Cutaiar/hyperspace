@@ -66,13 +66,13 @@ from hyperspace.graph import (
     wired_hands_name,
     wired_layer_name,
 )
+from hyperspace.schema import SAVE_SCHEMA
 
 # the standard wires of the hands' layer
 LAYER = wired_layer_name(1)
 STANDARD_WIRES = ((wired_hands_name(1), f"{LAYER}.hands"),
                   (LAYER, "output.all.hands"),
                   (LAYER, "output.all.guide"))
-LOADABLE_SCHEMA = "hyperspace.loadable/"
 
 
 def _migrate_library():
@@ -172,7 +172,7 @@ def loads(path: Path, scratch: Path, library: Path) -> tuple[list[str], dict]:
     from it less the hands' look and the graph (`landed`) — (raises what the
     load raises for one that does not load)."""
     from hyperspace import headless
-    data, notes, _name = headless.resave(path, scratch, library=library)
+    data, notes, _name, _unknown = headless.resave(path, scratch, library=library)
     return notes, landed(json.loads(data))
 
 
@@ -204,9 +204,9 @@ def plan(path: Path, library: Path, effects, scratch: Path, *, file: str = "") -
     if not isinstance(doc, dict) or shape_of(doc) != LOADABLE_SHAPE:
         c.skipped = "not a loadable patch"
         return c
-    if not str(doc.get("schema", "")).startswith(LOADABLE_SCHEMA):
-        # (an older whole patch: the app migrates its graph on load, so its raw
-        # section is not what runs — migrate the library first, then run this)
+    if doc.get("schema") != SAVE_SCHEMA:
+        # (an older whole patch: the app refuses it — migrate the library
+        # first, then run this)
         c.skipped = (f"an older schema ({doc.get('schema')}): run tools/migrate_library.py "
                      "first, then this")
         return c

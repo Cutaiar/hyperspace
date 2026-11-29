@@ -29,6 +29,7 @@ from hyperspace import (
 from hyperspace.library import PATCHES
 from hyperspace.patches import Host, spawn
 from hyperspace.routing import Bindings
+from tools.migration import fragments
 
 
 @pytest.fixture()
@@ -129,10 +130,11 @@ def test_a_second_dream_is_held_and_lands_as_the_next_instance():
 
 def test_a_file_an_older_build_saved_with_a_layer_alone_still_reads():
     """Files on disk are a format: `hands.2.layer` without `hands.2` was a
-    legal save, so only a new save refuses it. It reads, and spawns as it
-    did, its values for no param said by the landing."""
-    doc = {"schema": "hyperspace.patch/1", "name": "old layer",
-           "nodes": [{"kind": "layer", "instance": 2}], "values": {"ghost.2.alpha": 0.5}}
+    legal save, so only a new save refuses it. Lifted by the tool, it reads,
+    and spawns as it did, its values for no param said by the landing."""
+    doc = fragments.forward({"schema": "hyperspace.patch/1", "name": "old layer",
+                             "nodes": [{"kind": "layer", "instance": 2}],
+                             "values": {"ghost.2.alpha": 0.5}})
     assert patches.check(doc) == []
     landing = spawn(patches.forward(doc), Host())
     assert [patches.entry_name(e) for e in landing.nodes] == ["hands.2.layer"]

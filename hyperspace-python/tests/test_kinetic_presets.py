@@ -21,7 +21,8 @@ from pathlib import Path
 import pytest
 import readme_copy
 
-from hyperspace import graphmigrate, headless, library
+from hyperspace import headless, library
+from tools.migration import graphmigrate
 
 KINETIC = Path(__file__).resolve().parents[1] / "loadable" / "kinetic"
 FILES = sorted(KINETIC.glob("*.json"))

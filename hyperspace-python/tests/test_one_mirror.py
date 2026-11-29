@@ -21,11 +21,11 @@ from hyperspace import graph as G
 from hyperspace.deck import Deck
 from hyperspace.ghost import GhostState
 from hyperspace.ghost import register as declare_ghost
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.library import INSTALL_SUFFIX, INSTALLS, mirrors_apart
 from hyperspace.outputs import Switches as S
 from hyperspace.params import Registry, is_shared_meta_id
 from hyperspace.routing import is_meta_row
+from tools.migration.graphmigrate import wired_wiring
 
 TWO_HANDS = {"nodes": [{"kind": "hands", "into": "scene"}, {"kind": "hands", "instance": 2}]}
 ONE_HAND = {"nodes": [{"kind": "hands", "into": "scene"}]}
@@ -150,9 +150,9 @@ def test_a_show_that_holds_the_old_id_still_opens_clean_and_keeps_it(tmp_path):
     put(home, "Glass", graph=TWO_HANDS)
     show = home / INSTALLS / f"old{INSTALL_SUFFIX}"
     show.parent.mkdir(parents=True, exist_ok=True)
-    show.write_text(json.dumps({"schema": "hyperspace.project/3", "name": "old", "startup": "Glass",
+    show.write_text(json.dumps({"schema": "hyperspace.install/1", "name": "old", "startup": "Glass",
                                 "bank": ["Glass"], "modules": {},
-                                "session": {"ghost.mirror": False, "ghost.2.mirror": True}}))
+                                "tuning": {"ghost.mirror": False, "ghost.2.mirror": True}}))
     rig.lib.warning = ""
     assert rig.lib.install.load("old") == []
     assert "unknown" not in rig.lib.warning and not rig.lib.install.is_dirty()

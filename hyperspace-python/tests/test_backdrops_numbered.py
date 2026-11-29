@@ -169,7 +169,7 @@ def test_a_keyed_channel_under_a_later_backdrop_draws_as_under_the_first(ctx, ke
     from test_media_render import _draw, _rgba
 
     from hyperspace import view
-    from hyperspace.graphmigrate import wired_wiring
+    from tools.migration.graphmigrate import wired_wiring
     pics = []
     for b in ("backdrop", "backdrop.2"):
         m = _media(a=Still(_rgba(16, 9, (0, 0, 0), (255, 255, 255))),
@@ -220,7 +220,7 @@ def test_two_backdrops_on_one_channel_keep_their_own_alphas(ctx):
     from test_media_render import Switches, View, _draw, _fbo, _rgba
 
     from hyperspace import view
-    from hyperspace.graphmigrate import wired_wiring
+    from tools.migration.graphmigrate import wired_wiring
     pics = []
     for second in ("channel.a", "channel.b"):
         m = _media(a=Still(_rgba(16, 9, (255, 255, 255))), b=Still(_rgba(16, 9, (255, 255, 255))))

@@ -50,7 +50,7 @@ FACTORY_EDGES = (("pattern", "shape.faces"), ("hands", "hands.layer.hands"))
 
 
 def test_the_factory_frame_is_the_wired_default():
-    from hyperspace.graphmigrate import wired_wiring
+    from tools.migration.graphmigrate import wired_wiring
 
     assert tuple((w.src, w.dst) for w in wired_wiring(G.Wiring()).wires) == (
         *FACTORY_FRAME, *FACTORY_EDGES)

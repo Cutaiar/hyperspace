@@ -25,7 +25,7 @@ def test_it_opens_with_no_note_and_its_clouds_as_the_readme_says(tmp_path):
     shutil.copy(PATCH, folder / PATCH.name)
     app = headless.make_app(tmp_path)
     assert app.loaded_patch.load("clouds/cloud-test") == []
-    assert app.loaded_patch.migrated == ""
+    assert app.loaded_patch.notes == []
     spec = app.loaded_patch.graph.spec
     assert [(c.name, c.device) for c in spec.clouds] == [
         ("cloud", "scan"), ("cloud.2", "room"), ("cloud.3", "")]

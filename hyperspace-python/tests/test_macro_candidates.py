@@ -38,7 +38,7 @@ def _read(path: Path) -> dict:
     """The candidate as a load reads it: through the one ladder
     (`graphmigrate.forward`): its Hue cycle retired, Hue turn and
     its bands' field nodes, as in the owner's library on load."""
-    from hyperspace import graphmigrate
+    from tools.migration import graphmigrate
     specs = {n: (s.order, s.mix) for n, s in _FILES_OF_FX.items()}
     return graphmigrate.forward(json.loads(path.read_text()), specs).doc
 

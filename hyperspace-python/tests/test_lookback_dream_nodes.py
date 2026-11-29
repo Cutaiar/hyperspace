@@ -24,7 +24,7 @@ from __future__ import annotations
 import pytest
 
 from hyperspace import graph as G
-from hyperspace import graphmigrate as M
+from tools.migration import graphmigrate as M
 
 # ---------------------------------------------------------------- no look-back
 
