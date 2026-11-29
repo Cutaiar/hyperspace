@@ -1,4 +1,3 @@
-# ruff: noqa: F811 — the fixture is imported from tests/support
 """Node mode on a desk, over two `Deck`s and fake ports.
 
 The rows come from what the patch saved (`nodemode`), for the player's first desk, on the
@@ -17,9 +16,9 @@ from types import SimpleNamespace
 import mido
 import numpy as np
 import pytest
-from support.node_desk import K1, K2, K3, pick_node, rig  # noqa: F401
-from test_meta_controller import DESK
+from test_meta_controller import DESK, _pointed
 from test_midi import FakeIn, FakeOut
+from test_undo import boot
 
 from hyperspace import apc40, app, devices, generic, learn, node_desk, nodemode, routing, undo
 from hyperspace.bands import CEIL
@@ -27,6 +26,7 @@ from hyperspace.midi import MidiIO
 from hyperspace.players import Duty
 from hyperspace.routing import Binding
 
+K1, K2, K3 = 0x30, 0x31, 0x32
 D1, D5 = 0x10, 0x14
 FADER = apc40.CC_FADER
 
@@ -37,6 +37,38 @@ def cc(control, value, channel=0):
 
 def note(n, vel=127, channel=0):
     return mido.Message("note_on" if vel else "note_off", channel=channel, note=n, velocity=vel)
+
+
+@pytest.fixture()
+def rig(tmp_path):
+    p = _pointed(boot(tmp_path / "home"))
+    ctx = devices.Context(reg=p.one.reg, table=p.one.table)
+    p.midi = p.r.midi
+    p.desk = devices.MidiDevice(DESK, {"profile": "apc40"}, ctx, io=p.midi)
+    p.devs = devices.DeviceRegistry(devices=[p.desk], ctx=ctx)
+    p.one.table.midi_roles = (DESK,)
+    p.devs.point(p.meta.pointer, p.meta.panel_pointer)
+    node_desk.install(p.meta, p.devs)
+    p.nd1, p.nd2 = p.one.table.node_desk, p.two.table.node_desk
+
+    def push(*msgs):
+        p.r.inp.queue.extend(msgs)
+        p.midi.poll()
+
+    p.push = push
+    p.push()
+    yield p
+    undo.install(None)
+
+
+def pick_node(deck, want: int = 4) -> tuple[str, list[str]]:
+    """A node of `deck`'s patch with at least `want` params to fill, on no row of the desk's."""
+    patch = deck.loaded_patch
+    for n in sorted(patch._pointable()):
+        params = nodemode.fillable(deck.reg, patch.node_params(n))
+        if len(params) >= want and not any(b.target in params for b in deck.table.bindings):
+            return n, params
+    raise AssertionError("no node with params in the patch")
 
 
 def make_small(deck, *pids) -> None:

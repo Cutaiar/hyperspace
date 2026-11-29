@@ -20,10 +20,10 @@ fixtures' pictures are `tests/test_golden_frames.py`'s.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
-from support.graph_wires import _edit_rig, _fixture
 from test_graph_json import Stub, _bare, _old
 from test_loadable import boot, put
 from wiredframe import Shows, Thru, graph, wire_switches, wiring
@@ -51,6 +51,10 @@ def unrescaled(notes: list[str]) -> list[str]:
     hue = graphmigrate.HUE_TURN_NOTE.partition("{new}")[2][:40]
     lb = graphmigrate.LOOKBACK_NOTE.partition("{chain}")[0].partition("{old}")[2]
     return [n for n in notes if not n.startswith(head) and hue not in n and lb not in n]
+
+
+def _fixture(slug: str) -> dict:
+    return json.loads((FIXTURES / f"{slug}.json").read_text())
 
 
 def _views(*sw):
@@ -208,6 +212,17 @@ def test_a_cycle_of_wires_is_refused():
 
 
 # ---------------------------------------------------------------- the edits
+
+
+def _edit_rig(tmp_path, **kw):
+    """A headless rig over a scratch library, the graph section attached to
+    a stub renderer, an Edit on it whose undo steps are counted."""
+    rig = boot(tmp_path, **kw)
+    stub = Stub()
+    rig.loaded_patch.graph.attach(stub)
+    pushed: list[str] = []
+    edit = graphview.Edit(graph=rig.loaded_patch.graph, push=pushed.append)
+    return rig, stub, edit, pushed
 
 
 def test_an_edit_lands_the_wire_through_the_loadable_and_says_its_refusals(tmp_path):

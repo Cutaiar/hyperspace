@@ -4,13 +4,13 @@ import math
 from types import SimpleNamespace
 
 import pytest
-from support.params import make
 
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.bands import BANDS
 from hyperspace.control import SCENES, Control
 from hyperspace.geometry import SHAPES
+from hyperspace.library import Library
 from hyperspace.params import (
     PATCH_GROUPS,
     PER_DECK_META,
@@ -25,6 +25,18 @@ from hyperspace.params import (
     part_of_id,
 )
 from hyperspace.view import ViewState
+
+
+def make(tmp_path):
+    chain = Analyzer(Analyser())
+    control = Control(chain)
+    audio = SimpleNamespace(chain=chain)
+    view = ViewState()
+    lib = Library(tmp_path)
+    project = lib.install
+    reg = build_registry(view, control, audio, project)
+    lib.attach(reg)
+    return reg, view, control, audio, project
 
 
 @pytest.fixture()

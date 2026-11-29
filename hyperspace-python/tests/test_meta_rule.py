@@ -6,6 +6,7 @@ and the meta controller's own rows stay.
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
 import sys
@@ -14,7 +15,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from support.meta_rule import _with
 from test_graph_groups import BREATH
 from test_hands_orbit import GRAB, YAW, Run, closing, fist
 from test_hands_orbit import app as orbit_app  # noqa: F401 — the fixture
@@ -617,6 +617,13 @@ def test_a_modifier_has_no_target_its_route_is_refused(tmp_path):
 
 
 # ----------------------------------------------------------------- patches
+
+def _with(**more):
+    doc = copy.deepcopy(BREATH)
+    for k, v in more.items():
+        doc[k] = doc[k] + v if isinstance(doc[k], list) else {**doc[k], **v}
+    return doc
+
 
 def test_a_patch_naming_a_meta_param_is_refused_by_check_in_words():
     """Decided: check refuses the file, whole, naming the row, as it does any

@@ -47,6 +47,6 @@ git status --short hyperspace/      # must print nothing: the app is untouched
 
 Return what you fixed and the two break tests. Do not commit.
 
-Git is read-only for you, and only for the working tree: no `git stash`, `checkout`,
-`reset` or `commit`, and no `git show`/`git log` to read an old version of a file. Other
-agents share this checkout.
+Use git only to look at the working tree (`git status`, `git diff`). No `git stash`,
+`checkout`, `reset` or `commit`, which change a checkout other agents share, and no
+`git show` or `git log` to read an old version of a file.

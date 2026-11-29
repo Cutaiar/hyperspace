@@ -10,7 +10,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from support.totem import DT, FLAT, FakePad, ShimRouter, phase, real_reports, rig
 
 from hyperspace import gamepad, geometry, totem
 from hyperspace.analysis import Analyser
@@ -21,11 +20,76 @@ from hyperspace.pads import gesture, nintendo
 from hyperspace.params import build_registry
 from hyperspace.view import ViewState
 
+DT = 1 / 60
+FLAT = (0.0, 1.0, 0.0)              # lying face up: +1 g out of the face
+
+
+class FakePad:
+    """A pad with motion sensors, as `gamepad.Pad` answers the totem."""
+
+    def __init__(self):
+        self.on = True
+        self.motion = gesture.Motion()
+        self.buttons_named = {"S": gamepad.A, "E": gamepad.B, "W": gamepad.X, "N": gamepad.Y}
+        self.held: set[int] = set()
+        self.was: set[int] = set()
+        self.hat = self.prev_hat = 0
+
+    def has(self, cap):
+        return cap == "motion"
+
+    def motion_lanes(self):
+        return self.motion.lanes()
+
+    def lanes(self):
+        return [0.5, 0.5, 0.5, 0.5, 0.0, 0.0]
+
+    def axis(self, i):
+        return 0.0
+
+    def trigger(self, i):
+        return 0.0
+
+    def down(self, c):
+        return c in self.held
+
+    def pressed(self, c):
+        return c in self.held and c not in self.was
+
+    def released(self, c):
+        return c in self.was and c not in self.held
+
+    def hat_pressed(self, bit):
+        return bool(self.hat & bit) and not (self.prev_hat & bit)
+
+    def hat_released(self, bit):
+        return bool(self.prev_hat & bit) and not (self.hat & bit)
+
+    def frame(self, gyro=(0.0, 0.0, 0.0), accel=FLAT, hold=(), hat=0, dt=DT):
+        """One report: the sensors stepped, the buttons held now."""
+        self.was, self.prev_hat = self.held, self.hat
+        self.held = {self.buttons_named[b] for b in hold}
+        self.hat = hat
+        self.motion.step(gyro, accel, dt)
+
+
+def rig():
+    view = ViewState()
+    chain = Analyzer(Analyser())
+    reg = build_registry(view, Control(chain), SimpleNamespace(chain=chain), None)
+    state = totem.TotemState()
+    totem.register(reg, state)
+    return reg, state, view
+
 
 def run(reg, state, pad, n, **kw):
     for _ in range(n):
         pad.frame(**kw)
         totem.step(state, pad, reg, kw.get("dt", DT))
+
+
+def phase(reg, plane):
+    return reg[f"rot.phase.{plane}"].value
 
 
 def test_the_tables_agree_with_the_app():
@@ -181,6 +245,18 @@ def test_reset_zeroes_the_pose_and_re_references_where_the_pad_is():
     assert phase(reg, "XY") == pytest.approx(0.0, abs=1e-9)
 
 
+class ShimRouter:
+    def __init__(self, reg):
+        self.reg = reg
+        self.calls = []
+
+    def pad(self, io, **kw):
+        self.calls.append(kw)
+
+    def felt(self, scheme, lanes, dt):
+        return None
+
+
 def test_the_pad_device_steps_it_only_while_on_and_holds_its_buttons_off_the_rows():
     reg, _, _ = rig()
     dev = PadDevice("pad", {}, Context(reg=reg), io=FakePad())
@@ -217,6 +293,11 @@ def test_a_router_skips_the_rows_it_is_told_to():
     router.pad(pad, skip=totem.SKIP)
     assert reg["view.faces"].value == faces            # A: the totem's
     assert reg["view.lines"].value != lines            # LB: its row as ever
+
+
+def real_reports():
+    import test_pads_joycon_real as real
+    return real.windows(), real.calibration()
 
 
 def test_real_bytes_a_still_joycon_holds_and_a_turn_right_turns_the_shape_right():

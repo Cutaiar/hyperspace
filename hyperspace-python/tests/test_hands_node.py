@@ -19,9 +19,8 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from support.hands_node import BEHIND, FRONT, _draw, _rig
 from test_ghost import both, tracker
-from test_outputs import H, W, fbo, history, rig, views
+from test_outputs import H, W, fbo, history, keep_run, px, rig, scene_view, views, with_echoes
 from wiredframe import Thru, wire_switches
 
 from hyperspace import ghost as G
@@ -106,6 +105,41 @@ def test_the_ghost_settles_its_hands_once_through_the_shared_camera():
 # ---------------------------------------------------------------- GL
 
 moderngl = pytest.importorskip("moderngl")
+
+
+# the hands placed in the world by hand: 200 mm a shape unit, no tilt, the
+# palms ~2 units toward the eye from the shape's centre (FRONT) or ~2 away
+# from it (BEHIND); the shape's radius is about 1
+FRONT, BEHIND = -400.0, 400.0
+
+
+def _rig(ctx, wiring=None, z0=None, *, effects=(), shape=True, **kw):
+    r = rig(ctx, effects=effects, **kw)
+    if wiring is not None:
+        # the rig's run kept; with echoes on, the history is drawn as its
+        # public parts, `test_outputs.with_echoes`
+        if kw.get("echoes"):
+            with_echoes(r, keep_run(r, wiring))
+        else:
+            r.wiring = wired_wiring(keep_run(r, wiring))
+    if z0 is not None and r.ghost.source is not None:
+        r.ghost.source.units = hc.Units(mm=200.0, origin=(0.0, 205.0, z0), tilt=0.0)
+    r._no_shape = not shape
+    return r
+
+
+def _draw(ctx, r, vs, frames=4, t0=2.0):
+    """`frames` frames of `draw_outputs`; each target view's picture."""
+    s = scene_view()
+    s.lines, s.bright = True, 1.6
+    if getattr(r, "_no_shape", False):
+        s.instances = 0
+    for k in range(frames):
+        s.ang = [a + 0.05 for a in s.ang]
+        r.draw_outputs(s, W, H, 1.0, vs, t_now=t0 + k / 30)
+        assert ctx.fbo is vs[0].target and ctx.viewport == vs[0].rect
+    assert ctx.error == "GL_NO_ERROR"
+    return [px(ctx, v.target) if v.target is not None else None for v in vs]
 
 
 def _interior(pic, ground) -> np.ndarray:

@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from support.graph_resize import FACTORY_FRAME
 from test_graph_faces import (
     Still,
     _faces,
@@ -40,6 +39,10 @@ RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 RESIZE = {"kind": "resize"}
 DELAY = {"kind": "delay"}
 ACID2 = {"kind": "effect", "file": "acid", "instance": 2}
+# the factory frame (`wired_wiring(G.Wiring())`'s wires, in its order; the
+# look-back off in the old words, so none is drawn)
+FACTORY_FRAME = (("shape", "scene.geometry"), ("scene", "output.all.image"),
+                 ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide"))
 
 
 # and the hidden edges' wires the factory frame ends with

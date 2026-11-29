@@ -10,21 +10,14 @@ import json
 
 import pytest
 from imgui_bundle import imgui, implot
-from support.ui_pane import (
-    WIDE,
-    _click_view,
-    _focus_rig,
-    _only,
-    _spills,
-    _st,
-    _tall_driver,
-)
 from test_ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import ui, ui_bands, ui_graph, ui_kit, ui_loadable, ui_pane
 from hyperspace.analyzer import N_MAX
 from hyperspace.ui import PAGE_KEYS
+
+WIDE = (1600, 900)      # a page wider than ui_graph.WIDE: the pane beside the canvas
 
 # a control each section draws, by the id its page draws it under
 SECTION_IDS = {
@@ -46,6 +39,8 @@ def pane(tmp_path, monkeypatch):
         yield r, d
 
 
+def _st(r):
+    return ui_graph._state(r.panel)
 
 
 def _inside(rect, box) -> bool:
@@ -479,6 +474,9 @@ def _with_seq(r):
     r.panel.envs, r.panel.seq = envs, seq
 
 
+def _only(r, key):
+    """Section `key` the pane's view, as its chip or its menu row would."""
+    ui_pane.show(r.panel, key)
 
 
 def _chip(key: str) -> str:
@@ -487,10 +485,39 @@ def _chip(key: str) -> str:
     return "pane.sections" if key in ui_pane.MENU else f"pane.{key}"
 
 
+def _click_view(d, key: str):
+    """Bring view `key` up by the mouse: its chip, or the sections chip and
+    then its row in the menu."""
+    if key in ui_pane.MENU:
+        yield from d.click("pane.sections")
+        yield from d.park()
+        yield from d.wait(1)
+    yield from d.click(f"pane.{key}")
+    yield from d.park()
 
 
+def _spills(d, st) -> list[tuple[str, float]]:
+    """The controls drawn in the pane last frame whose right edge passes
+    the pane's: (id, by how many px). A control that starts beyond the pane's right
+    edge is the canvas's, not the pane's (the camera node's removal moved one there)."""
+    (x, y), (w, h) = st["details_rect"]
+    out = []
+    for k, (x0, y0, x1, _y1) in d.rects.items():
+        if x - 1 <= x0 < x + w and y - 1 <= y0 <= y + h and x1 > x + w + 1:
+            out.append((k, round(x1 - (x + w), 1)))
+    return out
 
 
+def _tall_driver(r, monkeypatch, size=(1600, 2400)):
+    def tall() -> None:
+        imgui.get_io().display_size = imgui.ImVec2(*size)
+        imgui.new_frame()
+        r.panel.draw(1 / 60, 60.0)
+        imgui.end_frame()
+    d = Driver(step=tall)
+    if monkeypatch is not None:
+        d.record(monkeypatch.setattr)
+    return d
 
 
 @pytest.mark.parametrize("key", sorted(STAGE2_IDS))
@@ -725,6 +752,18 @@ def test_each_last_section_draws_in_the_pane_and_nothing_passes_its_edge(
         assert not spills, sorted(spills)
 
 
+def _focus_rig(r, monkeypatch, layout):
+    """The real route at a real window: "band" the desk's narrow panel,
+    "min" / "default" the column beside the canvas at its two widths."""
+    r.panel.desk = layout == "band"
+    size = (960, 900) if layout == "band" else WIDE
+    imgui.get_io().display_size = imgui.ImVec2(*size)
+    d = Driver(step=lambda: frame(r.panel))
+    d.record(monkeypatch.setattr)
+    d.run(d.wait(2))
+    if layout != "band":
+        _st(r)["side_w"] = ui_graph.SIDE_MIN if layout == "min" else ui_graph.SIDE_W
+    return d
 
 
 @pytest.mark.parametrize("layout", ["band", "min", "default"])

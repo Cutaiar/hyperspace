@@ -6,16 +6,16 @@ add/remove/move, coupling order, spectrum history, layout round-trips and
 the registry rebuild that follows a layout change.
 """
 
-# ruff: noqa: F811  (fixtures imported from support are re-bound as test arguments)
 import itertools
 import json
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from legacy_chain import LegacyChain  # tests/legacy_chain.py — the frozen reference
-from support.analyzer import fixture_wavs, frames  # noqa: F401
 
 from hyperspace import analyzer as A
 from hyperspace.analysis import FFT_SIZE, Analyser
@@ -32,6 +32,18 @@ FIXTURES = Path(__file__).parent / "fixtures"
 SR = 48_000.0
 
 
+@pytest.fixture(scope="module")
+def fixture_wavs():
+    # (all three: another worker may be generating them; each lands whole)
+    if not all((FIXTURES / n).exists() for n in ("gate-prover.wav", "brickwalled.wav",
+                                                 "sweep.wav")):
+        subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "gen_test_audio.py"), "--out", str(FIXTURES)],
+            check=True,
+        )
+    return FIXTURES
+
+
 def scene(name: str) -> dict:
     """A band scene's document — code data under hyperspace/scenes/band/,
     read as control.py does."""
@@ -44,6 +56,12 @@ def put_band(home: Path, name: str, doc: dict) -> Path:
     path = home / "patches" / "band" / f"{slug(name)}.json"
     path.write_text(json.dumps(doc))
     return path
+
+
+def frames(samples: np.ndarray, sr: float, fps: float):
+    hop = round(sr / fps)
+    for start in range(0, len(samples) - hop, hop):
+        yield samples[start : start + hop], hop / sr
 
 
 def tone(freq: float, seconds: float = 0.2, sr: float = SR) -> np.ndarray:

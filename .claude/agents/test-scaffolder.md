@@ -36,11 +36,12 @@ From `hyperspace-python/`:
 .venv/bin/python -m pytest -q -p no:cacheprovider -n 2 <each changed test file and each importer>
 .venv/bin/python -m pytest -q --co -p no:cacheprovider --all tests >/dev/null
 .venv/bin/ruff check tests/support <changed files>
+grep -rnE '(from|import) +test_' tests/support    # must print nothing, inside functions too
 ```
 
-All three pass before you return. Edit nothing outside `tests/support/` and the old
+All four pass before you return. Edit nothing outside `tests/support/` and the old
 modules of your batch. Do not commit.
 
-Git is read-only for you, and only for the working tree: no `git stash`, `checkout`,
-`reset` or `commit`, and no `git show`/`git log` to read an old version of a file. Other
-agents share this checkout.
+Use git only to look at the working tree (`git status`, `git diff`). No `git stash`,
+`checkout`, `reset` or `commit`, which change a checkout other agents share, and no
+`git show` or `git log` to read an old version of a file.

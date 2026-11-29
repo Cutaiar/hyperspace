@@ -11,7 +11,6 @@ ROUTING rows print the glyph. Headless imgui, a library on tmp_path.
 
 
 from imgui_bundle import imgui
-from support.ui_desk import _control
 from test_ui_shell import (
     NARROW_CONTROL,
     _click,
@@ -267,6 +266,10 @@ class _Ink:
 
 
 # ------------------------------------------- the desk, clickable
+
+def _control(glyph: str) -> apc40.Control:
+    return next(c for c in apc40.LAYOUT if c.glyph == glyph)
+
 
 def _pushes(monkeypatch) -> list[str]:
     """The undo steps pushed (the rig has no Undo installed: count the calls)."""

@@ -15,12 +15,16 @@ from __future__ import annotations
 
 import pytest
 from lifted import lifted
-from support.graph_wired import wired
 
 from hyperspace import graph as G
 from tools.migration import graphmigrate as M
 
 WIRED = {"frame": "wired"}
+
+
+def wired(*pairs, nodes=()):
+    return {"frame": "wired", "nodes": list(nodes),
+            "wires": [{"from": a, "to": b} for a, b in pairs]}
 
 
 def note(pair, words):

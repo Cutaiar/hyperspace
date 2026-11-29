@@ -9,18 +9,6 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
-from support.hands import (  # noqa: F401
-    DT,
-    Clock,
-    FakeOut,
-    FakeSource,
-    _frame,
-    hand,
-    make_app,
-    rig,
-    run,
-    v3,
-)
 
 from hyperspace import hands
 from hyperspace.analysis import Analyser
@@ -30,15 +18,100 @@ from hyperspace.hands import HandSettings, HandsIO, features
 from hyperspace.hands import signal as hs
 from hyperspace.learn import Learn
 from hyperspace.library import Library
+from hyperspace.midi import MidiIO
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.params import Registry, build_registry
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.view import ViewState
 
+DT = 1 / 60
+
+
+def v3(x, y, z):
+    return NS(x=x, y=y, z=z)
+
+
+def hand(side="right", pos=(0.0, 200.0, 0.0), normal=(0.0, -1.0, 0.0),
+         direction=(0.0, 0.0, -1.0), grab=0.0, pinch=0.0, conf=1.0,
+         tips=None, palm_w=0.0):
+    """A palm-only hand unless `tips` gives the four thumb-to-finger gaps
+    in mm (index, middle, ring, pinky), which builds the digits too."""
+    h = NS(type=NS(name=side.capitalize()), confidence=conf,
+           grab_strength=grab, pinch_strength=pinch, grab_angle=grab * math.pi,
+           pinch_distance=80.0,
+           palm=NS(position=v3(*pos), normal=v3(*normal), direction=v3(*direction),
+                   width=palm_w))
+    if tips is not None:
+        digit = lambda x: NS(distal=NS(next_joint=v3(x, 0.0, 0.0)))
+        h.thumb = digit(0.0)
+        for f, mm in zip(hands.PINCHES, tips):
+            setattr(h, f, digit(mm))
+    return h
+
 
 def tilt(rad):
     """A right palm pitched up by rad."""
     return (0.0, math.sin(rad), -math.cos(rad))
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+class FakeSource:
+    """latest() like LeapSource; `put` is one tracking frame."""
+
+    def __init__(self, clock):
+        self.clock = clock
+        self.seq, self.hands = 0, {}
+        self.status, self.on = "tracking", True
+
+    def put(self, *hs_):
+        self.seq += 1
+        self.hands = {h.type.name.lower(): (features(h), h.confidence) for h in hs_}
+
+    def latest(self):
+        return self.seq, self.clock(), self.hands
+
+
+class FakeOut:
+    name = "fake"
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, m):
+        self.sent.append(m)
+
+
+def rig(tmp_path=None, **cfg):
+    """A HandsIO over fake hands, a fake clock and pass-through smoothing:
+    no filter, no catch, instant dynamics — each test turns on what it checks."""
+    settings = HandSettings.from_config(cfg)
+    settings.smooth, settings.response, settings.catch_s, settings.rate = 1e6, 0.0, 0.0, 0
+    settings.pinch_hold = 0.0          # debounce has its own tests
+    for a in settings.axes:
+        a.deadzone, a.rest = 0.0, "hold"
+    clock = Clock()
+    src = FakeSource(clock)
+    io = HandsIO(settings, cfg, source=src, out=FakeOut(), clock=clock,
+                 cal_path=None if tmp_path is None else tmp_path / "hands.json")
+    return NS(io=io, src=src, clock=clock, s=settings)
+
+
+def run(r, frames=1, *hs_, learn=None, router=None, fresh=True):
+    """`frames` render frames; a new tracking frame on each when `fresh`."""
+    out = []
+    for _ in range(frames):
+        r.clock.t += DT
+        if fresh:
+            r.src.put(*hs_)
+        out += r.io.poll(DT, learn, router)
+    return out
 
 
 def ax(r, name):
@@ -362,6 +435,31 @@ def test_calibration_sweep_sets_and_saves_ranges(tmp_path):
 @pytest.fixture()
 def app(tmp_path):
     return make_app(tmp_path)
+
+
+def make_app(tmp_path):
+    """The host's half the hands meet: registry, table, Learn, MIDI, router."""
+    chain = Analyzer(Analyser())
+    control = Control(chain)
+    view = ViewState()
+    lib = Library(tmp_path)
+    reg = build_registry(view, control, NS(chain=chain), lib.install)
+    table = Bindings.load(tmp_path / "bindings.json", legacy_midi=None)
+
+    class Quiet:
+        def iter_pending(self):
+            return iter(())
+
+    router = Router(reg, table)
+    learn = Learn(reg, table, lane=router.lane)          # as app.main builds it
+    midi = MidiIO(reg, table, inp=Quiet(), out=FakeOut(), learner=learn)
+    return NS(reg=reg, view=view, learn=learn, midi=midi, router=router, table=table)
+
+
+def _frame(app):
+    """The rest of app.py's frame after hands.poll fed the lanes."""
+    app.router.modulate()
+    app.reg.apply()
 
 
 def test_learn_takes_the_axis_that_moved_as_a_push_about_the_base(app):

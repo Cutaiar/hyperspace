@@ -25,7 +25,6 @@ from pathlib import Path
 
 import pytest
 from imgui_bundle import imgui
-from support.graph_areas import drawn_ids  # noqa: F401
 from test_graphview import views
 from test_ui_shell import frame
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
@@ -49,6 +48,17 @@ REAL = tuple(sorted((n for n, s in FxState().specs.items()
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
     return shell_rig
+
+
+def drawn_ids(rig, monkeypatch):
+    """The nodes the page draws next frame (its `_node_shown` calls)."""
+    seen: list[str] = []
+    real = ui_graph._node_shown
+    monkeypatch.setattr(ui_graph, "_node_shown", lambda st, n, drawn: (seen.append(n.id),
+                                                                        real(st, n, drawn)))
+    frame(rig.panel, "graph")
+    monkeypatch.setattr(ui_graph, "_node_shown", real)
+    return seen
 
 
 def back_wires(view, idle_open=()):

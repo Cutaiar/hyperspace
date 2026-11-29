@@ -21,12 +21,29 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from support.graph_frame import SIZE, views, w, wired, wires_of
 
 from hyperspace import graph as G
+from hyperspace.outputs import Switches, View
 from tools.migration import graphmigrate as M
 
 ROOT = Path(__file__).resolve().parents[1]
+SIZE = (240, 150)
+
+
+def w(a, b):
+    return {"from": a, "to": b}
+
+
+def wires_of(pairs):
+    return [w(a, b) for a, b in pairs]
+
+
+def wired(*pairs, nodes=()):
+    return {"frame": "wired", "nodes": list(nodes), "wires": wires_of(pairs)}
+
+
+def views(n=2, **sw):
+    return [View(Switches(**sw), SIZE) for _ in range(n)]
 
 
 def the_frame(section: dict | None = None, **kw) -> dict:

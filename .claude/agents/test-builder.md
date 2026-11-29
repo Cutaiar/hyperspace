@@ -57,6 +57,6 @@ python3 tools/suite_audit.py buildcheck <audit dir> <batch>     # build batches 
 Fix until all pass. A test that fails because its sources fail on main too: keep it
 failing, and name it in your summary. Do not commit.
 
-Git is read-only for you, and only for the working tree: no `git stash`, `checkout`,
-`reset` or `commit`, and no `git show`/`git log` to read an old version of a file. Other
-agents share this checkout.
+Use git only to look at the working tree (`git status`, `git diff`). No `git stash`,
+`checkout`, `reset` or `commit`, which change a checkout other agents share, and no
+`git show` or `git log` to read an old version of a file.

@@ -17,16 +17,16 @@ from pathlib import Path
 import pytest
 from imgui_bundle import imgui
 from imgui_bundle import imgui_node_editor as ed
-from support.graphview import FakeDevice, _in_editor, stacked, views, wired_wiring  # noqa: F401
 from test_ui_shell import frame
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from wiredframe import Shows
 from wiredframe import wiring as wired_for
 
+from hyperspace import devices, graphview, ui_graph, ui_routing
 from hyperspace import graph as G
-from hyperspace import graphview, ui_graph, ui_routing
-from hyperspace.outputs import Switches
+from hyperspace.outputs import Switches, View
 from hyperspace.ui import PAGE_KEYS
+from tools.migration.graphmigrate import wired_wiring
 
 PKG = Path(__file__).resolve().parents[1] / "hyperspace"
 
@@ -49,11 +49,31 @@ def build(rig, render_graph=None, devs=None):
     return graphview.build(rig.router.table, rig.reg, rig.router, devs, render_graph, None)
 
 
+def views(*sw):
+    return [View(s, (640, 360)) for s in sw]
+
+
 def thru(w, effects, *shows, look: str = "off") -> G.Graph:
     """The frame `w` draws on one window per state of `shows` (each
     output's wiring, `tests/wiredframe.py`), its look-back as `look` says."""
     return G.build_graph(views(*(Switches() for _ in shows)),
                          wired_wiring(wired_for(w, *shows, look=look)), effects=effects)
+
+
+def stacked(effects, wiring=None) -> G.Wiring:
+    """`wiring` (None: the default) with `effects` its run — those no wire
+    or placement of it takes, in the order given: what the order-built
+    stack ran for a wiring that said no run, and what a load lands for an
+    old loadable patch with them on (a graph fixture says its run)."""
+    from dataclasses import replace
+
+    wiring = wiring if wiring is not None else G.Wiring()
+    if wiring.run is not None:
+        return wiring
+    taken = {e.name for e in wiring.placed}
+    taken |= {n for w in wiring.wires if not G.is_aux(w) for n in (w.src, w.node)
+              if G.wire_node_kind(n) == "effect"}
+    return replace(wiring, run=tuple(e for e in effects if e not in taken))
 
 
 def owner_of(view, pid):
@@ -116,6 +136,18 @@ def test_params_group_under_the_render_node_that_owns_them(rig):
     assert graphview.home(view.node("lfo.1")) == graphview.PATCH_SECTION
     assert graphview.home(view.node(graphview.ANALYZER)) == graphview.META_SECTION
     assert graphview.home(view.node("group:tempo")) == graphview.META_SECTION
+
+
+class FakeDevice(devices.Base):
+    def __init__(self, role, kind, schemes, ports, *, connected=True):
+        super().__init__(role, io=object() if connected else None)
+        self.kind = kind
+        self.schemes = self.feeds = schemes
+        self._ports = ports
+
+    @property
+    def sources(self):
+        return self._ports if self.io is not None else ()
 
 
 def test_the_render_graphs_edges_are_image_cables_including_a_placed_effect():
@@ -198,6 +230,20 @@ def test_the_routing_page_and_the_graph_page_show_one_table(rig):
 
 def test_the_graph_page_sits_after_routing():
     assert PAGE_KEYS.index("graph") == PAGE_KEYS.index("routing") + 1
+
+
+def _in_editor(rig, fn):
+    """Run `fn` on the panel's editor context inside a frame (what a
+    click on the canvas would do)."""
+    st = ui_graph._state(rig.panel)
+    imgui.new_frame()
+    imgui.begin("probe")
+    ed.set_current_editor(st["editor"])
+    ed.begin("##graph", imgui.ImVec2(400, 400))
+    fn()
+    ed.end()
+    imgui.end()
+    imgui.end_frame()
 
 
 def test_the_editor_context_is_made_once_kept_across_a_reload_and_destroyed_on_close(rig,

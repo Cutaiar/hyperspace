@@ -14,20 +14,43 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from support.unwired_thumbs import SIZE, UNWIRED, S, _renderer, _views
-from test_thumbnails import _px, _wire
+from test_thumbnails import SIZE, S, _px, _views, _wire
 from test_ui_shell import rig as shell_rig
 
-from hyperspace import render
+from hyperspace import graphview, render
 from hyperspace.outputs import PreviewTextures
 
 rig = shell_rig
+
+UNWIRED = graphview.UNWIRED_PIC
+
 
 @pytest.fixture(autouse=True)
 def _every_frame(monkeypatch):
     """These tests are of what a thumbnail is, not how often: each wish is
     copied at once (`test_thumb_rate.py` is the rate's)."""
     monkeypatch.setattr(PreviewTextures, "due", lambda self, name, how, now: True)
+
+
+def _renderer(ctx, extra=()):
+    """The scene through kaleido to output 1; `wave` fed by the scene and
+    feeding nothing, `acid` fed by nothing: both unreached."""
+    r = render.Renderer(ctx)
+    # (the thumbnails' clock held still: on the wall clock, a frame slower than
+    # `THUMB_DROP_S` — a loaded CI runner compiling six effects — drops the
+    # names it just made at the frame's end, and the counts here go wrong)
+    r.thumbs.clock = lambda: 0.0
+    r.ghost.state.on = False
+    for n in ("kaleido", "wave", "acid", *extra):
+        r.fx.state.values[n].update(on=True, mix=1.0)
+    assert not r.fx.compile_all()
+    r.wiring = _wire(("shape", "scene.geometry"), ("scene", "kaleido.image"),
+                     ("kaleido", "output.1.image"), ("scene", "wave.image"),
+                     nodes=({"kind": "effect", "file": "kaleido"},
+                            {"kind": "effect", "file": "wave"},
+                            {"kind": "effect", "file": "acid"},
+                            *({"kind": "effect", "file": n} for n in extra)))
+    return r
 
 
 def _thumb(r, name: str) -> np.ndarray:

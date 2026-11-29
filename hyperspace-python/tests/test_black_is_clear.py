@@ -15,7 +15,7 @@ import json
 
 import numpy as np
 import pytest
-from support.black_is_clear import Still, _built, _media, _passes, _renderer, _section
+from test_media_render import Still, _media
 
 from hyperspace import glsl, graphview, masks, media_tex, view
 from hyperspace import graph as G
@@ -44,6 +44,14 @@ void main() {
     f_color = vec4(c.rgb * c.a, c.a) * u_alpha;
 }
 """
+
+
+def _section(keys=None, wires=(("scene", "output.all.image"),), nodes=()):
+    d = {"frame": "wired", "nodes": list(nodes),
+         "wires": [{"from": a, "to": b} for a, b in wires]}
+    if keys is not None:
+        d["keys"] = keys
+    return d
 
 
 # ---------------------------------------------------------------- no GL
@@ -110,6 +118,11 @@ def test_screen_is_appended_to_the_blends():
 
 
 # ---------------------------------------------------------------- the build
+
+def _built(keys, wires, nodes=(), effects=()):
+    from hyperspace.outputs import Switches, View
+    spec = G.read_graph(_section(keys, wires, nodes))
+    return G.build_graph([View(Switches(), (64, 48))], spec.wiring(), effects=effects)
 
 
 def test_a_keyed_node_is_read_through_its_key_by_every_consumer():
@@ -489,6 +502,10 @@ def _oracle(px: np.ndarray, *, measure=0, level=0.02, soft=0.1, keep=True, inver
     return np.concatenate([out_rgb, cover], -1) * alpha * 255.0
 
 
+def _renderer(ctx, media):
+    from test_media_render import _renderer as make
+    return make(ctx, media, wires=[G.Wire("media.a", "output.1.image")])
+
 
 def _fit(r, size=(W, H), alpha=1.0, key=None) -> np.ndarray:
     """Channel a fitted (stretch) at `size`, read back rows top first, as ints."""
@@ -557,6 +574,11 @@ def test_a_channel_nothing_keys_is_the_plain_pass_byte_for_byte(ctx):
             before = np.frombuffer(out.read(), np.uint8).reshape(size[1], size[0], 4)[::-1]
             assert (got == before.astype(int)).all(), (fit, alpha)
 
+
+def _passes(ctx):
+    from hyperspace.render import Renderer
+    r = Renderer(ctx)
+    return r, r.mask_passes()
 
 
 def _premultiplied(px: np.ndarray) -> np.ndarray:
