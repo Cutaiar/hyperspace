@@ -13,8 +13,9 @@ The proposals were judged by two independent skeptics; do what they approved, no
    Run Python with the main checkout's venv (path in your task); never `uv sync` in the worktree.
    Before changing anything, from the worktree's `hyperspace-python/`:
    `<venv python> tools/suite_audit.py check <audit dir> <cluster> --noise --base <base>`
-   records the lines run order alone misses, so step 5 doesn't count them. (Skip it if
-   `<audit dir>/noise/<cluster>.json` exists.)
+   records the lines run order alone misses and the tests that fail before any change,
+   so step 5 judges your change, not the platform. (Skip it if
+   `<audit dir>/noise/<cluster>.json` exists; step 5 refuses to run without it.)
 2. Change tests only. Nothing under `hyperspace-python/hyperspace/` changes.
 3. For each approved proposal in `<audit dir>/plan.json` under your cluster: delete,
    merge, parametrize, demote (conftest's tier tables in `tests/conftest.py`) or speed up
@@ -25,7 +26,7 @@ The proposals were judged by two independent skeptics; do what they approved, no
 4. Run the cluster's files: `<venv python> -m pytest -q -n2 --all <files>`. Compare
    failures with the base branch's: on Linux some UI tests fail before any change.
 5. Run `<venv python> hyperspace-python/tools/suite_audit.py check <audit dir> <cluster> --base <base> [new test files]`
-   from the worktree. It must report 0 lines no longer reached. If it doesn't, restore
+   from the worktree. It must report 0 lines no longer reached and 0 tests newly failing (exit 0). If it doesn't, restore
    tests (or assertions) until it does; a proposal you could not apply without losing
    lines is reverted and reported, not forced.
 6. Commit on `test-audit/<cluster>` with a message that says what was cut and what holds

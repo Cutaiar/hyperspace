@@ -28,8 +28,15 @@ with one footprint can assert different things. The audit's agents read it as a 
 
 `check` is the one hard rule of applying the plan: the cluster's surviving tests,
 run under coverage in the changed tree, still reach every line the cluster's
-original tests reached. The app's code must be untouched (`--base`, default
-`origin/main`), so the line numbers still mean the same lines.
+original tests reached, fixtures' setup and teardown included (`footprints_all.json`),
+and no test fails that passed before. The app's code must be untouched (`--base`,
+default `origin/main`), so the line numbers still mean the same lines. `--noise`, on
+the unchanged tree first, records what that tree misses on run order alone and which
+tests fail before any change; a line only failing tests reach is excused only while
+every one of them is still there and still failing.
+
+`plan` trusts a file only if it passes `validate`, and a verdict only if it is newer
+than the proposals it judges: an invalid proposals file approves nothing.
 
 Standard library only, except `coverage` and `check`, which import coverage.
 """
@@ -52,6 +59,7 @@ ACTIONS = {"delete", "merge", "parametrize", "demote", "speedup", "rewrite"}
 REDUCING = {"delete", "merge", "parametrize", "demote"}
 SCORES = ("veracity", "effectiveness", "relevance", "gravity")
 LENSES = ("behavior", "history")
+PHASES = ("setup", "run", "teardown")
 
 
 # --------------------------------------------------------------------------- pytest plugin
@@ -60,6 +68,27 @@ LENSES = ("behavior", "history")
 
 def pytest_addoption(parser):
     parser.addoption("--suite-audit-out", default=None)
+    parser.addoption("--suite-audit-outcomes", default=None)
+
+
+_OUTCOMES: dict[str, str] = {}
+
+
+def pytest_runtest_logreport(report):
+    # on xdist's controller too: it replays every worker's reports
+    was = _OUTCOMES.get(report.nodeid)
+    if report.failed:
+        _OUTCOMES[report.nodeid] = "failed"
+    elif report.skipped and was != "failed":
+        _OUTCOMES[report.nodeid] = "skipped"
+    elif was is None:
+        _OUTCOMES[report.nodeid] = "passed"
+
+
+def pytest_sessionfinish(session):
+    out = session.config.getoption("--suite-audit-outcomes", None)
+    if out and not hasattr(session.config, "workerinput"):
+        Path(out).write_text(json.dumps(_OUTCOMES))
 
 
 def pytest_collection_finish(session):
@@ -193,9 +222,13 @@ def cmd_coverage(d: Path, rest: list[str]) -> None:
                  env_extra={"COVERAGE_FILE": str(cov)})
     if not cov.exists():
         sys.exit(f"no coverage data (pytest exit {rc})")
+    # the test body alone, for the agents' hints (a session fixture's setup lands on
+    # whichever test came first); every phase, fixtures included, for check's gate
     footprints = _footprints(cov, phases=("run",))
     (d / "footprints.json").write_text(json.dumps(footprints))
-    print(f"pytest exit {rc}; footprints for {len(footprints)} tests -> {d / 'footprints.json'}")
+    (d / "footprints_all.json").write_text(json.dumps(_footprints(cov, phases=PHASES)))
+    print(f"pytest exit {rc}; footprints for {len(footprints) - 1} tests -> {d / 'footprints.json'}"
+          f" (and footprints_all.json, with setup and teardown, for check)")
 
 
 def _need_cov() -> None:
@@ -369,20 +402,32 @@ def _known(d: Path) -> dict[str, str]:
     return out
 
 
-def cmd_validate(d: Path, file: Path) -> int:
-    known = _known(d)
-    doc = json.loads(file.read_text())
+def _problems(d: Path, file: Path, known: dict[str, str]) -> list[str]:
+    """What is wrong with a proposal file (`proposals/<cid>.json`) or a verdict file
+    (`verdicts/<cid>.<lens>.json`); `plan` runs the same checks and trusts no file
+    that fails them."""
+    try:
+        doc = json.loads(file.read_text())
+    except (OSError, ValueError) as e:
+        return [f"unreadable: {e}"]
     errs = []
     cid = doc.get("cluster")
     if "lens" in doc:                                   # a verdict file
         if doc["lens"] not in LENSES:
             errs.append(f"lens {doc['lens']!r} is not one of {LENSES}")
+        if file.name != f"{cid}.{doc.get('lens')}.json":
+            errs.append(f"a verdict file for cluster {cid!r}, lens {doc.get('lens')!r} "
+                        f"is named {cid}.{doc.get('lens')}.json, not {file.name}")
         prop = d / "proposals" / f"{cid}.json"
         want = set()
         if prop.exists():
-            want = {p["id"] for p in json.loads(prop.read_text())["proposals"]
-                    if p["action"] in REDUCING}
-        got = {v.get("id") for v in doc.get("verdicts", [])}
+            want = {p.get("id") for p in json.loads(prop.read_text()).get("proposals", [])
+                    if p.get("action") in REDUCING}
+        ids = [v.get("id") for v in doc.get("verdicts", [])]
+        dup = sorted({i for i in ids if ids.count(i) > 1})
+        if dup:
+            errs.append(f"more than one verdict for: {dup}")
+        got = set(ids)
         for v in doc.get("verdicts", []):
             if not isinstance(v.get("upheld"), bool) or not v.get("reason"):
                 errs.append(f"verdict {v.get('id')}: needs upheld (true/false) and a reason")
@@ -391,6 +436,8 @@ def cmd_validate(d: Path, file: Path) -> int:
         if got - want:
             errs.append(f"verdicts for proposals that aren't reducing ones of {cid}: {sorted(got - want)}")
     else:                                               # a proposal file
+        if file.name != f"{cid}.json":
+            errs.append(f"proposals for cluster {cid!r} go in {cid}.json, not {file.name}")
         seen_tests, seen_ids = {}, set()
         for p in doc.get("proposals", []):
             pid = p.get("id", "?")
@@ -414,11 +461,13 @@ def cmd_validate(d: Path, file: Path) -> int:
                     seen_tests[t] = pid
             sc = p.get("scores", {})
             for k in SCORES:
-                if not isinstance(sc.get(k), int) or not 0 <= sc[k] <= 3:
+                v = sc.get(k)
+                if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 3:
                     errs.append(f"{pid}: scores.{k} must be an integer 0-3")
             if p.get("action") in {"merge", "parametrize"} and not p.get("into"):
                 errs.append(f"{pid}: a {p['action']} says what it becomes (into)")
-            if not isinstance(p.get("after"), int) or p["after"] < 0:
+            a = p.get("after")
+            if not isinstance(a, int) or isinstance(a, bool) or a < 0:
                 errs.append(f"{pid}: after (test cases left once applied) must be an integer >= 0")
             for k in ("rationale", "assurance_kept", "risk"):
                 if not p.get(k):
@@ -426,6 +475,11 @@ def cmd_validate(d: Path, file: Path) -> int:
         for w in doc.get("weak", []):
             if w.get("test") not in known:
                 errs.append(f"weak: {w.get('test')!r} is not a collected test id")
+    return errs
+
+
+def cmd_validate(d: Path, file: Path) -> int:
+    errs = _problems(d, file, _known(d))
     for e in errs:
         print("✗", e)
     print("ok" if not errs else f"{len(errs)} problem(s) in {file}")
@@ -442,7 +496,8 @@ def cmd_plan(d: Path) -> None:
         for t in json.loads(p.read_text())["tests"]:
             secs_by_test[t["id"]] = t.get("seconds", 0.0)
             cases[t["id"]] = t.get("cases", 1)
-    plan = {"clusters": {}, "weak": [], "cross_cluster": [], "missing": []}
+    known = _known(d)
+    plan = {"clusters": {}, "weak": [], "cross_cluster": [], "missing": [], "untrusted": []}
     removed = saved = 0.0
     for c in index:
         cid = c["id"]
@@ -450,17 +505,33 @@ def cmd_plan(d: Path) -> None:
         if not pp.exists():
             plan["missing"].append(cid)
             continue
+        bad = _problems(d, pp, known)
+        if bad:
+            # an invalid proposals file approves nothing: none of it is applied
+            plan["untrusted"].append({"file": pp.name, "problems": bad})
+            plan["clusters"][cid] = {"approved": [], "rejected": [], "blocked": bad}
+            continue
         props = json.loads(pp.read_text())
         verdicts = {}
         for lens in LENSES:
             vp = d / "verdicts" / f"{cid}.{lens}.json"
-            if vp.exists():
-                for v in json.loads(vp.read_text()).get("verdicts", []):
-                    verdicts.setdefault(v["id"], {})[lens] = v
+            if not vp.exists():
+                continue
+            why = _problems(d, vp, known)
+            if vp.stat().st_mtime < pp.stat().st_mtime:
+                # written before these proposals: it judged other proposals, maybe
+                # under the same ids
+                why.append("older than the proposals it would judge")
+            if why:
+                plan["untrusted"].append({"file": vp.name, "problems": why})
+                continue
+            for v in json.loads(vp.read_text()).get("verdicts", []):
+                verdicts.setdefault(v["id"], {})[lens] = v
         approved, rejected = [], []
         for p in props["proposals"]:
             vs = verdicts.get(p["id"], {})
             if p["action"] in REDUCING:
+                # both lenses, from trusted files, upheld it
                 ok = len(vs) == len(LENSES) and all(v["upheld"] for v in vs.values())
             else:
                 ok = True                               # speedup / rewrite keep the test
@@ -489,6 +560,8 @@ def cmd_plan(d: Path) -> None:
     print(json.dumps(plan["totals"], indent=1))
     if plan["missing"]:
         print(f"clusters with no proposals file: {plan['missing']}")
+    for u in plan["untrusted"]:
+        print(f"untrusted, so not used: {u['file']}: {'; '.join(u['problems'][:3])}")
 
 
 # --------------------------------------------------------------------------- check
@@ -504,47 +577,75 @@ def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = 
         print("the app's code changed; consolidating touches tests only:\n" + diff.stdout)
         return 2
     cluster = json.loads((d / "clusters" / f"{cid}.json").read_text())
-    base_fp = json.loads((d / "footprints.json").read_text())
+    gate = d / "footprints_all.json"
+    if not gate.exists():
+        print(f"no {gate}: run `coverage` (this version writes it)")
+        return 2
+    base_fp = json.loads(gate.read_text())
     names = base_fp.pop("__files__")
-    before = set()
+    # the file index is by sorted path, so both sides are compared through the path
+    def keyed(keys, table):
+        return {(table.get(str(k // 100000)), k % 100000) for k in keys}
+    reached_by = defaultdict(set)                       # line -> the cluster's cases that ran it
     for ids in json.loads((d / "clusters" / f"{cid}.cases.json").read_text()).values():
         for t in ids:
-            before.update(base_fp.get(t, []))
+            for line in keyed(base_fp.get(t, []), names):
+                reached_by[line].add(t)
+    before = set(reached_by)
     files = [f for f in cluster["files"] if (ROOT / f).exists()] + extra
     scratch = d / "check" / cid
     scratch.mkdir(parents=True, exist_ok=True)
-    cov = scratch / ".coverage"
-    if cov.exists():
-        cov.unlink()
+    cov, outcomes = scratch / ".coverage", scratch / "outcomes.json"
+    for f in (cov, outcomes):
+        if f.exists():
+            f.unlink()
     rc = _pytest(["--all", "-q", "-n", "2", "--cov=hyperspace", "--cov-context=test",
-                  "--cov-report=", "--timeout=300", *files], env_extra={"COVERAGE_FILE": str(cov)})
-    if not cov.exists() or not cov.stat().st_size:
-        print(f"no coverage data (pytest exit {rc})")
+                  "--cov-report=", "--timeout=300", f"--suite-audit-outcomes={outcomes}", *files],
+                 env_extra={"COVERAGE_FILE": str(cov)})
+    if not cov.exists() or not cov.stat().st_size or not outcomes.exists():
+        print(f"no coverage data or outcomes (pytest exit {rc})")
         return 2
-    now = _footprints(cov)
+    now = _footprints(cov, phases=PHASES)
     now_names = now.pop("__files__")
-    # the file index is by sorted path, so map both through the path
-    def keyed(keys, table):
-        return {(table.get(str(k // 100000)), k % 100000) for k in keys}
+    ran = json.loads(outcomes.read_text())
     after = set()
     for v in now.values():
         after |= keyed(v, now_names)
-    lost = keyed(before, names) - after
-    # Lines an unchanged tree misses too: run order (a cache warmed by whichever test
-    # came first, on whichever worker). `--noise` on the untouched tree records them.
+    lost = before - after
+    failed_now = {t for t, o in ran.items() if o == "failed"}
+
+    # The unchanged tree, first (`--noise`): what it misses only because of run order
+    # (a cache warmed by whichever test came first, on whichever worker) is excused;
+    # what it misses because the tests that reach it fail (on Linux some do before any
+    # change) is not, and stays checked against those tests below.
     noise_file = d / "noise" / f"{cid}.json"
     if noise_run:
+        order = sorted([f, n] for f, n in lost
+                       if any(ran.get(t) == "passed" for t in reached_by[(f, n)]))
         noise_file.parent.mkdir(exist_ok=True)
-        noise_file.write_text(json.dumps(sorted([f, n] for f, n in lost)))
-        print(f"pytest exit {rc}; cluster {cid}: {len(lost)} lines missed by the unchanged tree "
-              f"(run order) -> {noise_file}")
-        return 0 if rc == 0 else 1
-    noise = {tuple(x) for x in json.loads(noise_file.read_text())} if noise_file.exists() else set()
+        noise_file.write_text(json.dumps({"order": order, "failing": sorted(failed_now)}))
+        print(f"pytest exit {rc}; cluster {cid}: {len(order)} lines missed by the unchanged tree "
+              f"on run order alone, {len(failed_now)} tests failing before any change -> {noise_file}")
+        return 0
     if not noise_file.exists():
         print(f"no {noise_file}: run `check {cid} --noise` on the unchanged tree first")
-    lost = sorted(lost - noise)
+        return 2
+    noise = json.loads(noise_file.read_text())
+    order = {tuple(x) for x in noise["order"]}
+    failing_before = set(noise["failing"])
+    new_failures = sorted(failed_now - failing_before)
+    # a line only failing tests reached is excused while every one of them is still
+    # here and still failing: their assertions are untouched
+    excused = {line for line in lost - order
+               if reached_by[line] <= failing_before and all(ran.get(t) == "failed"
+                                                             for t in reached_by[line])}
+    lost = sorted(lost - order - excused)
     print(f"pytest exit {rc}; cluster {cid}: {len(before)} lines before, {len(lost)} no longer "
-          f"reached ({len(noise)} order-dependent lines ignored)")
+          f"reached ({len(order)} order-dependent and {len(excused)} reached only by tests "
+          f"failing before and after are not counted); {len(new_failures)} tests failing "
+          f"that passed before")
+    for t in new_failures[:40]:
+        print(f"  newly failing: {t}")
     by_file = defaultdict(list)
     for f, n in lost:
         by_file[f].append(n)
@@ -555,7 +656,7 @@ def cmd_check(d: Path, cid: str, base: str, extra: list[str], noise_run: bool = 
             print(f"  {n:5d}  {src[n - 1].strip() if 0 < n <= len(src) else ''}")
         if len(ns) > 40:
             print(f"  ... {len(ns) - 40} more")
-    return 0 if not lost and rc == 0 else 1
+    return 0 if not lost and not new_failures else 1
 
 
 # --------------------------------------------------------------------------- main
