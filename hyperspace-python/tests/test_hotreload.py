@@ -298,10 +298,11 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # segment is cold: a worker module, its threads outlive a reload
     # hot_slots is what a hot class's slots stand on across a reload
     # imgui_gl holds the control window's backend: one live object, made at launch
+    # remote_panel holds the panel's socket and frame file, open from launch to exit
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
     cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "segment", "hot_slots",
-            "imgui_gl"}
+            "imgui_gl", "remote_panel"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(_watched()), sorted((names - cold) ^ set(_watched()))
 

@@ -147,6 +147,8 @@ from .params import Registry, build_meta
 from .pinch import install as install_pinch
 from .players import Players
 from .pointer import Pointer, Through
+from .remote_panel import RemotePanel
+from .remote_panel import paths as remote_paths
 from .render import Renderer
 from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_desk
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
@@ -2121,6 +2123,10 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
                         "(no fullscreen, no overlay, no later outputs) and the controls "
                         "come to the front; this Mac's remembered window spots are "
                         "neither used nor overwritten")
+    p.add_argument("--remote-panel", metavar="BASE", default=None,
+                   help="draw the control panel for another program's window: "
+                        "BASE.sock takes its input, BASE.frame holds the pixels "
+                        "(remote_panel.py); the control window stays hidden")
     return p.parse_args(argv)
 
 
@@ -2156,6 +2162,8 @@ def main(argv: list[str] | None = None) -> None:
     # with no list) and the controls; output 1's window is the render window.
     # On a laptop the show machine's windows.json is not read: its spots are the show machine's
     slots, ctrl_win = _windows(_overlay_allowed(cfg), cfg, None if args.laptop else home, root_win, want)
+    if args.remote_panel:
+        glfw.hide_window(ctrl_win)
     render_win = slots[0].win                 # None when no display shows output 1
     if args.laptop:
         glfw.focus_window(ctrl_win)       # the controls in front of the render window
@@ -2197,6 +2205,11 @@ def main(argv: list[str] | None = None) -> None:
     apply_style()
     load_fonts()
     impl = ControlRenderer(ctrl_win)
+    remote = None
+    if args.remote_panel:
+        remote = RemotePanel(*remote_paths(args.remote_panel))
+        remote.open()
+        print(f"remote panel: {remote.socket_path} · {remote.frame_path}", file=sys.stderr)
     install_pinch()     # the trackpad's pinch, which GLFW drops: GRAPH zooms on it
     io = imgui.get_io()
     # hot-reloaded panel code can raise mid-window; let imgui unwind the
@@ -2660,6 +2673,8 @@ def main(argv: list[str] | None = None) -> None:
             # last frame's. The render window has no imgui to defer to.
             imgui.set_current_context(ui_ctx)
             impl.process_inputs()
+            if remote is not None:
+                remote.feed(io)
             imgui.new_frame()
             keys.typing = io.want_capture_keyboard
             # the one frame clock: keys' hold timing, the tempo clock and the
@@ -2676,7 +2691,11 @@ def main(argv: list[str] | None = None) -> None:
 
             imgui.render()
             ui_browse.scrub(panel, imgui.get_draw_data())    # a deleted icon texture: see there
+            if remote is not None:
+                remote.target(ui_gl)
             impl.render(imgui.get_draw_data())
+            if remote is not None:
+                remote.publish()
             # the GRAPH canvas into its tap, from the lists just drawn, on a frame
             # a channel asked for `panel:graph` (replay.py)
             replay.grab(panel.canvas_tap, impl, imgui.get_draw_data(), panel.canvas_px)
@@ -2697,7 +2716,8 @@ def main(argv: list[str] | None = None) -> None:
     # (its GRAPH page's node editor context)
     if display_list is not None:
         _quiet(display_list.close)
-    close_all(audio, watchdog, awake, panel, *host.adapters, publishers, segmenters)
+    close_all(audio, watchdog, awake, panel, *host.adapters, publishers, segmenters,
+              *([remote] if remote is not None else []))
     impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash
     glfw.terminate()
