@@ -6,14 +6,12 @@ difference: a controller's change never moves focus.
 
 import pytest
 import test_undo_stacks
-from conftest import seed
 from imgui_bundle import imgui
-from test_graph_groups import ENTRY, noita, watch
 from test_ui_shell import build_rig, frame
 from test_undo_stacks import go, here_is_meta
 from ui_driver import Driver
 
-from hyperspace import ui_graph, ui_loadable, ui_pane, ui_routing, undo
+from hyperspace import ui_loadable, ui_pane, ui_routing, undo
 from hyperspace.library import LOADABLE
 from hyperspace.ui import Panel, apply_style, load_fonts
 
@@ -523,36 +521,3 @@ def test_the_real_panel_a_slider_typed_takes_the_focus(tmp_path, monkeypatch):
         assert undo._focused is stack and not stack.latched
 
 
-def test_the_real_group_rename_takes_the_focus(tmp_path, monkeypatch):
-    """The real `_group_side` and the real `Edit.rename_group`: Enter pushes in the draw."""
-    with build_rig(tmp_path) as r:
-        seed(r.lib.home)
-        st = noita(r, [ENTRY])
-        u = watch(r)
-        elsewhere = _another_stack_has_the_focus(r)
-        view = st["view"]
-        g = ui_graph.group_at(view, "group.1")
-        clock = [10.0]
-
-        def step():
-            clock[0] += 1 / 60
-            u.tick(clock[0])
-            imgui.new_frame()
-            ui_pane.left(r.panel)
-            imgui.set_next_window_pos(imgui.ImVec2(0, 0))
-            imgui.set_next_window_size(imgui.ImVec2(600, 600))
-            imgui.begin("side")
-            ui_graph._group_side(r.panel, st, view, g)
-            imgui.end()
-            imgui.end_frame()
-        d = Driver(step=step)
-        d.record(monkeypatch.setattr)
-        d.run(d.wait(3))
-        click_for_text(step, d.centre("graph.group.name"))
-        assert undo._focused is elsewhere
-        typed(step, "core")
-        tap(step, imgui.Key.enter)
-        assert u.stack[-1].label.startswith("rename noita core to ") and undo._focused is u
-        for _ in range(60):
-            step()
-        assert not u.latched

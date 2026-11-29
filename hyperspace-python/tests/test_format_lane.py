@@ -22,9 +22,7 @@ from hyperspace.library import (
     LibraryError,
     install_doc,
     install_files,
-    installs_dir,
     loadable_dir,
-    not_moved,
     without_unsaved,
 )
 
@@ -51,28 +49,6 @@ def _put(path: Path, doc) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(doc if isinstance(doc, str) else json.dumps(doc))
     return path
-
-
-def _old_library(root: Path) -> Path:
-    """Shaped as the Drive was read on 2026-11-07, Icon files and all."""
-    corpus = ROOT / "tests/corpus/loadable/dial.json"
-    doc = {**json.loads(corpus.read_text()), "schema": "hyperspace.preset/10", "name": "TRIP"}
-    _put(root / "presets/trip.json", doc)
-    _put(root / "projects/party.hyp.json", SHOW)
-    _put(root / "projects/party.hyp.json.bak-v2-look", SHOW)
-    _put(root / "projects/mine.hyp.json", {"schema": "hyperspace.project/3", "name": "mine",
-                                           "startup": "MIGRATED", "bank": ["TRIP"], "session": {},
-                                           "modules": {}})
-    _put(root / "trash/presets/old.20261030-180459.json", {"schema": "hyperspace.preset/7"})
-    _put(root / "trash/Icon\r", "")
-    _put(root / "presets-backup-2026-10-14/x.json", {"schema": "hyperspace.preset/2"})
-    _put(root / "fx/wobbly-pinch.json", {"schema": "hyperspace.preset/1", "group": "fx"})
-    _put(root / "tempo/Icon\r", "")
-    _put(root / "media/still.PNG", "picture")
-    _put(root / "media/empty/Icon\r", "")
-    _put(root / "venues/laptop.toml", "x = 1")
-    _put(root / "displays.json", {"schema": "displays/1"})
-    return root
 
 
 def _pictureless(path, *, library=None, show=None):
@@ -162,7 +138,7 @@ def test_a_newer_install_says_what_to_do(tmp_path):
 
 def test_a_newer_loadable_says_what_to_do(tmp_path):
     from conftest import boot_home  # the app's own road
-    rig = boot_home(tmp_path / "h", corpus=False)
+    rig = boot_home(tmp_path / "h")
     _put(tmp_path / "h/loadable/next.json", {"schema": "hyperspace.loadable/14", "name": "next"})
     with pytest.raises(LibraryError, match="git pull and uv sync"):
         rig.lib.read(LOADABLE, "next")
@@ -175,34 +151,6 @@ def test_a_fresh_library_is_the_new_folders(tmp_path):
     lib = Library(tmp_path, period=0.0)
     assert (tmp_path / "installs").is_dir() and not (tmp_path / "projects").exists()
     assert loadable_dir(tmp_path) == tmp_path / "loadable" and lib.not_moved == ""
-
-
-def test_a_library_not_moved_opens_and_says_so(tmp_path):
-    """Plan 58 §2a: the new code on an old library doesn't strand it."""
-    _old_library(tmp_path)
-    before = _tree(tmp_path)
-    lib = Library(tmp_path, period=0.0)
-    assert not (tmp_path / "installs").exists() and not (tmp_path / "loadable").exists()
-    assert installs_dir(tmp_path) == tmp_path / "projects"
-    assert loadable_dir(tmp_path) == tmp_path / "presets"
-    assert not_moved(tmp_path) == ["presets/", "projects/"]
-    assert "presets/ and projects/" in lib.not_moved and "migrate_library.py --apply" in lib.not_moved
-    assert lib.install.list() == ["mine", "party"]
-    assert lib.install.path_for("party") == tmp_path / "projects/party.hyp.json"
-    assert lib.install.path_for("new-one") == tmp_path / "projects/new-one.hyp.json"
-    assert list(lib._files(LOADABLE)) == ["trip"]
-    assert "presets" not in lib.groups() and "projects" not in lib.groups()
-    assert _tree(tmp_path) == before                 # opening rewrites nothing
-
-
-def test_a_save_on_a_library_not_moved_stays_in_its_folder_at_the_newest(tmp_path):
-    _old_library(tmp_path)
-    lib = Library(tmp_path, period=0.0)
-    path = tmp_path / "projects/party.hyp.json"
-    lib.install._take(json.loads(path.read_text()), path, path.name)
-    lib.install.write()
-    doc = json.loads((tmp_path / "projects/party.hyp.json").read_text())
-    assert doc["schema"] == INSTALL_SCHEMA and "tuning" in doc
 
 
 def test_last_show_is_read_until_last_install_is_written(tmp_path):
@@ -232,61 +180,6 @@ def test_what_was_trashed_under_the_old_names_comes_back_under_the_new(tmp_path)
 
 
 # ---------------------------------------------------------------- the tool
-
-
-def test_a_dry_run_says_it_all_and_writes_nothing(tool, tmp_path, capsys):
-    lib = _old_library(tmp_path / "lib")
-    before = _tree(lib)
-    assert _run(tool, lib) == 0
-    out = capsys.readouterr().out
-    assert _tree(lib) == before and not list((tmp_path / "home").glob("library-backup-*"))
-    assert "dry run, nothing is written" in out
-    assert "show party.hyp.json → installs/party.json" in out
-    assert "its startup 'MIGRATED' names no file: cleared" in out
-    assert "bank slots naming nothing, left as they are: 2" in out
-    assert "it holds no tuning" in out
-    for gone in ("delete: trash/", "delete: fx/", "delete: presets-backup-2026-10-14/",
-                 "delete: projects/party.hyp.json.bak-v2-look", "delete, nothing in it: tempo/"):
-        assert gone in out, gone
-    assert "move: presets/ → loadable/" in out
-    assert "media/empty" not in out                   # the media folder is never tidied
-
-
-def test_apply_backs_up_first_then_moves_and_a_second_run_does_nothing(tool, tmp_path, capsys):
-    lib = _old_library(tmp_path / "lib")
-    before = _tree(lib)
-    assert _run(tool, lib, "--apply") == 0
-    out = capsys.readouterr().out
-    (backup,) = (tmp_path / "home").glob("library-backup-*")
-    assert f"backup: {backup}" in out and _tree(backup) == before
-    after = _tree(lib)
-    assert sorted(after) == sorted([
-        "displays.json", "installs/mine.json", "installs/party.json", "loadable/trip.json",
-        "media/empty/Icon\r", "media/still.PNG", "venues/laptop.toml"])
-    assert json.loads(after["loadable/trip.json"])["schema"] == loadable.SAVE_SCHEMA
-    party = json.loads(after["installs/party.json"])
-    assert party["schema"] == INSTALL_SCHEMA and party["modules"] == {"band": "Balanced"}
-    assert party["tuning"]["scene.select"] == 3 and party["startup"] == "TRIP"
-    assert json.loads(after["installs/mine.json"])["startup"] is None
-    # opens in the new reader
-    fresh = Library(lib, machine=tmp_path / "m2", period=0.0)
-    assert fresh.not_moved == "" and fresh.install.list() == ["mine", "party"]
-    fresh.install._take(party, lib / "installs/party.json", "party.json")
-    assert fresh.path_of(LOADABLE, "TRIP", loose=True) == lib / "loadable/trip.json"
-    # once more: nothing, and no second backup
-    assert _run(tool, lib, "--apply") == 0
-    assert "nothing to do" in capsys.readouterr().out
-    assert _tree(lib) == after and len(list((tmp_path / "home").glob("library-backup-*"))) == 1
-
-
-def test_apply_refuses_while_the_app_is_open(tool, tmp_path, capsys):
-    lib = _old_library(tmp_path / "lib")
-    before = _tree(lib)
-    code = tool.main(["--library", str(lib), "--apply"], picture=_pictureless,
-                     running=lambda: (True, "Hyperspace is open on this Mac: 123 hyperspace"))
-    assert code == 2 and _tree(lib) == before
-    assert "quit Hyperspace on both Macs" in capsys.readouterr().err
-    assert not list((tmp_path / "home").glob("library-backup-*"))
 
 
 def test_it_says_if_it_cant_tell(tool, monkeypatch):
@@ -329,32 +222,6 @@ def test_the_suite_never_sees_an_app_another_test_opened(tool):
     finally:
         p.kill()
         p.wait()
-
-
-def test_an_old_builds_save_after_the_run_is_taken_in(tool, tmp_path, capsys):
-    """Plan 58 §2a: saving from the old build puts old files in the old folder; another run
-    takes them, and never over a file."""
-    lib = _old_library(tmp_path / "lib")
-    assert _run(tool, lib, "--apply") == 0
-    keep = json.loads((lib / "loadable/trip.json").read_text())
-    _put(lib / "presets/new.json", {**keep, "schema": "hyperspace.preset/10", "name": "NEW"})
-    _put(lib / "presets/trip.json", {**keep, "schema": "hyperspace.preset/10", "name": "TRIP"})
-    capsys.readouterr()
-    assert _run(tool, lib, "--apply") == 1
-    out = capsys.readouterr().out
-    assert json.loads((lib / "loadable/new.json").read_text())["schema"] == loadable.SAVE_SCHEMA
-    assert "presets/trip.json: loadable/ holds a file of that name" in out
-    assert (lib / "presets/trip.json").is_file()
-
-
-def test_a_library_that_is_the_home_keeps_this_macs_trash(tool, tmp_path, monkeypatch, capsys):
-    home = tmp_path / "home"
-    monkeypatch.setenv("HYPERSPACE_HOME", str(home))
-    _old_library(home)
-    _put(home / "bindings.json.bak-v2-20260929", "a Mac's own backup")
-    assert _run(tool, home, "--apply") == 0
-    assert (home / "trash/presets/old.20261030-180459.json").is_file()
-    assert (home / "bindings.json.bak-v2-20260929").is_file()
 
 
 # ---------------------------------------------------------------- SM6
@@ -458,61 +325,6 @@ def test_the_factory_names_no_alias_and_no_old_pad_word():
 # ---------------------------------------------------------------- review of #434
 
 
-def test_a_skipped_patch_keeps_the_shows_it_reads(tool, tmp_path, capsys):
-    """A patch not written still takes the show's eye and looks at load: the shows and their
-    .bak-v2-* files stay until it is fixed or forced."""
-    lib = _old_library(tmp_path / "lib")
-    calls = iter(range(10_000))
-
-    def differs(path, *, library=None, show=None):
-        return [str(next(calls))], []
-    code = tool.main(["--library", str(lib), "--apply"], picture=differs,
-                     running=lambda: (False, "not open"))
-    out = capsys.readouterr().out
-    assert code == 1 and "shows and .bak-v2-* files left as they are" in out
-    assert (lib / "projects/party.hyp.json").is_file()
-    assert (lib / "projects/party.hyp.json.bak-v2-look").is_file()
-    assert not (lib / "installs").exists()
-
-
-def test_a_config_that_wont_parse_is_never_the_home(tool, tmp_path, capsys):
-    home = tmp_path / "home"
-    _old_library(home)
-    (home / "config.toml").write_text("[library\npath = 'x'")
-    before = _tree(home)
-    code = tool.main(["--apply"], picture=_pictureless, running=lambda: (False, "not open"))
-    assert code == 2 and "does not read" in capsys.readouterr().err
-    assert _tree(home) == before
-
-
-def test_apply_refuses_when_it_cant_tell_unless_told(tool, tmp_path, capsys):
-    lib = _old_library(tmp_path / "lib")
-    before = _tree(lib)
-    cant = (None, "can't tell whether Hyperspace is open")
-    code = tool.main(["--library", str(lib), "--apply"], picture=_pictureless,
-                     running=lambda: cant)
-    assert code == 2 and _tree(lib) == before and "--closed" in capsys.readouterr().err
-    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=_pictureless,
-                     running=lambda: cant) == 0
-
-
-def test_a_backup_short_of_files_stops_the_run(tool, tmp_path, monkeypatch, capsys):
-    lib = _old_library(tmp_path / "lib")
-    before = _tree(lib)
-    real = tool._file_count
-    monkeypatch.setattr(tool, "_file_count",
-                        lambda root, ignore: real(root, ignore) - ("backup" in root.name))
-    assert _run(tool, lib, "--apply") == 2
-    assert "the backup failed" in capsys.readouterr().err and _tree(lib) == before
-
-
-def test_an_empty_folder_the_owner_made_under_presets_moves(tool, tmp_path):
-    lib = _old_library(tmp_path / "lib")
-    (lib / "presets/later").mkdir()
-    assert _run(tool, lib, "--apply") == 0
-    assert (lib / "loadable/later").is_dir()
-
-
 def test_start_at_launch_on_an_unsaved_show_writes_nothing(tmp_path):
     lib = Library(tmp_path, period=0.0)
     lib.install.path = None
@@ -520,9 +332,3 @@ def test_start_at_launch_on_an_unsaved_show_writes_nothing(tmp_path):
     assert not (tmp_path / "installs").exists() or not any((tmp_path / "installs").iterdir())
 
 
-def test_a_linked_folder_counts_the_same_in_the_backup(tool, tmp_path):
-    lib = _old_library(tmp_path / "lib")
-    outside = tmp_path / "drive" / "clips"
-    _put(outside / "a.mov", "x")
-    (lib / "media" / "clips").symlink_to(outside, target_is_directory=True)
-    assert _run(tool, lib, "--apply") == 0

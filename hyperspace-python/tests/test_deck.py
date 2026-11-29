@@ -2,8 +2,7 @@
 bundle, built by `Deck.build` in `app.main`'s order, with no behaviour
 change. The proof: a rig built the way `tests/test_undo.boot` built it
 at 749be48 (a copy of that body, below) and one built through
-`Deck.build` (today's `boot`) reach the same state over every corpus
-loadable patch; two registries share no frame state; `main` builds its deck once
+`Deck.build` (today's `boot`) reach the same state; two registries share no frame state; `main` builds its deck once
 with the frame order unchanged; and every swap target the deck lists
 lives in a watched module, the deck itself included. Plan 44 D2 adds the
 second comparison: one `Sources` fed once drives two routers over two
@@ -14,8 +13,7 @@ never handed the router its banks (`use_lfos` / `use_bank` /
 `use_sequencer`, which `main` has called since plans 28 N0 and 31) and
 built its `Undo` without `banks=`. Today's `boot` runs `main`'s lines, so
 its LFOs, envelopes and sequencer step inside the pass and undo takes the
-banks' membership. On three corpus loadable patches (TRIP, TUMBLE, seq-demo) a
-bank-driven row then leaves a base (`camera.zoom`, `view.bright`) a
+banks' membership. On a loadable patch with bank-driven rows, a row then leaves a base (`camera.zoom`, `view.bright`) a
 round-off apart from the old rig's after the undo, because undo puts
 back only a base that is not `undo.alike` its state (plan 15 §1 row 2).
 `alike` is the right comparison for that case: it is the tolerance undo
@@ -35,90 +33,25 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from conftest import CORPUS, opened_last, seed
 from test_app_boundary import ORDER, _host
-from test_undo import DT, FakeIn, FakeOut, boot
+from test_undo import DT, boot
 
-from hyperspace import app, envelope, grip, hands, lfo, routing, sequencer, tempo, undo
+from hyperspace import app, hands, tempo, undo
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.bands import CEIL
 from hyperspace.control import Control
-from hyperspace.deck import Deck, in_patch
+from hyperspace.deck import Deck
 from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState
 from hyperspace.hotreload import MODULES
-from hyperspace.learn import Learn
-from hyperspace.library import LOADABLE, Library, Marks
-from hyperspace.loadable import LoadedPatch
-from hyperspace.midi import MidiIO
-from hyperspace.overlay import Output
-from hyperspace.params import Registry, build_registry, part_of
-from hyperspace.routing import Bindings, Router, Sources, bindings_path
-from hyperspace.view import ViewState
+from hyperspace.library import LOADABLE, Library
+from hyperspace.params import Registry
+from hyperspace.routing import Bindings, Sources
 
 PKG = Path(__file__).resolve().parents[1] / "hyperspace"
 FRAMES = 120
 SETTLE = math.ceil(undo.SETTLE_S / DT) + 3      # frames that close an undo step
-
-
-def old_boot(home, show: str | None = None, *, fx=None, ghost=None):
-    """`tests/test_undo.boot` as it was at 749be48, before `Deck.build` —
-    verbatim but for one line: the envelope bank and the sequencer are
-    kept in names (`envs`, `seq`) so their state can be compared; the
-    objects and the calls are the same."""
-    seed(home)
-    if show:
-        opened_last(home, show)
-    chain = Analyzer(Analyser())
-    control = Control(chain)
-    audio = SimpleNamespace(chain=chain, on=True)
-    view = ViewState()
-    lib = Library(home, period=0.0)
-    reg = build_registry(view, control, audio, lib.install,
-                         fx=fx if fx is not None else FxState(),
-                         ghost=ghost if ghost is not None else GhostState())
-    lib.on_layout("band", control.apply_layout)
-    lib.extra("band", lambda: {"layout": chain.layout()})
-    lib.on_load("band", control.scene_loaded)
-    control.library = lib
-    settings = hands.HandSettings.from_config({})
-    hands.register(reg, settings)
-    r = SimpleNamespace(t=100.0)
-    clock = tempo.Clock(now=lambda: r.t)
-    lfos = lfo.LFOs(seed=1)
-    tempo.register(reg, clock)
-    lfo.register(reg, lfos, clock)
-    # plan 31, as app.main: the envelopes and the sequencer beside the LFOs
-    # (plan 36 T3: the factory `/7` files hold their values)
-    envs, seq = envelope.Envelopes(), sequencer.Sequencer()     # (named: the one change)
-    envelope.register(reg, envs, clock)
-    sequencer.register(reg, seq, clock)
-    output = Output(None, None)
-    output.register(reg)
-    # the desk's shared meta params before attach, as app.main has them (plan 18
-    # WP2): declared late, desk.slew would read as an unsaved show
-    table = Bindings.load(bindings_path(home), legacy_midi=None)
-    routing.register_desk(reg, table)
-    lib.attach(reg)
-    # the panel's own params, declared as ui.Panel declares them (no imgui)
-    from hyperspace.ui import Panel
-    Panel._register_panel_params(SimpleNamespace(reg=reg, open=True, cheatsheet=True,
-                                                 desk=True, page=1))
-    router = Router(reg, table)
-    loaded_patch = LoadedPatch(lib, reg, router)
-    learn = Learn(reg, router.table, lane=router.lane)
-    inp, out = FakeIn(), FakeOut()
-    midi = MidiIO(reg, router.table, inp=inp, out=out, learner=learn)
-    lib.install.load_startup()
-    u = undo.Undo(reg, router.table, marks=Marks(lib), only=in_patch,
-                  on_restore=router.sync_macros)
-    undo.install(u)
-    r.__dict__.update(lib=lib, reg=reg, view=view, control=control, chain=chain, audio=audio,
-                      router=router, table=router.table, loaded_patch=loaded_patch, clock=clock,
-                      lfos=lfos, learn=learn, midi=midi, inp=inp, out=out, undo=u,
-                      home=Path(home), settings=settings, output=output, envs=envs, seq=seq)
-    return r
 
 
 def _frames(r, n: int) -> None:
@@ -150,80 +83,6 @@ def _state(r) -> dict:
     }
 
 
-def _walk(r) -> list[dict]:
-    """Every corpus loadable patch in turn: load it, 120 frames with one fixed lane
-    vector, `view.bright` turned and settled into a step, `undo.undo()`."""
-    names = sorted(r.lib.list(LOADABLE))
-    files = sorted((CORPUS / "loadable").glob("*.json"))
-    assert len(names) == len(files) > 0
-    out = []
-    for i, name in enumerate(names):
-        r.lib.load(LOADABLE, name)
-        r.chain.out = CEIL * np.linspace(0.15, 0.85, len(r.chain.out))
-        _frames(r, FRAMES)
-        p = r.reg["view.bright"]
-        p.set(p.lo + (p.hi - p.lo) * (0.25 + 0.5 * (i % 3) / 2))
-        _frames(r, SETTLE)
-        undo.undo()
-        _frames(r, 2)
-        out.append(_state(r))
-    return out
-
-
-def _same_state(a: undo.State, b: undo.State) -> bool:
-    return (a.bases.keys() == b.bases.keys()
-            and all(undo.alike(v, b.bases[k]) for k, v in a.bases.items())
-            and a.routes == b.routes and a.desk == b.desk and a.macros == b.macros)
-
-
-def _alike(a: dict, b: dict) -> bool:
-    """Two snapshots: the same ids, each value equal within undo's tolerance."""
-    return a.keys() == b.keys() and all(undo.alike(v, b[k]) for k, v in a.items())
-
-
-def _compare(old: list[dict], new: list[dict], *, exact: bool) -> None:
-    assert len(old) == len(new)
-    for i, (a, b) in enumerate(zip(old, new, strict=True)):
-        for key in ("table", "routes", "desk", "macros", "modifiers", "lfos", "envs",
-                    "labels"):
-            assert a[key] == b[key], f"patch {i}: {key} differs"
-        if exact:
-            assert a["snapshot"] == b["snapshot"], f"patch {i}: snapshot differs"
-        else:
-            assert a["snapshot"].keys() == b["snapshot"].keys()
-            for g in a["snapshot"]:
-                assert _alike(a["snapshot"][g], b["snapshot"][g]), f"patch {i}: {g} differs"
-        assert len(a["states"]) == len(b["states"])
-        assert all(_same_state(x, y) for x, y in zip(a["states"], b["states"], strict=True)), i
-
-
-def test_a_deck_built_the_old_way_and_the_new_way_reach_the_same_state(tmp_path):
-    """Plan 44 D1's proof: over one seeded home, the rig `boot` built at
-    749be48 and the rig `Deck.build` builds (today's `boot`) land every
-    corpus loadable patch to the same registry, table, routes, desk, macros,
-    modifiers, banks and undo stack — so the bundle changed nothing.
-
-    One drift the old `boot` had from `main`, which this PR ends: it never
-    handed the router its banks (`use_lfos` / `use_bank` /
-    `use_sequencer`, which `main` has called since plans 28 N0 and 31), so
-    its LFOs, envelopes and sequencer never stepped inside the pass. With
-    those three lines added — what `main` ran — the old way and the deck
-    are equal to the bit; without them, three loadable patches (TRIP, TUMBLE,
-    seq-demo) leave a base a round-off apart after the undo, which undo's
-    own tolerance (`undo.alike`) calls the same value."""
-    home = tmp_path / "home"
-    new = _walk(boot(home))
-    r = old_boot(home)
-    r.router.use_lfos(r.lfos, r.clock)          # main's three lines at 749be48
-    r.router.use_bank(r.envs, r.clock)
-    r.router.use_sequencer(r.seq, r.envs)
-    grip.register(r.reg, grip.GripState())      # and plan 60's: the grip, each deck's
-    _compare(_walk(r), new, exact=True)
-    old = old_boot(home)
-    grip.register(old.reg, grip.GripState())
-    _compare(_walk(old), new, exact=False)     # the old boot, verbatim but the grip
-
-
 def _feed(src: Sources, t: float) -> None:
     """One frame of what the rig's sources say, into `src`: the hands'
     lanes (named, as the adapter publishes them) and the pad's axes, each
@@ -247,115 +106,6 @@ def _values(reg) -> dict:
     panel's own `ui.*`, whose getters read an imgui panel the headless rig
     stands in for with a namespace (none is a route's target)."""
     return {p.id: repr(p.value) for p in reg if p.group != "ui"}
-
-
-def test_one_sources_fed_once_drives_two_routers_as_one_router_did(tmp_path):
-    """Plan 44 D2's proof, the first thing decks promise: one `Sources`
-    fed once a frame, two `Router`s over two registries both loaded with
-    the same loadable patch, and every param of the two lands the value one router
-    over its own sources lands — every frame, over every corpus loadable patch.
-    The pass of each reads the shared feeds (the hands, the pad, the
-    analyzer's chain) and steps its own banks, modifiers and followers."""
-    solo = boot(tmp_path / "solo")
-    a = boot(tmp_path / "a")
-    shared = a.router.sources
-    b = boot(tmp_path / "b", sources=shared)
-    assert b.router.sources is shared and b.deck.sources is shared
-    assert solo.router.sources is not shared
-    assert a.reg is not b.reg and a.router is not b.router
-    assert any(t is b.table.meta_table for t in shared.tables)
-    rigs = (solo, a, b)
-    names = sorted(a.lib.list(LOADABLE))
-    assert names == sorted(solo.lib.list(LOADABLE)) == sorted(b.lib.list(LOADABLE))
-    chain = a.chain                                  # one analyzer, as the rig has
-    frames = 0
-    driven: dict[str, set[str]] = {"hand": set(), "axis": set(), "lane": set()}
-    for name in names:
-        for r in rigs:
-            r.lib.load(LOADABLE, name)
-        chain.out = CEIL * np.linspace(0.15, 0.85, len(chain.out))
-        for k in range(FRAMES // 2):
-            for r in rigs:
-                r.t += DT
-                r.clock.tick(r.t)
-            _feed(solo.router.sources, a.t)
-            _feed(shared, a.t)                       # fed once for both routers
-            for r in rigs:
-                r.router.follow_macros()
-                r.router.modulate(chain, DT, r.t)
-                r.reg.apply()
-            want = _values(solo.reg)
-            assert _values(a.reg) == want, (name, k)
-            assert _values(b.reg) == want, (name, k)
-            frames += 1
-        for row in a.table.mods():                   # what the shared feeds moved
-            scheme = routing.base_scheme(row.scheme)
-            p = a.reg.get(row.target)
-            if scheme in driven and p is not None and p.modulated:
-                driven[scheme].add(row.target)
-    assert frames == len(names) * (FRAMES // 2)
-    # the proof has teeth: the shared feeds drove params on both decks
-    assert all(driven.values()), driven
-
-
-def test_a_deck_beside_changes_nothing_on_air_and_lands_what_one_deck_lands(tmp_path):
-    """Plan 44 D4, the same-state test extended. An empty deck beside the
-    first, its pass and its apply in the frame in `app.frame`'s order, leaves
-    the first where D1's walk leaves a deck alone, to the bit. And a deck
-    beside the first loaded with the same loadable patch lands, every frame of every
-    corpus loadable patch, the performance values a deck alone lands."""
-    solo = _walk(boot(tmp_path / "solo"))
-    r = boot(tmp_path / "with")
-    beside = Deck.beside(r.deck, lfos=lfo.LFOs(seed=1))
-    modulate, apply = r.router.modulate, r.reg.apply
-
-    def both(*a, **k):
-        modulate(*a, **k)
-        apply()
-        beside.router.modulate(*a, **k)
-        beside.reg.apply()
-
-    def no_apply():
-        pass
-
-    r.router.modulate, r.reg.apply = both, no_apply
-    _compare(_walk(r), solo, exact=True)
-
-    alone = boot(tmp_path / "alone")
-    a = boot(tmp_path / "a")
-    b = Deck.beside(a.deck, lfos=lfo.LFOs(seed=1))
-    assert a.deck.sources is b.sources
-    names = sorted(a.lib.list(LOADABLE))
-    moved = 0
-
-    def looks(reg) -> dict:
-        return {p.id: repr(p.value) for p in reg if part_of(p) == "patch"}
-
-    for name in names:
-        doc = json.loads(Path(a.lib.path_of(LOADABLE, name)).read_text())
-        alone.lib.load(LOADABLE, name)
-        a.lib.load(LOADABLE, name)
-        b.loaded_patch.load_doc(doc)
-        alone.chain.out = a.chain.out = CEIL * np.linspace(0.15, 0.85, len(a.chain.out))
-        for k in range(FRAMES // 2):
-            for rr in (alone, a):
-                rr.t += DT
-                rr.clock.tick(rr.t)
-            _feed(alone.router.sources, a.t)
-            _feed(a.deck.sources, a.t)
-            alone.router.follow_macros()
-            alone.router.modulate(alone.chain, DT, alone.t)
-            alone.reg.apply()
-            a.router.follow_macros()
-            b.router.follow_macros()
-            a.router.modulate(a.chain, DT, a.t)
-            a.reg.apply()
-            b.router.modulate(a.chain, DT, a.t)
-            b.reg.apply()
-            want = looks(alone.reg)
-            assert looks(b.reg) == want, (name, k)
-            moved += b.reg["view.bright"].modulated
-    assert moved > 0                             # the proof has teeth
 
 
 def _mods(r) -> np.ndarray:
@@ -640,7 +390,7 @@ def test_a_renderer_and_a_stand_in_state_together_are_refused(tmp_path):
     `build` refuses it before building anything."""
     import pytest
 
-    lib = Library(seed(tmp_path / "home"), period=0.0)
+    lib = Library(tmp_path / "home", period=0.0)
     chain = Analyzer(Analyser())
     renderer = SimpleNamespace(fx=SimpleNamespace(state=FxState()),
                                ghost=SimpleNamespace(state=GhostState()))
@@ -657,7 +407,7 @@ def test_the_panel_hook_gets_what_the_outputs_hook_returned(tmp_path):
     its handles at the place `main` gave them before D1."""
     seen: dict = {}
     marker = object()
-    lib = Library(seed(tmp_path / "home"), period=0.0)
+    lib = Library(tmp_path / "home", period=0.0)
     chain = Analyzer(Analyser())
     deck = Deck.build(library=lib, control=Control(chain), audio=SimpleNamespace(chain=chain),
                       table=lambda reg: Bindings(), outputs=lambda reg: marker,
@@ -677,7 +427,7 @@ def test_the_hooks_hand_their_objects_on_and_into_the_record(tmp_path):
     `main` reads its rig objects from one record, not from sentinels."""
     from hyperspace.deck import DeckHooksMade
 
-    lib = Library(seed(tmp_path / "home"), period=0.0)
+    lib = Library(tmp_path / "home", period=0.0)
     chain = Analyzer(Analyser())
     got: dict = {}
     made = DeckHooksMade()

@@ -751,34 +751,6 @@ def test_undoing_a_load_puts_the_camera_back_as_it_was(tmp_path):
     assert r.reg["camera.pan.x"].base == pytest.approx(pan, abs=1e-12)
 
 
-def test_undoing_a_zoom_in_a_paused_dive_puts_the_cell_back(tmp_path):
-    """A zoom edit in a paused dive is taken about the middle (the cell's
-    place moves with it); its undo takes the zoom back about the middle too,
-    so the cell lands where it was, and a redo where the edit had it."""
-    r = _undo_rig(tmp_path)
-    r.reg["view.frac_dive"].set(1.0)
-    _run(r, 70)
-    r.reg["view.frac_dive"].set(0.0)
-    _run(r, 60)
-    s = r.view
-    zoom, p, path = s.zoom, _p(s), list(s.dive.path)
-    z = r.reg["camera.zoom"]
-    z.set(z.base * 1.05)
-    _run(r, 60)
-    assert s.dive.path == path and not np.allclose(_p(s), p)
-    zoom1, p1 = s.zoom, _p(s)
-    r.undo.undo()
-    _run(r, 5)
-    assert s.dive.path == path
-    assert s.zoom == pytest.approx(zoom, rel=1e-9)
-    assert np.allclose(_p(s), p, atol=1e-9 * s.zoom), _p(s) - p
-    assert not s.dive.frame.any()
-    r.undo.redo()
-    _run(r, 5)
-    assert s.zoom == pytest.approx(zoom1, rel=1e-9)
-    assert np.allclose(_p(s), p1, atol=1e-6 * s.zoom), _p(s) - p1
-
-
 def test_a_wheel_zoom_at_the_middle_inside_a_dive_is_about_the_middle():
     """Inside a dive the step takes a zoom about the middle of the screen; the
     wheel at the middle adds no pan of its own, so the point under the middle

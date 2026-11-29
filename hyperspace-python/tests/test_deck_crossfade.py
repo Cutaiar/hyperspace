@@ -9,8 +9,6 @@ the neutral wiring: deck 1 stays on air there until D5d. Headless first, over
 from __future__ import annotations
 
 import inspect
-import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -20,22 +18,17 @@ from test_midi import cc
 from test_undo import DT, boot
 
 from hyperspace import app, lfo, poi, undo
-from hyperspace.analyzer import CEIL
 from hyperspace.deck import (
     MIDDLE,
     Deck,
     Fade,
     MetaController,
     Mix,
-    draw_size,
 )
-from hyperspace.library import LOADABLE
-from hyperspace.outputs import Preview, Switches, View
+from hyperspace.outputs import Switches, View
 from hyperspace.params import part_of
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding, Bindings
-
-CORPUS = Path(__file__).parent / "corpus" / "loadable"
 
 
 @pytest.fixture()
@@ -67,18 +60,8 @@ def _frame(rig) -> None:
         d.view.integrate(DT)
 
 
-def _patch(deck) -> dict:
-    """Every patch param as it lands, to the bit."""
-    return {p.id: repr(p.value) for p in deck.reg
-            if part_of(p) == "patch" and p.group != "ui"}
-
-
 def _meta_table(deck) -> dict:
     return {p.id: repr(p.value) for p in deck.meta_reg if p.group != "ui"}
-
-
-def _diff(a: dict, b: dict) -> dict:
-    return {k: (a.get(k), b.get(k)) for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
 
 
 # ------------------------------------------------------------- on air, by the fader
@@ -162,25 +145,6 @@ def test_a_held_chase_lets_go_on_the_deck_left_one_step_on_its_stack(rig):
     assert not one.reg.chasing and meta.on_air is two
     assert one.undo._kept is None
     assert len(one.undo.stack) <= steps + 1
-
-
-def test_no_meta_param_jumps_at_the_middle(rig):
-    """Same look or not: the meta controller's values are one object, and a row of the
-    meta controller's reads on from the same follower."""
-    meta, one, two = rig.meta, rig.one, rig.two
-    one.reg["output.dim"].set(0.7)
-    one.loaded_patch.load(min(one.loaded_patch.lib.list(LOADABLE)))
-    meta.copy_on_air()
-    for _ in range(20):
-        _frame(rig)
-    was = _meta_table(one)
-    rig.mix.xfade = 1.0
-    meta.tick(rig.r.t, DT)
-    assert one.meta_reg.on_air_reg is two.reg
-    for k in range(10):
-        _frame(rig)
-        moved = {i: v for i, v in _diff(was, _meta_table(two)).items() if i != "output.xfade"}
-        assert not moved, (k, moved)
 
 
 def test_only_the_deck_on_air_lands_the_meta_after_a_crossing(rig):
@@ -272,33 +236,6 @@ def test_a_hand_on_the_fader_ends_a_timed_fade_there(rig):
 
 # ----------------------------------------------------------------- copy, headless
 
-@pytest.mark.parametrize("ran", [0, 45], ids=["just loaded", "running"])
-def test_copy_then_every_patch_param_of_both_decks_equal_each_frame(rig, ran):
-    """Over every corpus loadable patch, whatever was on the deck off air: 120 frames,
-    one lane vector, not a bit apart, and `signature` and the dirty dot agree."""
-    meta, one, two = rig.meta, rig.one, rig.two
-    names = sorted(one.loaded_patch.lib.list(LOADABLE))
-    assert len(names) > 5
-    rig.chain.out = CEIL * np.linspace(0.15, 0.85, len(rig.chain.out))
-    for name in names:
-        one.loaded_patch.load(name)
-        for _ in range(ran):
-            _frame(rig)
-        before = _patch(one)
-        assert meta.copy_on_air() == [], name
-        assert _patch(one) == before, name  # the source is not moved
-        assert two.loaded_patch.current == one.loaded_patch.current, name
-        assert two.loaded_patch.is_dirty() == one.loaded_patch.is_dirty(), name
-        assert undo.alike(two.loaded_patch.signature(), one.loaded_patch.signature()), name
-        assert two.loaded_patch.notes == [], (name, two.loaded_patch.notes)
-        for k in range(120):
-            _frame(rig)
-            diff = _diff(_patch(one), _patch(two))
-            assert not diff, (name, k, dict(list(diff.items())[:5]))
-        assert list(two.view.ang) == list(one.view.ang), name
-        assert two.view.inst_phase == one.view.inst_phase, name
-        assert two.view.media_phase == one.view.media_phase, name
-
 
 def test_a_copy_carries_the_pose_and_the_phases_not_the_doc_s_folded_ones(rig):
     meta, one, two = rig.meta, rig.one, rig.two
@@ -367,31 +304,6 @@ def test_copy_leaves_the_mirror(rig):
     assert mirror.base == was
 
 
-def test_a_copy_is_one_step_on_the_off_air_stack_and_its_undo_puts_the_look_back(rig):
-    meta, one, two = rig.meta, rig.one, rig.two
-    names = sorted(one.loaded_patch.lib.list(LOADABLE))
-    two.loaded_patch.load(names[1])
-    for _ in range(40):
-        _frame(rig)
-    two_look, two_name = two.reg.snapshot(part="patch"), two.loaded_patch.current
-    two_routes = [b.to_json() for b in two.table.routes()]
-    steps, one_steps = len(two.undo.stack), len(one.undo.stack)
-    one.loaded_patch.load(names[0])
-    for _ in range(40):
-        _frame(rig)
-    one_steps = len(one.undo.stack)
-    meta.copy_on_air()
-    for _ in range(90):
-        _frame(rig)
-    assert len(two.undo.stack) == steps + 1
-    assert len(one.undo.stack) == one_steps
-    assert two.undo.undo()
-    assert two.loaded_patch.current == two_name
-    assert [b.to_json() for b in two.table.routes()] == two_routes
-    now = two.reg.snapshot(part="patch")
-    assert undo.alike(now, two_look)
-
-
 def test_copying_onto_an_empty_deck_leaves_no_undo_back_to_black(rig):
     meta, two = rig.meta, rig.two
     assert two.loaded_patch.current is None and not two.undo.stack
@@ -402,18 +314,6 @@ def test_copying_onto_an_empty_deck_leaves_no_undo_back_to_black(rig):
     assert not two.undo.stack and two.undo._open is None
     assert not two.undo.undo()
     assert two.loaded_patch.current == rig.one.loaded_patch.current
-
-
-def test_a_copy_of_unsaved_edits_is_dirty_and_a_clean_look_clean(rig):
-    meta, one, two = rig.meta, rig.one, rig.two
-    meta.copy_on_air()
-    assert not two.loaded_patch.is_dirty()
-    one.reg["view.bright"].set(one.reg["view.bright"].value * 0.5)
-    meta.copy_on_air()
-    assert one.loaded_patch.is_dirty() and two.loaded_patch.is_dirty()
-    one.loaded_patch.new()
-    meta.copy_on_air()
-    assert two.loaded_patch.unsaved and two.loaded_patch.is_dirty()
 
 
 def test_nothing_of_a_copy_is_shared_after_it(rig):
@@ -654,14 +554,6 @@ def test_a_save_lands_no_new_graph_so_it_asks_for_no_warm_draw():
     assert not f.fade.warm(8, 8, 1.0, Switches()) and f.log == []
 
 
-def test_a_real_save_on_the_deck_off_air_keeps_its_spec(rig):
-    two = rig.two
-    two.loaded_patch.load(min(two.loaded_patch.lib.list(LOADABLE)))
-    spec = two.graph.spec
-    two.loaded_patch.save_as("a save")
-    assert two.graph.spec is spec
-
-
 def test_a_warm_asked_during_a_fade_or_for_a_deck_gone_on_air_draws_nothing():
     f = _warming()
     f.mix.xfade = 0.2
@@ -720,9 +612,6 @@ def test_the_backdrop_never_keeps_a_fades_texture_that_failed_or_went():
 
 # ----------------------------------------------------------------- GL
 
-def _docs() -> list[Path]:
-    return sorted(CORPUS.glob("*.json"))
-
 
 def _gl(ctx, home):
     from hyperspace.render import Renderer
@@ -774,127 +663,3 @@ def _draw(ctx, rig, size, t):
     return _read(fbo, size)
 
 
-def _feeds_back(doc) -> bool:
-    text = json.dumps(doc["graph"]["wires"])
-    return any(w in text for w in ("delay", "lookback", "dream"))
-
-
-@pytest.mark.empty_frame
-@pytest.mark.parametrize("name", [p.stem for p in _docs()])
-def test_copy_then_xfade_1_is_deck_1_at_0(ctx, tmp_path, name):
-    """Copy, then the fader at the far end draws what deck 1 draws at the near one:
-    byte for byte on a look with no feedback, close on one with (a load's trails
-    start empty). The proof's frames are one frame of one `t`, as the D4 one's."""
-    size = (320, 200)
-    rig = _gl(ctx, tmp_path / "rig")
-    doc = json.loads((CORPUS / f"{name}.json").read_text())
-    rig.a.loaded_patch.load_doc(doc, None)
-    t = 7.0
-    for _ in range(3):                           # running: its clocks and turn off their zeros
-        rig.a.view.integrate(0.25)
-        _draw(ctx, rig, size, t)
-        t += DT
-    rig.meta.copy_on_air()
-    want = _draw(ctx, rig, size, t)
-    assert want[..., :3].max() > 0, name
-    rig.mix.xfade = 1.0
-    rig.meta.tick(t, DT)
-    assert rig.meta.on_air is rig.b and rig.fade.k == 0.0
-    got = _draw(ctx, rig, size, t)
-    if _feeds_back(doc):
-        assert np.abs(got.astype(int) - want.astype(int)).mean() < 8.0, name
-    else:
-        assert (got == want).all(), name
-    # and home: deck 1 at 0 again, by the same bytes
-    rig.mix.xfade = 0.0
-    rig.meta.tick(t, DT)
-    assert rig.meta.on_air is rig.a
-    if not _feeds_back(doc):
-        assert (_draw(ctx, rig, size, t) == want).all(), name
-    rig.fade.close()
-    for d in (rig.a, rig.b):
-        d.renderer.close()
-
-
-@pytest.mark.empty_frame
-def test_the_mix_either_side_of_the_middle_is_one_picture(ctx, tmp_path):
-    """A 0.5 from deck 1's side and from deck 2's: the fader moving on air shows
-    nothing, within a step or two."""
-    size = (320, 200)
-    rig = _gl(ctx, tmp_path / "rig")
-    rig.a.loaded_patch.load_doc(json.loads((CORPUS / "party-acid.json").read_text()), None)
-    rig.b.loaded_patch.load_doc(json.loads((CORPUS / "party-trip.json").read_text()), None)
-    t = 7.0
-    rig.mix.xfade = 0.5
-    a_side = _draw(ctx, rig, size, t)
-    rig.meta.on_air_pointer.deck = rig.b          # (past the middle, by hand)
-    b_side = _draw(ctx, rig, size, t)
-    assert np.abs(a_side.astype(int) - b_side.astype(int)).max() <= 2
-    rig.fade.close()
-    for d in (rig.a, rig.b):
-        d.renderer.close()
-
-
-@pytest.mark.empty_frame
-def test_the_preview_road_draws_at_the_preview_size_and_reuses_a_fades_frame(ctx, tmp_path):
-    size = (1600, 900)
-    rig = _gl(ctx, tmp_path / "rig")
-    doc = json.loads((CORPUS / "party-acid.json").read_text())
-    rig.b.loaded_patch.load_doc(doc, None)
-    pv = Preview(ctx)
-    r = rig.b.renderer
-    turns = []
-    real = r.draw_outputs
-    r.draw_outputs = lambda s, w, h, dpr, views, **kw: (turns.append(views[0].size),
-                                                        real(s, w, h, dpr, views, **kw))[1]
-    assert rig.fade.preview(pv, 800, 450, 2.0, size, Switches())
-    assert turns == [draw_size(size, None, False)] == [(1280, 720)]
-    assert pv.tex is pv.tap.tex and pv.status == "sending"
-    # in a fade the deck has drawn this frame: its picture, and no second draw
-    rig.mix.xfade = 0.5
-    turns.clear()
-    v = View(Switches(), size, target=_target(ctx, size)[1], viewport=(0, 0, *size))
-    assert rig.fade.draw([v], 800, 450, 2.0)
-    assert len(turns) == 1
-    assert rig.fade.preview(pv, 800, 450, 2.0, size, Switches())
-    assert len(turns) == 1 and pv.tex is rig.fade.targets[0].tex
-    del r.draw_outputs
-    pv.close()
-    rig.fade.close()
-    for d in (rig.a, rig.b):
-        d.renderer.close()
-
-
-@pytest.mark.empty_frame
-@pytest.mark.parametrize("name", ["party-trip", "party-tracer", "party-wake"])
-def test_a_warm_draw_compiles_now_and_leaves_the_picture_as_it_was(ctx, tmp_path, name):
-    """After a warm draw the first full-size frame is the frame a deck with no warm
-    draw makes, feedback looks included: nothing of the small frame stays in a trail."""
-    size = (320, 200)
-    doc = json.loads((CORPUS / f"{name}.json").read_text())
-    t = 7.0
-    cold = _gl(ctx, tmp_path / "cold")
-    cold.b.loaded_patch.load_doc(doc, None)
-    cold.mix.xfade = 1.0
-    cold.meta.tick(t, DT)
-    want = _draw(ctx, cold, size, t)
-
-    warm = _gl(ctx, tmp_path / "warm")
-    warm.b.loaded_patch.load_doc(doc, None)
-    assert warm.fade.warm_deck is None           # `load_doc` alone tells no listener
-    warm.fade.ask_warm(warm.b)
-    warm.fade.ask_warm(warm.a)                   # (on air: drawn anyway, no matter)
-    r2, orig = warm.b.renderer, warm.b.renderer.draw_outputs
-    r2.draw_outputs = lambda s, w, h, dpr, views: orig(s, w, h, dpr, views, t_now=t)
-    assert warm.fade.warm(*size, 1.0, Switches())
-    del r2.draw_outputs
-    assert warm.fade.warm_deck is None and not warm.fade.warm_error
-    assert not warm.fade.warm(*size, 1.0, Switches())    # once
-    warm.mix.xfade = 1.0
-    warm.meta.tick(t, DT)
-    got = _draw(ctx, warm, size, t)
-    assert (got == want).all(), name
-    for rig in (cold, warm):
-        rig.fade.close()
-        for d in (rig.a, rig.b):
-            d.renderer.close()

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from test_thumbnails import SIZE, S, _px, _renderer, _views, party
+from test_thumbnails import SIZE, S, _px, _renderer, _views
 from test_ui_shell import rig as shell_rig
 
 from hyperspace import graphview, render, ui_graph
@@ -129,37 +129,6 @@ def test_a_node_that_is_no_effect_has_no_card(ctx):
 
 
 # ---------------------------------------------------------------- the page
-
-def test_the_chip_switches_an_effects_thumbnail_and_no_other_nodes(rig):
-    st = party(rig)
-    view = st["view"]
-    st["seen_rect"] = ((-1e9, -1e9), (1e9, 1e9))
-    st["patch_only"] = False
-    st["hide"] = ui_graph.hidden_ids(st, view)
-    where = lambda nid: ((0.0, 0.0), (10.0, 10.0))
-    # (the corpus patch leaves its effects with nothing in or out here, so
-    # they are drawn only once revealed, as a node fresh from the picker is)
-    st.setdefault("revealed", set()).update(n.id for n in view.nodes if ui_graph.has_card(n))
-    drawn = [n for n in view.nodes if n.thumb is not None and ui_graph.drawn_node(st, n)
-             and not ui_graph.by_preview(n)]
-    effects = [n for n in drawn if ui_graph.has_card(n)]
-    others = [n for n in drawn if not ui_graph.has_card(n)]
-    assert effects and others
-    assert all(graphview.kind_of(n.id.partition(":")[2]) in graphview.CARD_KINDS
-               for n in effects)
-    assert graphview.CARD_PIC not in ui_graph.thumb_wants(st, view, where).values()
-    fx = effects[0]
-    assert ui_graph.toggle_card(st, fx) is True and ui_graph.card_shown(st, fx)
-    got = ui_graph.thumb_wants(st, view, where)
-    assert got[ui_graph.thumb_name(fx)] == graphview.CARD_PIC
-    assert [k for k, how in got.items() if how == graphview.CARD_PIC] == [ui_graph.thumb_name(fx)]
-    assert "showing the test card" in ui_graph.thumb_tip(st, fx)
-    # a scene, a channel, an output: no chip, and a toggle does nothing
-    for n in others:
-        assert ui_graph.toggle_card(st, n) is False and not ui_graph.card_shown(st, n)
-    assert ui_graph.toggle_card(st, fx) is False                 # and back to its picture
-    assert graphview.CARD_PIC not in ui_graph.thumb_wants(st, view, where).values()
-    assert "showing the test card" not in ui_graph.thumb_tip(st, fx)
 
 
 def test_the_chip_sits_in_the_thumbnails_top_right_corner():

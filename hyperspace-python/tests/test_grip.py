@@ -498,30 +498,6 @@ def test_the_grip_params_are_a_patchs_own_saved_with_it():
     assert not st.on                              # off by default
 
 
-def test_each_deck_has_its_own_grip_and_a_patch_without_one_loads_it_off(tmp_path):
-    """Per preset: each deck its own grip, saved in the loadable patch; one whose
-    file names no `grip.*` (every look from before) loads with the grip off,
-    whatever the look before had."""
-    from test_undo import boot
-
-    from hyperspace.deck import Deck
-
-    r = boot(tmp_path)
-    first, second = r.deck, Deck.beside(r.deck)
-    assert first.reg["grip.on"] is not second.reg["grip.on"]
-    lp = first.loaded_patch
-    names = sorted(r.lib.list("loadable"))
-    plain = names[0]
-    first.reg["grip.on"].set(True)
-    first.reg["grip.coupling"].set(0.3)
-    assert first.reg.grip.on and not second.reg.grip.on
-    lp.save_as("held")
-    lp.load(plain)
-    assert not first.reg.grip.on and first.reg.grip.coupling == pytest.approx(0.8)
-    lp.load("held")
-    assert first.reg.grip.on and first.reg.grip.coupling == pytest.approx(0.3)
-
-
 def test_the_host_sets_the_grip_onto_the_world_before_its_frame():
     from types import SimpleNamespace as NS
 

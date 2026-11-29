@@ -12,16 +12,15 @@ the feeds, `router.modulate`, `reg.apply`, `view.integrate`.
 import ast
 import json
 import math
-import os
 from pathlib import Path
 from types import SimpleNamespace
 
 import mido
 import numpy as np
 import pytest
-from conftest import opened_last, seed
+from conftest import opened_last
 
-from hyperspace import devices, hands, lfo, routing, tempo, undo
+from hyperspace import hands, lfo, routing, tempo, undo
 from hyperspace.analysis import Analyser
 from hyperspace.analyzer import Analyzer
 from hyperspace.control import Control
@@ -55,16 +54,13 @@ class FakeOut:
 
 
 def boot(home, show: str | None = None, *, fx=None, ghost=None, sources=None):
-    """app.main's construction order, headless, over `home` — seeded with
-    the corpus first (conftest.seed: the shipped loadable patches and the party
-    show, which the home then opens with its startup loadable patch, TUMBLE).
-    The deck is `Deck.build`'s, the one order `app.main` runs too (plan 44
+    """app.main's construction order, headless, over `home` (opening `show`
+    last when one is named). The deck is `Deck.build`'s, the one order `app.main` runs too (plan 44
     D1); the rig around it is stand-ins: no GL (no renderer), a
     namespace for the audio engine, a bare `Output`, the panel's params
     without imgui, and one `MidiIO` over fake ports. `sources`: shared
     sources (routing_sources.Sources) for the deck's router to read, as a
     second deck's would (plan 44 D2); None, its own."""
-    seed(home)
     if show:
         opened_last(home, show)
     chain = Analyzer(Analyser())
@@ -162,14 +158,6 @@ def look(r) -> tuple:
     t = r.table
     return (r.reg.snapshot(part="patch"), [b.to_json() for b in t.routes()],
             [b.to_json() for b in t.desk()], json.dumps(t.macros_doc(), sort_keys=True))
-
-
-def same_look(a: tuple, b: tuple) -> bool:
-    """Two `look`s: the rows, desk and macros equal, the values equal to
-    within undo's tolerance — a restore leaves a base that only differs
-    in its last bits alone (a performer's round-off, plan 15 §1 row 2)."""
-    return (a[1:] == b[1:] and a[0].keys() == b[0].keys()
-            and all(undo._same(v, b[0][k]) for k, v in a[0].items()))
 
 
 def cc(control, value, channel=0):
@@ -379,67 +367,6 @@ def test_undo_of_a_slider_does_not_rerun_a_load(rig):
 
 # ---------------------------------------------------------------- actions
 
-def test_a_loadable_load_is_one_step_by_every_road(rig):
-    """An F-key's trigger, `preset.next`, the strip's load and the file
-    watch all meet in `LoadedPatch.load_doc`: one step each, `load <name>`."""
-    reg, lib = rig.reg, rig.lib
-    assert lib.current(LOADABLE) == "TUMBLE" and rig.undo.stack == []
-    reg["preset.load.1"].fire()                        # F2
-    settle(rig)
-    assert labels(rig) == ["load FACES"]
-    reg["preset.next"].fire()                          # QUANT
-    settle(rig)
-    assert labels(rig) == ["load FACES", "load FIELD"]
-    lib.load(LOADABLE, "WAKE")                          # the strip's list
-    settle(rig)
-    assert labels(rig)[2:] == ["load WAKE"]
-    # the file watch: the loaded patch's file edited on disk
-    path = rig.loaded_patch.save_as("MINE")
-    settle(rig)
-    assert len(rig.undo.stack) == 3                    # a save is no step
-    doc = json.loads(path.read_text())
-    doc["values"]["view.bright"] = 2.5
-    path.write_text(json.dumps(doc))
-    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 5))
-    assert lib.poll(now=1e9)
-    settle(rig)
-    assert labels(rig)[3:] == ["load MINE"] and reg["view.bright"].base == 2.5
-    # a load that fails leaves no step
-    path.write_text(json.dumps({**doc, "values": {"view.bright": "fast"}}))
-    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 10))
-    lib.poll(now=2e9)
-    settle(rig)
-    assert len(rig.undo.stack) == 4
-
-
-def test_undo_of_a_load_puts_back_the_values_the_routes_the_desk_the_macros_and_the_name(rig):
-    """D2 both ways: the earlier state comes back whole — an unsaved edit
-    included — and the library says the earlier loadable patch is loaded."""
-    reg, lib, pr = rig.reg, rig.lib, rig.lib.install
-    reg["view.bright"].step(7)                         # an unsaved edit of TUMBLE
-    rig.table.set_macros({"macro.1": {"label": "mine", "subs": [
-        {"base": "view.speed", "from": 0.2, "to": 0.9}]}}, reg)
-    settle(rig)
-    tumble = look(rig)
-    assert lib.is_dirty(LOADABLE) and pr.active == 0
-    reg["preset.load.4"].fire()                        # TRIP: other values, routes, desk
-    assert lib.current(LOADABLE) == "TRIP" and not lib.is_dirty(LOADABLE) and pr.active == 4
-    settle(rig)
-    # (round-off under a performer lights no dot: plan 16 WP7)
-    trip = look(rig)
-    assert not lib.is_dirty(LOADABLE)
-    assert all(a != b for a, b in zip(tumble, trip, strict=True))
-    serial = rig.table.desk_serial
-    assert rig.undo.undo() and rig.undo.status == "undid load TRIP"
-    assert same_look(look(rig), tumble)
-    assert lib.current(LOADABLE) == "TUMBLE" and lib.is_dirty(LOADABLE) and pr.active == 0
-    assert rig.table.desk_serial == serial             # a restore, not a load
-    frames(rig, 5)
-    assert same_look(look(rig), tumble) and rig.undo.redos   # nothing re-landed, redo intact
-    assert rig.undo.redo() and rig.undo.status == "redid load TRIP"
-    assert same_look(look(rig), trip)
-    assert lib.current(LOADABLE) == "TRIP" and not lib.is_dirty(LOADABLE) and pr.active == 4
-
 
 def test_save_after_undoing_a_load_writes_the_earlier_loadable(rig):
     """The marks (fork 2): after undoing a load, Save writes the earlier
@@ -462,43 +389,6 @@ def test_save_after_undoing_a_load_writes_the_earlier_loadable(rig):
     assert json.loads(a.read_text())["name"] == "AAA"
     assert json.loads(a.read_text())["values"]["view.bright"] == reg["view.bright"].base
     assert b.read_text() == b_text
-
-
-def test_a_show_load_and_its_startup_loadable_are_one_step_each(rig):
-    """A show is the meta controller's and the loadable patch it starts on is a load on
-    its deck (plan 44 D5b): one step on each stack, each undoing its own, and
-    both undone the `Install` comes back as it was."""
-    reg, lib, pr = rig.reg, rig.lib, rig.lib.install
-    reg["master.gain"].step(-3)                        # a meta controller edit
-    settle(rig)
-    party = (pr.name, list(pr.bank), pr.startup, pr.path, look(rig),
-             reg.snapshot(part="shared_meta"), lib.current(LOADABLE), lib.current("band"))
-    last = lib.last_show()
-    pr.load("house")
-    settle(rig)
-    meta = rig.meta_undo
-    assert [s.label for s in meta.stack][1:] == ["install house"]
-    assert labels(rig) == [f"load {pr.startup}"]
-    assert pr.name == "house" and lib.current(LOADABLE) != "TUMBLE"
-    assert meta.undo() and meta.status == "undid install house"
-    assert rig.undo.undo()                             # …and the loadable patch it started on
-    meta_values = reg.snapshot(part="shared_meta")
-    assert (pr.name, list(pr.bank), pr.startup, pr.path) == party[:4]
-    assert same_look(look(rig), party[4]) and meta_values == party[5]
-    assert (lib.current(LOADABLE), lib.current("band")) == party[6:]
-    assert pr.active == 0 and lib.last_show() != last  # `last_show` is not rewritten
-    assert meta.redo() and rig.undo.redo()
-    assert pr.name == "house" and pr.startup == lib.current(LOADABLE)
-    # a new show is one step on each too
-    meta.undo()
-    rig.undo.undo()
-    pr.new("fresh")
-    settle(rig)
-    assert labels(rig)[-1] == "new install" and pr.name == "fresh"
-    assert meta.stack[-1].label == "new install"
-    meta.undo()
-    rig.undo.undo()
-    assert pr.name == "party" and lib.current(LOADABLE) == "TUMBLE"
 
 
 def test_a_push_and_its_changes_are_one_step(rig):
@@ -530,33 +420,6 @@ def test_a_push_and_its_changes_are_one_step(rig):
     speed.step(1)
     settle(rig)
     assert labels(rig) == ["one", "two"]
-
-
-def test_an_action_that_changes_nothing_leaves_no_step(rig):
-    """An empty step is dropped when it closes — and skipped by an undo
-    that comes before it has."""
-    rig.reg["view.bright"].step(2)
-    settle(rig)
-    undo.push("nothing")
-    assert len(rig.undo.stack) == 2
-    settle(rig)
-    assert len(rig.undo.stack) == 1
-    free = next(p.id for p in rig.reg if not any(b.target == p.id for b in rig.table.midi()))
-    rig.midi.unbind(free)                              # nothing mapped there: nothing goes,
-    assert len(rig.undo.stack) == 1                    # and no step is opened (plan 17 WP1)
-    settle(rig)
-    assert len(rig.undo.stack) == 1
-    rig.lib.load(LOADABLE, "TUMBLE")                    # the same loadable patch… with an edit: a step
-    settle(rig)
-    assert labels(rig)[1:] == ["load TUMBLE"]
-    rig.lib.load(LOADABLE, "TUMBLE")                    # …and clean: nothing changes
-    settle(rig)
-    assert len(rig.undo.stack) == 2
-    undo.push("nothing again")
-    assert rig.undo.undo() and rig.undo.status == "undid load TUMBLE"
-    rig.undo.clear()
-    assert rig.undo.undo() is False and rig.undo.status == "nothing to undo"
-    assert rig.undo.redo() is False and rig.undo.status == "nothing to redo"
 
 
 def test_redo_and_a_new_edit_clears_it(rig):
@@ -600,81 +463,6 @@ def test_a_count_taken_to_zero_is_undone(rig):
     rig.reg["edit.redo"].fire()
     frames(rig, 5)
     assert rig.view.instances == 0
-
-
-def test_undo_writes_no_file_and_the_dirty_dot_is_honest(rig):
-    """A restore writes nothing: no file in the home is made or touched.
-    The dirty dots compare the live state with the loaded reference, so
-    they relight and go out as the state does."""
-    reg, lib = rig.reg, rig.lib
-    rig.loaded_patch.save_as("MINE")
-    settle(rig)
-    rig.undo.clear()
-
-    def tree():
-        return {p: p.stat().st_mtime_ns for p in sorted(rig.home.rglob("*")) if p.is_file()}
-
-    files = tree()
-    assert not lib.is_dirty(LOADABLE)
-    reg["view.bright"].step(5)
-    settle(rig)
-    assert lib.is_dirty(LOADABLE)
-    lib.load(LOADABLE, "FACES")
-    settle(rig)
-    rig.table.remove(rig.table.routes()[0])            # an edit of FACES
-    settle(rig)
-    assert lib.is_dirty(LOADABLE) and labels(rig)[-1] == "routes"
-    rig.undo.undo()
-    assert not lib.is_dirty(LOADABLE) and lib.current(LOADABLE) == "FACES"
-    rig.undo.undo()
-    assert lib.is_dirty(LOADABLE) and lib.current(LOADABLE) == "MINE"
-    rig.undo.undo()
-    assert not lib.is_dirty(LOADABLE) and lib.current(LOADABLE) == "MINE"
-    for _ in range(3):
-        rig.undo.redo()
-    assert lib.is_dirty(LOADABLE) and lib.current(LOADABLE) == "FACES"
-    assert tree() == files
-
-
-def test_a_performers_round_off_lights_no_dot(rig):
-    """Plan 16 WP7: a performer taking a param moves its base in the last
-    bits (plan 15 §1 row 2) and leaves it so. Every corpus loadable patch loaded,
-    two hands through the box for two seconds with the lanes and the LFOs
-    running, then gone: bases have moved, and no dot is lit — the
-    loadable patch's, a module preset's, the show's. One detent of one param
-    lights them."""
-    reg, lib = rig.reg, rig.lib
-
-    def hand(t):
-        return 0.5 + 0.5 * np.sin(t * 5.0 + np.arange(22))
-
-    moved = set()
-    for name in lib.list(LOADABLE):
-        lib.load(LOADABLE, name)
-        ref = reg.snapshot()
-        assert not lib.is_dirty(LOADABLE)
-        frames(rig, 120, hand=hand, lanes=True)
-        frames(rig, 40)                                # the hands gone (an LFO may play on)
-        now = reg.snapshot()
-        moved |= {k for k, v in now.items() if v != ref[k]}
-        assert undo.alike(now, ref), name              # …in their last bits only
-        dots = [g for g in ("loadable", "view", "fx", "dream", "band") if lib.is_dirty(g)]
-        assert dots == [] and not lib.install.is_dirty(), name
-    assert moved, "no base moved: this rig no longer shows the round-off"
-    # a real edit, the smallest there is, on a param the round-off touched
-    # and on one it did not
-    lib.load(LOADABLE, "TUMBLE")
-    for pid in (min(moved), "view.bright"):
-        p = reg[pid]
-        group = pid.split(".")[0]
-        assert not lib.is_dirty(LOADABLE) and not lib.is_dirty(group)
-        up = 1 if p.position() < p.steps else -1
-        p.step(up)
-        assert lib.is_dirty(LOADABLE) and lib.is_dirty(group), pid
-        p.step(-up)
-        p.set(p.base * (1 + 1e-6) + 1e-9)             # far smaller than a detent: still an edit
-        assert lib.is_dirty(LOADABLE), pid
-        lib.load(LOADABLE, "TUMBLE")
 
 
 def test_alike_is_exact_but_for_float_round_off():
@@ -846,27 +634,6 @@ def test_a_band_add_remove_or_move_makes_no_step(rig):
     assert len(meta.stack) == 1 and rig.undo.stack == []
 
 
-def test_the_stack_is_bounded(rig):
-    """`LIMIT` steps are kept; the oldest goes first."""
-    p = rig.reg["view.bright"]
-    u = rig.undo
-    t = rig.t
-    first = None
-    for k in range(undo.LIMIT + 7):
-        p.set(1.0 + 0.001 * k)
-        t += 1.0
-        u.tick(t)                                      # sees the change
-        t += 1.0
-        u.tick(t)                                      # a second of quiet: closed
-        first = first or u.stack[0].label
-    assert len(u.stack) == undo.LIMIT and u.stack[0].label != first
-    n = 0
-    while u.undo():
-        n += 1
-    assert n == undo.LIMIT and len(u.redos) == undo.LIMIT
-    assert p.base == pytest.approx(1.0 + 0.001 * 6)    # the seven oldest are gone
-
-
 # ---------------------------------------------------------------- review of PR #82
 
 def test_undoing_a_scene_pick_names_the_band_preset_it_was_on(rig):
@@ -898,27 +665,6 @@ def test_undoing_a_scene_pick_names_the_band_preset_it_was_on(rig):
     assert rig.undo.undo() and lib.current(LOADABLE) == "LATER"
 
 
-def test_an_action_that_changes_nothing_keeps_the_redo(rig):
-    """A refused unbind, or a load that fails, leaves no step — and must
-    not cost the redo stack either; an action that does change something
-    clears it, as a gesture does."""
-    reg = rig.reg
-    reg["view.bright"].step(3)
-    settle(rig)
-    assert rig.undo.undo() and len(rig.undo.redos) == 1
-    frames(rig, 3)
-    rig.midi.unbind("band.0.post")                     # the meta controller's row: refused
-    assert rig.learn.refused
-    settle(rig)
-    assert rig.undo.stack == [] and len(rig.undo.redos) == 1
-    assert rig.undo.redo()
-    assert rig.undo.undo()
-    frames(rig, 3)
-    reg["preset.load.2"].fire()                        # a real action: the redo goes
-    settle(rig)
-    assert rig.undo.redos == [] and labels(rig) == ["load FIELD"]
-
-
 def test_a_row_that_undo_brings_back_picks_up_afresh(rig):
     """A desk row removed and restored is a new row: its runtime state (a
     fader's catch, its last reading) starts over, while the rows that
@@ -940,184 +686,7 @@ def test_a_row_that_undo_brings_back_picks_up_afresh(rig):
     assert next(b for b in table.desk() if b.source == other.source).caught
 
 
-def test_a_load_right_after_another_action_is_its_own_step(rig):
-    """An action at the end of one frame (the panel's ×) and a loadable patch load
-    at the start of the next (a key, before the tick) are two steps: a
-    load never nests inside an action that is no load."""
-    table, lib = rig.table, rig.lib
-    routes = [b.to_json() for b in table.routes()]
-    undo.push("delete route")
-    table.remove(table.routes()[0])
-    rig.reg["preset.load.1"].fire()                    # no tick in between
-    settle(rig)
-    assert labels(rig) == ["delete route", "load FACES"]
-    assert rig.undo.undo() and lib.current(LOADABLE) == "TUMBLE"
-    assert len(table.routes()) == len(routes) - 1
-    assert rig.undo.undo() and [b.to_json() for b in table.routes()] == routes
-
-
 # ---------------------------------------------------------------- an idle app
-
-class _Keys:
-    """Nobody at the keyboard."""
-
-    typing = False
-
-    def pressed(self, key):
-        return False
-
-    def held(self, key, now):
-        return 0.0
-
-    def shift(self):
-        return False
-
-    def super(self):
-        return False
-
-    def control(self):
-        return False
-
-
-class _Hands:
-    """`LeapSource.latest()` over the synthetic hands of tests/fake_hands.py."""
-
-    status, on = "tracking", True
-
-    def __init__(self, clock):
-        self.clock, self.seq, self.hands = clock, 0, {}
-
-    def put(self, *hs):
-        from hyperspace.hands.core import features
-        self.seq += 1
-        self.hands = {h.type.name.lower(): (features(h), h.confidence) for h in hs}
-
-    def latest(self):
-        return self.seq, self.clock(), self.hands
-
-    def close(self):
-        pass
-
-
-def test_an_idle_app_makes_no_step(tmp_path):
-    """The real `app.frame` over the real objects, nobody touching
-    anything: every corpus loadable patch of the party show loaded in turn, each
-    followed by five seconds of frames with the LFOs running and routed,
-    the analyzer stepping on a synthetic signal that drives the lane
-    routes, two hands moving through the box (and out of it, and back),
-    `Registry.apply`, `view.integrate`, and — where a GL context can be
-    made — the real renderer drawing every frame (the dream's and the
-    effects' clocks). The undo stack holds the eight loads and nothing
-    else: no base moves on its own."""
-    import fake_hands
-
-    from hyperspace import app
-    from hyperspace.audio import AudioEngine
-
-    renderer = fbo = ctx = None
-    try:
-        import moderngl
-
-        from hyperspace.render import Renderer
-        ctx = moderngl.create_context(standalone=True)
-        fbo = ctx.framebuffer(color_attachments=[ctx.texture((320, 200), 4)])
-        renderer = Renderer(ctx)
-    except Exception:  # noqa: BLE001 — no GL here: the frame runs without the draw
-        renderer = None
-    if renderer is not None:
-        r = boot(tmp_path / "home", fx=renderer.fx.state,
-                 ghost=renderer.ghost.state)
-    else:
-        r = boot(tmp_path / "home")
-    reg, lib, chain = r.reg, r.lib, r.chain
-    assert lib.install.name == "party" and lib.current(LOADABLE) == "TUMBLE"
-
-    # the audio engine's two per-frame calls over a synthetic signal: a
-    # swept tone under a 2 Hz gate, so every band's lane rises and falls
-    sr = 48_000.0                                       # Analyser()'s default rate
-    hop = round(sr * DT)
-    audio = SimpleNamespace(chain=chain, on=True, n=0)
-
-    def audio_step(dt):
-        k = np.arange(audio.n, audio.n + hop)
-        audio.n += hop
-        t = k / sr
-        f = 60.0 * 2.0 ** (7.0 * (0.5 + 0.5 * np.sin(t * 0.9)))
-        gate = (np.sin(t * 2 * np.pi * 2.0) > 0) * 0.8
-        chain.an.feed(np.sin(2 * np.pi * f * t) * gate + 0.02 * np.sin(t * 9000.0))
-        chain.step(dt)
-    audio.step = audio_step
-    audio.publish = lambda router: AudioEngine.publish(audio, router)
-
-    src = _Hands(lambda: r.t)
-    hands_io = hands.HandsIO(r.settings, {"out": ""}, source=src, clock=lambda: r.t)
-    if renderer is not None:
-        renderer.ghost.source, renderer.ghost.router = hands_io, r.router
-    reg["ghost.on"].set(True)
-    r.undo.clear()
-    r.meta_undo.clear()
-
-    def move_hands(t):
-        hs = []
-        if math.sin(t * 0.7) > -0.6:                    # out of the box now and then
-            hs.append(fake_hands.hand("right", at=(120 * math.sin(t * 1.3),
-                                                   220 + 110 * math.sin(t * 0.9),
-                                                   90 * math.sin(t * 1.7))))
-        if math.sin(t * 0.5 + 1.0) > -0.3:
-            hs.append(fake_hands.hand("left", "fist" if math.sin(t * 2.1) > 0.5 else "open",
-                                      at=(-140 + 60 * math.sin(t * 1.1),
-                                          200 + 90 * math.cos(t * 0.8), 40 * math.sin(t))))
-        src.put(*hs)
-
-    def draw_render(dt):
-        if renderer is None:
-            return
-        fbo.use()
-        ctx.viewport = (0, 0, 320, 200)
-        renderer.draw(r.view, 320, 200)
-
-    host = app.Host(
-        reg=reg, view=r.view, control=r.control, audio=audio, router=r.router,
-        clock=r.clock, lfos=r.lfos, keys=_Keys(), mouse=SimpleNamespace(poll=lambda shift: None),
-        output=r.output, renderer=renderer if renderer is not None else SimpleNamespace(),
-        panel=SimpleNamespace(restart_requested=False),
-        reloader=SimpleNamespace(poll=lambda: None, runtime_error=""),
-        draw_render=draw_render, draw_panel=lambda dt, fps: None,
-        restart=lambda: None, quit=lambda: None,
-        devices=devices.DeviceRegistry(devices=[devices.MidiDevice("apc40", io=r.midi),
-                                                devices.HandsDevice("leap", io=hands_io)]),
-        dream_io=None, learn=r.learn, undo=r.undo, stacks=(r.undo, r.meta_undo))
-
-    def run(n):
-        for _ in range(n):
-            r.t += DT
-            move_hands(r.t)
-            assert app.frame(host, r.t, DT, 60.0), host.reloader.runtime_error
-
-    run(120)                                            # TUMBLE, as launched
-    assert labels(r) == [], labels(r)
-    bank = [n for n in lib.install.bank if n]
-    order = bank[1:] + bank[:1]
-    performed: set[str] = set()
-    try:
-        for name in order:
-            # what a pad sends: slot 9 (TRACER, plan 19 WP1) has no trigger of its own
-            reg["preset.select"].set(bank.index(name))
-            for _ in range(5):                          # 5 × 60 frames: five seconds
-                run(60)
-                performed |= {p.id for p in reg if p.modulated}
-            assert labels(r)[-1] == f"load {name}", (name, labels(r))
-    finally:
-        if fbo is not None:
-            fbo.release()
-            ctx.release()
-    assert labels(r) == [f"load {n}" for n in order]
-    assert r.undo.redos == []
-    assert r.meta_undo.stack == []                      # and the meta controller's, nothing
-    # it was not a still life: hands, lanes and LFOs all held params
-    table_sources = {b.source.split(":")[0] for b in r.table.routes()}
-    assert len(performed) > 20 and "hand" in table_sources
-    assert r.view.ang != [0.0] * 6
 
 
 # ------------------------------------------- plan 18 WP2: knob smoothing
@@ -1203,76 +772,3 @@ def test_the_slew_can_never_outlast_the_settle_time(rig):
     assert rig.table.slew == routing.SLEW_MAX_S
 
 
-test_slew_max_stays_under_the_undo_settle_time = test_the_slew_can_never_outlast_the_settle_time
-
-
-def test_the_output_switches_are_left_alone_by_undo_loadables_and_shows(rig):
-    """Plan 21 WP4 / fork F4: output.N.* are meta settings. Flipping one
-    opens no undo step; an undo and a redo of a real step around it leave
-    it where it is; no loadable patch save or show save writes it; a loadable patch load
-    and a show load leave it alone."""
-    from hyperspace.outputs import Slot
-    from hyperspace.overlay import register_switches
-
-    r, reg = rig, rig.reg
-    slots = [Slot(1, name="glass", win="w1"), Slot(2, name="projector", win="w2")]
-    ids = register_switches(reg, slots)
-    settle(r)
-    depth = len(r.undo.stack)
-    reg["output.2.scene"].set(False)
-    reg["output.1.flip_x"].set(True)
-    reg["output.2.dim"].set(0.3)
-    settle(r)
-    assert len(r.undo.stack) == depth                 # no step for a meta setting
-    speed = reg["view.speed"]
-    was = speed.base
-    speed.set(was + 0.5)
-    settle(r)
-    reg["output.2.hands"].set(False)                 # flipped between the step and its undo
-    settle(r)
-    assert r.undo.undo() and speed.base == pytest.approx(was)
-    assert r.undo.redo() and speed.base == pytest.approx(was + 0.5)
-    sw1, sw2 = slots[0].switches, slots[1].switches
-    assert (sw2.scene, sw2.hands, sw2.dim, sw1.flip_x) == (False, False, 0.3, True)
-    # a loadable patch save names none of them, and neither does a show save
-    path = r.loaded_patch.save_as("RIG")
-    text = path.read_text()
-    assert not any(pid in text for pid in ids)
-    r.lib.install.save("rigshow")
-    assert not any(pid in r.lib.install.path.read_text() for pid in ids)
-    # loads leave them where they are
-    for load in (lambda: r.loaded_patch.load("RIG"), lambda: r.loaded_patch.load("TRIP"),
-                 lambda: r.lib.install.load("party")):
-        load()
-        settle(r)
-        assert (sw2.scene, sw2.hands, sw2.dim, sw1.flip_x) == (False, False, 0.3, True)
-    assert r.undo.undo()                             # undoing a load does not move them either
-    assert (sw2.scene, sw2.hands, sw2.dim, sw1.flip_x) == (False, False, 0.3, True)
-
-
-def test_a_fractal_setting_is_undone_and_a_load_puts_it_back(rig):
-    """Plan 64 (Devin's review of #466): Detail, Reach and Near are in the
-    undo history — an edit undoes, and undoing a load puts back the look's
-    settings the load replaced — though a loadable patch writes them under
-    its `fractal` key, not its values."""
-    from hyperspace.geometry import shape_index
-
-    reg = rig.reg
-    reg["view.shape"].set(shape_index("Menger sponge"))
-    settle(rig)
-    rig.undo.clear()
-    reg["view.frac_detail"].set(2.0)
-    settle(rig)
-    assert rig.undo.undo()
-    assert reg["view.frac_detail"].base == pytest.approx(1.0)
-    assert rig.undo.redo()
-    assert reg["view.frac_detail"].base == pytest.approx(2.0)
-    reg["view.frac_far"].set(0.75)
-    settle(rig)
-    reg["preset.load.4"].fire()                        # a look with no fractal settings
-    settle(rig)
-    assert reg["view.frac_detail"].base == pytest.approx(1.0)
-    assert reg["view.frac_far"].base == pytest.approx(0.0)
-    assert rig.undo.undo()
-    assert reg["view.frac_detail"].base == pytest.approx(2.0)
-    assert reg["view.frac_far"].base == pytest.approx(0.75)

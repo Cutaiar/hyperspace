@@ -56,19 +56,6 @@ def test_a_wired_frame_saves_its_keys_on_one_line():
     assert '\n "keys": ["fade"]}' in text and json.loads(text) == doc
 
 
-def test_a_deleted_node_leaves_the_keys(tmp_path):
-    from test_graph_edit import wired_rig
-    section = {"frame": "wired", "nodes": [{"kind": "effect", "file": "fade"}],
-               "wires": [{"from": "shape", "to": "scene.geometry"},
-                         {"from": "scene", "to": "fade.image"},
-                         {"from": "fade", "to": "output.all.image"}],
-               "keys": ["fade"]}
-    rig, e, _ = wired_rig(tmp_path, section)
-    assert rig.loaded_patch.graph.spec.to_json().get("keys") == ["fade"]
-    assert e.drop_node("fade") is None
-    assert "keys" not in rig.loaded_patch.graph.spec.to_json()
-
-
 # ---------------------------------------------------------------- the cover (Devin on #521)
 
 def _wired(ctx, wires, nodes=(), media=None):

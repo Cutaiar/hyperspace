@@ -8,7 +8,7 @@ HANDS page. The proof the owner asked for: their intended mapping
 `camera.yaw`, `camera.pitch` and `rot.phase.XY`, each gated by the grab)
 is a fixture loadable patch, loaded through a scratch library and played by
 synthetic hands on a tape: the shape follows the hand only while it is
-closed. No corpus loadable patch is touched."""
+closed."""
 
 import json
 import math
