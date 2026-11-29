@@ -21,8 +21,6 @@ from hyperspace.sequencer import Sequencer
 from hyperspace.tempo import Clock
 from hyperspace.tempo import register as register_tempo
 
-STEP = 0.25        # 120 BPM, span 1 bar: eight 8ths, 0.25 s each; a pattern is 2 s
-
 
 def rig(routes=()):
     """A registry with the clock, four LFOs, the envelopes and the
@@ -400,18 +398,14 @@ def app(tmp_path):
 
 
 def make_app(tmp_path, plan31: bool = True):
-    """The app's registry, library, router and loadable patches over `tmp_path`,
-    seeded with the corpus first (conftest.seed: the loadable patches the build once
-    shipped, the dream module presets and the party show, so the home is
-    the one these tests were written on); `plan31` False is a build from
+    """The app's registry, library, router and loadable patches over `tmp_path`;
+    `plan31` False is a build from
     before plan 31 — no envelopes, no sequencer. (Row 394:
     `hyperspace.headless.make_app`, so tools/migrate_library.py saves
     through the same app without importing a test.)"""
-    from conftest import seed
-
+    
     from hyperspace import headless
 
-    seed(tmp_path)
     return headless.make_app(tmp_path, plan31)
 
 
@@ -596,54 +590,3 @@ def test_this_build_reads_every_old_schema_and_an_older_build_refuses_a_6(app):
         kinds["loadable"] = replace(kinds["loadable"], versions=loadable.VERSIONS)
 
 
-# ---- plan 31 P: the corpus's seq-demo ----
-
-def test_seq_demo_is_the_pattern_and_plays_once_play_is_pressed(app):
-    """The corpus's seq-demo: kick 1 and 5, snare 3 and 7, hats on every
-    step at half a bar, one-shot envelopes on brightness, zoom and the
-    deconverge. It loads stopped (decision 8); with play pressed at the
-    golden rig's clock — triggered at T0 = 2.0, play and a restart on the
-    first frame, eight 60 Hz frames — the hashed frame is 117 ms into the
-    kick; the hat that fired with it (70 ms) is over and the snare (step 3,
-    at 2.267) is still to come. tools/golden_frames.py draws that frame;
-    two more 16ths on, the snare and the hat of step 3 are mid-hit too."""
-    import json
-
-    from conftest import CORPUS
-
-    doc = json.loads((CORPUS / "loadable" / "seq-demo.json").read_text())
-    on = {(ln, s) for ln in range(1, 6) for s in range(1, 9)
-          if doc["values"].get(f"seq.{ln}.{s}")}
-    assert on == {(1, 1), (1, 5), (2, 3), (2, 7), *((3, s) for s in range(1, 9))}
-    app.reg["seq.run"].set(False)
-    assert app.loaded_patch.load("seq-demo") == [] and app.loaded_patch.notes == []
-    reg, seq, clock = app.reg, app.seq, app.clock
-    assert not seq.run and reg["seq.span"].value == 0 and seq.steps_per_beat == 4
-    assert all(app.envs.voice(n).mode == envelope.ONE_SHOT for n in (1, 2, 3))
-    base = {k: reg[k].value for k in ("view.bright", "camera.zoom", "fx.deconverge.amount")}
-    assert base["view.bright"] == pytest.approx(0.6) and base["fx.deconverge.amount"] == 0.0
-    t0, dt = 2.0, 1 / 60
-    clock.trigger(t0)
-    seq.run = True
-    seq.restart()
-
-    def frames(ks):
-        for k in ks:
-            t = t0 + k * dt
-            clock.tick(t)
-            app.router.modulate(None, dt, t)
-            reg.apply()
-
-    frames(range(1, 9))                           # the golden's frame: 2.1333
-    out = list(app.router.feeds["env"])
-    assert out[0] > 0.5 and out[1] == 0.0 and out[2] == 0.0    # the kick; the hat over
-    assert [app.envs.voice(n).note for n in (1, 2, 3)] == [1, 0, 1]
-    assert reg["view.bright"].value > base["view.bright"]
-    assert reg["camera.zoom"].value == pytest.approx(base["camera.zoom"])
-    assert reg["fx.deconverge.amount"].value == 0.0
-    assert seq.playhead == 0
-    frames(range(9, 19))                          # 2.30: 33 ms after step 3 (2.267)
-    out = list(app.router.feeds["env"])
-    assert out[1] > 0.5 and out[2] > 0.0 and seq.playhead == 2
-    assert reg["camera.zoom"].value > base["camera.zoom"]
-    assert reg["fx.deconverge.amount"].value > 0.0

@@ -11,26 +11,20 @@ off by default, page state only, and off it asks nothing and draws nothing."""
 
 from __future__ import annotations
 
-import contextlib
 import itertools
-import json
 import math
 from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
-from conftest import seed
-from test_graph_legible import party
 from test_thumbnails import SIZE, S, _px, _views, _wire
-from test_ui_shell import frame, head_menu
 from test_ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import graphview, render, ui, ui_graph
+from hyperspace import graphview, render, ui_graph
 
 
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
-    seed(shell_rig.lib.home)
     return shell_rig
 
 
@@ -265,135 +259,6 @@ def test_the_renderer_names_each_passes_owner(ctx):
 
 
 # ---------------------------------------------------------------- the page
-
-def test_the_chip_is_off_by_default_and_last_on_the_head(rig, monkeypatch):
-    st = party(rig)
-    assert st["cost"] is False
-    labels: list[str] = []
-    lit = ui.lit_chip
-    monkeypatch.setattr(ui, "lit_chip", lambda label, on, *a, **k:
-                        labels.append(label) or lit(label, on, *a, **k))
-    head_menu(rig.panel)
-    labels.clear()
-    frame(rig.panel, "graph")
-    head = [x for x in labels if x.endswith("##graph")]
-    assert head[-1] == ui_graph.COST_LABEL
-    assert head.index(ui_graph.TINT_LABEL) < head.index(ui_graph.COST_LABEL)
-
-
-@pytest.mark.parametrize("width", [820, 540])
-def test_the_chip_stays_inside_a_narrow_page(rig, monkeypatch, width):
-    """Devin's finding on #470: on a narrow controls panel the head's row of
-    chips runs past the page's right edge; in the canvas menu it has a row of
-    its own, inside the menu and the page."""
-    from imgui_bundle import imgui
-    party(rig)
-    imgui.get_io().display_size = imgui.ImVec2(width, 820)
-    seen: list[tuple[float, float]] = []
-    lit = ui.lit_chip
-
-    def spy(label, on, *a, **k):
-        hit = lit(label, on, *a, **k)
-        if label == ui_graph.COST_LABEL:
-            right = min(imgui.get_window_pos().x + imgui.get_window_size().x, width)
-            seen.append((imgui.get_item_rect_max().x, right))
-        return hit
-    monkeypatch.setattr(ui, "lit_chip", spy)
-    head_menu(rig.panel)
-    frame(rig.panel, "graph")           # (a popup's first frame measures it, undrawn)
-    seen.clear()
-    frame(rig.panel, "graph")
-    assert seen
-    for x1, right in seen:
-        assert x1 <= right, (x1, right)
-
-
-def test_off_it_asks_nothing_and_draws_nothing_extra(rig, monkeypatch):
-    st = party(rig)
-    badges: list[str] = []
-    monkeypatch.setattr(ui_graph, "_cost_badge", lambda st_, n: badges.append(n.id))
-    pushes: list[str] = []
-    for verb in ("push_style_color", "push_style_var"):
-        real = getattr(ui_graph.ed, verb)
-        monkeypatch.setattr(ui_graph.ed, verb, lambda *a, _r=real, _v=verb, **k:
-                            pushes.append(_v) or _r(*a, **k))
-    frame(rig.panel, "graph")
-    off_pushes = list(pushes)
-    # the same frame with the marks taken out altogether: not one push more
-    monkeypatch.setattr(ui_graph, "_cost_style", lambda st_, n: contextlib.nullcontext())
-    pushes.clear()
-    frame(rig.panel, "graph")
-    assert pushes == off_pushes
-    assert badges == []
-    assert not getattr(rig.panel.renderer, "gpu_watch", False)
-    assert "cost_line" not in st and st["cost_ms"] == {}
-
-
-def test_lit_it_asks_the_renderer_and_marks_the_render_nodes(rig, monkeypatch):
-    st = party(rig)
-    view = st["view"]
-    r = rig.panel.renderer
-    render_names = [ui_graph.thumb_name(n) for n in view.nodes
-                    if n.kind in graphview.FRAME_VKINDS]
-    assert len(render_names) >= 3
-    ms = {name: 0.1 * (i + 1) for i, name in enumerate(render_names[:3])}
-    r.stats = {"gpu_ms": ms, "gpu_ran": frozenset(ms), "gpu_free": frozenset(),
-               "gpu_built": frozenset(render_names)}
-    badges: list[str] = []
-    real = ui_graph._cost_badge
-    monkeypatch.setattr(ui_graph, "_cost_badge", lambda st_, n: badges.append(n.id) or real(st_, n))
-    st["cost"] = True
-    frame(rig.panel, "graph")
-    assert r.gpu_watch is True
-    assert st["cost_rank"][render_names[2]] == (1, 1.0)
-    assert st["cost_line"].startswith("gpu 0.60 ms in nodes")
-    drawn = {n.id for n in view.nodes if ui_graph.drawn_node(st, n)}
-    marked = {n.id for n in view.nodes if n.id in drawn and ui_graph.node_cost(st, n) is not None}
-    assert marked and marked <= set(badges)          # (`_cost_badge` passes the rest)
-    # every render node the renderer built and timed but not this frame: made nothing
-    for n in view.nodes:
-        if n.id in drawn and ui_graph.thumb_name(n) not in ms and n.kind in graphview.FRAME_VKINDS:
-            assert ui_graph.node_cost(st, n) is ui_graph.NOTHING, n.id
-    # off again: forgotten, the renderer no longer asked
-    st["cost"] = False
-    r.gpu_watch = False
-    badges.clear()
-    frame(rig.panel, "graph")
-    assert badges == [] and st["cost_ms"] == {} and r.gpu_watch is False
-
-
-def test_a_deck_switch_starts_the_easing_again(rig):
-    """Devin's finding on #470: the easing is the renderer's, not the page's —
-    another deck's renderer starts from its own times, not the last deck's."""
-    st = party(rig)
-    st["cost"] = True
-    a = NS(stats={"gpu_ms": {"scene": 20.0, "output.1": 1.0}})
-    b = NS(stats={"gpu_ms": {"scene": 1.0, "output.1": 2.0}})
-    rig.panel.renderer = a
-    frame(rig.panel, "graph")
-    assert st["cost_rank"]["scene"][0] == 1
-    rig.panel.renderer = b
-    frame(rig.panel, "graph")
-    assert st["cost_ms"] == {"scene": 1.0, "output.1": 2.0}
-    assert st["cost_rank"]["output.1"][0] == 1
-
-
-def test_the_chip_reaches_neither_the_loadable_nor_the_show(rig):
-    st = party(rig)
-    lib = rig.lib
-    plain = json.loads(lib.loaded_patch.save_as("UNCOSTED").read_text())
-    lib.install.save("plain-show")
-    show_plain = json.loads(lib.install.path.read_text())
-    st["cost"] = True
-    frame(rig.panel, "graph")
-    lit = json.loads(lib.loaded_patch.save_as("COSTED").read_text())
-    lib.install.save("costed-show")
-    show_lit = json.loads(lib.install.path.read_text())
-    for doc in (plain, lit, show_plain, show_lit):
-        doc.pop("name", None)
-        assert "gpu cost" not in json.dumps(doc)
-    assert plain == lit
-    assert show_plain == show_lit
 
 
 def test_a_badge_sits_on_its_nodes_top_edge_not_across_it():

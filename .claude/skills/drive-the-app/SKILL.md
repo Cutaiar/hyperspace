@@ -84,9 +84,9 @@ worked example.
 
 ## A known start
 
-- `app_driver.py` makes a fresh home seeded with the test corpus (the
-  party show opens) and a config with no devices and no dream. An empty
-  home (`--empty`) opens an unwired preset: the output is black, by design.
+- `app_driver.py` makes a fresh, empty home and a config with no devices
+  and no dream. An empty home opens an unwired preset, so the output is
+  black, by design: a script loads or builds the patch it shows.
 - A show or preset brings its own camera: set `camera.zoom`, `yaw`,
   `pitch`, `pan` in the script before judging framing (a show left zoom at
   1.3 once and cropped every fitted field in a demo).

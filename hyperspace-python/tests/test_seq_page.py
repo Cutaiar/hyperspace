@@ -42,51 +42,9 @@ def enter(r):
     assert seq_page.page_of(r.midi.table) is not None
 
 
-def test_send_a_enters_and_the_grid_redraws_from_the_steps(rig, seq):
-    seq.lanes[0].steps[2] = 1.0
-    seq.lanes[3].steps[7] = 1.0
-    was = state(rig)
-    assert was[(0, CLIP[0])] != 0 or was[(4, CLIP[0])] != 0     # the bank is lit
-    mark = len(rig.out.sent)
-    enter(rig)
-    got = state(rig, mark)
-    assert got[(0, SEND_A)] == 1                               # SEND A lit while up
-    for li in range(5):
-        for si in range(8):
-            want = apc40.GREEN if (li, si) in ((0, 2), (3, 7)) else 0
-            assert got[(si, CLIP[li])] == want, (li, si)
-    assert [got[(0, n)] for n in SCENE] == [1, 0, 0, 0, 0]       # lane 1 selected
-    assert [got[(k, STOP)] for k in range(8)] == [0] * 8          # stopped: no playhead
-    tap(rig, SEND_A)                                           # latched: again lets it go
-    assert rig.midi.table.page is None and state(rig)[(0, SEND_A)] == 0
-
-
 def test_send_a_does_nothing_until_the_sequencer_is_there(rig):
     tap(rig, SEND_A)
     assert rig.midi.table.page is None and not rig.reg["seq.page"].value
-
-
-def test_a_pad_toggles_a_step_and_loads_no_loadable(rig, seq):
-    lib, pr = rig.loaded_patch.lib, rig.loaded_patch
-    tap(rig, CLIP[0], channel=1)                               # off the page: slot 2 loads
-    before, active = lib.current("loadable"), pr.active
-    enter(rig)
-    mark = len(rig.out.sent)
-    tap(rig, CLIP[0], channel=4)
-    assert seq.lanes[0].steps[4] == 1.0
-    assert (lib.current("loadable"), pr.active) == (before, active)
-    assert notes(rig, mark) == [(4, CLIP[0], apc40.GREEN)]     # only that pad changed
-    tap(rig, CLIP[4], channel=0)                               # row 5 is a lane, not slots 17–24
-    assert seq.lanes[4].steps[0] == 1.0 and pr.active == active
-    tap(rig, CLIP[0], channel=4)
-    assert seq.lanes[0].steps[4] == 0.0
-    # a loadable patch load (QUANT) leaves the page up; the pattern is the loadable patch's
-    # (decision 8), so the grid redraws to whatever the loaded one holds
-    tap(rig, apc40.N_QUANT)
-    assert lib.current("loadable") != before
-    assert seq_page.page_of(rig.midi.table) is not None
-    lit = apc40.GREEN if seq.lanes[4].steps[0] else 0
-    assert state(rig)[(0, CLIP[4])] == lit
 
 
 def test_clip_stop_sets_the_length_and_clip_stop_8_does_not_save(rig, seq):

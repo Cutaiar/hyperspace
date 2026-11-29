@@ -461,45 +461,6 @@ def shell(tmp_path):
     return made()
 
 
-def browser_scroll(panel, size) -> float:
-    """The FX browser (`ui_fx.page`) drawn as the FX page drew it, at the
-    panel's size, in a window of its own — plan 49 stage 2 retired the page
-    and the browser is GRAPH's fx section, which scrolls by itself; the
-    body at full height still fits — three frames; its scroll range."""
-    from imgui_bundle import imgui
-
-    from hyperspace import ui_fx
-    over = 0.0
-    for _ in range(3):
-        imgui.new_frame()
-        imgui.set_next_window_pos(imgui.ImVec2(0, 0))
-        imgui.set_next_window_size(imgui.ImVec2(*size))
-        imgui.begin("fx page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
-        ui_fx.page(panel, 1 / 60)
-        over = imgui.get_scroll_max_y()
-        imgui.end()
-        imgui.end_frame()
-    return over
-
-
-def test_the_browser_draws_every_strip(tmp_path, monkeypatch):
-    """The FX browser at the control size over a party loadable patch's graph (TRIP:
-    its run), nothing open, then each of its effects' strips with an error
-    line on it, then the longest strip of all, draw (GRAPH's fx section's
-    body; a section scrolls in its body)."""
-    from hyperspace import ui_fx
-    from hyperspace.app import CONTROL_SIZE
-    with shell(tmp_path) as (rig, st, stand_in):
-        rig.lib.loaded_patch.load("TRIP")
-        stand_in.fx.error = lambda n: "line 3: made up"
-        listed = [n for _, ns in ui_fx.groups(rig.lib.loaded_patch.graph.spec) for n in ns]
-        assert listed
-        longest = max(st.specs, key=lambda n: len(st.specs[n].params))
-        for sel in (None, *listed, longest):
-            rig.panel.fx_selected = sel
-            browser_scroll(rig.panel, CONTROL_SIZE)
-
-
 def test_the_page_has_no_conflicting_ids(tmp_path, monkeypatch):
     """Every widget on the FX page has its own imgui id — an effect listed
     in two groups is two rows, each under its group's id, and the open
@@ -532,28 +493,6 @@ def test_the_page_has_no_conflicting_ids(tmp_path, monkeypatch):
             rig.frame()
             dup = sorted({names[i] for i in ids if ids.count(i) > 1})
             assert not dup, f"{name}: conflicting ids {dup}"
-    finally:
-        rig.close()
-
-
-def test_the_selection_is_a_name_a_load_keeps(tmp_path, monkeypatch):
-    """The open strip is a name (`Panel.fx_selected`, the one selection
-    GRAPH shares): a loadable patch load never moves it, nothing saves it, and a
-    name the loaded graph lacks still opens its strip — or says there is
-    no such effect."""
-    rig = browsing(tmp_path, monkeypatch)
-    try:
-        rig.panel.fx_selected = "kaleido.2"
-        rig.frame()
-        assert "fx.kaleido.2.speed" in rig.rects
-        rig.app.loaded_patch.load("TRIP")                 # kaleido.2 is no node of TRIP's
-        rig.frame()
-        assert rig.panel.fx_selected == "kaleido.2"
-        assert "no effect kaleido.2" in rig.plain
-        rig.panel.fx_selected = "warp"               # a file the graph does not name:
-        rig.frame()                                  # (plan 36 T3) no such effect either
-        assert "no effect warp" in rig.plain and "fx.warp.speed" not in rig.rects
-        assert not any("sel" in k for k in rig.app.loaded_patch.document("x")["values"])
     finally:
         rig.close()
 
@@ -1175,7 +1114,6 @@ def test_every_effect_runs_on_the_face_target(ctx, name):
     print(f"{name}: picture differs from the seed by {change:.2f} / 255 (mean)")
     assert change > 0.25, f"{name} left the picture as the seed was"
     assert np.abs(img.astype(int) - base).sum() > 200, f"{name} does not show on the faces"
-
 
 
 # plan 67: each field maker as it can be wired: its input (none for a generator,

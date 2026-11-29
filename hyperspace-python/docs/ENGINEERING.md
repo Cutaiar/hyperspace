@@ -81,8 +81,7 @@ over 0.05 back from its nearest point, so it draws at full weight instead
 of its dimmest. It sits under every real solid's thinnest (the Rose at
 rest, 0.16). At rest only the Flow mark is thinner; through each plane
 from rest in 5° steps only the Flow mark and the Orbit; over 40 random
-poses of every shape none is. Every other pose draws as it always did,
-and no corpus loadable patch's shape ever reaches it, so no golden frame moves
+poses of every shape none is. Every other pose draws as it always did
 (decision register row 542;
 `tests/test_render.py::test_a_shape_flat_toward_the_eye_draws_at_full_weight`,
 `::test_only_a_plane_figure_is_thinner_than_the_depth_floor_at_rest`,
@@ -90,9 +89,8 @@ and no corpus loadable patch's shape ever reaches it, so no golden frame moves
 the 4D shapes and then the 3D ones under their own headings (the index
 stays the identity), and the W plane keys dim while they can do nothing.
 
-So a loadable patch on a 3D shape moves only through its 3D planes: in the test
-corpus, `plasma-heart` (XZ, YZ), `spiral-silk` (YZ) and `inverse-halo`
-(XZ) keep turning; their bass → W routes no longer move them.
+So a loadable patch on a 3D shape moves only through its 3D planes: its bass → W
+routes no longer move it.
 
 Plan 22 lifted seven of these shapes into w (each builder took a lift of
 its own parameters) and folded the Heart's W planes onto 3D planes, so
@@ -1211,9 +1209,7 @@ nothing — `/5` only for a graph `/4` could not say, else the section
 stripped of the free graph's words and the retired values laid back so an
 untouched `/2`–`/4` loadable patch saved byte-identical; that save side
 (`schema_of`, `needs_free`, `legacy_section`, `legacy_values`,
-`with_retired`, `reordered`) is gone. The bytes those older builds wrote
-(`tests/fixtures/plan33-v4-saves/`, `plan35-v5-saves/`) are kept as old
-files to load. A person's own loadable patch that drives a channel choice loads
+`with_retired`, `reordered`) is gone. A person's own loadable patch that drives a channel choice loads
 with a switch.
 
 **Loadable patches and the wired frame** (plan 35, rows 372–393;
@@ -1246,11 +1242,7 @@ today's node and canvas ids, every value the registry holds (the media
 family, the envelopes and the sequencer included), the `media` section,
 no retired id. An untouched `/2`–`/5` file therefore saves as `/6`, and
 the `/6` is a fixed point: loaded and saved untouched again it is the same
-bytes (`tests/test_graph_free.py::test_every_old_loadable_saves_as_six_and_is_a_fixed_point`,
-every corpus loadable patch and fixture, `/2` to `/6`, the older builds'
-recorded saves among them), drawing exactly its goldens
-(`tests/test_golden_frames.py::test_every_preset_resaved_as_six_draws_its_goldens`).
-Every reader stays: `VERSIONS = (2, 3, 4, 5, 6)`, each migrated on load.
+bytes. Every reader stays: `VERSIONS = (2, 3, 4, 5, 6)`, each migrated on load.
 What wrote older words — D1's lowest-schema rule (`schema_of`), R10's
 round trip (`unwired`, `legacy_section`, `legacy_values`, `with_retired`,
 `with_history`), R15's old canvas ids (`old_layout`) — is removed. **An
@@ -1266,9 +1258,7 @@ draws the same picture on the golden rig (`golden_frames.picture`);
 written as the default patch layer (`fresh_desk()`), and
 `{"frame": "wired"}`; it is named `untitled` and dirty until saved. **Tools:**
 `tools/golden_frames.py` writes each golden state as the output's own
-wires with the mutes all on; `--signatures` adds a missing case to
-`tests/fixtures/frame-signatures.json` from `build_graph` alone (never
-re-records an existing one), and `--names` rewrites only the fixtures'
+wires with the mutes all on; `--names` rewrites only the fixtures'
 recorded node names and asserts the `goldens` list is unchanged.
 `tools/calm_lanes.py` (2026-11-02) held every loadable patch's band routes to
 `learn.LANE_DEPTH` as springs, once. `tools/retaper_routes.py` (wave 0
@@ -1374,37 +1364,25 @@ the same. Apple's driver reads some tiny nodes as 0.00; the figures are
 GPU time, not the CPU's.
 
 **Golden frames** (`tools/golden_frames.py`, `tests/golden/frames/`).
-Every corpus loadable patch (`golden_frames.CORPUS_LOADABLES`: the twenty-four
-loadable patches the build shipped until 2026-10-28, kept as test data under
-`tests/corpus/presets/`) is copied into a throwaway home and loaded
-through the real `LoadedPatch`, with two synthetic hands
-(`tests/fake_hands.py`: the left open, the right a fist) present or
-absent through the real `HandsIO`, the ghost on, the LFOs and the
-analyzer at rest (never stepped, never fed), the dream off, the loadable patch's
-own look-back kept, and drawn for 8 frames at 1/60 s on a pinned clock at
-960×600, dpr 1: the eight `Switches` states as eight outputs of one
-frame (output 1 4× MSAA like the window); `solo` (output 1 alone, drawn
-direct) and, for the loadable patches with an effect on,
-`solo-scene+hands+through`; party-trip once at 3840×2160 (2×, 1080p
-logical) under the 1080p cap; the other wirings (`in-scene/…`,
-`depth/…`, `history+hands/…`); the fixture loadable patches, hands present, in
-the eight states (`FIXTURE_LOADABLES`: `hands-lines` and plan 30's three
-placements, `palette-hands`, `palette-glass`, `acid-scene`, and plan
-28's two wire fixtures, `hands-glass-only` and `wired-outputs`); and a
-recorded cloud listed in a scratch config (`cloud/…`). A golden is the
+Each fixture loadable patch under `tests/fixtures/presets/`
+(`golden_frames.FIXTURE_LOADABLES`) is copied into a throwaway home and
+loaded through the real `LoadedPatch`, with two synthetic hands
+(`tests/fake_hands.py`: the left open, the right a fist) present through the
+real `HandsIO`, the ghost on, the LFOs and the analyzer at rest (never
+stepped, never fed), the dream off, and drawn for 8 frames at 1/60 s on a
+pinned clock at 960×600, dpr 1: the eight `Switches` states as eight
+outputs of one frame (output 1 4× MSAA like the window). A golden is the
 SHA-256 of the full-resolution RGBA frame, with a quarter-size PNG per
-distinct picture and the route each state reached (a wired output's
-route reads `none`, with a `"wired"` key naming its source): **789
-goldens, 195 distinct pictures** on 2026-11-06 (556 before plan 30, which recorded 24
-for its fixtures, and plan 28's N4 16 for its own; neither moved one
-recorded before it), recorded on `GL_RENDERER` "Apple
-M3 Max" (GL_VERSION "4.1 Metal - 90.5"). `tests/test_golden_frames.py`
-compares every hash exactly there and skips with a note on any other
-renderer. The tool:
+distinct picture and the route each state reached (a wired output's route
+reads `none`, with a `"wired"` key naming its source), recorded on
+`GL_RENDERER` "Apple M3 Max". `tests/test_golden_frames.py` compares every
+hash exactly there and skips with a note on any other renderer, or while no
+goldens are recorded (none are since the test corpus was cut on
+2026-11-29: they are re-recorded on the gate Mac). The tool:
 
 ```bash
 uv run python tools/golden_frames.py                          # diff; "all <n> frames match their goldens (…)"
-uv run python tools/golden_frames.py --only party-trip,legacy6 # those presets only
+uv run python tools/golden_frames.py --only cut-out,hands-glass-only # those fixtures only
 uv run python tools/golden_frames.py --record                 # re-record every golden
 uv run python tools/golden_frames.py --only hands-lines --record   # re-record those, keep the rest
 ```
@@ -1415,10 +1393,7 @@ contact sheet (golden | now | difference ×4) to
 refuses to diff on another renderer. Re-record only what a change moved,
 on the gate Mac, and name each moved frame and its one reason in the
 commit and the PR; a moved frame for a change that should move nothing
-means the change is wrong. Which WPs moved which frames, and why, is in
-[`plans/26-render-graph.md`](plans/26-render-graph.md) (plan 30's and
-plan 28's, none: [`plans/30-shader-nodes.md`](plans/30-shader-nodes.md),
-[`plans/28-node-editor.md`](plans/28-node-editor.md)).
+means the change is wrong.
 
 ## 3. Running it
 
@@ -2408,9 +2383,7 @@ deck moves no face and the details say so (`Panel.pad_reads_here`). Under `DIAL_
 pane's width, a face has its legend under it. On the pad's picture (there and in the
 floating pad window) a stick a route reads as a dial shows its eight sectors in its well,
 and its X and Y read "Left dial · petal" in grey instead of the orbit they no longer
-drive. SYSTEM keeps the sticks' feel, the meta controller's. The DIAL loadable patch
-(`tests/corpus/presets/dial.json`; copy it into your library's `presets/`) fills both
-clocks. With a Learn armed for the pad, a stick that already has a dial route learns the
+drive. SYSTEM keeps the sticks' feel, the meta controller's. With a Learn armed for the pad, a stick that already has a dial route learns the
 sector it points into.
 
 ## 8. The APC40
@@ -2496,19 +2469,6 @@ disk reaches every loadable patch that uses it at its next load and never turns
 into overrides. A missing template is a note and the overrides alone. A
 loadable patch with no `desk_template` loads and saves as before. No UI writes a
 template yet; `preset.template_doc` and a text editor do.
-
-**The coverage report.** `uv run python tools/desk_coverage.py` loads
-every loadable patch in a scratch home and marks each of the patch layer's 38
-controls (D1–D8, K1–K8, S1–S8 and the factory map's other patch-layer
-controls) **mapped**, **dark** or **dead** — a row whose param the
-loadable patch cannot show (`learn.cannot_show`: a pattern knob with the faces
-off, a bitmap knob with no bitmap, an effect's knob with it off, …). It
-writes [`plans/assets/24-party-fixes/desk-coverage.md`](plans/assets/24-party-fixes/desk-coverage.md);
-`--check` says whether that file is stale, `--stdout` prints it, and
-`--library DIR` prints a report that adds that library's loadable patches and
-templates (copied, never written; the committed file is untouched). The
-owner's bar for the authoring pass is at most four dark or dead per
-loadable patch; today no loadable patch meets it.
 
 **Bank pad lights** (rows 1, 4, 5): green while its loadable patch is the loaded
 one, amber while its slot holds another loadable patch (velocity 5, Akai's
@@ -2803,9 +2763,8 @@ app. Every loadable patch in the library is yours — listed, loaded, renamed an
 trashed alike — and a fresh library is empty: the app starts on a blank
 loadable patch (`new`) in an unsaved show. The twenty-five loadable patches the build
 used to ship (TUMBLE, FACES, BIG BLUE WAVE, legacy6, seq-demo…), their
-generator and the `party` / `house` shows left the app that day; the
-files live on only as the golden frames' corpus (`tests/corpus/`, §16)
-and nothing in the app reads them. The eleven band **scenes** are code
+generator and the `party` / `house` shows left the app that day (kept as
+a test corpus until 2026-11-29, then cut). The eleven band **scenes** are code
 data (`hyperspace/scenes/band/`, §13), not loadable patches.
 
 **Folders** (plan 48, stage 1). Make folders under `presets/` in Finder
@@ -3402,19 +3361,22 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   `TESTING-GUIDE.md`); the default run is `-n auto` without them. Run
   `--all` before a merge and after touching rendering or loadable patches.
   `sweep` (row 870) is a test that walks a whole library of content (every
-  effect, knob, shape or corpus loadable patch), a soak, or a finished
+  effect, knob or shape), a soak, or a finished
   migration's old-way check: worth running while that content changes, not
   on every merge. `pytest -m sweep` runs that tier alone. A contract any PR
   can break (the watch list, the walls, the words, a registration) stays in
   the fast tier, however it is spelled.
-- **The suite is audited for what it proves, not how much of it there is.**
-  `.claude/workflows/test-audit.js` cuts tests that add nothing a kept test doesn't
-  already prove: one Sonnet auditor per cluster of about 250 tests proposes, two skeptics
-  (what each assertion checks; why the test exists) must both uphold every cut, and a cut
-  lands only if `tools/suite_audit.py check` shows the cluster's surviving tests still
-  reach every line of `hyperspace/` its old ones did. The facts it starts from (every
-  test's tier, the docs that name it, its coverage footprint) are `tools/suite_audit.py`'s;
-  its findings go in `docs/TEST-AUDIT-<yyyy-mm>.md`.
+- **A test stays when it protects an outcome that matters, and for no other reason.**
+  `.claude/workflows/test-audit.js` judges the suite against the app as it is: per
+  architecture part (§1 of ARCHITECTURE, plus `contracts`, the tests of the repository
+  itself), a spec of the outcomes that matter is written from the code and the docs,
+  never from the tests; a reader keeps, cuts (dead, history, detail, duplicate,
+  insolvent) or marks for rewrite every test against it; two challengers check both
+  sides, a cut restored only by a concrete break that would get past the kept tests;
+  and a designer lays out `tests/<part>/` from the survivors, by topic, one test per
+  outcome where it can. Each stage is its own agent type in `.claude/agents/test-*.md`.
+  `tools/suite_audit.py` files each test under its part and validates every file an
+  agent writes; its findings go in `docs/TEST-AUDIT-<yyyy-mm>.md`.
 - **One tier at a time on a shared Mac** (row 589). Every xdist worker
   that imports torch holds about 1 GB, and `-n auto` is sixteen of them
   on the M3 Max: two or three `--all` runs from parallel sessions took
@@ -3631,14 +3593,12 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   system font, so a fit test measures the same on the Mac and in CI and
   holds every line whole everywhere. A fit test that breaks is fixed in
   the layout, not loosened.
-- The golden frames: `tests/test_golden_frames.py` compares 789
-  (2026-11-06) full-resolution frames — every corpus loadable patch in every output state,
-  hands absent and present, the other wirings, the fixture loadable patches and a
-  recorded cloud — to the byte, on `GL_RENDERER` "Apple M3 Max" only
-  (anywhere else it skips with a note). `tools/golden_frames.py` diffs
-  them and writes a contact sheet of what moved; `--record` re-records
-  (`--only` a few loadable patches). How, when and why to re-record: §2, "Golden
-  frames". The render graph's own tests: `tests/test_graph.py`,
+- The golden frames: `tests/test_golden_frames.py` compares every fixture
+  loadable patch's frames to the byte, on `GL_RENDERER` "Apple M3 Max" only
+  (anywhere else, or with none recorded, it skips with a note).
+  `tools/golden_frames.py` diffs them and writes a contact sheet of what
+  moved; `--record` re-records (`--only` a few). How, when and why to
+  re-record: §2, "Golden frames". The render graph's own tests: `tests/test_graph.py`,
   `tests/test_camera.py`, `tests/test_hands_node.py`,
   `tests/test_graph_json.py`, `tests/test_cloud_node.py`,
   `tests/test_stroke_space.py`.
@@ -3652,12 +3612,7 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   page's functions — no test can drag a mouse on the widget),
   `tests/test_graph_wires.py` (the wire list, outputs as nodes, the
   canvas's render edits) and `tests/test_graphview_devices.py` (the
-  APC40's two nodes, templates, placeholders). **The equivalence test**,
-  `tests/test_routing.py::test_every_factory_loadable_lands_the_same_values_one_frame_earlier`,
-  plays every corpus loadable patch with a synthetic hand tape through the base
-  build's `modulate` (kept verbatim as `_lagged_modulate`) and through
-  today's, and asserts every modulatable param identical or exactly as
-  many frames earlier as the base was late.
+  APC40's two nodes, templates, placeholders).
 - A test-order dependence from before plan 28:
   `tests/test_app_boundary.py::test_a_broken_adapter_is_a_note_not_a_crash`
   fails when `tests/test_dream.py` runs before it (its
@@ -3677,13 +3632,8 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   plan 28's `presets/hands-glass-only.json`, `wired-outputs.json` and
   `modifiers/`, and `macro-candidates/`). The folder
   is gitignored at the repo root, so a new fixture is added with
-  `git add -f`. No test proves a mechanism by editing a corpus loadable patch.
-- The desk coverage report: `tests/test_desk_coverage.py` regenerates
-  `docs/plans/assets/24-party-fixes/desk-coverage.md` with
-  `tools/desk_coverage.py` and fails when the committed file differs by
-  a byte; after a change to a desk, a loadable patch or `learn.cannot_show`, run
-  `uv run python tools/desk_coverage.py` and commit the report
-  (`--check` tells you whether it is stale).
+  `git add -f`. A test builds the loadable patch it needs; a fresh test home
+  is empty (`conftest.boot_home` seeds nothing).
 - Import boundaries are tests: the core never imports `midi`, `bridge`
   or `dream`; importing `app` imports none of `midi`, `bridge`, `dream`,
   `osc`, `leap`, `torch`, `pythonosc` (`devices.py` imports each inside

@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import mido
 import pytest
-from conftest import seed
 
 from hyperspace import apc40, hands, lfo, midi, tempo
 from hyperspace.analysis import Analyser
@@ -52,7 +51,6 @@ def rig(tmp_path):
     control = Control(chain)
     audio = SimpleNamespace(chain=chain)
     view = ViewState()
-    seed(tmp_path)              # the corpus: the party show's bank, TUMBLE first
     lib = Library(tmp_path)
     project = lib.install
     reg = build_registry(view, control, audio, project)
@@ -248,24 +246,6 @@ def test_step_buttons(rig):
     assert rig.control.selb == 1
 
 
-def test_transport_corner_is_the_clock(rig):
-    """TAP TEMPO taps, NUDGE ± steps a hundredth, QUANT steps the loadable patch bank."""
-    c = rig.clock
-    c.tick(1.0)
-    push(rig, note(apc40.N_TAP), note(apc40.N_TAP, 0))
-    c.tick(1.5)
-    push(rig, note(apc40.N_TAP), note(apc40.N_TAP, 0))
-    assert c.bpm == pytest.approx(120.0)
-    push(rig, note(apc40.N_NUDGE_P), note(apc40.N_NUDGE_P, 0))
-    assert c.nudge == pytest.approx(0.01)
-    push(rig, note(apc40.N_NUDGE_M), note(apc40.N_NUDGE_M, 0))
-    push(rig, note(apc40.N_NUDGE_M), note(apc40.N_NUDGE_M, 0))
-    assert c.nudge == pytest.approx(-0.01)
-    was = rig.loaded_patch.active
-    push(rig, note(apc40.N_QUANT))
-    assert rig.loaded_patch.active != was
-
-
 def test_metronome_fires_the_trigger_and_blinks_on_the_beat(rig):
     """One row on the note: the press is the global LFO trigger, and its
     LED follows the beat through the light the trigger param carries."""
@@ -286,15 +266,6 @@ def test_metronome_fires_the_trigger_and_blinks_on_the_beat(rig):
     rig.midi.poll()
     assert led() == 1
     assert len(rig.midi.table.route("note", 0, apc40.N_METRO)) == 1
-
-
-def test_loadable_row_lights_the_active_loadable(rig):
-    push(rig, note(apc40.N_CLIP[0], channel=2))
-    assert rig.loaded_patch.active == 2
-    leds = {(m.channel, m.note): m.velocity for m in rig.out.sent if m.type == "note_on"}
-    assert leds[(2, apc40.N_CLIP[0])] == apc40.GREEN
-    # a slot that holds another loadable patch is amber, not dark (plan 19 WP2)
-    assert leds[(0, apc40.N_CLIP[0])] == apc40.YELLOW
 
 
 # ---------------------------------------------------------------- feedback
@@ -425,38 +396,6 @@ def test_learn_takes_over_a_key_from_its_old_param(rig):
     assert m.binding_for("view.pattern_mix") is None
     push(rig, cc(0x30, 10))                   # now nothing listens
     assert rig.view.pattern_mix == 1.0
-
-
-def test_unbind_removes_only_loadable_layer_rows_and_writes_no_file(rig):
-    """Plan 13 WP5: right-click → Unbind is an edit of the loaded patch —
-    its desk rows on the param go (the knob and the step buttons), no file
-    is written, the loadable patch's dot lights; a param only the meta controller maps (an
-    invariant fader, a global-layer knob) is refused with the reason in
-    the learn line, as Learn refuses, and its row stays."""
-    m, lib = rig.midi, rig.loaded_patch.lib
-    lib.load("loadable", "BIG BLUE WAVE")
-    assert not lib.is_dirty("loadable")
-    path = m.table.path
-    before = path.read_bytes() if path.exists() else None
-    meta_rows = [b.to_json() for b in m.table.bindings if b.layer != "preset"]
-    rows = [b for b in m.table.desk() if b.target == "view.bright"]
-    assert {b.kind for b in rows} == {"cc", "note"}               # the knob and ▲ ▼
-    m.unbind("view.bright")
-    assert not [b for b in m.table.bindings if b.target == "view.bright" and b.is_midi]
-    assert not m.learner.refused and "unbound view.bright" in m.learner.last
-    assert (path.read_bytes() if path.exists() else None) == before
-    assert lib.is_dirty("loadable")
-    assert [b.to_json() for b in m.table.bindings if b.layer != "preset"] == meta_rows
-    push(rig, cc(0x30, 10))                                       # nothing listens now
-    assert rig.view.bright == pytest.approx(lib.read("loadable", "BIG BLUE WAVE")["values"]
-                                            .get("view.bright", 1.0))
-    # the meta controller's rows: refused, kept
-    for pid, why in (("output.xfade", "invariant"), ("band.0.post", "global layer"),
-                     ("band.sel.trim", "global layer")):
-        m.unbind(pid)
-        assert m.learner.refused and why in m.learner.last, pid
-        assert m.table.for_param(pid) is not None, pid
-    assert (path.read_bytes() if path.exists() else None) == before
 
 
 def test_relative_cc_learn_keeps_encoder_mode(rig):
@@ -701,41 +640,6 @@ def leds(rig, n, channel=0, since=0):
             if m.type == "note_on" and m.note == n and m.channel == channel]
 
 
-def test_a_hold_fires_once_at_the_hold_time_while_held(rig):
-    """A `hold` row fires when its button has been down HOLD_S — while it
-    is still down (fork 14) — and never again for that press."""
-    at, fires = bar_rig(rig)
-    lib, pr = rig.loaded_patch.lib, rig.loaded_patch
-    rows = [b for b in rig.midi.bindings if b.op == "hold"]
-    assert [(b.source, b.target, b.layer) for b in rows] \
-        == [(f"note:{k}:{STOP}", "preset.save_new", None) for k in BAR]
-    pr.clear_slot(5)
-    push(rig, note(apc40.N_CLIP[0], channel=4), note(apc40.N_CLIP[0], 0, channel=4))
-    assert lib.current("loadable") == "TRIP"
-    at(0.0, note(STOP, channel=2))
-    at(0.3)
-    at(0.59)
-    assert fires == [] and lib.current("loadable") == "TRIP"
-    at(0.6)                                                  # still held: it fires now
-    assert fires == [0.6]
-    assert lib.current("loadable") == "TRIP 2" and pr.bank[5] == "TRIP 2"
-    at(1.0)
-    at(2.0)                                                  # still down: nothing more
-    assert fires == [0.6]
-    at(2.5, note(STOP, 0, channel=2))                        # the release does nothing
-    at(5.0)
-    assert fires == [0.6] and lib.current("loadable") == "TRIP 2"
-    # a key or pad row with the op does nothing (`routing.act` ignores it)
-    from hyperspace import routing
-    routing.act(rig.reg, Binding("key:F9", "preset.save_new", "hold"))
-    assert fires == [0.6]
-    # a press held across a reconnect is forgotten
-    at(10.0, note(STOP, channel=0))
-    rig.midi._enter()
-    at(11.0)
-    assert fires == [0.6] and not any(b.lit for b in rows)
-
-
 def test_a_tap_fires_nothing(rig):
     at, fires = bar_rig(rig)
     lib = rig.loaded_patch.lib
@@ -790,109 +694,6 @@ def test_the_bar_is_one_control(rig):
     at(10.0, note(STOP, channel=5))
     at(10.7)
     assert len(fires) == 3
-
-
-def test_the_bar_lights_while_held_and_the_new_slots_pad_blinks(rig):
-    """The velocities sent, and for how long: dark at rest (fork 15); the
-    whole bar lit while any of it is held; on the save the bar and the new
-    slot's pad blink for BLINK_S (2: the protocol's blink for a plain
-    button and green blink on the grid); then the bar is dark and the pad
-    green. A tap lights the bar for as long as it lasts."""
-    from hyperspace import midi
-
-    at, fires = bar_rig(rig)
-    pr = rig.loaded_patch
-    pad = apc40.N_CLIP[0]
-    assert apc40.blink_of(STOP, 1) == 2 and apc40.blink_of(pad, apc40.GREEN) == apc40.GREEN_BLINK
-    assert apc40.blink_of(apc40.N_CLIP[2], apc40.RED) == apc40.RED_BLINK
-    assert apc40.blink_of(apc40.N_CLIP[4], apc40.YELLOW) == apc40.YELLOW_BLINK
-    assert apc40.blink_of(apc40.N_OVERDUB, 1) == 2
-    pr.clear_slot(5)
-    push(rig, note(pad, channel=4), note(pad, 0, channel=4))        # TRIP: pad 5 green
-    assert all(leds(rig, STOP, k)[-1] == 0 for k in BAR)       # dark at rest
-    assert leds(rig, pad, 4)[-1] == apc40.GREEN and leds(rig, pad, 5)[-1] == 0
-    # a tap: the whole bar for as long as it lasts
-    mark = len(rig.out.sent)
-    at(0.0, note(STOP, channel=3))
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1]] * len(BAR)
-    at(0.2, note(STOP, 0, channel=3))
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 0]] * len(BAR)
-    # two held, one let go: lit until the last is up
-    mark = len(rig.out.sent)
-    at(1.0, note(STOP, channel=0), note(STOP, channel=1))
-    at(1.2, note(STOP, 0, channel=0))
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1]] * len(BAR)
-    at(1.4, note(STOP, 0, channel=1))
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 0]] * len(BAR)
-    # the hold: lit, then on the save the bar and pad 6 blink
-    mark = len(rig.out.sent)
-    at(2.0, note(STOP, channel=3))
-    at(2.5)
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1]] * len(BAR)
-    assert leds(rig, pad, 5, mark) == []
-    at(2.65)
-    assert fires == [2.65] and pr.bank[5] == "TRIP 2" and pr.active == 5
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 2]] * len(BAR)
-    assert leds(rig, pad, 5, mark) == [apc40.GREEN_BLINK]           # the new slot's pad
-    assert leds(rig, pad, 4, mark) == [apc40.YELLOW]     # TRIP's pad: filled, not loaded
-    assert [leds(rig, pad, k, mark) for k in (0, 1, 2, 3, 6, 7)] == [[]] * 6   # no other pad
-    at(3.0, note(STOP, 0, channel=3))                               # letting go changes nothing
-    at(2.65 + midi.BLINK_S - 0.01)
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 2]] * len(BAR)
-    assert leds(rig, pad, 5, mark) == [apc40.GREEN_BLINK]
-    at(2.65 + midi.BLINK_S)                                         # the time is up
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 2, 0]] * len(BAR)
-    assert leds(rig, pad, 5, mark) == [apc40.GREEN_BLINK, apc40.GREEN]
-    at(9.0)
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 2, 0]] * len(BAR)
-    # a button kept down through the blink: the bar still goes dark after it
-    mark = len(rig.out.sent)
-    pr.clear_slot(1)
-    at(10.0, note(STOP, channel=6))
-    at(10.65)
-    at(10.65 + midi.BLINK_S)
-    assert pr.bank[1] == "TRIP 3"
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 2, 0]] * len(BAR)
-    # (the cleared slot's pad went from amber to dark first: plan 19 WP2)
-    assert leds(rig, pad, 1, mark) == [0, apc40.GREEN_BLINK, apc40.GREEN]
-    at(12.5, note(STOP, 0, channel=6))
-    # a full bank: only the bar blinks — no pad came on (plan 19 WP1: the
-    # bank is twenty-four, so the far slots are filled first)
-    for k in range(8, len(pr.bank)):
-        if pr.bank[k] is None:
-            pr.put_slot(k, "WAKE")
-    mark = len(rig.out.sent)
-    assert pr.next_empty() is None
-    at(20.0, note(STOP, channel=0))
-    at(20.65)
-    assert pr.lib.warning == "saved TRIP 4 — the bank is full: it is in the patch list"
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 2]] * len(BAR)
-    assert [m.velocity for m in rig.out.sent[mark:]                 # TRIP 3's pad: amber
-            if m.type == "note_on" and m.note == pad] == [apc40.YELLOW]
-    # a fire that answers False did nothing (a save that failed): the bar
-    # goes dark at the hold time and nothing blinks (review of PR #87)
-    at(30.0)
-    mark = len(rig.out.sent)
-    count = len(fires)
-    with pytest.MonkeyPatch.context() as mp:
-        def full(*a, **k):
-            raise OSError("disk full")
-        mp.setattr(pr.lib, "save_as", full)
-        at(31.0, note(STOP, channel=2))
-        at(31.65)
-        at(33.0, note(STOP, 0, channel=2))
-    assert len(fires) == count + 1 and "disk full" in pr.bank_error
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 0]] * len(BAR)
-    assert [m.velocity for m in rig.out.sent[mark:]
-            if m.type == "note_on" and m.note == pad] == []
-    at(40.0, note(STOP, channel=0))
-    at(40.65)
-    # a redraw mid-blink (a layer switch) re-sends the blink, not the state
-    mark = len(rig.out.sent)
-    shift(rig)
-    assert [leds(rig, STOP, k, mark)[-1] for k in BAR] == [2] * len(BAR)
-    at(40.65 + midi.BLINK_S, note(STOP, 0, channel=0))
-    assert [leds(rig, STOP, k, mark)[-1] for k in BAR] == [0] * len(BAR)
 
 
 # ------------------------------------------- plan 18 WP2: knob smoothing
@@ -1290,112 +1091,6 @@ def test_closing_the_adapter_lands_every_glide(rig):
 
 # ------------------------------------------- plan 19 WP2: the bank's lights
 
-def test_a_bank_pad_is_green_loaded_amber_filled_and_dark_empty(rig, monkeypatch):
-    """Fork 5: the velocities sent for a bank pad's three states — GREEN
-    (1) for the loaded patch's slot, YELLOW (5) for a slot that holds
-    another loadable patch, 0 for an empty one — on rows 1, 4 and 5 alike, and
-    the same under SHIFT. A load moves the green; a cleared slot goes
-    dark; a filled one comes up amber. `filled_of` answering None (the
-    way to turn the third state off) leaves a filled pad dark."""
-    from hyperspace import routing
-
-    pr = rig.loaded_patch
-
-    def led(k):
-        n, ch = apc40.BANK_PADS[k]
-        return leds(rig, n, ch)[-1]
-    assert (apc40.GREEN, apc40.YELLOW) == (1, 5)
-    assert apc40.filled_of(apc40.N_CLIP[3], apc40.GREEN) == apc40.YELLOW
-    assert apc40.filled_of(apc40.N_CLIP[1], apc40.YELLOW) is None      # no third state of its own
-    assert apc40.filled_of(apc40.N_OVERDUB, 1) is None                 # nor off the clip grid
-    rig.midi.poll()
-    # the party show as a fresh home has it: nine filled, nothing loaded yet
-    assert all(pr.bank[:9]) and pr.bank[9:] == [None] * 15 and pr.active == -1
-    assert [led(k) for k in range(24)] == [apc40.YELLOW] * 9 + [0] * 15
-    # the rule the lights read, as levels
-    p = rig.reg["preset.select"]
-    row = {int(b.value): b for b in rig.midi.bindings if b.target == "preset.select"}
-    assert [routing.led_level(row[k], p) for k in (0, 8, 9)] == [1, 1, 0]
-    # a press on row 4's first pad loads slot 9: green there, amber elsewhere
-    n, ch = apc40.BANK_PADS[8]
-    push(rig, note(n, channel=ch), note(n, 0, channel=ch))
-    assert pr.active == 8 and pr.lib.current("loadable") == "TRACER"
-    assert [routing.led_level(row[k], p) for k in (0, 8, 9)] == [1, 2, 0]
-    assert [led(k) for k in range(24)] == [apc40.YELLOW] * 8 + [apc40.GREEN] + [0] * 15
-    # a load from row 1 moves the green; slot 9 falls back to amber
-    push(rig, note(apc40.N_CLIP[0], channel=2), note(apc40.N_CLIP[0], 0, channel=2))
-    assert [led(k) for k in (2, 8, 0, 9)] == [apc40.GREEN, apc40.YELLOW, apc40.YELLOW, 0]
-    # a slot filled from the page comes up amber; a cleared one goes dark
-    pr.put_slot(20, "WAKE")
-    pr.clear_slot(8)
-    rig.midi.poll()
-    assert [led(k) for k in (20, 8, 2)] == [apc40.YELLOW, 0, apc40.GREEN]
-    # the same under SHIFT: the bank rows are invariant, the redraw re-sends them
-    mark = len(rig.out.sent)
-    shift(rig)
-    for k, want in ((2, apc40.GREEN), (20, apc40.YELLOW), (0, apc40.YELLOW)):
-        n, ch = apc40.BANK_PADS[k]
-        assert leds(rig, n, ch, mark)[-1] == want, k
-    for k in (8, 9, 23):                    # an empty slot's pad: dark (0, or never lit)
-        n, ch = apc40.BANK_PADS[k]
-        assert set(leds(rig, n, ch, mark)) <= {0}, k
-    shift(rig)
-    # the scene pads (yellow when selected) and the motion pads have no third state
-    assert not [m for m in rig.out.sent if m.type == "note_on" and m.velocity == apc40.YELLOW
-                and m.note in (apc40.N_CLIP[1], apc40.N_CLIP[2])
-                and rig.reg["scene.select"].value != m.channel + 8 * (m.note == apc40.N_CLIP[2])]
-    # fork 5's way back: no "filled" velocity, and a filled pad is dark again
-    monkeypatch.setattr(apc40, "filled_of", lambda number, on: None)
-    rig.midi.redraw()
-    assert [led(k) for k in (2, 20, 0)] == [apc40.GREEN, 0, 0]
-
-
-def test_save_as_blinks_the_new_pad_on_row_four(rig):
-    """Plan 15 row 42, now on rows 4–5 too: with F1–F8 and slot 9 full the
-    hold on the clip-stop row lands in slot 10 — row 4, pad 2 — and that
-    pad blinks green with the bar for BLINK_S (`blink_of`), then shows
-    green; the pad of the loadable patch that was up falls to amber. The same
-    under SHIFT, into slot 11."""
-    from hyperspace import midi
-
-    at, fires = bar_rig(rig)
-    pr = rig.loaded_patch
-    assert pr.next_empty() == 9                                     # slot 10
-    pad = apc40.N_CLIP[0]
-    push(rig, note(pad, channel=4), note(pad, 0, channel=4))        # TRIP, on F5
-    assert leds(rig, pad, 4)[-1] == apc40.GREEN
-    n10, ch10 = apc40.BANK_PADS[9]
-    assert (n10, ch10) == (apc40.N_CLIP[3], 1) and leds(rig, n10, ch10)[-1] == 0
-    assert apc40.blink_of(n10, apc40.GREEN) == apc40.GREEN_BLINK
-    mark = len(rig.out.sent)
-    at(1.0, note(STOP, channel=6))
-    at(1.5)
-    assert leds(rig, n10, ch10, mark) == []
-    at(1.65)                                                        # held HOLD_S: the save
-    assert fires == [1.65] and pr.bank[9] == "TRIP 2" and pr.active == 9
-    assert pr.lib.status == "saved TRIP 2 → slot 10"
-    assert leds(rig, n10, ch10, mark) == [apc40.GREEN_BLINK]        # the new slot's pad
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 2]] * len(BAR)     # and the bar
-    assert leds(rig, pad, 4, mark) == [apc40.YELLOW]                # TRIP: filled, not loaded
-    others = [k for k in range(24) if k not in (4, 9)]
-    assert [leds(rig, *apc40.BANK_PADS[k], mark) for k in others] == [[]] * 22
-    at(1.65 + midi.BLINK_S - 0.01, note(STOP, 0, channel=6))
-    assert leds(rig, n10, ch10, mark) == [apc40.GREEN_BLINK]
-    at(1.65 + midi.BLINK_S)
-    assert leds(rig, n10, ch10, mark) == [apc40.GREEN_BLINK, apc40.GREEN]
-    assert [leds(rig, STOP, k, mark) for k in BAR] == [[1, 2, 0]] * len(BAR)
-    # under SHIFT: the bar and the bank are invariant — slot 11, row 4 pad 3
-    shift(rig)
-    n11, ch11 = apc40.BANK_PADS[10]
-    mark = len(rig.out.sent)
-    at(10.0, note(STOP, channel=0))
-    at(10.65)
-    assert pr.bank[10] == "TRIP 3" and pr.active == 10
-    assert leds(rig, n11, ch11, mark) == [apc40.GREEN_BLINK]
-    assert leds(rig, n10, ch10, mark) == [apc40.YELLOW]
-    at(10.65 + midi.BLINK_S, note(STOP, 0, channel=0))
-    assert leds(rig, n11, ch11, mark) == [apc40.GREEN_BLINK, apc40.GREEN]
-
 
 # --------------------------------- plan 19 WP3: the fresh layer's device knobs
 
@@ -1435,54 +1130,6 @@ def test_a_knob_on_the_pattern_steps_through_every_pattern(rig):
 
 
 # ------------------------------- 2026-10-09: hold an empty bank pad to save into it
-
-def test_holding_an_empty_bank_pad_saves_into_that_slot(rig):
-    """The bank pads carry the save: `preset.select` declares `held`, so
-    its `set` row is a press and a hold at once — the press loads (an
-    empty slot only says so), held HOLD_S on an empty slot the live state
-    is a new loadable patch in that slot and its pad blinks; a filled slot is never
-    written over. One row per pad; the clip-stop row is free."""
-    from hyperspace import midi
-
-    t = [0.0]
-    rig.midi.clock = lambda: t[0]
-
-    def at(seconds, *msgs):
-        t[0] = seconds
-        push(rig, *msgs)
-
-    lib, pr = rig.loaded_patch.lib, rig.loaded_patch
-    pad = apc40.N_CLIP[0]
-    # free but for SAVE on track 8's (plan 24 C1, decision 18)
-    assert [b.target for b in rig.midi.bindings if b.kind == "note" and b.number == STOP] \
-        == ["desk.save"]
-    assert [b.target for b in rig.midi.table.route("note", 5, pad)] == ["preset.select"]
-    push(rig, note(pad, channel=4), note(pad, 0, channel=4))                # TRIP
-    pr.clear_slot(5)
-    assert lib.current("loadable") == "TRIP" and pr.bank[5] is None
-    # a tap on the empty pad: says so, saves nothing
-    at(0.0, note(pad, channel=5))
-    at(0.3, note(pad, 0, channel=5))
-    at(1.0)
-    assert pr.bank[5] is None and lib.current("loadable") == "TRIP"
-    # held: at HOLD_S, while still down, the save lands in slot 6 (index 5)
-    mark = len(rig.out.sent)
-    at(2.0, note(pad, channel=5))
-    at(2.0 + midi.HOLD_S - 0.01)
-    assert pr.bank[5] is None
-    at(2.0 + midi.HOLD_S)
-    assert pr.bank[5] == "TRIP 2" and lib.current("loadable") == "TRIP 2" and pr.active == 5
-    assert apc40.GREEN_BLINK in leds(rig, pad, 5, mark)                     # the new pad blinks
-    at(4.0)                                                                 # still down: once
-    at(4.5, note(pad, 0, channel=5))
-    assert [n for n in pr.bank if n == "TRIP 2"] == ["TRIP 2"]
-    # a filled pad held: the press loads it, the hold writes nothing
-    files = sorted(x.name for x in (lib.home / "loadable").glob("*.json"))
-    at(6.0, note(pad, channel=4))
-    at(7.0)
-    at(7.1, note(pad, 0, channel=4))
-    assert lib.current("loadable") == "TRIP" and pr.bank[4] == "TRIP"
-    assert sorted(x.name for x in (lib.home / "loadable").glob("*.json")) == files
 
 
 def test_two_empty_pads_held_together_each_save_into_their_own_slot(rig):

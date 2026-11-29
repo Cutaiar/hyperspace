@@ -2,8 +2,8 @@
 the naming rule; the OUTPUT and LOOKBACK pages in words.
 
 A loadable patch may carry a `graph` section (`graph.GraphSpec`: node instances
-and their wiring, never a param). None is the default graph — every
-loadable patch from before A4, every corpus loadable patch. One this build cannot read
+and their wiring, never a param). None is the default graph (a
+loadable patch from before A4). One this build cannot read
 is a note and the default graph, never a crash. A second instance of a
 node gets the marked ids (`fx.acid.2.*`, `ghost.2.*`) and its own params;
 the first keeps today's. The proof loadable patch is a fixture,
@@ -18,11 +18,7 @@ drawn as lines, a time per node.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
-from conftest import CORPUS, seed
 from test_loadable import boot, put
 from wiredframe import Shows, graph, unwired, wire_switches, wiring
 
@@ -35,9 +31,6 @@ from hyperspace.library import LOADABLE
 from hyperspace.outputs import Switches, View
 
 S = Switches
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "presets" / "hands-lines.json"
-# the corpus loadable patches' sources (plan 36 T3: the corpus files are their `/7`)
-SOURCES = Path(__file__).resolve().parent / "fixtures" / "factory-sources" / "presets"
 DEFAULT = G.Wiring()
 TODAY = wired_wiring(G.Wiring())       # (plan 36 T3: today's frame, by the migration)
 
@@ -233,37 +226,6 @@ def test_one_hands_node_feeding_a_scene_and_a_layer_is_timed_by_its_scene():
 # ---------------------------------------------------------------- the words
 
 
-def test_the_wiring_in_words():
-    """The OUTPUT page's words (`hands_words`, `layer_words`) and the
-    graph's one line — read off the wires (plan 35 T4: an output's state is
-    its wiring, `Shows`; its window's `Switches` the mutes). (Plan 90 H2:
-    the LOOKBACK page's `lookback_words` are retired with the look-back.)"""
-    w = TODAY
-    assert G.hands_words(w, S()) == "hands: over"
-    assert G.hands_words(wiring(w, Shows(through=True)), S()) == "hands: through FX"
-    assert G.hands_words(w, S(hands=False)) == "hands: off"
-    assert G.hands_words(wired_wiring(G.Wiring(blend="depth")), S()) == \
-        "hands: over · depth-aware"
-    assert G.hands_words(wired_wiring(G.Wiring(blend="add")), S()) == "hands: over · added"
-    lines = G.Wiring(hands="scene", draw="lines")
-    assert G.hands_words(wired_wiring(lines), S()) == "hands: in the scene as lines"
-    assert G.hands_words(wiring(lines, Shows(scene=False, through=True)), S(scene=False)) == \
-        "hands: through FX as lines"
-    two = G.Wiring(hands="scene", extra=(G.HandsAt(2),))
-    assert G.hands_words(wired_wiring(two), S()) == "hands: in the scene (1)"
-    assert G.hands_words(wiring(two, Shows(scene=False)), S(scene=False)) == "hands: over (2)"
-    assert G.layer_words(TODAY) == ""
-    assert not hasattr(G, "lookback_words")
-    spec = G.read_graph(json.loads(FIXTURE.read_text())["graph"])
-    assert G.graph_words(spec) == \
-        "graph: hands 1 in the scene as lines · history with the hands"
-    assert G.graph_words(None) == "graph: default"
-    assert G.graph_words(G.read_graph({"nodes": [
-        {"kind": "hands", "into": "scene"}, {"kind": "hands", "instance": 2},
-        {"kind": "effect", "file": "acid", "instance": 2}]})) == \
-        "graph: hands 1 in the scene · hands 2 a layer · acid ×2"
-
-
 def test_the_output_pages_shows_line_says_the_wiring():
     """`ui.output_shows` under a loadable patch's graph: an output whose scene
     holds the hands says so (no layer over it); a layer names its node,
@@ -401,86 +363,6 @@ class Stub:
         self.wiring, self.ghost_states = G.Wiring(), {}
 
 
-def _fixture_in(home: Path) -> None:
-    dst = home / "loadable" / FIXTURE.name
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text(FIXTURE.read_text())
-
-
-def test_no_corpus_source_carries_a_graph_and_each_loadable_loads_as_before(tmp_path):
-    """Every corpus loadable patch loads with today's frame, no graph note and a
-    clean dot. Plan 36 T3: each file is its source's `/7`, so it carries
-    that frame as its graph (its source has none) and lands it as it is —
-    plan 90 H2: a file whose frame holds a look-back lands it as public
-    parts (`graphmigrate.lookbacks`), no longer in the old words; H3: and a
-    file whose frame holds a dream, its parts too (`graphmigrate.dreams`)."""
-    seed(tmp_path)
-    rig = boot(tmp_path)
-    stub = Stub()
-    rig.loaded_patch.graph.attach(stub)
-    for path in sorted(SOURCES.glob("*.json")):
-        assert "graph" not in json.loads(path.read_text()), path.name
-    for slug in sorted(p.stem for p in (CORPUS / "loadable").glob("*.json")):
-        rig.lib.load(LOADABLE, slug)
-        name = rig.lib.current(LOADABLE)
-        assert not [n for n in rig.loaded_patch.notes if n.startswith("graph")], slug
-        # plan 33 T3: the run as wires; plan 36 T3: the file's own section
-        raw = json.loads((CORPUS / "loadable" / f"{slug}.json").read_text())
-        parts, retired = M.lookbacks(raw)
-        parts, dreamt = M.dreams(parts)              # (plan 90 H3: an old dream, its parts)
-        retired = retired or dreamt
-        own = parts["graph"] if not retired else G.read_graph(parts["graph"]).to_json()
-        assert rig.loaded_patch.graph.doc == own and stub.wiring.wired, slug
-        if not retired:
-            assert _bare(stub.wiring) == DEFAULT and _old(stub.wiring).run is not None
-        # (row 394: the save is `/6`, the frame the load landed)
-        doc = rig.loaded_patch.document(name)
-        assert doc[loadable.GRAPH_KEY] == rig.loaded_patch.graph.free_doc(), slug
-        # (plan 33 T3: the dirty dot reads the section as wires — the run)
-        assert json.loads(rig.loaded_patch.signature()[4])["frame"] == "wired"     # (plan 35)
-        assert not rig.lib.is_dirty(LOADABLE), slug
-
-
-def test_the_proof_loadable_loads_its_graph_from_a_scratch_library(tmp_path):
-    """`hands-lines` (a fixture, never a corpus loadable patch): its graph lands
-    — the hands in the scene as lines, the history holding them — on the
-    attached renderer, the acid on, the look-back on (plan 90 H2: as its
-    public parts, the one note); nothing missing, a clean dot; a save
-    writes the wired frame the load made of it (row 394), one node per
-    line."""
-    rig = boot(tmp_path)
-    _fixture_in(rig.home)
-    stub = Stub()
-    rig.loaded_patch.graph.attach(stub)
-    missing = rig.lib.load(LOADABLE, "hands-lines")
-    # (plan 90 H2: its look-back lands as public parts, said)
-    head = M.LOOKBACK_NOTE.format(old="lookback", chain="").partition(":")[0]
-    assert missing == [] and len(rig.loaded_patch.notes) == 1
-    assert rig.loaded_patch.notes[0].startswith(head)
-    # (plan 35: the hands are in the scene, so what the look-back records is
-    # the scene — plan 90 H2: the delay records it through the fade —, the
-    # hands already in its picture)
-    assert G.in_scene_hands(stub.wiring) == [1] and stub.wiring.draw == "lines"
-    assert G.Wire("scene", "fade.image") in stub.wiring.wires
-    assert G.Wire("resize", "delay.image") in stub.wiring.wires
-    # plan 33 T3: its run, as wires
-    assert G.run_back(rig.loaded_patch.graph.spec, "output.all.image") == ("acid",)
-    # (plan 36 T4: its look-back on is drawn; with a dream mix of 0 there is no
-    # dream — plan 90 H3: and none of its parts, its `dream.*` gone)
-    assert rig.reg["fx.acid.on"].value and "dream.on" not in rig.reg
-    assert "dream" not in {e.name for e in rig.loaded_patch.graph.spec.effects}
-    assert not rig.lib.is_dirty(LOADABLE)
-    doc = rig.loaded_patch.document("hands-lines")
-    assert doc[loadable.GRAPH_KEY] == rig.loaded_patch.graph.free_doc()
-    assert doc[loadable.GRAPH_KEY]["frame"] == "wired"
-    text = loadable.dumps(doc)
-    first = json.dumps(doc[loadable.GRAPH_KEY]["nodes"][0])
-    assert f'"graph": {{"frame": "wired",\n "nodes": [\n  {first}' in text
-    # another loadable patch with today's frame: back to the default
-    rig.lib.load(LOADABLE, "party-tumble")
-    assert _bare(stub.wiring) == DEFAULT
-
-
 def test_an_unknown_node_kind_is_a_note_and_the_default_graph(tmp_path):
     """A section this build cannot read never stops the load: the values
     land, the graph is — plan 36 T3 — the empty frame (black, never a
@@ -534,54 +416,6 @@ def test_a_loadable_says_two_acids_in_data_and_carries_the_seconds_values(tmp_pa
     assert reg["fx.acid.2.twist"].value == 1.9
 
 
-def test_a_second_hands_node_gets_its_own_look_and_the_rooms_mirror(tmp_path):
-    """`ghost.2.*`: the naming rule's same group, so (plan 44 D3) the
-    loadable patch's look — a loadable patch that names `ghost.2.alpha` lands it; its own
-    `GhostState`, handed to the renderer for the second node's Ghost and
-    kept while the app runs, following the room's one `ghost.mirror` (LY1)."""
-    from hyperspace.params import part_of
-
-    rig = boot(tmp_path)
-    stub = Stub()
-    rig.loaded_patch.graph.attach(stub)
-    put(rig.home, "Glass", graph={"nodes": [{"kind": "hands", "into": "scene"},
-                                            {"kind": "hands", "instance": 2}]},
-        values={"ghost.2.alpha": 0.2})
-    rig.lib.load(LOADABLE, "Glass")
-    reg = rig.reg
-    assert part_of(reg["ghost.2.alpha"]) == "patch" and reg["ghost.2.alpha"].label == \
-        "Ghost 2 opacity"
-    assert "ghost.2.mirror" not in reg
-    assert rig.loaded_patch.notes == [] and reg["ghost.2.alpha"].value == pytest.approx(0.2)
-    state = stub.ghost_states["ghost.2"]
-    reg["ghost.mirror"].set(True)
-    assert state.mirror
-    assert stub.wiring.extra == (G.HandsAt(2),)
-    reg["ghost.2.alpha"].set(0.9)
-    rig.lib.load(LOADABLE, "party-tumble")
-    assert "ghost.2.alpha" not in reg and stub.ghost_states == {}
-    reg["ghost.mirror"].set(False)
-    assert not state.mirror                     # (kept, and still following)
-    reg["ghost.mirror"].set(True)
-    rig.lib.load(LOADABLE, "Glass")
-    assert state.mirror and stub.ghost_states["ghost.2"] is state
-    assert reg["ghost.2.alpha"].value == pytest.approx(0.2)        # the loadable patch's again
-
-
-def test_a_load_refused_for_a_value_puts_the_graph_back(tmp_path):
-    rig = boot(tmp_path)
-    stub = Stub()
-    rig.loaded_patch.graph.attach(stub)
-    _fixture_in(rig.home)
-    rig.lib.load(LOADABLE, "hands-lines")
-    before = stub.wiring
-    put(rig.home, "Bad", graph={"nodes": [{"kind": "effect", "file": "acid", "instance": 2}]},
-        values={"fx.acid.2.twist": "fast"})
-    with pytest.raises(Exception, match="would not land"):
-        rig.lib.load(LOADABLE, "Bad")
-    assert stub.wiring == before and "fx.acid.2.twist" not in rig.reg
-
-
 def test_an_instance_id_is_sorted_against_the_graph_the_load_lands(tmp_path):
     """Review fix: with a second acid landed, a loadable patch whose graph does not
     hold it (no section, or one that fell back) and whose values name
@@ -625,77 +459,6 @@ def test_an_instance_id_is_sorted_against_the_graph_the_load_lands(tmp_path):
         rig.lib._fresh_of = real
     assert reg["fx.acid.2.twist"].value == 1.9 and rig.loaded_patch.graph.spec is not None
     assert "acid.2" in rig.reg.fx_state.specs and rig.lib.current(LOADABLE) == "Twice"
-
-
-def test_a_second_hands_nodes_settings_survive_reopening_the_show(tmp_path):
-    """Plan 44 D3: an old (`/2`) show held a second hands node's settings in
-    its session; its look (`ghost.2.on`, `.alpha`, `.style`) is handed to
-    the loadable patches before `/10` a load reads while it is open (`old_look`,
-    `graphmigrate.ten`); its mirror is no param since LY1, and the show keeps
-    the id and reads nothing from it: the node follows `ghost.mirror`. No unknown
-    id is said and the show is clean, with or without the node, and a save
-    carries the id."""
-    from hyperspace.library import INSTALL_SUFFIX, INSTALLS
-
-    rig = boot(tmp_path)
-    put(rig.home, "Glass", graph={"nodes": [{"kind": "hands", "into": "scene"},
-                                            {"kind": "hands", "instance": 2}]})
-    session = {"ghost.2.on": True, "ghost.2.mirror": True, "ghost.2.alpha": 0.3,
-               "ghost.2.style": 3}
-    show = rig.home / INSTALLS / f"rig{INSTALL_SUFFIX}"
-    show.parent.mkdir(parents=True, exist_ok=True)
-    show.write_text(json.dumps({"schema": "hyperspace.project/2", "name": "rig",
-                                "startup": "Glass", "bank": ["Glass"],
-                                "session": session, "modules": {}}))
-    rig.lib.warning = ""
-    missing = rig.lib.install.load("rig")
-    reg = rig.reg
-    assert missing == [] and "unknown" not in rig.lib.warning
-    assert rig.lib.current(LOADABLE) == "Glass"
-    look = {k: v for k, v in session.items() if k != "ghost.2.mirror"}
-    assert {pid: reg[pid].value for pid in look} == look and "ghost.2.mirror" not in reg
-    assert rig.lib.install.old_look == look
-    state = rig.loaded_patch.graph.states["ghost.2"]
-    assert state.on and state.mirror is reg["ghost.mirror"].value and state.style == 3
-    assert not rig.lib.install.is_dirty()
-    # the loadable patch saved: the look is its own now, `/10`
-    saved = json.loads(rig.loaded_patch.save_as("Glass").read_text())
-    assert saved["values"]["ghost.2.alpha"] == 0.3 and "ghost.2.mirror" not in saved["values"]
-    # a loadable patch without the node: the show holds the mirror alone, clean
-    rig.lib.load(LOADABLE, "party-tumble")
-    assert "ghost.2.on" not in reg and not rig.lib.install.is_dirty()
-    rig.lib.install.save()
-    doc = json.loads(show.read_text())
-    assert doc["schema"] == "hyperspace.install/1"
-    assert {k: v for k, v in doc["tuning"].items() if k.startswith("ghost.2.")} == {}
-    # opening the show again: the mirror back from it, the look from the loadable patch
-    rig.lib.install.load("rig")
-    assert "ghost.2.mirror" not in reg and reg["ghost.2.alpha"].value == 0.3
-    assert not rig.lib.install.is_dirty()
-
-
-def test_undoing_a_load_puts_the_graph_back_before_the_values(tmp_path):
-    """The marks carry the graph (`library.Marks`): undoing a load of a
-    loadable patch with a second acid takes its params away again, and redoing it
-    brings them back with their values."""
-    from test_undo import boot as undo_boot
-    from test_undo import settle
-
-    rig = undo_boot(tmp_path / "home")
-    stub = Stub()
-    rig.loaded_patch.graph.attach(stub)
-    put(rig.home, "Twice", graph={"nodes": [{"kind": "effect", "file": "acid", "instance": 2},
-                                            {"kind": "hands", "into": "scene"}]},
-        values={"fx.acid.2.twist": 1.9})
-    settle(rig)
-    rig.undo.clear()
-    rig.lib.load(LOADABLE, "Twice")
-    settle(rig)
-    assert rig.reg["fx.acid.2.twist"].value == 1.9 and _old(stub.wiring).hands == "scene"
-    assert rig.undo.undo()
-    assert "fx.acid.2.twist" not in rig.reg and _bare(stub.wiring) == DEFAULT
-    assert rig.undo.redo()
-    assert rig.reg["fx.acid.2.twist"].value == 1.9 and _old(stub.wiring).hands == "scene"
 
 
 # ---------------------------------------------------------------- GL

@@ -245,28 +245,6 @@ def test_displace_pushes_a_column_by_a_constant_vector_field(ctx):
 
 # ---------------------------------------------------------------- GRAPH
 
-def test_the_canvas_draws_a_field_maker_and_a_field_cable(tmp_path):
-    from test_graph_edit import wired_rig
-    from test_graphview import views
-
-    from hyperspace import graphview
-    from hyperspace.outputs import Switches
-
-    rig, _, _ = wired_rig(tmp_path, BASIC)
-    spec = rig.loaded_patch.graph.spec
-    assert not spec.notes, spec.notes
-    g = G.build_graph(views(Switches(), Switches()), spec.wiring())
-    view = graphview.build(rig.router.table, rig.reg, rig.router, None, g, spec)
-    m = view.node("render:rings")
-    ins = {p.name for p in m.ports if p.direction == graphview.IN}
-    outs = [p for p in m.ports if p.direction == graphview.OUT]
-    assert "image" not in ins and outs and outs[0].type == graphview.FIELD
-    d = view.node("render:displace")
-    assert any(p.name == "field" and p.type == graphview.FIELD for p in d.ports)
-    into = {c.dst_port: c.type for c in view.cables if c.src_port == "rout:rings"}
-    assert into["rin:displace/field"] == graphview.FIELD
-    assert into["rin:output.2/image"] == graphview.FIELD           # promoted, still a field cable
-
 
 def test_a_field_nodes_thumbnail_is_its_grey(ctx):
     """The page wants Rings' thumbnail: it is the field the frame made, grey

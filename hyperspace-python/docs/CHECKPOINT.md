@@ -151,9 +151,8 @@ tier**: nothing ships with the app, nothing is "factory", nothing is
 hidden, every preset is listed, loaded, renamed and trashed alike, and a
 fresh library opens an unsaved `untitled` show on a blank preset. The
 twenty-five presets the build shipped, their generator and the `party` /
-`house` shows left the app; the files are the golden frames' corpus now
-(`tests/corpus/`, `tools/golden_frames.py` `CORPUS_PRESETS`, the test
-harness's `seed`), and the goldens' subjects and hashes are unchanged.
+`house` shows left the app (kept as a test corpus until 2026-11-29, then
+cut with everything made from them).
 The band scenes are code data (`hyperspace/scenes/band/`). The PRESETS
 page is the preset strip over a flat list of every preset (click loads;
 rename, ×), the trash at its foot, the patches fold and one line for the

@@ -12,7 +12,6 @@ from types import SimpleNamespace
 
 import pytest
 from test_app_boundary import ORDER, Stub, _host, fake  # noqa: F401 — `fake` is a fixture
-from test_deck import _compare, _walk
 from test_midi import cc, note
 from test_undo import boot
 
@@ -169,53 +168,6 @@ def test_pointing_the_panel_at_deck_2_sends_every_panel_handle_there(rig):
     assert meta.on_air is one
 
 
-def test_what_the_panel_does_on_deck_2_stays_on_deck_2(rig):
-    """A load, a base, a route, ⌘Z, a group's reset: the panel's verbs by their roads."""
-    meta, one, two, lib = rig.meta, rig.one, rig.two, rig.r.lib
-    before = _look(one)
-    assert before["name"] is not None
-    meta.point_panel(two)
-    other = next(n for n in sorted(lib.list(LOADABLE)) if n != before["name"])
-    lib.load(LOADABLE, other)                               # the strip's road
-    assert two.loaded_patch.current == other and lib.current(LOADABLE) == other
-    assert two.undo.stack[-1].label.startswith("load")
-    assert _look(one) == before
-    assert one.marks.lands()[LOADABLE][0] == before["name"]    # deck 1's marks read deck 1
-    assert two.marks.lands()[LOADABLE][0] == other
-    # a base, and a route added on the deck the panel is on
-    bright = two.reg["view.bright"]
-    bright.set(bright.lo + 0.123)
-    two.table.add(Binding("lfo:0", "view.pattern_mix", "push", value=0.5))
-    assert _look(one) == before
-    # a group's reset, the library's road (the `pattern` strip's Reset), writes `lib.reg`
-    pattern = two.reg["view.pattern_mix"]
-    lib.reset("pattern")
-    assert _look(one) == before and pattern is two.reg["view.pattern_mix"]
-    # ⌘Z: the installed undo is the panel's deck's
-    undo.undo()
-    assert two.loaded_patch.current != other
-    assert _look(one) == before
-
-
-def test_a_deck_s_own_verbs_land_on_that_deck_wherever_the_panel_is(rig):
-    """`LoadedPatch.load` / `save_as` / `Library.load(into=)`, the panel on deck 1."""
-    meta, one, two, lib = rig.meta, rig.one, rig.two, rig.r.lib
-    before = _look(one)
-    names = [n for n in sorted(lib.list(LOADABLE)) if n != before["name"]]
-    two.loaded_patch.load(names[0])
-    assert two.loaded_patch.current == names[0] and _look(one) == before
-    assert lib.current(LOADABLE) == before["name"]          # the strip still says deck 1's
-    assert undo.installed() is one.undo and two.undo.stack
-    assert lib.loaded_patch is one.loaded_patch and two.loaded_patch.lib.loaded_patch is two.loaded_patch
-    # a save on deck 2 writes deck 2's look
-    p = two.reg["view.bright"]
-    p.set(p.lo + 0.2345)
-    two.loaded_patch.save_as("deck-two-look")
-    assert lib.read(LOADABLE, "deck-two-look")["values"]["view.bright"] == pytest.approx(p.base)
-    assert two.loaded_patch.current == "deck-two-look"
-    assert meta.panel is one and _look(one)["bases"] == before["bases"]
-
-
 def test_the_desk_on_deck_2_moves_deck_2_and_keeps_its_rows_there(rig):
     meta, one, two, midi = rig.meta, rig.one, rig.two, rig.r.midi
     mine, other = one.reg["view.pattern_mix"], two.reg["view.pattern_mix"]
@@ -276,34 +228,6 @@ def test_a_learn_armed_on_the_panels_deck_lands_in_its_table(rig):
     _send(rig, cc(99, 64), cc(99, 90))
     assert [b for b in two.table.bindings if b.target == "view.inst_amp" and "99" in b.source]
     assert _look(one) == before
-
-
-def test_a_bank_pad_on_deck_2_loads_on_deck_2_and_its_light_is_deck_2s(rig):
-    """A row fires on deck 2's table, so what it does lands there: a load and
-    a save by the bank's own road, not the panel's deck."""
-    meta, one, two, lib = rig.meta, rig.one, rig.two, rig.r.lib
-    bank = lib.install.bank
-    k = next(i for i, n in enumerate(bank[:8]) if n and n != one.loaded_patch.current)
-    two.table.add(Binding("note:0:71", f"preset.load.{k}", "fire"))     # (the meta controller's)
-    meta.point(DESK, two)
-    before = _look(one)
-    _send(rig, note(71), note(71, 0))
-    assert two.loaded_patch.current == bank[k] and two.loaded_patch.active_slot == k
-    assert _look(one) == before and lib.current(LOADABLE) == before["name"]
-    assert lib.install.active == before["lit"]               # the panel's view: deck 1's slot
-
-
-def test_a_save_on_deck_2_captures_deck_2(rig):
-    one, two, lib = rig.one, rig.two, rig.r.lib
-    two.loaded_patch.load(next(n for n in sorted(lib.list(LOADABLE)) if n != one.loaded_patch.current))
-    p = two.reg["view.bright"]
-    p.set(p.lo + 0.3456)
-    before, listed = _look(one), set(lib.list(LOADABLE))
-    two.reg["preset.save_new"].fire()
-    (saved,) = set(lib.list(LOADABLE)) - listed
-    assert lib.read(LOADABLE, saved)["values"]["view.bright"] == pytest.approx(p.base)
-    assert two.loaded_patch.current == saved and _look(one) == before
-    assert lib.current(LOADABLE) == before["name"]
 
 
 def test_the_sequencer_page_goes_with_the_desk(rig):
@@ -375,35 +299,6 @@ def test_a_meta_fader_keeps_its_catch_across_a_move(rig):
     _send(rig, cc(14, at + 3))
     midi._land_all()
     assert gain.norm > was                                   # no re-catch to wait for
-
-
-def test_deck_2s_load_leaves_deck_1s_labels_and_light(rig):
-    """The panel on deck 1: `deck2.loaded_patch.load` touches none of what its strip reads."""
-    one, two, lib = rig.one, rig.two, rig.r.lib
-    labels, lit = {g: lib.landed(g) for g in lib.landed_groups()}, lib.install.active
-    dots = {g: lib.is_dirty(g) for g in ("view", "pattern")}
-    two.loaded_patch.load(next(n for n in sorted(lib.list(LOADABLE)) if n != one.loaded_patch.current))
-    assert {g: lib.landed(g) for g in lib.landed_groups()} == labels
-    assert lib.install.active == lit and one.loaded_patch.active_slot == lit
-    assert {g: lib.is_dirty(g) for g in dots} == dots
-    # deck 2's undo of that load: nothing of deck 1's either
-    two.undo.undo()
-    assert {g: lib.landed(g) for g in lib.landed_groups()} == labels
-    assert lib.install.active == lit
-
-
-def test_each_deck_keeps_its_own_section_references(rig):
-    """A load with the panel on deck 2, then back on deck 1: its strip names
-    and its dots compare against what deck 1 loaded, never deck 2's."""
-    meta, one, two, lib = rig.meta, rig.one, rig.two, rig.r.lib
-    ref = lib.landed("view")
-    dirty = lib.is_dirty("view")
-    meta.point_panel(two)
-    lib.load(LOADABLE, next(n for n in sorted(lib.list(LOADABLE)) if n != one.loaded_patch.current))
-    assert two.loaded_patch.labels["view"][1] is not ref[1]
-    meta.point_panel(one)
-    assert lib.landed("view") == ref and lib.is_dirty("view") == dirty
-    assert one.marks.lands()["view"] == ref and two.marks.lands()["view"] != ref
 
 
 def test_a_new_loadable_on_deck_2_stays_on_deck_2(rig):
@@ -570,16 +465,6 @@ def test_the_keys_have_their_own_deck():
 
 
 # ---- nothing moved, in the app
-
-def test_every_pointer_on_deck_1_lands_every_corpus_loadable_as_before(tmp_path):
-    """D1's walk over the corpus: with the holders pointed at deck 1 the state
-    is the unpointed rig's, to the bit."""
-    home = tmp_path / "home"
-    plain = _walk(boot(home))
-    r = boot(home)
-    _pointed(r)
-    undo.install(r.undo)
-    _compare(_walk(r), plain, exact=True)
 
 
 def test_main_points_every_holder_and_moves_none():

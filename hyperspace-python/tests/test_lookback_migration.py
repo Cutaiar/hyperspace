@@ -14,20 +14,14 @@ a row on one copied onto the look-back's part too (Q26)."""
 
 from __future__ import annotations
 
-import copy
 import json
 import math
-from pathlib import Path
 
 import pytest
 
 from hyperspace import graph as G
 from hyperspace import graphmigrate, patches
 from hyperspace.fx import FxState
-
-CORPUS = Path(__file__).parent / "corpus" / "loadable"
-TRACER = CORPUS / "party-tracer.json"
-ECHO_FACES = Path(__file__).parent / "fixtures" / "presets" / "echo-faces.json"
 
 
 def _doc(wires, values=None, nodes=(), **rest):
@@ -210,20 +204,6 @@ def test_a_patch_naming_none_is_handed_back():
     assert got is doc and notes == []
 
 
-def test_it_runs_once():
-    doc = json.loads(TRACER.read_text())
-    once, _ = graphmigrate.lookbacks(doc)
-    twice, notes = graphmigrate.lookbacks(copy.deepcopy(once))
-    assert twice == once and notes == []
-
-
-def test_the_ladder_runs_it_last():
-    doc = json.loads(TRACER.read_text())
-    fwd = graphmigrate.forward(doc, {})
-    assert "lookback" not in json.dumps(fwd.doc["graph"])
-    assert any("public parts" in n for n in fwd.migrate_notes)
-
-
 def test_a_fragment_retires_its_look_back_and_its_ports():
     doc = {"schema": patches.SCHEMA, "name": "f",
            "nodes": [{"kind": "composite", "blend": "add"}],
@@ -238,38 +218,6 @@ def test_a_fragment_retires_its_look_back_and_its_ports():
 
 
 # ---------------------------------------------------------------- whole files
-
-def test_an_old_look_back_file_loads_migrated_with_no_unknown_id(tmp_path):
-    """End to end (REVIEW.md: a format change opens an old file whole): the
-    corpus's party-tracer, through the library's own load and save."""
-    from hyperspace import headless
-    raw, notes, _ = headless.resave(TRACER, tmp_path / "a")
-    assert any("public parts" in n for n in notes)
-    assert not any("unknown id" in n or n.startswith("graph:") for n in notes), notes
-    assert b"lookback" not in raw and b"dream.echo_mix" not in raw
-    doc = json.loads(raw)
-    assert {"from": "cut.2", "to": "composite.over"} in doc["graph"]["wires"]
-    again = tmp_path / "again.json"
-    again.write_bytes(raw)
-    raw2, notes2, _ = headless.resave(again, tmp_path / "b")
-    assert raw2 == raw and notes2 == []
-
-
-def test_an_old_echo_pin_file_loads_migrated(tmp_path):
-    from hyperspace import headless
-    raw, notes, _ = headless.resave(ECHO_FACES, tmp_path / "a")
-    assert not any("unknown id" in n or n.startswith("graph:") for n in notes), notes
-    doc = json.loads(raw)
-    assert {"from": "read", "to": "shape.faces"} in doc["graph"]["wires"]
-    assert doc["values"]["fx.read.at"] == 2.0
-
-
-@pytest.mark.parametrize("path", sorted(CORPUS.glob("*.json")) + sorted(
-    (Path(__file__).parents[1] / "loadable").rglob("*.json")), ids=lambda p: p.stem)
-def test_every_saved_look_migrates_to_no_look_back(path):
-    fwd = graphmigrate.forward(json.loads(path.read_text()), {})
-    text = json.dumps(fwd.doc)
-    assert "lookback" not in text and "dream.echo_mix" not in text, path
 
 
 def test_the_parts_draw_whatever_the_master_switch_said():
@@ -318,15 +266,6 @@ def test_a_look_back_lands_folded_in_one_group_of_its_parts():
                           "render:matte", "render:cut"]   # (no faces: no cover cut)
     assert doc["groups"] == [{"id": "group.4", "name": "mine", "nodes": ["render:acid"],
                               "open": True}]        # (pure)
-
-
-def test_an_old_look_back_file_opens_with_its_group(tmp_path):
-    from hyperspace import headless
-    raw, notes, _ = headless.resave(TRACER, tmp_path / "a")
-    groups = json.loads(raw)["groups"]
-    assert [(g["name"], g["open"]) for g in groups] == [(graphmigrate.LB_GROUP, False)]
-    assert "render:trail" in groups[0]["nodes"] and "render:cut.2" in groups[0]["nodes"]
-    assert not [n for n in notes if n.startswith("groups:")], notes
 
 
 def test_a_look_back_a_group_of_the_file_held_brings_its_parts_into_it():

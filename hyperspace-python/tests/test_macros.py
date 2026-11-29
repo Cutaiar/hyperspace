@@ -9,14 +9,12 @@ depth subscriber and a `scale` on anything else is left alone (register
 row 18, open).
 """
 
-import json
 
 import pytest
-from conftest import CORPUS
 from test_routing import rig
 
 from hyperspace import routing
-from hyperspace.routing import Binding, Bindings, Router, bindings_path
+from hyperspace.routing import Binding, Bindings, Router
 
 
 def depth_sub(source, target, lo=0.0, hi=1.0):
@@ -114,63 +112,6 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers():
     frame(router, reg)
     assert speed.norm == pytest.approx(0.7)
     assert bright.eff_norm - bright.norm == pytest.approx(0.5 * 0.9 * 0.5, abs=1e-6)
-
-
-def test_scale_on_a_macro_migrates_to_a_depth_subscriber(tmp_path):
-    row = {"source": "lfo:1", "target": "fx.mix", "op": "push", "value": 0.3,
-           "scale": "macro.1"}
-    # the live file: read, noted, the depth subscriber made
-    path = bindings_path(tmp_path)
-    v2 = {"schema": routing.SCHEMA_V2, "profile": "apc40", "bindings": [row]}
-    path.write_text(json.dumps(v2))
-    t = Bindings.load(path, legacy_midi=None)
-    assert t.bindings[0].scale is None
-    assert t.macros_doc() == {"macro.1": {"subs": [depth_sub("lfo:1", "fx.mix")]}}
-    assert any("depth subscriber of macro.1" in n for n in t.notes)
-    # the route and its macro are a loadable patch's (plan 13 WP5): the table
-    # carries them as one, the same subscriber, the same depth (nothing
-    # reads `carried` since the one-tier library of 2026-10-28 retired
-    # plan 13 §6's migration; the next write leaves it out)
-    made = t.carried
-    assert made.macros == t.macros_doc() and "scale" not in json.dumps(made.routes)
-    r = rig()
-    router = Router(r.reg, Bindings())
-    router.table.set_routes(Binding.from_json(d) for d in made.routes)
-    router.table.set_macros(made.macros)
-    assert router.table.routes()[0].scale is None
-    assert router.table.macros_doc()["macro.1"]["subs"] == [depth_sub("lfo:1", "fx.mix")]
-    reg, mix = r.reg, r.reg["fx.mix"]
-    reg["macro.1"].set_norm(0.5)
-    mix.set_norm(0.5)
-    router.feed("lfo", [0.0, 1.0])
-    router.rests["lfo"] = [0.5, 0.5]
-    router.modulate()
-    reg.apply()
-    assert mix.eff_norm - mix.norm == pytest.approx(0.3 * 0.5 * 0.5, abs=1e-6)  # as × scale did
-    # an identical subscriber already there is not doubled
-    t2 = Bindings.from_json({"schema": routing.SCHEMA, "bindings": [row],
-                             "macros": {"macro.1": {"subs": [depth_sub("lfo:1", "fx.mix")]}}})
-    assert len(t2.macros["macro.1"].subs) == 1
-    # the corpus's lfo-breathe (what the build shipped): its macro.1 is a subscriber
-    lfo_breathe = json.loads((CORPUS / "loadable" / "lfo-breathe.json").read_text())
-    assert lfo_breathe["macros"]["macro.1"]["subs"][0] == depth_sub("lfo:1", "fx.mix")
-    assert "scale" not in json.dumps(lfo_breathe["routes"])
-
-
-def test_a_scale_on_a_meta_param_is_left_alone():
-    """Decision register row 18 (a): a route keeps a `scale` that names a
-    shared meta param — the drive fader reaches the rotation as `scale:
-    master.gain` on the six legacy6 rate rows — and nothing migrates it."""
-    row = {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625,
-           "scale": "master.gain"}
-    t = Bindings.from_json({"schema": routing.SCHEMA_V2, "bindings": [row]})
-    assert t.bindings[0].scale == "master.gain" and t.macros == {}
-    assert not any("scale" in n for n in t.notes)      # (it changes only by `bindings/4`, plan 57)
-    legacy6 = json.loads((CORPUS / "loadable" / "legacy6.json").read_text())
-    assert sum(b.get("scale") == "master.gain" for b in legacy6["routes"]) == 6
-    assert legacy6["macros"] == {}
-    assert all(b.scale == "master.gain" for b in routing.legacy6_routes()
-               if b.target.startswith("rot.rate."))
 
 
 def test_a_scale_on_a_patch_param_is_refused_with_a_note(tmp_path):

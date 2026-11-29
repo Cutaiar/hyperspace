@@ -15,7 +15,6 @@ from hyperspace.pads import gesture, hid, models, nintendo, sony
 JOYCON_L = {"path": b"jc-l", "vendor_id": 0x057E, "product_id": 0x2006, "serial_number": "aa",
             "usage_page": 1, "usage": 5, "bus_type": 2}
 JOYCON_R = {**JOYCON_L, "path": b"jc-r", "product_id": 0x2007}
-PROCON = {**JOYCON_L, "path": b"pro", "product_id": 0x2009}
 NAMES = {i: n for n, i in models.CANON.items()}
 
 
