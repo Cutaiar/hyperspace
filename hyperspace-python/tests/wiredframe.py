@@ -22,6 +22,7 @@ from typing import Any
 from hyperspace import graph as G
 from hyperspace import graphmigrate as M
 from hyperspace.outputs import Switches, View
+from hyperspace.schema import wired_kind
 
 Shows = M.Shows
 
@@ -230,14 +231,14 @@ def _unsplit(section: dict) -> dict:
         return section
     head = into.get(f"{G.ALL_OUTPUTS}.image")
     run: list[str] = []
-    while M._kind(head) == "effect" and head not in run:
+    while wired_kind(head) == "effect" and head not in run:
         run.insert(0, head)
         head = into.get(f"{head}.image")
     if head not in ("scene", "backdrop"):
         return section
     first = f"{run[0]}.image" if run else f"{G.ALL_OUTPUTS}.image"
     throughs = {w["to"] for w in wires if w["from"] == head and w["to"].endswith(".under")
-                and M._kind(into.get(w["to"].rpartition(".")[0] + ".over")) == "layer"}
+                and wired_kind(into.get(w["to"].rpartition(".")[0] + ".over")) == "layer"}
     for w in wires:
         if w["from"] == head and (w["to"] == first or w["to"] in throughs):
             if w["to"] == first:
@@ -279,14 +280,14 @@ def unwired(section: Any, specs: M.Specs | None = None) -> tuple[dict, bool] | N
         return None
     raw = [w for w in section.get("wires") or [] if isinstance(w, dict)]
     pairs = [(w.get("from"), w.get("to")) for w in raw]
-    if any(M._kind(x) == "slot" for a, b in pairs
+    if any(wired_kind(x) == "slot" for a, b in pairs
            for x in (a, b.rpartition(".")[0] if isinstance(b, str) else None)):
         return None
     into = {b: a for a, b in pairs}
     # the run: All outputs' picture back through its effects to the look-back
     run: list[str] = []
     head = into.get(f"{G.ALL_OUTPUTS}.image")
-    while M._kind(head) == "effect" and head not in run:
+    while wired_kind(head) == "effect" and head not in run:
         run.insert(0, head)
         head = into.get(f"{head}.image")
     if head != "lookback":
@@ -297,7 +298,7 @@ def unwired(section: Any, specs: M.Specs | None = None) -> tuple[dict, bool] | N
     # layer over (`holds: scene+hands`)
     held = into.get("lookback.capture")
     holds, comp = "scene", None
-    if M._kind(held) == "composite" and M._kind(into.get(f"{held}.over")) == "layer":
+    if wired_kind(held) == "composite" and wired_kind(into.get(f"{held}.over")) == "layer":
         holds, comp, held = "scene+hands", held, into.get(f"{held}.under")
     history = held == "backdrop"
     frame_src = {"scene.geometry": None, "backdrop.scene": ("scene",),
@@ -310,7 +311,7 @@ def unwired(section: Any, specs: M.Specs | None = None) -> tuple[dict, bool] | N
             continue
         # the hidden edges' wires, which `drawn_edges` writes
         if (a, b) == ("pattern", "shape.faces") or a in G.PINS or (
-                isinstance(b, str) and b.endswith(".hands") and M._kind(node) in ("layer",
+                isinstance(b, str) and b.endswith(".hands") and wired_kind(node) in ("layer",
                                                                                "guide")):
             continue
         if b in frame_src and (frame_src[b] is None or a in frame_src[b]):
@@ -319,7 +320,7 @@ def unwired(section: Any, specs: M.Specs | None = None) -> tuple[dict, bool] | N
             continue
         wires.append({**w, "from": G.old_id(a), "to": _old_dst(b)})
     wires += M._chain("frame", run, "fx.image")
-    in_scene = {a for a, b in pairs if b == "scene.geometry" and M._kind(a) == "hands"}
+    in_scene = {a for a, b in pairs if b == "scene.geometry" and wired_kind(a) == "hands"}
     nodes: list[dict] = []
     seen: set[int] = set()
     for e in section.get("nodes") or []:

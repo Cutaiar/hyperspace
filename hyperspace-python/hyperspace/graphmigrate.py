@@ -55,20 +55,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from . import graph as G
-from .outputs import MAX_OUTPUTS
-from .routing_sources import nsew
-from .schema import (
-    BUS_KEY,
-    GROUPS_KEY,
-    LOADABLE_KIND,
-    effect_of,
-    group_number,
-    schema_version,
-    wire_end,
-    wired_kind,
-)
-from .schema import section_effects as _wired_effects_of
-from .wiredframe import (
+from .framewords import (
     CAMERA_NODE,
     COVER_PIN,
     DEPTH_PIN,
@@ -82,6 +69,19 @@ from .wiredframe import (
     src_into,
     wire,
 )
+from .outputs import MAX_OUTPUTS
+from .routing_sources import nsew
+from .schema import (
+    BUS_KEY,
+    GROUPS_KEY,
+    LOADABLE_KIND,
+    effect_of,
+    group_number,
+    schema_version,
+    wire_end,
+    wired_kind,
+)
+from .schema import section_effects as _wired_effects_of
 
 FREE_SCHEMA = "hyperspace.preset/5"
 # `/6` is `/5` with the wired frame in the new ids; `/5` and below are

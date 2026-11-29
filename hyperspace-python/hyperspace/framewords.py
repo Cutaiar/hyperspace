@@ -147,7 +147,7 @@ def through_wires(spec: G.GraphSpec, n: int, bus_cuts: G.BusCuts | None = None) 
     # each pass by its own name, for its own input and aux wire)
     run: list[str] = []
     head = allp.get("image")
-    while wired_kind(head) in ("effect", "slot") and head not in run:
+    while head is not None and wired_kind(head) in ("effect", "slot") and head not in run:
         run.insert(0, head)
         head = src_into(pictures, f"{head}.image")
     port = f"output.{n}."

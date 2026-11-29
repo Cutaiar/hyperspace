@@ -1,22 +1,22 @@
 """The one-way migration's wall: `graphmigrate` is imported only by the
 three readers that still run it on load (a loadable patch's, a fragment's
 and a show's), and the words the app shares with it live in two leaves,
-`schema` and `wiredframe`, that import nothing of it."""
+`schema` and `framewords`, that import nothing of it."""
 
 from __future__ import annotations
 
 import pytest
 from walls import PKG, family, module_of, reaches, shown
 
+from hyperspace import framewords as W
 from hyperspace import graph as G
 from hyperspace import graphmigrate as M
-from hyperspace import wiredframe as W
 
 MIGRATION = "graphmigrate"
 # the readers that run the migration on load, and the migration itself
 READERS = {MIGRATION, "loadable", "library", "patches"}
 # what the shared leaves may import: the graph and each other
-LEAVES = ("schema", "wiredframe")
+LEAVES = ("schema", "framewords")
 LEAF_REACH = {"graph", *LEAVES}
 
 APP = sorted(p for p in PKG.rglob("*.py") if p.is_file())

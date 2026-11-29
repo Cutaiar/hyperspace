@@ -20,9 +20,9 @@ frame's `lookback.cover`."""
 
 from __future__ import annotations
 
+from hyperspace import framewords as W
 from hyperspace import graph as G
 from hyperspace import graphmigrate as M
-from hyperspace import wiredframe as W
 
 SIZE = (240, 150)
 # (the scene shown straight; the look-back that once stood between is retired)

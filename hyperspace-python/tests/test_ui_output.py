@@ -6,7 +6,7 @@ picture_sources`, `picture_choices`) whose pick is a GRAPH edit
 (`graphview.set_picture`: `render_wire` into `output.N.image`, `ground`
 for "nothing", the override removed for "as All outputs"), keeps the two
 mutes as the window's own (never the loadable patch), and writes "hands through the
-effects" as wiring (`graphview.set_through`: `wiredframe.through_wires`,
+effects" as wiring (`graphview.set_through`: `framewords.through_wires`,
 only the wires it names). Every edit lands through GRAPH's `_land`: one
 undo step, the same refusals, and an edit put back saves in the lowest
 schema again."""
@@ -18,10 +18,10 @@ from pathlib import Path
 
 from test_graph_edit import free_rig
 
+from hyperspace import framewords as W
 from hyperspace import graph as G
 from hyperspace import graphmigrate as M
 from hyperspace import graphview
-from hyperspace import wiredframe as W
 from hyperspace.ui import shows_line
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "presets"

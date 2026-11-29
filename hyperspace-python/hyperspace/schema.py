@@ -77,6 +77,6 @@ def section_effects(section: Any) -> set[str]:
     for w in section.get("wires") or []:
         if isinstance(w, dict):
             for name in (w.get("from"), wire_end(w.get("to"))):
-                if wired_kind(name) == "effect":
+                if isinstance(name, str) and wired_kind(name) == "effect":
                     out.add(name)
     return out

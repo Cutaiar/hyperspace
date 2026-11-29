@@ -19,10 +19,10 @@ import copy
 import pytest
 from test_graph_frame import views, wired
 
+from hyperspace import framewords as W
 from hyperspace import graph as G
 from hyperspace import graphmigrate as M
 from hyperspace import patches
-from hyperspace import wiredframe as W
 
 # ---------------------------------------------------------------- the migration rule
 

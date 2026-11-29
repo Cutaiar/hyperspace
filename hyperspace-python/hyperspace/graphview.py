@@ -126,6 +126,17 @@ from . import modbank, modgraph, patches
 from . import modifiers as modmod
 from . import sequencer as seqmod
 from .devices import SCHEME_ROLE
+from .framewords import (
+    COVER_PIN,
+    DEPTH_PIN,
+    DREAM_GROUP,
+    DREAM_KEY,
+    DREAM_LEVEL,
+    DREAM_SIZE,
+    LB_GROUP,
+    merge_entries,
+    through_wires,
+)
 from .groupwords import group_title
 from .params import PATCH_GROUPS, Kind, Param, Registry, eye_prefix, rename_keys
 from .routing import (
@@ -149,17 +160,6 @@ from .routing import (
     row_words,
 )
 from .schema import group_number
-from .wiredframe import (
-    COVER_PIN,
-    DEPTH_PIN,
-    DREAM_GROUP,
-    DREAM_KEY,
-    DREAM_LEVEL,
-    DREAM_SIZE,
-    LB_GROUP,
-    merge_entries,
-    through_wires,
-)
 
 # signal kinds a port and a cable carry: values and triggers, then image,
 # geometry and mask
@@ -7632,7 +7632,7 @@ def is_through(spec, n: int, bus_cuts=None) -> bool:
 
 def _drop_through(doc: dict, n: int) -> bool:
     """Window `n`'s "hands through the effects" taken out of section `doc`
-    (the inverse of `wiredframe.through_wires`): the wire into
+    (the inverse of `framewords.through_wires`): the wire into
     its picture, the chain of slots back to the
     composite and the composite — each that nothing else reads, with its
     entry (a slot: its effect's `slots` one down, `drop_slots`) and its
@@ -7727,7 +7727,7 @@ def through_refusal(spec, n: int, slots=(), bus_cuts=None) -> str | None:
 
 def set_through(edit: Edit, n: int, on: bool) -> str | None:
     """OUTPUT's "hands through the effects" on window `n`, as wiring — the
-    wires it names and nothing else (no `_Wiring._put` rule): on, `wiredframe.through_wires` — a
+    wires it names and nothing else (no `_Wiring._put` rule): on, `framewords.through_wires` — a
     composite laying All outputs' hands layer on its picture's head and a
     new slot of each effect of its run, into `output.n.image` (with the
     window's picture `ground`, the hands alone through), and `ground` into

@@ -120,6 +120,7 @@ from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
     field,
     inst_positions,
 )
+from .framewords import factory_wiring
 from .fx import SCREEN, FxChain, FxState
 from .geometry import (
     EYE_DISTANCE,
@@ -190,7 +191,6 @@ from .patterns import MODES, SPEED
 from .previews import CARD_EFFECT, EffectPreviews
 from .tapers import clamp
 from .view import N_MOD, RED, ViewState  # re-exported for callers that had them from here
-from .wiredframe import factory_wiring
 
 # The MEDIA page's previews of channels nothing
 # in the frame reads — each at most this often, at most this many a frame
@@ -4548,7 +4548,7 @@ def render_offscreen(
     `media`: the channels the frame reads (`Renderer.media`), None for none;
     `wiring`: the graph's (`Renderer.wiring`; a channel on the faces is the
     wire `media.<c> → pattern.media`). None means the factory frame
-    (`wiredframe.factory_wiring`), never the renderer's, whose own is the
+    (`framewords.factory_wiring`), never the renderer's, whose own is the
     empty frame."""
     own = ctx is None
     if own:
