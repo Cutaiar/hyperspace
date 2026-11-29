@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Undo and the trash, shown headless (plan 15 WP1).
+"""Undo and the trash, shown headless.
 
 Builds the app's objects the way `app.main` does — library, registry,
 hands' settings, clock and LFOs, the router over the home's
@@ -216,7 +216,7 @@ def main() -> None:
     r = boot()
     reg, lib, u = r.reg, r.lib, r.undo
     watched = [p for p in reg if undo.watched(p)]
-    say("Hyperspace — undo and the trash, headless (tools/undo_demo.py; plan 15 WP1)")
+    say("Hyperspace — undo and the trash, headless (tools/undo_demo.py)")
     say(f"home: {HOME}  (a temp folder made by this script)")
     say(f"show: {lib.install.name}   preset: {lib.current(LOADABLE)}   "
         f"registry: {len(reg)} params, {len(watched)} watched   "

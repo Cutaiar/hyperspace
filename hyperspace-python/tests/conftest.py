@@ -1,12 +1,12 @@
 """Shared fixtures.
 
-Every test runs with ``HYPERSPACE_HOME`` pointed at its own tmp_path
-(audit L7), so nothing can read or write the owner's ~/Hyperspace by
+Every test runs with ``HYPERSPACE_HOME`` pointed at its own tmp_path,
+so nothing can read or write the owner's ~/Hyperspace by
 accident — a test that needs a specific home still sets the variable
 itself, on top of this. ``library.home()`` reads the variable on every
 call, so there is no cache to clear.
 
-``owner_home`` (plan 19 WP1) is a home shaped like the owner's, for every
+``owner_home`` is a home shaped like the owner's, for every
 test that proves a rule about the owner's files "on a copy".
 """
 
@@ -33,7 +33,7 @@ _LIVE_TESTS = {
     "test_hot_reload_app.py::test_a_save_reaches_every_live_object_of_the_real_app",
     "test_media_render.py::test_a_syphon_frame_samples_through_the_fit_pass",
     "test_media_core.py::test_bad_file_is_an_error",      # polls; fails under load
-    # plan 39 T4: the real segment backends, once each on a synthetic frame
+    # the real segment backends, once each on a synthetic frame
     # (one worker at a time: torch must not share MPS with another test)
     "test_segment.py::test_vision_runs_once_on_a_synthetic_frame",
     "test_segment.py::test_vision_frees_each_jobs_memory",     # 300 Vision jobs, ~2 s
@@ -58,7 +58,8 @@ _SLOW_TESTS = {
     "test_render.py::test_every_layout_and_motion_draws_any_count",
 }
 
-# The sweep tier (row 870): a test that walks a whole library of content (every
+# The sweep tier: a test that walks a whole library of content (every
+# effect, knob or shape), a long soak, or a check that a
 # finished migration still lands as the old way did. Its use is while that content
 # changes, not on every merge, so it is out of the fast tier and of `tests.yml`:
 # `pytest -m sweep` runs it, `--all` too, and `.github/workflows/sweeps.yml` runs it
@@ -69,7 +70,7 @@ _SLOW_TESTS = {
 _SWEEP_TESTS = {
     "test_analyzer.py::test_legacy_layout_is_bit_exact",
     "test_catalog.py::test_a_catalog_shape_is_well_formed",
-    "test_catalog.py::test_a_shortlisted_polytope_has_the_counts_plan_22_measured",
+    "test_catalog.py::test_a_shortlisted_polytope_has_the_measured_counts",
     "test_fx.py::test_each_effect_changes_the_frame",
     "test_fx.py::test_every_effect_runs_on_the_face_target",
     "test_fx_palette.py::test_the_defaults_leave_every_frame_byte_identical",
@@ -114,7 +115,7 @@ def pytest_configure(config):
     # (an explicit `-m` with --all still wins: only the default is lifted)
     if config.getoption("--all") and config.option.markexpr == _FAST:
         config.option.markexpr = ""
-    # Serial = signal method, workers = thread method (row 589). The thread
+    # Serial = signal method, workers = thread method. The thread
     # watchdog ends its whole process with os._exit: in a worker xdist
     # names the test, but in a serial run (`-n0`, the debugger's mode) it
     # would end the run with no summary. The signal method there fails the
@@ -137,7 +138,7 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.slow)
         if key in _SWEEP_TESTS:
             item.add_marker(pytest.mark.sweep)
-    # The longest first (row 870): `--dist load` hands tests out in this order,
+    # The longest first: `--dist load` hands tests out in this order,
     # so a 20 s test that sorts late by name starts while the quick ones fill in
     # around it, not alone at the end with every other worker idle. The times are
     # CI's (tests/ci_durations.json, `tools/ci_shard.py durations`); a test it
@@ -179,7 +180,7 @@ def pytest_runtest_protocol(item, nextitem):
     """A test marked `live` holds the machine-wide live lock
     (tests/live_lock.py) for its whole protocol — setup, call, teardown —
     so no two live tests run at once: not two workers of one run (`--dist
-    load` hands a test to any worker, row 605) and not two pytest
+    load` hands a test to any worker) and not two pytest
     processes (two sessions, two worktrees). `glfw.init()` and a camera,
     audio or HID open can block in C, not fail, while another process
     holds the window system or the device: the lock is the mitigation,
@@ -218,7 +219,7 @@ def _skipped_by_marks(item) -> bool:
 
 def _takes_the_lock(item) -> bool:
     """A live test that will run: not one its marks skip, nor one with a
-    fixture wider than the test (its setup fails it, row 605)."""
+    fixture wider than the test (its setup fails it)."""
     return (item.get_closest_marker("live") is not None and not _skipped_by_marks(item)
             and not any(_wide_fixtures(item)))
 
@@ -229,7 +230,7 @@ def pytest_runtest_setup(item):
     test (`_wide_fixtures`: it would be set up outside the lock, and is
     never set up here), then skip if the lock was not had. Per item, so
     xdist names the test and the rest of the run goes on; only tests that
-    run are checked, so a deselected tier is never looked at (row 605). A
+    run are checked, so a deselected tier is never looked at. A
     test its skip / skipif marks skip is left to the skipping plugin,
     which runs next: a skip, not an error."""
     if item.get_closest_marker("live") is None or _skipped_by_marks(item):
@@ -315,7 +316,7 @@ def _no_real_process_list(monkeypatch):
     wins). `tools/migrate_library.py --apply` asks it whether Hyperspace is
     open (`app_running`) and refuses if so, and the suite does open it:
     `test_quit_signal.py` launches the real app, which another xdist worker's
-    migration then saw and refused over (PR #458's CI, fast tier 0; on the
+    migration then saw and refused over (on the
     owner's Mac it would be the owner's own running app). Every other
     command goes through untouched."""
     import subprocess
@@ -336,7 +337,7 @@ def _no_real_midi(monkeypatch):
     open raises, unless the test patches mido itself (a later setattr wins).
     A real scan creates a CoreMIDI client, which reaches the owner's desk
     and, when CoreMIDI refuses one, aborts the process inside rtmidi where
-    no `except` can catch it (the crash of 2026-10-04 22:36). `midiports`
+    no `except` can catch it. `midiports`
     asks for no client here, and starts each test with nothing asked."""
     import mido
 
@@ -355,8 +356,8 @@ def _no_real_midi(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_real_hid(monkeypatch):
-    """No test reaches the machine's game controllers over hidapi (plan
-    42): `hid.available()` says no, so no pad entry makes a hub, opens a
+    """No test reaches the machine's game controllers over hidapi:
+    `hid.available()` says no, so no pad entry makes a hub, opens a
     DualSense exclusively, writes its light bar or fights a running app.
     A test that wants the hid road builds its hub over a fake enumerate
     and opener, or patches `available` back (a later setattr wins)."""
@@ -371,8 +372,8 @@ def _no_real_joysticks(monkeypatch):
     getter itself (a later setattr wins). Before GLFW is initialised the
     real getters say nothing anyway; after a test in the same worker has
     called `glfw.init()` (the real-GL ones) they read whatever pad the Mac
-    has on index 0 — a Joy-Con (L), 2026-11-03 — and a test that faked
-    the buttons but not the GUID read that pad's model (row 605)."""
+    has on index 0 — a Joy-Con (L) — and a test that faked
+    the buttons but not the GUID read that pad's model."""
     import glfw
 
     monkeypatch.setattr(glfw, "joystick_present", lambda j: False)
@@ -383,7 +384,7 @@ def _no_real_joysticks(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _renderers_draw_todays_frame(request, monkeypatch):
-    """Plan 36 T3 (W3): the app's `Renderer` starts on the empty frame
+    """The app's `Renderer` starts on the empty frame
     (`graph.EMPTY`, black) until a loadable patch's graph lands. The tests' bare
     renderers draw a scene to look at, so here — the tests' word, never the
     app's — a new one is handed today's frame as the one-way migration
@@ -399,8 +400,8 @@ def _renderers_draw_todays_frame(request, monkeypatch):
 
     def today(self, *a, **k):
         init(self, *a, **k)
-        # (plan 90 H3: the dream is an effect a graph wires, never a state a
-        # renderer is made with — today's frame, with no look-back or dream)
+        # the dream is an effect a graph wires, never a state a renderer is
+        # made with: this is the plain frame, with no look-back or dream
         self.wiring = wired_wiring(Wiring())
 
     monkeypatch.setattr(render.Renderer, "__init__", today)
@@ -408,7 +409,7 @@ def _renderers_draw_todays_frame(request, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _graph_page_starts_on_the_full_canvas(request, monkeypatch):
-    """Plan 36 T6 (D4): the GRAPH page's **preset only** chip starts lit in
+    """The GRAPH page's **preset only** chip starts lit in
     the app, hiding the controllers and modulation. The page tests look at
     the whole canvas, so theirs starts off; tests/test_graph_patch_only.py
     turns it back on."""
@@ -450,7 +451,7 @@ def opened_last(home, show: str):
     return home
 
 
-# ------------------------------------------------ plan 19: a home like the owner's
+# ------------------------------------------------ a home like the owner's
 
 # in NIGHT TWO: a pad of clip row 4 the owner re-aimed, as its desk row,
 # and a device knob the owner learned (knob 1–8, target)
@@ -461,7 +462,7 @@ OWNER_ROW = ("cc:0:15", "master.gain")
 
 def old_shape_pads() -> list[dict]:
     """The sixteen shape pads of clip rows 4 and 5 as a loadable patch saved before
-    plan 19 WP2 holds them in its `desk` (`loadable.desk_json` of the rows
+    the desk held them (`loadable.desk_json` of the rows
     `apc40.DEFAULT_MAP` had on the patch layer): pad k of row 4 sets shape
     k, pad k of row 5 shape 8 + k."""
     from hyperspace import apc40, loadable

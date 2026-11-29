@@ -1,5 +1,5 @@
-"""Row 394: tools/migrate_library.py — a library's loadable patches rewritten as
-the newest schema (plan 44 D3: `hyperspace.preset/10`) once, through the
+"""tools/migrate_library.py — a library's loadable patches rewritten as
+the newest schema (`hyperspace.preset/10`) once, through the
 app's own load and save, a picture check on the golden rig deciding what
 is written.
 

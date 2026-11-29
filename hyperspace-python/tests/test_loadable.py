@@ -1,11 +1,10 @@
-"""Plan 13 WP2 — the loadable patch (``hyperspace.preset/2``), the project's bank of
+"""The loadable patch (``hyperspace.preset/2``), the project's bank of
 loadable patch names (``hyperspace.project/2``), the F-keys and the startup loadable patch.
 
 Every rig is built the way app.main builds it — Library, registry, attach,
 the Router over the home's bindings.json, `LoadedPatch`, the startup loadable patch —
 on a tmp_path home, never ~/Hyperspace. The
-bank tests that were tests/test_themes.py (the inline theme bank) are
-folded in here as the bank of names.
+The bank tests cover the bank of names.
 """
 
 import json
@@ -47,7 +46,7 @@ def boot(home, show: str | None = None):
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
     lfo.register(reg, lfo.LFOs(), clock)
-    # plan 31, as app.main: the envelopes and the sequencer beside the LFOs
+    # as app.main: the envelopes and the sequencer beside the LFOs
     envelope.register(reg, envelope.Envelopes(), clock)
     sequencer.register(reg, sequencer.Sequencer(), clock)
     # the table before attach, as app.main reads it: the desk's meta controller
@@ -79,7 +78,7 @@ def put(home, name, **doc):
 
 def expected(lib, values):
     """Every patch param: the file's value, else the value its object
-    was built with (plan 44 D3: `_fresh_of`, never a `default.json`)."""
+    was built with (`_fresh_of`, never a `default.json`)."""
     out = {}
     for g in PATCH_GROUPS:
         out.update({k: v for k, v in lib._fresh_of(g).items()
@@ -97,7 +96,7 @@ def boot_registry():
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
     lfo.register(reg, lfo.LFOs(), clock)
-    envelope.register(reg, envelope.Envelopes(), clock)       # plan 31: seq-demo's ids
+    envelope.register(reg, envelope.Envelopes(), clock)       # seq-demo's ids
     sequencer.register(reg, sequencer.Sequencer(), clock)
     return reg
 
@@ -105,13 +104,13 @@ def boot_registry():
 # ---------------------------------------------------------------- a load
 
 def test_a_loadable_load_lands_every_base_and_replaces_every_route(rig):
-    """D2: every patch param lands — the file's value, or its group
+    """Every patch param lands — the file's value, or its group
     default — and every performer row is the file's; the input rows stay."""
     lib, reg, table = rig.lib, rig.reg, rig.router.table
     reg["view.bright"].set(3.3)                         # a view base off default
-    reg["fx.on"].set(not reg["fx.on"].value)            # an fx toggle (plan 36 T3: the
-    #                                                     effects are the startup loadable patch's)
-    reg["ghost.alpha"].set(0.2)                         # a hands value (plan 90 H3: was the dream's)
+    reg["fx.on"].set(not reg["fx.on"].value)            # an fx toggle (the effects
+    #                                                     are the startup loadable patch's)
+    reg["ghost.alpha"].set(0.2)                         # a hands value
     table.add(Binding("hand:7", "view.speed", "push", 0.3))    # a hand route
     keys = [b.to_json() for b in table.bindings
             if b.op not in routing.MOD_OPS and b.layer != "preset"]
@@ -133,10 +132,10 @@ def test_a_loadable_load_lands_every_base_and_replaces_every_route(rig):
 
 
 def test_a_loadable_with_per_frame_echo_ids_is_read_in_seconds(rig):
-    """Plan 14 WP6: a loadable patch file that still names the per-frame
+    """A loadable patch file that still names the per-frame
     `dream.decay` / `dream.every` loads as 60 Hz frames in seconds — its
     values, a hand push on the decay (the same throw of decays), a desk
-    knob on it — and the load says so, once. Plan 90 H2: its look-back is
+    knob on it — and the load says so, once. Its look-back is
     public parts, so the seconds land on them — the fade on the trail's
     (the same log range), the gap as the delay's rate — said by the
     look-back's own notes."""
@@ -159,7 +158,7 @@ def test_a_loadable_with_per_frame_echo_ids_is_read_in_seconds(rig):
     reg, table = rig.reg, rig.router.table
     assert reg["fx.trail.fade"].value == pytest.approx(fade_of_decay(0.93))
     assert reg["delay.hz"].value == pytest.approx(30.0)           # every 2 frames at 60 Hz
-    said = [n for n in rig.loaded_patch.notes if "(plan 90)" not in n]
+    said = [n for n in rig.loaded_patch.notes if not graphmigrate.is_parts_note(n)]
     assert len(said) == 1 and "look-back read in seconds" in said[0]
     assert any(n.startswith("lookback is public parts now") for n in rig.loaded_patch.notes)
     (row,) = table.routes()
@@ -224,19 +223,18 @@ def test_a_full_disk_does_not_stop_the_show(rig, monkeypatch):
 # ---------------------------------------------------------------- startup
 
 
-# ---------------------------------------------------------------- home (plan 15 WP2)
+# ---------------------------------------------------------------- home
 
 
 # ---------------------------------------------------------------- module labels
 
 
 def test_module_labels_are_dropped_and_a_missing_id_is_the_build_value(rig):
-    """Plan 44 D3 (row 540 resolved, the owner, 2026-11-03): an old file's
+    """An old file's
     `modules` labels name nothing any more — every performance strip lands
     clean and unnamed — and a value the file leaves out is the value its
     object was built with, never the group's default module preset (the
-    library's `camera/default.json`; plan 90 H3: the dream group it used is
-    retired, its presets left unread)."""
+    library's `camera/default.json`)."""
     lib, reg = rig.lib, rig.reg
     fresh = lib._fresh_of("camera")
     other = {pid: (v + 0.5 if isinstance(v, float) else v) for pid, v in fresh.items()}
@@ -264,10 +262,10 @@ def test_module_labels_are_dropped_and_a_missing_id_is_the_build_value(rig):
 
 
 def test_the_fx_presets_are_retired(rig):
-    """Plan 40 T5 (D6, the owner: "retired outright"): no fx group in the
+    """No fx group in the
     library's list (so no fx strip), and the fx defaults are the fresh
     values even where an old library still keeps an `fx/default.json`; the
-    load hook and its migration are gone (D10: the FX page is untouched)."""
+    load hook and its migration are gone (the FX page is untouched)."""
     lib = rig.lib
     assert "fx" not in lib.groups() and lib.list("fx") == []
     fresh = lib._fresh_of("fx")
@@ -289,7 +287,7 @@ def test_the_fx_presets_are_retired(rig):
 
 def test_a_loadable_round_trips(rig):
     """Save then load gives the same signature; `desk` and `macros` are
-    the table's (plan 13 WP4), `modules` names the patch groups'
+    the table's, `modules` names the patch groups'
     labels. (The base subscriber names a param nothing else in the test
     moves: the macro is the scene-setter of record, so a param a later
     module load moved would land back on the subscriber's value.)"""
@@ -305,14 +303,14 @@ def test_a_loadable_round_trips(rig):
     path = rig.loaded_patch.save_as("Round Trip")
     assert path == rig.home / "loadable" / "round-trip.json"
     doc = json.loads(path.read_text())
-    # (row 394: every save is the newest schema)
+    # every save is the newest schema
     assert doc["schema"] == "hyperspace.loadable/13" and doc["name"] == "Round Trip"
     assert doc["desk"] == desk and doc["macros"] == macros and doc["note"] == "a note"
-    assert "modules" not in doc                     # (plan 44 D3: the labels are retired)
+    assert "modules" not in doc                     # the labels are retired
     # every performance base, the media family's too — and no retired id
-    # (plan 33 T7: the wires say them; row 394: nothing writes them back)
+    # (the wires say them; nothing writes them back)
     snap = rig.reg.snapshot(part="patch")
-    # (plan 64, row 902: but a fractal's settings, which are its `fractal` key's)
+    # (but a fractal's settings, which are its `fractal` key's)
     snap = {k: v for k, v in snap.items() if k not in loadable.FRACTAL_PIDS}
     assert doc["values"] == snap
     from hyperspace.graphmigrate import retired
@@ -322,12 +320,12 @@ def test_a_loadable_round_trips(rig):
     rig.loaded_patch.load("Round Trip")
     assert rig.loaded_patch.signature() == sig and not lib.is_dirty("loadable")
     assert loadable.desk_json(table.desk()) == desk and table.macros_doc() == macros
-    assert lib.current("camera") is None            # (plan 44 D3: no module label)
+    assert lib.current("camera") is None            # no module label
 
 
 # ---------------------------------------------------------------- the desk and the macros
 
-# (scene launch 5: 1–4 are the invariant render toggles since plan 24 C1)
+# (scene launch 5: 1–4 are the invariant render toggles)
 DESK = [{"source": "cc:*:16", "target": "view.speed", "op": "abs", "feedback": "ring"},
         {"source": "note:0:86", "target": "view.points", "op": "toggle", "feedback": "led"}]
 MACROS = {"macro.1": {"label": "Heat", "subs": [
@@ -336,7 +334,7 @@ MACROS = {"macro.1": {"label": "Heat", "subs": [
 
 
 def test_a_loadable_load_replaces_the_desk_and_the_macros(rig):
-    """Plan 13 D2 / D4, §5 steps 4–5: the patch layer is the file's (a row
+    """The patch layer is the file's (a row
     on an invariant control dropped, its note in the load's), the layer
     drops to it, the global and invariant rows stay; the macros are the
     file's and their base subscribers land at once from the macros' bases
@@ -347,7 +345,7 @@ def test_a_loadable_load_replaces_the_desk_and_the_macros(rig):
     table.set_layer("global")
     put(rig.home, "DESKED", values={"macro.1": 0.5, "view.depth4": 1.0},
         routes=[{"source": "hand:7", "target": "view.bright", "op": "position"}],
-        # MASTER: invariant (the track faders are layered since plan 24 C2)
+        # MASTER: invariant (the track faders are layered)
         desk=[*DESK, {"source": "cc:0:14", "target": "view.bright", "op": "abs"}],
         macros=MACROS)
     rig.loaded_patch.load("DESKED")
@@ -368,7 +366,7 @@ def test_a_loadable_load_replaces_the_desk_and_the_macros(rig):
 
 def test_a_loadable_without_a_desk_gets_the_fresh_loadable_layer(rig):
     """A file with no `desk` key is a fresh loadable patch's desk: the default
-    map's patch layer (`loadable.fresh_desk`, plan 13 §3.2)."""
+    map's patch layer (`loadable.fresh_desk`)."""
     table = rig.router.table
     put(rig.home, "EMPTY", desk=[])
     rig.loaded_patch.load("EMPTY")
@@ -400,7 +398,7 @@ def test_a_loadable_edited_on_disk_is_re_applied(rig):
 # ---------------------------------------------------------------- the project
 
 
-# ------------------------------------------- plan 15 WP4: save-as from the desk
+# ------------------------------------------- save-as from the desk
 
 def fill_far(pr, name: str = "WAKE") -> None:
     """Every empty slot past the F-keys pointed at `name`: a bank with no
@@ -426,10 +424,10 @@ def party(tmp_path, full: bool = True):
     return r
 
 
-# ------------------------------------------- plan 19 WP1: a bank of twenty-four
+# ------------------------------------------- a bank of twenty-four
 
 
-# ------------------------------ plan 19 WP2: a loadable patch saved before the bank's rows
+# ------------------------------ a loadable patch saved before the bank's rows
 
 def _files(home) -> dict:
     return {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
@@ -439,11 +437,11 @@ def _files(home) -> dict:
 DEVICE_KNOBS = [f"cc:*:{0x10 + k}" for k in range(8)]           # D1–D8
 
 
-# ------------------------------- plan 19 WP3: a user's desk and the re-cut
+# ------------------------------- a user's desk and the re-cut
 
 
 def test_a_saved_route_onto_a_setting_is_dropped_with_a_note(rig):
-    """Plan 21 R12: a loadable patch saved while `ghost.mirror` (or `.guide`,
+    """A loadable patch saved while `ghost.mirror` (or `.guide`,
     `.tethers`) was modulatable may carry a hand's route onto it. Loading
     it drops that route with a note — no crash, the other routes land —
     and the file on disk is not rewritten."""
@@ -460,20 +458,19 @@ def test_a_saved_route_onto_a_setting_is_dropped_with_a_note(rig):
     assert table.owner("view.inst_amp").source == "hand:right.y"
     notes = rig.loaded_patch.notes
     assert ("dropped hand:right.x → ghost.mirror: ghost.mirror is the meta controller's, "
-            "tuned before the show; no patch row may drive it") in notes     # (row 743)
+            "tuned before the show; no patch row may drive it") in notes
     assert "dropped hand:left.roll → ghost.guide: not modulatable" in notes
     assert "dropped lfo:0 → ghost.tethers: not modulatable" in notes
     assert (path.read_bytes(), path.stat().st_mtime_ns) == before
     assert rig.reg["ghost.mirror"].value is False
 
 
-# ---- plan 35 T3: the wired frame's schema (row 385) ----
+# ---- the wired frame's schema ----
 
 
 def test_a_wired_loadable_saves_as_v6(rig):
-    """Row 385, row 394: every save is the newest schema — plan 43 C2:
-    `hyperspace.preset/9` — the frame edited or not; the ladder reads `/2`
-    … `/9` (plan 40 T2's `/8` a `/7` with groups) — and a `/10` file is
+    """Every save is the newest schema, `hyperspace.preset/9` — the frame edited or not; the ladder reads `/2`
+    … `/9` (`/8` is a `/7` with groups) — and a `/10` file is
     refused in its words."""
     assert loadable.VERSIONS == (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
     assert graphmigrate.WIRED_SCHEMA == loadable.WIRED_SCHEMA == "hyperspace.preset/7"
@@ -492,10 +489,10 @@ def test_a_wired_loadable_saves_as_v6(rig):
         rig.lib.read("loadable", "ELEVEN")
 
 
-# ---------------------------------------------------------------- a new loadable patch (plan 35 T7)
+# ---------------------------------------------------------------- a new loadable patch
 
 
-# ---- plan 34 T4: the resize's values (Review Focus 6) ----
+# ---- the resize's values ----
 
 RESIZE_OLD = {"nodes": [{"kind": "resize", "instance": 2}],
               "wires": [{"from": "frame", "to": "fx.image"},
@@ -509,7 +506,7 @@ def _resize_section(section=RESIZE_OLD):
 def test_resize_values_save_and_load_with_the_loadable(tmp_path):
     """A loadable patch whose graph holds `resize.2` carries its values: saved and
     loaded into a fresh rig, `resize.2.crop_x` lands with no unknown-id
-    note, and the file is `/6` (row 394).
+    note, and the file is `/6`.
     A loadable patch without the entry undeclares `resize.2.*`; one with the entry
     and no wire still declares it (the reach does not decide)."""
     a, b = tmp_path / "a", tmp_path / "b"

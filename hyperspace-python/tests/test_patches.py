@@ -1,4 +1,4 @@
-"""Plan 40 T1 (P1, D5): the patch as data — `patches.py` and the library's
+"""The patch as data — `patches.py` and the library's
 `patches` kind.
 
 No GL, no imgui: a loadable patch's parts are landed headless from its file
@@ -68,7 +68,7 @@ def land(p, landing, *, as_saved: bool = True):
     sec = spec.to_json()
     wires = [*sec.get("wires", []), *copy.deepcopy(list(landing.wires))]
     for port in landing.ports if as_saved else ():
-        # (plan 67 P3: a field into a knob keeps its depth, as `Edit._saved_pins` lands it)
+        # (a field into a knob keeps its depth, as `Edit._saved_pins` lands it)
         depth = {G.WIRE_DEPTH: port[G.WIRE_DEPTH]} if G.WIRE_DEPTH in port else {}
         if "to" in port:
             wires.append({"from": port["was"], "to": port["to"], **depth})
@@ -130,10 +130,9 @@ def test_patches_is_a_leaf():
 
 def test_the_meta_nodes_are_graphviews_not_removable():
     """`FIXTURE_NODES` restates the render nodes the GRAPH page refuses to delete
-    (`graphview.spec_name`): the camera as the look's one (`CAMERA_KEPT`, plan
-    43 C2) — plan 93: a cloud is the patch's own, named, held and deleted like
-    a matte; the two lists agree, and the patch reads a name's kind as the
-    canvas does."""
+    (`graphview.spec_name`): the camera as the look's one (`CAMERA_KEPT`);
+    a cloud is the patch's own, named, held and deleted like a matte; the
+    two lists agree, and the patch reads a name's kind as the canvas does."""
     assert set(patches.FIXTURE_NODES) == {graphview.CAMERA}
     got, why = graphview.spec_name("render:camera")
     assert got is None and why == graphview.CAMERA_KEPT.format(label=graphview.label_of("camera"))
@@ -181,7 +180,7 @@ def test_the_example_is_a_patch():
     (lambda d: d["wires"].append({"from": "acid", "to": "zoomblur.image"}),
      "wire acid → zoomblur.image crosses the edge: a port says it"),
     (lambda d: d["values"].update({"view.bright": 0.8}),
-     "view.bright is the host's: a patch drives a host param, never sets it (D5)"),
+     "view.bright is the host's: a patch drives a host param, never sets it"),
     (lambda d: d.update(envs=[3]),
      "env.3 is a sequencer lane's envelope; left out (a patch's envelope spawns as 6 or more)"),
     (lambda d: d.update(schema="hyperspace.preset/7"),
@@ -196,7 +195,7 @@ def test_check_refuses_each_refusable_thing_in_words(edit, said):
 
 
 def test_a_wire_across_the_edge_is_refused_even_where_a_port_says_it():
-    """D2, plan 36: a crossing is a port, an open pin — a wire in the file
+    """A crossing is a port, an open pin — a wire in the file
     would be landed by a spawn, an attachment by its saved name."""
     doc = example()
     doc["wires"] += [{"from": "scene", "to": "acid.image"},
@@ -453,7 +452,7 @@ def test_a_route_onto_a_host_param_another_performer_owns_is_a_conflict():
 # outputs' picture) is empty: nothing to cut
 
 
-# ---------------------------------------------------------------- plan 40 T2: the one classifier
+# ---------------------------------------------------------------- the one classifier
 
 
 # ---------------------------------------------------------------- the library
@@ -518,7 +517,7 @@ def test_patches_list_rename_and_delete_as_loadables_do(lib):
 
 
 def test_a_patch_saved_in_the_old_pad_words_reads_in_todays():
-    """Review of #435: a pair route saved before bindings/4 must not go silently dead."""
+    """A pair route saved before bindings/4 must not go silently dead."""
     p = read({"nodes": [], "routes": [{"source": "pair:UP/DOWN", "target": "view.zoom"},
                                       {"source": "pad:A", "target": "deck.chase"}]})
     assert [r["source"] for r in p.routes] == ["pair:hat.N/hat.S", "pad:S"]

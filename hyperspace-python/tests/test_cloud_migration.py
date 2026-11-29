@@ -1,4 +1,4 @@
-"""Plan 93: an old show still draws its point clouds, end to end.
+"""An old show still draws its point clouds, end to end.
 
 Before `hyperspace.loadable/13` a loadable patch's scene drew one cloud per cloud device
 this Mac listed, by the meta controller's standing wire (`cloud[.n] → scene.geometry`),

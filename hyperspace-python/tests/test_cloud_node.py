@@ -1,14 +1,14 @@
-"""Plan 26 A4b: the point-cloud geometry node — a cloud device's frames
-(plan 27 B4's `devices.PointCloud`, `DeviceRegistry.clouds`) drawn as
+"""The point-cloud geometry node — a cloud device's frames
+(`devices.PointCloud`, `DeviceRegistry.clouds`) drawn as
 points in the shared camera.
 
-Plan 93: the node is the loadable patch's own (`{"kind": "cloud", "device":
+The node is the loadable patch's own (`{"kind": "cloud", "device":
 <role>}`), drawn where a wire puts it into the scene, solid, before the
 see-through shape; posed and copied as the shape is. The renderer is handed
 the device registry (`Renderer.cloud_source`); a file from before `/13`
 drew a cloud per listed device, which `graphmigrate.thirteen` says as those
 nodes and wires (`with_clouds` here). The fixture recording
-(`tests/fixtures/clouds/knot.npz`, B4's) is played by a real `cloud` device
+(`tests/fixtures/clouds/knot.npz`) is played by a real `cloud` device
 from a scratch home; no sensor. The pictures with the shape are
 `tests/test_golden_frames.py`'s (`cloud/*`).
 """
@@ -105,10 +105,10 @@ def test_the_listed_roles_are_the_cloud_devices_of_the_registry(tmp_path):
 
 def test_the_cloud_params_are_numbered_and_default_to_a_cloud_at_the_shapes_size():
     """cloud[.n].* — a patch group, declared as the graph names its clouds
-    (plan 93, `declare_clouds`): the first keeps plan 26 A4b's four ids, then
-    the shape's pose and copies under the same keys (`camera.*`, `view.inst_*`
-    by the one pair of helpers); the scale puts the fixture (±3 units) at
-    about the shape's size (radius 1)."""
+    (`declare_clouds`): the first keeps the four look ids (`cloud.size`,
+    `.scale`, `.bright`, `.colors`), then the shape's pose and copies under
+    the same keys (`camera.*`, `view.inst_*` by the one pair of helpers); the
+    scale puts the fixture (±3 units) at about the shape's size (radius 1)."""
     from hyperspace.analysis import Analyser
     from hyperspace.analyzer import Analyzer
     from hyperspace.control import Control
@@ -361,7 +361,7 @@ def _lit(pic) -> np.ndarray:
 
 
 def test_the_cloud_is_posed_as_the_shape_is(ctx, tmp_path):
-    """Plan 93: the cloud's turn is the shape's turntable (`turn_matrix`: yaw,
+    """The cloud's turn is the shape's turntable (`turn_matrix`: yaw,
     then pitch) and its pan moves it in world units, y down: each point drawn
     where the CPU's projection of the posed point puts it."""
     reg = registry(tmp_path)
@@ -384,7 +384,7 @@ def test_the_cloud_is_posed_as_the_shape_is(ctx, tmp_path):
 
 
 def test_the_cloud_is_copied_as_the_shape_is(ctx, tmp_path):
-    """Plan 93: `instances` copies of the cloud at the shape's lattice
+    """`instances` copies of the cloud at the shape's lattice
     (`Renderer._copies_of`, the field's rows): two copies draw the points twice,
     one copy at each row's centre and scale; 0 draws nothing."""
     from hyperspace.geometry import EYE_NEAR  # noqa: F401 — (the eye the rows are culled by)

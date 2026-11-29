@@ -1,4 +1,4 @@
-"""Plan 93's demo (tools/app_driver.py's script): a point cloud added on GRAPH, its
+"""The point-cloud demo (tools/app_driver.py's script): a point cloud added on GRAPH, its
 device named, wired into the scene, then four copies of it on the shape's lattice.
 
 Needs a home whose config.toml lists the fixture as a cloud device, role ``scan``

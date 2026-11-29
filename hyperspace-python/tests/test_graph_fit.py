@@ -1,6 +1,6 @@
 """GRAPH opens with every node in view, and every load brings them into view
 again: framed in what the side pane leaves of the canvas, centred there,
-never closer than the display's start zoom (Dillon, 2026-11-07)."""
+never closer than the display's start zoom."""
 
 
 import pytest

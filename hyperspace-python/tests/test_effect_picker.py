@@ -1,4 +1,4 @@
-"""Plan 65: GRAPH's effect picker (`ui_effect_picker`), in place of the
+"""GRAPH's effect picker (`ui_effect_picker`), in place of the
 nested effects ▸ submenu.
 
 Driven like a person drives it (`tests/ui_driver.py`: the mouse and the

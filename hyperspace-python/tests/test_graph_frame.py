@@ -1,16 +1,15 @@
-"""Plan 35 B, M (T2): the builder and today's frame as wires.
+"""The builder and today's frame as wires.
 
 `graph.build_graph` builds a wired frame from its wires alone — nothing
 unreached, one end (`Shown`) per picture, the mutes read per window each
-frame and never a rebuild, an effect's slots (`Slot`, plan 89) with its knobs and
-a hands mute reaching into a through chain (plan 36 T1: the stand-down
-is gone). `graphmigrate.
+frame and never a rebuild, an effect's slots (`Slot`) with its knobs and
+a hands mute reaching into a through chain (there is no stand-down). `graphmigrate.
 frame_wires` / `output_wires` write today's frame (`default_graph` from
 the switches) as those wires, and `signature` proves the two equal node
-for node over every golden case (Review Focus 1) — against the live
+for node over every golden case — against the live
 `default_graph` and against the recorded reference
 (`tests/fixtures/frame-signatures.json`, `tools/golden_frames.py
---signatures`), which T4 keeps when the switch half goes.
+--signatures`).
 
 The GL half (the mutes' pixels, the through chain, the one end) draws through
 the golden tool's rig with two synthetic hands, and skips without a
@@ -49,15 +48,15 @@ def views(n=2, **sw):
 
 def the_frame(section: dict | None = None, **kw) -> dict:
     """`section` (an old one, before the wired frame) as `migrate` will
-    land it from T3: renamed, then written as a wired frame — the step
-    before plan 36 T4's look-back split (read it with `placements`, as
+    land it: renamed, then written as a wired frame — the step
+    before the look-back split (read it with `placements`, as
     the migration does)."""
     section = section or {}
     return M.wired_section(M.renamed(section), G.read_graph(section), **kw)
 
 
 def landed(section: dict | None = None, look: str = "off", **kw) -> dict:
-    """`the_frame` with its look-back split as `look` says (plan 36 T4):
+    """`the_frame` with its look-back split as `look` says:
     the frame a load lands."""
     return M.split_lookback(the_frame(section, **kw), look)
 
@@ -197,10 +196,10 @@ def test_two_throughs_take_their_own_instances():
                         placements=True).notes == ()
 
 
-# ---------------------------------------------------------------- Review Focus 1
+# ---------------------------------------------------------------- the frame equals its wires
 
 
-# ---------------------------------------------------------------- Review Focus 2
+# ---------------------------------------------------------------- nothing unreached is built
 
 def test_nothing_unreached_is_built():
     g = G.build_graph(views(), G.read_graph(G.read_graph({"frame": "wired"}).to_json()).wiring())
@@ -256,9 +255,8 @@ def test_a_scene_laid_over_by_a_composite_is_drawn_see_through():
 
 
 def test_a_delays_write_runs_once_after_every_end():
-    """(Plan 90 H2: the look-back's capture, which ran after every end, is
-    retired; a delay's write is the sink that keeps the frame's picture
-    for the frames after.) Each delay writes once a frame, after every end
+    """A delay's write is the sink that keeps the frame's picture
+    for the frames after. Each delay writes once a frame, after every end
     — what the windows show this frame is drawn before it is kept."""
     sec = wired(("shape", "scene.geometry"), ("scene", "output.all.image"),
                 ("channel.a", "output.2.image"), ("scene", "delay.image"),
@@ -332,8 +330,7 @@ def _px(f) -> np.ndarray:
 def test_a_mute_never_reaches_a_composite_another_reader_takes():
     """A composite a delay also records (or any reader outside the
     window's chain) keeps its hands: one window's mute cannot reach
-    another's picture, nor what is kept for the frames after. (Plan 90 H2:
-    the delay where the look-back's capture was.)"""
+    another's picture, nor what is kept for the frames after."""
     d = [{"kind": "composite"}, {"kind": "delay"}]
     shared = wired(("shape", "scene.geometry"), ("composite", "delay.image"),
                    ("scene", "composite.under"), ("hands.layer", "composite.over"),
@@ -350,7 +347,7 @@ def test_a_mute_never_reaches_a_composite_another_reader_takes():
 
 
 def test_laid_on_a_second_hands_entry_reads_in_a_wired_frame():
-    """Carried from T2: in a wired frame any hands node may have a layer, so
+    """In a wired frame any hands node may have a layer, so
     `laid` sits on the entry whose layer is laid — hands 2's here (hands 1
     in the scene, hands 2 the layer laid depth-aware), migrated and read
     with no note, said back on the same entry, and built depth-aware."""
@@ -364,7 +361,7 @@ def test_laid_on_a_second_hands_entry_reads_in_a_wired_frame():
     assert {"kind": "hands", "instance": 2, "laid": "depth"} in spec.to_json()["nodes"]
     again = G.read_graph(spec.to_json())
     assert (again.laid, again.laid_on) == ("depth", 2) and again.to_json() == spec.to_json()
-    # (plan 36 T2: `laid` is hands 2's layer's own — how an output lays that
+    # (`laid` is hands 2's layer's own — how an output lays that
     # layer; this frame lays none, the hands are in the scene)
     g = G.build_graph(views(1), spec.wiring())
     assert g.outputs[0].inputs["hands"] is None and g.outputs[0].blend == "over"
@@ -381,17 +378,16 @@ def test_laid_on_a_second_hands_entry_reads_in_a_wired_frame():
 
 
 def test_the_signature_follows_what_the_sinks_read():
-    """T3 review: two frames alike but for what a delay writes (`scene` or
+    """Two frames alike but for what a delay writes (`scene` or
     `backdrop → delay.image`) differ in `signature` — the sinks are read by
-    their chains. (Plan 90 H2: the look-back's record, the other sink, is
-    retired.)"""
+    their chains."""
     head = (("shape", "scene.geometry"), ("channel.a", "backdrop.image"),
             ("scene", "backdrop.scene"), ("backdrop", "output.all.image"))
 
     def sig(*pairs, nodes=()):
         spec = G.read_graph(wired(*head, *pairs, nodes=nodes))
         assert not spec.notes, spec.notes
-        # (two windows: a wire into an output not open builds nothing, T4)
+        # (two windows: a wire into an output not open builds nothing)
         return G.signature(G.build_graph(views(2), spec.wiring()))
 
     d = [{"kind": "delay"}]

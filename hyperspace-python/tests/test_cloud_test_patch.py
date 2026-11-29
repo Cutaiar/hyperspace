@@ -1,4 +1,4 @@
-"""Plan 93's test patch (`loadable/clouds/`) opens cleanly: no note, every cloud
+"""The point-cloud test patch (`loadable/clouds/`) opens cleanly: no note, every cloud
 declared with the device its README says, the wired two in the scene, every
 value landed. A file for the owner's library, copied by its README's command,
 as the other patch sets are (`tests/test_kinect_preset.py`)."""

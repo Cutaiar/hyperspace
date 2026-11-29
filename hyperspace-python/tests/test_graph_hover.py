@@ -1,4 +1,4 @@
-"""Plan 37 C2 (P1, D2, D3): a picture node's hover gives its details, and
+"""A picture node's hover gives its details, and
 the GRAPH head's **pictures · tint cables** switch.
 
 Hovering a picture node's thumbnail says what its collapsed lines said
@@ -52,7 +52,7 @@ def _solid(rgb, size=(32, 16)) -> bytes:
 
 
 def test_a_switch_and_an_unreached_node_say_so_on_hover():
-    """The lines a collapsed picture node lost to its thumbnail (C1) are
+    """The lines a collapsed picture node does not show beside its thumbnail are
     its hover's: a switch's pick, "reaches nothing"."""
     port = graphview.VPort("p", "select", graphview.IN, param="switch.select",
                            live=2 / len(G.SWITCH_PORTS))

@@ -1,24 +1,23 @@
-"""Plan 44 D1 — the `Deck` (hyperspace/deck.py): today's singletons in one
-bundle, built by `Deck.build` in `app.main`'s order, with no behaviour
-change. The proof: a rig built the way `tests/test_undo.boot` built it
-at 749be48 (a copy of that body, below) and one built through
-`Deck.build` (today's `boot`) reach the same state; two registries share no frame state; `main` builds its deck once
+"""The `Deck` (hyperspace/deck.py): the singletons in one bundle, built by
+`Deck.build` in `app.main`'s order. The proof: a rig built the way the
+legacy `boot` body (a copy, below) built it and one built through
+`Deck.build` (`boot`) reach the same state; two registries share no frame state; `main` builds its deck once
 with the frame order unchanged; and every swap target the deck lists
-lives in a watched module, the deck itself included. Plan 44 D2 adds the
-second comparison: one `Sources` fed once drives two routers over two
+lives in a watched module, the deck itself included. A second
+comparison: one `Sources` fed once drives two routers over two
 registries to the values one router over its own sources lands.
 
-What differs, on purpose: the old `boot` had drifted from `main`. It
-never handed the router its banks (`use_lfos` / `use_bank` /
-`use_sequencer`, which `main` has called since plans 28 N0 and 31) and
-built its `Undo` without `banks=`. Today's `boot` runs `main`'s lines, so
+What differs, on purpose: the legacy `boot` body omits what `main` does. It
+never hands the router its banks (`use_lfos` / `use_bank` /
+`use_sequencer`, which `main` calls) and
+builds its `Undo` without `banks=`. `boot` runs `main`'s lines, so
 its LFOs, envelopes and sequencer step inside the pass and undo takes the
 banks' membership. On a loadable patch with bank-driven rows, a row then leaves a base (`camera.zoom`, `view.bright`) a
-round-off apart from the old rig's after the undo, because undo puts
-back only a base that is not `undo.alike` its state (plan 15 §1 row 2).
+round-off apart from the legacy rig's after the undo, because undo puts
+back only a base that is not `undo.alike` its state.
 `alike` is the right comparison for that case: it is the tolerance undo
 itself uses to call two bases the same value. With main's three lines
-added to the old body, the two rigs agree to the bit.
+added to the legacy body, the two rigs agree to the bit.
 """
 
 from __future__ import annotations
@@ -114,7 +113,7 @@ def _mods(r) -> np.ndarray:
 
 
 def test_two_routers_with_different_modifiers_each_keep_their_own_mod_lanes(tmp_path):
-    """Plan 44 D2, review; D4 (row 591): the ``mod`` lanes are each router's
+    """The ``mod`` lanes are each router's
     own layer, and never in the shared sources. Two routers over one
     `Sources` with different modifiers (three on one, with a delay that
     reads last frame's lane, one on the other) each leave, after their
@@ -174,7 +173,7 @@ def test_the_deck_holds_the_meta_boot_hands_out(tmp_path):
     assert d.table is d.router.table and d.graph is d.loaded_patch.graph
     assert d.renderer is None
     assert d.clock is r.clock is d.router.clock
-    # plan 44 D2: the router reads the deck's sources (its own while there
+    # the router reads the deck's sources (its own while there
     # is one deck), and the clock the banks step on is theirs
     assert d.sources is d.router.sources and d.sources.clock is d.clock
     assert d.sources.tables == [d.table.meta_table] and d.router.feeds.shared is d.sources.feeds
@@ -204,7 +203,7 @@ def test_two_registries_share_no_frame_state():
 def test_main_builds_its_deck_once_and_the_frame_order_is_unchanged():
     """`main` calls `Deck.build` once, the hooks at the rig's places, and
     hands `Host` the deck; `frame`'s order (test_app_boundary.ORDER) is
-    what it was before D1 — `frame` reads the same flat handles."""
+    unchanged: `frame` reads the same flat handles."""
     tree = ast.parse(textwrap.dedent(inspect.getsource(app.main)))
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Attribute) and n.func.attr == "build"
@@ -233,12 +232,12 @@ def test_main_builds_its_deck_once_and_the_frame_order_is_unchanged():
         "audio.step", "audio.publish", "hands.poll", "bridge.receive", "bridge.publish",
         "router.modulate", "reg.apply", "table.sinks", "bridge.send_values",
         "view.integrate", "view.reroot",                     # (fractal.py: the view re-rooted)
-        "world.home", "world.frame",                         # plan 59: the world, after D1
+        "world.home", "world.frame",                         # the world
         "render.draw", "panel.draw"]
 
 
 def test_the_build_keeps_mains_order():
-    """`Deck.build`'s lines in the order `main` had them at 749be48: the
+    """`Deck.build`'s lines in the order `main` has them: the
     registry, the band hooks, the hands, the clock and banks, the outputs,
     the table, attach, the panel, the router and its banks, the
     loadable patches, learn, the devices, the startup loadable patch, the marks and undo."""
@@ -261,7 +260,7 @@ def test_the_build_keeps_mains_order():
 
 
 def test_every_swap_target_lives_in_a_watched_module(tmp_path):
-    """Audit H1 over `Deck.targets()`: each (object, module, class) names a
+    """Over `Deck.targets()`: each (object, module, class) names a
     watched module that defines the class, and the object is of it; `deck`
     itself is watched after `learn` and before `midi`."""
     import importlib
@@ -339,9 +338,9 @@ def test_a_save_of_deck_py_re_classes_the_live_deck_and_back_fills_a_new_field(
 
 def test_the_band_hooks_are_the_meta_and_two_decks_leave_them_once(tmp_path, monkeypatch):
     """The library's band hooks and `control.library` are rig-to-rig wiring
-    (plan 44 §2: the analyzer and the library are shared): the caller sets
+    (the analyzer and the library are shared): the caller sets
     them once, before `Deck.build`, which never touches them — so a second
-    deck over the same library (D2+) does not set them again."""
+    deck over the same library does not set them again."""
     from hyperspace.library import Library as Lib
 
     calls: list[str] = []
@@ -363,14 +362,14 @@ def test_the_band_hooks_are_the_meta_and_two_decks_leave_them_once(tmp_path, mon
     monkeypatch.setattr(type(r.lib.install), "load_startup",
                         lambda self: (startups.append(1), real_startup(self))[1])
     loaded = r.lib.current(LOADABLE)
-    # a second deck leaves the process's one-of-a-kind steps alone (plan 44
-    # D1: `attach`, `startup`, `install` off; D2+ decides their real shape)
+    # a second deck leaves the process's one-of-a-kind steps alone
+    # (`attach`, `startup`, `install` off)
     second = Deck.build(library=r.lib, control=r.control, audio=r.audio,
                         table=lambda reg: Bindings(),
                         attach=False, startup=False, install=False, on_air=False)
     assert r.lib.reg is r.reg and undo.installed() is r.undo      # the first deck's still
-    # (plan 44 D3: what is loaded is each deck's loadable patches' own — the first's
-    # is as it was; the kind stays the first until a pointer moves it, D5a)
+    # (what is loaded is each deck's loadable patches' own — the first's
+    # is as it was; the kind stays the first until a pointer moves it)
     assert startups == [] and r.loaded_patch.current == loaded         # nothing re-landed
     assert second.loaded_patch.current is None and r.lib.loaded_patch is r.loaded_patch
     assert band() == ONCE                                                 # still once
@@ -404,7 +403,7 @@ def test_a_renderer_and_a_stand_in_state_together_are_refused(tmp_path):
 def test_the_panel_hook_gets_what_the_outputs_hook_returned(tmp_path):
     """The panel hook runs after the outputs hook and is handed its result
     (`output=`) with the clock and the banks, so the panel has
-    its handles at the place `main` gave them before D1."""
+    its handles at the place `main` gives them."""
     seen: dict = {}
     marker = object()
     lib = Library(tmp_path / "home", period=0.0)

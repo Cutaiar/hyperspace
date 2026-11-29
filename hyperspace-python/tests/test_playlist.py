@@ -1,7 +1,7 @@
-"""The playlist (plan 44 D6, rows 705–709): for installs, with no guards against the operator.
+"""The playlist: for installs, with no guards against the operator.
 
-D6a: the file, and `Playing.tick` over stand-in decks and a stand-in meta controller.
-D6b: the same over the real two decks, the triggers and the frame.
+The file, and `Playing.tick` over stand-in decks and a stand-in meta controller.
+The same over the real two decks, the triggers and the frame.
 """
 
 from __future__ import annotations
@@ -295,8 +295,7 @@ def test_fade_seconds_come_from_the_entry_and_zero_is_a_cut():
 
 
 def test_no_guard_a_deck_with_an_open_step_is_written_over():
-    """Overrules plan 44 §6's "never written with an open step": the owner, 2026-11-04,
-    "it needs no guards against the operator"."""
+    """A step is written even while one is open: the playlist needs no guards against the operator."""
     p, meta, _ = playing("a")
     assert meta.off_air.undo.open
     p.play()
@@ -555,13 +554,13 @@ def test_it_is_a_watched_module_after_the_library():
     assert hotreload.MODULES.index("library") < hotreload.MODULES.index("playlist")
 
 
-# ------------------------------------------------------------------ the real decks (D6b)
+# ------------------------------------------------------------------ the real decks
 
 
-# ------------------------------------------------------------------ the popup (D6b)
+# ------------------------------------------------------------------ the popup
 
 def test_the_playlist_is_no_section_of_the_pane():
-    """A playlist is the meta controller's (row 858): no pane chip, no menu row. Its
+    """A playlist is the meta controller's: no pane chip, no menu row. Its
     `PAGE_KEYS` slot stays, so saved bindings keep their indices; it shows the selection."""
     assert "playlist" not in ui_pane.KEYS and "playlist" not in ui_pane.TABS
     assert ui_pane.section_of("playlist") == ui_pane.SELECTION
@@ -599,7 +598,7 @@ def test_the_chip_opens_the_popup_and_it_works(tmp_path, monkeypatch):
         assert [e.loadable for e in playlist.read(r.panel.library, p.playlist.name).entries] == [
             "a-loadable-patch-with-rather-a-long-name"]
         d.run(d.move("playlist.next", frames=2))
-        assert ui_pane.where(r.panel) == ui_playlist.UNDER      # ⌘Z here: no stack (row 709)
+        assert ui_pane.where(r.panel) == ui_playlist.UNDER      # ⌘Z here: no stack
         d.run(d.click("playlist.next", frames=3))
         d.run(d.click("chip.playlist.play", frames=3))
         assert not p.on
@@ -758,12 +757,12 @@ def test_the_section_says_where_it_has_got_to():
     assert ui_playlist.where(p) == "cart: 1 of 2, a · next in 4:05"
 
 
-# ------------------------------------------------------------------ a cart left running (D6b)
+# ------------------------------------------------------------------ a cart left running
 
 @pytest.mark.parametrize("samples", [0, 4])
 def test_a_scene_target_lets_go_of_all_it_made(samples):
-    """Row 709. The colour renderbuffer was never kept, so never released: one a fade's rest,
-    10–15 MB each on the Mac, a leak since 2026-09 that a playlist's fades made a cart's end."""
+    """The colour renderbuffer was never kept, so never released: one a fade's rest,
+    10–15 MB each on the Mac, a leak a playlist's fades made a cart's end."""
     made = []
 
     class Res:
@@ -789,7 +788,7 @@ def test_a_scene_target_lets_go_of_all_it_made(samples):
 
 
 def test_a_dwell_typed_and_then_the_popup_dismissed_is_kept(tmp_path, monkeypatch):
-    """Review of #445: a click outside shuts the popup before the dwell field can
+    """A click outside shuts the popup before the dwell field can
     report it was left, so the typed value is kept pending and written as it shuts."""
     with build_rig(tmp_path) as r:
         r.panel.desk = False

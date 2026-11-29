@@ -1,4 +1,4 @@
-"""Plan 50: one saved format — a patch, a group and a loadable patch are one
+"""One saved format — a patch, a group and a loadable patch are one
 document shape (`patches.shape_of`); every fragment comes in through one
 ladder (`patches.forward`: a ``patch/1`` and a ``hyperspace.preset/1``
 module preset read as their ``patch/2``); a module preset is a **patch of
@@ -28,7 +28,7 @@ from hyperspace.library import PATCHES, LibraryError
 ROOT = Path(__file__).resolve().parents[1]
 ACID_WASH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
 OLD_MODULE = {"schema": "hyperspace.preset/1", "group": "dream", "name": "OLD",
-              "note": "a module patch from before plan 50",
+              "note": "a module patch in the old format",
               "values": {"dream.mix": 0.25, "dream.echoes": 12}}
 
 
@@ -50,12 +50,12 @@ def test_the_one_ladder_reads_every_fragment_as_its_newest():
     new = patches.forward(old)
     assert old == OLD_MODULE                                   # the input is never changed
     assert new == {"schema": "hyperspace.patch/3", "name": "OLD",
-                   "note": "a module patch from before plan 50", "group": "dream",
+                   "note": "a module patch in the old format", "group": "dream",
                    "values": {"dream.mix": 0.25, "dream.echoes": 12}}
     one = json.loads(ACID_WASH.read_text())
     assert one["schema"] == "hyperspace.patch/1"
     two = patches.forward(one)
-    assert two == {**one, "schema": "hyperspace.patch/3"}     # (plan 89: no copy to move)
+    assert two == {**one, "schema": "hyperspace.patch/3"}     # no copy to move
     assert patches.forward(two) == two                        # /3 is a fixed point
     assert patches.check(one) == [] and patches.check(two) == []
     for bad, words in (({"schema": "hyperspace.patch/4"}, "newer than this build"),
@@ -81,16 +81,16 @@ def test_a_group_patch_spawns_as_its_values_replacing_its_group():
 
 # ---------------------------------------------------------------- end to end
 
-# a retired look-back knob's line in a saved file (plan 90 H2), and every old
-# dream knob's (H3: a dream off and undriven is left out, its ids with it)
+# a retired look-back knob's line in a saved file, and every old dream knob's
+# (a dream off and undriven is left out, its ids with it)
 
 
-# (plan 90 H3: the dream group's presets are retired — tests/test_dream_migration.py —
-# so a module preset here is the camera's)
+# the dream group's presets are retired (tests/test_dream_migration.py), so a
+# module preset here is the camera's
 WIDE = {"schema": "hyperspace.patch/3", "name": "wide", "group": "camera",
         "values": {"camera.zoom": 0.7}}
 OLD_CAMERA = {"schema": "hyperspace.preset/1", "group": "camera", "name": "OLD",
-              "note": "a module patch from before plan 50", "values": {"camera.zoom": 0.4}}
+              "note": "a module patch in the old format", "values": {"camera.zoom": 0.4}}
 
 
 def test_a_module_preset_lives_and_loads_as_a_patch_of_its_group(tmp_path):
@@ -175,7 +175,7 @@ def test_the_tool_moves_module_presets_and_patch_1_into_the_shape(tmp_path):
                   for s, d, _ in moves) == [
         ("camera/wide.json", "patches/camera/wide.json"),
         ("patches/acid-wash.json", "patches/acid-wash.json")]
-    # (plan 90 H3: the dream group is retired, as the fx group was)
+    # the dream group is retired, as the fx group was
     retired = ["dream/old.json: a retired group's — deleted",
                "fx/wobbly.json: a retired group's — deleted"]
     assert left == retired
@@ -206,7 +206,7 @@ def test_the_tool_dry_run_writes_nothing_and_apply_backs_up_first(tmp_path, monk
     assert tool.main(["--library", str(root)]) == 0
     out = capsys.readouterr().out
     assert "patches to write as hyperspace.patch/3: 2" in out
-    assert "dream/old.json: a retired group's — deleted" in out        # (plan 90 H3)
+    assert "dream/old.json: a retired group's — deleted" in out
     assert sorted(p.relative_to(root).as_posix() for p in root.rglob("*")) == before
     assert tool.main(["--library", str(root), "--apply"]) == 0
     out = capsys.readouterr().out
@@ -217,10 +217,10 @@ def test_the_tool_dry_run_writes_nothing_and_apply_backs_up_first(tmp_path, monk
     assert not (root / PATCHES / "dream").exists()
 
 
-# ---------------------------------------------------------------- review fixes (PR #352)
+# ---------------------------------------------------------------- group and tool edge cases
 
 def test_a_group_never_holds_the_meta_kinds_one_list_with_graphview():
-    """Review fix 1: a media channel, a window, All outputs and a cloud are
+    """A media channel, a window, All outputs and a cloud are
     the rig's (`patches.FIXTURE_KINDS`, `graphview.FIXTURE_KINDS` the same list):
     Group refuses them, so a group never carries what no patch can."""
     from hyperspace import graph as G
@@ -236,7 +236,7 @@ def test_a_group_never_holds_the_meta_kinds_one_list_with_graphview():
 
 
 def test_an_empty_group_key_is_one_refusal_and_one_reading():
-    """Review fix 6: `check` and `shape_of` read the key the same way — a
+    """`check` and `shape_of` read the key the same way — a
     `group` present but empty or not text is a group patch's key that names
     nothing, refused in one line whatever else the file holds."""
     canvas = patches.forward(json.loads(ACID_WASH.read_text()))
@@ -248,7 +248,7 @@ def test_an_empty_group_key_is_one_refusal_and_one_reading():
 
 
 def test_the_tool_says_an_unreadable_patch(tmp_path):
-    """Review fix 5: a `patches/*.json` that does not read is left, said."""
+    """A `patches/*.json` that does not read is left, said."""
     tool = _tool()
     root = _old_library(tmp_path / "lib")
     (root / PATCHES / "torn.json").write_text("{not json")
@@ -257,7 +257,7 @@ def test_the_tool_says_an_unreadable_patch(tmp_path):
 
 
 def test_to_moves_no_patch_with_or_without_apply(tmp_path, monkeypatch, capsys):
-    """Review round 2: `--to` moves none — alone it writes only loadable patches into
+    """`--to` moves none — alone it writes only loadable patches into
     the folder; with `--apply` the tool refuses the pair before anything is
     read (and the apply path guards its plan the same way), so the module
     loadable patches and the `/1` patch are left as they were."""

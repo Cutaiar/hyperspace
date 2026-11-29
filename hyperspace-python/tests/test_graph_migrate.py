@@ -1,4 +1,4 @@
-"""Plan 33 M: old loadable patches as wires (graphmigrate). Row 394: one way, on
+"""Old loadable patches as wires (graphmigrate): one way, on
 load — a save is always `/6`, so nothing writes the wires back as `/4`
 values any more."""
 
@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from test_plan31_wiring import make_app
+from test_modulator_wiring import make_app
 
 from hyperspace import fx, loadable
 from hyperspace import graph as G
@@ -18,10 +18,10 @@ from hyperspace import graphmigrate as M
 from hyperspace.library import LibraryError
 
 ROOT = Path(__file__).parent.parent / "hyperspace"
-# the loadable patches written before plan 33 (a `/5` fixture — plan 33 T4's proofs —
+# the loadable patches written before the wired frame (a `/5` fixture
 # is the free graph's own: nothing to migrate, nothing `/4` can say; a `/6`
-# one, plan 35 T3's, the wired frame's)
-# (plan 67: a retired file — Hue cycle — keeps its place in the old stacks these
+# one is the wired frame's)
+# (a retired file — Hue cycle — keeps its place in the old stacks these
 # files were written against: its order and mix are read from its fixture)
 EFFECTS = {p.stem: fx.parse(p.stem, p.read_text())
            for p in [*(ROOT / "shaders" / "fx").glob("*.glsl"),
@@ -114,7 +114,7 @@ def test_a_route_onto_view_media_becomes_a_switch():
                      {"source": "lfo:1", "target": "backdrop.channel", "op": "push"}]
     doc["desk"] = [{"source": "midi:cc:1", "target": "view.media", "op": "abs"}]
     out, notes = M.migrate(doc, SPECS)
-    section = out["graph"]                  # (plan 35: a wired frame, in the new ids)
+    section = out["graph"]                  # (a wired frame, in the new ids)
     assert notes == [] and section["frame"] == "wired"
     assert {"kind": "switch"} in section["nodes"]
     assert {"kind": "switch", "instance": 2} in section["nodes"]
@@ -127,7 +127,7 @@ def test_a_route_onto_view_media_becomes_a_switch():
     assert out["routes"][0]["target"] == "switch.select"
     assert out["routes"][1]["target"] == "switch.2.select"
     assert out["desk"][0]["target"] == "switch.select"
-    spec = G.read_graph(section, placements=True)     # (plan 36 T4: before the split)
+    spec = G.read_graph(section, placements=True)     # (before the split)
     assert not spec.notes and [s.name for s in spec.switches] == ["switch", "switch.2"]
 
 
@@ -145,7 +145,7 @@ BRANCH = {"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
 
 
 def test_a_branch_saves_as_v6_and_reloads(tmp_path):
-    """A branch saves `/6` (row 394: every save does), its graph the wired
+    """A branch saves `/6` (every save does), its graph the wired
     frame the load made of it, and it reloads as it saved."""
     doc = {"schema": "hyperspace.preset/2", "name": "t", "graph": BRANCH, "values": {}}
     assert G.read_graph(copy.deepcopy(BRANCH)).to_json() == BRANCH
@@ -154,15 +154,15 @@ def test_a_branch_saves_as_v6_and_reloads(tmp_path):
     saved = app.loaded_patch.document("t")
     wired, _ = M.seven(doc, app.loaded_patch.graph.specs())
     assert saved["schema"] == M.SAVE_SCHEMA
-    assert saved["graph"] == G.read_graph(wired["graph"]).to_json()     # (plan 36 T3: hands)
+    assert saved["graph"] == G.read_graph(wired["graph"]).to_json()     # (hands)
     assert saved["graph"][G.FRAME_KEY] == G.WIRED_FRAME
     assert app.loaded_patch.load_doc(copy.deepcopy(saved)) == []
     assert app.loaded_patch.document("t") == saved                 # and reloads as it saved
 
 
 def test_v6_is_refused_by_the_ladder_below(tmp_path):
-    """Row 385: a `/6` save (a frame only a wired one says: a channel into
-    All outputs) is refused, values and all, by a plan 33/34 build's ladder
+    """A `/6` save (a frame only a wired one says: a channel into
+    All outputs) is refused, values and all, by an older build's ladder
     (2 … 5) in its own words."""
     app = make_app(tmp_path)
     app.loaded_patch.load_doc({"schema": "hyperspace.preset/6", "name": "six", "values": {},
@@ -173,7 +173,7 @@ def test_v6_is_refused_by_the_ladder_below(tmp_path):
     lib = app.lib
     assert lib.read("loadable", "six")["schema"] == M.SAVE_SCHEMA
     kinds = lib._kinds
-    assert loadable.VERSIONS == (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)   # (plan 40 T2: /8; plan 43 C2: /9)
+    assert loadable.VERSIONS == (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
     try:
         kinds["loadable"] = replace(kinds["loadable"], versions=(2, 3, 4, 5))
         with pytest.raises(LibraryError, match="git pull and uv sync"):
@@ -197,8 +197,8 @@ def test_a_driven_effect_on_at_mix_zero_stays_in_the_run():
 
 
 def test_a_legacy_shortened_placement_migrates_to_an_explicit_after():
-    """The owner, 2026-10-24: a free section shortens no wire, so a pre-33
-    section's wire D1 would write short (`scene → acid.2.image`, nothing out
+    """A free section shortens no wire, so a section from before the wired frame
+    can hold a wire D1 would write short (`scene → acid.2.image`, nothing out
     of acid.2) becomes the D1 entry it stood for, before the run is added —
     the same placement, and the same picture. `into` likewise."""
     doc = {**base(**{"fx.acid.2.on": True, "fx.palette.on": True}),
@@ -221,10 +221,10 @@ def test_a_legacy_shortened_placement_migrates_to_an_explicit_after():
     assert "palette" not in G.run_of(after)
 
 
-# ---------------------------------------------------------------- plan 35 T3: every section a wired frame
+# ---------------------------------------------------------------- every section a wired frame
 #
-# Plan 35 M (rows 372, 383–385): every section this build loads lands as a
-# wired frame in the owner's names — `migrate` runs plan 33's steps, then
+# Every section this build loads lands as a
+# wired frame in the owner's names — `migrate` runs the free-graph steps, then
 # `renamed` (V2: old ids → new), then `wired_section` (today's frame for
 # the default switches, written once into All outputs). `backdrop.history`
 # and the look-back's `holds` are the capture wire now.
@@ -234,7 +234,7 @@ TESTS = Path(__file__).parent
 # `history`, `media.<c>` (`hands` is the geometry now, not the old layer)
 
 
-def test_a_plan_33_run_becomes_wires_to_all_outputs():
+def test_a_free_graph_run_becomes_wires_to_all_outputs():
     doc = {"values": {"fx.acid.on": True},
            "graph": {"nodes": [], "wires": [{"from": "frame", "to": "acid.image"},
                                             {"from": "acid", "to": "fx.image"}]}}
@@ -244,7 +244,7 @@ def test_a_plan_33_run_becomes_wires_to_all_outputs():
     assert not any(x in ("frame", "fx") for a, b in got for x in (a, b.rpartition(".")[0]))
 
 
-# plan 36 T2: the hidden edges' wires a migrated frame ends with (`drawn_edges`)
+# the hidden edges' wires a migrated frame ends with (`drawn_edges`)
 EDGES = [("pattern", "shape.faces"), ("scene.cover", "lookback.cover"),
          ("hands", "hands.layer.hands")]
 
@@ -267,7 +267,7 @@ EDGES = [("pattern", "shape.faces"), ("scene.cover", "lookback.cover"),
         ("hands.layer", "composite.over"), ("composite", "lookback.capture"), *EDGES]),
 ], ids=["backdrop.history", "holds", "both"])
 def test_backdrop_history_and_holds_become_the_capture_wire(values, nodes, pairs):
-    """T2's variants, reached through `migrate`: the capture wire says what
+    """The hidden-edge variants, reached through `migrate`: the capture wire says what
     `backdrop.history` and `holds` said, and neither is left behind."""
     doc = {"values": dict(values), **({"graph": {"nodes": nodes}} if nodes else {})}
     out, notes = M.migrate(doc, SPECS)
@@ -277,7 +277,7 @@ def test_backdrop_history_and_holds_become_the_capture_wire(values, nodes, pairs
     assert notes == [] and frame == pairs
     assert "backdrop.history" not in out["values"] and "backdrop.channel" not in out["values"]
     assert not any("holds" in e for e in section["nodes"])
-    assert not G.read_graph(section, placements=True).notes          # (before the T4 split)
+    assert not G.read_graph(section, placements=True).notes          # (before the split)
 
 
 @pytest.mark.parametrize("how", ["route", "desk"])
@@ -289,7 +289,7 @@ def test_a_driven_backdrop_history_is_dropped_with_a_note(how):
     doc["routes" if how == "route" else "desk"] = [row, keep]
     out, notes = M.migrate(doc, SPECS)
     assert notes == [M.DRIVEN_RETIRED_NOTE.format(pid="backdrop.history")]
-    assert M.DRIVEN_RETIRED_NOTE == ("{pid} is a wire now (plan 35): its route is dropped — "
+    assert M.DRIVEN_RETIRED_NOTE == ("{pid} is a wire now: its route is dropped — "
                                      "pick what the look-back records on LOOKBACK")
     rows = out["routes" if how == "route" else "desk"]
     assert [r["target"] for r in rows] == ["fx.acid.mix"]

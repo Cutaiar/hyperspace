@@ -113,16 +113,16 @@ def test_config_explicit_path_keeps_working(tmp_path):
 # ---------------------------------------------------------------- files
 
 def test_the_band_scenes_ship_in_the_package():
-    """Nothing of the library ships with the app (one tier, 2026-10-28);
+    """Nothing of the library ships with the app (one tier);
     the analyzer's eleven scenes do, as code data under
     hyperspace/scenes/band/, read by control.py without a library."""
     names = {json.loads(p.read_text())["name"] for p in SCENES_DIR.glob("*.json")}
     assert names == set(SCENES)
     doc = json.loads((SCENES_DIR / "balanced.json").read_text())
     assert doc["schema"] == "hyperspace.patch/3" and doc["group"] == "band"
-    # (plan 50: read as a patch of the band group, through the one ladder)
+    # read as a patch of the band group, through the one ladder
     assert scene_doc(SCENES_DIR / "balanced.json") == patches.forward(doc)
-    assert patches.forward(doc)["schema"] == "hyperspace.patch/3"     # (plan 89)
+    assert patches.forward(doc)["schema"] == "hyperspace.patch/3"
     with pytest.raises(LibraryError, match="no scene file"):
         scene_doc(SCENES_DIR / "no-such.json")
     # the analyzer contract: a layout next to the flat band.{i}.* values
@@ -130,7 +130,7 @@ def test_the_band_scenes_ship_in_the_package():
     assert doc["layout"]["bands"][0]["f"] == pytest.approx((20 * 60) ** 0.5)
     assert doc["layout"]["bands"][0]["q"] == pytest.approx((20 * 60) ** 0.5 / 40)
     assert doc["values"]["band.1.atk"] == 0.015
-    # plan 11 (A1): the layout carries the band names, so a load keeps them
+    # the layout carries the band names, so a load keeps them
     assert [b["name"] for b in doc["layout"]["bands"]] == [b.id for b in BANDS]
 
 
@@ -141,11 +141,10 @@ def test_slug():
 
 
 def test_macros_are_patch_state(rig, tmp_path):
-    """Plan 13 WP1 / WP2: the macros are performance state. A loadable patch
+    """The macros are performance state. A loadable patch
     carries them and a project (the meta controller) does not; the module strips
     still list no `macro` group (a macro's meaning is its subscribers,
-    which live in the loadable patch). The live table keeps them too until plan
-    13 WP5 (test_routing)."""
+    which live in the loadable patch)."""
     lib, reg = rig.lib, rig.reg
     assert "macro" not in lib.groups() and "view" in lib.groups()
     m = reg["macro.2"]
@@ -217,7 +216,7 @@ def test_dirty_save_as_overwrite_reset(rig, tmp_path):
 
 
 def test_a_band_preset_saved_from_the_strip_carries_its_layout(rig, tmp_path):
-    """Audit A2: save_as fills the group's `extra` from its hook, so an
+    """save_as fills the group's `extra` from its hook, so an
     eight-band preset restores eight bands — names included — onto a
     six-band analyzer instead of six and two missing ids."""
     lib, reg, control, chain = rig.lib, rig.reg, rig.control, rig.chain
@@ -245,11 +244,9 @@ def test_a_band_preset_saved_from_the_strip_carries_its_layout(rig, tmp_path):
 
 
 def test_a_projects_inline_band_copy_carries_the_layout(rig, tmp_path):
-    """Code review of PR #44 (A2): every band document the library writes
+    """Every band document the library writes
     is built by Library.document, so a band preset that has no file when
-    the project is saved is copied inline with its layout. (Applying a
-    module's layout on project load is a separate, older gap: Install._apply
-    never ran the layout hook; filed for plan 11's library sweep.)"""
+    the project is saved is copied inline with its layout."""
     lib, control, chain = rig.lib, rig.control, rig.chain
     lib.on_layout("band", control.apply_layout)
     lib.extra("band", lambda: {"layout": chain.layout()})
@@ -267,11 +264,9 @@ def test_a_projects_inline_band_copy_carries_the_layout(rig, tmp_path):
 
 
 def test_delete_and_rename(rig, tmp_path):
-    """Audit L5: `rename` had no caller and went; delete deletes any file
-    (False only when there is no such loadable patch). Plan 19 WP4 brings a rename
-    back with a caller (the preset list), for the loadable patches' group — and
-    plan 40 the patches' (`RENAMABLE`): a module preset is named by shows
-    and scenes."""
+    """Delete deletes any file (False only when there is no such loadable
+    patch). Rename exists for the loadable patches' group and the patches'
+    (`RENAMABLE`): a module preset is named by shows and scenes."""
     lib = rig.lib
     lib.save_as("camera", "Wide")
     assert lib.list("camera") == ["Wide"] and lib.current("camera") == "Wide"
@@ -285,8 +280,8 @@ def test_delete_and_rename(rig, tmp_path):
 
 
 def test_a_group_registered_after_attach_has_a_default_too(rig):
-    """Audit L6: the overlay's output.* registered after attach(), so reset
-    and the dirty dot ignored them until a loadable patch saved them. Now a group's
+    """The overlay's output.* registers after attach(), so reset
+    and the dirty dot would ignore them until a loadable patch saved them. A group's
     fresh values are adopted the first time anyone asks about it."""
     lib, reg = rig.lib, rig.reg
     late = SimpleNamespace(alpha=1.0)
@@ -302,7 +297,7 @@ def test_a_group_registered_after_attach_has_a_default_too(rig):
 
 
 def test_the_home_is_ensured_once_per_process(tmp_path, monkeypatch):
-    """Audit L5: config.load and Library() both ensure the home; the
+    """config.load and Library() both ensure the home; the
     working-directory migration scan runs once."""
     home = tmp_path / "once"
     calls = []
@@ -315,7 +310,7 @@ def test_the_home_is_ensured_once_per_process(tmp_path, monkeypatch):
 
 
 def test_a_project_restores_a_modules_layout(rig, tmp_path):
-    """Audit L8: a project saved on eight bands comes back with eight —
+    """A project saved on eight bands comes back with eight —
     `Install._apply` takes the same road a strip load does, layout first."""
     lib, control, chain = rig.lib, rig.control, rig.chain
     band(tmp_path, "Balanced")
@@ -399,7 +394,7 @@ def test_bad_files_are_reported_not_fatal(rig, tmp_path):
 
 
 def test_schema_migration_table():
-    """The shows' ladder (plan 50: the only one `migrate_doc` serves — a
+    """The shows' ladder (the only one `migrate_doc` serves — a
     loadable patch's is `graphmigrate.forward`, a fragment's `patches.forward`)."""
     with pytest.raises(LibraryError, match="no schema"):
         migrate_doc({}, "hyperspace.project")
@@ -475,7 +470,7 @@ def test_editing_the_open_project_reloads_it(rig, tmp_path):
 
 
 def test_a_band_presets_normalisation_switch_round_trips(rig):
-    """Audit A10: `band.{i}.norm` is a persisted scene setting, never a
+    """`band.{i}.norm` is a persisted scene setting, never a
     performer's — saved with a band preset, restored by it, not ownable."""
     lib, reg, chain = rig.lib, rig.reg, rig.chain
     assert not reg["band.3.norm"].modulatable and reg["band.3.norm"].persist
@@ -489,10 +484,10 @@ def test_a_band_presets_normalisation_switch_round_trips(rig):
     assert chain.params[3].norm == 1
 
 
-# ------------------------------------------------ plan 15 WP1: the trash
+# ------------------------------------------------ the trash
 
 def trash(home, group) -> list:
-    # (plan 50: a group's patches sit under patches/<group>/, and so in the trash)
+    # a group's patches sit under patches/<group>/, and so in the trash
     d = home / library.TRASH / (group if group in ("loadable", "installs", "patches")
                                 else f"patches/{group}")
     return sorted(d.iterdir()) if d.is_dir() else []
@@ -524,7 +519,7 @@ def test_a_delete_keeps_the_file_in_the_trash_or_does_not_delete(rig, tmp_path, 
 
 
 def test_a_save_that_changes_nothing_trashes_nothing(rig, tmp_path):
-    """Fork 6 (b): Save on an unchanged loadable patch leaves the trash alone."""
+    """Save on an unchanged loadable patch leaves the trash alone."""
     lib, reg = rig.lib, rig.reg
     lib.save_as("view", "Same")
     for _ in range(3):
@@ -577,7 +572,7 @@ def test_the_trash_is_no_group_and_is_never_watched(rig, tmp_path):
     assert json.loads(path.read_text())["values"]["view.bright"] == 2.0
 
 
-# ------------------------------------------- plan 15 WP4: save-as's name and slot
+# ------------------------------------------- save-as's name and slot
 
 def test_next_name_counts_on_from_a_trailing_number():
     """`next_name(base, taken)`: the first "<stem> <n>" whose slug is free.
@@ -604,7 +599,7 @@ def test_next_name_counts_on_from_a_trailing_number():
     assert nn("TRIP", {"trip-2"}) != nn("TRIP", set())
 
 
-# ------------------------------------------- plan 19 WP1: a bank of twenty-four
+# ------------------------------------------- a bank of twenty-four
 
 
 def test_the_bank_is_twenty_four_and_the_f_keys_eight(tmp_path):
@@ -633,10 +628,10 @@ def test_a_bank_is_written_as_far_as_its_last_filled_slot():
     assert doc(bank) is not bank and len(bank) == 24        # a copy: the bank is not cut
 
 
-# ------------------------------------------- plan 19 WP4: rename, the trash
+# ------------------------------------------- rename, the trash
 
 
-# ------------------------------------------- the stick spring's knobs (2026-10-29)
+# ------------------------------------------- the stick spring's knobs
 
 def _bare(home):
     """A library over an empty home with the desk's shared meta params — the

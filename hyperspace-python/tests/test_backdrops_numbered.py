@@ -1,4 +1,4 @@
-"""Plan 92 phase 1: any number of backdrops.
+"""Any number of backdrops.
 
 `backdrop` is declared by a wire, as the frame's own; `backdrop.<n>` by its
 entry (`{"kind": "backdrop", "instance": n}`), its alpha `backdrop.<n>.alpha`
@@ -141,11 +141,11 @@ def test_a_patchs_backdrop_spawns_as_the_next_one():
     assert "backdrop" not in patches.ONE_PER_FRAME
 
 
-# ---------------------------------------------------------------- a keyed channel under it (#527 review)
+# ---------------------------------------------------------------- a keyed channel under it
 
 @pytest.mark.parametrize("b", ["backdrop", "backdrop.2"])
 def test_every_backdrop_reads_a_keyed_channel_as_the_first_does(b):
-    """Devin on #527: a channel straight into a later backdrop takes the
+    """A channel straight into a later backdrop takes the
     first's path — its own channel node, keyed and keeping its alpha, the
     backdrop adding the scene's coverage over its holes."""
     from test_black_is_clear import _built
@@ -162,7 +162,7 @@ def test_every_backdrop_reads_a_keyed_channel_as_the_first_does(b):
 
 @pytest.mark.parametrize("keyed", [True, False])
 def test_a_keyed_channel_under_a_later_backdrop_draws_as_under_the_first(ctx, keyed):
-    """Devin on #527: a keyed black-and-white channel under each backdrop,
+    """A keyed black-and-white channel under each backdrop,
     the backdrop laid over solid blue — the black holes show the blue under a
     later backdrop as under the first."""
     from test_black_is_clear import Still, _media, _renderer, _section
@@ -193,7 +193,7 @@ def test_a_keyed_channel_under_a_later_backdrop_draws_as_under_the_first(ctx, ke
 
 
 def test_node_mode_lists_only_its_own_backdrops_params():
-    """Devin on #527: the first backdrop's params never take a later
+    """The first backdrop's params never take a later
     backdrop's (`param_ids`, node mode's rows), its key's neither — nor any
     numbered kind's first its later instances' (`fx.acid` / `fx.acid.2`)."""
     from hyperspace.params import Registry, declare_keys
@@ -212,7 +212,7 @@ def test_node_mode_lists_only_its_own_backdrops_params():
 
 
 def test_two_backdrops_on_one_channel_keep_their_own_alphas(ctx):
-    """Devin on #527: one channel under two backdrops at different partial
+    """One channel under two backdrops at different partial
     alphas, laid one over the other — each keeps its own fit (a target per
     backdrop, `Renderer._media_fit`'s `scope`), so the frame is the one with
     the second backdrop reading an identical copy of the channel instead."""
@@ -228,7 +228,7 @@ def test_two_backdrops_on_one_channel_keep_their_own_alphas(ctx):
             m.channels[c].fit = 2
         r = _renderer(ctx, m)
         nodes = [{"kind": "composite"}, {"kind": "backdrop"}, {"kind": "backdrop", "instance": 2}]
-        # (Devin's order: backdrop.2 alone on All outputs, fitted first; then
+        # (the order: backdrop.2 alone on All outputs, fitted first; then
         # output 2 fits the first backdrop and repaints backdrop.2 over it)
         wires = (("channel.a", "backdrop.image"), (second, "backdrop.2.image"),
                  ("backdrop.2", "output.all.image"),

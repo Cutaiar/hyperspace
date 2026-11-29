@@ -1,8 +1,8 @@
-"""Plan 36 T6 (W6, D4): the **preset only** head chip, on by default.
+"""The **preset only** head chip, on by default.
 
 On, the canvas draws the loadable patch section's nodes, what is wired to them
 (less the controllers and the modulation), whatever feeds those, the
-windows and (2026-10-31) the eight media channels; off, today's canvas. A
+windows and the eight media channels; off, today's canvas. A
 drawing choice only: the state outlives a loadable patch load, and hiding a node
 lays nothing else out. A node the picker added this session stays drawn
 (`ui_graph.reveal_node`): never saved, forgotten when it is deleted."""
@@ -31,7 +31,7 @@ def drawn(st):
 
 def upstream(view, seeds):
     """`seeds` and whatever feeds them, to full depth (what `patch_only`
-    walks since 2026-10-31)."""
+    walks)."""
     feeds = {}
     for c in view.cables:
         a, b = (graphview.node_of(view, c.src_port), graphview.node_of(view, c.dst_port))

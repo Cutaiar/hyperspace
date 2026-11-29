@@ -1,10 +1,10 @@
-"""Plan 28 N4: the render graph edited as nodes and a wire list, outputs as nodes.
+"""The render graph edited as nodes and a wire list, outputs as nodes.
 
 A loadable patch's `graph` section is nodes plus wires: `{"nodes": [...],
 "wires": [{"from": "hands.2", "to": "output.2.hands"}, …]}`. A wire
 names a node's output and a `node.port`; an input no wire names is the
-default graph's (an output's ports follow the meta controller's switches); D1's
-`after` / `into` are the same wires written short. A wire this build
+default graph's (an output's ports follow the meta controller's switches); the short
+`after` / `into` keys are the same wires written short. A wire this build
 cannot honour — no such node or port, a port of another type, two into
 one port, a loop — is a note and that port's default. On the GRAPH page
 an image cable dragged between two ports is a wire, the picker adds an
@@ -40,11 +40,11 @@ FILES = {"warp", "acid", "palette", "kaleido"}
 RUN = ("warp", "acid", "acid.2", "palette")
 
 def unrescaled(notes: list[str]) -> list[str]:
-    """A load's notes less plan 86's: a fixture from before the effect tapers has no
-    units marker, and its rescaled depths are said (`loadable.retaper_note`). And
-    less plan 67's: a fixture from before Hue cycle's retirement says it is Hue
-    turn now (`graphmigrate.HUE_TURN_NOTE`). And less plan 90's: a fixture whose
-    old values drew a look-back says it is public parts now
+    """A load's notes less the migration notes a fixture may carry: one from
+    before the effect tapers has no units marker, and its rescaled depths are
+    said (`loadable.retaper_note`); one from before Hue cycle's retirement
+    says it is Hue turn now (`graphmigrate.HUE_TURN_NOTE`); one whose old
+    values drew a look-back says it is public parts now
     (`graphmigrate.LOOKBACK_NOTE`)."""
     head = loadable.RETAPER_NOTE.partition("{count}")[0]
     hue = graphmigrate.HUE_TURN_NOTE.partition("{new}")[2][:40]
@@ -83,11 +83,11 @@ def test_a_wire_into_an_output_overrides_its_switch_and_an_unnamed_output_keeps_
     o2, o4 = g.nodes["output.2"], g.nodes["output.4"]
     end = o2.inputs["image"]
     assert isinstance(end, G.Shown) and end.inputs["image"] is g.nodes["acid.2"]
-    # (plan 36 T4: the old words' look-back off — the history is its picture)
+    # (the old words' look-back is off — the history is its picture)
     assert g.nodes["acid.2"].inputs["image"] is g.nodes["scene"]
     assert g.nodes["acid.2"].placed == "wire" and "acid.2" in g.placed_names
     assert o2.inputs["hands"] is None and o2.inputs["readout"] is None
-    assert "lookback(capture)" not in g.nodes                 # (plan 36 T4: none drawn)
+    assert "lookback(capture)" not in g.nodes                 # (none drawn)
     assert (o4.inputs["hands"] is g.nodes["hands.layer"]
             and o4.inputs["readout"] is g.nodes["hands.layer"])
     # output 4 had scene + hands over already: its hands are the layer either way
@@ -102,8 +102,8 @@ def test_a_wire_into_an_output_overrides_its_switch_and_an_unnamed_output_keeps_
     assert g.nodes["output.2"].inputs["hands"] is g.nodes["hands.2.layer"]
     assert g.nodes["output.1"].inputs["hands"] is None       # the scene holds hands 1
     assert g.nodes["output.3"].inputs["hands"] is g.nodes["hands.2.layer"]   # its state
-    # a wire on a node the built graph lacks is dormant, in words (plan 35
-    # T4: an output this Mac has not open, in the wired frame's names)
+    # a wire on a node the built graph lacks is dormant, in words (an output
+    # this Mac has not open, in the wired frame's names)
     g = G.build_graph(_views(S()), wired_wiring(G.read_graph(
         {"wires": _wires(("hands", "output.3.hands"))}).wiring()))
     assert g.dormant == {"hands.layer → output.3.hands":
@@ -129,7 +129,7 @@ def test_a_wire_of_the_wrong_type_or_into_a_missing_port_is_a_note_and_the_defau
         (("Teapot", "output.1.image"), "no node 'Teapot': a wire leaves"),
         (("teapot", "output.1.image"), "no teapot effect in this build"),
         (("palette", "teapot.image"), "no teapot effect in this build"),
-        # plan 33 G: `fx` is the pipeline end now, not an effect file
+        # `fx` is the pipeline end, not an effect file
         (("palette", "fx.image"), "fx.image takes the run from frame; to replace"),
         (("output.1", "output.2.image"), "output.1 is an output: it makes nothing"),
         (("hands.2", "output.1.hands"), "no hands.2 layer in this graph (hands makes"),
@@ -153,12 +153,12 @@ def test_a_wire_of_the_wrong_type_or_into_a_missing_port_is_a_note_and_the_defau
         f"wire {s} → output.1.image — output.1.image takes one wire, and 2 go into it "
         "(scene and history): it keeps its default" for s in ("scene", "history"))
     assert spec.wires == (G.Wire("hands", "output.2.hands"),)
-    # … D1's placement counts as one: the wire is refused, D1's stands
+    # … a short-key placement counts as one: the wire is refused, the placement stands
     spec = G.read_graph({"nodes": [{"kind": "effect", "file": "palette", "into": "output.1"}],
                          "wires": _wires(("history", "output.1.image"))})
     assert spec.notes[0].startswith("wire history → output.1.image — output.1.image takes one")
     assert spec.wiring().placed == (G.EffectAt("palette", 1, into="output.1"),)
-    # an effect D1 places is not wired elsewhere
+    # an effect a short key places is not wired elsewhere
     spec = G.read_graph({"nodes": [{"kind": "effect", "file": "palette", "after": "hands"}],
                          "wires": _wires(("palette", "output.2.hands"))})
     assert spec.notes == (("wire palette → output.2.hands — palette sits after 'hands' already "
@@ -176,19 +176,19 @@ def test_a_wire_of_the_wrong_type_or_into_a_missing_port_is_a_note_and_the_defau
                "wires": _wires(("ghost", "output.1.image"), ("hands", "output.2.hands"))}
     put(rig.home, "Odd", values={"view.bright": 3.0}, graph=section)
     rig.lib.load(LOADABLE, "Odd")
-    assert rig.loaded_patch.notes == [       # (plan 35 V2: in the new ids — `ghost` is `hands`)
+    assert rig.loaded_patch.notes == [       # (in the new ids — `ghost` is `hands`)
         ("graph: wire hands → output.1.image — hands makes geometry, output.1.image takes a "
-         "picture; dropped")]                   # (plan 36 T3: no default stands in)
+         "picture; dropped")]                   # (no default stands in)
     assert _bare(_old(stub.wiring)) == G.Wiring(hands="scene",
                                           wires=(G.Wire("hands", "output.2.hands"),))
-    # (row 394: the save is the frame the load landed)
+    # (the save is the frame the load landed)
     assert rig.loaded_patch.document("Odd")[loadable.GRAPH_KEY] == rig.loaded_patch.graph.free_doc()
     assert not rig.lib.is_dirty(LOADABLE)
 
 
 def test_a_cycle_of_wires_is_refused():
     """A wire through which a node would read its own picture is refused,
-    with the loop in words — every wire on it; D1's placements take part;
+    with the loop in words — every wire on it; short-key placements take part;
     and the build refuses one too (an effect that reads what reads it)."""
     spec = G.read_graph({"nodes": [{"kind": "effect", "file": "acid", "instance": 2}],
                          "wires": _wires(("acid.2", "palette.image"),
@@ -201,7 +201,7 @@ def test_a_cycle_of_wires_is_refused():
     # through the history: the history reads acid, acid reads the history
     spec = G.read_graph({"wires": _wires(("history", "acid.image"), ("acid", "history.image"))})
     assert len(spec.notes) == 2 and all("that makes a loop" in n for n in spec.notes)
-    # with a D1 placement on the loop
+    # with a short-key placement on the loop
     spec = G.read_graph({"nodes": [{"kind": "effect", "file": "palette", "after": "acid"}],
                          "wires": _wires(("palette", "acid.image"))})
     assert spec.notes == (("wire palette → acid.image — that makes a loop "
@@ -229,12 +229,12 @@ def test_an_edit_lands_the_wire_through_the_loadable_and_says_its_refusals(tmp_p
     undo step, the renderer's wiring, the loadable patch dirty, the section the
     save writes; a wire that would be refused is refused in the note's
     words and nothing changes; dragging again into the same port replaces
-    the wire; `unwire` takes it out. Plan 35 G: in the wired frame's ids —
+    the wire; `unwire` takes it out. In the wired frame's ids —
     the hands geometry `hands`, its layer `hands.layer`, the scene `scene`
     — every wire of the frame an ordinary wire."""
     rig, stub, edit, pushed = _edit_rig(tmp_path)
     rig.loaded_patch.save_as("Base")
-    base = rig.loaded_patch.graph.doc                  # (plan 36 T3: the startup loadable patch's /7)
+    base = rig.loaded_patch.graph.doc                  # (the startup loadable patch's /7)
     assert not rig.lib.is_dirty(LOADABLE)
     assert edit.wire("hands", "output.1.image") == (
         "wire hands → output.1.image — hands makes geometry, output.1.image takes a picture")
@@ -249,8 +249,8 @@ def test_an_edit_lands_the_wire_through_the_loadable_and_says_its_refusals(tmp_p
     wires = set(rig.loaded_patch.graph.spec.wires)
     assert G.Wire("scene", "output.2.hands") in wires
     assert G.Wire("hands.layer", "output.2.hands") not in wires
-    # an effect wired after a node: a branch reaching nothing, not D1's
-    # `after` (the owner, 2026-10-24)
+    # an effect wired after a node: a branch reaching nothing, not a
+    # short-key `after`
     assert edit.wire("hands.layer", "palette.image") is None
     assert stub.wiring.placed == ()
     assert "palette" in graphview.unreached(rig.loaded_patch.graph.spec)
@@ -258,11 +258,11 @@ def test_an_edit_lands_the_wire_through_the_loadable_and_says_its_refusals(tmp_p
     assert edit.drop_node("palette") is None
     assert edit.unwire("scene", "output.2.hands") is None
     assert not [w for w in rig.loaded_patch.graph.spec.wires if w.node == "output.2"]
-    # (plan 35 G: no default edge is left to refuse — a wire the section
+    # (no default edge is left to refuse — a wire the section
     # does not have is the one refusal)
     assert edit.unwire("scene", "output.1.image") == graphview.NO_SUCH_WIRE.format(
         wire="scene → output.1.image")
-    # plan 36 T3: a D1 placement is the wires it stood for once loaded, so
+    # a short-key placement is the wires it stood for once loaded, so
     # a wire out of the effect is one more wire — the rest as it was
     put(rig.home, "Placed", graph={"nodes": [{"kind": "effect", "file": "palette",
                                               "after": "hands"}]})
@@ -272,7 +272,7 @@ def test_an_edit_lands_the_wire_through_the_loadable_and_says_its_refusals(tmp_p
     spec = rig.loaded_patch.graph.spec
     assert set(spec.wires) - before == {G.Wire("palette", "output.1.hands")}
     assert not [e for e in spec.effects if e.placed]
-    # a geometry cable: the hands into the scene is a wire (plan 35 F), before the shape
+    # a geometry cable: the hands into the scene is a wire before the shape
     assert edit.wire("hands", "scene.geometry") is None
     into = [w.src for w in rig.loaded_patch.graph.spec.wires if w.dst == "scene.geometry"]
     assert into == ["hands", "shape"]
@@ -305,7 +305,7 @@ def test_an_edit_is_one_undo_step(tmp_path):
 def _wire_built(n) -> bool:
     """A node only a section's own wire builds: a composite the section
     added — instance 1 is plain `composite`, later ones `composite.<n>` —
-    or an end of a picture that is no frame's (plan 35 T4: the frame's own
+    or an end of a picture that is no frame's (the frame's own
     through composites are numbered too, so a section's are told apart by
     what feeds their `over`: a section's here lays the hands geometry's
     layer directly, the frame's lay `hands.layer` the same way — see the
@@ -345,7 +345,7 @@ def test_a_wired_output_shows_its_picture_and_no_other_output_moves(ctx):
 
     def frame(effects, section):
         r = gl_rig(ctx, effects=effects, hands=False)
-        if section is not None:          # (plan 33 R23: the rig's run kept)
+        if section is not None:          # (the rig's run kept)
             r.wiring = wired_wiring(wired(r, section))
         return r, run(ctx, r, views(ctx, S(), S()), frames=2)
 
@@ -391,7 +391,7 @@ def test_a_renderer_rebuilds_its_graph_when_an_edit_lands(ctx, tmp_path):
     rig = boot(tmp_path)
     rig.loaded_patch.graph.attach(r)
     edit = graphview.Edit(graph=rig.loaded_patch.graph, render=first)
-    assert edit.wire("rout:hands.layer", "rin:output.2/hands") is None      # (plan 35 V2)
+    assert edit.wire("rout:hands.layer", "rin:output.2/hands") is None
     run(ctx, r, views(ctx, S(), S()), frames=1)
     assert r._graph is not first and G.Wire("hands.layer", "output.2.hands") in r.wiring.wires
     again = r._graph
@@ -415,7 +415,7 @@ def test_a_composite_wired_into_an_outputs_hands_is_laid_as_its_own_picture(ctx)
                                          ("composite", "output.2.hands"))})
     assert spec.notes == ()
     r = gl_rig(ctx, effects=())
-    # (plan 35 T4: output 2's state — the scene and its hands off, the wire
+    # (output 2's state — the scene and its hands off, the wire
     # into its hands kept — is its wiring; a mute would ignore the wire)
     r.wiring = wired_wiring(wiring(spec, Shows(), Shows(scene=False, hands=False)))
     a, b = run(ctx, r, views(ctx, S(), S()), frames=2)
@@ -445,7 +445,7 @@ def test_a_hands_wire_on_a_through_output_replaces_the_switch_hands(ctx):
 
     section = {"wires": _wires(("hands", "output.2.hands"), ("hands", "output.3.hands"))}
     r = gl_rig(ctx, effects=("warp",))
-    r.wiring = wired_wiring(wired(r, section))  # (plan 33 R23: warp's run with it)
+    r.wiring = wired_wiring(wired(r, section))  # (warp's run with it)
     vs = views(ctx, *wire_switches(r, S(), Thru(), Thru(scene=False)))
     g = G.build_graph(_views(S(), S(), S()), wired_wiring(r.wiring), effects=("warp",))
     o2, o3 = g.nodes["output.2"], g.nodes["output.3"]
@@ -459,16 +459,16 @@ def test_a_hands_wire_on_a_through_output_replaces_the_switch_hands(ctx):
 
 
 def test_an_aux_wire_leaves_a_placed_effect_where_it_sits(tmp_path):
-    """Plan 32 T7: dragging a channel onto a placed effect's `aux` port is
+    """Dragging a channel onto a placed effect's `aux` port is
     a second picture, not a placement — the effect keeps its place and
-    the wire rides beside it. Plan 36 T3: its D1 place is the wires the
+    the wire rides beside it. Its short-key place is the wires the
     migration wrote (`hands.layer → blend.image`), and the aux wire lands
     beside them, nothing else changed."""
     rig, stub, edit, _ = _edit_rig(tmp_path)
     put(rig.home, "Placed", graph={"nodes": [{"kind": "effect", "file": "blend",
                                               "after": "hands"}]})
     rig.lib.load(LOADABLE, "Placed")
-    assert edit.wire("channel.a", "blend.aux") is None              # (plan 35 V2)
+    assert edit.wire("channel.a", "blend.aux") is None
     assert stub.wiring.placed == ()
     assert {G.Wire("channel.a", "blend.aux"), G.Wire("hands.layer", "blend.image"),
             G.Wire("blend", "output.all.hands")} <= set(stub.wiring.wires)

@@ -1,7 +1,7 @@
 """SC3a through real GL: the real `app._draw_render`, real looks and real windows
 (hidden ones) on the root's context. Goldens never run `_draw_render`, so what they
 can't see is here: the frame's MSAA, overlay's alpha on the window, no display live,
-and a hot reload's hooks in the right context (audit V8)."""
+and a hot reload's hooks in the right context."""
 
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ def stage(gl_window_ok):
             glfw.destroy_window(w)
         glfw.destroy_window(st.root_win)
         glfw.default_window_hints()
-        glfw.terminate()     # (not left up for the worker's later tests: row 606)
+        glfw.terminate()     # (not left up for the worker's later tests)
 
 
 def _proxy(rig):

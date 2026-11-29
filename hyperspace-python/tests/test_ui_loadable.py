@@ -1,4 +1,4 @@
-"""The PRESETS page (2026-10-28: one tier — nothing is factory, nothing is
+"""The PRESETS page (one tier — nothing is factory, nothing is
 hidden) — headless imgui over the controls rig (tests/test_ui_shell.py),
 on a scratch home.
 
@@ -28,7 +28,7 @@ from hyperspace.library import HOME_UNSET, LOADABLE, PATCHES, RETIRED_MODULES
 from hyperspace.ui import PAGE_KEYS
 
 ACID_WASH = Path(__file__).resolve().parent / "fixtures" / "patches" / "acid-wash.json"
-# what the page must never say (the owner, 2026-10-28): whole words, lower case
+# what the page must never say: whole words, lower case
 
 
 def _overlap(a, b) -> bool:
@@ -79,8 +79,7 @@ def test_the_page_is_strip_then_show_and_lists_no_patch_to_load(rig):  # noqa: F
 
 
 def test_the_shows_row_is_never_covered(rig):  # noqa: F811
-    """The layout bug the owner hit once (the startup combo over the show's
-    name): the name, open ▾, save, as… and new share a row and none covers
+    """The name, open ▾, save, as… and new share a row and none covers
     another; the row sits under its own line."""
     panel = rig.panel
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
@@ -107,8 +106,8 @@ def _dirty(r):
 
 @pytest.mark.parametrize("width", [258.0, 340.0, 600.0])
 def test_a_module_strip_does_not_overlap(rig, monkeypatch, width):  # noqa: F811
-    """Audit U10: plan 49's `strip_name_w` squeezes the name, and at 258 px the chips
-    now wrap, but `same_line(avail - w)` counts from the window's edge, so at 340 px the
+    """`strip_name_w` squeezes the name, and at 258 px the chips
+    wrap, but `same_line(avail - w)` counts from the window's edge, so at 340 px the
     save chip still covered ▶ by 6 px. Every module strip with its reset, and the
     loadable patches' strip, dirty, clear themselves and the strip's right edge: where
     it wraps, where it squeezes, and where it has room."""
@@ -142,7 +141,7 @@ def test_a_module_strip_does_not_overlap(rig, monkeypatch, width):  # noqa: F811
 
 
 def test_the_strip_has_a_new_chip(rig, monkeypatch):  # noqa: F811
-    """Plan 35 T7 (row 387): `new` sits before `save` on the loadable patches' strip
+    """`new` sits before `save` on the loadable patches' strip
     and starts the blank loadable patch; `save` on the untitled loadable patch begins
     naming, since it has no file to write over."""
     from hyperspace import loadable
@@ -166,7 +165,7 @@ def test_the_strip_has_a_new_chip(rig, monkeypatch):  # noqa: F811
 
 
 def test_new_then_save_never_writes_over_a_loadable_named_untitled(rig):  # noqa: F811
-    """R17 (final review): a loadable patch named `untitled` exists; New, then
+    """A loadable patch named `untitled` exists; New, then
     save, opens naming (the new loadable patch is unsaved, whatever its name) and
     the file is the bytes it was; `as…` on it prefills nothing. A save
     clears the flag: save on the saved loadable patch writes over it."""
@@ -195,7 +194,7 @@ def test_new_then_save_never_writes_over_a_loadable_named_untitled(rig):  # noqa
     assert not lib.loaded_patch.unsaved
 
 
-# ------------------------------------------------------------ the trash (plan 19 WP4)
+# ------------------------------------------------------------ the trash
 
 def _trash_view(panel):
     st = _page(panel)
@@ -205,7 +204,7 @@ def _trash_view(panel):
 
 
 def test_old_trash_rows_say_so_and_nothing_to_empty_draws_no_chip(rig, monkeypatch):  # noqa: F811
-    """Plan 48 review: a row from the library's old trash carries
+    """A row from the library's old trash carries
     "patch · library" in itself; when only such rows are listed there is
     nothing "empty" would remove, so no chip to arm."""
     from hyperspace.library import Trashed
@@ -279,7 +278,7 @@ def test_the_patches_fold_lists_patches_with_rename_and_cross_and_no_pick(
 
 
 def test_a_line_said_twice_shows_twice(rig, monkeypatch):  # noqa: F811
-    """Plan 16 WP7: every line that reports something that just happened
+    """Every line that reports something that just happened
     goes through `Library.say`, so the same press giving the same words
     shows them again — an empty F-key, home on a show that names no
     startup loadable patch, a pad naming no file, a show saved twice."""
@@ -333,7 +332,6 @@ def test_a_line_assigned_every_frame_does_not_pin_the_footer(rig, monkeypatch): 
     assert abs(shown.index("") * 0.1 - ui.MESSAGE_S) < 0.25   # gone on time
     # a knob on `scene.select` sends the same scene many times in one turn:
     # said once, when it changes, and never again while it is the same
-    # (review of PR #92)
     scene = rig.reg["scene.select"]
     panel.control.library = lib                               # as app.py wires it
     clock[0] += ui.MESSAGE_S + 1

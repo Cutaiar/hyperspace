@@ -1,15 +1,15 @@
-"""Wave 3 P1: frame kinds in patches — a look-back, the scene and the rest
-are held by a patch, and so is the dream (plan 90 H3: an effect, any number
+"""Frame kinds in patches — a look-back, the scene and the rest
+are held by a patch, and so is the dream (an effect, any number
 of instances), so a "dream + fx + composite" patch exists.
 
 - what is refused still is the rig's (`FIXTURE_KINDS`) and the look's one camera;
 - a frame kind's params are the ones the canvas says are its, every
-  `fx.dream.*` the dream's (plan 90 H2: the look-back's knobs are retired, its
+  `fx.dream.*` the dream's (the look-back's knobs are retired, its
   trail is public parts), the band scene's no node's;
 - what can be made twice is renamed (hands 1 lands as `hands.2`, a trail's
   delay as `delay.2`); what a frame holds one of keeps its name, and a host that
   already has it refuses the spawn in words, nothing landed (the dream is an
-  effect since plan 90 H3: a second one lands as `dream.2`);
+  effect: a second one lands as `dream.2`);
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def test_every_frame_kind_is_held_and_every_meta_kind_refused():
     assert set(G.FRAME_KINDS) <= set(patches.MAY_HOLD)
     assert not set(patches.FIXTURE_KINDS) & set(patches.MAY_HOLD)
     assert set(patches.ONE_PER_FRAME) <= set(patches.MAY_HOLD)
-    assert "dream" not in patches.ONE_PER_FRAME          # (plan 90 H3: an effect)
+    assert "dream" not in patches.ONE_PER_FRAME          # (an effect)
 
 
 # ---------------------------------------------------------------- whose params
@@ -77,7 +77,7 @@ def test_a_frame_kinds_params_are_the_canvas_owners(tmp_path):
     """Over the whole registry: where `patches._param_rows` gives a frame
     kind's param an owner it is the node the canvas puts it on
     (`graphview.OWNERS`); no frame kind owns a shared meta group's param.
-    (Plan 90 H3: the dream is an effect, no frame kind.)"""
+    (The dream is an effect, no frame kind.)"""
     app = headless.make_app(tmp_path)
     frame_kinds = ("scene", "shape", "backdrop", "pattern")
     mem = patches._Members(frame_kinds)
@@ -97,7 +97,7 @@ def test_a_frame_kinds_params_are_the_canvas_owners(tmp_path):
 
 
 def test_the_dream_owns_its_knobs_and_the_trails_parts_their_own():
-    """Plan 90 H3: the dream is an effect — it owns its `fx.dream.*`, no
+    """The dream is an effect — it owns its `fx.dream.*`, no
     other part's; the trail's parts own their own."""
     only_dream = patches._Members(("dream",))
     for pid in ("fx.dream.on", "fx.dream.mix", "fx.dream.k", "fx.dream.layer"):
@@ -112,7 +112,7 @@ def test_the_dream_owns_its_knobs_and_the_trails_parts_their_own():
 
 
 def test_a_second_dream_is_held_and_lands_as_the_next_instance():
-    """Plan 90 H3: any number of dreams (the hook passes all but one through,
+    """Any number of dreams (the hook passes all but one through,
     said): `dream.2` is saved like any effect, and lands renamed where the
     host already has it."""
     spec = G.read_graph({"frame": "wired",

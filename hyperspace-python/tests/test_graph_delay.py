@@ -1,5 +1,5 @@
 
-"""Plan 34 T2 — the delay (D, rows 353–358): last frame's picture, held by
+"""The delay: last frame's picture, held by
 the renderer in a half-float ping-pong pair (`render.DelayPair`), so a loop
 drawn on GRAPH through a delay is legal and draws.
 
@@ -8,8 +8,8 @@ drawn on GRAPH through a delay is legal and draws.
 and `Renderer._turn_delays` swaps the two once a frame. What it must keep
 honest: the first frame reads nothing (the faces show the pattern), no pass
 ever samples the texture it writes, a size change or a GRAPH edit elsewhere
-loses no frame, a delay that leaves the graph is released, and nothing of
-plan 33 has an own size — so the refit never runs for the 693 goldens.
+loses no frame, a delay that leaves the graph is released, and no earlier
+fixture has an own size — so the refit never runs for the goldens.
 
 The GL tests use test_graph_faces' harness; they skip without a standalone
 context."""
@@ -47,15 +47,14 @@ moderngl = pytest.importorskip("moderngl")
 
 def test_own_fit_is_cover():
     """`graph.OWN_FIT` is `media_tex.COVER` (graph.py imports no media
-    module, so the constant is written out: plan 34 row 358)."""
+    module, so the constant is written out)."""
     assert G.OWN_FIT == media_tex.COVER
     assert media_tex.FITS[G.OWN_FIT] == "cover"
 
 
 def test_the_delay_write_runs_after_its_readers():
     """`delay(write)` runs after what reads the delay, so last frame's
-    picture is read before this frame's is kept (row 353; plan 90 H2: the
-    look-back's capture, which it ran before, is retired)."""
+    picture is read before this frame's is kept."""
     vs = [View(Switches(), (64, 48))]
     spec = G.read_graph(section(("frame", "fx.image"), ("scene", "delay.image"),
                                 ("delay", "shape.faces"), nodes=DELAY))
@@ -102,7 +101,7 @@ def test_a_delay_shows_last_frames_picture(ctx):
     """Channel a's still red, then blue, then green over frames 1–3, with
     `media.a → delay.image` and `delay → output.2.image`: output 2 shows
     the ground at frame 1 (the delay holds nothing yet), red at frame 2 and
-    blue at frame 3 — a frame late, exactly (row 353)."""
+    blue at frame 3 — a frame late, exactly."""
     size = (160, 120)
     still = Still(_rgba(16, 9, RED))
     r = _renderer(ctx, _media(a=still), [("media.a", "delay.image"),
@@ -119,7 +118,7 @@ def test_a_delay_shows_last_frames_picture(ctx):
 def test_the_first_frame_reads_nothing_and_the_faces_show_the_pattern(ctx):
     """`scene → delay.image`, `delay → shape.faces`: on frame 1 the delay
     reads nothing, so the faces show the pattern — the faces-unwired frame,
-    pixel for pixel; on frame 2 they show last frame's scene (row 353)."""
+    pixel for pixel; on frame 2 they show last frame's scene."""
     s = _faces()
     plain = _draw(ctx, _renderer(ctx), s)[0]
     r = _renderer(ctx, None, [("scene", "delay.image"), ("delay", "shape.faces")], DELAY)
@@ -131,9 +130,9 @@ def test_the_first_frame_reads_nothing_and_the_faces_show_the_pattern(ctx):
 
 
 def test_a_delay_ping_pongs_half_float(ctx):
-    """Review Focus 1: after every frame the pair's two sides are distinct
+    """After every frame the pair's two sides are distinct
     half-float textures, and the side read at frame n+1 is the one written
-    at frame n (`glo` compared) — no pass reads what it writes (row 354).
+    at frame n (`glo` compared) — no pass reads what it writes.
     The first frame has no read side yet: nothing came in before it."""
     size = (160, 120)
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9))),
@@ -153,10 +152,10 @@ def test_a_delay_ping_pongs_half_float(ctx):
 
 
 def test_a_delay_whose_input_read_nothing_reads_nothing(ctx):
-    """R7: `media.a → delay.image`, `delay → shape.faces`. While the
+    """`media.a → delay.image`, `delay → shape.faces`. While the
     channel shows a still, the faces show last frame's still; the frame its
     feed is lost the delay writes nothing, so the frame after the faces
-    fall back to the pattern (plan 33's rule) — the faces-unwired frame,
+    fall back to the pattern (the pattern rule) — the faces-unwired frame,
     pixel for pixel — never black. An empty channel reads nothing from the
     first frame on."""
     size, s = (160, 120), _faces(pattern=2)
@@ -184,9 +183,9 @@ def test_a_delay_whose_input_read_nothing_reads_nothing(ctx):
 
 
 def test_a_size_change_loses_no_frame(ctx):
-    """Review Focus 4: two frames at 240×150, then frame 3 at 200×200 —
+    """Two frames at 240×150, then frame 3 at 200×200 —
     output 2 is not the ground but frame 2's picture fitted (the read side
-    kept its size; only the write side is made again, row 357)."""
+    kept its size; only the write side is made again)."""
     still = Still(_rgba(16, 9, RED))
     r = _renderer(ctx, _media(a=still), [("media.a", "delay.image"),
                                          ("delay", "output.2.image")], DELAY)
@@ -205,9 +204,9 @@ def test_a_size_change_loses_no_frame(ctx):
 
 
 def test_a_graph_rebuild_keeps_the_delay(ctx):
-    """Review Focus 4: a GRAPH edit elsewhere (`media.b → output.3.image`
+    """A GRAPH edit elsewhere (`media.b → output.3.image`
     added) builds a new graph, and the delay still holds last frame's
-    picture at frame 3 (row 354: the pair is the renderer's, by name)."""
+    picture at frame 3 (the pair is the renderer's, by name)."""
     size = (160, 120)
     pairs = [("media.a", "delay.image"), ("delay", "output.2.image")]
     r = _renderer(ctx, _media(a=Still(_rgba(16, 9)), b=Still(_rgba(16, 9, BLUE))), pairs,
@@ -224,7 +223,7 @@ def test_a_graph_rebuild_keeps_the_delay(ctx):
 
 
 def test_a_load_resets_the_delays_and_a_rebuild_keeps_them(ctx):
-    """R19 (final review, row 354 "rebuilds, not loads"): a delay holding
+    """A delay holding
     red, then `reset_delays` (what a loadable patch load asks) — the next frame
     reads nothing, the ground, as a first frame does, then the picture
     again; with no reset a rebuild of the same graph still holds red."""
@@ -242,9 +241,9 @@ def test_a_load_resets_the_delays_and_a_rebuild_keeps_them(ctx):
 
 
 def test_a_delay_leaving_the_graph_is_released(ctx):
-    """Review Focus 4: the delay's wires removed, its pair is kept for
+    """The delay's wires removed, its pair is kept for
     `SIZED_KEEP_FRAMES - 1` frames (a flick back costs nothing) and
-    released after `SIZED_KEEP_FRAMES` (row 354)."""
+    released after `SIZED_KEEP_FRAMES`."""
     from hyperspace.render import SIZED_KEEP_FRAMES
 
     size = (96, 64)
@@ -264,7 +263,7 @@ def test_a_delay_leaving_the_graph_is_released(ctx):
 
 
 def test_refit_cover_and_contain(ctx):
-    """`Renderer._refit` (row 358): a 200×100 texture, left half red and
+    """`Renderer._refit`: a 200×100 texture, left half red and
     right half blue, into 64×64 — cover crops the sides (columns 0–31 red,
     32–63 blue), contain letterboxes (rows 0–15 and 48–63 transparent
     black, the middle half and half), stretch fills; a sampler object sets
@@ -301,8 +300,8 @@ def test_refit_cover_and_contain(ctx):
     assert tex.filter == (moderngl.NEAREST, moderngl.NEAREST)
 
 
-# the plan-34 fixtures: everything else under tests/fixtures/presets/ the
-# golden tool draws is plan 33's or earlier
+# the fixtures with an own size: everything else under tests/fixtures/presets/
+# the golden tool draws has none
 
 
 def test_a_query_inside_another_is_a_no_op(ctx):

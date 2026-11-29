@@ -1,5 +1,4 @@
-"""Plan 67 (the owner, 2026-11-25: "migrate exactly, new ops"; "new op: Hue
-turn") — Hue cycle retired. Its bands were a field it hid; they are Line,
+"""Hue cycle is retired. Its bands were a field it hid; they are Line,
 Rings, Scale and Combine now, wired into Hue turn's Turn at a depth of 360,
 and every saved Hue cycle is rewritten so on load (`graphmigrate.hue_turns`).
 
@@ -214,7 +213,7 @@ def test_a_patch_fragment_is_retired_through_its_ladder():
     assert patches.check(got) == []
 
 
-# ---------------------------------------------------------------- Devin's review of #509
+# ---------------------------------------------------------------- the rename reaches keys and sections
 
 def test_black_is_clear_follows_the_rename():
     """The section's `keys` and the `key.<node>.*` knobs name the node too."""

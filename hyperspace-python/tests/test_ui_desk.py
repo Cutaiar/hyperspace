@@ -1,5 +1,5 @@
 # ruff: noqa: F811 — `rig` is test_ui_shell's fixture, taken as each test's argument
-"""The APC40 drawn on screen (plan 14 WP7, decision 25 (a)).
+"""The APC40 drawn on screen.
 
 The layout (`apc40.LAYOUT`): one entry per control the protocol names,
 none overlapping, a unique short glyph each, and a glyph for every MIDI
@@ -116,8 +116,8 @@ def test_the_hover_names_glyph_param_layer_and_akais_name(rig):
     dark = next(c for c in apc40.LAYOUT if c.glyph == "B7")        # device ◀: no row
     assert "B7" not in ui_desk.lit(table)
     assert "unmapped — dark" in ui_desk.label(table, dark, None)
-    # the clip-stop row is free since 2026-10-09 (an empty bank pad held saves)
-    # but for track 8's, the desk's SAVE since plan 24 C1 (decision 18)
+    # the clip-stop row is free (an empty bank pad holds saves)
+    # but for track 8's, the desk's SAVE
     assert ui_desk.lit(table)["G6·8"].target == "desk.save"
     for k in range(1, 8):
         c = next(c for c in apc40.LAYOUT if c.glyph == f"G6·{k}")
@@ -170,7 +170,7 @@ def test_the_close_chip_closes_the_desk_and_never_leaves_the_window_empty(rig):
 
 
 def test_the_desk_does_not_jump_when_the_sheet_comes_up(rig, monkeypatch):
-    """Plan 16 WP7: the sheet is off at launch, and the frame `/` first
+    """The sheet is off at launch, and the frame `/` first
     brings it up the desk is already where it stays — above the sheet's
     real height, not the height imgui gives a window it has not laid out."""
     panel = rig.panel
@@ -204,7 +204,7 @@ def test_the_desk_does_not_jump_when_the_sheet_comes_up(rig, monkeypatch):
     assert rects[-1] == off
 
 
-# ------------------------------------------- plan 17 WP4: the desk, big
+# ------------------------------------------- the desk, big
 
 def test_the_desk_takes_the_room_it_has():
     """`room` (fork 1): left of the panel and never under `MIN_W`; the
@@ -265,7 +265,7 @@ class _Ink:
         return getattr(self._dl, name)
 
 
-# ------------------------------------------- plan 17 WP4: the desk, clickable
+# ------------------------------------------- the desk, clickable
 
 def _control(glyph: str) -> apc40.Control:
     return next(c for c in apc40.LAYOUT if c.glyph == glyph)
@@ -400,8 +400,7 @@ def test_the_panel_opens_beside_a_four_by_three_desk():
 def test_the_pad_alone_takes_only_its_own_width():
     """With only the pad diagram up, the column is the pad's width, not
     the desk's slice: the panel takes everything right of it, and the pad
-    window ends one gap short of the panel (the owner, 2026-11-07: the
-    split for the pad left the graph too little room)."""
+    window ends one gap short of the panel, so the graph keeps its room."""
     from hyperspace import ui_pad
     for display in (CONTROL_SIZE, (1480, 900), (1000, 606)):
         pad_w = ui_pad.room(display, None)[2]
@@ -411,7 +410,7 @@ def test_the_pad_alone_takes_only_its_own_width():
         assert pw == pad_w and abs(px + pw + ui_desk.EDGE - x) <= 1.0, (display, px, pw, x)
 
 
-# ---------------------------------------------------------------- FINE (row 732)
+# ---------------------------------------------------------------- FINE
 
 def _fine_control() -> apc40.Control:
     number, ch = apc40.FINE

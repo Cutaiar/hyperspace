@@ -1,12 +1,11 @@
-"""One macro concept (plan 13 D10, §2.4; decision register rows 12, 12b).
+"""One macro concept.
 
 A macro is a knob with subscribers: a base subscriber is a scene-setter
 that follows the macro's *base* (`Router.follow_macros`), a depth
 subscriber scales one route by the macro's *effective* value, last
 frame's (`Router.modulate`). Polarity is per subscriber; a performer on
 a macro moves its depth subscribers only; `scale: macro.N` migrates to a
-depth subscriber and a `scale` on anything else is left alone (register
-row 18, open).
+depth subscriber and a `scale` on anything else is left alone.
 """
 
 
@@ -29,9 +28,7 @@ def frame(router, reg):
 
 
 def test_a_new_base_subscriber_runs_from_where_the_param_sits_to_the_end_of_its_fader():
-    """Row 537 (the owner, 2026-10-28: "by default when you wire up a
-    macro, the From and To parameters start at the same value so there's
-    actually no range of motion"): `routing.base_sub` — what a macro's
+    """`routing.base_sub` — what a macro's
     cable on GRAPH and ROUTING's "+ base" both add — runs from the param's
     fader position to 1, or to 0 when it already sits at 1; never
     from = to. On the knob the param moves at once."""
@@ -80,9 +77,9 @@ def test_base_subscribers_of_opposite_polarity_move_opposite_ways():
 
 
 def test_a_performer_on_a_macro_moves_only_its_depth_subscribers():
-    """Row 12b: a hand owning macro.1 deepens the route its depth
+    """A hand owning macro.1 deepens the route its depth
     subscriber names — the same frame, from the macro's effective value
-    (plan 28 N0, decision 7: the macro's node runs before the route) —
+    (the macro's node runs before the route) —
     and leaves its base subscribers alone; the knob moves those."""
     r = rig()
     reg = r.reg
@@ -115,7 +112,7 @@ def test_a_performer_on_a_macro_moves_only_its_depth_subscribers():
 
 
 def test_a_scale_on_a_patch_param_is_refused_with_a_note(tmp_path):
-    """Decision register row 18 (a): a `scale` naming a patch param
+    """A `scale` naming a patch param
     (one a loadable patch load could move under the route) is dropped with a note
     — in the live table and in a loadable patch's load — the depth kept; a macro's
     becomes a depth subscriber and a shared meta param's stays, as before."""
@@ -129,7 +126,7 @@ def test_a_scale_on_a_patch_param_is_refused_with_a_note(tmp_path):
     t = Bindings.from_json({"schema": routing.SCHEMA, "bindings": rows})
     assert [b.scale for b in t.bindings] == [None, None, "master.gain"]
     assert t.bindings[0].value == 0.3 and t.changed
-    assert any("dropped the scale view.speed of hand:1 → view.bright" in n and "18 (a)" in n
+    assert any("dropped the scale view.speed of hand:1 → view.bright" in n and "meta controller param" in n
                for n in t.notes)
     assert t.macros_doc() == {"macro.4": {"subs": [depth_sub("lfo:1", "fx.mix")]}}
     # a loadable patch's load
@@ -151,11 +148,11 @@ def test_a_scale_on_a_patch_param_is_refused_with_a_note(tmp_path):
 
 
 def test_a_base_subscriber_on_a_meta_param_is_dropped_with_a_note(tmp_path):
-    """D9, review of PR #67: a base subscriber names a patch param —
+    """A base subscriber names a patch param —
     persisted, not an alias — never a meta controller one, so a loadable patch load never
     writes a meta controller base through a macro. `set_macros` drops any other
     with a note (the load's notes, and the migration's), and a depth
-    subscriber on a route onto one goes with that route (register row 743)."""
+    subscriber on a route onto one goes with that route."""
     from test_loadable import boot, put
 
     r = boot(tmp_path)
@@ -179,7 +176,7 @@ def test_a_base_subscriber_on_a_meta_param_is_dropped_with_a_note(tmp_path):
     assert not table.routes_to("master.gain")
     notes = r.loaded_patch.notes
     assert any("macro.1's depth subscriber on hand:1 → master.gain" in n for n in notes)
-    assert any("macro.1's base subscriber tempo.bpm" in n and "D9" in n for n in notes)
+    assert any("macro.1's base subscriber tempo.bpm" in n and "never a patch's" in n for n in notes)
     assert any("macro.1's base subscriber band.sel.trim" in n for n in notes)
     # set_macros on its own: the same rule, by group prefix with no registry
     got = Bindings().set_macros({"macro.2": {"subs": [{"base": "master.gain"},
@@ -208,7 +205,7 @@ def test_a_depth_range_crossing_zero_flips_the_route():
 
 
 def test_a_depth_subscriber_follows_its_route_when_the_row_moves():
-    """Review of PR #63: a subscriber names its route by (source, target),
+    """A subscriber names its route by (source, target),
     so re-pointing the row carries it along and removing the row drops it."""
     table = Bindings([Binding("lfo:1", "fx.mix", "push", 0.3)])
     table.set_macros({"macro.1": {"subs": [depth_sub("lfo:1", "fx.mix")]}})

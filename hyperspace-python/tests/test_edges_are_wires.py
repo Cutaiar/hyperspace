@@ -1,4 +1,4 @@
-"""Plan 36 T2 (W2): every hidden edge is a port and a drawn, saved,
+"""Every hidden edge is a port and a drawn, saved,
 deletable cable.
 
 | was read by name                 | now a wire                                  | unwired      |
@@ -6,7 +6,7 @@ deletable cable.
 | the shape read `pattern`         | `pattern → shape.faces`                     | plain faces  |
 | the cover built from the scene   | `scene.cover → cut.mask` (a mask)           | no cover     |
 | a layer / guide read `hands`     | `hands → hands.layer.hands` / `.guide.hands`| empty        |
-| clouds injected into the scene   | `cloud → scene.geometry` (plan 93: the patch's own)     | no cloud     |
+| clouds, the patch's own nodes    | `cloud → scene.geometry`                    | no cloud     |
 | `depth` auto-wired, one `blend`  | `scene.depth → composite.depth` / an output's, `laid` the layer's | no depth |
 
 Per row: unwired behaves as the table says; wired reproduces what the
@@ -14,7 +14,7 @@ builder read by name; the migration (`graphmigrate.drawn_edges`) adds the
 wire to a `/4`–`/6` frame; the canvas draws it. The goldens are the proof
 that the migrated frames draw what they drew (tests/test_golden_frames.py).
 
-Plan 90 H2: the look-back is retired — the cover (`scene(cover)`) goes into
+The look-back is retired — the cover (`scene(cover)`) goes into
 any mask port (a cut's, here); the migration's rows still read an old
 frame's `lookback.cover`."""
 
@@ -24,11 +24,10 @@ from hyperspace import graph as G
 from hyperspace import graphmigrate as M
 
 SIZE = (240, 150)
-# (plan 90 H2: the scene shown straight — the look-back that stood between
-# is retired)
+# (the scene shown straight; the look-back that once stood between is retired)
 FRAME = [("shape", "scene.geometry"), ("scene", "output.all.image"),
          ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide")]
-# a frame in the words before T4 (a `/6` file's: the look-back laid over
+# a frame in the old words (a `/6` file's: the look-back laid over
 # `lookback.image`, recording `lookback.capture`) — a migration's input
 OLD_FRAME = [("shape", "scene.geometry"), ("scene", "lookback.image"),
              ("lookback", "output.all.image"), *FRAME[2:], ("scene", "lookback.capture")]
@@ -79,7 +78,7 @@ def test_the_edge_tables_are_gone():
 
 def test_the_migration_wires_the_faces_pattern():
     assert ("pattern", "shape.faces") in pairs_of(migrated())
-    # a /6 wired frame from before T2 gains it on load …
+    # a /6 wired frame gains it on load …
     assert ("pattern", "shape.faces") in pairs_of(migrated(wired(*FRAME)))
     # … but never over a wire of its own into the faces
     got = pairs_of(migrated(wired(*FRAME, ("channel.b", "shape.faces"))))
@@ -114,7 +113,7 @@ def test_the_migration_wires_each_layer_and_guide_its_hands():
     assert ("hands.3", "hands.3.layer.hands") not in got
 
 
-# ---------------------------------------------------------------- the clouds (plan 93: the patch's own)
+# ---------------------------------------------------------------- the clouds (the patch's own)
 
 CLOUDS = [{"kind": "cloud", "device": "scan"}, {"kind": "cloud", "instance": 2, "device": "desk"}]
 

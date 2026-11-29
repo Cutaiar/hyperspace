@@ -1,12 +1,12 @@
-"""Plan 28 N5 — controllers as nodes; the APC40 as two nodes (decision 12).
+"""Controllers as nodes; the APC40 as two nodes.
 
 Presentation only: the rows, their layers and their homes are what the
-table holds (D1, D4–D6, D12); nothing in apc40.py or midi.py is touched.
+table holds; nothing in apc40.py or midi.py is touched.
 The desk is a real `devices.MidiDevice` over a stand-in adapter that
 carries the APC40 profile (its `LAYOUT` is the device's ports), on the
 shell rig's factory table (tests/test_ui_shell.py), so the invariant, the
-global and the patch layer are the factory's. (Plan 24 C3's desk templates are
-retired, plan 44 D3.) Every loadable patch is made here in the rig's scratch library."""
+global and the patch layer are the factory's. Every loadable patch is made here in
+the rig's scratch library."""
 
 
 import pytest
@@ -64,7 +64,7 @@ def node_of(view, pin):
 
 
 # ---------------------------------------------------------------- desk templates
-# (plan 44 D3: retired — no library held one; a loadable patch names none)
+# (no library holds one; a loadable patch names none)
 
 
 # ---------------------------------------------------------------- roles, not serials

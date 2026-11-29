@@ -1,5 +1,4 @@
-"""Plan 43 C2 — one orbit camera (the owner, 2026-11-02; register rows 555,
-572–576): the eye (`eye.fov`, `eye.distance`) is the loadable patch's beside
+"""One orbit camera: the eye (`eye.fov`, `eye.distance`) is the loadable patch's beside
 `camera.*`, modulatable; every save is `hyperspace.preset/9` and records
 the spin's pose (`pose`, `view.body` folded in), which a load sets; an old
 loadable patch takes the eye its old show held; the hands' calibration is fitted
@@ -67,7 +66,7 @@ def _write(path: Path, doc: dict) -> Path:
 
 
 def test_the_eye_is_the_looks_and_the_pose_is_no_base(tmp_path):
-    """Row 555: the eye leaves the meta controller for the patch part, ids
+    """The eye leaves the meta controller for the patch part, ids
     kept; the pose's ids are the six phases, which stay `persist=False` —
     no base, so no undo step and no dirty dot as the turn moves."""
     assert "eye" in PATCH_GROUPS and "eye" not in SHARED_META_GROUPS
@@ -159,7 +158,7 @@ def test_show_without_eye_is_pure():
 
 
 def test_a_hand_axis_learns_onto_the_eye_and_breathes_the_framing(tmp_path):
-    """Row 574 (row 182 overturned): Learn and the referee accept a
+    """Learn and the referee accept a
     performer on the eye; a lane's offset rides on the base, in the fov's
     own linear range (its taper unchanged, review 4)."""
     chain = Analyzer(Analyser())
@@ -276,7 +275,7 @@ def test_the_camera_node_is_the_looks():
 
 
 def test_the_hands_calibration_is_the_meta_reference_eye():
-    """Row 575, no GL: the box is fitted into the world against the rig's
+    """No GL: the box is fitted into the world against the rig's
     reference eye whatever the loadable patch's; through a zoomed eye the hands'
     picture scales about the centre as the shape's does (the scene's
     camera), and the reference eye's picture — a layer's — does not move."""
@@ -379,7 +378,7 @@ def _span(pic) -> tuple[int, int]:
 
 
 def test_hands_in_the_scene_scale_with_the_shape_and_a_layer_keeps_its_size(ctx):
-    """Row 575 / hand check 433, drawn: widening the loadable patch's eye (47.6° →
+    """Drawn: widening the loadable patch's eye (47.6° →
     60°, out, so nothing leaves the frame) shrinks the shape, and the hands
     drawn in the scene shrink with it by the same ratio; the hands drawn
     as a layer are the same picture, pixel for pixel, whatever the eye."""

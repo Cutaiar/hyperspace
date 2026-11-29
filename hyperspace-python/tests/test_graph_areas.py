@@ -1,9 +1,8 @@
-"""Plan 28 N9 — the GRAPH page organised by concern; idle macros off the canvas.
+"""The GRAPH page organised by concern; idle macros off the canvas.
 
-The owner's words of 2026-10-20: "all things audio need to live in one
-area; all things geometry should be grouped in another area; all things
-shader should be grouped in another area … Also, there are macros sitting
-there that don't connect to anything." So the auto layout lays the canvas
+All things audio live in one area, all things geometry in another, all
+things shader in another, and macros that connect to nothing are not
+drawn. So the auto layout lays the canvas
 in titled areas left to right — controllers → audio (the small *other*
 under it) → modulation → geometry → shaders (`graphview.AREA`, the one
 table) — each laid out by its own depth, the shaders' chain wrapped in
@@ -13,7 +12,7 @@ with no cable) is not drawn: its area shows one idle line that expands to
 show them, and the chain a through wire over the off effects. The head's
 area chips and a click on a title frame an area.
 
-Headless, on N7's harness (tests/test_graph_legible.py): the shell's rig
+Headless, on the harness of tests/test_graph_legible.py: the shell's rig
 with a loadable patch loaded through the scratch library, a render graph
 built by `graph.default_graph` — a two-effect graph, and the
 real chain of every effect file this build has, wired by each graph
@@ -36,13 +35,12 @@ from hyperspace.fx import FxState
 from hyperspace.outputs import Switches
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "presets"
-# (plan 33 T6: the `/5` fixtures — T4's and T5's proofs, a channel's own
-# shaders into the faces, the backdrop, a switch — are laid out with the rest)
+# (the graph fixtures: a channel's own shaders into the faces, the backdrop,
+# a switch — are laid out with the rest)
 WIRED = sorted(p.stem for p in FIXTURES.glob("*.json")
                if "graph" in json.loads(p.read_text()))
 # every effect file, by its @order: the chain an old loadable patch with every one
-# on lands as (plan 33 T7: `names()` is by name — there is no stack)
-# (plan 67 F1: the picture effects — a field maker takes no picture to chain)
+# on lands (`names()` is by name — there is no stack)
 # (the picture effects that take one: a field maker, or Colour, takes no picture)
 REAL = tuple(sorted((n for n, s in FxState().specs.items()
                      if s.makes != "field" and "image" in G.effect_ports(n)[1]),
@@ -103,7 +101,7 @@ def test_the_bands_are_the_layouts():
 
 
 def test_a_scene_picture_into_a_switch_runs_back_by_design(rig):
-    """Plan 33 T6: an effect on the scene wired into a switch (`scene →
+    """An effect on the scene wired into a switch (`scene →
     acid.2 → switch.in1`, the switch into output 2) is the scene's
     picture — it stays with the effects — so its cable into the switch,
     which sits with the media, runs back: one of `returns` (as a wrapped
@@ -200,7 +198,7 @@ def test_the_flow_uncrosses_two_cables():
 # ---------------------------------------------------------------- the titles
 
 
-# ---------------------------------------------------------------- plan 37 P3
+# ---------------------------------------------------------------- no cable runs back across areas
 
 def area_column(area):
     """An area's place left to right on the canvas (`AREAS`; *other* in the
@@ -228,12 +226,11 @@ def backward_across_areas(view):
 
 
 def test_a_node_is_laid_where_its_consumers_are(rig):
-    """Plan 37 C3: an effect whose consumers sit left of the effects is laid
+    """An effect whose consumers sit left of the effects is laid
     in the leftmost of their areas that is not left of what feeds it — an
     effect fed by nothing into the faces in SCENE; one kept into a delay (a
     loop by design: the cable is not counted as a consumer) stays with the
-    effects. (Plan 90 H2: the look-back's area, where acid-scene's acid.2
-    was laid, is retired with it.)"""
+    effects."""
     from hyperspace.params import declare_delays
     spec = G.read_graph({
         "frame": "wired",
@@ -256,7 +253,7 @@ def test_a_node_is_laid_where_its_consumers_are(rig):
 
 
 def test_backdrop_is_letterboxed_and_fixed_to_the_page():
-    """Output 1 behind the canvas (2026-10-26): fitted whole and centred in
+    """Output 1 behind the canvas: fitted whole and centred in
     the page's canvas rect, whatever the canvas's pan or zoom."""
     a, b = ui_graph.backdrop_rect((10.0, 20.0), (400.0, 400.0), (1920, 1080))
     assert a == (10.0, 20.0 + (400 - 225) / 2) and b == (410.0, 20.0 + (400 + 225) / 2)
@@ -279,7 +276,7 @@ def test_preview_is_copied_only_on_a_frame_after_the_page_asked():
 
 
 def test_two_fingers_pan_and_cmd_keeps_the_zoom():
-    """2026-10-26: a scroll over the canvas pans it (canvas units: the
+    """A scroll over the canvas pans it (canvas units: the
     zoom's pixels), ⌘ with it is the editor's zoom and pans nothing."""
     st = {"pan": (0.0, 0.0)}
     assert ui_graph.scroll_pan(st, 2.0, -1.0, 1.0, cmd=False)
@@ -292,7 +289,7 @@ def test_two_fingers_pan_and_cmd_keeps_the_zoom():
 
 
 def test_a_pinch_zooms_by_just_what_the_fingers_spread(monkeypatch):
-    """2026-10-26: GLFW drops the trackpad's pinch; `pinch` sums the
+    """GLFW drops the trackpad's pinch; `pinch` sums the
     magnify events once, a stale sum is dropped, and the editor's smooth
     zoom (1.1 a wheel unit) grows the picture by the magnification."""
     import math
@@ -347,7 +344,7 @@ def _press(rig, key, focus=True):
 # ---------------------------------------------------------------- the selection, published
 
 
-# ---------------------------------------------------------------- a cable that runs back (2026-11-19)
+# ---------------------------------------------------------------- a cable that runs back
 
 def test_a_sling_goes_round_the_short_way_and_clears_every_node():
     """A cable from a node back to one left of it: under (or over) every
@@ -398,8 +395,8 @@ def test_turbo_tidys_flames_rise_while_hovered_and_die_down_after():
 
 def test_a_drop_onto_a_cable_finds_a_sling_where_it_is_drawn():
     """A cable drawn as a sling is a drop target along the sling, not along
-    the S the widget would have drawn (review of #463: a library patch
-    dragged onto a sling missed it)."""
+    the S the widget would have drawn, so a library patch dragged onto a
+    sling lands on it."""
     c = graphview.VCable("w", "rout:a", "rin:b/image", graphview.IMAGE, kind="render")
     view = graphview.View(nodes=[graphview.VNode("render:a", "render", "a"),
                                  graphview.VNode("render:b", "render", "b")],

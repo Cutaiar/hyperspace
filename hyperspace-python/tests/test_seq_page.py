@@ -1,10 +1,10 @@
 # ruff: noqa: F811 — `rig` is test_midi's fixture, taken as each test's argument
-"""Plan 31 §A: the APC40's sequencer page, on the fake-port rig.
+"""The APC40's sequencer page, on the fake-port rig.
 
 SEND A latches a surface page whose rows shadow clip rows 1–5, the clip
 stops and scene launch 1–5 — invariant rows included — and are never
 saved or learned. The sequencer is registered here by hand
-(`sequencer.register`), as the app will once its wiring lands.
+(`sequencer.register`).
 """
 
 import pytest
@@ -195,7 +195,7 @@ def test_older_files_get_send_a_unless_it_is_taken(tmp_path):
     Bindings(meta_rows, path=path).write()
     t = Bindings.load(path, legacy_midi=None)
     assert [b.target for b in t.route("note", 0, SEND_A)] == [routing.SEQ_PAGE_PARAM]
-    assert "added note:0:88 → seq.page (the APC40 map of plan 31)" in t.notes
+    assert "added note:0:88 → seq.page (the APC40 map: seq page)" in t.notes
     mine = Binding(f"note:0:{SEND_A}", "view.points", "toggle", feedback="led")
     path = bindings_path(tmp_path / "b")
     (tmp_path / "b").mkdir()

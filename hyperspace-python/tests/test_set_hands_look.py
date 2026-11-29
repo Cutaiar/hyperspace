@@ -1,4 +1,4 @@
-"""Plan 85 (row 1051): tools/set_hands_look.py — every loadable patch's ghost
+"""tools/set_hands_look.py — every loadable patch's ghost
 hands set to the show look (`ghost.SHOW_LOOK`), an unwired hands layer given
 the standard wires, the library walked every folder down, a dry run by
 default and a backup before ``--apply`` writes.
@@ -27,7 +27,7 @@ def _tool():
 
 
 def test_an_older_whole_patch_is_named_for_the_migration_and_left(tmp_path):
-    """Review of #459: a legacy `hyperspace.preset` whole patch is a loadable
+    """A legacy `hyperspace.preset` whole patch is a loadable
     patch, but its raw graph is not what runs; the tool says to migrate first."""
     t = _tool()
     from hyperspace.fx import FxState

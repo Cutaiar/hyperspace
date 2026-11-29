@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan 21's compose path, offscreen: one frame shown on several outputs.
+"""The compose path, offscreen: one frame shown on several outputs.
 
 Every picture is drawn by `Renderer.draw_outputs` (render.py) onto
 offscreen framebuffers standing in for the windows, with two synthetic
@@ -8,11 +8,11 @@ a 24-cell with face patterns and effects on. No window, screen, glass or
 projector is involved: the sheets show what the renderer writes into
 each output's framebuffer, not how it looks on the rig.
 
-    uv run python tools/outputs_shots.py compose   # WP1: outputs-compose.png
-    uv run python tools/outputs_shots.py eight     # WP2: eight-states.png
-    uv run python tools/outputs_shots.py through   # WP2: through-two-outputs.png
-    uv run python tools/outputs_shots.py timing    # WP2: compose-timing.txt
-    uv run python tools/outputs_shots.py style     # WP6: style-through.png
+    uv run python tools/outputs_shots.py compose   # outputs-compose.png
+    uv run python tools/outputs_shots.py eight     # eight-states.png
+    uv run python tools/outputs_shots.py through   # through-two-outputs.png
+    uv run python tools/outputs_shots.py timing    # compose-timing.txt
+    uv run python tools/outputs_shots.py style     # style-through.png
 
 writes into docs/plans/assets/21-outputs-and-the-hands/.
 """
@@ -75,14 +75,14 @@ def renderer(ctx, effects=("warp",), guide=0, **values) -> Renderer:
         fx.values[n]["on"] = True
         fx.values[n].update(values.get(n, {}))
     r = Renderer(ctx, fx=fx)
-    r.wiring = wiring_of(fx)  # plan 33 R23: its run as a load lands it
+    r.wiring = wiring_of(fx)  # its run as a load lands it
     r.ghost.state.on, r.ghost.state.alpha, r.ghost.state.guide = True, 1.0, guide
     r.ghost.source = hands(guide=bool(guide))
     return r
 
 
 def wire(r, *shows: M.Shows) -> None:
-    """Plan 35 T4: `r`'s run with each output's state (`graphmigrate.Shows`,
+    """`r`'s run with each output's state (`graphmigrate.Shows`,
     the retired switches: "hands through the effects" is wiring now) written
     into its wiring, as a load and the golden tool write them; every
     window's mutes stay on."""
@@ -137,7 +137,7 @@ def compose(ctx) -> Path:
     height = pad + 34 + len(rows) * (head + max(FH, side) + foot + pad)
     sheet = Image.new("RGB", (width, height), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((pad, pad), "Plan 21 WP1 — one frame, two outputs, three switch states "
+    d.text((pad, pad), "One frame, two outputs, three switch states "
            "(offscreen, synthetic hands, warp on)", fill=INK, font=title)
     y = pad + 34
     for label, sw in rows:
@@ -185,7 +185,7 @@ def eight(ctx) -> Path:
     frames(ctx, r, views)
     sheet = Image.new("RGB", (pad + 4 * (tw + pad), 34 + 2 * (head + th + pad) + 28), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((pad, 8), "Plan 21 WP2 — one output's eight switch states, from the merged "
+    d.text((pad, 8), "One output's eight switch states, from the merged "
            "draw_outputs (offscreen, synthetic hands, warp + kaleido)", fill=INK, font=title)
     for k, v in enumerate(views):
         x, y = pad + (k % 4) * (tw + pad), 34 + (k // 4) * (head + th + pad)
@@ -200,7 +200,7 @@ def eight(ctx) -> Path:
 
 def through(ctx) -> Path:
     """The glass with the hands over the effects beside the projector with
-    them through, guide on (beside each hand: never bent, fork F3)."""
+    them through, guide on (beside each hand: never bent)."""
     pad, head = 14, 26
     small, title = _font(14), _font(17)
     r = renderer(ctx, effects=("warp", "kaleido"), guide=1)
@@ -210,7 +210,7 @@ def through(ctx) -> Path:
     frames(ctx, r, [glass, proj])
     sheet = Image.new("RGB", (pad + 2 * (FW + pad), 34 + head + FH + 40), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((pad, 8), "Plan 21 WP2 — glass: hands over the effects · projector: hands through "
+    d.text((pad, 8), "Glass: hands over the effects · projector: hands through "
            "them (offscreen, synthetic hands, warp + kaleido, guide beside)", fill=INK,
            font=title)
     for k, (v, lab) in enumerate(((glass, "output 1 'glass' — hands over the effects"),
@@ -226,7 +226,7 @@ def through(ctx) -> Path:
 
 
 def style(ctx, name: str = "CAGE") -> Path:
-    """WP6: one style with the guide beside each hand and the tethers on,
+    """One style with the guide beside each hand and the tethers on,
     over the effects on one output and through them on the other — the
     style bends with the shape, the guide and its labels do not."""
     import tempfile
@@ -254,7 +254,7 @@ def style(ctx, name: str = "CAGE") -> Path:
     frames(ctx, r, [glass, proj])
     sheet = Image.new("RGB", (pad + 2 * (FW + pad), 34 + head + FH + 40), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((pad, 8), f"Plan 21 WP6 — ghost.style {name}, guide beside each hand, tethers on "
+    d.text((pad, 8), f"ghost.style {name}, guide beside each hand, tethers on "
            "(offscreen, synthetic hands, warp + kaleido)", fill=INK, font=title)
     for k, (v, lab) in enumerate(((glass, f"{name} over the effects"),
                                   (proj, f"{name} through the effects — guide and labels unbent"))):
@@ -294,7 +294,7 @@ def timing(ctx, n: int = 120) -> Path:
                               text=True, check=False).stdout.strip()
     except OSError:
         chip = platform.processor()
-    lines = [f"Plan 21 WP2 — compose timing, {size[0]}×{size[1]}, {chip}, GL renderer "
+    lines = [f"Compose timing, {size[0]}×{size[1]}, {chip}, GL renderer "
              + ctx.info["GL_RENDERER"],
              ("standalone context, offscreen targets (first 4x MSAA, others single-sampled), "
               "warp + kaleido on, two synthetic hands; ms per frame, each frame ended by "

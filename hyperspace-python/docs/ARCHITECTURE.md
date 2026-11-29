@@ -569,6 +569,12 @@ no edge is hidden, and a window shows only its own wires.
   else nothing. `Output.settle`, `Shown.fallback` and the bent stand-down
   are deleted; a window's hands mute removes the hands layer from that
   window's chain (`_Build._mute_hands`).
+- **The cloud's cable.** A cloud device is the meta controller's, so its wire
+  into the scene (`cloud → scene.geometry`, `cloud.2 → scene.geometry`, one per
+  listed cloud device, `graph.cloud_wire`) is drawn on GRAPH like a bus cable
+  and stands until the show cuts it; `BusCuts` holds the cut and
+  `graph.is_fixture_wire` names both kinds, so GRAPH cuts and joins them the
+  same way. Any other fixture-owned wire is one more set of defaults.
 - **Hidden edges, now ports.** `pattern → shape.faces` (unwired: plain
   faces), `scene.cover → lookback.cover`, `hands → hands.layer` and
   `hands.guide`, `cloud.N → scene.geometry` (plan 93: the patch's own wire,
@@ -854,7 +860,7 @@ Consequences:
 - **Scene-setters don't compete with performers.** A knob turned on a
   hand-owned param moves the **return value**, which shows when the hand
   lets go; it never prompts and is never blocked
-  (`tests/test_routing.py::test_audit_3_a_knob_moves_the_return_value_under_a_hand`).
+  (`tests/test_routing.py::test_a_knob_moves_the_return_value_under_a_hand`).
 - **Two discrete controls of a pad can be one axis** (plan 56): the address
   declares it, `pair:<+ pole>/<− pole>`, and `Router.pad` feeds its one lane,
   resting at 0.5, into the shared sources, so a route reads it as it reads a stick.
@@ -962,6 +968,8 @@ desk).
 | `seq:` | a sequencer lane, 0–4 (`seq:0` is lane 1, params `seq.1.*`) | `Router._step_sequencer` → `Sequencer.publish`: the step's velocity on the frame the lane fires, else 0; a trigger kind (`Router.lane_kinds`) | performer; on a trigger param, its rising edge fires it |
 | `mod:` | a modifier's number (`mod:2` is `mod.2`; plan 28 N1) | the modifier's node in the pass (`Router._step_modifier` → `feeds["mod"]`); labels `<n> <kind>`, rests 0; NaN while its input is not live; a `threshold`'s lane is a trigger and a gate (`Router.lane_kinds`) | performer |
 | `<role>:` (a new device's) | an OSC address without its `/`: `phone:x`, `phone:1/fader3` | the OSC device's feed → `Router.feed("<role>")`, names, labels, rests; its `hits` as rows under the same scheme in its `act` | performer (axes); a hit row: `fire`, `toggle`, `step`, `set`, `abs`, `momentary` on the base (`osc.fire`) |
+
+**`hand:` lanes only append.** A `hand:` lane is addressed by name, mapped to its index by `hands.core.Layout.index` and published as `router.names["hand"]`, so a row keeps its axis whatever order or subset `[hands] dofs` lists. `hand:<i>` still reads as the lane at index i, so every lane added (the dance sources, the grab switches, the room lanes) goes after the existing ones and no older lane moves.
 
 A **sink row** runs the other way: its source is `param:<id>` (the
 param's effective norm) or `lane:<i>` / `lane:*`, its target a sink
@@ -1347,7 +1355,7 @@ twice. **`Clock.trigger` bumps `clock.epoch`** and a new epoch fires step
 0 that frame at the trigger time, so the global trigger puts the grid on
 the one with the LFOs; `seq.trigger` restarts the grid alone. `seq.run`
 gates firing only and is never saved; the pattern is the loadable patch's
-(`tests/test_sequencer.py`, `tests/test_plan31_wiring.py`).
+(`tests/test_sequencer.py`, `tests/test_modulator_wiring.py`).
 
 ### 3.10 What the model does not promise
 
@@ -1653,7 +1661,13 @@ value or trigger cable becomes the table's own call (`Bindings.add`,
 modifier input), so undo, the loadable patch's dirt, the referee and the
 meta controller / loadable patch split are the table's; an image cable becomes a new
 `graph` section, read back through `read_graph` and landed by
-`GraphSection.land` (one undo step, the renderer rebuilt). Positions
+`GraphSection.land` (one undo step, the renderer rebuilt). `Edit` sends a
+request by the type of the pins it joins. Value and trigger pins are handled
+by `connect_value`, `disconnect_value` and `remove_value_node`. Image,
+geometry or mask pins, render cables and render nodes go to `Edit.wire`,
+`Edit.unwire` and `Edit.remove_render_node` (with an optional
+`Edit.wire_refusal` for the drag's feedback), looked up by name through
+`Edit._render`; an `Edit` without them answers `RENDER_NOT_YET`. Positions
 live in the loadable patch's `layout` (the look's nodes) and the show's (the
 meta controller's). The page writes no param but through those calls. Apart from
 output 1's backdrop and the node thumbnails below, it draws nothing of the
@@ -2008,7 +2022,11 @@ what the library calls loaded.
 
 **Hot reload.** `hotreload.MODULES` lists every package module but the
 cold core, leaves first; a save re-executes the changed module and every
-one after it, then re-classes live instances in place. `app`,
+one after it, then re-classes live instances in place. A dataclass
+instance re-classed this way is given any newly added field that has a
+default (`hotreload._backfill_dataclass`); `Deck.build` does not re-run, so
+what a new `Deck` field should hold on a running deck arrives only with a
+restart. `app`,
 `hotreload`, `hot_slots`, `offline`, `watchdog` and `segment` (plan 39: its worker
 threads outlive a reload) need a restart; `masks` reloads before `render`,
 which drops its cached passes (`Renderer.on_reload`).

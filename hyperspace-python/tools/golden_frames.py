@@ -20,7 +20,7 @@ ids the rig's media channels find under `tests/golden/media/`
 
 A golden is the SHA-256 of the full-resolution RGBA frame as GL returns
 it, plus a quarter-size PNG for a person (one file per distinct
-picture). The pipeline each state reached (the retired `outputs.route`'s
+picture). The pipeline each state reached (the old `outputs.route`'s
 table, kept here as data, `ROUTES`: SCENE, SCENE+HANDS, HANDS or none,
 and the hands laid over after) is recorded beside it, so the manifest
 lists what each loadable patch actually reaches.
@@ -82,7 +82,7 @@ STATES: tuple[tuple[str, dict], ...] = tuple(
      {"scene": a, "hands": b, "through": c})
     for a in (True, False) for b in (True, False) for c in (False, True))
 HANDS = ("absent", "present")
-# plan 36 T3: eight windows on the rig as it ships — each shows its own
+# eight windows on the rig as it ships — each shows its own
 # wires, else All outputs' by its bus cables (no switch state emulated):
 # what tools/migrate_library.py draws an old file and its `/7` under
 SHIPPED: tuple[tuple[str, dict], ...] = tuple(
@@ -179,7 +179,7 @@ class FakeHands:
 
 
 class GoldenMedia:
-    """The rig's media resolver (plan 32 T6): a `local:` id is a file under
+    """The rig's media resolver: a `local:` id is a file under
     `tests/golden/media/`; nothing else is on this Mac."""
 
     proxy_cache = None
@@ -216,7 +216,7 @@ class Shot:
     # (h, w, 4) uint8, top row first: for the PNG and a diff — None when the
     # caller's `keep` said the frame is not needed past its hash
     pixels: np.ndarray | None
-    wired: str | None = None   # plan 28 N4: what feeds a wired output's picture
+    wired: str | None = None   # what feeds a wired output's picture
 
     @property
     def key(self) -> str:
@@ -240,16 +240,16 @@ class Rig:
                  source: Path | None = None, library: Path | None = None,
                  show: dict | None = None):
         """A fixture by its slug (`FIXTURE_LOADABLES`):
-        copied into the scratch library first and loaded from there. Row
-        394: or any loadable patch file `source`, copied in as `slug` — with
+        copied into the scratch library first and loaded from there. Or
+        any loadable patch file `source`, copied in as `slug` — with
         `library`'s desk templates and module presets beside it
-        (`headless.SHARED_FOLDERS`) — for `picture`; plan 43 C2: and `show`
+        (`headless.SHARED_FOLDERS`) — for `picture`; and `show`
         (`headless.show_seed`, an old show's eye) open, as the migration's
         resave opens it."""
         self.t = T0
         self.view, self.fx, self.ghost = ViewState(), FxState(), GhostState()
         chain = Analyzer(Analyser(48_000), default_params(), layout=legacy_layout())
-        # plan 32: the channels the `media.*` params write and the loadable patch's
+        # the channels the `media.*` params write and the loadable patch's
         # bins fill, as app.main makes them (here over the golden stills)
         self.media = MediaState(GoldenMedia())
         self.reg = reg = build_registry(self.view, Control(chain), SimpleNamespace(chain=chain),
@@ -270,7 +270,7 @@ class Rig:
             own = Path(self._home.name) / "loadable"
             own.mkdir(parents=True, exist_ok=True)
             (own / f"{slug}.json").write_bytes(Path(source).read_bytes())
-        # (plan 85: only a golden fixture's extra hands node is held at the neutral
+        # (only a golden fixture's extra hands node is held at the neutral
         # look — a library patch drawn here, `migrate_library`'s check with a show,
         # keeps what its load gives it)
         self.set_by_file = (_value_ids(source) if slug in FIXTURE_LOADABLES and library is None
@@ -295,14 +295,14 @@ class Rig:
         loaded_patch = self.loaded_patch = LoadedPatch(lib, reg, self.router)
         self.missing = loaded_patch.load(slug)
         self.notes = list(loaded_patch.notes)
-        self.seeded = False          # K3: the phases, set on the first frame (`frame`)
+        self.seeded = False          # the phases, set on the first frame (`frame`)
         reg["ghost.on"].set(True)
-        # plan 28 N4: a second hands node the graph declares shows too (its
+        # a second hands node the graph declares shows too (its
         # own `ghost.<n>.on`, the meta controller's like `ghost.on`); only a fixture
         # declares one, so no other golden sees this
         for pid in [p.id for p in reg if re.fullmatch(r"ghost\.[0-9]+\.on", p.id)]:
             reg[pid].set(True)
-            # plan 85: an extra hands node starts at the show look (`ghost.SHOW_LOOK`)
+            # an extra hands node starts at the show look (`ghost.SHOW_LOOK`)
             # where the file sets none; the goldens draw the neutral `GhostState()`
             pre, bare = pid.removesuffix(".on"), GhostState()
             for k in ("alpha", "style", "material"):
@@ -322,8 +322,8 @@ class Rig:
         if errs:
             raise RuntimeError(f"fx shaders failed to build: {errs}")
         r.ghost.source, r.ghost.router = self.io, self.router
-        self.devices = None          # plan 26 A4b: a device registry, polled each frame
-        # plan 32: the channels on the renderer, as app.main hands them; the
+        self.devices = None          # a device registry, polled each frame
+        # the channels on the renderer, as app.main hands them; the
         # stills the loadable patch's slots name opened and decoded before the first
         # frame (the pool's job: a golden must not catch one half-way)
         r.media = self.media
@@ -351,13 +351,13 @@ class Rig:
         self.router.modulate()
         self.reg.apply()
         if not self.seeded:
-            # K3 (row 578): the field's motion and the media path are phases
-            # the host integrates (ViewState.integrate), no longer t × rate.
+            # the field's motion and the media path are phases
+            # the host integrates (ViewState.integrate), not t × rate.
             # On the first frame, after the first apply (the rates as this
             # frame's modulation leaves them, not the stored bases), each is
             # set as if its rate had always been this one
             # (Renderer._pattern_clock's first call), so frame k reads
-            # (T0 + k·DT) · rate at a constant rate, as before K3
+            # (T0 + k·DT) · rate at a constant rate
             self.seeded = True
             self.view.seed_phases(self.t - DT)
         self.view.integrate(DT)
@@ -419,7 +419,7 @@ class _Lent(moderngl.Program):
 class ProgramPool:
     """The golden rigs' shader programs, linked once per process and lent
     out again (the tool's harness only: the app compiles every program it
-    asks for, as before). Each rig builds a new `Renderer`, which asks for
+    asks for). Each rig builds a new `Renderer`, which asks for
     some 26 programs whose sources are the same rig after rig; linking them
     was most of a rig's cost. A program lent is exactly one freshly linked:
     within a rig every request gets a program of its own (two `acid`
@@ -470,7 +470,7 @@ class ProgramPool:
             self._restore(prog, state)
             self.lent += 1
         else:
-            prog = self._link(**args)      # a compile error raises here, as before
+            prog = self._link(**args)      # a compile error raises here
             self.linked += 1
             state = self._state(prog)
             if state is None:
@@ -522,9 +522,9 @@ def shared_programs(ctx: moderngl.Context):
         _POOL.end()
 
 
-# the retired `outputs.route`'s table, as data (plan 35 T3: the goldens'
-# states are wiring now, and an output's end is named for its picture, not
-# a pipeline; T4 deleted the table): (scene, hands shown, through with an
+# the old `outputs.route` table, as data (the goldens'
+# states are wiring, and an output's end is named for its picture, not
+# a pipeline): (scene, hands shown, through with an
 # effect on) → (the pipeline it reached, the hands laid over after)
 ROUTES = {(True, False, False): ("SCENE", False), (True, True, False): ("SCENE", True),
           (True, True, True): ("SCENE+HANDS", False), (False, False, False): ("none", False),
@@ -533,9 +533,9 @@ ROUTES = {(True, False, False): ("SCENE", False), (True, True, False): ("SCENE",
 
 def expected_route(state: dict, fx_on: bool, visible: bool,
                    through: bool = False) -> tuple[str, bool]:
-    """What an output in `state` shows, by today's table (`ROUTES`). Plan 36
-    T1: an output wired through (`graph.through_of`) shows its chain as
-    wired, every frame — no hand drawn or no effect on, it no longer stands
+    """What an output in `state` shows, by the table (`ROUTES`). An
+    output wired through (`graph.through_of`) shows its chain as
+    wired, every frame — with no hand drawn or no effect on, it does not stand
     down to the scene with the hands laid over."""
     if through:
         return ("SCENE+HANDS" if state["scene"] else "HANDS"), False
@@ -550,17 +550,17 @@ def source_doc(loaded_patch, slug: str) -> dict:
 
 
 def _placements_wait(loaded_patch, slug: str) -> dict | None:
-    """Plan 36 T3: an old file whose wired frame holds D1 placements — the
+    """An old file whose wired frame holds placements — the
     section `migrate` wires for it, before `placed_wires` writes them, for
-    the switch states to be laid over first (the retired builder placed
-    them on the built graph, after every output's state); None for any
+    the switch states to be laid over first (placements are made on the built graph,
+    after every output's state); None for any
     other (a `/7`, or none placed: the landed section is the one)."""
     doc = source_doc(loaded_patch, slug)
     if (graphmigrate.schema_version(doc) or 0) >= graphmigrate.SEVEN:
         return None
     gs = loaded_patch.graph
     out, _ = graphmigrate.migrate(doc, gs.specs(), desk=None)
-    out, _ = graphmigrate.hue_turns(out)        # (plan 67: as the load's ladder ends)
+    out, _ = graphmigrate.hue_turns(out)        # (as the load's ladder ends)
     section = out.get("graph")
     if not isinstance(section, dict) or not any(
             isinstance(e, dict) and any(k in e for k in G.PLACE_KEYS)
@@ -570,12 +570,12 @@ def _placements_wait(loaded_patch, slug: str) -> dict | None:
 
 
 def rig_section(rig: Rig, slug: str, states) -> dict:
-    """The rig's wired frame (plan 35 T3, row 392): the loadable patch's section as
+    """The rig's wired frame: the loadable patch's section as
     the load wired it, and each view's state as
     that output's own wires (`output_wires`); the mutes are all on.
 
     A wired fixture (`WIRED_FIXTURES`, `/6`) is a frame of its own, not
-    today's frame under switches: its section is left as it is, but for
+    a frame under switches: its section is left as it is, but for
     a through state where All outputs lays the hands (`_lays_hands`), which
     takes what OUTPUT's "hands through the effects" writes
     (`Shows(through=True)`); its scene and hands are the window's
@@ -587,9 +587,9 @@ def rig_section(rig: Rig, slug: str, states) -> dict:
     for k, (_, sw) in enumerate(states):
         if slug not in WIRED_FIXTURES:
             if graphmigrate.Shows(**sw) == graphmigrate.Shows() and late is None:
-                # (plan 36 T3: the window as the rig ships it is its own
+                # (the window as the rig ships it is its own
                 # wires, else All outputs' by its bus — no override to
-                # write; a `/7`'s hands port wired to an effect, D1's old
+                # write; a `/7`'s hands port wired to an effect, an old
                 # `after: hands` as wires, would otherwise be undone)
                 continue
             wired = graphmigrate.with_output_wires(wired, k + 1, graphmigrate.Shows(**sw))
@@ -600,10 +600,10 @@ def rig_section(rig: Rig, slug: str, states) -> dict:
         wired = graphmigrate.placed_wires(wired, {n.partition(".")[0]
                                                   for n in loaded_patch.graph.specs()})
     if late is not None:
-        # (plan 36 T4: an old file's frame, written here as the migration
+        # (an old file's frame, written here as the migration
         # writes it, ends with its look-back split as its values had it)
         values = source_doc(loaded_patch, slug).get("values") or {}
-        # (plan 90 H2: and, as the ladder's last step, the look-back made its
+        # (and, as the ladder's last step, the look-back made its
         # public parts — the same names the load gave them, its values landed)
         wired = graphmigrate.split_retired(wired, graphmigrate.look_of(values),
                                            _rest_of(source_doc(loaded_patch, slug)))
@@ -612,7 +612,7 @@ def rig_section(rig: Rig, slug: str, states) -> dict:
 
 def _rest_of(doc: dict) -> dict:
     """A loadable patch's keys but its graph, name and schema: what the
-    ladder's last step reads beside the section (plan 90 H2)."""
+    ladder's last step reads beside the section."""
     return {k: v for k, v in doc.items() if k not in ("graph", "schema", "name")}
 
 
@@ -643,7 +643,7 @@ def _shoot(slug: str, hands: str, states, size, logical, dpr, *,
     """Render one rig's states, under the loadable patch's own wiring; its
     shots and what the load said. The framebuffers and the renderer are new per rig, so nothing a
     rig drew reaches the next (its programs are lent from the pool,
-    `shared_programs`, each as freshly linked). Plan 35 T3 (row 392): each
+    `shared_programs`, each as freshly linked). Each
     state is its output's wiring (`rig_section`), every window's mutes on.
     Each shot's state is `label` with the state's name in it; its pixels
     are kept only where `keep` says (each frame is hashed as it is read)."""
@@ -670,7 +670,6 @@ def _shoot_rig(slug, hands, states, size, logical, dpr, *,
             if v.error:
                 raise RuntimeError(f"{slug} {hands}: an output failed: {v.error}")
         # the recorded `effects_on`: an effect is live, wherever it is wired
-        # (plan 33 T7: what the stack's `chain()` said, with no target left)
         fx_on = any(rig.fx.live(n) for n in rig.fx.specs)
         visible = bool(rig.renderer.stats.get("layer") or rig.renderer.stats.get("in_scene"))
         shots = []
@@ -686,7 +685,7 @@ def _shoot_rig(slug, hands, states, size, logical, dpr, *,
                 assert (key is not None, bool(over)) == (route_name != "none", hands_over), (
                     slug, name, key, over)
             raw = _read(ctx, f, size)
-            # plan 28 N4: an output whose picture is the loadable patch's own wire
+            # an output whose picture is the loadable patch's own wire
             # shows no pipeline of the table: its route reads "none" and its
             # entry says what feeds the wire (`wired`, in the old ids, as
             # the manifest has them)
@@ -724,14 +723,14 @@ def _value_ids(source) -> set[str]:
 def picture(source: Path, *, slug: str = "picture", library: Path | None = None,
             states=STATES, hands: str = "present", show: dict | None = None
             ) -> tuple[list[str], list[str]]:
-    """Row 394 (tools/migrate_library.py): loadable patch file `source` drawn on the
+    """Loadable patch file `source` drawn on the
     golden rig — copied into a scratch library as `slug`, loaded like a
     user's loadable patch, hands `hands`, `states` as its outputs' wiring
     (`rig_section`, as the fixtures' goldens) for `FRAMES` frames on
     the pinned clock — and (each output's SHA-256, the load's notes). Two
     files that draw the same have the same hashes; the frame is never
     asserted on, so a loadable patch this build reads with a note still draws.
-    Plan 43 C2: `show` (`headless.show_seed`) is open while it loads — the
+    `show` (`headless.show_seed`) is open while it loads — the
     old show's eye an old loadable patch takes.
 
     Collected here, not in `_picture`: while its frame runs it still holds
@@ -854,7 +853,7 @@ def record(shots: list[Shot], said: dict, renderer: str, only: set[str] | None,
     fixtures = {k: v for k, v in old.get("fixtures", {}).items() if k not in redone}
     fixtures.update({k: v for k, v in said.items() if k in FIXTURE_LOADABLES})
     doc = {
-        "about": "plan 26 A0 golden frames: tools/golden_frames.py --record writes this; "
+        "about": "golden frames: tools/golden_frames.py --record writes this; "
                  "tests/test_golden_frames.py compares every sha256 exactly. Far fewer "
                  "pictures than goldens are distinct, by design: with hands absent the "
                  "hands switch and through change nothing, with no effect on through is "
@@ -938,10 +937,10 @@ def summary(doc: dict) -> str:
 
 
 def record_names() -> int:
-    """Plan 35 T3, T4: every fixture's recorded render nodes (`fixtures.
+    """Every fixture's recorded render nodes (`fixtures.
     <slug>.<hands>.nodes`, `Graph.timed`) rewritten as this build names
-    them — the ends for their pictures, not the pipelines (T3), every node
-    in the new ids (T4: `lookback`, `lookback(capture)`, `hands.layer`,
+    them — the ends for their pictures, not the pipelines, every node
+    in the ids (`lookback`, `lookback(capture)`, `hands.layer`,
     `channel.a` …) — and nothing else: no `goldens` entry, hash or PNG is
     touched (asserted). Returns how many lists changed."""
     doc = load_manifest()
@@ -966,7 +965,7 @@ def main() -> None:
     ap.add_argument("--record", action="store_true", help="write the goldens")
     ap.add_argument("--only", default="", help="comma-separated preset slugs")
     ap.add_argument("--names", action="store_true",
-                    help="rewrite the fixtures' recorded render node names only (plan 35)")
+                    help="rewrite the fixtures' recorded render node names only")
     a = ap.parse_args()
     if a.names:
         print(f"rewrote {record_names()} fixtures' node names; no golden touched")

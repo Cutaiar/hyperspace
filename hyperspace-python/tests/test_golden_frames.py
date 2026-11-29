@@ -60,7 +60,7 @@ def test_the_gpu_lines_on_the_system_page():
     assert lines({"gpu_ms": {}, "gpu_note": "no GPU timer queries on this context (Error)"}) \
         == ["gpu: no GPU timer queries on this context (Error)"]
     assert lines({}) == [] and Panel.gpu_lines(SimpleNamespace(renderer=None)) == []
-    # plan 35 T4: the ends that ran, where the pipelines were
+    # the ends that ran
     got = lines({"gpu_ms": {"scene": 1.0}, "gpu_note": "", "ends": ["shown(acid)", "shown(copy)"]})
     assert got[-1] == "ends: shown(acid) · shown(copy)"
 
@@ -185,7 +185,7 @@ def _rig(ctx, timer_ctx=None):
 
 
 def test_each_node_has_a_rolling_median_in_ms(ctx):
-    """A1: one median per node of the frame's graph, in the graph's order
+    """One median per node of the frame's graph, in the graph's order
     (`Graph.timed`); a node that did not run counts 0."""
     from hyperspace.render import PassTimer
 
@@ -196,11 +196,11 @@ def test_each_node_has_a_rolling_median_in_ms(ctx):
     assert r.stats["gpu_ms"] == {}                 # nothing read back yet
     _frames(ctx, r, f, 6)
     ms = r.stats["gpu_ms"]
-    # (plan 90 H2: the echoes are a delay read by a Trail — its write after
+    # (the echoes are a delay read by a Trail: its write after
     # the ends, the trail an effect with a line of its own)
     assert r._graph.timed == ["scene", "hands.layer", "composite", "shown(warp)",
                               "delay(write)", "output.1"]
-    # plan 30 D0 (decision 5): the effect that ran has its own line, before its end
+    # the effect that ran has its own line, before its end
     assert list(ms) == ["scene", "hands.layer", "trail", "composite", "warp", "shown(warp)",
                         "delay(write)", "output.1"]
     assert all(v >= 0.0 for v in ms.values())

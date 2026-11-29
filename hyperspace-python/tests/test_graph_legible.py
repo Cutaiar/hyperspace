@@ -1,14 +1,14 @@
-"""Plan 28 N7 — a legible graph: collapsed by default, one wire per node
+"""A legible graph: collapsed by default, one wire per node
 pair, GRAPH takes the routes.
 
-The owner's decisions of 2026-10-20: every node starts collapsed (its
+Every node starts collapsed (its
 title and at most five short lines, nothing per port); one wire between
 two nodes while either end is collapsed, however many params are mapped
 between them, the real cables appearing when both ends are expanded; and
 the GRAPH page takes over the routes and the modifiers from ROUTING,
 whose desk, macros, meta controller and sinks stay where they are.
 
-Headless, on the harness N2 and N3 used: the shell's rig
+Headless, on the shell's rig
 (tests/test_ui_shell.py), a render graph built by
 `graph.default_graph`, the APC40 as a real `devices.MidiDevice` over a
 stand-in adapter (tests/test_graphview_devices.py), and the page drawn
@@ -89,10 +89,10 @@ def picked(st, pin):
     return held["fixed"]
 
 
-# ---------------------------------------------------------------- plan 33 T6: one selection
+# ---------------------------------------------------------------- one selection
 
 
-# ---------------------------------------------------------------- the owner, 2026-10-24: a node's controls
+# ---------------------------------------------------------------- a node's controls
 
 def pick(rig, st, nid):
     """Select node `nid` as a click on the canvas does — its area's idle
@@ -112,7 +112,7 @@ def pick(rig, st, nid):
 
 
 def test_the_side_column_width_is_clamped_and_this_macs(tmp_path):
-    """The owner (2026-10-27): the details column must be resizable. Its
+    """The details column is resizable. Its
     width is held between `SIDE_MIN` and what leaves `CANVAS_MIN` of canvas,
     laid out by `details_rect`, and remembered per Mac in ``ui.json`` —
     a missing, broken or wrong-typed file is no width at all, and a write
@@ -135,11 +135,11 @@ def test_the_side_column_width_is_clamped_and_this_macs(tmp_path):
     ui_graph.write_side(tmp_path / "missing" / "dir", 300.0)           # a failed write: no raise
 
 
-# ---------------------------------------------------------------- pin hit targets (2026-10-31)
+# ---------------------------------------------------------------- pin hit targets
 
 def test_a_pins_hit_target_is_finger_sized_at_any_zoom():
-    """The show of 2026-10-30: a cable's drag targets were far too small
-    zoomed out. A pin's hit rect is never under `MIN_PX` on screen: its
+    """A cable's drag targets stay big enough zoomed out. A pin's hit rect is
+    never under `MIN_PX` on screen: its
     drawn square zoomed well in, `MIN_PX` × the zoom otherwise, held to its
     row down and to the pins beside it across — never under the square
     even when those are smaller."""

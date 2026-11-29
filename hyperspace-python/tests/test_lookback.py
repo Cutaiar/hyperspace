@@ -1,8 +1,8 @@
-"""WP6a — what survives of the look-back's tests: the render window's
-opaque ground (plan 14 WP1), and the
+"""What survives of the look-back's tests: the render window's
+opaque ground, and the
 dream layer menu's words.
 
-The look-back and the old dream node are retired (plan 90 H2, H3): the
+The look-back and the old dream node are retired: the
 dream is the effect file `dream` (tests/test_dream_effect.py), a saved one
 opens as its parts (tests/test_dream_migration.py), and the legacy unit
 converters in `hyperspace/lookback.py` are tested in tests/test_loadable.py.
@@ -59,7 +59,7 @@ class Rig:
 # ---------------------------------------------------------------- the opaque ground
 
 def test_cut_through_never_cuts_an_opaque_ground(ctx):
-    """Plan 14 WP1 (the Pepper's Ghost rig): on an opaque ground — window
+    """On an opaque ground — window
     and fullscreen — faces leave every pixel at alpha 255 whether
     cut-through is on (the default) or off; the fills still draw."""
     rig = Rig(ctx, 256, 256, bg_alpha=Output(None, None).bg_alpha)   # window mode: 1

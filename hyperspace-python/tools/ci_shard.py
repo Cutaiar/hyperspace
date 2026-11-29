@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Split the fast tier across CI's runners, and keep the timings that split it (row 870).
+"""Split the fast tier across CI's runners, and keep the timings that split it.
 
     python3 tools/ci_shard.py files <index> <count>     one shard's test files, a line each
     uv run python tools/ci_shard.py prewarm <index> <count>
@@ -109,7 +109,7 @@ def durations(reports: list[Path], root: Path = ROOT) -> dict:
             if t >= SLOW_S:
                 tests[nid] = t
     return {"_": "CI seconds per test file and per test of 1 s or more, from the fast tier's "
-                 "JUnit reports: python3 tools/ci_shard.py durations <junit.xml>... (row 870)",
+                 "JUnit reports: python3 tools/ci_shard.py durations <junit.xml>...",
             "files": {k: round(v, 1) for k, v in sorted(files.items())},
             "tests": {k: round(v, 1) for k, v in sorted(tests.items())}}
 

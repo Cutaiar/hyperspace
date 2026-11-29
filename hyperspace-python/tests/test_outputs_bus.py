@@ -1,10 +1,10 @@
-"""Plan 36 T1 (W1, decision D1): outputs show only their own wires; All
+"""Outputs show only their own wires; All
 outputs is a drawn bus.
 
 A window's port takes its own wire, else All outputs' by the meta controller's bus
 cable `output.all.<port> → output.<n>.<port>` (`graph.window_ports`) —
-nothing else reaches it. The bus cuts are the loaded patch's (plan 44 D3:
-`loadable.LoadedPatch.bus`, `graph.BusCuts`; plan 36 T1 kept them in the show):
+nothing else reaches it. The bus cuts are the loaded patch's
+(`loadable.LoadedPatch.bus`, `graph.BusCuts`):
 every cable present by default, drawn on GRAPH as ordinary render cables,
 cut and joined there, saved in the loadable patch's file under `bus`. A drag changes the one wire it lands (`render_wire`): no placement,
 guide or other wire moves with it."""
@@ -64,7 +64,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing():
     same port while the bus cable stands; cut, nothing — no other fallback."""
     wires = [G.Wire("lookback", "output.all.image"), G.Wire("hands.layer", "output.all.hands"),
              G.Wire("scene", "output.1.image")]
-    # (plan 36 T2: and the depth the hands are laid against, the fourth port)
+    # (and the depth the hands are laid against, the fourth port)
     assert G.window_ports(wires, 1) == {"image": wires[2], "hands": wires[1], "guide": None,
                                         "depth": None}
     assert G.window_ports(wires, 2) == {"image": wires[0], "hands": wires[1], "guide": None,
@@ -79,7 +79,7 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing():
 
 def test_an_undo_puts_a_cut_bus_cable_back(tmp_path):
     """A cut is one undo step of the app's (`undo.push(…, load=True)`, the
-    library's marks: plan 44 D3, the loadable patch's cuts): undone, the cable
+    library's marks; the cuts are the loadable patch's): undone, the cable
     stands again."""
     from test_graph_edit import free_rig
     from test_undo import settle

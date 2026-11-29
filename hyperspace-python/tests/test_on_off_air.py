@@ -1,10 +1,9 @@
-"""Plan 44 D5d: the two `Deck`s as the owner sees them. HOLD, TAKE and DROP are gone
-(the owner, 2026-11-04); two verbs remain, the crossfade and "copy on air to off air",
-and the panel may look at either deck.
+"""The two `Deck`s as the owner sees them. There is no HOLD, TAKE or DROP; two verbs
+remain, the crossfade and "copy on air to off air", and the panel may look at either deck.
 
 The absolute rule first: no patch reaches the other deck, by any road, either way
-round. Then what `test_hold.py` promised, as promises of the new model; each names the
-old test it replaces (DECISION-REGISTER row 697). Then the desk, the library verbs, the
+round. Then the promises a hold once made, as promises of this model; each names the
+test it replaces. Then the desk, the library verbs, the
 frame's first line and the head.
 """
 
@@ -329,11 +328,11 @@ def _clip(k):
 
 
 def _library_verb(pid):
-    """`preset.*`: the whole group is refused now (row 746), which replaced row 752's list."""
+    """`preset.*`: the whole group is refused."""
     return pid.startswith("preset.")
 
 
-# ------------------------------------------- no patch's row can press any `preset.*` (row 746)
+# ------------------------------------------- no patch's row can press any `preset.*`
 
 CARRIED = ["preset.select", "preset.next", "preset.prev", "preset.home", "preset.load.0",
            "preset.list.next", "preset.list.prev"]
@@ -357,7 +356,7 @@ def test_a_loadable_cannot_carry_a_row_on_a_library_verb_by_any_door(verb):
         assert is_meta_row(row) and meta_row_refusal(row) is None
 
 
-    # (row 746: a desk Learn on one lands a person's row: tests/test_layer_boundary.py)
+    # (a desk Learn on one lands a person's row: tests/test_layer_boundary.py)
 
 
 SAVES = ["preset.save.0", "preset.save.7", "preset.save_new"]

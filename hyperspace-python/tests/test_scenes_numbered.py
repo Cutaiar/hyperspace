@@ -1,6 +1,6 @@
-"""Plan 92 phase 2: the one world and a second camera.
+"""The one world and a second camera.
 
-A scene is a camera onto the one world (the owner, 2026-11-28): `scene` is
+A scene is a camera onto the one world: `scene` is
 declared by a wire, as the frame's own; `scene.<n>` by its entry
 (`{"kind": "scene", "instance": n}`), its eye `eye.<n>.fov`, `.distance`,
 `.yaw`, `.pitch` (`params.declare_scenes`, read as `Frame.eyes`), its pins
@@ -167,7 +167,7 @@ def test_each_eye_is_on_its_scenes_node():
 # ---------------------------------------------------------------- the proof
 
 def test_two_outputs_show_one_tesseract_from_two_angles_posed_once(ctx):
-    """The proof (plan 92 §7.2): one tesseract seen by two scenes, each into
+    """One tesseract seen by two scenes, each into
     its own output through its own eye — two angles on the one object — and
     its CPU half (turn, projection, sort) made once that frame."""
     s = ViewState(shape=TESSERACT, eyes={"scene.2": EyeState(eye_yaw=TURN)})
@@ -231,7 +231,7 @@ def test_a_patchs_first_scene_lands_beside_the_hosts():
     assert {"kind": "scene", "instance": 2} in [dict(n) for n in landing.nodes]
 
 
-# ---------------------------------------------------------------- Devin on #528
+# ---------------------------------------------------------------- keyed covers, saving and pins
 
 @pytest.mark.parametrize("keyed", ["scene", "scene.2"])
 def test_a_keyed_scenes_cover_masks_its_own_pass(ctx, keyed):

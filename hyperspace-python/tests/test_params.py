@@ -94,7 +94,7 @@ def test_raw_ranges_clamp_int_and_log(rig):
     inst.set_norm(1.0)
     assert view.instances == 4096 and isinstance(view.instances, int)
     inst.set_value(-5)
-    assert view.instances == 0          # the floor is zero (plan 16 WP5)
+    assert view.instances == 0          # the floor is zero
     inst.step(3)
     assert view.instances == 3
     z = reg["camera.zoom"]
@@ -108,8 +108,7 @@ def test_raw_ranges_clamp_int_and_log(rig):
 
 
 def test_pitch_wraps_over_the_top_as_yaw_does(rig):
-    """2026-10-14: the pitch is a whole turn that wraps (it stopped at
-    ±1.55 before), so a stick or a drag held tumbles the shape round and
+    """The pitch is a whole turn that wraps, so a stick or a drag held tumbles the shape round and
     round on both axes."""
     reg, view, *_ = rig
     pitch = reg["camera.pitch"]
@@ -123,8 +122,8 @@ def test_pitch_wraps_over_the_top_as_yaw_does(rig):
 
 
 def test_instances_read_nothing_drawn_at_zero(rig):
-    """Plan 16 WP5 (fork F3): zero at the very bottom of the throw, and a
-    readout that says what a black render is. Since the instanced field:
+    """Zero at the very bottom of the throw, and a
+    readout that says what a black render is. The range is
     0–4096 on a count taper — every count to 64 one detent apart, then 40
     detents a doubling — whole numbers only, modulated or not."""
     from hyperspace.tapers import T_INSTANCES
@@ -165,7 +164,7 @@ def test_instances_read_nothing_drawn_at_zero(rig):
 
 
 def test_nudge_and_scale_move_the_base_without_a_detent(rig):
-    """Plan 09 WP2: the relative writers' two moves. In the param's own
+    """The relative writers' two moves. In the param's own
     units, on the base, wrapped or clamped, returning what was applied —
     and never snapped to a detent, so a tapered param takes a fraction of
     a step per frame and adds it up."""
@@ -246,7 +245,7 @@ def test_enum_norm_and_stepping(rig):
 
 
 def test_the_3d_switch_takes_the_fourth_dimension_out_of_the_view(rig):
-    # plan 28: view.three_d is ViewState.three_d; integrate holds the 4D
+    # view.three_d is ViewState.three_d; integrate holds the 4D
     # pose (ViewState.body) and the renderer turns it in 3D
     reg, view, *_ = rig
     t = reg["view.three_d"]
@@ -330,7 +329,7 @@ def test_scene_names_match_loadables(rig):
 
 
 def test_macro_knobs_are_persisted_attenuators_with_no_object(rig):
-    """macro.1–8 (plan 09, decision 7): continuous 0–1, saved and drivable,
+    """macro.1–8: continuous 0–1, saved and drivable,
     read as a percentage, base 1 (the "× 1" a route runs at unscaled). They
     hold no object, so a snapshot is all there is to them: restoring one
     brings every knob back."""
@@ -354,7 +353,7 @@ def test_macro_knobs_are_persisted_attenuators_with_no_object(rig):
     # the slot bounds itself: a restore writes raw, and nothing else would clamp
     assert reg.restore({"macro.3": 5.0, "macro.4": -2.0}) == []
     assert reg["macro.3"].value == 1.0 and reg["macro.4"].value == 0.0
-    # performance state (plan 13 WP1): in the whole snapshot and its patch part
+    # performance state: in the whole snapshot and its patch part
     assert set(reg.snapshot("macro")) == {p.id for p in ms}
     assert set(reg.snapshot("macro")) <= set(reg.snapshot(part="patch"))
 
@@ -377,7 +376,7 @@ def _full_registry(tmp_path):
 
 
 def test_every_persisted_group_is_patch_or_meta(tmp_path):
-    """Plan 13 §4 / exit criterion 1: every persisted param is in exactly
+    """Every persisted param is in exactly
     one part, the two tuples are disjoint, and each persisted id's first
     segment is its group (Install._is_session splits an unattached file by it)."""
     reg = _full_registry(tmp_path)
@@ -385,7 +384,7 @@ def test_every_persisted_group_is_patch_or_meta(tmp_path):
     persisted = [p for p in reg if p.persist]
     for must in ("hands", "tempo", "lfo", "output", "macro", "band", "desk"):
         assert any(p.group == must for p in persisted), must
-    # the desk (plan 18 WP2): knob smoothing is the meta controller's and a show
+    # the desk: knob smoothing is the meta controller's and a show
     # keeps it; the layer latch beside it is still never saved
     assert part_of(reg["desk.slew"]) == "shared_meta" and reg["desk.slew"].persist
     assert not reg["desk.shift"].persist and "desk" in SHARED_META_GROUPS
@@ -410,10 +409,10 @@ def test_snapshot_by_part(tmp_path):
     macros = {f"macro.{k}" for k in range(1, 9)}
     assert macros <= set(whole) and macros <= set(perf)
     assert "tempo.bpm" in sess and "scene.select" in sess and "lfo.1.depth" in perf
-    # plan 43 §6 item 1 / plan 44 D3: the hands' look and the clouds' are the
+    # the hands' look and the clouds' are the
     # loadable patch's, but for the mirror — the room's (`SHARED_META_KEYS`)
     assert "ghost.alpha" in perf and "ghost.style" in perf
-    # (plan 93: a cloud's params are declared as the graph names it, a patch group's)
+    # (a cloud's params are declared as the graph names it, a patch group's)
     assert "cloud.size" not in whole and part_of_id("cloud.size") == "patch"
     assert "ghost.mirror" in sess and "ghost.mirror" not in perf
     assert part_of_id("ghost.2.mirror") == "shared_meta" and part_of_id("ghost.2.on") == "patch"
@@ -423,7 +422,7 @@ def test_snapshot_by_part(tmp_path):
 
 
 def test_two_decks_hold_the_meta_params_by_reference():
-    """Plan 44 D3: `build_meta` once, `build_patch` per deck — every
+    """`build_meta` once, `build_patch` per deck — every
     shared meta param is one `Param` object in both decks' registries (a base
     written through one is the room's), declared once whichever deck
     declares it, and dropped from both when the meta controller drops it; each
@@ -484,9 +483,7 @@ def test_core_does_not_import_the_midi_adapter():
 
 
 def test_a_non_finite_offset_never_poisons_a_base(rig):
-    """Plan 14 WP1: `clamp` passed NaN through, a NaN offset became the base,
-    and integer and enum params then raised in `reg.apply` every frame. A
-    non-finite offset is dropped (and named on `reg.nonfinite`); the value
+    """A non-finite offset is dropped (and named on `reg.nonfinite`); the value
     stays the base, and the next clean frame is clean."""
     from hyperspace.tapers import clamp
 
@@ -511,7 +508,7 @@ def test_a_non_finite_offset_never_poisons_a_base(rig):
     assert speed.value == pytest.approx(base_speed) and not speed.modulated
 
 
-# ---- plan 26 A0: the naming rule for node instances (ENGINEERING §2) ----
+# ---- the naming rule for node instances ----
 
 def test_the_first_instance_keeps_todays_id_and_extras_carry_a_marker():
     """The first instance of a node is today's id; instance n ≥ 2 carries
@@ -537,7 +534,7 @@ def test_the_first_instance_keeps_todays_id_and_extras_carry_a_marker():
 
 def test_every_node_param_today_reads_as_its_first_instance():
     """No loadable patch or binding migrates for a single-instance graph: every
-    effect's (the dream's among them, plan 90 H3) and the hands' params as
+    effect's (the dream's among them) and the hands' params as
     registered today read
     back as instance 1 under their own id, their group is their id's
     first segment (so an extra instance lands in the same part of a

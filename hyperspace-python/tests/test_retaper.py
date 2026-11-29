@@ -1,4 +1,4 @@
-"""Wave 0 T1: coarse and fine control through tapers — the effects' `speed`
+"""Coarse and fine control through tapers — the effects' `speed`
 on a signed exponential taper, their `amount` params on a zero-safe log
 taper, and every saved depth onto one measured along it, migrated in the
 same change (`params.retaper_depths`, tools/retaper_routes.py).
@@ -31,11 +31,11 @@ from hyperspace.params import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-# a patch fixture from before wave 0 T1 (no `units` marker): a push onto
+# a patch fixture from before the tapers (no `units` marker): a push onto
 # `fx.wobble.amount` and one onto `fx.acid.speed`, left as it was on purpose
 OLD_PATCH = ROOT / "tests" / "fixtures" / "patches" / "acid-wash.json"
 
-# PR #304's amount-type params, the ones the `amount` flag now marks, and the
+# the amount-type params, the ones the `amount` flag now marks, and the
 # ones every effect added since carries: an effect file's own `@param … amount`
 AMOUNTS = {"fx.acid.bend", "fx.acid.twist", "fx.acid.breathe", "fx.blocks.amount",
            "fx.cellaction.amount", "fx.deconverge.amount",
@@ -114,7 +114,7 @@ def test_the_amount_taper_is_off_at_zero_and_reaches_hi():
 # ---------------------------------------------------------------- the params
 
 def test_speed_and_the_amount_params_are_on_the_tapers_and_nothing_else_is(reg):
-    """Exactly PR #304's amount-type params carry the flag; every effect's
+    """Exactly the amount-type params carry the flag; every effect's
     `speed` is on `T_SPEED`; `mix`, the log shape params and the rest keep
     their ranges."""
     amounts = {p.id for p in reg if p.taper is not None and p.taper is not fx.T_SPEED}
@@ -300,7 +300,7 @@ def test_a_marked_document_is_left_alone_and_the_marker_is_what_a_save_writes(fi
 
 
 def test_an_overshooting_push_keeps_its_sign_and_its_overshoot(files):
-    """Review of #322 (4): a negative push from a base of 0 on an amount
+    """A negative push from a base of 0 on an amount
     reached nothing before and reaches nothing now, but its depth is kept
     (sign and size), never written 0, and the row is said to overshoot; a
     push past the top keeps its reach to the top plus its overshoot."""
@@ -319,7 +319,7 @@ def test_an_overshooting_push_keeps_its_sign_and_its_overshoot(files):
 
 
 def test_a_patch_carries_the_marker_and_an_old_one_is_read_as_it_was(tmp_path, files):
-    """Review of #322 (1, 2): `patches.lift` writes the marker and `check`
+    """`patches.lift` writes the marker and `check`
     takes it; the library's door (`Library.read_patch`, the one a spawn
     comes through) converts an unmarked patch's rows and leaves a marked
     one alone, so a spawn lands what the tool would write. `patches.read`
@@ -363,7 +363,7 @@ def test_a_patch_carries_the_marker_and_an_old_one_is_read_as_it_was(tmp_path, f
 
 
 def test_the_meta_table_is_read_as_it_was_marked_on_write_and_rewritten_once(tmp_path, files):
-    """Review of #322 (9): `Bindings.from_json` converts an unmarked file's
+    """`Bindings.from_json` converts an unmarked file's
     rows about the effect's default, counts it as a change (so `load` writes
     the file back once, backed up beside itself), `to_json` carries the
     marker and `dumps_doc` prints it; a factory table and the shipped

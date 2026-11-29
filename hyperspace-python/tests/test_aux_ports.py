@@ -1,4 +1,4 @@
-"""Plan 65: GRAPH draws an effect's `aux` port only when its file reads one
+"""GRAPH draws an effect's `aux` port only when its file reads one
 (`fx.EffectSpec.aux`: Blend and Displace on this build), or when a saved
 wire goes into it — that wire still loads, is drawn and can be deleted. A
 copy follows the effect it copies."""

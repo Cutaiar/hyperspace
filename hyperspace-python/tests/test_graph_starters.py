@@ -1,4 +1,4 @@
-"""Plan 36 T5 (W5): a new loadable patch that starts somewhere, and the picker's
+"""A new loadable patch that starts somewhere, and the picker's
 starters.
 
 **new** on the PRESET strip makes the scene chain — `shape →
@@ -67,11 +67,11 @@ def test_the_starters_are_their_own_submenu_first():
     assert graphview.PICKER_GROUPS[0] == "starters"
     assert [w for _, w in graphview.STARTERS] == [
         "scene chain", "tracers", "tracers + dream", "dream on a picture",
-        "feedback",                                     # (wave 0 E1: the delay loop)
-        "channel to backdrop", "cut-out"]               # (plan 39 T5: the cut-out)
+        "feedback",                                     # the delay loop
+        "channel to backdrop", "cut-out"]
 
 
-# plan 90 (H2, Q28): a delay keeping 8 pictures at 30 Hz, a Trail laying them
+# a delay keeping 8 pictures at 30 Hz, a Trail laying them
 # added, a composite adding the trail under the picture — public parts alone
 
 
@@ -106,7 +106,7 @@ def test_a_starter_lands_at_the_point_as_one_undo_step(page):
     assert lib.loaded_patch.groups == []
 
 
-# ---------------------------------------------------------------- feedback (wave 0 E1, 2026-11-02)
+# ---------------------------------------------------------------- feedback
 #
 # A delay loop with a blend, spliced onto a picture cable by the insert
 # table: `picture → composite.over`, `composite → dst`, `composite →
@@ -132,7 +132,7 @@ def test_feedback_is_a_starter_a_picture_cable_offers():
 def test_add_feedback_after_lays_the_loop_below_the_node_s_box(page):
     """`ui_graph.add_feedback_after` (the node menu's item): the starter on
     the cable out of the node, its three nodes laid left to right under
-    the node's real box as the editor draws it (review 6), one undo step;
+    the node's real box as the editor draws it, one undo step;
     with no box drawn, from where the menu opened."""
     from imgui_bundle import imgui_node_editor as ed
     lib = page.lib
@@ -219,7 +219,7 @@ def test_feedback_draws_and_its_trail_fades_to_clear(ctx):
     headless: it draws with no GL error; laid over (the default) the
     shape's frames stay calmer than the same loop laid add; after the
     shape goes the trail shows and fades frame on frame — its alpha too
-    (review 1: a trail that kept alpha 1 was an opaque black ghost), gone
+    (a trail that kept alpha 1 would be an opaque black ghost), gone
     within twenty."""
     from itertools import pairwise
 
@@ -258,11 +258,11 @@ def test_feedback_draws_and_its_trail_fades_to_clear(ctx):
 
 
 def test_a_fringe_and_an_interior_fade_at_one_rate(ctx):
-    """Review 7: a half-covered pixel decays as fast as a covered one. A
+    """A half-covered pixel decays as fast as a covered one. A
     still on channel a — white, opaque on the left, half see-through on
     the right — fed back for four frames, then nothing: each column's
-    picture falls by the same fraction a frame (0.75: the palette's
-    `rgb *= c.a` made the fringe fall by 0.75·a)."""
+    picture falls by the same fraction a frame (0.75; scaling rgb by
+    alpha would make the fringe fall by 0.75·a)."""
     import numpy as np
     from test_graph_delay import _frame
     from test_graph_faces import Still, _fbo, _media, _renderer, _rgba

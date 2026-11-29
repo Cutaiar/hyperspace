@@ -1,18 +1,18 @@
 # ruff: noqa: F811 — `rig` is test_midi's fixture, taken as each test's argument
-"""Plan 24 C1 — the desk you can trust (decisions 18 and 23).
+"""The desk you can trust.
 
 Driven through `MidiIO` with the fake ports tests/test_midi.py injects (its
 rig is reused: a scratch library):
 
 - **the two-handed save**: track 8's clip stop is SAVE (invariant); SAVE
   held and a bank pad tapped saves the live state into that pad's slot —
-  an empty slot as #158's hold does, a filled slot as a **new** loadable patch the
+  an empty slot as the hold does, a filled slot as a **new** loadable patch the
   slot then points at, the old loadable patch's file untouched and still listed,
   the trash untouched; the pad blinks; SAVE alone does nothing; the same
   under SHIFT; ten times in a row;
 - **every load relights the whole desk**: every ring and LED re-sent, every
   control nothing draws sent dark, and every fader the new loadable patch binds
-  picks up again (register row 44, changed);
+  picks up again (a load re-arms soft pickup);
 - **the render toggles on both layers**: points, lines, faces and rotate
   are invariant rows whose LEDs show the live state; an older loadable patch's
   toggle rows drop quietly at load (fixture under tests/fixtures/);
@@ -67,7 +67,7 @@ def trash(lib) -> list[str]:
 
 
 def test_nothing_can_latch_save(rig, tmp_path):
-    """Review of PR #175: only a `momentary` row may drive `desk.save`. A
+    """Only a `momentary` row may drive `desk.save`. A
     learn onto it is refused (the desk, the pad), the table refuses a
     latching row at runtime, a loadable patch's desk row that would latch it drops
     with a note, and a hand-edited bindings.json loses such a row with a
@@ -108,7 +108,7 @@ def test_nothing_can_latch_save(rig, tmp_path):
 
 
 def test_save_not_added_is_said(tmp_path):
-    """Review of PR #175: a bindings.json whose owner put a row on track 8's
+    """A bindings.json whose owner put a row on track 8's
     clip stop keeps it, and SAVE is not added there (`APC_NEW_ROWS` only
     takes a free control) — said on the SYSTEM page line (`said`) and on
     stderr at every launch, never silent."""
@@ -126,7 +126,7 @@ def test_save_not_added_is_said(tmp_path):
 
 
 def test_a_reconnect_forgets_where_the_faders_were(rig):
-    """Review of PR #175: a fader moved while the cable was out must not
+    """A fader moved while the cable was out must not
     seed a false pickup crossing — power-up forgets every position."""
     push(rig, cc(apc40.CC_FADER, 40, channel=2))
     assert rig.midi._hw
@@ -141,8 +141,8 @@ def test_a_reconnect_forgets_where_the_faders_were(rig):
 
 
 def test_an_older_loadables_toggle_rows_drop_quietly_and_an_owners_row_with_a_note(rig):
-    """A loadable patch saved before C1 holds the four toggle rows on its desk
-    (the generator wrote them then). A load drops them without a note —
+    """A loadable patch saved with the four toggle rows on its desk
+    (an older generator wrote them). A load drops them without a note —
     the meta controller's rows do
     the same job (`routing.RETIRED_DESK_ROWS`) — and drops an owner's row
     on the SAVE button with the usual note. Loaded through a scratch
@@ -153,8 +153,7 @@ def test_an_older_loadables_toggle_rows_drop_quietly_and_an_owners_row_with_a_no
     lib.loaded_patch.load("OLD DESK")
     assert lib.current("loadable") == "OLD DESK"
     assert lib.loaded_patch.desk_notes == [
-        ("dropped note:7:52 → camera.reset: that control is invariant, the meta controller's "
-         "(plan 13 D6)")]
+        ("dropped note:7:52 → camera.reset: that control is invariant, the meta controller's")]
     assert [b.source for b in t.desk()] == ["cc:0:48", "cc:0:55", "note:0:86"]
     for (pid, n), want in zip(TOGGLES, (True, False, True, False)):
         assert bool(rig.reg[pid].value) is want
@@ -166,7 +165,7 @@ def test_an_older_loadables_toggle_rows_drop_quietly_and_an_owners_row_with_a_no
 
 
 def test_a_meta_file_gains_the_toggles_and_the_save_once(tmp_path):
-    """A `bindings.json` from before C1 has no row on scene launch 1–4 (they
+    """An older `bindings.json` has no row on scene launch 1–4 (they
     were the loadable patch's) nor on track 8's clip stop: its next load adds the
     five factory rows, says so and writes the file back once; the next
     load is quiet. A row the owner put on one of those controls is kept,
@@ -185,7 +184,7 @@ def test_a_meta_file_gains_the_toggles_and_the_save_once(tmp_path):
     for s, pid, op in added:
         (b,) = t.route("note", int(s.split(":")[1]), int(s.split(":")[2]))
         assert (b.target, b.op, b.layer, b.feedback) == (pid, op, None, "led")
-        assert f"added {s} → {pid} (the APC40 map of plan 24)" in t.notes
+        assert f"added {s} → {pid} (the APC40 map: desk)" in t.notes
     again = Bindings.load(path, legacy_midi=None)
     assert again.notes == []
     # an owner's row on scene launch 1 is kept; that control gets nothing
@@ -201,13 +200,13 @@ def test_a_meta_file_gains_the_toggles_and_the_save_once(tmp_path):
 
 
 def test_a_load_lets_go_of_every_fader_the_loadable_binds(rig):
-    """Register row 44, changed by C1: a load re-arms soft pickup on every
+    """A load re-arms soft pickup on every
     fader the new loadable patch's desk binds, whether or not the load moved its
     param — each such fader picks up from the new loadable patch, the same way
     every time. The meta controller's faders (invariant, never moved by a loadable patch,
-    D9: the crossfader's dim, MASTER) keep their hold as before."""
+    the crossfader's dim, MASTER) keep their hold."""
     t, reg = rig.midi.table, rig.reg
-    # a loadable patch desk with a fader row (C2 moves S1–S8 there; a test row here)
+    # a loadable patch desk with a fader row
     speed = Binding(f"cc:0:{apc40.CC_FADER}", "view.speed", "abs", layer="preset")
     for b in [x for x in t.bindings if x.source == speed.source]:
         t.bindings.remove(b)                                          # free S1 for the test

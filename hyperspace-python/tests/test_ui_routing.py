@@ -1,11 +1,11 @@
-"""The ROUTING page (moved out of test_ui_bands.py, audit D5): the matrix
+"""The ROUTING page: the matrix
 over test_ui_shell's headless rig — routes, a live lane, edits landing in
 bindings.json, the referee's refusals, the Replace / Keep prompt, the
 macro scales, the preset strip through the library.
 
-Plan 28 N7: the routes and the modifiers are the GRAPH page's now —
+The routes and the modifiers are the GRAPH page's —
 ROUTING draws a pointer line there in their place, and its desk, macros,
-meta controller and sinks as before. The route rows are ROUTING's own function
+meta controller and sinks. The route rows are ROUTING's own function
 still (`ui_routing._row`), drawn by GRAPH's side pane (`ui_graph.route_rows`);
 the tests of a row's widgets draw them there (`rows`).
 """
@@ -77,7 +77,7 @@ def test_routing_page_live_lane_draws_ghost_and_bar(rig, tmp_path):
     assert bright.modulated
     assert ui_routing._live(panel, router, router.table.routes()[-1]) == pytest.approx(0.5)
     frame(panel, "routing")
-    assert panel.ghosts == 0                    # N7: ROUTING draws no route row now
+    assert panel.ghosts == 0                    # ROUTING draws no route row
     rows(panel)                                 # the row, as GRAPH's side pane draws it
     assert panel.ghosts == 1                    # the live bar's red hairline
     panel.audio.on = False
@@ -93,7 +93,7 @@ def test_routing_add_and_delete(rig, tmp_path):
     frame(panel, "routing")
     b = ui_routing.add_route(panel, "view.bright", depth=0.5)
     assert b.source == "lane:0" and b.op == "push" and b.value == 0.5
-    assert b.motion == DEFAULT_ROUTE_FEEL        # 2026-10-31: a new route is the smooth spring
+    assert b.motion == DEFAULT_ROUTE_FEEL        # a new route is the smooth spring
     assert router.table.routes_to("view.bright") == [b]
     frame(panel)
     reg["band.select"].set(3)
@@ -106,11 +106,10 @@ def test_routing_add_and_delete(rig, tmp_path):
 
 
 def test_route_a_lane_here_lands_at_lane_depth(rig, tmp_path):
-    """The owner, after the show of 2026-10-30: band routes far too hot.
-    "Route a lane here…" (`add_route` with no depth) is a push at
+    """"Route a lane here…" (`add_route` with no depth) is a push at
     `learn.LANE_DEPTH`, the depth a lane lands at from a GRAPH cable too
-    (`learn.row_for`) — it was a hand-written 0.5, 0.19 of the throw per
-    nominal band."""
+    (`learn.row_for`), not a hand-written 0.5 (0.19 of the throw per
+    nominal band)."""
     from hyperspace.learn import row_for
 
     panel, reg = rig.panel, rig.reg
@@ -173,13 +172,13 @@ def test_the_routing_page_shows_the_referees_refusals(rig, tmp_path):
 
 
 def test_the_replace_prompt_swaps_the_owner_or_leaves_the_table(rig, tmp_path, monkeypatch):
-    """Plan 09 WP5, exit criterion 3 without the mouse: a second performer
+    """A second performer
     on a target is a question, not an error. *Replace* swaps the owner (in
-    the loaded patch — no file is written, plan 13 §3.3); *Keep* leaves
+    the loaded patch — no file is written); *Keep* leaves
     the table untouched. The same modal
     serves the page's own edits (add, a retarget, a row waking up) and a
     hand learn the shared `Learn` is holding in `pending` — no MIDI adapter
-    anywhere (audit B3) — and it draws on whatever page is open. The owner
+    anywhere — and it draws on whatever page is open. The owner
     is named as its adapter names it."""
     from hyperspace.learn import Learn
 
@@ -297,7 +296,7 @@ def test_the_replace_prompt_swaps_the_owner_or_leaves_the_table(rig, tmp_path, m
 
 def test_the_scale_choices_leave_out_the_macros_and_a_macro_shows_its_owner(
         rig, tmp_path, monkeypatch):
-    """Plan 13 §2.4: a macro scales a route as its depth subscriber, so the
+    """A macro scales a route as its depth subscriber, so the
     row's scale combo offers every other continuous param (master.gain
     among them) and no macro, and the row shows the macro as a read-only
     "× macro.N" chip. The macros are still targets like any other, and draw
@@ -337,7 +336,7 @@ def test_the_scale_choices_leave_out_the_macros_and_a_macro_shows_its_owner(
     fmts.clear()
     frame(panel)
     assert "100 % → 60 %" in fmts                  # the strip's slider, under a performer
-    assert panel.ghosts == 1                       # its ghost bar (N7: no route row here) …
+    assert panel.ghosts == 1                       # its ghost bar (no route row here) …
     rows(panel)
     assert panel.ghosts == 1                       # … and the row's live hairline, on GRAPH's pane
     router.feed("hand", None)
@@ -354,7 +353,7 @@ def test_the_routing_page_has_no_conflicting_ids(rig, tmp_path, monkeypatch):
     panel = rig.panel
     router = _with_router(rig, tmp_path)
     router.table.add(Binding("hand:0", "macro.2", "position"))
-    router.table.set_macros({                       # the subscriber lines too (plan 13 WP4)
+    router.table.set_macros({                       # the subscriber lines too
         "macro.1": {"subs": [{"base": "view.depth4"}, {"base": "view.speed"},
                              {"depth": {"source": "hand:0", "target": "macro.2"}}]},
         "macro.2": {"subs": [{"base": "view.depth4"}]}})
@@ -373,7 +372,7 @@ def test_the_routing_page_has_no_conflicting_ids(rig, tmp_path, monkeypatch):
     frame(panel, "routing")
     ids.clear()
     frame(panel)
-    assert len(ids) > 8 * 1                       # eight knobs (N7: the rows are GRAPH's)
+    assert len(ids) > 8 * 1                       # eight knobs (the rows are GRAPH's)
     dup = {i for i in ids if ids.count(i) > 1}
     assert not dup, f"conflicting ids {sorted(dup)}"
     ids.clear()
@@ -403,7 +402,7 @@ def _drawn(monkeypatch) -> tuple[list[str], list[str]]:
 
 
 def test_the_routing_page_is_one_page_over_the_loaded_loadable(rig, tmp_path, monkeypatch):
-    """Plan 13 decision 13: the page is the loaded patch — the head names
+    """The page is the loaded patch — the head names
     it (its dot, the layer, the last learn — a refusal among them — and the
     desk rows its load dropped), then its routes, its desk (each row, and
     each loadable patch control it leaves dark), its macros with their subscribers
@@ -420,7 +419,7 @@ def test_the_routing_page_is_one_page_over_the_loaded_loadable(rig, tmp_path, mo
     put(tmp_path, "SHOW",
         routes=[{"source": "hand:7", "target": "view.bright", "op": "position"}],
         desk=[{"source": "cc:*:16", "target": "view.speed", "op": "abs", "feedback": "ring"},
-              # (scene launch 5: 1–4 are the invariant render toggles, plan 24 C1)
+              # (scene launch 5: 1–4 are the invariant render toggles)
               {"source": "note:0:86", "target": "view.points", "op": "toggle",
                "feedback": "led"},
               {"source": "cc:0:14", "target": "view.bright", "op": "abs"}],  # MASTER: dropped
@@ -441,12 +440,12 @@ def test_the_routing_page_is_one_page_over_the_loaded_loadable(rig, tmp_path, mo
     assert any(t.startswith("desk: dropped cc:0:14 → view.bright") and "invariant" in t
                for t in texts)
     assert "bindings" not in lib.kinds                         # no routing-preset strip
-    # the routes: a pointer to GRAPH (plan 28 N7), where each row is drawn —
+    # the routes: a pointer to GRAPH, where each row is drawn —
     # with the macro's chip
     assert ui_routing.POINTER in texts and "× macro.1" not in texts
     rows(panel)
     assert "view.bright" in previews and "× macro.1" in texts
-    # the desk: its rows by glyph (plan 14 WP7: D1 is device knob 1, G5·9
+    # the desk: its rows by glyph (D1 is device knob 1, G5·9
     # scene launch 5), and the controls it leaves dark
     assert {"desk  ·  patch layer", "D1", "G5·9"} <= set(texts)
     assert "device knob 1" not in texts                        # Akai's name: the tooltip
@@ -454,7 +453,7 @@ def test_the_routing_page_is_one_page_over_the_loaded_loadable(rig, tmp_path, mo
     assert "K1" in texts and "unmapped — dark" in texts
     dark = [f.source for f in ui_routing.unmapped(table)]
     assert "cc:0:48" in dark and "cc:*:16" not in dark and "cc:0:14" not in dark
-    assert "cc:0:7" in dark          # S1: the loadable patch's since plan 24 C2, and this one maps none
+    assert "cc:0:7" in dark          # S1: the loadable patch's, and this one maps none
     # the macros: both subscribers, the shared param marked on both lines
     assert "view.depth4" in previews and any(p.endswith("→ view.bright") for p in previews)
     assert texts.count("shared") >= 2
@@ -479,7 +478,7 @@ def test_the_routing_page_is_one_page_over_the_loaded_loadable(rig, tmp_path, mo
     assert lib.is_dirty("loadable")
     texts.clear()
     frame(panel)
-    # the head's dot: a disc since plan 19 WP5, no longer the "●" glyph
+    # the head's dot: a disc, not the "●" glyph
     assert "head.dot" in ui_loadable._state(panel)["rects"]
     assert (path.read_text(), path.stat().st_mtime_ns) == before   # no file written
     # SHIFT latched: the head says so
@@ -495,14 +494,14 @@ def test_route_a_lane_here_jumps_to_the_page(rig, tmp_path):
     frame(panel, "view")
     real = panel._real(reg["view.bright"])
     ui_routing.add_route(panel, real.id)
-    reg["ui.page"].set(PAGE_KEYS.index("graph"))      # plan 28 N7: the routes' page
+    reg["ui.page"].set(PAGE_KEYS.index("graph"))      # the routes' page
     assert panel.router.table.routes_to(real.id)
     frame(panel)
     assert panel.page == PAGE_KEYS.index("graph")
 
 
 def test_the_base_picker_offers_patch_params_only(rig):
-    """D9, review of PR #67: a macro's "+ base" picker offers persisted,
+    """A macro's "+ base" picker offers persisted,
     non-alias patch params — never a meta controller one (the BPM, the
     drive, a band), an alias or a macro — and "+ base" adds one of those."""
     from hyperspace.params import part_of
@@ -517,7 +516,7 @@ def test_the_base_picker_offers_patch_params_only(rig):
     assert all(routing.base_refusal(q.id, reg) is None for q in offered)
 
 
-# ------------------------------------------------------ plan 15 WP1: undo
+# ------------------------------------------------------ undo
 
 def test_a_route_delete_and_a_replace_are_undo_steps(rig, tmp_path, monkeypatch):
     """The page's replacing actions each push one undo step before they
@@ -566,7 +565,7 @@ def test_a_route_delete_and_a_replace_are_undo_steps(rig, tmp_path, monkeypatch)
                 chip(label, *a, **k) or (label == "×" and in_desk and go == ["desk"]
                                          and not go.clear())))
             for _ in range(4):
-                if go:                      # N7: a route's × is on GRAPH's side pane
+                if go:                      # a route's × is on GRAPH's side pane
                     rows(panel) if what == "route" else frame(panel, "routing")
         assert not go, f"the page never drew a {what} ×"
         quiet()
@@ -615,7 +614,7 @@ def test_a_route_delete_and_a_replace_are_undo_steps(rig, tmp_path, monkeypatch)
     assert u.undo() and state() == was
 
 
-# ------------------------------------------------ plan 17 WP5: the filter
+# ------------------------------------------------ the filter
 
 
 def test_typing_in_the_filter_is_imguis_keyboard_not_the_apps(rig, monkeypatch):
@@ -660,7 +659,7 @@ def test_typing_in_the_filter_is_imguis_keyboard_not_the_apps(rig, monkeypatch):
     assert keys.pressed(g.KEY_D)
 
 
-# ------------------------------------------- plan 17 WP4: the picked control's line
+# ------------------------------------------- the picked control's line
 
 def _many_routes(rig, n=30) -> None:
     """Enough routes that the desk and meta controller sections start under the fold."""
@@ -703,7 +702,7 @@ def test_a_routes_own_feel_draws_its_line_with_its_own_ids(rig, tmp_path, monkey
         ids.append(imgui.get_id(label))
         return real(label, *a, **k)
     monkeypatch.setattr(imgui, "slider_float", rec)
-    rows(panel)                                 # N7: the rows are GRAPH's side pane's
+    rows(panel)                                 # the rows are GRAPH's side pane's
     seen.clear()
     ids.clear()
     rows(panel)
@@ -735,7 +734,7 @@ def test_the_system_page_shows_the_sticks_feel(rig, tmp_path, monkeypatch):
 def test_neither_shift_nor_save_is_a_desk_target(rig, tmp_path):
     """`desk_target`: the one rule for the desk rows' target combo, "Learn
     desk" and "Learn pad". SHIFT's param is not one, and neither is the
-    desk's SAVE (plan 24 C1, review of PR #175): a learned toggle or key on
+    desk's SAVE: a learned toggle or key on
     `desk.save` would latch it, and every bank pad's tap would then make a
     new loadable patch."""
     router = _with_router(rig, tmp_path)
@@ -750,7 +749,7 @@ def test_neither_shift_nor_save_is_a_desk_target(rig, tmp_path):
 
 
 def test_the_routing_page_lists_the_sink_rows_with_the_others(rig, tmp_path, monkeypatch):
-    """Plan 27 B3: a sink row appears as the others do — a line in the
+    """A sink row appears as the others do — a line in the
     page's own `sinks` section (the meta controller's), its words the router's,
     found by the filter, an off row dimmed but listed."""
     router = _with_router(rig, tmp_path)
@@ -765,11 +764,11 @@ def test_the_routing_page_lists_the_sink_rows_with_the_others(rig, tmp_path, mon
     assert m >= 2 and n >= 1
 
 
-# ------------------------------- review: the page's cost a frame (35 fps → full rate)
+# ------------------------------- the page's cost a frame
 
 def test_the_routing_page_builds_its_source_list_once_a_draw(rig, monkeypatch):
     """The source combo's list is the same for every route row: the list of
-    rows (GRAPH's side pane since plan 28 N7, `ui_graph.route_rows`) builds
+    rows (GRAPH's side pane, `ui_graph.route_rows`) builds
     it once a draw, not once a row (21 rows × every binding per scheme was
     5 ms a frame on the rig)."""
     _many_routes(rig, 12)
@@ -853,7 +852,7 @@ def test_the_dark_controls_are_worked_out_again_only_when_the_table_changes(
 
 
 def test_the_routing_head_names_a_loop_the_patch_keeps_off(rig, tmp_path, monkeypatch):
-    """Plan 28 N0: a loop no delay breaks is named on ROUTING's head, in
+    """A loop no delay breaks is named on ROUTING's head, in
     words, while it stands; the routes it cuts stay listed."""
     panel = rig.panel
     router = _with_router(rig, tmp_path)

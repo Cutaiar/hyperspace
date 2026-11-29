@@ -1,10 +1,10 @@
-"""Plan 36 T3 (W3, D5): nothing loads that isn't in the file — schema `/7`.
+"""Nothing loads that isn't in the file — schema `/7`.
 
 - A `/7` is read as it is: nothing is added, a section-less (or empty) one
   is black and the strip says so, a refused wire is dropped and said.
 - An effect exists only where the section names it (`FxState.hold`):
   absent from the build, the FX page and the registry otherwise.
-- D1's `into` / `after` are the wires they stood for (`placed_wires`); a
+- An old frame's `into` / `after` are the wires they stood for (`placed_wires`); a
   `/7` frame reads no placement key.
 - The hands entries and `laid` are always written.
 - `/4`–`/6` are read only through the one-way migration to `/7`
@@ -30,15 +30,15 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "presets"
 SIZE = (240, 150)
 SEVEN = M.WIRED_SCHEMA
-SAVED = M.SAVE_SCHEMA          # plan 43 C2: what a save writes (a /7 read, a /9 written)
+SAVED = M.SAVE_SCHEMA          # what a save writes (a /7 read, a /9 written)
 # today's frame: what a section-less old loadable patch migrates to (`wired_of(Wiring())`;
-# plan 36 T4: its look-back off in the old values — none drawn)
+# its look-back off in the old values — none drawn)
 TODAY = [("shape", "scene.geometry"), ("scene", "output.all.image"),
          ("hands.layer", "output.all.hands"), ("hands.layer", "output.all.guide"),
          ("pattern", "shape.faces"), ("hands", "hands.layer.hands")]
 
 def unrescaled(notes: list[str]) -> list[str]:
-    """A load's notes less plan 86's: a fixture from before the effect tapers has no
+    """A load's notes less the retaper note: a fixture from before the effect tapers has no
     units marker, and its rescaled depths are said (`loadable.retaper_note`)."""
     head = loadable.RETAPER_NOTE.partition("{count}")[0]
     return [n for n in notes if not n.startswith(head)]
@@ -50,11 +50,6 @@ def _views(n: int = 2) -> list[View]:
 
 def _pairs(section: dict) -> list[tuple[str, str]]:
     return [(w["from"], w["to"]) for w in section.get("wires") or []]
-
-
-# the params whose shipped default moved with the calmer defaults of
-# 2026-10-31 (DECISIONS, "Shipped effect defaults are calm"): every
-# files were migrated before that, so where a source names none of these
 
 
 def _app_with(tmp_path, name: str, doc: dict):
@@ -78,7 +73,7 @@ def _build(app, n: int = 2) -> G.Graph:
 def test_a_section_less_seven_loads_black_and_says_so(tmp_path, graph):
     """No section, an empty one or the bare marker: the empty frame — the
     outputs and nothing else, no effect held — and the strip's note says
-    so. Nothing is filled in (the factory frame was, before W3)."""
+    so. Nothing is filled in."""
     doc = {"schema": SEVEN, "values": {"view.bright": 1.0},
            **({"graph": graph} if graph is not None else {})}
     app = _app_with(tmp_path, "bare", doc)
@@ -145,7 +140,7 @@ def test_a_refused_wire_in_a_seven_is_dropped_with_a_note_not_defaulted(tmp_path
 def test_a_seven_is_never_migrated_or_filled_in(tmp_path):
     """A `/7` frame with no pattern wire, no cover and no hands wire loads
     with none of them (the migration's hidden edges are an old file's);
-    no note says it was migrated. Plan 90 H2: its look-back, retired at any
+    no note says it was migrated. Its look-back, retired at any
     version, is public parts — Fade → Resize → Delay ═► Trail where its
     picture went, no Cut (no occluder or cover wired), said in the look-back's
     own note; nothing else is added."""
@@ -155,7 +150,7 @@ def test_a_seven_is_never_migrated_or_filled_in(tmp_path):
         {"from": "lookback", "to": "output.all.image"}]}
     app = _app_with(tmp_path, "lean", {"schema": SEVEN, "values": {}, "graph": section})
     assert app.loaded_patch.migrated == "", app.loaded_patch.migrated
-    assert [n for n in app.loaded_patch.notes if "(plan 90)" not in n] == []
+    assert [n for n in app.loaded_patch.notes if not M.is_parts_note(n)] == []
     got = _pairs(app.loaded_patch.document("lean")["graph"])
     assert sorted(got) == sorted([
         ("shape", "scene.geometry"), ("scene", "fade.image"), ("fade", "resize.image"),
@@ -194,7 +189,7 @@ def test_the_migration_drops_the_values_of_effects_not_in_the_section():
     out, _ = M.seven(doc, {"acid": (10, 1.0), "palette": (20, 1.0)})
     assert out["schema"] == SEVEN
     assert out["values"] == {"fx.on": True, "fx.acid.on": True, "fx.acid.bend": 0.2}
-    assert ("scene", "acid.image") in _pairs(out["graph"])     # (plan 36 T4: no look-back)
+    assert ("scene", "acid.image") in _pairs(out["graph"])     # (no look-back)
 
 
 # ---------------------------------------------------------------- old files, one way

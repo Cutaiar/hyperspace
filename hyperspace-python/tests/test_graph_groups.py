@@ -1,10 +1,9 @@
-"""Plan 40 T2 (P2, D4, D7) — the group node: groups in the loadable patch, folded
+"""The group node: groups in the loadable patch, folded
 by default, open in place, Group and Ungroup.
 
 A group is a region of the loaded patch (`loadable.GROUPS_KEY`: ``{"id":
 "group.1", "name", "patch"?, "nodes": [canvas ids], "open"}``) drawn on
-GRAPH as one node. Folded — the owner's one sanctioned exception to plan
-36's no-hidden-edge rule (D4) — its members are not drawn and neither is a
+GRAPH as one node. Folded, its members are not drawn and neither is a
 cable with both ends inside; every cable with one end inside is drawn
 re-ended at the group node. Open, everything is drawn as if there were no
 group, in a titled region. The renderer never hears the word: a grouped
@@ -65,15 +64,15 @@ def watch(rig):
 
 
 def main_run(doc: dict) -> tuple[str, ...]:
-    """T1's main run (tests/test_patches.py): the effects wired one after
+    """The main run (tests/test_patches.py): the effects wired one after
     another into All outputs' picture."""
     return G.run_back(G.read_graph(doc["graph"]), "output.all.image")
 
 
-# ---------------------------------------------------------------- in the loadable patch (D7)
+# ---------------------------------------------------------------- in the loadable patch
 
 def test_the_schema_is_eight_and_the_key_absent_is_no_groups():
-    """D7: 37B took no `/8`, so `groups` is `/8`; the ladder reads it; the
+    """`groups` is `/8`; the ladder reads it; the
     one migration step is "the key is absent → no groups"."""
     assert loadable.GROUPS_SCHEMA == "hyperspace.preset/8" and 8 in loadable.VERSIONS
     assert loadable.GROUPS_KEY == "groups"
@@ -93,7 +92,7 @@ def test_one_rule_reads_a_group_number_for_the_load_and_for_group():
     e = graphview.Edit()
     e.loaded_patch = SimpleNamespace(groups=[{"id": "group.0"}, {"id": "group.x"}])
     assert e.land_group({"nodes": ["render:warp"]})["id"] == "group.1"
-    assert e.loaded_patch.group_high == 1            # (row 563: the floor, seeded from held)
+    assert e.loaded_patch.group_high == 1            # (the floor, seeded from held)
     e.loaded_patch = SimpleNamespace(groups=[{"id": "group.7"}])
     assert e.land_group({"nodes": ["render:acid"]})["id"] == "group.8"
 
@@ -113,7 +112,7 @@ def test_graph_and_render_never_hear_the_word():
         assert "GROUPS_KEY" not in src and "VGroup" not in src and '"groups"' not in src, name
 
 
-# ---------------------------------------------------------------- the model: folded, open (D4)
+# ---------------------------------------------------------------- the model: folded, open
 
 
 # ---------------------------------------------------------------- the verbs
@@ -135,14 +134,14 @@ def test_the_last_member_leaving_takes_the_group():
     assert e.said == "warp left one, the last of it: the group is gone"
 
 
-# ---------------------------------------------------------------- 2026-11-02 (G0, row 563): hygiene
+# ---------------------------------------------------------------- hygiene
 
 
 # ---------------------------------------------------------------- the drawing
 
 
 def test_one_selector_two_rules_the_save_and_the_canvas():
-    """One classifier (T1's, factored; plan 50 split its rule in two): the
+    """One classifier, two rules: the
     save — `lift` and `Edit.save_patch` — reads `patches.select`; the canvas
     — `Edit.group`, the drawing, a load — `patches.groupable`; both are
     `patches._select`, and what the save refuses the canvas may hold."""
@@ -163,12 +162,12 @@ def test_one_selector_two_rules_the_save_and_the_canvas():
     assert len(said) == 2
 
 
-# ---------------------------------------------------------------- plan 40 T3: save, browse, spawn
+# ---------------------------------------------------------------- save, browse, spawn
 #
 # A group becomes a file (save as patch: that file, nothing else) and a
 # file becomes a group in any loadable patch (spawn: through today's doors in load
 # order, one undo step; the conflicts asked first — tests/test_ui_routing.py
-# drives the sheet — and nothing attached by itself, D2). The patch is the
+# drives the sheet — and nothing attached by itself). The patch is the
 # spec's example, tests/fixtures/patches/acid-wash.json, put into the rig's
 # scratch library.
 

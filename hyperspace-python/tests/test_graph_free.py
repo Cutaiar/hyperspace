@@ -1,13 +1,12 @@
-"""Plan 33 G and R: the free graph's vocabulary, then the run from wires.
+"""The free graph's vocabulary, then the run from wires.
 
 New wire ends (`frame`, `fx.image`, `pattern`, `shape.faces`,
 `backdrop.image`, `switch`), a wire from a channel into an effect as a
 branch instead of a refusal, and `reaches` / `run_of` read off the wires
-(data only). Then T3: the renderer builds each pipeline's run from the
+(data only). Then the renderer builds each pipeline's run from the
 loadable patch graph's wires `frame → … → fx.image`, an effect on no wire has no
-node. Row 394 (the owner, 2026-10-25): every loadable patch, whatever its schema,
-saves as `/6` and that save is a fixed point — what replaced the
-byte-identical-to-an-older-build saves (Review Focus 1, R10). The pictures
+node. Every loadable patch, whatever its schema,
+saves as `/6` and that save is a fixed point. The pictures
 are test_golden_frames.py's.
 """
 
@@ -114,26 +113,25 @@ def test_a_switch_is_a_node_kind_that_may_stand_alone():
     assert G.SINKS == ("output", "fx", "shape", "pattern", "backdrop", "history")
 
 
-# ---------------------------------------------------------------- R: the run from wires (T3)
+# ---------------------------------------------------------------- the run from wires
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {"loadable": ROOT / "tests" / "fixtures" / "presets",
            "merge-31-32": ROOT / "tests" / "fixtures" / "merge-31-32",
-           # R15 (final review): a /4 whose GRAPH layout is in the canvas's
-           # old ids (render:media.a, render:hands …), as the owner's are
+           # a /4 whose GRAPH layout is in the canvas's
+           # old ids (render:media.a, render:hands …)
            "old-layout": ROOT / "tests" / "fixtures" / "old-canvas-layout"}
-# R14 → R19: a route on each channel choice (a /4 and a /2): they load
-# with a switch (T5) and save as /6 with it (row 394)
-DRIVEN = ROOT / "tests" / "fixtures" / "plan33-driven"
+# a route on each channel choice (a /4 and a /2): they load
+# with a switch and save as /6 with it
+DRIVEN = ROOT / "tests" / "fixtures" / "driven-saves"
 
 
 def test_the_wiring_holds_the_run_and_leaves_its_wires_out():
     """A section that says a run: `Wiring.run` is it, in wire order, and
-    its wires are no edge (a middle effect is not shortened to D1's
-    `after`); the faces' run is edges (T4) and a channel straight into the
+    its wires are no edge (a middle effect is not shortened to an
+    `after`); the faces' run is edges and a channel straight into the
     backdrop is the wiring's backdrop; an effect that reaches nothing has no
-    wire built. A section with no run's head says none (None: the stack,
-    until T7)."""
+    wire built. A section with no run's head says none (None)."""
     spec = G.read_graph(section(("frame", "a.image"), ("a", "b.image"), ("b", "c.image"),
                                 ("c", "fx.image"), ("media.b", "backdrop.image"),
                                 ("pattern", "kaleido.image"), ("kaleido", "shape.faces"),
@@ -150,8 +148,8 @@ def test_the_wiring_holds_the_run_and_leaves_its_wires_out():
     assert G.Wiring().run is None
 
 
-# the bytes plan 33/34 saved for six `/5` sources (recorded by 0cbbc15) —
-# old files now, read like any other (row 394)
+# the bytes older builds saved for six `/5` sources —
+# old files, read like any other
 
 
 def _six(raw: bytes, name: str) -> dict:
@@ -169,7 +167,7 @@ def _six(raw: bytes, name: str) -> dict:
 
 
 def test_the_driven_channel_sources_keep_their_switches_through_six(tmp_path):
-    """R19 (row 350): a route on `view.media` / `backdrop.channel` loads as a
+    """A route on `view.media` / `backdrop.channel` loads as a
     switch; saved, the `/6` carries the switch node, its routes on the
     select and the select at the old pick (`DRIVEN`'s two)."""
     for k, path in enumerate(sorted(DRIVEN.glob("*.json"))):
@@ -190,7 +188,7 @@ def saved_bytes(home: Path, kind: str, path: Path) -> bytes:
 
 
 def main_run(spec) -> tuple[str, ...]:
-    """The main run of a wired frame (plan 35 T3: every load's): the
+    """The main run of a wired frame (every load's): the
     effects from the look-back into All outputs."""
     return G.run_back(spec, "output.all.image")
 
@@ -199,7 +197,7 @@ MISSING_RUN = (("frame", "foo.image"), ("foo", "acid.image"), ("acid", "fx.image
 
 
 def test_a_run_reads_through_an_effect_file_this_machine_lacks():
-    """R27: `frame → foo → acid → fx.image` with no `foo` on this machine
+    """`frame → foo → acid → fx.image` with no `foo` on this machine
     is no refused run: the section's run keeps foo (no note), and the
     renderer draws `frame → acid → fx.image`, foo dormant and named."""
     from test_graphview import views
@@ -220,10 +218,10 @@ def test_a_run_reads_through_an_effect_file_this_machine_lacks():
 
 
 def test_the_missing_effects_wires_survive_a_save(tmp_path):
-    """R27: a loadable patch whose run names `foo`, loaded on a machine without
+    """A loadable patch whose run names `foo`, loaded on a machine without
     it, loads with no note and saves its wires unchanged, so the Mac that
-    has foo still has its run (row 394: in the `/6` frame)."""
-    from test_plan31_wiring import make_app
+    has foo still has its run (in the `/6` frame)."""
+    from test_modulator_wiring import make_app
 
     app = make_app(tmp_path)
     doc = {"schema": "hyperspace.preset/5", "name": "t", "graph": section(*MISSING_RUN),
@@ -238,7 +236,7 @@ def test_the_missing_effects_wires_survive_a_save(tmp_path):
 def _loaded(ctx, tmp_path, slug: str | None = None, doc: dict | None = None):
     """The app's loadable patches over a scratch library, a renderer attached as
     app.py attaches it, and `slug` (or `doc`) loaded."""
-    from test_plan31_wiring import make_app
+    from test_modulator_wiring import make_app
 
     from hyperspace.render import Renderer
 
@@ -284,7 +282,7 @@ def test_the_run_order_is_the_wire_order(ctx, tmp_path):
 
 def test_an_unreached_effect_is_never_run(ctx, tmp_path):
     """`media.a → acid.2.image` alone: acid.2 reaches nothing, so it has no
-    node and never runs, on or not (row 349) — and no channel is read for it."""
+    node and never runs, on or not — and no channel is read for it."""
     from test_outputs import run, views
 
     from hyperspace.outputs import Switches
@@ -303,7 +301,7 @@ def test_an_unreached_effect_is_never_run(ctx, tmp_path):
 
 
 def test_a_wired_effect_whose_file_goes_reads_through_and_returns(ctx, tmp_path):
-    """Review Focus 3: `acid.glsl` removed from the effects folder while
+    """`acid.glsl` removed from the effects folder while
     acid is wired in the run — the folder watch picks it up, the graph is
     built again with no acid node (the run reads through it: the picture is
     the run without acid), a dormant note names it, nothing raises and the
@@ -326,7 +324,7 @@ def test_a_wired_effect_whose_file_goes_reads_through_and_returns(ctx, tmp_path)
     r.wiring = wired_wiring(spec.wiring())
     vs = views(ctx, Switches())
     with_acid = run(ctx, r, vs, frames=2)[0]
-    end = r._graph.outputs[0].inputs["image"]          # (plan 35 T4: where `fx` was)
+    end = r._graph.outputs[0].inputs["image"]          # (where `fx` was)
     assert [e.effect for e in G._effects_of(end.inputs["image"])] == ["warp", "acid"]
     gone = folder / "acid.glsl"
     kept = gone.read_bytes()
@@ -354,14 +352,14 @@ def test_a_wired_effect_whose_file_goes_reads_through_and_returns(ctx, tmp_path)
     assert "acid" in st.poll() and "acid" in st.specs
     st.values["acid"]["on"] = True
     run(ctx, r, vs, frames=1)
-    end = r._graph.outputs[0].inputs["image"]          # (plan 35 T4: where `fx` was)
+    end = r._graph.outputs[0].inputs["image"]          # (where `fx` was)
     assert [e.effect for e in G._effects_of(end.inputs["image"])] == ["warp", "acid"]
     assert "acid" not in r._graph.dormant
 
 
 # ---------------------------------------------------------------- no shortcut in a free section
-# The owner, 2026-10-24: a glimmer wired only `zoomblur → glimmer.image`
-# drew on the output (split_wires shortened the wire to D1's `after
+# A glimmer wired only `zoomblur → glimmer.image`
+# must not draw on the output (a shortened wire, `after
 # zoomblur`) while GRAPH drew it faint and the FX page said "reaches
 # nothing". In a section with a `frame` run a wire is a wire: nothing comes
 # out of glimmer, so it reaches nothing and is not drawn — all three agree.
