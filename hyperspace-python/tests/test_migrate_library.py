@@ -138,3 +138,52 @@ def test_a_file_the_ladder_does_not_know_is_an_error_and_not_written(tmp_path):
     path.write_text(json.dumps({"schema": "hyperspace.preset/11", "name": "ODD"}))
     r = tool.check(path, tmp_path, tmp_path / "scratch", picture=same_picture)
     assert not r.ok and "does not migrate" in r.error and r.data == b""
+
+
+def test_a_library_of_shows_alone_is_lifted(tmp_path, monkeypatch):
+    """A library holding a show and no loadable patch folder: the tool the
+    app's refusal names lifts it, dry run and `--apply` alike."""
+    tool = _tool()
+    lib = tmp_path / "lib"
+    (lib / "projects").mkdir(parents=True)
+    (lib / "projects" / "room.hyp.json").write_text(json.dumps({
+        "schema": "hyperspace.project/3", "name": "room", "bank": [],
+        "session": {"tempo.bpm": 128.0}}))
+    monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
+    assert tool.main(["--library", str(lib)], picture=same_picture, running=_closed) == 0
+    assert not (lib / "installs").exists()
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    doc = json.loads((lib / "installs" / "room.json").read_text())
+    assert doc["schema"] == "hyperspace.install/1" and doc["tuning"]["tempo.bpm"] == 128.0
+
+
+def test_apply_lifts_a_current_file_that_still_names_a_retired_word(tmp_path, monkeypatch,
+                                                                     capsys):
+    """A `/13` whose frame still holds the old look-back is work for
+    `--apply` (backed up first), and the run after finds nothing to do."""
+    from hyperspace import loadable
+
+    tool = _tool()
+    lib = tmp_path / "lib"
+    (lib / "loadable").mkdir(parents=True)
+    path = lib / "loadable" / "wake.json"
+    path.write_text(json.dumps({
+        "schema": loadable.SAVE_SCHEMA, "name": "WAKE", "values": {},
+        "graph": {"frame": "wired", "nodes": [], "wires": [
+            {"from": "shape", "to": "scene.geometry"},
+            {"from": "scene", "to": "lookback.image"},
+            {"from": "lookback", "to": "output.all.image"}]}}))
+    old = path.read_bytes()
+    machine = tmp_path / "machine"
+    monkeypatch.setenv("HYPERSPACE_HOME", str(machine))
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    assert "already moved" not in capsys.readouterr().out
+    (backup,) = [p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX)]
+    assert (backup / "loadable" / "wake.json").read_bytes() == old
+    wires = json.loads(path.read_text())["graph"]["wires"]
+    assert not any("lookback" in (w["from"], w["to"].partition(".")[0]) for w in wires)
+    assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
+                     running=_closed) == 0
+    assert "nothing to do" in capsys.readouterr().out

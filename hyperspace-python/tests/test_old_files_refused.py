@@ -111,3 +111,20 @@ def test_an_old_show_is_refused_whole_and_left_untouched(tmp_path, old):
                             f"hyperspace.install/1 only — {TOOL}. The file is untouched")
     assert app.lib.install.session == tuning and app.lib.install.bank[0] is None
     assert _as_it_was(path, was)
+
+
+def test_a_save_never_writes_over_an_old_show(tmp_path):
+    """Saving an install under an old show's name (its file the one the name
+    finds) is refused in the same words: the old show stays, byte for byte,
+    for the tool, and the open install keeps its own name and file."""
+    app = headless.make_app(tmp_path)
+    path = tmp_path / "projects" / "room.hyp.json"
+    was = _write(path, {"schema": "hyperspace.project/2", "name": "Room", "bank": ["X"],
+                        "session": {"tempo.bpm": 99.0}})
+    pr = app.lib.install
+    held = (pr.name, pr.path)
+    assert pr.path_for("Room") == path
+    with pytest.raises(LibraryError, match=f"not written: room.hyp.json is a "
+                                           f"hyperspace.project/2 file: .* {TOOL}"):
+        pr.save("Room")
+    assert _as_it_was(path, was) and (pr.name, pr.path) == held

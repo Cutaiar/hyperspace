@@ -1532,7 +1532,9 @@ class Install:
         Likewise the first write over a file that holds the stick spring in
         its old storage (`desk.pad.hz` / `.damp`, which this
         write drops: they were read as today's knobs) keeps it first as
-        ``<file>.bak-v2-spring``. No backup, no write."""
+        ``<file>.bak-v2-spring``. No backup, no write. A show from before
+        install files in the file's place (a ``hyperspace.project``) is never
+        written over: LibraryError, in words naming the tool that lifts it."""
         self.lib.writable()
         path = self.path_for(self.name) if self.path is None else self.path
         try:
@@ -1540,6 +1542,11 @@ class Install:
         except (OSError, ValueError):
             old = None
         doc = self.to_doc()
+        # an old show in the file's place is the tool's to lift, never written over
+        refused = (install_refusal(old, path.name) if isinstance(old, dict)
+                   and str(old.get("schema") or "").startswith(f"{PROJECT_KIND}/") else None)
+        if refused:
+            raise LibraryError(f"not written: {refused}")
         if isinstance(old, dict):
             from .routing import PAD_FEEL_OLD, backup
             if (len(doc["bank"]) > F_KEYS and _bank_len(old) <= F_KEYS

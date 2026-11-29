@@ -270,6 +270,22 @@ def rig_show(library: Path, home: Path, name: str | None = None
     return path, show, f"show: {path.name[: -len(SHOW_SUFFIX)]} ({how}) — {said}"
 
 
+def _owed(path: Path) -> bool:
+    """Whether loadable patch file `path` has migration to do: an older
+    schema, or a current one that still names a retired word
+    (`migration.loadables.migrate` changes it). One that does not read is
+    owed too: its check says why."""
+    from tools.migration import loadables
+
+    doc = _read(path)
+    if doc is None or doc.get("schema") != NEWEST:
+        return True
+    try:
+        return loadables.migrate(doc).doc is not doc
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return True
+
+
 def _unknown_line(ids: list[str]) -> str:
     """The load's line for ids nothing has, as `LoadedPatch.load_doc` words it."""
     return f"{len(ids)} unknown id(s): " + ", ".join(ids[:4]) + ("…" if len(ids) > 4 else "")
@@ -846,8 +862,8 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(str(e), file=sys.stderr)
         return 2
     library = library.resolve()
-    if not (library / LOADABLE).is_dir() and not (library / OLD_LOADABLE).is_dir():
-        print(f"no loadable patches at {library / LOADABLE} or {library / OLD_LOADABLE}",
+    if not any((library / d).is_dir() for d in (LOADABLE, OLD_LOADABLE, PROJECTS)):
+        print(f"no library at {library}: no {LOADABLE}/, {OLD_LOADABLE}/ or {PROJECTS}/",
               file=sys.stderr)
         return 2
     is_open, words = running()
@@ -907,7 +923,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     if old_folder:
         print(f"move: {OLD_LOADABLE}/ → {LOADABLE}/, last of all")
     if a.apply:
-        stale = any((_read(p) or {}).get("schema") != NEWEST for p in files)
+        stale = any(_owed(p) for p in files)
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
                 or stayed):
             print("nothing to do: this library is already moved")
