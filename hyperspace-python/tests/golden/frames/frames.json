@@ -1,0 +1,1660 @@
+{
+ "about": "plan 26 A0 golden frames: tools/golden_frames.py --record writes this; tests/test_golden_frames.py compares every sha256 exactly. Far fewer pictures than goldens are distinct, by design: with hands absent the hands switch and through change nothing, with no effect on through is hands over, and every state with no scene and no hand shown is the same black ground",
+ "renderer": "Apple M3 Max",
+ "gl_version": "4.1 Metal - 90.5",
+ "size": [
+  960,
+  600
+ ],
+ "dpr": 1.0,
+ "frames": 8,
+ "dt": 0.016666666666666666,
+ "t0": 2.0,
+ "samples_output_1": 4,
+ "render_cap": [
+  1920,
+  1080
+ ],
+ "hands_present": "tests/fake_hands.py: left open at (-90, 210, 0), right fist at (90, 200, 10) mm; ghost.on true",
+ "states": {
+  "scene+hands": {
+   "scene": true,
+   "hands": true,
+   "through": false
+  },
+  "scene+hands+through": {
+   "scene": true,
+   "hands": true,
+   "through": true
+  },
+  "scene": {
+   "scene": true,
+   "hands": false,
+   "through": false
+  },
+  "scene+through": {
+   "scene": true,
+   "hands": false,
+   "through": true
+  },
+  "hands": {
+   "scene": false,
+   "hands": true,
+   "through": false
+  },
+  "hands+through": {
+   "scene": false,
+   "hands": true,
+   "through": true
+  },
+  "none": {
+   "scene": false,
+   "hands": false,
+   "through": false
+  },
+  "through": {
+   "scene": false,
+   "hands": false,
+   "through": true
+  }
+ },
+ "fixture_states": {
+  "hands-glass-only": {
+   "file": "tests/fixtures/presets/hands-glass-only.json",
+   "hands": "present",
+   "states": [
+    "scene+hands",
+    "scene+hands+through",
+    "scene",
+    "scene+through",
+    "hands",
+    "hands+through",
+    "none",
+    "through"
+   ]
+  },
+  "channel-out-only": {
+   "file": "tests/fixtures/presets/channel-out-only.json",
+   "hands": "present",
+   "states": [
+    "scene+hands",
+    "scene+hands+through",
+    "scene",
+    "scene+through",
+    "hands",
+    "hands+through",
+    "none",
+    "through"
+   ]
+  },
+  "resize-crop": {
+   "file": "tests/fixtures/presets/resize-crop.json",
+   "hands": "present",
+   "states": [
+    "scene+hands",
+    "scene+hands+through",
+    "scene",
+    "scene+through",
+    "hands",
+    "hands+through",
+    "none",
+    "through"
+   ]
+  },
+  "mask-as-picture": {
+   "file": "tests/fixtures/presets/mask-as-picture.json",
+   "hands": "present",
+   "states": [
+    "scene+hands",
+    "scene+hands+through",
+    "scene",
+    "scene+through",
+    "hands",
+    "hands+through",
+    "none",
+    "through"
+   ]
+  },
+  "cut-out": {
+   "file": "tests/fixtures/presets/cut-out.json",
+   "hands": "present",
+   "states": [
+    "scene+hands",
+    "scene+hands+through",
+    "scene",
+    "scene+through",
+    "hands",
+    "hands+through",
+    "none",
+    "through"
+   ]
+  },
+  "segment-motion": {
+   "file": "tests/fixtures/presets/segment-motion.json",
+   "hands": "present",
+   "states": [
+    "scene+hands",
+    "scene+hands+through",
+    "scene",
+    "scene+through",
+    "hands",
+    "hands+through",
+    "none",
+    "through"
+   ]
+  },
+  "through-one-output": {
+   "file": "tests/fixtures/presets/through-one-output.json",
+   "hands": "present",
+   "states": [
+    "scene+hands",
+    "scene+hands+through",
+    "scene",
+    "scene+through",
+    "hands",
+    "hands+through",
+    "none",
+    "through"
+   ]
+  },
+  "resize-faces": {
+   "file": "tests/fixtures/presets/resize-faces.json",
+   "hands": "present",
+   "states": [
+    "scene+hands",
+    "scene+hands+through",
+    "scene",
+    "scene+through",
+    "hands",
+    "hands+through",
+    "none",
+    "through"
+   ]
+  }
+ },
+ "presets": {},
+ "fixtures": {
+  "hands-glass-only": {
+   "present": {
+    "missing": [],
+    "notes": [
+     "lookback is public parts now (plan 90): Fade, keyed (fade) \u2192 Resize (resize) \u2192 Delay (delay) \u2192 Trail (trail) \u2192 Cut (cut) by a Matte of its occluder (matte) \u2192 Cut (cut.2) by its cover \u2014 the same look, what it keeps at 512 on the long side; save to keep it"
+    ],
+    "effects_on": true,
+    "hands_shown": true,
+    "graph": {
+     "frame": "wired",
+     "nodes": [
+      {
+       "kind": "hands",
+       "draw": "lines",
+       "laid": "over"
+      },
+      {
+       "kind": "hands",
+       "instance": 2
+      },
+      {
+       "kind": "effect",
+       "file": "fade"
+      },
+      {
+       "kind": "effect",
+       "file": "trail"
+      },
+      {
+       "kind": "composite",
+       "blend": "add"
+      },
+      {
+       "kind": "resize"
+      },
+      {
+       "kind": "delay"
+      },
+      {
+       "kind": "matte"
+      },
+      {
+       "kind": "cut"
+      },
+      {
+       "kind": "cut",
+       "instance": 2
+      }
+     ],
+     "wires": [
+      {
+       "from": "scene",
+       "to": "fade.image"
+      },
+      {
+       "from": "fade",
+       "to": "resize.image"
+      },
+      {
+       "from": "resize",
+       "to": "delay.image"
+      },
+      {
+       "from": "delay",
+       "to": "trail.stack"
+      },
+      {
+       "from": "trail",
+       "to": "cut.image"
+      },
+      {
+       "from": "scene",
+       "to": "matte.image"
+      },
+      {
+       "from": "matte",
+       "to": "cut.mask"
+      },
+      {
+       "from": "cut",
+       "to": "cut.2.image"
+      },
+      {
+       "from": "scene.cover",
+       "to": "cut.2.mask"
+      },
+      {
+       "from": "hands.2.layer",
+       "to": "output.2.hands"
+      },
+      {
+       "from": "hands",
+       "to": "scene.geometry"
+      },
+      {
+       "from": "shape",
+       "to": "scene.geometry"
+      },
+      {
+       "from": "scene",
+       "to": "composite.under"
+      },
+      {
+       "from": "cut.2",
+       "to": "composite.over"
+      },
+      {
+       "from": "composite",
+       "to": "acid.image"
+      },
+      {
+       "from": "acid",
+       "to": "output.all.image"
+      },
+      {
+       "from": "hands.guide",
+       "to": "output.all.guide"
+      },
+      {
+       "from": "pattern",
+       "to": "shape.faces"
+      },
+      {
+       "from": "hands.2",
+       "to": "hands.2.layer.hands"
+      },
+      {
+       "from": "hands",
+       "to": "hands.guide.hands"
+      }
+     ],
+     "keys": [
+      "fade"
+     ]
+    },
+    "nodes": [
+     "hands",
+     "scene",
+     "scene(cover)",
+     "hands.2.layer",
+     "hands.guide",
+     "matte",
+     "cut",
+     "cut.2",
+     "composite",
+     "shown(acid)",
+     "composite.2",
+     "shown(acid.slot.2)",
+     "fade(key)",
+     "resize",
+     "delay(write)",
+     "output.1",
+     "output.2",
+     "output.3",
+     "output.4",
+     "output.5",
+     "output.6",
+     "output.7",
+     "output.8"
+    ]
+   }
+  },
+  "channel-out-only": {
+   "present": {
+    "missing": [],
+    "notes": [],
+    "effects_on": false,
+    "hands_shown": false,
+    "graph": {
+     "frame": "wired",
+     "nodes": [
+      {
+       "kind": "hands",
+       "laid": "over"
+      }
+     ],
+     "wires": [
+      {
+       "from": "channel.a",
+       "to": "output.all.image"
+      }
+     ]
+    },
+    "nodes": [
+     "channel.a",
+     "shown(channel.a)",
+     "output.1",
+     "output.2",
+     "output.3",
+     "output.4",
+     "output.5",
+     "output.6",
+     "output.7",
+     "output.8"
+    ]
+   }
+  },
+  "resize-crop": {
+   "present": {
+    "missing": [],
+    "notes": [],
+    "effects_on": true,
+    "hands_shown": true,
+    "graph": {
+     "frame": "wired",
+     "nodes": [
+      {
+       "kind": "hands",
+       "laid": "over"
+      },
+      {
+       "kind": "effect",
+       "file": "acid",
+       "instance": 2
+      },
+      {
+       "kind": "resize"
+      }
+     ],
+     "wires": [
+      {
+       "from": "channel.a",
+       "to": "resize.image"
+      },
+      {
+       "from": "resize",
+       "to": "acid.2.image"
+      },
+      {
+       "from": "acid.2",
+       "to": "output.2.image"
+      },
+      {
+       "from": "shape",
+       "to": "scene.geometry"
+      },
+      {
+       "from": "scene",
+       "to": "output.all.image"
+      },
+      {
+       "from": "hands.layer",
+       "to": "output.all.hands"
+      },
+      {
+       "from": "hands.layer",
+       "to": "output.all.guide"
+      },
+      {
+       "from": "pattern",
+       "to": "shape.faces"
+      },
+      {
+       "from": "hands",
+       "to": "hands.layer.hands"
+      }
+     ]
+    },
+    "nodes": [
+     "scene",
+     "hands.layer",
+     "shown(scene)",
+     "composite",
+     "shown(composite)",
+     "composite.2",
+     "shown(composite.2)",
+     "composite.3",
+     "shown(composite.3)",
+     "channel.a",
+     "resize",
+     "shown(acid.2)",
+     "output.1",
+     "output.2",
+     "output.3",
+     "output.4",
+     "output.5",
+     "output.6",
+     "output.7",
+     "output.8"
+    ]
+   }
+  },
+  "mask-as-picture": {
+   "present": {
+    "missing": [],
+    "notes": [],
+    "effects_on": false,
+    "hands_shown": false,
+    "graph": {
+     "frame": "wired",
+     "nodes": [
+      {
+       "kind": "hands",
+       "laid": "over"
+      },
+      {
+       "kind": "matte"
+      }
+     ],
+     "wires": [
+      {
+       "from": "channel.a",
+       "to": "matte.image"
+      },
+      {
+       "from": "matte",
+       "to": "output.all.image"
+      }
+     ]
+    },
+    "nodes": [
+     "channel.a",
+     "matte",
+     "shown(matte(picture))",
+     "output.1",
+     "output.2",
+     "output.3",
+     "output.4",
+     "output.5",
+     "output.6",
+     "output.7",
+     "output.8"
+    ]
+   }
+  },
+  "cut-out": {
+   "present": {
+    "missing": [],
+    "notes": [],
+    "effects_on": true,
+    "hands_shown": false,
+    "graph": {
+     "frame": "wired",
+     "nodes": [
+      {
+       "kind": "hands",
+       "laid": "over"
+      },
+      {
+       "kind": "matte"
+      },
+      {
+       "kind": "cut"
+      },
+      {
+       "kind": "composite"
+      }
+     ],
+     "wires": [
+      {
+       "from": "shape",
+       "to": "scene.geometry"
+      },
+      {
+       "from": "pattern",
+       "to": "shape.faces"
+      },
+      {
+       "from": "channel.a",
+       "to": "matte.image"
+      },
+      {
+       "from": "matte",
+       "to": "cut.mask"
+      },
+      {
+       "from": "scene",
+       "to": "kaleido.image"
+      },
+      {
+       "from": "kaleido",
+       "to": "cut.image"
+      },
+      {
+       "from": "cut",
+       "to": "composite.over"
+      },
+      {
+       "from": "scene",
+       "to": "composite.under"
+      },
+      {
+       "from": "composite",
+       "to": "output.all.image"
+      }
+     ]
+    },
+    "nodes": [
+     "scene",
+     "channel.a",
+     "matte",
+     "cut",
+     "composite",
+     "shown(composite)",
+     "output.1",
+     "output.2",
+     "output.3",
+     "output.4",
+     "output.5",
+     "output.6",
+     "output.7",
+     "output.8"
+    ]
+   }
+  },
+  "segment-motion": {
+   "present": {
+    "missing": [],
+    "notes": [],
+    "effects_on": false,
+    "hands_shown": false,
+    "graph": {
+     "frame": "wired",
+     "nodes": [
+      {
+       "kind": "hands",
+       "laid": "over"
+      },
+      {
+       "kind": "segment"
+      },
+      {
+       "kind": "composite"
+      }
+     ],
+     "wires": [
+      {
+       "from": "shape",
+       "to": "scene.geometry"
+      },
+      {
+       "from": "pattern",
+       "to": "shape.faces"
+      },
+      {
+       "from": "scene",
+       "to": "composite.over"
+      },
+      {
+       "from": "channel.a",
+       "to": "composite.under"
+      },
+      {
+       "from": "composite",
+       "to": "segment.image"
+      },
+      {
+       "from": "segment.fg",
+       "to": "output.all.image"
+      }
+     ]
+    },
+    "nodes": [
+     "scene",
+     "channel.a",
+     "composite",
+     "segment",
+     "shown(segment.fg)",
+     "output.1",
+     "output.2",
+     "output.3",
+     "output.4",
+     "output.5",
+     "output.6",
+     "output.7",
+     "output.8"
+    ]
+   }
+  },
+  "through-one-output": {
+   "present": {
+    "missing": [],
+    "notes": [],
+    "effects_on": true,
+    "hands_shown": true,
+    "graph": {
+     "frame": "wired",
+     "nodes": [
+      {
+       "kind": "hands",
+       "laid": "over"
+      },
+      {
+       "kind": "effect",
+       "file": "acid",
+       "slots": 2
+      },
+      {
+       "kind": "composite",
+       "instance": 2
+      }
+     ],
+     "wires": [
+      {
+       "from": "shape",
+       "to": "scene.geometry"
+      },
+      {
+       "from": "scene",
+       "to": "acid.image"
+      },
+      {
+       "from": "acid",
+       "to": "output.all.image"
+      },
+      {
+       "from": "hands.layer",
+       "to": "output.all.hands"
+      },
+      {
+       "from": "hands.layer",
+       "to": "output.all.guide"
+      },
+      {
+       "from": "scene",
+       "to": "composite.2.under"
+      },
+      {
+       "from": "hands.layer",
+       "to": "composite.2.over"
+      },
+      {
+       "from": "composite.2",
+       "to": "acid.slot.2.image"
+      },
+      {
+       "from": "acid.slot.2",
+       "to": "output.2.image"
+      },
+      {
+       "from": "ground",
+       "to": "output.2.hands"
+      },
+      {
+       "from": "pattern",
+       "to": "shape.faces"
+      },
+      {
+       "from": "hands",
+       "to": "hands.layer.hands"
+      }
+     ]
+    },
+    "nodes": [
+     "scene",
+     "hands.layer",
+     "shown(acid)",
+     "composite.2",
+     "shown(acid.slot.2)",
+     "composite",
+     "shown(acid.slot.3)",
+     "composite.3",
+     "shown(acid.slot.4)",
+     "composite.4",
+     "shown(acid.slot.5)",
+     "output.1",
+     "output.2",
+     "output.3",
+     "output.4",
+     "output.5",
+     "output.6",
+     "output.7",
+     "output.8"
+    ]
+   }
+  },
+  "resize-faces": {
+   "present": {
+    "missing": [],
+    "notes": [],
+    "effects_on": false,
+    "hands_shown": true,
+    "graph": {
+     "frame": "wired",
+     "nodes": [
+      {
+       "kind": "hands",
+       "laid": "over"
+      },
+      {
+       "kind": "resize"
+      },
+      {
+       "kind": "delay"
+      }
+     ],
+     "wires": [
+      {
+       "from": "scene",
+       "to": "resize.image"
+      },
+      {
+       "from": "resize",
+       "to": "delay.image"
+      },
+      {
+       "from": "delay",
+       "to": "shape.faces"
+      },
+      {
+       "from": "shape",
+       "to": "scene.geometry"
+      },
+      {
+       "from": "scene",
+       "to": "output.all.image"
+      },
+      {
+       "from": "hands.layer",
+       "to": "output.all.hands"
+      },
+      {
+       "from": "hands.layer",
+       "to": "output.all.guide"
+      },
+      {
+       "from": "hands",
+       "to": "hands.layer.hands"
+      }
+     ]
+    },
+    "nodes": [
+     "scene",
+     "hands.layer",
+     "shown(scene)",
+     "composite",
+     "shown(composite)",
+     "composite.2",
+     "shown(composite.2)",
+     "composite.3",
+     "shown(composite.3)",
+     "composite.4",
+     "shown(composite.4)",
+     "resize",
+     "delay(write)",
+     "output.1",
+     "output.2",
+     "output.3",
+     "output.4",
+     "output.5",
+     "output.6",
+     "output.7",
+     "output.8"
+    ]
+   }
+  }
+ },
+ "goldens": [
+  {
+   "preset": "hands-glass-only",
+   "hands": "present",
+   "state": "scene+hands",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "db3b6e4e757041767ad312062716b20c99227768519d152bc21aa6ef38224a92",
+   "png": "png/db3b6e4e75704176.png"
+  },
+  {
+   "preset": "hands-glass-only",
+   "hands": "present",
+   "state": "scene+hands+through",
+   "route": "SCENE+HANDS",
+   "hands_over": true,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "4ff2f89f961b31457712b54c6a0b72d1d0146eb9a511cb87386b9d440e1b1eb3",
+   "png": "png/4ff2f89f961b3145.png"
+  },
+  {
+   "preset": "hands-glass-only",
+   "hands": "present",
+   "state": "scene",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "db3b6e4e757041767ad312062716b20c99227768519d152bc21aa6ef38224a92",
+   "png": "png/db3b6e4e75704176.png"
+  },
+  {
+   "preset": "hands-glass-only",
+   "hands": "present",
+   "state": "scene+through",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "db3b6e4e757041767ad312062716b20c99227768519d152bc21aa6ef38224a92",
+   "png": "png/db3b6e4e75704176.png"
+  },
+  {
+   "preset": "hands-glass-only",
+   "hands": "present",
+   "state": "hands",
+   "route": "none",
+   "hands_over": true,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "fe8f34697bec5ff8050a624adfe94cddee4ffd5c1007f2c578a2a112c57aedff",
+   "png": "png/fe8f34697bec5ff8.png"
+  },
+  {
+   "preset": "hands-glass-only",
+   "hands": "present",
+   "state": "hands+through",
+   "route": "HANDS",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "ce1cb45966765c75298e9843cc0721161871d369a2afd9d89cf9aaf1d7ca604b",
+   "png": "png/ce1cb45966765c75.png"
+  },
+  {
+   "preset": "hands-glass-only",
+   "hands": "present",
+   "state": "none",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "hands-glass-only",
+   "hands": "present",
+   "state": "through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "channel-out-only",
+   "hands": "present",
+   "state": "scene+hands",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "939775c6ba2c2af63d85c1921f7ba9bb640e24449494187a1763bc5ebe941352",
+   "png": "png/939775c6ba2c2af6.png"
+  },
+  {
+   "preset": "channel-out-only",
+   "hands": "present",
+   "state": "scene+hands+through",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "939775c6ba2c2af63d85c1921f7ba9bb640e24449494187a1763bc5ebe941352",
+   "png": "png/939775c6ba2c2af6.png"
+  },
+  {
+   "preset": "channel-out-only",
+   "hands": "present",
+   "state": "scene",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "939775c6ba2c2af63d85c1921f7ba9bb640e24449494187a1763bc5ebe941352",
+   "png": "png/939775c6ba2c2af6.png"
+  },
+  {
+   "preset": "channel-out-only",
+   "hands": "present",
+   "state": "scene+through",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "939775c6ba2c2af63d85c1921f7ba9bb640e24449494187a1763bc5ebe941352",
+   "png": "png/939775c6ba2c2af6.png"
+  },
+  {
+   "preset": "channel-out-only",
+   "hands": "present",
+   "state": "hands",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "channel-out-only",
+   "hands": "present",
+   "state": "hands+through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "channel-out-only",
+   "hands": "present",
+   "state": "none",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "channel-out-only",
+   "hands": "present",
+   "state": "through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "resize-crop",
+   "hands": "present",
+   "state": "scene+hands",
+   "route": "SCENE",
+   "hands_over": true,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b41e9b2dcc5c4a69af5d99b873b7e22a71bcc7bfc50c647ee44e808114a0dbe2",
+   "png": "png/b41e9b2dcc5c4a69.png"
+  },
+  {
+   "preset": "resize-crop",
+   "hands": "present",
+   "state": "scene+hands+through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b7f08931cb9c642163da67e143c6acdefc128e0a084ab63c9c96f9fc11c2d34e",
+   "png": "png/b7f08931cb9c6421.png",
+   "wired": "acid.2"
+  },
+  {
+   "preset": "resize-crop",
+   "hands": "present",
+   "state": "scene",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "c8d264fe229014a955fbcd0131ebd65959516c6669a16f3bcf8ea2f5af8aaae1",
+   "png": "png/c8d264fe229014a9.png"
+  },
+  {
+   "preset": "resize-crop",
+   "hands": "present",
+   "state": "scene+through",
+   "route": "SCENE+HANDS",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "c8d264fe229014a955fbcd0131ebd65959516c6669a16f3bcf8ea2f5af8aaae1",
+   "png": "png/c8d264fe229014a9.png"
+  },
+  {
+   "preset": "resize-crop",
+   "hands": "present",
+   "state": "hands",
+   "route": "none",
+   "hands_over": true,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "fe8f34697bec5ff8050a624adfe94cddee4ffd5c1007f2c578a2a112c57aedff",
+   "png": "png/fe8f34697bec5ff8.png"
+  },
+  {
+   "preset": "resize-crop",
+   "hands": "present",
+   "state": "hands+through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "resize-crop",
+   "hands": "present",
+   "state": "none",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "resize-crop",
+   "hands": "present",
+   "state": "through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "mask-as-picture",
+   "hands": "present",
+   "state": "scene+hands",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "2e75409c8ea40738a4323378126835d9de0bcc48c49e7bcb88610dc9302a602a",
+   "png": "png/2e75409c8ea40738.png"
+  },
+  {
+   "preset": "mask-as-picture",
+   "hands": "present",
+   "state": "scene+hands+through",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "2e75409c8ea40738a4323378126835d9de0bcc48c49e7bcb88610dc9302a602a",
+   "png": "png/2e75409c8ea40738.png"
+  },
+  {
+   "preset": "mask-as-picture",
+   "hands": "present",
+   "state": "scene",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "2e75409c8ea40738a4323378126835d9de0bcc48c49e7bcb88610dc9302a602a",
+   "png": "png/2e75409c8ea40738.png"
+  },
+  {
+   "preset": "mask-as-picture",
+   "hands": "present",
+   "state": "scene+through",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "2e75409c8ea40738a4323378126835d9de0bcc48c49e7bcb88610dc9302a602a",
+   "png": "png/2e75409c8ea40738.png"
+  },
+  {
+   "preset": "mask-as-picture",
+   "hands": "present",
+   "state": "hands",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "mask-as-picture",
+   "hands": "present",
+   "state": "hands+through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "mask-as-picture",
+   "hands": "present",
+   "state": "none",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "mask-as-picture",
+   "hands": "present",
+   "state": "through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "cut-out",
+   "hands": "present",
+   "state": "scene+hands",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "a0abb485a6c1ca6a62fc7ea3ae31e0fbc0950444ce0cf7313858c95e07a5763d",
+   "png": "png/a0abb485a6c1ca6a.png"
+  },
+  {
+   "preset": "cut-out",
+   "hands": "present",
+   "state": "scene+hands+through",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "a0abb485a6c1ca6a62fc7ea3ae31e0fbc0950444ce0cf7313858c95e07a5763d",
+   "png": "png/a0abb485a6c1ca6a.png"
+  },
+  {
+   "preset": "cut-out",
+   "hands": "present",
+   "state": "scene",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "a0abb485a6c1ca6a62fc7ea3ae31e0fbc0950444ce0cf7313858c95e07a5763d",
+   "png": "png/a0abb485a6c1ca6a.png"
+  },
+  {
+   "preset": "cut-out",
+   "hands": "present",
+   "state": "scene+through",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "a0abb485a6c1ca6a62fc7ea3ae31e0fbc0950444ce0cf7313858c95e07a5763d",
+   "png": "png/a0abb485a6c1ca6a.png"
+  },
+  {
+   "preset": "cut-out",
+   "hands": "present",
+   "state": "hands",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "cut-out",
+   "hands": "present",
+   "state": "hands+through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "cut-out",
+   "hands": "present",
+   "state": "none",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "cut-out",
+   "hands": "present",
+   "state": "through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "segment-motion",
+   "hands": "present",
+   "state": "scene+hands",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "0af84155993b2d4b92ce60f927931d39ff8af106e6da0d6f4178e30e273ffb24",
+   "png": "png/0af84155993b2d4b.png"
+  },
+  {
+   "preset": "segment-motion",
+   "hands": "present",
+   "state": "scene+hands+through",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "0af84155993b2d4b92ce60f927931d39ff8af106e6da0d6f4178e30e273ffb24",
+   "png": "png/0af84155993b2d4b.png"
+  },
+  {
+   "preset": "segment-motion",
+   "hands": "present",
+   "state": "scene",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "0af84155993b2d4b92ce60f927931d39ff8af106e6da0d6f4178e30e273ffb24",
+   "png": "png/0af84155993b2d4b.png"
+  },
+  {
+   "preset": "segment-motion",
+   "hands": "present",
+   "state": "scene+through",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "0af84155993b2d4b92ce60f927931d39ff8af106e6da0d6f4178e30e273ffb24",
+   "png": "png/0af84155993b2d4b.png"
+  },
+  {
+   "preset": "segment-motion",
+   "hands": "present",
+   "state": "hands",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "segment-motion",
+   "hands": "present",
+   "state": "hands+through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "segment-motion",
+   "hands": "present",
+   "state": "none",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "segment-motion",
+   "hands": "present",
+   "state": "through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "through-one-output",
+   "hands": "present",
+   "state": "scene+hands",
+   "route": "SCENE",
+   "hands_over": true,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "3018e785c4561fc271aa364f34c32158465f1f73236fdefce489bd6aa6012b28",
+   "png": "png/3018e785c4561fc2.png"
+  },
+  {
+   "preset": "through-one-output",
+   "hands": "present",
+   "state": "scene+hands+through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "bae49240a79f7ca0dd76b34daa29162a21a07c6a4821c66268b2b44e3254b53a",
+   "png": "png/bae49240a79f7ca0.png",
+   "wired": "acid.slot.2"
+  },
+  {
+   "preset": "through-one-output",
+   "hands": "present",
+   "state": "scene",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "61b9558b6e1da9a15f416a5218a4df2aed772fb439360a9f28e2288630793c9b",
+   "png": "png/61b9558b6e1da9a1.png"
+  },
+  {
+   "preset": "through-one-output",
+   "hands": "present",
+   "state": "scene+through",
+   "route": "SCENE+HANDS",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "61b9558b6e1da9a15f416a5218a4df2aed772fb439360a9f28e2288630793c9b",
+   "png": "png/61b9558b6e1da9a1.png"
+  },
+  {
+   "preset": "through-one-output",
+   "hands": "present",
+   "state": "hands",
+   "route": "none",
+   "hands_over": true,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "fe8f34697bec5ff8050a624adfe94cddee4ffd5c1007f2c578a2a112c57aedff",
+   "png": "png/fe8f34697bec5ff8.png"
+  },
+  {
+   "preset": "through-one-output",
+   "hands": "present",
+   "state": "hands+through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "through-one-output",
+   "hands": "present",
+   "state": "none",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "through-one-output",
+   "hands": "present",
+   "state": "through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "resize-faces",
+   "hands": "present",
+   "state": "scene+hands",
+   "route": "SCENE",
+   "hands_over": true,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "cc64dfa7aba056ac0023bdf5dc21d10b808988aea53b43d0e3724563063beaca",
+   "png": "png/cc64dfa7aba056ac.png"
+  },
+  {
+   "preset": "resize-faces",
+   "hands": "present",
+   "state": "scene+hands+through",
+   "route": "SCENE+HANDS",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "cc64dfa7aba056ac0023bdf5dc21d10b808988aea53b43d0e3724563063beaca",
+   "png": "png/cc64dfa7aba056ac.png"
+  },
+  {
+   "preset": "resize-faces",
+   "hands": "present",
+   "state": "scene",
+   "route": "SCENE",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "f130afc1a14847a57a7fa9b3bf8365df7e1651db57418d537fa51c82498c2272",
+   "png": "png/f130afc1a14847a5.png"
+  },
+  {
+   "preset": "resize-faces",
+   "hands": "present",
+   "state": "scene+through",
+   "route": "SCENE+HANDS",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "f130afc1a14847a57a7fa9b3bf8365df7e1651db57418d537fa51c82498c2272",
+   "png": "png/f130afc1a14847a5.png"
+  },
+  {
+   "preset": "resize-faces",
+   "hands": "present",
+   "state": "hands",
+   "route": "none",
+   "hands_over": true,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "fe8f34697bec5ff8050a624adfe94cddee4ffd5c1007f2c578a2a112c57aedff",
+   "png": "png/fe8f34697bec5ff8.png"
+  },
+  {
+   "preset": "resize-faces",
+   "hands": "present",
+   "state": "hands+through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "resize-faces",
+   "hands": "present",
+   "state": "none",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  },
+  {
+   "preset": "resize-faces",
+   "hands": "present",
+   "state": "through",
+   "route": "none",
+   "hands_over": false,
+   "size": [
+    960,
+    600
+   ],
+   "sha256": "b6783b14bd504ef174425dc8a4f9fb5d028decbaeb2b37de22f29318baa46d05",
+   "png": "png/b6783b14bd504ef1.png"
+  }
+ ]
+}
