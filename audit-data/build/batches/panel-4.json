@@ -62,8 +62,8 @@
        "id": "tests/test_graphview.py::test_the_page_has_no_scrollbar_and_the_canvas_keeps_its_width",
        "file": "tests/test_graphview.py",
        "lines": [
-        507,
-        519
+        498,
+        510
        ]
       }
      ]

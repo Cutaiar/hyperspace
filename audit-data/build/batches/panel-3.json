@@ -378,8 +378,8 @@
        "id": "tests/test_graphview.py::test_scale_is_what_saved_layouts_are_in",
        "file": "tests/test_graphview.py",
        "lines": [
-        501,
-        504
+        492,
+        495
        ]
       }
      ]
