@@ -1,6 +1,6 @@
 # Plan 94 — a body skeleton from the Kinect, and a body mask
 
-**Planned, not scheduled** (2026-11-28). Nothing is built. Size M–L: about
+**B1–B6 built** (2026-11-30; B7, the network term, not built). Planned 2026-11-28. Size M–L: about
 2–2.5 weeks of sessions to the body mask (step B6), the network term (B7)
 after and separate. Needs plan 93 (the cloud as a show's node, built) and the
 hand mask (#526, built). If 94 is taken by the time this is picked up,
@@ -345,23 +345,23 @@ Each step a PR; B1 first because every later step is tuned against it.
    grabbable like the hands, or only the mask's input for now?
 5. **Lanes.** Should joint positions and speeds also be control lanes (the
    hands' dance sources are the precedent, plan 24), or the mask only?
-</content>
-</invoke>
-<invoke name="Bash">
-<parameter name="command">cd /home/user/hyperspace/hyperspace-python && python3 - <<'EOF'
-p='docs/plans/README.md'
-s=open(p).read()
-anchor=next(l for l in s.splitlines() if l.startswith('- [`93-point-cloud-node.md`]'))
-entry='- [`94-body-skeleton.md`](94-body-skeleton.md) — plan 94, **planned, not scheduled** (2026-11-28; size M–L, needs 93 and the hand mask #526): a skeleton for one person seen by the Kinect, and a body mask (the "body quad") as the hand mask is the hands\'. An idealised skeleton of tubes, puppeteered: each frame is a suggestion, the fit a fixed budget of error minimisation over composable terms (centroids → tubes, tubes → data, free space, joint limits, collisions, rest pose, prediction, speed limit) from a predicted start, on downsampled centroids. What the code has, the depth and infrared networks researched (A2J the best candidate, as a term and the re-seed), what was dropped, build order B1–B7, five questions.'
-s=s.replace(anchor, anchor+'\n'+entry,1)
-open(p,'w').write(s)
-EOF
-git add docs/plans/94-body-skeleton.md docs/plans/README.md && git commit -q -m "Plan 94: a body skeleton from the Kinect, and a body mask (planned)
 
-The scoping of a body quad for the Kinect, as the hand mask is the hands':
-an idealised tube skeleton puppeteered by composable fit terms, the code
-it builds on, the depth and infrared networks researched, what was
-dropped, the build order and the owner's open questions.
+## What the build did (2026-11-30)
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_012HeFHyUAHzuE8YKH3wB8Jf" && git push -u origin claude/loving-feynman-yb88e2 2>&1 | tail -2
+B1–B6 were built in one cloud session; the owner's questions were answered
+with the recommendations above, as register rows 1221–1224 (pending the
+owner). Where the build left the design:
+
+- **The pose is the joints' positions**, not a root and joint rotations;
+  the bones are a stiff term and the torso is braced (row 1220).
+- **A limb search** places an arm or a leg afresh over 64 directions, at a
+  seed and whenever a limb loses its points; **the seed tries four
+  heights** and keeps the closest fit; **free space pushes only within
+  25 cm** of a measured surface (row 1227).
+- **The fit runs in a worker process**, not on the device's thread: on a
+  thread it took the interpreter lock from the frame thread (row 1225).
+- The recordings carry depth, view and gravity as optional keys, no
+  version bump (row 1226); `tools/kinect_record.py` records, and
+  `tools/body_replay.py` replays and draws a contact sheet.
+- No rig session was had: the recording of a real person and every check
+  on the Kinect are hand checks 985–992.

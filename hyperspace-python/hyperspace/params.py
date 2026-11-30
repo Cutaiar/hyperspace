@@ -88,6 +88,9 @@ from .media.transport import LOOPS as MEDIA_LOOPS
 from .tapers import Taper
 from .tapers import clamp as _clamp
 from .view import (
+    BODYMASK_FEATHER,
+    BODYMASK_GROW,
+    BODYMASK_QUADS,
     DELAY_DEPTH,
     DELAY_EVERY,
     DELAY_FRAMES_MAX,
@@ -108,6 +111,7 @@ from .view import (
     SEGMENT_MODES,
     SEGMENT_QUALITY,
     BackdropState,
+    BodyMaskState,
     CloudState,
     CutState,
     DelayState,
@@ -160,6 +164,8 @@ F_KEYS = 8
 # declared while its graph holds the entry (declare_cuts)
 # `handmask`: each hand mask's camera, grow, feather and invert, the loadable
 # patch's, declared while its graph holds the entry (declare_handmasks)
+# `bodymask`: each body mask's joints, grow, feather and invert, the loadable
+# patch's, declared while its graph holds the entry (declare_bodymasks)
 # `delay`: each delay node's depth and gap, the loadable patch's,
 # declared while its graph holds the delay (declare_delays)
 # `segment`: each segment node's mode, level, feather, smooth,
@@ -181,7 +187,7 @@ F_KEYS = 8
 # is about the hardware, and stays the meta controller's
 PATCH_GROUPS = ("view", "rot", "camera", "eye", "pattern", "fx", "media",
                       "backdrop", "switch", "resize", "matte", "cut", "segment", "key", "delay", "ghost",
-                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "mod")
+                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
 SHARED_META_GROUPS = ("tempo", "hands", "band", "master", "scene", "audio", "output",
@@ -2432,6 +2438,87 @@ def declare_handmasks(r: Registry, names: Iterable[str]) -> list[str]:
     return changed
 
 
+# ---- the body masks' values ----
+BODYMASK_GROUP = "bodymask"
+_BODYMASK_KEYS = ("quad", "grow", "feather", "invert")
+_BODYMASK_ID = re.compile(r"bodymask(?:\.(?:[2-9]|[1-9][0-9]+))?\.("
+                          + "|".join(_BODYMASK_KEYS) + ")")
+
+
+def bodymask_ids(name: str) -> list[str]:
+    """Body mask `name`'s params (`bodymask.2` → `bodymask.2.quad` …), in order."""
+    return [f"{name}.{k}" for k in _BODYMASK_KEYS]
+
+
+def is_bodymask_id(pid: str) -> bool:
+    """Is `pid` one of a body mask's values — one that exists only while a
+    loadable patch's graph holds that body mask (as `is_handmask_id`)?"""
+    return bool(_BODYMASK_ID.fullmatch(pid))
+
+
+def _bodymask_state(r: Registry) -> dict[str, BodyMaskState]:
+    """The states the body mask params write, name → `BodyMaskState`: the
+    view state's (`ViewState.bodymasks`), kept by `build_registry` as
+    `r.bodymask_state`; a dict of the registry's own for one built without a
+    view (as `_handmask_state`)."""
+    state = getattr(r, "bodymask_state", None)
+    if not isinstance(state, dict):
+        state = {}
+        vars(r)["bodymask_state"] = state
+    return state
+
+
+_BODYMASK_TIPS = {
+    "quad": "Which of the body's joints {name}'s polygon joins: both hands and both feet, "
+            "the shoulders and hips, the hands and shoulders, or the head, hands and feet.",
+    "grow": "Pushes {name}'s polygon out by this many pixels, or pulls it in (negative).",
+    "feather": "The width of {name}'s soft edge, in pixels: 0 keeps a crisp edge.",
+    "invert": "{name} passes outside the body's polygon instead of inside it.",
+}
+
+
+def declare_bodymasks(r: Registry, names: Iterable[str]) -> list[str]:
+    """The body masks' params, as `declare_handmasks` does the hand masks':
+    for each body mask `names` holds, `quad` (an enum over `BODYMASK_QUADS`'
+    names), `grow` ±`BODYMASK_GROW` px, `feather` 0–`BODYMASK_FEATHER` px and
+    `invert` — group `bodymask` (a patch group), modulatable — over a
+    `BodyMaskState` made when first declared and kept while the name stays;
+    those of every body mask no longer named dropped, with their states.
+    Returns the ids that appeared or went."""
+    state = _bodymask_state(r)
+    want = {n: bodymask_ids(n) for n in names}
+    keep = {pid for ids in want.values() for pid in ids}
+    changed: list[str] = []
+    for p in [p for p in r if p.group == BODYMASK_GROUP and p.id not in keep]:
+        r.remove(p.id)
+        changed.append(p.id)
+    for name in [n for n in state if n not in want]:
+        del state[name]
+    for name, ids in want.items():
+        st = state.get(name)
+        if st is None:
+            st = state[name] = BodyMaskState()
+        for pid, key in zip(ids, _BODYMASK_KEYS, strict=True):
+            if pid in r:
+                continue
+            label = f"{name} {key}"
+            tip = _BODYMASK_TIPS[key].format(name=name)
+            got = _attr(st, key)
+            if key == "quad":
+                r.enum(pid, label, *got, [q for q, _ in BODYMASK_QUADS], group=BODYMASK_GROUP,
+                       tip=tip)
+            elif key == "invert":
+                r.toggle(pid, label, *got, group=BODYMASK_GROUP, tip=tip)
+            elif key == "grow":
+                r.continuous(pid, label, *got, lo=-BODYMASK_GROW, hi=BODYMASK_GROW,
+                             group=BODYMASK_GROUP, tip=tip)
+            else:
+                r.continuous(pid, label, *got, lo=0.0, hi=BODYMASK_FEATHER,
+                             group=BODYMASK_GROUP, tip=tip)
+            changed.append(pid)
+    return changed
+
+
 # ---- black is clear, on any picture node ----
 KEY_GROUP = "key"
 KEY_PREFIX = "key."
@@ -2956,6 +3043,15 @@ def build_patch(view, bank=None, fx=None, ghost=None, media=None, *,
         except AttributeError:            # (a view without the field: the registry's own)
             pass
     vars(r)["handmask_state"] = handmasks       # (as `_key_state`)
+    # the body masks' values likewise (`ViewState.bodymasks`)
+    bodymasks = getattr(view, "bodymasks", None)
+    if not isinstance(bodymasks, dict):
+        bodymasks = {}
+        try:
+            view.bodymasks = bodymasks
+        except AttributeError:            # (a view without the field: the registry's own)
+            pass
+    vars(r)["bodymask_state"] = bodymasks
     # The segments' values likewise (`ViewState.segments`)
     segments = getattr(view, "segments", None)
     if not isinstance(segments, dict):

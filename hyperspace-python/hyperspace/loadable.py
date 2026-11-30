@@ -154,6 +154,7 @@ from .library import (
 from .media import channels as media_channels
 from .modifiers import Modifier
 from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadable.* names
+    BODYMASK_GROUP,
     CUT_GROUP,
     DELAY_GROUP,
     DEPTH_TAPER,
@@ -171,6 +172,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     UNITS,
     UNITS_KEY,
     declare_backdrops,
+    declare_bodymasks,
     declare_clouds,
     declare_cuts,
     declare_delays,
@@ -182,6 +184,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     declare_segments,
     declare_switches,
     is_backdrop_id,
+    is_bodymask_id,
     is_cloud_id,
     is_cut_id,
     is_delay_id,
@@ -451,11 +454,11 @@ class GraphSection:
         """The node instances `spec` declares (None: none), by kind — what a landing
         settles: ``fx`` (the effect instances that exist, `FxState.held`'s word),
         ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
-        ``segment``, ``key`` (the nodes keyed) and ``handmask``."""
+        ``segment``, ``key`` (the nodes keyed), ``handmask`` and ``bodymask``."""
         if spec is None:
             return {"fx": frozenset(), "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
-                    "handmask": [], "backdrop": [], "scene": []}
+                    "handmask": [], "bodymask": [], "backdrop": [], "scene": []}
         return {"fx": frozenset(spec.effect_names()),
                 "switch": [sw.name for sw in spec.switches],
                 "resize": [z.name for z in spec.resizes],
@@ -464,6 +467,7 @@ class GraphSection:
                 "matte": [m.name for m in spec.mattes],
                 "cut": [c.name for c in spec.cuts],
                 "handmask": [x.name for x in spec.handmasks],
+                "bodymask": [x.name for x in spec.bodymasks],
                 "segment": [x.name for x in spec.segments],
                 # the point clouds, by their entries
                 "cloud": [c.name for c in spec.clouds],
@@ -495,6 +499,8 @@ class GraphSection:
         declare_cuts(reg, names["cut"])
         # each hand mask's values, by its entry, as a cut's
         declare_handmasks(reg, names["handmask"])
+        # each body mask's values, likewise
+        declare_bodymasks(reg, names["bodymask"])
         # each segment's values, by its entry, as a cut's
         declare_segments(reg, names["segment"])
         # each keyed node's black is clear, by the section's `keys`
@@ -576,7 +582,7 @@ GROUP_BAD = "groups: an entry that is not a group, ignored"
 # resize's values, a matte's, a cut's or a segment's) — and the effects',
 # whose module loadable patches are retired outright: a save writes no fx label
 NO_MODULE = ("macro", modifiers.GROUP, SWITCH_GROUP, DELAY_GROUP, RESIZE_GROUP, MATTE_GROUP, CUT_GROUP,
-             HANDMASK_GROUP,
+             HANDMASK_GROUP, BODYMASK_GROUP,
              SEGMENT_GROUP, FX_GROUP)
 # the groups whose module presets are retired
 # (`library.RETIRED_MODULES`): a file that still names one keeps the label
@@ -890,6 +896,7 @@ class LoadedPatch:
                   and not is_instance_id(k) and not is_switch_id(k)
                   and not is_resize_id(k) and not is_delay_id(k)
                   and not is_matte_id(k) and not is_cut_id(k) and not is_handmask_id(k)
+                  and not is_bodymask_id(k)
                   and not is_segment_id(k) and not is_key_id(k) and not is_cloud_id(k)
                   and not is_backdrop_id(k) and not is_eye_id(k)}
         doc = {"schema": SAVE_SCHEMA, "name": UNTITLED_PATCH, "values": values,
@@ -958,6 +965,7 @@ class LoadedPatch:
                 notes.append(f"{pid} is a modifier's: set in its entry, ignored")
             elif (is_instance_id(pid) or is_switch_id(pid) or is_resize_id(pid) or is_delay_id(pid)
                   or is_matte_id(pid) or is_cut_id(pid) or is_handmask_id(pid)
+                  or is_bodymask_id(pid)
                   or is_segment_id(pid) or is_key_id(pid) or is_cloud_id(pid) or is_backdrop_id(pid)
                   or is_eye_id(pid)
                   or schema.effect_of(pid) is not None):

@@ -102,6 +102,7 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 
+from . import bodytrack, skeleton
 from .players import THERE, UNLISTED, UNPLUGGED
 
 # the open-retry schedule — midi.Ports' (RECONNECT_S, RECONNECT_FAST,
@@ -1092,9 +1093,10 @@ def _hex_rgb(v) -> tuple[int, int, int] | None:
     if len(h) != 6:
         return None
     try:
-        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
     except ValueError:
         return None
+    return r, g, b
 
 
 def pad_effects(vals: dict[int, float], identity) -> object:
@@ -1445,16 +1447,29 @@ class PointCloud:
                 f"{', colors' if self.colors is not None else ''})")
 
 
+# a recording's `view`: how its clouds were made from its depth pictures
+# (`kinect.deproject`), in this order — focal length (px), the full
+# picture's width and height (px), `centre` (m), `mirror` (0 or 1), `step`
+CLOUD_VIEW_KEYS = ("focal", "width", "height", "centre", "mirror", "step")
+
+
 @dataclass(frozen=True)
 class CloudFile:
     """A recorded point-cloud sequence as `read_clouds` gives it: `rate`
     frames per second, `offsets` (F + 1) into the concatenated `points`
-    (and `colors`, or None), so frames may differ in size."""
+    (and `colors`, or None), so frames may differ in size. A recording
+    from a depth sensor may also hold each frame's depth picture (`depth`,
+    F×h×w uint16 millimetres, at any fraction of the full picture), how the
+    clouds were made from them (`view`, `CLOUD_VIEW_KEYS` → value) and the
+    accelerometer's reading per frame (`accel`, F×3 m/s², NaN where none)."""
 
     points: np.ndarray
     offsets: np.ndarray
     rate: float
     colors: np.ndarray | None = None
+    depth: np.ndarray | None = None
+    view: dict | None = None
+    accel: np.ndarray | None = None
 
     def __len__(self) -> int:
         return len(self.offsets) - 1
@@ -1464,15 +1479,32 @@ class CloudFile:
         a, b = int(self.offsets[i]), int(self.offsets[i + 1])
         return self.points[a:b], (None if self.colors is None else self.colors[a:b])
 
+    def picture(self, i: int) -> np.ndarray | None:
+        """Frame `i`'s depth picture (read-only), or None when not recorded."""
+        return None if self.depth is None else self.depth[i]
 
-def write_clouds(path: Path | str, frames, rate: float, colors=None) -> Path:
+    def gravity(self, i: int) -> tuple[float, float, float] | None:
+        """Frame `i`'s accelerometer reading, or None when not recorded."""
+        if self.accel is None or not np.isfinite(self.accel[i]).all():
+            return None
+        x, y, z = (float(v) for v in self.accel[i])
+        return x, y, z
+
+
+def write_clouds(path: Path | str, frames, rate: float, colors=None, *, depth=None,
+                 view: dict | None = None, accel=None) -> Path:
     """A point-cloud sequence to `path` (.npz, version 1): `frames` a list
     of N×3 arrays (N may differ per frame), `colors` None or one N×3 RGB
     0–1 array per frame. The file holds ``version`` (1), ``rate`` (frames
     per second), ``offsets`` (int64, F + 1: frame i is
     ``points[offsets[i]:offsets[i + 1]]``), ``points`` (float32, M×3,
     every frame concatenated) and, when given, ``colors`` (float32, M×3)
-    — plain numpy, so a recorder in any tool can write one."""
+    — plain numpy, so a recorder in any tool can write one.
+
+    A depth sensor's recording may add ``depth`` (one h×w uint16 picture
+    a frame, all the same size), ``view`` (float64, `CLOUD_VIEW_KEYS` in
+    order; needs `depth`) and ``accel`` (float64 F×3, a frame's None as
+    NaN). A reader that knows none of them plays the points as before."""
     pts = [np.asarray(f, dtype=np.float32).reshape(-1, 3) for f in frames]
     if not pts:
         raise ValueError("a cloud file needs at least one frame")
@@ -1487,6 +1519,23 @@ def write_clouds(path: Path | str, frames, rate: float, colors=None) -> Path:
         if [len(c) for c in cols] != [len(f) for f in pts]:
             raise ValueError("colors must be one N×3 array per frame, N as its points")
         data["colors"] = np.concatenate(cols)
+    if depth is not None:
+        pics = np.stack([np.asarray(d) for d in depth])
+        if pics.ndim != 3 or len(pics) != len(pts) or not np.issubdtype(pics.dtype, np.integer):
+            raise ValueError("depth must be one h×w picture of whole millimetres per frame")
+        data["depth"] = pics.astype(np.uint16)
+        if view is not None:
+            missing = [k for k in CLOUD_VIEW_KEYS if k not in view]
+            if missing:
+                raise ValueError(f"view lacks {', '.join(missing)}")
+            data["view"] = np.array([float(view[k]) for k in CLOUD_VIEW_KEYS])
+    elif view is not None:
+        raise ValueError("a view says how depth pictures were made: give the depth too")
+    if accel is not None:
+        acc = np.array([(np.nan,) * 3 if a is None else a for a in accel], np.float64)
+        if acc.shape != (len(pts), 3):
+            raise ValueError("accel must be one (x, y, z) or None per frame")
+        data["accel"] = acc
     path = Path(path)
     np.savez_compressed(path, **data)
     return path
@@ -1510,13 +1559,26 @@ def read_clouds(path: Path | str) -> CloudFile:
         offsets = np.array(z["offsets"], dtype=np.int64)
         points = _frozen(z["points"], "points")
         colors = _frozen(z["colors"], "colors", len(points)) if "colors" in keys else None
+        depth = np.array(z["depth"]) if "depth" in keys else None
+        vrow = np.array(z["view"], np.float64) if "view" in keys else None
+        accel = np.array(z["accel"], np.float64) if "accel" in keys else None
     if not (np.isfinite(rate) and rate > 0):
         raise ValueError(f"{name}: rate {rate} is not a positive number")
     if (offsets.ndim != 1 or len(offsets) < 2 or offsets[0] != 0
             or offsets[-1] != len(points) or np.any(np.diff(offsets) < 0)):
         raise ValueError(f"{name}: offsets do not walk the {len(points)} points")
-    offsets.flags.writeable = False
-    return CloudFile(points, offsets, rate, colors)
+    frames = len(offsets) - 1
+    if depth is not None and (depth.ndim != 3 or len(depth) != frames or depth.dtype != np.uint16):
+        raise ValueError(f"{name}: depth is not one uint16 picture a frame")
+    if vrow is not None and (depth is None or vrow.shape != (len(CLOUD_VIEW_KEYS),)):
+        raise ValueError(f"{name}: view is not {len(CLOUD_VIEW_KEYS)} numbers beside depth")
+    if accel is not None and accel.shape != (frames, 3):
+        raise ValueError(f"{name}: accel is not one reading a frame")
+    for a in (offsets, depth, accel):
+        if a is not None:
+            a.flags.writeable = False
+    view = None if vrow is None else dict(zip(CLOUD_VIEW_KEYS, (float(v) for v in vrow), strict=True))
+    return CloudFile(points, offsets, rate, colors, depth, view, accel)
 
 
 class CloudDevice(Base):
@@ -1542,6 +1604,7 @@ class CloudDevice(Base):
         super().__init__(role, entry, ctx, io=io)
         self.cloud: PointCloud | None = None     # the frame published last; None until polled
         self._start: float | None = None
+        self.tracker: bodytrack.BodyTracker | None = None
 
     @property
     def file(self) -> Path:
@@ -1573,6 +1636,7 @@ class CloudDevice(Base):
             raise ValueError(f"rate = {r!r} is not a positive number of frames per second")
         self.io = read_clouds(self.file)
         self.cloud, self._start = None, None
+        self.tracker = _new_tracker(self.tracker, f"cloud-{self.role}")
 
     @property
     def last(self) -> str:
@@ -1598,12 +1662,41 @@ class CloudDevice(Base):
             k = min(k, len(io) - 1)
         if self.cloud is not None and self.cloud.frame == k:
             return
-        pts, cols = io.frame(k % len(io))
+        i = k % len(io)
+        pts, cols = io.frame(i)
         self.cloud = PointCloud(pts, now, k, cols)
+        tr = self.tracker
+        if tr is not None and tr.wanted:
+            v = io.view
+            view = None if v is None else skeleton.View(
+                v["focal"], int(v["width"]), int(v["height"]), v["centre"], bool(v["mirror"]),
+                int(v["step"]))
+            g = io.gravity(i)
+            up = None if g is None or v is None else skeleton.up_from_accel(g, bool(v["mirror"]))
+            tr.offer(self.cloud.points, now, k, depth=io.picture(i) if view else None,
+                     view=view, up=up)
+
+    @property
+    def body(self) -> skeleton.Body | None:
+        """The newest body fitted to this recording (`bodytrack`), or None."""
+        return None if self.tracker is None else self.tracker.body
 
     def close(self) -> None:
         self.cloud, self._start = None, None
+        if self.tracker is not None:
+            self.tracker.close()
         super().close()
+
+
+def _new_tracker(old: bodytrack.BodyTracker | None, name: str) -> bodytrack.BodyTracker:
+    """A fresh tracker for a device opening (its thread starts on the first
+    ask), keeping the fit's settings of the one it had."""
+    if old is not None:
+        old.close()
+    t = bodytrack.BodyTracker(name)
+    if old is not None:
+        t.fit = t.skeleton.fit = old.fit
+    return t
 
 
 def kinds() -> dict[str, type[Base]]:
@@ -2052,6 +2145,20 @@ class DeviceRegistry:
             if c is not None and d.role in self._opened:
                 out[f"{CLOUD_SCHEME}:{d.role}"] = c
         return out
+
+    def body(self, role: str) -> skeleton.Body | None:
+        """The newest body fitted to the cloud of device `role`, asking for
+        it (`bodytrack.BodyTracker.want`: a device fits a body only while
+        something has asked lately), or None: no such device open, none with
+        a cloud, or no person found yet."""
+        if role not in self._opened:
+            return None
+        d = self.get(role)
+        tr = getattr(d, "tracker", None)
+        if tr is None:
+            return None
+        tr.want()
+        return tr.body
 
     def media_feeds(self) -> dict:
         """The live media feeds the open devices have found,

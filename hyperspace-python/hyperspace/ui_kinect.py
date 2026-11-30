@@ -22,6 +22,14 @@ thread; the pane never touches libfreenect and never waits):
   rewrites a role's entry, and the entry is a file two Macs share. The pane
   says so; to keep a placement, edit the entry.
 
+**Body** (a device with a `tracker`, `bodytrack.BodyTracker`): *fit a body*
+asks the tracker for the body while the pane is open (a body mask asks too);
+the fit's state, confidence, residual, height and cost; the skeleton seen
+from the front, mirrored as the cloud; each term's weight (0 is off) beside
+its share of the cost after the last settle; the settle's budget; the
+person's height (0: measured); **re-seed** (forget the person). The weights
+are the tracker's for this run and are not saved.
+
 A control the device cannot use now is drawn disabled, with the word why
 beside it (`Telemetry.can`). **Telemetry**: the model, the status, the
 rates, the counts, how much of the picture read, the nearest and median
@@ -39,7 +47,7 @@ from functools import lru_cache
 
 from imgui_bundle import imgui
 
-from . import ui
+from . import skeleton, ui
 from .dkit.tokens import SPACE
 from .kinect import (
     EXPOSURE_MAX,
@@ -73,6 +81,14 @@ RADAR_TIP = ("The Kinect from above, the sensor at the bottom. The grey fan is w
              "The red wireframe is your near / far / centre: what the cloud keeps. Mirror flips it as "
              "it flips the cloud.")
 
+BODY_ID = "kinect.body"
+BODY_H = 150.0                      # the skeleton's front view, px high
+BODY_SPAN = 2.4                     # metres the front view's height spans
+BODY_TIP = ("The fitted skeleton seen from the sensor, mirrored as the cloud: bright where the "
+            "fit is sure of a joint, dim where it is not; the person's left hand ringed.")
+BODY_NOT_SAVED = "the weights are this run's: they are not saved"
+TERM_TIPS = {t.name: t.label for t in skeleton.TERMS}
+
 VIDEO_LABELS = (("off", "off"), ("color", "colour"), ("ir", "infrared"))
 
 
@@ -86,7 +102,8 @@ def is_kinect_node(n) -> bool:
 
 def _state(panel, role: str) -> dict:
     all_ = panel.__dict__.setdefault(KEY, {})
-    return all_.setdefault(role, {"tilt": None, "ir": None, "exposure": None, "held": set()})
+    return all_.setdefault(role, {"tilt": None, "ir": None, "exposure": None, "held": set(),
+                                  "body": False})
 
 
 def _gap(n: float = 2) -> None:
@@ -140,6 +157,9 @@ def body(panel, dev) -> None:
 
     _status(dev, t)
     _radar(dev, t)
+    tracker = getattr(dev, "tracker", None)
+    if tracker is not None:
+        _body(dev, tracker, st)
     _tilt(dev, t, st, why("tilt"))
     _led(dev, t, why("led"))
     _infrared(dev, t, st, why("ir"))
@@ -281,6 +301,99 @@ frustum, no readings."""
     imgui.pop_font()
     if hovered:
         ui.tooltip(RADAR_TIP)
+
+
+def _body(dev, tracker, st: dict) -> None:
+    """The body fit: on or off for the pane, what it found, the front view,
+    the terms' weights and shares, the budget, the height and a re-seed."""
+    _head("body")
+    changed, on = ui.checkbox("fit a body##kinect.body.on", bool(st["body"]))
+    if changed:
+        st["body"] = on
+    _tip("Fits one person's skeleton to the cloud while this is on (a body mask fits one too).")
+    if st["body"]:
+        tracker.want()
+    b = tracker.body
+    if not tracker.wanted:
+        _why("not fitting: nothing asks for the body")
+    elif b is None:
+        _why("no person found yet")
+    else:
+        _kv("state", f"{b.state} · {b.confidence:.0%} sure")
+        rms = f"{b.residual * 100:.1f} cm" if b.residual < 1e3 else "—"
+        _kv("fit", f"{rms} off · {b.height:.2f} m tall")
+        _kv("cost", f"{b.settle_ms:.1f} ms · {tracker.rate:.0f} fits/s · {tracker.drops} dropped")
+    if tracker.error:
+        _why(tracker.error)
+    _front(b)
+    fit = tracker.fit
+    shares = b.shares if b is not None else {}
+    for t in skeleton.TERMS:
+        imgui.text_colored(ui.DIM, ui.fit_text(t.label, ui.LABEL_W - SPACE[2]))
+        imgui.same_line(ui.LABEL_W)
+        share = shares.get(t.name)
+        tail = "off" if not fit.weights.get(t.name, 0.0) else (
+            "—" if share is None else f"{share:.0%}")
+        room = imgui.get_content_region_avail().x
+        imgui.set_next_item_width(max(room - imgui.calc_text_size("100%").x - SPACE[3], 20.0))
+        ok, w = imgui.slider_float(f"##kinect.body.{t.name}", float(fit.weights.get(t.name, 0.0)),
+                                   0.0, skeleton.WEIGHT_MAX, "%.3g",
+                                   imgui.SliderFlags_.logarithmic)
+        _tip(f"{t.label}: its weight (0 is off), and its share of the cost after the last settle")
+        if ok:
+            fit.weights[t.name] = max(float(w), 0.0)
+        imgui.same_line()
+        imgui.text_colored(ui.TEXT if tail not in ("off", "—") else ui.FAINT, tail)
+    imgui.text_colored(ui.DIM, "budget")
+    imgui.same_line(ui.LABEL_W)
+    imgui.set_next_item_width(-1)
+    ok, n = imgui.slider_int("##kinect.body.iterations", int(fit.iterations), 1, 30,
+                             "%d steps a frame")
+    if ok:
+        fit.iterations = int(n)
+    imgui.text_colored(ui.DIM, "height")
+    imgui.same_line(ui.LABEL_W)
+    imgui.set_next_item_width(-1)
+    ok, h = imgui.slider_float("##kinect.body.height", float(fit.height or 0.0), 0.0,
+                               skeleton.HEIGHT_MAX, "%.2f m" if fit.height else "measured")
+    _tip("The person's height: 0 measures it when the fit is seeded")
+    if ok:
+        fit.height = float(h) if h >= skeleton.HEIGHT_MIN else None
+    if ui.chip("re-seed##kinect.body.reseed"):
+        tracker.reset()
+    _tip("Forget the person: the next frame places the skeleton afresh")
+    _why(BODY_NOT_SAVED)
+
+
+def _front(b) -> None:
+    """The skeleton from the front: x across (mirrored as the cloud is drawn),
+    y up, `BODY_SPAN` metres high, centred on the pelvis."""
+    w = max(imgui.get_content_region_avail().x, 40.0)
+    imgui.invisible_button(f"##{BODY_ID}", imgui.ImVec2(w, BODY_H))
+    hovered = imgui.is_item_hovered()
+    r0, r1 = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    dl = imgui.get_window_draw_list()
+    dl.add_rect(r0, r1, ui.u32(ui.LINE))
+    if b is not None:
+        p = b.joints
+        k = BODY_H / BODY_SPAN
+        cx, cy = (r0.x + r1.x) / 2, (r0.y + r1.y) / 2
+        mid = p[skeleton.J["pelvis"]]
+
+        def at(j: int) -> imgui.ImVec2:
+            x = cx + (float(p[j][0]) - float(mid[0])) * k
+            y = cy - (float(p[j][1]) - float(mid[1])) * k
+            return imgui.ImVec2(min(max(x, r0.x), r1.x), min(max(y, r0.y), r1.y))
+
+        sure = ui.TEXT if b.state == "tracking" else ui.DIM if b.state == "seeking" else ui.RED
+        for a, c in zip(skeleton.TUBE_A, skeleton.TUBE_B, strict=True):
+            dl.add_line(at(int(a)), at(int(c)), ui.u32(sure), 1.5)
+        for j in range(skeleton.NJ):
+            col = ui.TEXT if float(b.joint_confidence[j]) >= 0.5 else ui.FAINT
+            dl.add_circle_filled(at(j), 2.5, ui.u32(col), 8)
+        dl.add_circle(at(skeleton.J["l_wrist"]), 5.0, ui.u32(ui.RED), 12, 1.5)
+    if hovered:
+        ui.tooltip(BODY_TIP)
 
 
 def _ask(dev, kind: str, value=None) -> None:

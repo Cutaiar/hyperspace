@@ -32,3 +32,20 @@ device listed under another role is picked on the node's menu (device ▸).
 Channel B's slot 2 (`media.b.slot`) puts the colour camera on the faces.
 Bass fattens the points, a mid band bends harder, a high band turns the hue
 faster, and two bands spin W. `cloud.scale` is how big you are.
+
+## The body fit
+
+`kinect-body` is the quick test of the body fitted to the cloud (`skeleton.py`)
+and the body mask: the cloud node on `room`, a `bodymask` on it cutting the
+scene. Stand 1.5–3 m away.
+
+| Switch | Look |
+| --- | --- |
+| 1 | Your cloud cut to the body mask: the polygon your hands and shoulders make |
+| 2 | The whole cloud, the room with it |
+| 3 | The raw depth |
+
+The mask's `quad` is hands and shoulders, which works with the feet out of
+view (the sensor at chest height sees them only from about 3 m); hands and feet
+needs them in view. Select the Kinect's device node on GRAPH and tick *fit a
+body* to see the skeleton, its state and each term's share in the pane.

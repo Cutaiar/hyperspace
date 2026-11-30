@@ -14,7 +14,7 @@ from support.loadable import boot
 from support.modulator_wiring import make_app
 
 from hyperspace import params, view
-from hyperspace.view import HANDMASK_EYES, MatteState, SegmentState
+from hyperspace.view import BODYMASK_QUADS, HANDMASK_EYES, MatteState, SegmentState
 
 
 def _switch():
@@ -164,7 +164,28 @@ def _handmask():
     assert list(reg.handmask_state) == ["handmask"]
 
 
-@pytest.mark.parametrize("check", [_switch, _delay, _resize, _segment, _matte, _handmask],
+def _bodymask():
+    reg = params.Registry()
+    params.declare_bodymasks(reg, ["bodymask", "bodymask.2"])
+    ids = [p.id for p in reg if p.group == params.BODYMASK_GROUP]
+    assert ids == [*params.bodymask_ids("bodymask"), *params.bodymask_ids("bodymask.2")]
+    assert params.bodymask_ids("bodymask") == ["bodymask.quad", "bodymask.grow",
+                                                "bodymask.feather", "bodymask.invert"]
+    assert all(params.is_bodymask_id(i) for i in ids)
+    assert not params.is_bodymask_id("bodymask.eye") and not params.is_bodymask_id("handmask.grow")
+    assert params.BODYMASK_GROUP in params.PATCH_GROUPS
+    reg["bodymask.2.quad"].set(1)
+    assert reg["bodymask.quad"].choices == [q for q, _ in BODYMASK_QUADS]
+    assert all(reg[i].modulatable for i in ids)
+    assert reg.bodymask_state["bodymask.2"].quad == 1
+    params.declare_bodymasks(reg, ["bodymask"])
+    assert [p.id for p in reg if p.group == params.BODYMASK_GROUP] == \
+        params.bodymask_ids("bodymask")
+    assert list(reg.bodymask_state) == ["bodymask"]
+
+
+@pytest.mark.parametrize("check", [_switch, _delay, _resize, _segment, _matte, _handmask,
+                                   _bodymask],
                          ids=lambda f: f.__name__.strip("_"))
 def test_a_nodes_params_come_and_go_with_it(check):
     check()

@@ -270,6 +270,31 @@ class HandMaskState:
     invert: bool = False
 
 
+# the body mask (`bodymask[.n]`): the four joints of a fitted body
+# (`skeleton.JOINTS`' names) its quadrilateral is made of, by choice
+BODYMASK_QUADS = (("hands and feet", ("l_wrist", "r_wrist", "r_ankle", "l_ankle")),
+                  ("shoulders and hips", ("l_shoulder", "r_shoulder", "r_hip", "l_hip")),
+                  ("hands and shoulders", ("l_wrist", "l_shoulder", "r_shoulder", "r_wrist")),
+                  ("head, hands and feet", ("head", "l_wrist", "l_ankle", "r_ankle", "r_wrist")))
+BODYMASK_GROW = 64.0      # the most px a body mask grows (or shrinks) its polygon by
+BODYMASK_FEATHER = 32.0   # the most px a body mask's soft edge spans
+
+
+@dataclass
+class BodyMaskState:
+    """One body mask's values (`bodymask[.n].*`: params.declare_bodymasks),
+    read once a frame by the renderer (`ViewState.bodymasks`,
+    `graph.Frame.bodymasks`): `quad` an index into `BODYMASK_QUADS` (which
+    joints the polygon is made of), `grow` px the polygon is pushed out
+    (negative: pulled in), `feather` the soft edge's width in px (0: a
+    one-pixel anti-aliased edge), `invert`. A value, never a rebuild."""
+
+    quad: int = 0
+    grow: float = 0.0
+    feather: float = 0.0
+    invert: bool = False
+
+
 # A segment's modes — a person model (the worker's), a
 # background model (motion: GLSL on the frame thread), and any subject
 # (declared, refused in words) — and the model's levels
@@ -413,6 +438,9 @@ class ViewState(writes.Observed):
     # the hand masks' values (`handmask[.n].*`, declared from the loadable
     # patch's graph: params.declare_handmasks) — hand mask name → its state
     handmasks: dict[str, HandMaskState] = field(default_factory=dict)
+    # the body masks' values (`bodymask[.n].*`, declared from the loadable
+    # patch's graph: params.declare_bodymasks) — body mask name → its state
+    bodymasks: dict[str, BodyMaskState] = field(default_factory=dict)
     # each keyed node's black is clear (`key.<node>.*`, declared from
     # the loadable patch's graph `"keys"`: params.declare_keys) — node → its state
     keys: dict[str, KeyState] = field(default_factory=dict)

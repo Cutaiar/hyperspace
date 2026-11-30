@@ -130,6 +130,9 @@ from .field import SHAPE_EXTENT
 from .geometry import EYE_DISTANCE, EYE_FOV, EYE_NEAR, eye_matrix, turn_matrix
 from .outputs import View
 from .view import (
+    BODYMASK_FEATHER,
+    BODYMASK_GROW,
+    BODYMASK_QUADS,
     DELAY_BEATS,
     DELAY_EVERY,
     HANDMASK_EYES,
@@ -146,6 +149,7 @@ from .view import (
     SEGMENT_LEARN,
     SEGMENT_MODES,
     SEGMENT_QUALITY,
+    BodyMaskState,
     CloudState,
     CutState,
     DelayState,
@@ -451,9 +455,9 @@ _PLACE_NODE = re.compile(rf"scene|history|lookback|hands(?:\.{_INSTANCE})?(?:\.l
 # the wired frame's `copy` (`copy.<n>`, read only to migrate it to an
 # effect's slot), the source word `ground`, the mask nodes `matte`
 # (`matte.<n>`), `cut` (`cut.<n>`) and `segment` (`segment.<n>`), and the
-# hand mask (`handmask.<n>`)
+# hand mask (`handmask.<n>`) and the body mask (`bodymask.<n>`)
 RESERVED = ("frame", "fx", "pattern", "shape", "backdrop", "switch", "delay", "resize", "echo",
-            "copy", "ground", "matte", "cut", "segment", "cloud", "handmask")
+            "copy", "ground", "matte", "cut", "segment", "cloud", "handmask", "bodymask")
 _PLACE_EFFECT = re.compile(rf"(?!(?:{'|'.join(RESERVED)})(?![a-z0-9_]))"
                            rf"[a-z][a-z0-9_]*(?:\.{_INSTANCE})?")
 PLACE_WORDS = {"after": "scene, hands, hands.2 …, history, output.1 …, or an effect",
@@ -721,6 +725,7 @@ _MATTE = re.compile(rf"matte(?:\.{_INSTANCE})?")         # `matte`, `matte.2` �
 _CUT = re.compile(rf"cut(?:\.{_INSTANCE})?")             # `cut`, `cut.2` …
 _SEGMENT = re.compile(rf"segment(?:\.{_INSTANCE})?")     # `segment`, `segment.2` …
 _HANDMASK = re.compile(rf"handmask(?:\.{_INSTANCE})?")   # the hand mask: `handmask`, `handmask.2` …
+_BODYMASK = re.compile(rf"bodymask(?:\.{_INSTANCE})?")   # the body mask: `bodymask`, `bodymask.2` …
 _CLOUD = re.compile(rf"cloud(?:\.{_INSTANCE})?")         # `cloud`, `cloud.2` …
 _BACKDROP = re.compile(rf"backdrop(?:\.{_INSTANCE})?")   # `backdrop`, `backdrop.2` …
 _SCENE = re.compile(rf"scene\.{_INSTANCE}")             # `scene.2` …
@@ -1250,6 +1255,38 @@ NODE_KINDS["handmask"] = _handmask_entry
 
 
 @dataclass(frozen=True)
+class BodyMaskAt:
+    """A body mask the loadable patch's graph adds: the polygon a cloud
+    node's fitted body makes on screen, as a mask — its joints, grow,
+    feather and invert values (`bodymask[.n].*`), never the entry —
+    `bodymask`, `bodymask.2` …"""
+
+    n: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
+            raise ValueError(f"bodymask instance {self.n!r}: a whole number from 1")
+
+    @property
+    def name(self) -> str:
+        return "bodymask" if self.n == 1 else f"bodymask.{self.n}"
+
+    def to_json(self) -> dict:
+        d: dict[str, Any] = {"kind": "bodymask"}
+        if self.n != 1:
+            d["instance"] = self.n
+        return d
+
+
+def _bodymask_entry(e: dict) -> BodyMaskAt:
+    _entry_keys(e, "bodymask", ("instance",))
+    return BodyMaskAt(_instance(e))
+
+
+NODE_KINDS["bodymask"] = _bodymask_entry
+
+
+@dataclass(frozen=True)
 class EchoAt:
     """A look-back frame as a source: `echo.<n>`, the ring's
     n-th newest commit (1 the newest, `OLD_ECHOES` the oldest). No input:
@@ -1352,6 +1389,8 @@ SEGMENT_IS_ITS_PINS = ("{name} makes its pictures on its pins: {name}.fg (the fo
 DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for the hands laid "
                "depth-aware")
 LAYER_TAKES_HANDS = "{dst} takes a hands node (hands, hands.2 …): the hands it draws"
+BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud, cloud.2 …): the body fitted "
+                        "to its points")
 HANDMASK_TAKES_HANDS = ("{dst} takes a hands node (hands, hands.2 …): the fingertips its "
                         "polygon is made of")
 
@@ -1709,6 +1748,7 @@ def _wired_kind(name: str) -> str | None:
                       ("matte", _MATTE),
                       ("cut", _CUT), ("segment", _SEGMENT), ("cloud", _CLOUD),
                       ("backdrop", _BACKDROP), ("handmask", _HANDMASK),
+                      ("bodymask", _BODYMASK),
                       ("scene", _SCENE)):
         if pat.fullmatch(name):
             return kind
@@ -1925,7 +1965,7 @@ del _cls
 # but a wire of a wired frame naming one of those declares it. (An effect's
 # slots are its entry's `slots`, `_WireCtx.slots`, never an entry of their own)
 DECLARED = ("composite", "switch", "delay", "resize", "echo", "matte",
-            "cut", "segment", "cloud", "handmask", *FRAME_KINDS)
+            "cut", "segment", "cloud", "handmask", "bodymask", *FRAME_KINDS)
 
 
 def d1_wires(effects) -> list[Wire]:
@@ -1986,6 +2026,8 @@ class _WireCtx:
     clouds: frozenset[str] = frozenset()
     # the hand masks declared (their names)
     handmasks: frozenset[str] = frozenset()
+    # the body masks declared (their names)
+    bodymasks: frozenset[str] = frozenset()
     # the backdrops declared (`backdrop` by a wire, `backdrop.<n>` by an entry)
     backdrops: frozenset[str] = frozenset({BACKDROP})
     # the scenes declared (`scene` by a wire, `scene.<n>` by an entry)
@@ -1998,7 +2040,7 @@ class _WireCtx:
                 "resize": self.resizes, "echo": self.echoes,
                 "lookback": self.lookbacks, "matte": self.mattes,
                 "cut": self.cuts, "segment": self.segments,
-                "cloud": self.clouds, "handmask": self.handmasks,
+                "cloud": self.clouds, "handmask": self.handmasks, "bodymask": self.bodymasks,
                 "backdrop": self.backdrops, "scene": self.scenes}.get(kind, frozenset())
 
 
@@ -2122,7 +2164,9 @@ WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY, "layer": IM
                # a point cloud is geometry, as the shape (into a scene)
                "cloud": GEOMETRY,
                # the hand mask: the polygon its hands' fingertips make, a mask
-               "handmask": MASK}
+               "handmask": MASK,
+               # the body mask: the polygon its cloud's fitted body makes, a mask
+               "bodymask": MASK}
 # every edge a port — a layer's and a guide's hands, the
 # look-back's cover mask, a composite's and an output's depth
 WIRED_TAKES: dict[str, dict[str, str]] = {
@@ -2144,17 +2188,21 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "cloud": {},
     # the hand mask takes a hands node (its fingertips), as a hands layer does
     "handmask": {"hands": GEOMETRY},
+    # the body mask takes a point cloud (the body fitted to it)
+    "bodymask": {"cloud": GEOMETRY},
 }
 WIRED_TO_WORDS = ("output.1 …, output.all (image, hands, guide, depth), scene.geometry, "
                   "shape.faces, backdrop.image / scene, hands.layer.hands …, "
                   "hands.guide.hands …, "
                   "pattern.media, an effect's or its slot's image or aux, a composite's under "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
-                  "matte's or a segment's image, a cut's image / mask, or a hand mask's hands")
+                  "matte's or a segment's image, a cut's image / mask, a hand mask's hands or a body mask's "
+                  "cloud")
 WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape, hands …, hands.layer …, "
                     "hands.guide …, backdrop, pattern, "
                     "an effect, an effect's slot (acid.slot.2 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.fg / .bg / .mask, a hand mask, "
+                    "a body mask, "
                     "a channel (channel.a …) or ground")
 # a picture into a mask port is refused with the converter's name; a mask
 # is promoted to a picture where one is taken, never the reverse
@@ -2253,6 +2301,8 @@ def _wired_error(w: Wire, ctx: _WireCtx) -> str | None:
         return LAYER_TAKES_HANDS.format(dst=w.dst)
     if kind == "handmask" and port == "hands" and src_kind != "hands":
         return HANDMASK_TAKES_HANDS.format(dst=w.dst)
+    if kind == "bodymask" and port == "cloud" and src_kind != "cloud":
+        return BODYMASK_TAKES_CLOUD.format(dst=w.dst)
     if makes == GEOMETRY and want != GEOMETRY and kind != "output":
         return GEOMETRY_INTO_SCENE.format(src=w.src)
     if makes == IMAGE and want == MASK:
@@ -2707,6 +2757,11 @@ class GraphSpec:
         return self._of("handmask")
 
     @property
+    def bodymasks(self) -> tuple[BodyMaskAt, ...]:
+        """The body masks the section adds, by instance."""
+        return self._of("bodymask")
+
+    @property
     def echoes(self) -> tuple[EchoAt, ...]:
         """The look-back frames the section reads, by index."""
         return self._of("echo")
@@ -2969,6 +3024,7 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None, *
                    segments=frozenset(x.name for x in spec.segments),
                    clouds=frozenset(c.name for c in spec.clouds),
                    handmasks=frozenset(x.name for x in spec.handmasks),
+                   bodymasks=frozenset(x.name for x in spec.bodymasks),
                    echoes=frozenset(e.name for e in spec.echoes),
                    placed={e.name: e.where for e in effects_at if e.placed},
                    wired=wired, slots=frozenset(x.name for x in spec.slots),
@@ -3669,6 +3725,13 @@ class Frame:
         return getattr(self.root.s, "handmasks", None) or {}
 
     @property
+    def bodymasks(self) -> dict[str, Any]:
+        """Each body mask's values this frame (body mask name → its
+        `view.BodyMaskState`): the view state's (`ViewState.bodymasks`) — a
+        value, never a rebuild."""
+        return getattr(self.root.s, "bodymasks", None) or {}
+
+    @property
     def segments(self) -> dict[str, Any]:
         """Each segment's values this frame (segment name → its
         `view.SegmentState`): the view state's (`ViewState.segments`, the
@@ -4258,6 +4321,25 @@ class PointCloud(Node):
     def prepare(self, frame: Frame) -> None:
         """Nothing before the scene's target is bound."""
 
+    def placement(self, frame: Frame, box: np.ndarray) -> tuple[np.ndarray, np.ndarray, Any]:
+        """Where this frame draws the cloud: the eye's view-projection, the
+        cloud's turn (3×3) and its copies' rows `(cx, cy, scale, alpha)`
+        (`Renderer._copies_of`, culled by `box`, the cloud's lo and hi in its
+        own units, turned)."""
+        st = self.state(frame)
+        w, h = frame.size
+        vp = eye_of_frame(frame)
+        turn = turn_matrix(float(st.yaw), float(st.pitch))
+        corners = np.array([[x, y, z] for x in box[:, 0] for y in box[:, 1]
+                            for z in box[:, 2]], dtype=np.float64) @ turn.T
+        # (Fit gives each copy room for the cloud's own widest reach, as
+        # it gives a shape room for any shape's: `field.SHAPE_EXTENT` per
+        # unit of radius, the radius the turned box's farthest corner)
+        reach = float(np.linalg.norm(corners, axis=1).max()) if len(corners) else 1.0
+        inst = frame.r._copies_of(_Sized(st, SHAPE_EXTENT * max(reach, 1e-3)), w, h, corners,
+                                  vp, frame.dpr)
+        return vp, turn, inst
+
     def draw(self, frame: Frame) -> None:
         drawn = frame.stats.setdefault("clouds", {})
         drawn[self.name] = 0
@@ -4272,19 +4354,10 @@ class PointCloud(Node):
                 gl = r._cloud_gl = _CloudGL(ctx)
             slot = gl.upload(self.name, cloud)
             w, h = frame.size
-            vp = eye_of_frame(frame)
-            turn = turn_matrix(float(st.yaw), float(st.pitch))
             # the copies, as the shape's (`Renderer._copies_of`, the field's
             # path: the scale and the pan in each row), culled by the cloud's
             # box turned — its own units, before its copy's scale
-            box = np.array([[x, y, z] for x in slot["box"][:, 0] for y in slot["box"][:, 1]
-                            for z in slot["box"][:, 2]], dtype=np.float64) @ turn.T
-            # (Fit gives each copy room for the cloud's own widest reach, as
-            # it gives a shape room for any shape's: `field.SHAPE_EXTENT` per
-            # unit of radius, the radius the turned box's farthest corner)
-            reach = float(np.linalg.norm(box, axis=1).max()) if len(box) else 1.0
-            inst = r._copies_of(_Sized(st, SHAPE_EXTENT * max(reach, 1e-3)), w, h, box, vp,
-                                frame.dpr)
+            vp, turn, inst = self.placement(frame, slot["box"])
             p = gl.prog
             p["u_vp"].write(np.asarray(vp, dtype="f4").T.tobytes())
             p["u_px"].value = (float(max(w, 1)), float(max(h, 1)))
@@ -5427,6 +5500,165 @@ def hand_polygon(now: Any, eye: int, size: tuple[int, int]
     px = px[np.argsort(np.arctan2(px[:, 1] - c[1], px[:, 0] - c[0]), kind="stable")]
     strength = min(float(getattr(p, "fade", 1.0)) for p in hands)
     return px, min(max(strength, 0.0), 1.0), ""
+
+
+# ---------------------------------------------------------------- the body mask
+#
+# The polygon a fitted body's joints make on screen, as a mask: the body the
+# cloud node's device fits to its points (`DeviceRegistry.body`, through the
+# renderer's `cloud_source`, duck-typed: `body(role)` → an object with
+# `joint(name)` (x, y, z in the cloud's units) and `confidence`), each joint
+# of the chosen quad (`BODYMASK_QUADS`) carried as the cloud's first copy on
+# screen is drawn — its turn, scale and place — through the view's eye to the
+# frame's pixels, and filled as one closed polygon (`masks.MaskPasses.polygon`).
+
+BODYMASK_UNWIRED = "no point cloud wired into its cloud — no mask passes"
+BODYMASK_NO_BODY = "no body found in {role}'s points — no mask passes"
+BODYMASK_NO_CLOUD = "{cloud} has no points — no mask passes"
+BODYMASK_OFF_SCREEN = "{cloud} is drawn nowhere on screen — no mask passes"
+BODYMASK_BEHIND = "a joint behind the eye — no mask passes"
+
+
+def body_polygon(body: Any, quad: int, vp: np.ndarray, turn: np.ndarray, copy,
+                 size: tuple[int, int]) -> tuple[np.ndarray | None, float, str]:
+    """The body mask's polygon: ``(points, strength, why)`` — `points` the
+    joints of quad `quad` (`BODYMASK_QUADS`) of `body` as (k, 2) pixels of a
+    frame `size`, first row at the bottom (GL's), in order round their
+    centre; `strength` the body's confidence (the mask fades as the fit
+    does); `why` empty, or why there is none. Each joint goes through the
+    cloud's copy `copy` (`(cx, cy, scale, alpha)`) turned by `turn`, then the
+    eye's view-projection `vp`."""
+    _, names = BODYMASK_QUADS[_pick(range(len(BODYMASK_QUADS)), quad)]
+    q = np.array([body.joint(n) for n in names], dtype=np.float64)
+    cx, cy, k = float(copy[0]), float(copy[1]), float(copy[2])
+    world = (q @ turn.T) * k + np.array([cx, cy, 0.0])
+    clip = np.c_[world, np.ones(len(world))] @ np.asarray(vp, dtype=np.float64).T
+    if not np.isfinite(clip).all() or (clip[:, 3] <= 1e-6).any():
+        return None, 0.0, BODYMASK_BEHIND
+    ndc = clip[:, :2] / clip[:, 3:4]
+    w, h = max(int(size[0]), 1), max(int(size[1]), 1)
+    px = (ndc + 1.0) * 0.5 * np.array([w, h], dtype=np.float64)
+    c = px.mean(axis=0)
+    px = px[np.argsort(np.arctan2(px[:, 1] - c[1], px[:, 0] - c[0]), kind="stable")]
+    strength = float(getattr(body, "confidence", 1.0)) * float(copy[3])
+    return px, min(max(strength, 0.0), 1.0), ""
+
+
+# (the values of a body mask with none this frame: read, never written)
+_BODYMASK_DEFAULT = BodyMaskState()
+
+
+class BodyMaskNode(Node):
+    """A body mask: `bodymask`, `bodymask.2` …, the closed polygon four (or
+    five) joints of the body fitted to its cloud make on screen
+    (`body_polygon`), as a one-channel mask at the frame's size — passing
+    inside, `grow` px pushed out (negative: in), its edge `feather` px wide,
+    `invert`; which joints, `quad`: `ViewState.bodymasks`, read as
+    `Frame.bodymasks`, values, never a rebuild. The mask fades with the fit's
+    confidence. The body is the one fitted to the point cloud wired into
+    its `cloud` port, carried as that cloud is drawn — its pose, scale and
+    first copy — so the cloud's pose and the mask agree. Asking for it is
+    what makes the cloud's device fit a body at all.
+
+    Made once a frame on the first ask, as a hand mask's: with no polygon —
+    nothing wired, no body found, the cloud off screen — it is still made,
+    passing nothing (everything, inverted)."""
+
+    KIND = "bodymask"
+    INPUTS: ClassVar[dict[str, str]] = {"cloud": GEOMETRY}
+    OUTPUT = MASK
+    TIMED = True
+    MADE = "#mask"
+    refused = ""
+
+    def __init__(self, name: str, cloud: Node | None = None, after: tuple[Node, ...] = ()):
+        super().__init__(name, after, cloud=cloud)
+
+    def state(self, frame: Frame) -> BodyMaskState:
+        """This frame's values (`Frame.bodymasks`), else the defaults."""
+        return frame.bodymasks.get(self.name) or _BODYMASK_DEFAULT
+
+    def reads(self, frame: Frame) -> bool:
+        return True               # (a mask is made every frame: nothing, with no body)
+
+    def body(self, frame: Frame):
+        """The body fitted to the wired cloud's device, asked for this frame
+        (`DeviceRegistry.body`), or None."""
+        cloud = self.inputs["cloud"]
+        role = getattr(cloud, "role", "")
+        src = getattr(frame.r, "cloud_source", None)
+        ask = getattr(src, "body", None)
+        if not role or ask is None:
+            return None
+        try:
+            return ask(role)
+        except Exception:  # noqa: BLE001 — a source that raises is a body not there
+            return None
+
+    def polygon(self, frame: Frame) -> tuple[np.ndarray | None, float, str]:
+        """This frame's polygon (`body_polygon`) at the frame's size."""
+        root = frame.root
+        cloud = self.inputs["cloud"]
+        if not isinstance(cloud, PointCloud):
+            return None, 0.0, BODYMASK_UNWIRED
+        body = self.body(frame)
+        if body is None:
+            return None, 0.0, BODYMASK_NO_BODY.format(role=cloud.role or "its device")
+        pts = cloud.cloud(frame)
+        if pts is None or not getattr(pts, "n", 0):
+            return None, 0.0, BODYMASK_NO_CLOUD.format(cloud=cloud.name)
+        try:   # DEBT: bodymask-first-eye-first-copy
+            vp, turn, inst = cloud.placement(frame, np.asarray(pts.bounds, np.float64))
+        except Exception:  # noqa: BLE001 — a renderer without a field: the cloud as it is
+            vp, turn = eye_of_frame(frame), turn_matrix(0.0, 0.0)
+            inst = [(0.0, 0.0, 1.0, 1.0)]
+        if not len(inst):
+            return None, 0.0, BODYMASK_OFF_SCREEN.format(cloud=cloud.name)
+        return body_polygon(body, self.state(frame).quad, vp, turn, inst[0], root.size)
+
+    def made(self, frame: Frame) -> moderngl.Texture | None:
+        """The mask, made once a frame (the root's data) at the frame's size."""
+        root = frame.root
+        key = self.name + "#mask"
+        if key in root.data:
+            return root.data[key]
+        st = self.state(frame)
+        pts, strength, _ = self.polygon(frame)
+        with frame.timed(self.name):
+            out = frame.r.mask_passes().polygon(
+                pts if pts is not None else (), key, root.size,
+                grow=min(max(float(st.grow), -BODYMASK_GROW), BODYMASK_GROW),
+                feather=min(max(float(st.feather), 0.0), BODYMASK_FEATHER),
+                strength=strength, invert=bool(st.invert))
+        root.data[key] = out
+        return out
+
+    def native(self, frame: Frame) -> moderngl.Texture | None:
+        """The mask as made, at the frame's size."""
+        return self.made(frame)
+
+    def image(self, frame: Frame) -> moderngl.Texture | None:
+        """Its mask as a mask port binds it (`mask_port`)."""
+        return mask_port(self, frame)
+
+    def run(self, frame: Frame) -> None:
+        """What it says (GRAPH's summary)."""
+        pts, strength, why = self.polygon(frame)
+        st = self.state(frame)
+        self.refused = why
+        if pts is None:
+            self.said = why
+            return
+        said = f"{_pick(BODYMASK_QUADS, st.quad)[0]} · {len(pts)}-sided polygon"
+        if float(st.grow):
+            said += f" · grow {float(st.grow):+g} px"
+        if float(st.feather) > 0.0:
+            said += f" · feather {float(st.feather):g} px"
+        if strength < 1.0:
+            said += f" · {strength:.0%}"
+        if st.invert:
+            said += " · inverted"
+        self.said = said
 
 
 # (the values of a hand mask with none this frame: read, never written)
@@ -7896,6 +8128,10 @@ class _Build:
                 self.g.dormant[name] = f"{name} is fed by nothing here: wire its image"
                 return None
             return self._keep(SegmentNode(name, image=src))
+        if kind == "bodymask":
+            # its body is the cloud wired into its `cloud` (none: a mask that
+            # passes nothing)
+            return self._keep(BodyMaskNode(name, cloud=self._from(f"{name}.cloud")))
         if kind == "handmask":
             # its hands are the wire into its `hands` (none: a mask that
             # passes nothing, as a layer with none draws nothing)
