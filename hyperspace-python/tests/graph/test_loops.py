@@ -18,6 +18,11 @@ from hyperspace.media.frame import MediaFrame
 from hyperspace.outputs import Switches, View
 from hyperspace.view import ResizeState
 
+
+def note(pair, words):
+    return f"wire {G.Wire(*pair)} — {words}"
+
+
 FILES = {"warp", "acid", "palette", "kaleido"}
 RUN = ("frame", "fx.image")
 RED = (255, 0, 0)
@@ -240,3 +245,51 @@ def test_the_feedback_starter_draws_and_its_trail_fades_to_clear(ctx):
     assert all(abs(q - graphview.FEEDBACK_LEVEL) < 0.06 for q in ratios), ratios
     ratios = [later[24, x, 0] / gone[24, x, 0] for x in (8, 56)]
     assert all(abs(q - graphview.FEEDBACK_LEVEL) < 0.06 for q in ratios), ratios
+
+
+def test_loops_in_a_wired_frame_keep_the_loop_words():
+    spec = G.read_graph(wired(("shape", "scene.geometry"), ("scene", "shape.faces")))
+    assert note(("scene", "shape.faces"),
+                G.LOOP_FACES.format(path="shape → scene → shape")) in spec.notes
+    assert G.Wire("scene", "shape.faces") not in spec.wires
+    spec = G.read_graph(wired(("scene", "backdrop.scene"), ("backdrop", "acid.image"),
+                              ("acid", "backdrop.image")))
+    # (an effect between the backdrop and itself is a plain loop)
+    w = ("acid", "backdrop.image")
+    assert note(w, G.LOOP_PLAIN.format(path="backdrop → acid → backdrop")) in spec.notes
+    assert G.Wire(*w) not in spec.wires
+    # (what a delay keeps is for the frames after: the backdrop's past under
+    # the backdrop is no loop)
+    assert G.read_graph(wired(("scene", "backdrop.scene"), ("backdrop", "delay.image"),
+                              ("delay", "backdrop.image"),
+                              nodes=[{"kind": "delay"}])).notes == ()
+    # the cover reads the scene's faces by its drawn wire — a pin of the
+    # scene, so a loop through it runs through the scene; unwired, no edge
+    # is read (the cover into a cut's mask)
+    cut = [{"kind": "cut"}]
+    loop = (("channel.a", "cut.image"), ("shape", "scene.geometry"), ("cut", "shape.faces"))
+    assert G.read_graph(wired(*loop, nodes=cut)).notes == ()
+    spec = G.read_graph(wired(*loop, ("scene.cover", "cut.mask"), nodes=cut))
+    assert note(("cut", "shape.faces"), G.LOOP_FACES.format(
+        path="shape → scene → scene.cover → cut → shape")) in spec.notes
+    assert G.Wire("cut", "shape.faces") not in spec.wires
+    assert not hasattr(G, "HIDDEN_EDGES") and not hasattr(G, "IMPLICIT_EDGES")
+    # a wire into what a delay keeps is for the frames after: no loop
+    spec = G.read_graph(wired(("delay", "acid.image"), ("acid", "delay.image"),
+                              ("acid", "output.all.image"), nodes=[{"kind": "delay"}]))
+    assert spec.notes == ()
+    # (the look-back is retired — a live read refuses any wire
+    # to or from it, its old capture port too, and an entry of it, in words)
+    retired = f"lookback: {G.LOOKBACK_RETIRED}"
+    for pair, name in ((("scene", "lookback.capture"), "lookback"),
+                       (("scene", "lookback.image"), "lookback"),
+                       (("lookback", "output.all.image"), "lookback"),
+                       (("lookback.echo.3", "output.all.image"), "lookback.echo.3")):
+        spec = G.read_graph(wired(pair))
+        assert spec.notes == (note(pair, f"{name}: {G.LOOKBACK_RETIRED}"),), pair
+        assert spec.wires == (), pair
+    assert G.read_graph(wired(nodes=[{"kind": "lookback"}])).notes == (retired,)
+    # through a delay a loop is legal
+    spec = G.read_graph(wired(("shape", "scene.geometry"), ("scene", "delay.image"),
+                              ("delay", "shape.faces"), nodes=[{"kind": "delay"}]))
+    assert spec.notes == ()

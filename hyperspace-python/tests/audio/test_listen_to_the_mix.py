@@ -231,3 +231,24 @@ def test_off_air_video_or_a_non_mix_source_never_reaches_the_analyzer(road, case
     assert road.streams.made, "the video on air is sounding"
     assert road.first.live_mixer().tap is None and target.value == still
     assert not road.engine.analyser._buf.any()
+
+
+def test_the_mixer_without_a_listener_is_unchanged():
+    m, f = heard(1, amp=0.4)
+    m.poll(DT, 0.0)
+    s = opened(m, f)
+    assert m.mixer.tap is None
+    out = s.pull()
+    assert out.shape == (M.BLOCK, 2) and out.any() and m.mixer.errors == 0
+
+
+def test_a_mixer_without_a_tap_attribute_learns_to_listen_after_a_hot_reload():
+    mx = M.Mixer(make=lambda **kw: None)
+    del mx.__dict__["tap"], mx.__dict__["_mono"]
+    out = np.ones((M.BLOCK, 2), np.float32)
+    mx._callback(out, M.BLOCK, None, None)     # no tap: the plain callback, untouched
+    assert not out.any()
+    a = AudioEngine()
+    assert a.start_mix(mx) and mx.tap is a._ring
+    mx._callback(out, M.BLOCK, None, None)
+    assert a._ring.avail == M.BLOCK

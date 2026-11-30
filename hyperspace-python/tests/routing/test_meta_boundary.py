@@ -6,8 +6,9 @@ import re
 
 import pytest
 from support.loadable import boot, put
+from support.meta_rule import _with
 
-from hyperspace import routing
+from hyperspace import patches, routing
 from hyperspace.routing import (
     MOD_OPS,
     Binding,
@@ -150,3 +151,20 @@ def test_macro_subscribers_on_a_meta_param_are_dropped_with_a_note(tmp_path):
     assert len(notes) == 2 and any("depth subscriber" in n for n in notes)
     assert t.macros["macro.1"].subs == [Sub(depth=("hand:1", "view.bright"))]
     assert isinstance(t.macros["macro.1"], Macro)
+
+
+@pytest.mark.parametrize("pid", ["deck.chase", "totem.on", "poi.length", "preset.next"])
+def test_a_macros_subscriber_on_the_class_is_a_meta_sub(pid):
+    """`Macro.meta_subs`, so `patches.check` and `tools/meta_routes.py` see it."""
+    base = Macro.from_json({"subs": [{"base": pid}]})
+    depth = Macro.from_json({"subs": [{"depth": {"source": "lfo:0", "target": pid}}]})
+    assert base.meta_subs() == [pid] and depth.meta_subs() == [pid]
+    assert any("no patch's row" in w for w in patches.check(_with(macros={
+        "macro.3": {"subs": [{"base": pid}]}})))
+
+
+@pytest.mark.parametrize("pid", ["deck.chase", "totem.on", "poi.on", "poi.length"])
+def test_a_patch_with_a_row_on_the_class_is_refused_whole(pid):
+    """The rule against a patch's row on a meta param reaches the class."""
+    route = {"source": "lfo:0", "target": pid, "op": "push", "value": 0.2}
+    assert any("no patch's row" in w for w in patches.check(_with(routes=[route])))

@@ -351,3 +351,14 @@ def test_the_old_device_tables_translate_into_entries(tmp_path, capsys):
     p.write_text('[[devices]]\nrole = "leap"\nkind = "hands"\n'
                  '[[devices]]\nrole = "daw"\nkind = "midi-out"\nport = "Bus"\ncarries = "leap"\n')
     assert [e["role"] for e in config.devices(config.load(p))] == ["leap", "daw"]
+
+
+def test_the_old_gamepad_table_checks_its_keys(tmp_path):
+
+    p = tmp_path / "config.toml"
+    p.write_text('[gamepad]\nhid = "false"\ncontroller = "wiimote"\nplayer = 9\n')
+    cfg = config.load(p)
+    (pad,) = [e for e in config.devices(cfg) if e["kind"] == "gamepad"]
+    assert pad["hid"] is True and pad["controller"] == "any" and "player" not in pad
+    notes = " ".join(cfg.get("notes", []))
+    assert "hid = 'false'" in notes and "wiimote" in notes and "player = 9" in notes

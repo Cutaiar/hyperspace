@@ -5,6 +5,7 @@
 import json
 import math
 import re
+from pathlib import Path
 
 import pytest
 from support.meta_controller import _pointed
@@ -14,7 +15,18 @@ from support.undo import boot
 
 import hyperspace.gamepad as gp
 from hyperspace import apc40, routing, tempo, undo
-from hyperspace.routing import MOD_OPS, SCHEMA, SLEW_MAX_S, Bindings
+from hyperspace import app as app_module
+from hyperspace.routing import (
+    MOD_OPS,
+    SCHEMA,
+    SLEW_MAX_S,
+    Binding,
+    Bindings,
+    factory_desk,
+    is_meta_row,
+)
+
+from ._carry1 import _layer_by_plan, _old_map
 
 UP, DOWN = gp.HAT_UP, gp.HAT_DOWN
 
@@ -211,3 +223,79 @@ def test_register_desk_declares_the_desk_params_once_per_meta_controller(tmp_pat
         assert slew.value == 0.0
     finally:
         undo.install(None)
+
+
+def test_the_default_map_is_sorted_by_the_layer_tables():
+    rows = [Binding.from_json(d) for d in apc40.DEFAULT_MAP]
+    have = {(b.source, b.target): b.layer for b in rows}
+    old = _old_map()
+    assert len(old) == 113
+    # the sixteen shape pads of clip rows 4 and 5 are gone —
+    # those pads are the bank's slots 9–24, invariant (the cue knob keeps
+    # shape selection); the other 97 old rows are sorted by the layer tables
+    far = [f"note:{ch}:{n}" for n, ch in apc40.BANK_PADS[8:]]
+    gone = [(s, "view.shape") for s in far]
+    assert len(gone) == 16 and set(gone) < set(old) and not set(gone) & set(have)
+    for pair in old:                                       # every old row left, sorted
+        if pair in gone:
+            continue
+        pair = (pair[0], routing.OVERLAY_ALIASES.get(pair[1], pair[1]))
+        assert pair in have, pair
+        assert have[pair] == _layer_by_plan(pair[0]), pair
+    renamed = {(s, routing.OVERLAY_ALIASES.get(t, t)) for s, t in old}
+    new = [b for b in rows if (b.source, b.target) not in set(old) | renamed]
+    # the new rows: SHIFT, invariant, and the global track knobs — which
+    # are data, rows in the map: hand feel and BPM on 1–5, 6–8 free
+    assert [(b.source, b.target, b.layer) for b in new] == [
+        # device knobs 1–4 on the patch layer: SCENE
+        *[(f"cc:*:{cc}", t, "preset") for t, cc in zip(apc40.SCENE, apc40.DEVICE_KNOBS)],
+        ("cc:0:48", "hands.smooth", "global"), ("cc:0:49", "hands.response", "global"),
+        ("cc:0:50", "hands.catch", "global"), ("cc:0:51", "hands.sel.return", "global"),
+        ("cc:0:52", "tempo.bpm", "global"),
+        (routing.SHIFT_SOURCE, routing.SHIFT_PARAM, None),
+        # clip rows 4 and 5: the bank's slots 9–24, invariant
+        *[(s, "preset.select", None) for s in far],
+        # SAVE on track 8's clip stop, invariant
+        (f"note:7:{apc40.N_CLIPSTOP}", routing.SAVE_PARAM, None),
+        (f"note:0:{apc40.N_OVERDUB}", "preset.home", None),   # home
+        (routing.SEQ_PAGE_SOURCE, routing.SEQ_PAGE_PARAM, None)]  # SEND A
+    assert not [b for b in rows if b.layer == "global" and b.number in (0x35, 0x36, 0x37)
+                and b.kind == "cc"]
+    # the patch layer's device knobs: SCENE on 1–4, 5–8 dark
+    assert [(b.number, b.target) for b in rows if b.layer == "preset" and b.kind == "cc"
+            and b.number in apc40.DEVICE_KNOBS] == list(zip(apc40.DEVICE_KNOBS, apc40.SCENE))
+    assert apc40.SCENE == ("view.depth4", "camera.yaw", "camera.pitch", "view.pattern")
+    # QUANT is invariant, and so is the patch row
+    assert have[(f"note:0:{apc40.N_QUANT}", "preset.next")] is None
+    assert {have[(f"note:{k}:{apc40.N_CLIP[0]}", "preset.select")] for k in range(8)} == {None}
+    assert [(b.source, b.value) for b in rows if b.target == "preset.select"] == [
+        (f"note:{ch}:{n}", float(k)) for k, (n, ch) in enumerate(apc40.BANK_PADS)]
+    # the factory file carries the layers
+    doc = json.loads(routing.FACTORY_FILE.read_text())
+    assert {"source": "cc:0:52", "target": "tempo.bpm", "op": "abs", "feedback": "ring",
+            "layer": "global"} in doc["bindings"]
+
+
+def _library_verb(pid):
+    """`preset.*`: the whole group is refused."""
+    return pid.startswith("preset.")
+
+
+def test_no_factory_row_or_shipped_file_carries_a_load_or_save_row():
+    """The factory's load rows are all invariant and its save rows are keys, so the
+    meta controller's; no shipped JSON's `desk` or `routes` has one."""
+    rows = [b for b in factory_desk() if _library_verb(b.target)]
+    assert len(rows) > 24 and all(b.layer is None for b in rows)
+    assert all(is_meta_row(b) for b in Bindings.factory().bindings if _library_verb(b.target))
+    files = [*Path(app_module.__file__).parent.rglob("*.json")]
+    assert files
+    for f in files:
+        try:
+            doc = json.loads(f.read_text())
+        except ValueError:
+            continue
+        if not isinstance(doc, dict):
+            continue
+        for row in (*(doc.get("desk") or ()), *(doc.get("routes") or ())):
+            target = row.get("target") if isinstance(row, dict) else None
+            assert not (target and _library_verb(target)), (f, row)

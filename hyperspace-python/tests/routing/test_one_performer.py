@@ -1,6 +1,7 @@
 """The referee: one performer per param, at the door and on every load."""
 
 import json
+import math
 
 import pytest
 from support.paired_axes import ScriptedPad, rig  # noqa: F401
@@ -146,3 +147,83 @@ def test_a_file_load_keeps_pole_rows_and_a_pair_route_both_acting(rig, tmp_path)
     rig.reg.apply()
     assert bright.position() != bright0
     assert speed.value != speed0
+
+
+def test_a_relative_writer_on_the_base_holds_under_modulation():
+    """Simulation 1 (the Param-level fact the writers rely on): a relative
+    writer that reads the *base* and writes it back moves the base by exactly its delta while a performer rides on
+    top — the offset never folds in. Reading the effective value instead
+    is a runaway (+0.32 asked as +0.01 per frame)."""
+    r = registry_rig()
+    p = r.reg["camera.zoom"]
+    p.set_value(1.0)
+    router = Router(r.reg, Bindings([Binding("hand:0", "camera.zoom", "push", 0.3)]))
+    router.feed("hand", [1.0])
+    for _ in range(20):
+        p.set_value(p.base * 1.01)            # the scroll wheel, on the base
+        router.modulate()
+        r.reg.apply()
+    assert p.base == pytest.approx(1.01 ** 20, rel=1e-9)
+    assert p.eff_norm == pytest.approx(p.norm + 0.3, abs=1e-9)
+    router.feed("hand", None)
+    router.modulate()
+    r.reg.apply()
+    assert r.view.zoom == pytest.approx(1.01 ** 20, rel=1e-9)   # lands where the scroll put it
+
+
+def test_two_position_rows_on_one_target_is_impossible():
+    """Simulation 2: two `span` rows summed their departures — both hands
+    at 0.2 read 0.00. The second row now raises; with one row the fader
+    is where the hand is."""
+    r, router, t = _hand_rig()
+    p = r.reg["view.bright"]
+    p.set_norm(0.5)
+    t.add(Binding("hand:0", "view.bright", "position"))
+    with pytest.raises(Owned):
+        t.add(Binding("hand:1", "view.bright", "position"))
+    router.feed("hand", [0.2, 0.2])
+    router.modulate()
+    r.reg.apply()
+    assert p.eff_norm == pytest.approx(0.2, abs=1e-3)
+
+
+def test_a_knob_moves_the_return_value_under_a_hand():
+    """Simulation 3: a learned hand's `drive` rewrote the base every frame,
+    so the APC knob on the same param was dead. A MIDI `abs` row is a
+    scene-setter, not a performer: it coexists with the hand's position
+    row, moves the *base*, and the hand positions on top — the knob's
+    value is what shows when the hand leaves."""
+    r, router, t = _hand_rig()
+    p = r.reg["view.bright"]
+    p.set_norm(0.5)
+    hand = t.add(Binding("hand:0", "view.bright", "position"))
+    t.bind(Binding("cc:0:48", "view.bright", "abs"))            # no Owned: not a performer
+    assert t.owner("view.bright") is hand and t.for_param("view.bright").is_midi
+    router.feed("hand", [0.8])
+    router.modulate()
+    r.reg.apply()
+    assert p.eff_norm == pytest.approx(0.8, abs=1e-3) and p.norm == pytest.approx(0.5)
+    p.set_norm(0.3)                                               # the knob turns
+    router.modulate()
+    r.reg.apply()
+    assert p.norm == pytest.approx(0.3)                           # the base moved
+    assert p.eff_norm == pytest.approx(0.8, abs=1e-3)             # the hand still positions
+    router.feed("hand", [math.nan])                               # the hand leaves
+    router.modulate()
+    r.reg.apply()
+    assert not p.modulated and p.norm == pytest.approx(0.3)       # the knob's value shows
+
+
+def test_a_hand_cannot_own_a_target_twice():
+    """Simulation 4: a hand `abs` row plus a hand `mod` row on one target
+    doubled the reading (0.5 → 1.00). The second row raises whatever its
+    op; the hand's 0.5 is 0.5."""
+    r, router, t = _hand_rig()
+    p = r.reg["view.bright"]
+    t.add(Binding("hand:0", "view.bright", "position"))
+    with pytest.raises(Owned):
+        t.add(Binding("hand:0", "view.bright", "push", 1.0))
+    router.feed("hand", [0.5])
+    router.modulate()
+    r.reg.apply()
+    assert p.eff_norm == pytest.approx(0.5, abs=1e-3)

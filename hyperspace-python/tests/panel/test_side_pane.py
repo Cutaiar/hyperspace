@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_pane import _click_view, _st
-from support.ui_shell import frame
+from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
+from support.ui_shell import build_rig, frame
 
 from hyperspace import ui, ui_graph, ui_pane
 from hyperspace.ui import PAGE_KEYS
@@ -210,3 +210,80 @@ def test_a_section_shown_by_a_click_has_its_controls_found_by_id(pane, key):  # 
     d.run(_click_view(d, key), d.wait(1))
     assert st["pane_drawn"] == [key]
     assert inside(d.rect(pid), st["details_rect"])   # drawn in the pane, under its page's id
+
+
+STAGE2_IDS = {
+    "fx": "fx.on",
+    "media": "media.a.rate",
+    "lfo": "tempo.bpm",
+    "seq": "chip.seq.run",
+    "audio": "audio.mic",
+    "camera": "camera.zoom",
+    "output": "output.fullscreen",
+}
+
+
+def _with_seq(r):
+    """The sequencer and its envelopes, as app.py gives the panel them
+    (the shell's rig has the clock and the LFOs, not these)."""
+    from hyperspace import envelope, sequencer
+    envs, seq = envelope.Envelopes(), sequencer.Sequencer()
+    envelope.register(r.reg, envs, r.panel.clock)
+    sequencer.register(r.reg, seq, r.panel.clock)
+    r.panel.envs, r.panel.seq = envs, seq
+
+
+@pytest.mark.parametrize("key", sorted(STAGE2_IDS))
+@pytest.mark.parametrize("width", ["min", "default"])
+def test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge(
+        tmp_path, monkeypatch, key, width):
+    """Every later section, alone open, at the pane's narrowest
+    (`SIDE_MIN`) and at its default width: its page's control found by
+    its page's id inside the pane, and no control past the pane's right
+    edge (a row that would spill wraps, the grids lay out for the room)."""
+    with build_rig(tmp_path) as r:
+        _with_seq(r)
+        r.panel.desk = False
+        r.panel.page = PAGE_KEYS.index("graph")
+        d = _tall_driver(r, monkeypatch)
+        d.run(d.wait(2))
+        st = _st(r)
+        st["side_w"] = ui_graph.SIDE_MIN if width == "min" else ui_graph.SIDE_W
+        _only(r, key)
+        d.run(d.wait(3))
+        assert st["pane_drawn"] == [key]
+        assert inside(d.rect(STAGE2_IDS[key]), st["details_rect"])
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)
+
+
+
+STAGE3_IDS = {
+    "view": "view.bright",
+    "routing": "macro.1",
+    "hands": "ghost.on",
+    "system": "ui.cheatsheet",
+}
+
+
+
+@pytest.mark.parametrize("key", sorted(STAGE3_IDS))
+@pytest.mark.parametrize("width", ["min", "default"])
+def test_each_last_section_draws_in_the_pane_and_nothing_passes_its_edge(
+        tmp_path, monkeypatch, key, width):
+    """The last four pages, alone open, at the pane's narrowest and
+    at its default width: the page's control found by its id inside the
+    pane, and no control past the pane's right edge."""
+    with build_rig(tmp_path) as r:
+        r.panel.desk = False
+        r.panel.page = PAGE_KEYS.index("graph")
+        d = _tall_driver(r, monkeypatch)
+        d.run(d.wait(2))
+        st = _st(r)
+        st["side_w"] = ui_graph.SIDE_MIN if width == "min" else ui_graph.SIDE_W
+        _only(r, key)
+        d.run(d.wait(3))
+        assert st["pane_drawn"] == [key]
+        assert inside(d.rect(STAGE3_IDS[key]), st["details_rect"])
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)

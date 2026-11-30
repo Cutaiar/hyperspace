@@ -18,6 +18,8 @@ from hyperspace.learn import Learn
 from hyperspace.routing import Binding
 from library._1 import ONE_HAND, TWO_HANDS, Two
 
+from ._carry1 import FADER, load_fixture
+
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "desk-trust"
 TOGGLES = (("view.points", apc40.N_SCENE[0]), ("view.lines", apc40.N_SCENE[1]),
            ("view.faces", apc40.N_SCENE[2]), ("view.rotate", apc40.N_SCENE[3]))
@@ -180,3 +182,16 @@ def test_retired_and_invariant_desk_rows_drop_and_the_rest_loads(rig):
     rig.midi.poll()
     assert [leds(rig, n)[-1] for _p, n in TOGGLES] == [1, 0, 1, 0]
     assert not lib.is_dirty("loadable")
+
+
+def test_a_loadable_row_on_an_owners_invariant_fader_drops_with_the_invariant_note(rig):
+    """Where the owner kept a fader invariant, a loadable patch's row on it is
+    dropped with the invariant note, as on any invariant control."""
+    t = rig.midi.table
+    for b in [x for x in t.bindings if x.source == f"cc:0:{FADER}"]:
+        t.bindings.remove(b)
+    t.bindings.append(Binding(f"cc:0:{FADER}", "view.speed", "abs", ring=0))
+    lib = load_fixture(rig)
+    assert lib.loaded_patch.desk_notes == [
+        (f"dropped cc:0:{FADER} → view.points_alpha: that control is invariant, the "
+         "meta controller's")]
