@@ -1013,7 +1013,8 @@ def _marked(fn: ast.AST, module_marks: set[str]) -> set[str]:
 
 
 def cmd_buildcheck(d: Path, what: str) -> int:
-    """A built batch (render-3), a part (render) or all of them, against the plan."""
+    """A built batch (render-3), a part (render) or all of them, against the plan. A test
+    the plan does not name is a fault unless a carry batch moved it there."""
     root = Path(__file__).resolve().parent.parent
     bdir = d / "build" / "batches"
     if what == "all":
@@ -1025,6 +1026,8 @@ def cmd_buildcheck(d: Path, what: str) -> int:
     if not paths:
         print(f"no batch or part {what!r} under {bdir} (run buildplan)")
         return 1
+    carried = {t["name"] for cp in (d / "build" / "carry").glob("carry-*.json")
+               for f in json.loads(cp.read_text())["files"] for t in f["tests"]}
     errs, n = [], 0
     for bp in paths:
         b = json.loads(bp.read_text())
@@ -1077,7 +1080,7 @@ def cmd_buildcheck(d: Path, what: str) -> int:
                 if not want and marks:
                     errs.append(f"{f['path']}::{name}: planned fast, marked {sorted(marks)}")
             for name in fns:
-                if name.startswith("test_") and name not in planned:
+                if name.startswith("test_") and name not in planned and name not in carried:
                     errs.append(f"{f['path']}::{name}: not in the plan")
     for e in errs[:80]:
         print("✗", e)
