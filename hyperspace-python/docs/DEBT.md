@@ -185,6 +185,6 @@ fix deletes the entry and its pointers.
 ### skeleton-touching-furniture
 
 - **Where:** `hyperspace/skeleton.py:foreground`
-- **What it does now:** the person is the part of the depth picture standing in front of its surroundings. A person touching the furniture beside them (leaning on a couch's arm at its depth) is one surface with it, that part is not in front along most of its outline, and no person is found until they step away.
-- **The proper fix:** a background learned per pixel (the farthest depth seen while the person moves, decaying slowly) beside the parts: a part's pixels nearer than the background are the person's even where they touch furniture.
+- **What it does now:** the person is the part of the depth picture standing in front of its surroundings. A person touching the furniture beside them (sitting on a couch, a hand on its arm) is one surface with it: no person is found until they step away, or, while tracking, a blob bigger than a person is cut to the points near the body (`CENTROIDS_MAX`, `BODY_REACH`), which keeps the furniture within 25 cm of them.
+- **The proper fix:** crop volumes on the Kinect's device, placed as oriented quads in the sensor's space with the same primitive the app's other cuts use (the owner's suggestion: near and far are planes square to the sensor, and an angled couch is half in front of any of them), so furniture is outside the volume however it is turned; or a background learned per pixel (the farthest depth seen while the person moves) beside the parts.
 - **Cost while it stays:** in a recording walking past a couch, about a second of no body each time the person brushes its arm.

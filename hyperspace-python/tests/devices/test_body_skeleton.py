@@ -160,6 +160,26 @@ def test_an_empty_room_is_no_person():
     assert len(S.reduce(pts, depth=wall, view=v).centroids) == 0
 
 
+def test_a_blob_bigger_than_a_person_is_cut_to_the_body_or_is_none():
+    """When the kept blob runs into the room (a hand on a wide slab beside
+    the person), a tracked body keeps to the points near where it was; a
+    fresh tracker seeds nothing on it."""
+    truth = S.figure(1.75, AT, mirror=True, raise_l=30)
+    pts, _, _ = _cloud(truth, floor=None, wall=None)
+    hand = truth[S.J["l_wrist"]]
+    g = np.mgrid[0:1.8:0.01, -1.0:0.8:0.01].reshape(2, -1).T
+    slab = np.c_[hand[0] - 0.02 - g[:, 0], g[:, 1], np.full(len(g), hand[2])]      # touches the hand
+    both = np.vstack([pts, slab]).astype(np.float32)
+    assert len(S.reduce(both).centroids) > S.CENTROIDS_MAX
+    sk = S.Skeleton()
+    for i in range(4):
+        sk.step(pts, i / 30, i)
+    b = sk.step(both, 4 / 30, 4)
+    assert b.state == "tracking" and b.centroids < S.CENTROIDS_MAX
+    assert _err(b, truth).mean() < 0.06
+    assert S.Skeleton().step(both, 0.0, 0) is None
+
+
 def test_a_person_whose_head_leaves_the_picture_keeps_a_persons_height():
     """Standing close with the sensor tilted down, the head runs off the
     picture's top: the blob's top is not the head's, so the seed is sized at

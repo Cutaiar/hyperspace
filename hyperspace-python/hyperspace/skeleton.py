@@ -308,6 +308,7 @@ FLOOR_BAND = 0.02        # metres: the floor's search bins
 FLOOR_LOW = 0.45         # metres: the floor is looked for this far above the lowest point
 FLOOR_CELLS = 25         # 10 cm cells a band must cover to be ground, not feet
 FLOOR_CLEAR = 0.05       # metres above the floor's surface that are dropped with it
+FLOOR_FIT = 0.03         # metres from the fitted floor plane a point is the floor's, refitting it
 FLOOR_UNDER = 0.01       # a band with more than this share of the cloud below it is no floor
 
 
@@ -362,6 +363,29 @@ def floor_height(points: np.ndarray, up: np.ndarray) -> float | None:
     return surface
 
 
+def floor_plane(points: np.ndarray, up: np.ndarray, height: float) -> tuple[np.ndarray, np.ndarray]:
+    """The floor as a plane fitted to its own points: seeded by the band
+    `height` along `up` (`floor_height`), then refitted to every point within
+    `FLOOR_FIT` of it, so a few degrees between the accelerometer's up and
+    the floor's normal do not leave the far floor standing. Its unit normal
+    (towards `up`) and a point on it; `up` and the band's height when the fit
+    leans more than 10° from it."""
+    seed = up * height
+    n, c = up, seed
+    sel = np.abs(points @ up - height) < 2 * FLOOR_BAND
+    for _ in range(3):
+        q = points[sel]
+        if len(q) < 50:
+            return up, seed
+        c = q.mean(axis=0)
+        n = np.linalg.svd(q - c, full_matrices=False)[2][-1]
+        n = n if n @ up > 0 else -n
+        if n @ up < math.cos(math.radians(10.0)):
+            return up, seed
+        sel = np.abs((points - c) @ n) < FLOOR_FIT
+    return n, c
+
+
 def _keys(cells: np.ndarray) -> np.ndarray:
     c = cells + (1 << 20)
     return (c[:, 0] << 42) | (c[:, 1] << 21) | c[:, 2]
@@ -401,26 +425,48 @@ def largest_blob(cells: np.ndarray, counts: np.ndarray) -> np.ndarray:
 
 
 JUMP = 0.03              # metres: neighbouring pixels further apart than this…
+RAMP = 0.10              # metres three steps may cover, plus this times depth squared, on one surface
+RAMP_Z2 = 0.01
+FRINGE = 2               # pixels the kept part grows back over its silhouette
 JUMP_Z2 = 0.015          # …plus this times their depth squared (the sensor's own step) are two surfaces
-FRONT = 0.6              # a part nearer than its neighbours along this share of its outline stands in front
+FRONT = 0.5              # a part nearer than its neighbours along this share of its outline stands in front
+AREA_MIN = 0.08          # m²: a part smaller than this (a speck, a hand alone) is not the person
+EDGE_BAND = 0.03         # the share of the picture's width that counts as its edge
+ROOM_RIM = 0.4           # a part along more than this share of the picture's border is the room
 CUT_ROWS = 3             # a blob within this many cloud rows of the picture's edge runs off it
 
 
 def _components(valid: np.ndarray, d: np.ndarray):
-    """The depth grid `d` (h, w metres) split into parts at depth jumps
-    (`JUMP`, `JUMP_Z2`): each pixel's part label (h·w,), smallest pixel index
-    of its part, and the grid's 4-neighbour edges (i, j) between valid pixels
-    with whether each is cut."""
+    """The depth grid `d` (h, w metres) split into parts at depth jumps:
+    an edge is cut where its step is more than `JUMP` (+ `JUMP_Z2`·z²), or
+    where the three steps across it cover more than `RAMP` (+ `RAMP_Z2`·z²) —
+    the sensor's flying pixels, interpolated across a silhouette, make a
+    ramp of small steps from a person to the wall behind. Each pixel's part
+    label (h·w,), smallest pixel index of its part, and the grid's
+    4-neighbour edges (i, j) between valid pixels with whether each is
+    cut, and whether by its own step alone."""
     h, w = d.shape
     idx = np.arange(h * w).reshape(h, w)
     dv = d.ravel()
     vv = valid.ravel()
     ei = np.concatenate([idx[:, :-1].ravel(), idx[:-1, :].ravel()])
     ej = np.concatenate([idx[:, 1:].ravel(), idx[1:, :].ravel()])
+    # each edge's span over three steps: the pixel before it to the one after
+    # (each end's own pixel where the outer one reads nothing)
+    dd = np.where(valid, d, np.nan)
+    ha, hb = dd[:, :-1], dd[:, 1:]
+    hoa = np.concatenate([dd[:, :1], dd[:, :-2]], axis=1)
+    hob = np.concatenate([dd[:, 2:], dd[:, -1:]], axis=1)
+    va, vb = dd[:-1, :], dd[1:, :]
+    voa = np.concatenate([dd[:1, :], dd[:-2, :]], axis=0)
+    vob = np.concatenate([dd[2:, :], dd[-1:, :]], axis=0)
+    oa = np.concatenate([np.where(np.isnan(hoa), ha, hoa).ravel(), np.where(np.isnan(voa), va, voa).ravel()])
+    ob = np.concatenate([np.where(np.isnan(hob), hb, hob).ravel(), np.where(np.isnan(vob), vb, vob).ravel()])
     both = vv[ei] & vv[ej]
-    ei, ej = ei[both], ej[both]
+    ei, ej, oa, ob = ei[both], ej[both], oa[both], ob[both]
     z = np.minimum(dv[ei], dv[ej])
-    cut = np.abs(dv[ei] - dv[ej]) > JUMP + JUMP_Z2 * z * z
+    step = np.abs(dv[ei] - dv[ej]) > JUMP + JUMP_Z2 * z * z
+    cut = step | (np.abs(ob - oa) > RAMP + RAMP_Z2 * z * z)
     li, lj = ei[~cut], ej[~cut]
     parent = np.arange(h * w)
     while True:
@@ -434,18 +480,20 @@ def _components(valid: np.ndarray, d: np.ndarray):
             if np.array_equal(pp, parent):
                 break
             parent = pp
-    return parent, ei, ej, cut
+    return parent, ei, ej, cut, step
 
 
 def foreground(points: np.ndarray, depth: np.ndarray, view: View,
                drop: np.ndarray | None = None) -> np.ndarray:
     """Which of a cloud's points (N, 3) are the person, from the depth
     picture they were made of: the picture split into parts at depth jumps
-    (`_components`), and the largest part by area that stands in front of
-    its neighbours along most of its outline (`FRONT`) kept — a person in a
-    room hides the wall and the furniture round them; the wall and the
-    furniture are hidden by the person. A part running from the picture's
-    left edge to its right is the room, never the person. Smaller parts in front of the kept
+    (`_components`), and of the parts at least `AREA_MIN` across that stand
+    in front of their neighbours along most of their outline (`FRONT`), the
+    nearest kept — a person in a room hides the wall and the furniture round
+    them; the wall and the furniture are hidden by the person. A part
+    touching both sides of the picture, or along more than `ROOM_RIM` of its
+    border, is the room (or a piece of it a raised arm cut off), never the
+    person. Smaller parts in front of the kept
     one and touching it (an arm reached towards the sensor) join it. With
     no part in front of its surroundings — an empty room, or a person
     touching the furniture beside them, one surface with it — no point is
@@ -466,28 +514,43 @@ def foreground(points: np.ndarray, depth: np.ndarray, view: View,
     valid = d > 0
     if drop is not None and drop.any():
         valid.ravel()[cell[drop]] = False
-    lab, ei, ej, cut = _components(valid, d)
+    lab, ei, ej, cut, step = _components(valid, d)
     vv = valid.ravel()
     dv = d.ravel()
     n = gh * gw
-    area = np.bincount(lab[vv], weights=dv[vv] ** 2, minlength=n)
+    area = np.bincount(lab[vv], weights=(dv[vv] * k / sx / view.focal) ** 2, minlength=n)   # m²
+    far = np.bincount(lab[vv], weights=dv[vv], minlength=n) / np.maximum(np.bincount(lab[vv], minlength=n), 1)
     ci, cj = ei[cut], ej[cut]
     near_i = dv[ci] < dv[cj]
-    front = (np.bincount(lab[ci][near_i], minlength=n)
-             + np.bincount(lab[cj][~near_i], minlength=n)).astype(np.float64)
-    behind = (np.bincount(lab[ci][~near_i], minlength=n)
-              + np.bincount(lab[cj][near_i], minlength=n)).astype(np.float64)
+    # only borders with parts of some size count: a person is not hidden by
+    # their own hand held out in front of them
+    big_i, big_j = area[lab[ci]] >= AREA_MIN, area[lab[cj]] >= AREA_MIN
+    front = (np.bincount(lab[ci][near_i & big_j], minlength=n)
+             + np.bincount(lab[cj][~near_i & big_i], minlength=n)).astype(np.float64)
+    behind = (np.bincount(lab[ci][~near_i & big_j], minlength=n)
+              + np.bincount(lab[cj][near_i & big_i], minlength=n)).astype(np.float64)
     share = (front + 1.0) / (front + behind + 1.0)
-    side = valid.copy()
-    side[:, 1:-1] = False
-    lr = lab.reshape(gh, gw)
-    wide = np.zeros(n, bool)
-    wide[np.intersect1d(lr[:, 0][side[:, 0]], lr[:, -1][side[:, -1]])] = True
-    ok = (area > 0) & (share >= FRONT) & ~wide
+    # the picture's edges as bands a few pixels deep: the sensor reads
+    # nothing in a strip along its own right edge
+    m = max(2, round(EDGE_BAND * gw))
+    lr = np.where(valid, lab.reshape(gh, gw), -1)
+    sides = (lr[:, :m], lr[:, -m:], lr[:m, :].T, lr[-m:, :].T)     # each (positions, depth)
+    along = np.zeros(n)
+    present = []
+    for band in sides:
+        pos = np.repeat(np.arange(band.shape[0]), band.shape[1])
+        lb = band.ravel()
+        good = lb >= 0
+        pairs = np.unique(pos[good] * n + lb[good])
+        along += np.bincount(pairs % n, minlength=n)
+        present.append(np.unique(lb[good]))
+    room = along > ROOM_RIM * 2 * (gh + gw)
+    room[np.intersect1d(present[0], present[1])] = True
+    ok = (area >= AREA_MIN) & (share >= FRONT) & ~room
     if not ok.any():
         return np.zeros(len(pts), bool)
     keep = np.zeros(n, bool)
-    keep[int(np.argmax(np.where(ok, area, -1.0)))] = True
+    keep[int(np.argmin(np.where(ok, far, np.inf)))] = True
     for _ in range(3):
         li, lj = lab[ci], lab[cj]
         a_in, b_in = keep[li], keep[lj]
@@ -497,11 +560,19 @@ def foreground(points: np.ndarray, depth: np.ndarray, view: View,
         cand = np.bincount(li[out_a], minlength=n) + np.bincount(lj[out_b], minlength=n)
         away = (np.bincount(li[b_in & ~a_in & ~near_i], minlength=n)
                 + np.bincount(lj[a_in & ~b_in & near_i], minlength=n))
-        add = (cand > away) & (share >= 0.5) & ~keep
+        add = (cand > away) & (share >= FRONT) & ~keep & ~room & (area < area[keep].sum())
         if not add.any():
             break
         keep |= add
-    mine = keep[lab[cell]] & vv[cell]
+    # the kept part grown back over its own silhouette, which the ramp test
+    # trims where a rounded limb turns away: `FRINGE` pixels, by steps alone
+    kg = keep[lab] & vv
+    soft = ~step
+    for _ in range(FRINGE):
+        a, b = kg[ei], kg[ej]
+        kg[ei[soft & b & ~a]] = True
+        kg[ej[soft & a & ~b]] = True
+    mine = kg[cell]
     if drop is not None:
         mine &= ~drop
     return mine
@@ -526,6 +597,28 @@ class Reduced:
     cut_top: bool = False
 
 
+def _nothing(red: Reduced) -> Reduced:
+    z = np.zeros((0, 3))
+    return Reduced(z, np.zeros(0), z, red.up, red.floor, (0.0, 0.0))
+
+
+def _near_body(red: Reduced, pose: np.ndarray, height: float, cell: float = CELL) -> Reduced:
+    """`red` cut to its points within `BODY_REACH` of a pose's tubes'
+    surfaces, averaged into voxels again."""
+    pts = red.points
+    near = _gaps(pts, pose[TUBE_A], pose[TUBE_B], TUBE_R * height).min(axis=1) < BODY_REACH
+    pts = pts[near]
+    if len(pts) == 0:
+        return _nothing(red)
+    uk, inv, cnt = np.unique(_keys(np.floor(pts / cell).astype(np.int64)), return_inverse=True,
+                             return_counts=True)
+    sums = np.zeros((len(uk), 3))
+    np.add.at(sums, inv, pts)
+    hgt = pts @ red.up
+    return Reduced(sums / cnt[:, None], cnt.astype(np.float64), pts, red.up, red.floor,
+                   (float(hgt.min()), float(hgt.max())), red.cut, red.cut_top)
+
+
 def reduce(points: np.ndarray, up=(0.0, 1.0, 0.0), cell: float = CELL,
            depth: np.ndarray | None = None, view: View | None = None) -> Reduced:
     """The fit's points from a cloud (N, 3, cloud frame): the floor dropped
@@ -540,7 +633,10 @@ def reduce(points: np.ndarray, up=(0.0, 1.0, 0.0), cell: float = CELL,
     pts = pts[np.isfinite(pts).all(axis=1)]
     fl = floor_height(pts, up)
     if depth is not None and view is not None and len(pts):
-        low = (pts @ up <= fl + FLOOR_CLEAR) if fl is not None else None
+        low = None
+        if fl is not None:
+            fn, fc = floor_plane(pts, up, fl)
+            low = (pts - fc) @ fn <= FLOOR_CLEAR
         pts = pts[foreground(pts, depth, view, low)]
         if len(pts) == 0:
             z = np.zeros((0, 3))
@@ -1136,6 +1232,8 @@ SEED_HEIGHTS = (1.0, 0.97, 0.91, 0.85)    # a fresh seed tries the blob's height
 CUT_HEIGHTS = (1.0, 0.94, 1.06)            # …and a blob with no feet in view the default's
 HEAD_TOP = 0.99          # the top of the rest pose's head, in heights
 MIN_CENTROIDS = 25       # fewer: no blob, no body
+CENTROIDS_MAX = 1500     # more: no one person (4.5 cm voxels of a body's surface come to 500–900)
+BODY_REACH = 0.25        # metres from the body's tubes a point of an oversize blob still counts
 LOST_FRAMES = 8          # this many frames below `LOST_BELOW`: lost
 LOST_BELOW = 0.25
 FOUND_ABOVE = 0.4
@@ -1320,6 +1418,11 @@ class Skeleton:
         red = reduce(points, (0.0, 1.0, 0.0) if up is None else up, depth=depth, view=view)
         dt = 1 / 30 if self.t is None else min(max(t - self.t, 1e-3), 0.5)
         self.t = t
+        if len(red.centroids) > CENTROIDS_MAX:
+            # more than a person: the blob runs into the room somewhere. Tracking,
+            # the person is where the body just was; else there is none to seed
+            red = (_near_body(red, self.pose + self.velocity * dt * VELOCITY_DAMP, self.height)
+                   if self.pose is not None and self.state == "tracking" else _nothing(red))
         k = len(red.centroids)
         if k < MIN_CENTROIDS or red.extent[1] - red.extent[0] < HEIGHT_MIN * 0.6:
             return self._fade(t, frame, t0, k)
