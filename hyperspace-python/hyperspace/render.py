@@ -9,7 +9,7 @@ camera's zoom and pan are a copy's scale and centre). The default eye
 is project_h's old 3D divide, so at zoom 1 and pan 0 every vertex lands
 within a ten-thousandth of a pixel of where project_h — the renderer's
 path before the camera, and geometry.project's, the parity oracle — puts it
-(tests/test_camera.py). The dataclass it draws, ViewState, lives in
+(tests/render/test_camera_and_pose.py). The dataclass it draws, ViewState, lives in
 view.py so nothing has to import moderngl to hold a view.
 
 The shape is taken to 3D once and drawn once per copy by instanced draws:

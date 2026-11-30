@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -679,3 +680,9 @@ def test_a_shortlisted_polytope_has_the_measured_counts(name):
     assert G.SHAPES[i].dims == 4
     assert (g["n"], g["m"], len(F)) == (n, m, f)
     assert dict(Counter(len(c) for c in F)) == sizes
+
+
+if __name__ == "__main__" and "--record" in sys.argv:
+    DIGESTS.write_text(json.dumps({str(i): digest(i) for i in range(len(G.SHAPES))},
+                                  indent=1, ensure_ascii=False) + "\n")
+    print("wrote", DIGESTS)

@@ -247,7 +247,7 @@ def _ghost(panel) -> None:
     shown here because this is where the hands are looked at.
 
     Two lines while the ghost is on — the page has no room for a third
-    (test_ui_shell): ``[x] Ghost hands  OPACITY [slider]  more ▸`` then
+    (tests/panel/test_pane_fit.py): ``[x] Ghost hands  OPACITY [slider]  more ▸`` then
     ``STYLE [combo]  GUIDE [combo]``. "more ▸" opens a popup with the
     meta controller's settings (Mirror, and Tethers once a guide is on) and the
     ghost's notes; while there is a note the chip reads "! more ▸" in the

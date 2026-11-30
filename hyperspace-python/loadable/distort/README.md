@@ -66,5 +66,5 @@ graph. Each patch's note says what it is.
 | `distort-hand-wave` | The ripples, raised by the right hand |
 | `distort-hand-blocks` | The sliding cells, raised by the right hand |
 
-`tests/test_distort_presets.py` opens each through the library's own load
+`tests/library/test_schemas_and_ladder.py` opens each through the library's own load
 and fails on any note or dropped route.

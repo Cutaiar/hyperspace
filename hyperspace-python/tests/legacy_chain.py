@@ -2,7 +2,7 @@
 
 Frozen here as the parity reference: the analyzer with the "Legacy 6"
 layout must reproduce this frame for frame, bit for bit
-(test_analyzer.py::test_legacy_layout_is_bit_exact). Do not edit — if the
+(tests/audio/test_reference_parity.py::test_the_legacy_layout_moves_bit_for_bit_like_the_reference_chain). Do not edit — if the
 chain math changes on purpose, change it in analyzer.py and re-freeze.
 """
 

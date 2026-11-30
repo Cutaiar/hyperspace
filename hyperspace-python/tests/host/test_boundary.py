@@ -99,7 +99,7 @@ def test_a_broken_adapter_is_a_note_not_a_crash(monkeypatch, capsys):
     """A device whose adapter fails to build is `error: …` on its line, no
     adapter, and says why once on stderr and in the config notes — the
     show goes on without it (and the registry tries again on the Ports
-    schedule, tests/test_devices.py)."""
+    schedule, tests/devices/test_one_device_fails_alone.py)."""
     import hyperspace.bridge
     import hyperspace.hands
     import hyperspace.midi
@@ -136,7 +136,7 @@ def test_a_broken_adapter_is_a_note_not_a_crash(monkeypatch, capsys):
 
 def test_placement_imports_nothing_from_the_package():
     """No GL, no imgui, nothing from hyperspace: glfw is passed in (the
-    rule tests/test_lfo_boundary.py holds for the clock and the LFOs)."""
+    rule tests/modulators/test_boundary.py holds for the clock and the LFOs)."""
     tree = ast.parse(Path(placement.__file__).read_text())
     for n in ast.walk(tree):
         if isinstance(n, ast.ImportFrom):

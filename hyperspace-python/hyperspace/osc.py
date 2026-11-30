@@ -46,7 +46,7 @@ The socket is read without a thread, non-blocking, each frame in the
 device's `poll` (at most `MAX_DATAGRAMS`); `pythonosc` parses each
 datagram, a bundle's messages in order. `pythonosc` is imported only when
 an entry opens a server, so importing `app` imports neither this module
-nor the library (tests/test_app_boundary.py).
+nor the library (tests/host/test_boundary.py).
 """
 
 from __future__ import annotations

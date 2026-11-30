@@ -108,8 +108,7 @@ READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
 # words naming the tool, never written
 MODULE_KIND, MODULE_VERSION = "hyperspace.preset", 1
-# a whole loadable patch's kind since `/11` (`schema.LOADABLE_KIND`, restated:
-# tests/test_format_lane.py holds them equal)
+# a whole loadable patch's kind since `/11` (`schema.LOADABLE_KIND`, restated)
 LOADABLE_KIND = "hyperspace.loadable"
 # the key that makes a patch one param group's, its value the
 # registry group (``"camera"``; a `dream` one is retired, left on
@@ -131,7 +130,7 @@ GROUP_ONLY_WORDS = ("{key}: a patch of one group ({group}) holds values only —
 # the marker that a patch's depths are measured along the effect tapers,
 # as a loadable patch's `units` is — `params.UNITS_KEY`, `DEPTH_UNIT`
 # and `DEPTH_TAPER`, spelled here a second time because this module is a
-# leaf (tests/test_retaper.py holds the two spellings equal). A file
+# leaf (tests/library/test_lift_and_spawn.py holds the two spellings equal). A file
 # without it is read as it was by the library's door (`Library.read_patch`,
 # `params.retaper_depths`), never here: `read` and `spawn` are pure
 UNITS_KEY = "units"
@@ -159,13 +158,12 @@ MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
 # (`backdrop.2`) or the scene (`scene.2`)
 ONE_PER_FRAME = ("shape", "pattern")
 # a scene's eye's keys (`params.EYE_KEYS`, restated: patches never imports the
-# registry; tests/test_scenes_numbered.py holds the two equal)
+# registry)
 EYE_KEYS = ("fov", "distance", "yaw", "pitch")
 # the render nodes the GRAPH page never deletes and a patch never holds —
 # `graphview.spec_name` refuses the camera (the look's one, `CAMERA_KEPT`);
 # the windows are refused by kind, `output`. (A point cloud is the patch's own
 # node, held like a matte.) Copied, not imported (graphview is the app's);
-# tests/test_patches.py holds the two lists equal
 FIXTURE_NODES = ("camera",)
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
@@ -520,7 +518,7 @@ def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     """Render node `name`'s params as ``(prefix, keys)`` — what is its to
     carry and to rename. The canvas's owners where a frame kind's
     params are not under its own name (`graphview.OWNERS`, the app's, so
-    restated here; tests/test_patches_frame_kinds.py holds the two equal):
+    restated here; tests/library/test_lift_and_spawn.py holds the two equal):
     `rot.*`, `view.*` and `fx.face_map` the shape's, `pattern.*`,
     `view.pattern*` and `view.media_*` the pattern's
     (the look-back's are its parts'). The first scene has none:

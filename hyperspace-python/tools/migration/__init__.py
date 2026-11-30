@@ -2,8 +2,7 @@
 
 The app reads only the current schema of each of its files and refuses an
 older one in words that name the tool. Every step that lifts an old file
-lives here, and nothing under `hyperspace/` imports it
-(`tests/test_migration_boundary.py`):
+lives here, and nothing under `hyperspace/` imports it:
 
 - `loadables`: a whole loadable patch to ``hyperspace.loadable/13``, the
   content-keyed fixes first, then `graphmigrate.forward`;

@@ -15,7 +15,7 @@ ECHOES = 8                      # the echoes' delay keeps this many, every frame
 
 
 def _src(guide: bool = False, tmp=None):
-    """Two synthetic hands (test_ghost's), with the axes for a guide."""
+    """Two synthetic hands (support.ghost's), with the axes for a guide."""
     from support.ghost import both, tracker
 
     if not guide:
@@ -40,7 +40,7 @@ def rig(ctx, *, effects=("warp",), hands=True, bg=1.0, echoes=False, dim=1.0, gu
     """A renderer with `effects` on, the ghost hands on (synthetic), the
     master dim and the ground as asked. The run is as a load lands it
     (`graphmigrate.wiring_of`). `faces`: hueturn on as well, on no wire;
-    faces draw only where a wire puts them (tests/test_graph_faces.py), so
+    faces draw only where a wire puts them (tests/graph/test_scenes_and_composites.py), so
     it changes no byte."""
     from hyperspace.fx import FxState
     from hyperspace.render import Renderer

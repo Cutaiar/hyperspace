@@ -89,11 +89,11 @@ def build_rig(tmp_path, renderer=None):
     panel = Panel(control, audio, view, renderer=renderer, bank=lib.install, registry=reg,
                   library=lib)
     # the launch defaults (GRAPH, no desk) asserted once, by
-    # test_the_panel_opens_on_graph_filling_the_window; the rig keeps the
+    # test_controls_fills_the_window_or_sits_right_of_the_column; the rig keeps the
     # desk up and the VIEW page first, as these tests were measured
     panel.desk, panel.page = True, PAGE_KEYS.index("view")
     # the canvas at its start zoom and corner, as the canvas tests were measured;
-    # the fit on open and on a load has its own (tests/test_graph_fit.py)
+    # the fit on open and on a load has its own (tests/graph/test_editor_canvas.py)
     panel.graph_fit = False
     panel.history = PageHistory(panel.page)
     panel.clock, panel.lfos = clock, lfos
@@ -202,7 +202,7 @@ def graph_menus(monkeypatch, pick=None, once=True):
 def page_frame(panel, page=None):
     """One frame of a section's body alone, in a window the size the page
     was: a body's own layout and widgets are tested so. The real route — GRAPH, the pane, `ui.page`
-    focusing a section — is `frame` (tests/test_ui_pane.py)."""
+    focusing a section — is `frame` (tests/panel/test_side_pane.py)."""
     panel._body_frames = True           # `_mouse`'s frames are these from now on
     if page is not None:
         panel.reg["ui.page"].set(PAGE_KEYS.index(page))

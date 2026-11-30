@@ -15,7 +15,7 @@ def free_rig(tmp_path, *pairs, nodes=(), undo_rig=False):
     """A headless rig over a scratch library with loadable patch "Free" loaded —
     its graph section the wired frame of wires `pairs` and entries `nodes`
     (a `/6` file) — the section attached to a stub renderer, and an Edit on
-    it whose undo steps are counted (`undo_rig`: test_undo's boot, its Undo
+    it whose undo steps are counted (`undo_rig`: support.undo's boot, its Undo
     real)."""
     if undo_rig:
         from support.undo import boot as undo_boot

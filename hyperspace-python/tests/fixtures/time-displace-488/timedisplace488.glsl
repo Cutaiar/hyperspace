@@ -4,7 +4,6 @@
 // `u_stack_n`, `u_stack_age`), and the "Look-back" knob that named a ring is gone
 // (the wire names it). The field, the walk over the ages and the blend between
 // frames are the original's, line for line.
-// tests/test_time_displace_488.py draws it beside Line → Read.at (`stack-slit`).
 
 // @label Time Displace (#488)
 // @order 21

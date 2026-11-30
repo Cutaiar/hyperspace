@@ -650,7 +650,7 @@ def test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail(ctx, m
                     ("displace", "output.1.image"), ("spokes", "output.2.image"),
                     nodes=("rings", "spokes", "displace"))
     r = _field_rig(ctx, section, {**FIELD_ON, "spokes": {"on": True}})
-    # (the frames are counted here, not the thumbnails' own 25 Hz: test_thumb_rate.py)
+    # (the frames are counted here, not the thumbnails' own 25 Hz: tests/render/test_graph_pictures.py)
     monkeypatch.setattr(PreviewTextures, "due", lambda self, name, how, now: True)
     calls = []
     real = r.fx.field_range

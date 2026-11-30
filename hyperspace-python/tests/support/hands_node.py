@@ -17,7 +17,7 @@ def _rig(ctx, wiring=None, z0=None, *, effects=(), shape=True, **kw):
     r = rig(ctx, effects=effects, **kw)
     if wiring is not None:
         # the rig's run kept; with echoes on, the history is drawn as its
-        # public parts, `test_outputs.with_echoes`
+        # public parts, `support.outputs.with_echoes`
         if kw.get("echoes"):
             with_echoes(r, keep_run(r, wiring))
         else:

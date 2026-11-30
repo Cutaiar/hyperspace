@@ -1,5 +1,5 @@
 """A Wave look as a patch of primitives — the mapping the proof
-(`tests/test_wave_patch.py`) and the field example use.
+(`tests/graph/test_knob_fields.py`) and the field example use.
 
     point ─▶ <along>.field, <along>.2.field          (Centre X / Y)
     <along>   (Line, Rings or Spokes; a value)  ─▶ waveform ─▶ combine.field

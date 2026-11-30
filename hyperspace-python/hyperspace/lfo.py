@@ -72,7 +72,7 @@ LFO 2's lane reads NaN (dormant). The membership is the loadable patch's
 
 Nothing here imports from the host but the leaf `modbank`: the clock,
 the registry and the router are duck-typed arguments, the boundary rule
-hands/ has (tests/test_lfo_boundary.py).
+hands/ has (tests/modulators/test_boundary.py).
 """
 
 from __future__ import annotations

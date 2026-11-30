@@ -10,8 +10,8 @@ name: sweeps
 on:
   pull_request:
     # what the sweeps walk, draw and compare against (the corpus, the migration
-    # fixtures, the shape digests); tests/test_ci_layout.py holds the test
-    # files below to tests/conftest.py's _SWEEP_TESTS
+    # fixtures, the shape digests); tests/contracts/test_tiers_and_shards.py
+    # holds the test files below to tests/conftest.py's _SWEEP_TESTS
     paths:
       - hyperspace-python/hyperspace/**
       - "!hyperspace-python/hyperspace/ui*.py"
@@ -25,17 +25,6 @@ on:
       - hyperspace-python/uv.lock
       - .github/workflows/sweeps.yml
       - .github/actions/setup/**
-      - hyperspace-python/tests/test_analyzer.py
-      - hyperspace-python/tests/test_catalog.py
-      - hyperspace-python/tests/test_fx.py
-      - hyperspace-python/tests/test_fx_palette.py
-      - hyperspace-python/tests/test_ghost.py
-      - hyperspace-python/tests/test_media_faces_aux.py
-      - hyperspace-python/tests/test_outputs.py
-      - hyperspace-python/tests/test_patterns.py
-      - hyperspace-python/tests/test_render.py
-      - hyperspace-python/tests/test_shapes4d.py
-      - hyperspace-python/tests/test_step_continuity.py
   push:
     branches: [main]
   workflow_dispatch:

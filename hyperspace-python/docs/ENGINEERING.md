@@ -20,7 +20,7 @@ watchdog · 16 Testing · 17 Known limits.
 
 **Shapes** (`geometry.py`). The slider index is the identity saved files
 and the golden traces use, so the list is append-only and the vertex
-order of the first eighteen never changes. `tests/test_golden.py` reads
+order of the first eighteen never changes. `tests/render/test_shapes.py` reads
 this table and checks every V and E against the code, so keep it in this
 form under this heading.
 
@@ -83,8 +83,7 @@ rest, 0.16). At rest only the Flow mark is thinner; through each plane
 from rest in 5° steps only the Flow mark and the Orbit; over 40 random
 poses of every shape none is. Every other pose draws as it always did
 (decision register row 542;
-`tests/test_render.py::test_a_shape_flat_toward_the_eye_draws_at_full_weight`,
-`::test_only_a_plane_figure_is_thinner_than_the_depth_floor_at_rest`,
+`tests/render/test_camera_and_pose.py::test_a_shape_flat_toward_the_eye_draws_at_full_weight`,
 `::test_the_depth_floor_leaves_a_deep_shape_as_it_was`). On the VIEW page the header says 3D or 4D, the Shape menu lists
 the 4D shapes and then the 3D ones under their own headings (the index
 stays the identity), and the W plane keys dim while they can do nothing.
@@ -109,12 +108,11 @@ a tenth of its 4D area, and `sweep_edge_on` its sweep.
 
 **`VOLUME_FLOOR = 0.15`.** Every 4D shape keeps at least this ratio
 through a full turn of each W plane, from rest and from `GENERIC_POSE`
-(`tests/test_shapes4d.py::test_every_4d_shape_clears_the_volume_floor`):
+(`tests/render/test_shapes.py::test_every_4d_shape_clears_the_volume_floor`):
 cubic pyramid 0.30, 4,8-duoprism 0.53, dodecahedral prism 0.64, 5-cell
 0.65, tesseract 0.94, Clifford torus 0.97, 24-cell, 120-cell and
 600-cell 1.00 (single-plane sweeps reach the same worst case as 2000
-random poses of all six planes). A 3D shape is the same at every W angle
-(`::test_a_3d_shape_is_the_same_through_every_w_plane`).
+random poses of all six planes). A 3D shape is the same at every W angle.
 
 **The turntable** (`tools/turntable.py`) is the same sweep with
 pictures:
@@ -144,9 +142,7 @@ the neck curls over and comes back down through the body's side, where
 in 3D the surface must cross itself — and does. The seam u = π meets
 u = 0 with v flipped to π − v and welds by `kkey` like the Möbius
 strip's: 37 × 16 samples, 36 × 16 vertices, 576 quads, every edge on two
-faces, V − E + F = 0. It is centred on its bounding box
-(`tests/test_shapes3d.py::test_the_klein_bottle_seam_welds_into_a_closed_grid`,
-`::test_the_klein_bottle_crosses_itself_in_3d`).
+faces, V − E + F = 0. It is centred on its bounding box.
 
 **The catalog** (plan 28, an art-direction spike — see
 [`plans/28-catalog-and-scenes.md`](plans/28-catalog-and-scenes.md)). After
@@ -182,7 +178,7 @@ fibrations), **3D** (surfaces, Platonic, Archimedean and
 Catalan solids, star polyhedra, compounds, mathematical toys, vector
 marks) and **Scenes**. `geometry.menu()` lists them; within a family, index order.
 The index stays the identity, so the menu's order never reaches a loadable patch
-(`tests/test_catalog.py::test_the_menu_holds_every_shape_once_by_kind`).
+(`tests/render/test_shapes.py::test_the_menu_holds_every_shape_once_by_kind`).
 
 | # | Shape | Family | F | V | E |
 |---|---|---|---|---|---|
@@ -306,7 +302,7 @@ the CPU), then draws them one of two ways, `view.frac_additive`:
   cell on the GPU (`fractal_gl.py`), unsorted, colour adding up.
 
 The two place every point alike to float32's precision
-(`tests/test_fractal_gpu.py`).
+(`tests/render/test_fractal_cells.py`).
 
 **Grabbing a fractal** (plan 64, part 2). While the whole shape fits the
 rig's box the grip holds it as an object, as any shape. Once it doesn't, or
@@ -326,8 +322,7 @@ one face each. **Flow capsules** lifts each bar into a capsule round its
 own axis. Neither draws points. They need nothing of their own from the
 renderer: the depth cue's floor keeps the flat mark at full weight
 face-on (§1, the depth cue)
-(`tests/test_catalog.py::test_the_flow_mark_is_five_stadia_as_the_svg_draws_them`,
-`::test_the_flow_capsules_are_the_marks_bars_lifted`).
+(`tests/render/test_shapes.py::test_the_flow_mark_is_five_stadia_as_the_svg_draws_them`).
 A browser prototype of their looks (flat ↔ capsules, materials,
 textures, bars moving to audio) is in
 [`prototypes/subjects/`](../../prototypes/subjects/).
@@ -347,10 +342,9 @@ Those crossings are V's rows after its corners (`geom()["corners"]`):
 faces use them, no edge does, and the renderer dots only the corners,
 in a scene too (`_scene_style`). VIEW's header and the table above count
 the corners as V
-(`tests/test_catalog.py::test_the_snub_icosidodecadodecahedron_is_uniform`,
-`::test_the_snub_icosidodecadodecahedron_is_sized_by_the_plastic_number`,
+(`tests/render/test_shapes.py::test_the_snub_icosidodecadodecahedron_is_uniform`,
 `::test_a_pentagram_face_is_filled_once`,
-`tests/test_render.py::test_only_a_shapes_corners_are_dotted`).
+`tests/render/test_scene_pass.py::test_only_a_shapes_corners_are_dotted`).
 
 **Scenes** (`Shape.layers`, `geometry.Layer`). A scene is several shapes
 in one frame sharing a centre — a glome round a tesseract round a star.
@@ -377,8 +371,7 @@ off, body ← R(ang)ᵀ·T(ang)·body. While it holds, every corner keeps its
 w, so the 4D divide scales it by a fixed factor and the 3D turn is
 rigid; the W planes stop, and a route on a W angle moves nothing. Off,
 the shape goes on in 4D from where it is. Nothing jumps either way
-(`tests/test_shapes4d.py::test_the_3d_switch_never_jumps_on_or_off`,
-`::test_while_it_holds_a_4d_shape_turns_rigidly_in_3d`). Holding the W
+(`tests/render/test_camera_and_pose.py::test_the_3d_switch_holds_the_pose_and_turns_it_rigidly`). Holding the W
 angles alone would not do: the engine turns the 3D planes before the W
 planes, so a 3D turn under held W angles still moves w. `camera.reset`
 and `rot.reset_w` take the body back out. A 3D shape is the same with
@@ -388,7 +381,7 @@ the switch on or off.
 says whether it is 4D or 3D (`dims`), and gets a row in the V/E table
 above. A 3D shape is built at w = 0; a 4D one must clear `VOLUME_FLOOR`
 through each W plane. Record its digest with `uv run python
-tests/test_shapes4d.py --record`, and say so in the commit; a polytope's
+tests/render/test_shapes.py --record`, and say so in the commit; a polytope's
 digest must never move.
 
 ## 2. Rendering
@@ -450,7 +443,7 @@ calibration is fitted to them, never to the loadable patch's eye. The defaults a
 `project_h`'s old 3D divide: at zoom 1 and pan 0 every vertex lands
 within 2.3e-13 px of `project_h` in float64 and 1.1e-4 px in float32,
 against a bar of half a pixel
-(`tests/test_camera.py::test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h`).
+(`tests/render/test_camera_and_pose.py::test_the_default_eye_lands_every_vertex_within_half_a_pixel_of_project_h`).
 Clip planes 0.05 / 1000 (`EYE_NEAR` / `EYE_FAR`): depth only. An edge end
 behind the eye is slid along the edge to just in front of it (`EYE_W`);
 a point behind it is dropped — reachable only past zoom ≈ 3.8, where the
@@ -651,7 +644,7 @@ size, unflipped and on this context; otherwise once into a frame texture
 every output of it shows. Node methods are `run`, `paint`, `draw`,
 `image`, `depth`, never `apply`, `modulate`, `snapshot` or `set_value`,
 and `graph.py` imports `moderngl`, `numpy`, `geometry` and `outputs` only
-(`tests/test_graph.py::test_graph_imports_only_the_render_stack_and_names_no_write`).
+(`tests/graph/test_boundaries.py::test_graph_imports_only_the_render_stack_and_names_no_write`).
 
 **Evaluation.** `Graph.order` is dependency order — a depth-first walk,
 dependencies first, ties in insertion order — computed when the graph is
@@ -908,8 +901,7 @@ type, a scalar or small float vector a node publishes once a frame, for
 the palette's two designed ports — a value out (the slice's hue, sat
 and val ends, the anchors) for a lights sink (plan 29), and an
 image-in `sample` port that would set its params from a bitmap. **No
-node publishes or reads one**
-(`tests/test_graph_effects.py::test_the_value_port_type_exists_and_no_node_uses_it`);
+node publishes or reads one**;
 `modgraph.RENDER_VALUE` names it on the modulation side.
 
 **The point cloud** (`graph.PointCloud`, plan 26 A4b; plan 93: the
@@ -1029,7 +1021,7 @@ noise field has no period). fx.py declares the uniform beside `u_phase`
 clock equals what `u_phase * u_drift` was, so a port changes no picture
 at rest. The phases live on `FxState.clocks` (per instance; kept across
 an edit that keeps the clock; made on first use after a hot reload, as
-`_t_last` is). `tests/test_shader_time_lint.py` (`tests/shader_lint.py`)
+`_t_last` is). `tests/render/test_effect_clocks_and_tapers.py` (`tests/shader_lint.py`)
 holds every shipped effect file and the face programs to the rule — a
 product of a time symbol (`u_time`, `u_phase`, `u_ptime`, a `@clock`
 uniform, or a local carrying one) and a param symbol (an `@param`
@@ -1040,14 +1032,14 @@ amplitude and passes — with an allowlist of today's offenders as exact
 only the RINGS pattern × `m_colour`, which K4 takes out. K3
 (`view.media_rate`, `view.inst_rate`) was Python-side, outside the lint —
 `ViewState.integrate` moves `media_phase` and `inst_phase`, and
-`tests/test_view_phase.py` pins that render.py and field.py read no rate
+`tests/render/test_field_of_copies.py` pins that render.py and field.py read no rate
 and measures a field-rate step against one frame's motion (row 578). `tests/uv_flow.py` is the
 continuity harness: an effect run over a UV-encoded source gives its
 sampling field exactly, and the mean displacement between consecutive
 frames (an optical-flow proxy with the flow known) on the frame a param
 is stepped is compared with the still frames' — bounded (the speed, a
 `@clock`) or a jump (`u_phase * u_drift`, about 15 px at amount 2 against
-a drift of 0.05 px a frame, an hour in); `tests/test_fx_clock.py` proves
+a drift of 0.05 px a frame, an hour in); `tests/render/test_effect_clocks_and_tapers.py` proves
 it on a synthetic pair and on K2's ports (warp's drift and tripcolour's
 pulse step continuously an hour in; warp's scale re-zooms by the size of
 the step, the same at any hour). The harness stands each `@clock` where
@@ -1316,7 +1308,7 @@ which a plan 33/34 build refuses; both run the newest build. No factory
 loadable patch has a delay, resize, echo or dream. The nodes' internals (`delay(write)`) are not on the canvas.
 
 **Node instances: the naming rule** (plan 26 A0; `params.instance_id`,
-`params.instance_of`, pinned by `tests/test_params.py`). A render node's
+`params.instance_of`, pinned by `tests/registry/test_node_params.py`). A render node's
 params are `<node>.<key>`, where `<node>` is the node's prefix —
 `fx.<file>` for an effect, `ghost` for the hands, `dream` for the
 look-back. **The first instance of a node keeps today's ids**
@@ -1376,7 +1368,7 @@ outputs of one frame (output 1 4× MSAA like the window). A golden is the
 SHA-256 of the full-resolution RGBA frame, with a quarter-size PNG per
 distinct picture and the route each state reached (a wired output's route
 reads `none`, with a `"wired"` key naming its source), recorded on
-`GL_RENDERER` "Apple M3 Max". `tests/test_golden_frames.py` compares every
+`GL_RENDERER` "Apple M3 Max". `tests/render/test_golden_frames.py` compares every
 hash exactly there and skips with a note on any other renderer, or while no
 goldens are recorded (none are since the test corpus was cut on
 2026-11-29: they are re-recorded on the gate Mac). The tool:
@@ -1430,7 +1422,7 @@ go to the field. More render outputs come from `[[output.screens]]` (§14).
   hung show into a wait with nothing behind it (measured 2026-11-11, on a
   `pthread_mutex_lock` deadlock). The cost is that a SIGTERM skips the
   teardown; a Ctrl-C does not, and Ctrl-C is how the show ends.
-  `tests/test_quit_signal.py` holds both halves, in CI's merge gate.
+  `tests/contracts/test_kept_for_other_parts.py` holds both halves, in CI's merge gate.
 - **Restart in place:** Cmd+R or the SYSTEM page's *Restart process*
   (`os.execv`: same PID, same terminal). Every open adapter (MIDI, the
   bridge, the hands, the dream worker) and then the
@@ -1816,8 +1808,7 @@ with a note ("config: [[devices]] is listed, so [midi] is ignored — its
 midi entry says"). The first entry of each of those kinds is folded back
 into its table (`cfg["midi"]`, `cfg["hands"]`, …), so code that still
 reads them reads the entry. `[dream]` stays a table: it is a worker, not
-a device. Today's meta controller as a list (this exact block equals the old tables,
-`tests/test_devices.py::test_todays_meta_as_a_devices_list_equals_the_old_tables`):
+a device. Today's meta controller as a list (this exact block equals the old tables):
 
 ```toml
 [[devices]]
@@ -1979,9 +1970,6 @@ the panel at 540 and the desk takes what is left.
   live.
 - A faint last line: "right-click an input: learn a knob or a hand".
 
-Its fit at the control size is held by
-`tests/test_ui_patterns.py::test_the_page_fits_with_every_row_driven_and_flat_or_the_longest_mode`,
-in the bundled fonts' metrics, which are the Mac's too (§16).
 
 **The GRAPH page** (`ui_graph.py` over the model `graphview.py`, plan
 28; `imgui_bundle.imgui_node_editor`, its settings file off). One canvas
@@ -3193,8 +3181,7 @@ at exit, last. The frame goes to `outputs.Root.frame`, an `Offscreen` at output 
 framebuffer size, or the last known while it has no window; **every** output's window,
 output 1's too, shows it through a `Presenter`. No window has MSAA. The frame's 4× is
 the renderer's own framebuffers' (`render.SceneTarget`), and the number comes from
-`outputs.FRAME_SAMPLES`, since an `Offscreen` would say 0
-(`tests/test_root_frame.py::test_the_frame_keeps_its_msaa_with_no_multisampled_window`).
+`outputs.FRAME_SAMPLES`, since an `Offscreen` would say 0.
 `pacing.Pacer`: the first live window in slot order has swap interval 1, the others
 0, and its swap is the frame's last; with none live, no display connected, or nothing
 swapped this frame, a 60 Hz timer. Under any swap a **floor**, a fixed 240 Hz on
@@ -3206,7 +3193,7 @@ or a view that caught a draw's error, leaves it on its last frame, and output 1'
 banner, after the others had their picture. A window closes
 in this order, or a release can reach the wrong context's objects: that window current,
 its presenter released, destroyed, then `Pacer.choose` between frames (SC3b, which adds
-the closing at run time; `tests/test_root_frame.py`'s `close_output`). Creating one
+the closing at run time; `tests/render/test_outputs.py`'s `close_output`). Creating one
 costs 35–50 ms, once.
 
 **Per-output switches** (`overlay.register_switches`): `output.N.scene`,
@@ -3308,7 +3295,7 @@ object once the base has reloaded (`object layout differs`). `DeckLibrary` and
 `DeckProject` share another object's `__dict__` and must keep their own fields
 out of it, so they take slots from a base in cold `hot_slots.py`. A refusal strands
 nothing: every other target is re-classed and its hook runs, `error` names each
-class refused with its count, and the next save tries again. `tests/test_hot_reload_app.py`
+class refused with its count, and the next save tries again. `tests/contracts/test_kept_for_other_parts.py`
 holds the rule on every real class in a hot module, and runs a save through the
 real swap in the real app; `tools/drive_hot_reload.py` is how to see one, and
 `tools/app_driver.py` keeps stepping across a reload (row 802).
@@ -3380,7 +3367,7 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   on the M3 Max: two or three `--all` runs from parallel sessions took
   the machine to 140 GB on 2026-11-01. A Claude Code session that is not the one
   merging runs the fast tier with a few workers (`-n 4`), one run at a
-  time, and leaves `--all`, the goldens and `tests/test_media_live.py`
+  time, and leaves `--all`, the goldens and `tests/media/test_live_feeds.py`
   to whoever merges.
 - **A builder's last check may be CI rather than a machine slot** (row 770). Push, then
   `python3 tools/wait_green.py <pr> <head>`, plain `python3` because it is standard library
@@ -3392,7 +3379,7 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   it appeared. 6: `gh` gave no answer, at the first read or for 5 minutes in a row, with
   `gh`'s own stderr shown. 1: bad arguments, a head under 7 characters, or `--help`. It
   only waits and it merges nothing, with two `gh` reads and no other way out
-  (`tests/test_wait_green.py`). `main` has no required checks, so `gh pr merge --auto`
+  (`tests/contracts/test_wait_green.py`). `main` has no required checks, so `gh pr merge --auto`
   merges at once: whoever merges waits first, and then merges by hand. CI is ruff, the type
   ratchet and the fast tier on Linux, so it sees no golden, no `slow`, `live` or `sweep` test
   and no Mac GL (`sweeps.yml` runs the sweeps beside it, below, and this waits for none of it). A PR
@@ -3414,7 +3401,7 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   each push to `main`; when a shard runs long, `python3 tools/ci_shard.py durations
   junit-*.xml` rewrites the timings. `sweeps.yml` runs the `sweep` tier on a runner of
   its own when a PR touches what it walks (its `paths:`, held to conftest's list by
-  `tests/test_ci_layout.py`) and after every push to `main`; it shows on the PR as its
+  `tests/contracts/test_tiers_and_shards.py`) and after every push to `main`; it shows on the PR as its
   own check, and `wait_green.py` doesn't wait for it. `wait_green.py` polls every 5 s.
   The system libraries come from a cache keyed on their list
   (`.github/actions/setup`, which every job of both workflows runs).
@@ -3449,7 +3436,7 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   work, not in a modal, after the reopen-windows alert below was
   cleared). Under `loadgroup` (wave 1) the cap was 0: any crash ended
   the run and left the dead worker's queue unrun (an `--all` with a
-  crash of `test_segment.py::test_vision_frees_each_jobs_memory` said
+  crash of `tests/render/test_segment_and_dream_workers.py::test_vision_frees_each_jobs_memory` said
   "4297 passed" against 4902). **Since row 605 (2026-11-03) the
   scheduler is `load` with a cap of 4**: a crash or a hang costs its
   one test and the replacement takes the queue; a fifth ends the run
@@ -3461,7 +3448,7 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   and a recurring hang ends it rather than stalling it.
 - **What opens the real app's windows is `live`** (row 802): they take the focus on a
   Mac on every run, so it's for `--all`, which CI doesn't run. Its fast-tier
-  guard has to stand alone, as `test_every_class_in_a_hot_module_can_be_re_classed_after_a_reload`
+  guard has to stand alone, as `test_every_class_in_a_hot_module_can_be_re_classed`
   does for `test_a_save_reaches_every_live_object_of_the_real_app`.
 - **Live tests take turns, across workers and across processes.**
   `--dist load` hands a test to any worker, so nothing in xdist keeps
@@ -3489,7 +3476,7 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   cannot be known before setup: those still queue once). The kernel
   drops the lock when a worker dies. `-m live -n 4` under `load`: "35
   passed in 39.34s" (measured with the earlier, timed wait: the longest
-  22.8 s). `tests/test_live_lock.py` proves it with two processes, with
+  22.8 s). `tests/contracts/test_live_lock.py` proves it with two processes, with
   an inner `-n 2 --dist load` run whose two live tests run one after
   the other (without the run's id the second skipped), and with a test
   that waits 2 s for its turn under `--timeout=1` and passes. A live
@@ -3516,10 +3503,8 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   the new process waits in that modal forever. Any worker that dies with
   a GLFW window open arms the alert again, which is one more reason live
   tests take turns. So a test that opens a real GLFW window asks for
-  the `gl_window_ok` fixture (both do:
-  `test_ui_pad.py::test_the_drawings_show_upright_through_real_gl`,
-  which stays in the fast tier so CI checks the orientation under
-  Xvfb, and `test_media_live.py::test_syphon_loopback`):
+  the `gl_window_ok` fixture
+  (`tests/media/test_live_feeds.py::test_a_real_syphon_server_is_read_without_upload` does):
   `tests/gl_probe.py` runs `glfw.init()` in a child process with an
   8 s cap, once per worker, and the test skips with the reason when
   the child does not answer (SIGTERM, then SIGKILL a second later), when
@@ -3549,17 +3534,15 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   itself. Before `glfw.init()` the real getters say nothing anyway;
   after a real-GL test in the same worker has called it, they read the
   Mac's pad on index 0 (a Joy-Con (L) on 2026-11-03), and
-  `test_pads_hid.py::test_an_xbox_pad_has_no_extras_and_a_simple_report_none`,
+  `tests/devices/test_pads_sony.py::test_a_sony_pad_through_pad_reads_the_vocabulary_with_touch_and_motion`,
   which faked the buttons but not the GUID, read the Joy-Con's model and
-  failed after `test_ui_pad.py::test_the_drawings_show_upright_through_real_gl`
-  (row 606). The source is fixed too: a test that calls `glfw.init()`
+  failed after a real-GL test (row 606). The source is fixed too: a test that calls `glfw.init()`
   calls `glfw.terminate()` when it is done (that test does now); the
   guard stays as the belt.
 - The fast tier skips three tests on the Mac (2026-11-06, `-rs`):
-  `tests/test_hands_tape.py::test_every_recorded_tape_replays_through_the_ghost`,
+  `tests/devices/test_hand_tapes.py::test_handsio_plays_a_tape_instead_of_the_camera`,
   because no real hand tape has been recorded into
   `tests/fixtures/hands/` (`tools/hands_tape.py record` on the rig);
-  one in `tests/test_paired_axes.py` ("no Model.layout on this base (#365)");
   and the face shaders' reference-compiler test where `glslangValidator`
   is not installed.
 - The parity net: `tests/golden/` traces recorded from the retired HTML
@@ -3570,19 +3553,19 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   changes on purpose.
 - GL and imgui run headless: every shape renders offscreen, every panel
   page draws and fits, every factory effect compiles. Extra windows and
-  screens are fake GLFW window systems (`tests/test_app_boundary.py`).
+  screens are fake GLFW window systems (`tests/host/test_windows_and_presenting.py`).
   `HYPERSPACE_FRAMES=n uv run hyperspace` is a windowed smoke run.
 - Driving the panel: `tests/ui_driver.py` clicks, picks from combos and
   types into sliders through imgui's own input queue, finding each
   control by its id (`view.inst_fit`), not by where it was drawn —
-  `tests/test_ui_driver.py` on the headless rig. `tools/app_driver.py`
+  `tests/panel/test_widgets_write_the_base.py` on the headless rig. `tools/app_driver.py`
   runs the same actions in the real app, from a seeded fresh home, and
   captures both windows (`tools/drive_instances.py`, a demo script). The
   `drive-the-app` skill (`.claude/skills/`) is the how-to for a demo or a
   look by eye, and why not Dear ImGui's Test Engine.
-- The patterns: `tests/test_patterns.py` holds the shader to
+- The patterns: `tests/render/test_face_patterns.py` holds the shader to
   `patterns.py`'s table and checks every input moves every mode;
-  `test_the_face_shaders_pass_the_reference_compiler` runs
+  `test_the_face_shaders_pass_the_strict_compilers` runs
   `glslangValidator` and skips where it is missing.
 - The fonts: the panel draws only the faces in `hyperspace/fonts/`
   (Inter Medium for words, Inter Bold for the tracked labels, JetBrains
@@ -3591,33 +3574,32 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   system font, so a fit test measures the same on the Mac and in CI and
   holds every line whole everywhere. A fit test that breaks is fixed in
   the layout, not loosened.
-- The golden frames: `tests/test_golden_frames.py` compares every fixture
+- The golden frames: `tests/render/test_golden_frames.py` compares every fixture
   loadable patch's frames to the byte, on `GL_RENDERER` "Apple M3 Max" only
   (anywhere else, or with none recorded, it skips with a note).
   `tools/golden_frames.py` diffs them and writes a contact sheet of what
   moved; `--record` re-records (`--only` a few). How, when and why to
-  re-record: §2, "Golden frames". The render graph's own tests: `tests/test_graph.py`,
-  `tests/test_camera.py`, `tests/test_hands_node.py`,
-  `tests/test_graph_json.py`, `tests/test_cloud_node.py`,
-  `tests/test_stroke_space.py`.
+  re-record: §2, "Golden frames". The render graph's own tests: `tests/graph/test_rebuilds_and_mutes.py`,
+  `tests/render/test_ghost_hands.py`, `tests/devices/test_hands_drawn.py`,
+  `tests/graph/test_instances.py`, `tests/graph/test_point_cloud.py`,
+  `tests/render/test_scene_pass.py`.
 - The modulation graph and the node editor (plan 28), all headless:
-  `tests/test_modgraph.py` (the sort, the loops, the edges the design
-  names, a param applied once a frame), `tests/test_modifiers.py` (each
+  `tests/routing/test_modulation_graph.py` (the sort, the loops, the edges the design
+  names, a param applied once a frame), `tests/routing/test_modifiers.py` (each
   kind on a scripted input, the loadable patch key, templates, undo, the
-  MODIFIERS strip), `tests/test_graphview.py` (the model with no imgui,
+  MODIFIERS strip), `tests/panel/test_canvas.py` (the model with no imgui,
   and the page drawn once on the real `imgui_node_editor` under the test
-  imgui harness), `tests/test_graph_edit.py` (every edit through the
+  imgui harness), `tests/graph/test_editor_groups.py` (every edit through the
   page's functions — no test can drag a mouse on the widget),
-  `tests/test_graph_wires.py` (the wire list, outputs as nodes, the
-  canvas's render edits) and `tests/test_graphview_devices.py` (the
-  APC40's two nodes, templates, placeholders).
+  `tests/graph/test_editor_edits.py` (the wire list, outputs as nodes, the
+  canvas's render edits).
 - A test-order dependence from before plan 28:
-  `tests/test_app_boundary.py::test_a_broken_adapter_is_a_note_not_a_crash`
-  fails when `tests/test_dream.py` runs before it (its
+  `tests/host/test_boundary.py::test_a_broken_adapter_is_a_note_not_a_crash`
+  fails when `tests/render/test_segment_and_dream_workers.py` runs before it (its
   `monkeypatch.setitem(sys.modules, "hyperspace.dream", …)` is bypassed
   once `hyperspace.dream` is an attribute of the package). The full
   suite's alphabetical order hides it; it reproduces on the base build.
-- The shapes: `tests/test_shapes4d.py` holds every shape to its
+- The shapes: `tests/render/test_shapes.py` holds every shape to its
   recorded digest (`tests/golden/shape_digests.json`, floats rounded to
   1e-9) and every 4D shape to `VOLUME_FLOOR` through each W plane;
   `tools/turntable.py` draws the same sweeps (§1).
@@ -3639,12 +3621,12 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   `tempo.py`, and `undo.py` import nothing from the package; only
   `osc.py` and `devices.kinds()` name the OSC device; `library.py` never
   imports `config`.
-- The devices: `tests/test_devices.py` (the protocol and the registry
-  over fakes), `tests/test_device_inputs.py` (two desks, the pad and the
-  hands on the registry, over a fake MIDI bus), `tests/test_sinks.py`,
-  `tests/test_osc.py` (`pythonosc`'s client to 127.0.0.1 on a port the
-  device bound itself) and `tests/test_clouds.py`.
-  `tests/test_app_boundary.py`'s `ORDER` pins the three device slots.
+- The devices: `tests/devices/test_entries_and_list_changes.py` (the protocol and the registry
+  over fakes), `tests/devices/test_schemes_and_ownership.py` (two desks, the pad and the
+  hands on the registry, over a fake MIDI bus), `tests/devices/test_sinks.py`,
+  `tests/devices/test_osc.py` (`pythonosc`'s client to 127.0.0.1 on a port the
+  device bound itself) and `tests/devices/test_point_clouds.py`.
+  `tests/host/test_boundary.py`'s `ORDER` pins the three device slots.
 
 ### Doc tails
 
@@ -3654,12 +3636,12 @@ two PRs that each add a row at the tail merge clean, both rows kept. Most replay
 conflicts were these files, not code.
 
 - **What it costs.** Git no longer stops two PRs that took one number, so
-  `tests/test_doc_numbers.py` does: register rows and sections, hand-check group
+  `tests/contracts/test_doc_tails.py` does: register rows and sections, hand-check group
   letters and check numbers each unique. Take the next free number after merging main.
 - **What it can't see.** Two PRs that edit one prose line keep both versions, so read
   the merged preamble of a doc you edited. Each side's added lines stay in one block,
   but a line both ends share, usually the blank between them, is kept once.
-- **What a section can lose.** `tests/test_doc_numbers.py` also fails on a heading with
+- **What a section can lose.** `tests/contracts/test_doc_tails.py` also fails on a heading with
   nothing under it, two "Judge it." lines under one heading, a row with no section or a
   section with no row, a table row's cell count, and a check outside a lettered group.
   **Row 819's audit, 2026-11-07: keep the union with this test.** In 86 merges where both
@@ -3715,9 +3697,8 @@ The fast tier takes about four minutes on four cores (§16's last-measured line)
   repository; the time and the hangs decided it. GL on Linux
   is Mesa's software rasteriser, llvmpipe. What only the Mac can judge
   skips or loosens itself, narrowly: the golden frames (`Apple M3 Max`
-  only), `test_render.py::test_render_performance` (a frame-rate floor
-  needs a GPU; it skips on a software rasteriser), the fit tests above,
-  and `test_outputs.same_bytes`, which holds two pictures byte for byte
+  only), the fit tests above,
+  and `support.outputs.same_bytes`, which holds two pictures byte for byte
   on Apple's GL and within one step elsewhere. Every 1:1 read is a
   `texelFetch`, exact on every driver; llvmpipe still moves an effect's
   own pass by a step: it filters in 32-bit float, so a picture held in a
@@ -3729,13 +3710,13 @@ The fast tier takes about four minutes on four cores (§16's last-measured line)
   test builds lives as long as its context; one context per module grew
   an xdist worker past 4 GB on llvmpipe (which holds textures in the
   process) and the kernel killed it. Per test, a worker peaks near 1 GB.
-  `test_golden_frames.py` and `test_graph_frame.py` keep their own
-  module-scoped context for their module-scoped rigs.
+  `tests/render/test_golden_frames.py` keeps its own
+  module-scoped context for its module-scoped rig.
 - **The type ratchet** (row 788). A new pyright complaint fails, an old
   one doesn't: `tools/type_ratchet.py` counts them against
   `tools/type_baseline.json` by file and rule, under `[tool.pyright]`
   (pyright pinned exactly in the dev group). It holds in the fast tier,
-  `tests/test_type_ratchet.py::test_no_new_complaint_in_the_app`, so CI
+  `tests/contracts/test_type_ratchet.py::test_no_new_complaint_in_the_app`, so CI
   holds it with no step of its own. It takes 12 to 22 s of one worker on
   the Mac (13.38 s in a full `-n 4` fast tier of 137.78 s), about 3 s of
   that tier's wall time by division, not measured apart.

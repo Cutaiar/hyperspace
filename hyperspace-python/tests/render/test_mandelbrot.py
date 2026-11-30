@@ -307,7 +307,7 @@ def test_deep_periodicity_compares_parts_and_finds_no_false_inside(rig):
 @pytest.mark.slow
 def test_how_it_computes_never_changes_what_it_shows(ctx):
     """Size, Tier and Skip black choose how the picture is made, not what it is
-    (so `tests/test_step_continuity.py` holds them at their defaults): at the
+    (so `tests/render/test_effect_clocks_and_tapers.py` holds them at their defaults): at the
     sweep's own 320×200, every Size is the output itself; direct and
     perturbation agree at zoom 1 to float32's error; the skip moves only
     pixels of the inside."""

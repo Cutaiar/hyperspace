@@ -6,7 +6,7 @@ rate, but the shader sees the integrated phase, so a knob step of
 Δdrift shifts the field by `phase × Δdrift` — whole screens, hours into a
 set. A rate-like param is integrated by the host (`// @clock` in fx.py,
 `Renderer._pattern_clock` for the patterns) and the shader reads the
-phase. `tests/test_shader_time_lint.py` runs this over every shipped
+phase. `tests/render/test_effect_clocks_and_tapers.py` runs this over every shipped
 shader; this module is the detector.
 
 What counts, exactly:

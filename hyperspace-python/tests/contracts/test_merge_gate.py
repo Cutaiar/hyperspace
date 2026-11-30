@@ -15,7 +15,7 @@ import conftest
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT.parent / ".github" / "workflows"
 SETUP = ROOT.parent / ".github" / "actions" / "setup" / "action.yml"
-RATCHET = "tests/test_type_ratchet.py::test_no_new_complaint_in_the_app"
+RATCHET = "tests/contracts/test_type_ratchet.py::test_no_new_complaint_in_the_app"
 
 
 def test_the_check_named_tests_is_green_only_when_every_job_succeeded():

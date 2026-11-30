@@ -151,7 +151,7 @@ def begin(panel=None):
         # imgui's id stack, not the kit's raw key, tells two items apart: the
         # panel draws one param in two scopes on purpose (a chip and a check
         # for one FX, under different ``push_id``s), and imgui's own conflict
-        # check runs in the panel's tests (`test_ui_pane`'s "no conflicting ids")
+        # check runs in the panel's tests (`tests/panel/test_widget_ids_and_kit.py`)
         ui = U.Ui(None, _FACES, theme(), ease.Anim(), theme_name="dark", tables=tables(),
                   unique_keys=False)
         st = holder[STATE] = {"ui": ui, "frame": None}

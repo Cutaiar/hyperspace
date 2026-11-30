@@ -561,10 +561,8 @@ def to_free(doc: dict, specs: Specs) -> tuple[dict, list[str]]:
     and nothing to add), and the load notes. `migrate` is the rest of the
     document: the values and rows this changes.
 
-    No production caller (a load takes the whole document, `migrate`):
-    tests/test_graph_migrate.py reads the migration's section on its own,
-    one rule at a time, so the section comes without a wired frame
-    (`migrate`'s `wire` off)."""
+    No production caller (a load takes the whole document, `migrate`); the
+    section comes without a wired frame (`migrate`'s `wire` off)."""
     out, notes = migrate(doc, specs, wire=False)
     section = out.get("graph")
     return (section if isinstance(section, dict) else {}), notes
@@ -1839,7 +1837,7 @@ def twelve(doc: dict) -> tuple[dict, list[str]]:
 # turn): Line (45°, Scale √2: p.x + p.y) and Rings (Scale 2: 2 |p|), each
 # weighted by a Scale (1 − Rings, Rings), added (Combine), × Spread (a Scale,
 # so a route on Spread keeps a knob to land on). The picture is Hue cycle's to
-# the GPU's rounding (`tests/test_hue_turn.py`). Keyed on the file, not a
+# the GPU's rounding. Keyed on the file, not a
 # schema: a document still naming `huecycle`, of any version, is rewritten on
 # load (`retire_hue_cycle`), so no schema moves (DECISIONS)
 HUE_CYCLE, HUE_TURN = "huecycle", "hueturn"

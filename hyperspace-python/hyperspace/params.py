@@ -141,7 +141,7 @@ F_KEYS = 8
 # output, the UI, the desk's own feel: `desk.slew`, routing.register_desk),
 # which a loadable patch never moves, so a tapped BPM or the band
 # scene survives a loadable patch load. Every persisted param is in exactly one
-# (tests/test_params.py walks the full registry); a group in neither
+# (tests/registry/test_flags_and_layers.py walks the full registry); a group in neither
 # (`preset`, the bank) has no persisted params, and `rot.phase.*` is `persist=False`.
 # `mod`: the modifier nodes' params, `mod.<n>.<p>` — the
 # loadable patch's, declared while it holds the modifier (routing.declare_modifiers)
@@ -199,7 +199,7 @@ SHARED_META_KEYS: dict[str, tuple[str, ...]] = {"ghost": ("mirror",)}
 # (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
 # verbs and the desk's page latch: no part of a look. Asked first by `part_of_id`,
 # so a table with no registry (`routing.meta_refusal`) and `part_of` cannot
-# disagree (tests/test_meta_rule.py walks the registry)
+# disagree (tests/registry/test_flags_and_layers.py walks the registry)
 SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select")
 # the spin's pose — where each plane is in its turn,
 # `view.body` folded in (`ViewState.pose`) — saved by every loadable patch under
@@ -218,7 +218,7 @@ PER_DECK_META = "per_deck_meta"
 PARTS = {"patch": PATCH_GROUPS, "shared_meta": SHARED_META_GROUPS,
          PER_DECK_META: PER_DECK_META_GROUPS}
 # the two layers, and no others: these parts are the meta controller's, and "patch" is the patch's. A param
-# is in exactly one (tests/test_layer_boundary.py, over the app's whole registry)
+# is in exactly one (tests/registry/test_flags_and_layers.py, over the app's whole registry)
 META_PARTS = ("shared_meta", PER_DECK_META)
 
 # the reference's fader → rotation-rate factor (its PLANEDRIVE was
@@ -914,7 +914,7 @@ def instance_of(pid: str, node: str) -> tuple[int, str] | None:
     """`instance_id` backwards: (n, key) when `pid` is a param of some
     instance of `node`, else None. A purely decimal segment right after
     the prefix is the marker (n ≥ 2); no key and no effect file is ever
-    purely decimal (tests/test_params.py pins it), so today's ids all
+    purely decimal (tests/registry/test_node_params.py pins it), so today's ids all
     read as the first instance."""
     head = f"{node}."
     if not pid.startswith(head):
@@ -1341,7 +1341,7 @@ class Registry:
 
 # the sticks' dial readings. Restated from `gamepad`
 # (`DIAL_MODES`, `DIAL_DEFAULT`): the import wall forces it, `params` being both layers'
-# and `gamepad` the meta controller's, and it imports glfw. tests/test_dial.py holds them equal
+# and `gamepad` the meta controller's, and it imports glfw
 DIAL_READINGS = ("petal", "blend")
 DIAL_SIDES = (("L", "left", "petal"), ("R", "right", "blend"))   # stick, its id's word, default
 

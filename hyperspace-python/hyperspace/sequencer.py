@@ -77,7 +77,7 @@ Callbacks, both 0-based in the lane like the router's addresses
 Class-level defaults for the runtime state, so a hot-reloaded instance
 keeps its `k_last` and one from before an attribute existed still steps.
 Nothing here imports from the host: the clock, the registry and the
-router are duck-typed arguments (tests/test_sequencer.py, the boundary
+router are duck-typed arguments (tests/modulators/test_boundary.py, the boundary
 rule of lfo.py).
 """
 

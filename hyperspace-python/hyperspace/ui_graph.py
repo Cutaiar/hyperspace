@@ -5435,7 +5435,7 @@ def timing_line(panel) -> str:
 # ---------------------------------------------------------------- editing
 #
 # The page's edits, as plain functions over the panel (the tests drive
-# these, as test_ui_routing drives ROUTING's): each builds a
+# these, as tests/panel/test_replace_keep_modal.py drives ROUTING's): each builds a
 # `graphview.Edit` on the page's view and the router's table, names one
 # undo step before it changes anything, and settles what came back — a
 # `graphview.Ask` becomes ROUTING's Replace / Keep prompt (`ui_routing.ask`),

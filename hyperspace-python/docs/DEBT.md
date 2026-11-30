@@ -85,8 +85,8 @@ fix deletes the entry and its pointers.
 
 ### both-layers-modules
 
-- **Where:** `tests/test_layer_boundary.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`
-- **What it does now:** each of these modules holds classes of both the patch layer and the meta layer (for example `params.MetaRegistry`, `routing.MetaTable`, `library.MetaMarks`), which an import cannot tell apart. The boundary test cannot classify them as one side, so `META_NAMES` lists the meta layer's names and `test_a_patch_module_takes_only_the_listed_meta_names_from_a_module_of_both` checks what a patch module takes from them.
+- **Where:** `tests/contracts/test_walls.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`
+- **What it does now:** each of these modules holds classes of both the patch layer and the meta layer (for example `params.MetaRegistry`, `routing.MetaTable`, `library.MetaMarks`), which an import cannot tell apart. The boundary test cannot classify them as one side, so `META_NAMES` lists the meta layer's names and `test_a_patch_module_reaches_the_meta_controller_only_through_the_surface` checks what a patch module takes from them.
 - **The proper fix:** split each module by layer, so the boundary test can check imports directly and `BOTH_LAYERS` and `META_NAMES` go away.
 - **Cost while it stays:** the guard is by name prefix, so a meta-layer name that does not start with a `META_NAMES` prefix crosses unseen; the attribute-handle test covers only the listed handles.
 
@@ -106,7 +106,7 @@ fix deletes the entry and its pointers.
 
 ### old-schema-test-inputs
 
-- **Where:** the fixtures still in an older schema, each read only through the tool's code: `tests/fixtures/camera/`, `desk-trust/old-desk.json`, `driven-saves/`, `merge-31-32/`, `desk-templates/presets/templated.json`, `patches/acid-wash-1.json`; and `tests/test_loadable.put`, which lifts a document given an older schema (or an unwired `graph`) before writing it
+- **Where:** the fixtures still in an older schema, each read only through the tool's code: `tests/fixtures/camera/`, `desk-trust/old-desk.json`, `driven-saves/`, `merge-31-32/`, `desk-templates/presets/templated.json`, `patches/acid-wash-1.json`; and `tests/support/loadable.put`, which lifts a document given an older schema (or an unwired `graph`) before writing it
 - **What it does now:** the migration tests that stood on these files read them through `tools/migration/` (`tests/lifted.py`) and check what the app makes of the result, rather than building a minimal old document in code.
 - **The proper fix:** replace each with the smallest old document its test needs, built in the test, and drop the fixture.
 - **Cost while it stays:** a test's old input is a file to read rather than the two or three keys it is about.

@@ -1,5 +1,5 @@
 {
- "about": "plan 26 A0 golden frames: tools/golden_frames.py --record writes this; tests/test_golden_frames.py compares every sha256 exactly. Far fewer pictures than goldens are distinct, by design: with hands absent the hands switch and through change nothing, with no effect on through is hands over, and every state with no scene and no hand shown is the same black ground",
+ "about": "plan 26 A0 golden frames: tools/golden_frames.py --record writes this; tests/render/test_golden_frames.py compares every sha256 exactly. Far fewer pictures than goldens are distinct, by design: with hands absent the hands switch and through change nothing, with no effect on through is hands over, and every state with no scene and no hand shown is the same black ground",
  "renderer": "Apple M3 Max",
  "gl_version": "4.1 Metal - 90.5",
  "size": [

@@ -15,7 +15,7 @@ Two rows, whatever the pane's width:
 
 Every tab is ``##pane.<key>``, the Select ``##pane.sections`` and each of
 its rows ``##pane.<key>``, so the panel driver and the tests that walk the
-views (`tests/test_ui_pane.py::_click_view`) find them as they found the
+views (`tests/support/ui_pane.py::_click_view`) find them as they found the
 chips and the menu. A click shows what it names (`ui_pane.show`).
 """
 

@@ -183,7 +183,7 @@ changes brightness or volume instead).
 (its size and cost: the last-measured line in `ENGINEERING.md` §16). It leaves out four
 tiers that `tests/conftest.py` marks by name:
 
-- `golden`: the golden-frame draws (`tests/test_golden_frames.py`: one
+- `golden`: the golden-frame draws (`tests/render/test_golden_frames.py`: one
   test per rig job, comparing hashes, the shader programs pooled).
   Run them after touching rendering, shaders, a preset or
   the graph's evaluation, and once before a merge.
@@ -192,15 +192,14 @@ tiers that `tests/conftest.py` marks by name:
 - `live`: Syphon, NDI and file loopbacks with timeouts; they share global
   names, so they run on one worker and can fail under heavy load. Plan
   39's two real-model tests are here too (Apple Vision and torchvision,
-  once each on a made-up frame: `uv run pytest -q --all tests/test_segment.py`).
+  once each on a made-up frame: `uv run pytest -q --all tests/render/test_segment_and_dream_workers.py`).
 - `sweep`: a test that walks a whole library of content (every effect, knob
   or shape), a soak, or a finished migration's old-way
   check (row 870). Run them while changing that content: `uv run pytest -m sweep`.
   CI runs them on a runner of their own when a PR touches what they walk
   (`.github/workflows/sweeps.yml`), never in the merge gate.
 
-GL-window tests (a real hidden GLFW window: `test_the_drawings_show_upright_through_real_gl`
-and the Syphon loopbacks) probe `glfw.init()` in a child process first
+GL-window tests (a real hidden GLFW window: the Syphon loopbacks) probe `glfw.init()` in a child process first
 (`tests/gl_probe.py`, 8 s) and skip if it does not answer, on top of the live
 lock. Why it can hang on the Mac, how to find the stuck process and how to
 recover: `ENGINEERING.md` §16, "Why `glfwInit()` hangs on the Mac". Never run
@@ -4639,12 +4638,12 @@ preset with a segment, matte or cut shows black on an older build, so
 Its tests: the fast tier is 4,105 passed (2 skipped) and the goldens 136
 passed over 789 pictures, 32 of them new and 8 re-recorded (the two
 backdrop fixtures, for the honest cut-through: L188). Its own files are
-`tests/test_fx_edges.py`, `tests/test_graph_masks.py`,
-`tests/test_graph_cut.py`, `tests/test_segment.py`,
+`tests/render/test_effect_pass.py`, `tests/test_graph_masks.py`,
+`tests/test_graph_cut.py`, `tests/render/test_segment_and_dream_workers.py`,
 `tests/test_graph_segment.py` and `tests/test_graph_matte_cut.py`. Two tests
 run the real models once each on a made-up frame; they are in the `live`
 tier, so `uv run pytest -q` leaves them out: run them with
-`uv run pytest -q --all tests/test_segment.py` (Vision only on a Mac). The
+`uv run pytest -q --all tests/render/test_segment_and_dream_workers.py` (Vision only on a Mac). The
 checks are 384-393 (group AJ). Find the new nodes on GRAPH's right-click
 menu: **media ▸** segment, **masks ▸** matte and cut, and starters ▸
 **cut-out**.
@@ -5046,7 +5045,7 @@ the Shape node is selected, or anything on an output changing when it is.
 
 **Changes:** nothing.
 
-*(automated: `tests/test_shape_wire.py`)*
+*(automated: `tests/render/test_graph_pictures.py`)*
 
 ## Dropping a node on a cable (L198)
 

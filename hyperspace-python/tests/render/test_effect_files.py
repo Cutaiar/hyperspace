@@ -172,7 +172,7 @@ def test_the_file_declares_its_hook_and_a_wrong_hook_is_refused():
 # ---------------------------------------------------------------- ports
 
 def test_each_file_says_what_its_ports_carry():
-    # (`tests/test_knob_fields.py` holds the port of each knob that takes a field;
+    # (`tests/render/test_field_wires.py` holds the port of each knob that takes a field;
     # here, the picture and field ports)
     def own(file):
         makes, takes = ports_of(file)

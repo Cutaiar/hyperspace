@@ -91,7 +91,7 @@ dev = [
     # a hung test fails alone instead of stalling its xdist worker (and the
     # whole run) at 99 %: addopts carries --timeout (thread method)
     "pytest-timeout>=2.3",
-    # vendor/leapc-cffi/setup.py's own tests import it (tests/test_leapc_build.py)
+    # vendor/leapc-cffi/setup.py's own tests import it (tests/contracts/test_tools.py)
     "setuptools",
     # the type ratchet (tools/type_ratchet.py). Pinned exactly: a new
     # pyright complains about new things, so moving it is a re-baseline, a
@@ -124,7 +124,7 @@ addopts = """-n auto --dist load -m 'not golden and not slow and not live and no
 --timeout=120 --max-worker-restart=4"""
 timeout_method = "thread"
 markers = [
-    "golden: golden-frame draws (tests/test_golden_frames.py), one test per rig job, ~12 s with -n auto",
+    "golden: golden-frame draws (tests/render/test_golden_frames.py), one test per rig job, ~12 s with -n auto",
     "slow: ~1 s or more each (torch dream, undo, plan 12 presets, whole-library sweeps)",
     "live: Syphon / NDI / real-file loopbacks with timeouts, flaky under load; one at a time across every pytest process on the machine (tests/live_lock.py)",
     "sweep: walks a whole library of content (every effect, shape or corpus loadable), a soak, or a finished migration's old-way check; out of the fast tier, run by .github/workflows/sweeps.yml (row 870)",
@@ -146,7 +146,7 @@ hyperspace = "hyperspace.app:main"
 # basic mode, the Mac's view of `sys.platform` on every machine. A missing import
 # stays a complaint, a stale one of our own above all; the tool's OPTIONAL names
 # the packages CI lacks. Moving any of this moves every count, so
-# tests/test_type_ratchet.py pins the whole table.
+# tests/contracts/test_type_ratchet.py pins the whole table.
 include = ["hyperspace"]
 # dkit's workbench (its tests, gallery, oracles): tooling beside the kit, as tests/ is
 exclude = ["hyperspace/dkit/dev"]

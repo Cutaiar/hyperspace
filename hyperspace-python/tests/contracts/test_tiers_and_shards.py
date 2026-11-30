@@ -51,7 +51,8 @@ def test_the_default_run_is_the_fast_tier_and_a_sweep_is_out_of_it(monkeypatch):
     assert conftest._FAST in (ROOT / "pyproject.toml").read_text()
 
     monkeypatch.setattr(conftest, "_ci_durations", dict)
-    key = min(_sweep_keys())
+    key = "test_a_walk.py::test_every_effect"
+    monkeypatch.setattr(conftest, "_SWEEP_TESTS", {key, *conftest._SWEEP_TESTS})
     item = _Item(f"tests/{key}")
     conftest.pytest_collection_modifyitems(None, [item])
     assert item.markers == ["sweep"]
@@ -67,7 +68,7 @@ def test_every_sweep_names_a_test_that_exists():
 
 
 def test_sweeps_yml_runs_on_every_file_of_the_sweep_tier():
-    paths = set(re.findall(r"^      - (hyperspace-python/tests/test_\S+\.py)$",
+    paths = set(re.findall(r"^      - (hyperspace-python/tests/\S*test_\S+\.py)$",
                            (WORKFLOWS / "sweeps.yml").read_text(), re.MULTILINE))
     want = {f"hyperspace-python/tests/{k.split('::')[0]}" for k in _sweep_keys()}
     assert paths == want
@@ -104,14 +105,14 @@ def test_durations_turns_junit_into_file_seconds_and_slow_node_ids(tmp_path):
     report = tmp_path / "junit.xml"
     report.write_text(
         '<testsuites><testsuite>'
-        '<testcase classname="tests.test_ci_layout" name="test_x[a]" time="2.5"/>'
-        '<testcase classname="tests.test_ci_layout" name="test_y" time="0.25"/>'
-        '<testcase classname="tests.test_ci_layout._Item" name="test_z" time="1.0"/>'
+        '<testcase classname="tests.contracts.test_tiers_and_shards" name="test_x[a]" time="2.5"/>'
+        '<testcase classname="tests.contracts.test_tiers_and_shards" name="test_y" time="0.25"/>'
+        '<testcase classname="tests.contracts.test_tiers_and_shards._Item" name="test_z" time="1.0"/>'
         '</testsuite></testsuites>')
     out = tool.durations([report])
-    assert out["files"] == {"tests/test_ci_layout.py": 3.8}
-    assert out["tests"] == {"tests/test_ci_layout.py::test_x[a]": 2.5,
-                            "tests/test_ci_layout.py::_Item::test_z": 1.0}
+    assert out["files"] == {"tests/contracts/test_tiers_and_shards.py": 3.8}
+    assert out["tests"] == {"tests/contracts/test_tiers_and_shards.py::test_x[a]": 2.5,
+                            "tests/contracts/test_tiers_and_shards.py::_Item::test_z": 1.0}
 
 
 def test_the_slow_tests_are_handed_out_first(monkeypatch):

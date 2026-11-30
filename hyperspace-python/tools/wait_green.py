@@ -22,7 +22,7 @@ clock's, so a slow `gh` can't stretch them, and they can run over by one poll.
 
 `main` has no required checks, so `gh pr merge --auto` merges at once:
 whoever merges runs this first and merges by hand after it. Hence nothing here
-but two reads, and `tests/test_wait_green.py` holds it to that. The only exit 0 is
+but two reads, and `tests/contracts/test_wait_green.py` holds it to that. The only exit 0 is
 a green head, so there is no `--help` exit 0: it prints the help and exits 1.
 """
 

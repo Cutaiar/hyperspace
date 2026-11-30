@@ -31,7 +31,7 @@ class PageRig:
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
         apply_style()
         load_fonts()
-        if r is None:                    # a bare rig; `r` is test_undo.boot's, with an Undo
+        if r is None:                    # a bare rig; `r` is support.undo.boot's, with an Undo
             chain = Analyzer(Analyser())
             control = Control(chain)
             audio = SimpleNamespace(chain=chain, on=False, mode="", error="", label="",

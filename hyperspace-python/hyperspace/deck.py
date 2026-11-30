@@ -15,7 +15,7 @@ assigned from it.
 builds a meta controller object between two deck lines — the hands' setup, the
 outputs' params, the panel, the devices — `build` calls the caller's hook
 at that very place (the meta controller's own wiring that declares no param, such as
-the library's band hooks, stays with the caller, before `build`), so the headless rig (`tests/test_undo.boot`) and the
+the library's band hooks, stays with the caller, before `build`), so the headless rig (`tests/support/undo.boot`) and the
 app run the same lines and cannot drift apart. A hook the caller leaves
 out is a step that meta controller does not have.
 

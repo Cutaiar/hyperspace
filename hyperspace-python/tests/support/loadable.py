@@ -78,7 +78,7 @@ def put(home, name, **doc):
 
 def boot_registry():
     """A bare registry with the clock's families (no library): the ids a
-    loadable patch file may name (tests/test_stroke_space.py)."""
+    loadable patch file may name (tests/render/test_scene_pass.py)."""
     chain = Analyzer(Analyser())
     reg = build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain),
                          fx=FxState())

@@ -6,7 +6,7 @@ library, registry, router, loadable patches, a Learn, a MidiIO over fake ports, 
 HandsIO over synthetic hands, the startup loadable patch, the Undo), puts the
 control panel over them in a headless imgui context — no window — and
 prints a transcript of what the menu draws and does. The menu is read the
-way `tests/test_ui_shell.py::menu` reads it: the popup's `begin` is
+way `tests/panel/test_param_menu.py::menu` reads it: the popup's `begin` is
 answered for it, so nothing here is a real right-click.
 
   unbind   a param with a knob, a hand route and an LFO
@@ -38,7 +38,7 @@ import undo_demo as demo
 
 import pytest
 from imgui_bundle import imgui, implot
-from test_ui_shell import menu as read_menu
+from panel.test_param_menu import menu as read_menu
 
 from hyperspace import learn, undo
 from hyperspace.library import LOADABLE
@@ -195,13 +195,13 @@ def step(r, panel, what: str, *msgs, hands=None, n: int = 1) -> None:
 
 
 def hand_cases(r, panel, pid: str) -> None:
-    """The two measured wrong-hand cases (tests/test_hands.py builds the
+    """The two measured wrong-hand cases (tests/devices/_8.py builds the
     frames): replayed with a bare learn (any source) and with "Learn hand ▸
     left"."""
-    from test_hands import _wrong_hand_cases
+    from devices._8 import wrong_hand_cases
 
     lrn, table = r.learn, r.router.table
-    for name, frames in _wrong_hand_cases().items():
+    for name, frames in wrong_hand_cases().items():
         say(f"  case: the left hand rolls on purpose while {name}")
         for label, want in (("a bare Learn, as before", None), ("Learn hand ▸ left", "hand:left")):
             for _ in range(40):                              # both hands out, the box empty

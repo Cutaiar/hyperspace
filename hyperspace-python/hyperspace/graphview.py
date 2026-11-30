@@ -107,7 +107,7 @@ its place that expands to show them.
 Imports `routing`, `params`, `graph`, `modgraph`, `modifiers` — the device
 registry is handed in and read through `devices.Device`'s protocol
 (`role`, `kind`, `status`, `sources`, `schemes`), so of
-`devices.py` only its `SCHEME_ROLE` table is imported — and never imgui (tests/test_graphview.py
+`devices.py` only its `SCHEME_ROLE` table is imported — and never imgui (tests/panel/test_import_walls.py
 holds it)."""
 
 from __future__ import annotations
@@ -5166,7 +5166,7 @@ class Edit:
             # normalised by it) over the same files and said it lands. Were it
             # reached, nothing has been written yet, so the step just pushed
             # closes with nothing to put back and `Undo._close` takes it off
-            # the stack (tests/test_graph_groups.py proves it)
+            # the stack (tests/graph/test_editor_groups.py proves it)
             return why
         table, reg = self.table, self.reg
         notes = list(landing.notes)

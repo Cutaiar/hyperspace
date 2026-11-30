@@ -11,7 +11,7 @@ from ui_driver import Driver
 
 from hyperspace import graphview, kinect, ui_graph, ui_kinect
 
-# a window of its own: "side" is test_dial's, and a layout saved under it (imgui.ini) reaches that test
+# a window of its own: "side" is tests/panel/test_selection.py's, and a layout saved under it (imgui.ini) reaches that test
 PANE_WINDOW = "kinect.pane.test"
 
 OPEN = {k: "" for k in ("tilt", "led", "ir", "video", "restart", "reconnect", "auto_exposure",
