@@ -15,9 +15,9 @@ remove the old suite and leave the repository working on the new one. Run from
    still hold: nothing may import a deleted `test_*` module.
 4. Repoint what named the old files or test ids (`git grep` each deleted file's name
    outside `tests/`, and inside it):
-   - `tests/conftest.py`: the per-file and per-test tier lists (`_SLOW_TESTS`,
-     `_LIVE_TESTS`, `_SWEEP_TESTS`, `_GOLDEN_FILES`...) name old files; the new tests
-     carry their markers, so drop every entry whose file is gone. Keep the hooks.
+   - `tests/conftest.py` and `pyproject.toml`: every test carries its own tier marker
+     (`slow`, `live`), so neither names a test file; repoint only a docstring or
+     comment that cites one.
    - `.github/workflows/*.yml` path filters and job lists, `tools/*.py` that name test
      files, `tests/ci_durations.json` (drop entries for files that are gone).
    - Docs that cite an old test id as evidence: point the citation at the new test

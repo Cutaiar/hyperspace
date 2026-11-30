@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from imgui_bundle import imgui
 from support.midi import rig as midi_rig  # noqa: F401
-from support.ui_shell import _click, _learn_over, build_rig, frame, page_frame
+from support.ui_shell import _click, _learn_over, build_rig, frame, menu, page_frame
 
 from hyperspace import learn, routing, ui, ui_routing
 from hyperspace.app import CONTROL_SIZE
@@ -246,71 +246,6 @@ def _a_file_path(rig, monkeypatch) -> str:
     monkeypatch.setattr(type(rig.panel), "_page_media", lambda self, dt: self._path(pid))
     return pid
 
-
-def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
-         ) -> tuple[list[str], list[str]]:
-    """One frame of `page` with the context menu of `pid` open: (the lines
-    of text it draws, its clickable items). A submenu is listed as
-    "Unbind ▸" and its items as "Unbind/both"; every submenu is opened.
-    `click` names the one item that reports a click. Nothing here has a
-    mouse: the popup's `begin` is answered for it, so its contents draw
-    into the page's own window."""
-    lines: list[str] = []
-    items: list[str] = []
-    st = {"open": False, "path": []}
-    real = {n: getattr(imgui, n) for n in (
-        "begin_popup_context_item", "end_popup", "menu_item_simple", "begin_menu", "end_menu",
-        "text", "text_disabled", "text_colored")}
-
-    def begin_ctx(str_id=None, *a, **k):
-        if str_id == f"##ctx.{pid}" and not st["open"]:
-            st["open"] = True
-            return True
-        return False
-
-    def end_popup():
-        if st["open"]:
-            st["open"] = False
-        else:
-            real["end_popup"]()
-
-    def item(label, *a, **k):
-        if not st["open"]:
-            return real["menu_item_simple"](label, *a, **k)
-        name = "/".join([*st["path"], label])
-        items.append(name)
-        return name == click
-
-    def begin_menu(label, *a, **k):
-        if not st["open"]:
-            return real["begin_menu"](label, *a, **k)
-        items.append("/".join([*st["path"], label]) + " ▸")
-        st["path"].append(label)
-        return True
-
-    def end_menu():
-        if st["open"]:
-            st["path"].pop()
-        else:
-            real["end_menu"]()
-
-    def text(name):
-        def draw(*a):
-            if st["open"]:
-                lines.append(a[-1])
-            return real[name](*a)
-        return draw
-
-    with monkeypatch.context() as m:
-        m.setattr(imgui, "begin_popup_context_item", begin_ctx)
-        m.setattr(imgui, "end_popup", end_popup)
-        m.setattr(imgui, "menu_item_simple", item)
-        m.setattr(imgui, "begin_menu", begin_menu)
-        m.setattr(imgui, "end_menu", end_menu)
-        for name in ("text", "text_disabled", "text_colored"):
-            m.setattr(imgui, name, text(name))
-        frame(panel, page)
-    return lines, items
 
 def _learn_items(items: list[str]) -> list[str]:
     return [i for i in items if i.startswith(("Learn", "Cancel"))]
