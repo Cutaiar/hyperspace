@@ -1,6 +1,7 @@
 # Plan 96 — a display's surface: masks and the corner pin
 
-**Planned, not scheduled** (2026-11-30). Size **M**. The first of three: 96 (masks and a
+**Building** (2026-11-30) on `claude/nice-gauss-d92fll`. Size **M**. The owner took the
+five recommendations below on 2026-11-30. The first of three: 96 (masks and a
 corner pin), [97](97-surface-slices.md) (several flat faces per projector),
 [98](98-surface-mesh-warp.md) (mesh and curved warp). Each is its own PR, in that order. This
 one adds the file, the stage and the editor the other two build on.
@@ -33,7 +34,7 @@ square on a surface the projector isn't square to (corner pinning).
 - **The render window's mouse** (`app.Mouse`, output 1) maps the cursor through the flips
   (`app.flipped`) before it orbits.
 
-## The owner's decisions to take (rows to add on approval)
+## The owner's decisions (2026-11-30: the recommendations, taken)
 
 1. **A surface belongs to a display, not to an output, and is not a graph node.**
    *(rec)* It is the projector's: two projectors showing output 2 need two different pins.
