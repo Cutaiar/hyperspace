@@ -165,3 +165,19 @@ def test_the_mesh_is_kept_and_made_again_on_an_edit_a_resize_and_a_reload(rig):
     assert pres._meshes[0] is not old and np.array_equal(before, after)
     rig.show(Surface(slices=(Slice(dst=PIN),)))                     # no warp left
     assert pres._meshes == {}
+
+
+def test_a_warped_slices_feather_ramps_in_from_its_border_as_a_flat_ones_does(rig):
+    feathered = Slice(dst=LEFT, feather=12.0)
+    flat = rig.show(Surface(slices=(feathered,)), bg_alpha=0.0)
+    warped = rig.show(Surface(slices=(S.warped(feathered, 2, 2),)), bg_alpha=0.0)
+    cover = warped[H // 2, : W // 2, 3]                   # alpha: the cover, on no ground
+    assert cover[0] < 40 and cover[W // 4] == 255 and (np.diff(cover[: W // 4]) >= 0).all()
+    assert np.abs(warped[..., 3] - flat[..., 3]).max() <= 24
+
+
+def test_a_warped_slice_that_is_off_is_not_drawn(rig):
+    under = Slice(src=SQUARE)
+    off = S.warped(Slice(dst=LEFT, on=False), 2, 2)
+    assert np.array_equal(rig.show(Surface(slices=(under, off))), rig.show(Surface(slices=(under,))))
+    assert rig.pres._meshes == {}

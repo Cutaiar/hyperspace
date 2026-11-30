@@ -1049,7 +1049,8 @@ def _surfaced(ho: Handoff | None, display: str, surfaces) -> Handoff | None:
     s, card, marks = surfaces.shown(display)
     if s.identity and not card and not marks:
         return ho
-    return replace(ho, surface=s, testcard=card, marks=marks)
+    return replace(ho, surface=s, testcard=card, marks=marks,
+                   card_grid=surfaces.card(display) if card else ())
 
 
 def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, flush=None,

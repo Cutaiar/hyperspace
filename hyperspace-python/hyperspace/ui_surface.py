@@ -17,6 +17,14 @@ ends; a tick, a slider's let-go and a key are chosen at once.
   dragged near another slice's snaps onto it; ⌥ held as it is taken moves it alone, and as
   it is dragged, snaps to nothing. **solo** shows the selected slice alone with the test
   card. **reset** puts the slice's `dst` back on its `src`.
+- **warp**: the selected slice bent by a grid of control points over its pin. **warp**
+  gives it a cols × rows grid (3 × 3 to begin with) that bends nothing; a new cols or rows
+  resamples the curve, so the shape stays; **spline** (through every point) or **linear**;
+  **clear warp** gives back the pin. On the wall a click takes a control point, ⇧-click
+  adds or drops one, and a drag from empty wall selects the points in its box; a click on
+  a grid line takes its whole row or column. A drag moves the selected points together;
+  ⌘-drag spreads or squeezes them about their centre; ← → ↑ ↓ move them a pixel of the
+  projector, ⇧ ten. The test card's lines follow the warp's grid.
 - **masks**: **new mask** starts one; each click on the wall adds a point, and a click on
   its first point (or Enter) closes it. A mask's point is dragged or nudged the same way;
   ⌥-click on a mask's edge adds a point there, ⌫ removes the selected point (a mask left
@@ -36,11 +44,13 @@ host reads as typing). Esc lets go.
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import pairwise
 
+import numpy as np
 from imgui_bundle import imgui
 
 from . import surfaces, ui
-from .outputs import MARK_CORNER, MARK_POINT, MARK_SELECTED
+from .outputs import MARK_CORNER, MARK_POINT, MARK_SELECTED, MAX_MARKS
 from .surfacelist import Editing
 from .surfaces import Mask, Slice, Surface
 
@@ -75,6 +85,17 @@ TIP_RESET = "The slice's quad on the wall put back where its part of the picture
 TIP_SPLIT = "Replaces the slices with the whole picture cut in this many, side by side or stacked."
 TIP_SLICE_FEATHER = "The width of the slice's soft edge, inside it, in pixels of the projector."
 TIP_FEATHER = "The width of the mask's soft edge, in pixels of the projector."
+TIP_WARP = ("Bend the selected slice onto a curved surface, or straighten a lens's bend, "
+            "with a grid of points over its corner pin.")
+TIP_WARP_WALL = ("Click a point to take it, shift-click to add or drop one, drag across "
+                 "the wall to take the points in a box; click a grid line for its row or "
+                 "column. Drag to move them, Cmd-drag to spread or squeeze them; arrow "
+                 "keys move them a pixel of the projector, shift ten.")
+TIP_CELLS = "The grid's columns and rows: a new size keeps the shape."
+TIP_SPLINE = "A smooth curve through every point."
+TIP_LINEAR = "Straight between the points: a faceted shape."
+TIP_UNWARP = "Takes the grid away: the slice is its corner pin again."
+LINE_STEPS = 8                       # a grid line drawn on the wall in this many pieces per cell
 
 
 def opened_on(run, tag: str) -> bool:
@@ -124,6 +145,12 @@ def marks(s: Surface, e: Editing) -> tuple[tuple[float, float, int], ...]:
     if not e.handles:
         return ()
     out: list[tuple[float, float, int]] = []
+    if e.mode == "warp":
+        pts = surfaces.control_points(s.slices[_sel(s, e)])
+        chosen = set(e.points)
+        sel = [(p[0], p[1], MARK_SELECTED) for i, p in enumerate(pts) if i in chosen]
+        rest = [(p[0], p[1], MARK_POINT) for i, p in enumerate(pts) if i not in chosen]
+        return tuple((sel + rest)[:MAX_MARKS])           # DEBT: surface-warp-marks-cap
     if e.mode == "slices":
         sel = _sel(s, e)
         held = set(e.welded) if e.picked[:1] == ("dst",) else set()
@@ -362,6 +389,9 @@ def _keys(run, tag: str, s: Surface, e: Editing, size: tuple[int, int]) -> None:
         elif imgui.is_key_pressed(imgui.Key.escape):
             e.adding = None
         return
+    if e.mode == "warp":
+        _warp_keys(run, tag, s, e, size)
+        return
     if not e.picked:
         return
     if imgui.is_key_pressed(imgui.Key.escape):
@@ -412,10 +442,12 @@ def body(run, tag: str, k: int) -> None:
         ui.tooltip(TIP_HANDLES)
     if hit:
         e.handles = handles
-    mode = ui.chip_group([f"slices##surface.{k}.slices", f"masks##surface.{k}.masks"],
-                         lit=[e.mode == "slices", e.mode == "masks"], tips=[TIP_SLICES, TIP_MASKS])
+    modes = ("slices", "warp", "masks")
+    mode = ui.chip_group([f"{m}##surface.{k}.{m}" for m in modes],
+                         lit=[e.mode == m for m in modes], tips=[TIP_SLICES, TIP_WARP, TIP_MASKS])
     if mode is not None:
-        e.mode, e.picked, e.welded, e.adding = ("slices", "masks")[mode], (), (), None
+        e.mode, e.picked, e.welded, e.adding = modes[mode], (), (), None
+        e.points, e.gesture = (), ()
     if e.mode == "slices":
         _slice_rows(run, tag, s, e, k)
         s = e.draft if e.draft is not None else store.get(tag)
@@ -424,6 +456,10 @@ def body(run, tag: str, k: int) -> None:
         s = e.draft if e.draft is not None else store.get(tag)
         imgui.text_disabled("source")
         _canvas(run, tag, s, e, k, size, "src")
+    elif e.mode == "warp":
+        _warp_rows(run, tag, s, e, k)
+        s = e.draft if e.draft is not None else store.get(tag)
+        _warp_canvas(run, tag, s, e, k, size)
     else:
         if e.adding is None and len(s.masks) < surfaces.MAX_MASKS:
             ui.beside(ui.chip_w("new mask"))
@@ -438,7 +474,8 @@ def body(run, tag: str, k: int) -> None:
     if e.mode == "masks":
         _mask_rows(run, tag, s, e, k)
     e.marks = marks(s, e)
-    if e.picked or e.adding is not None:
+    e.card = surfaces.card_grid(s.slices[_sel(s, e)])
+    if e.picked or e.points or e.adding is not None:
         # the keys are the editor's while a handle is held, not the loop's (↑ / ↓, the rows)
         imgui.set_next_frame_want_capture_keyboard(True)
     imgui.text_disabled(f"{size[0]} × {size[1]} px")
@@ -573,3 +610,235 @@ def _mask_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
             e.draft = surfaces.with_mask(s, m_i, replace(m, feather=float(f)))
         if imgui.is_item_deactivated_after_edit() and e.draft is not None:
             _choose(run, tag, e.draft)
+
+
+# ---------------------------------------------------------------- the warp
+
+def _warp_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
+    """The selected slice's warp: **warp** with a size, or its cols, rows, curve and
+    **clear warp**."""
+    sel = _sel(s, e)
+    sl = s.slices[sel]
+    imgui.align_text_to_frame_padding()
+    imgui.text_disabled(sl.name or f"slice {sel + 1}")
+    g = sl.grid
+    cols, rows = (g.cols, g.rows) if g is not None else e.cells
+    for axis, n in (("cols", cols), ("rows", rows)):
+        imgui.same_line()
+        imgui.set_next_item_width(90.0)
+        hit, v = imgui.slider_int(f"##surface.{k}.{axis}", n, 1, surfaces.MAX_CELLS, f"{axis} %d")
+        if imgui.is_item_hovered():
+            ui.tooltip(TIP_CELLS)
+        if imgui.is_item_activated() and g is not None:
+            e.resizing = s
+        if hit:
+            size = (int(v), rows) if axis == "cols" else (cols, int(v))
+            if g is None:
+                e.cells = size
+            else:
+                base = e.resizing if e.resizing is not None else s
+                b = base.slices[sel]
+                e.draft = surfaces.with_slice(base, sel, surfaces.warped(b, *size, b.grid.curve
+                                                                         if b.grid else g.curve))
+                e.points = ()
+        if imgui.is_item_deactivated():
+            if e.draft is not None:
+                _choose(run, tag, e.draft)
+            e.resizing = None
+    if g is None:
+        ui.beside(ui.chip_w("warp"))
+        if ui.chip(f"warp##surface.{k}.grid"):
+            _choose(run, tag, surfaces.with_slice(s, sel, surfaces.warped(sl, *e.cells)))
+            e.points = ()
+        if imgui.is_item_hovered():
+            ui.tooltip(TIP_WARP)
+        return
+    for curve, tip in (("spline", TIP_SPLINE), ("linear", TIP_LINEAR)):
+        ui.beside(ui.chip_w(curve))
+        if ui.chip(f"{curve}##surface.{k}.{curve}", lit=g.curve == curve) and g.curve != curve:
+            _choose(run, tag, surfaces.with_slice(s, sel, surfaces.warped(sl, g.cols, g.rows, curve)))
+        if imgui.is_item_hovered():
+            ui.tooltip(tip)
+    ui.beside(ui.chip_w("clear warp"))
+    if ui.chip(f"clear warp##surface.{k}.unwarp"):
+        _choose(run, tag, surfaces.with_slice(s, sel, replace(sl, grid=None)))
+        e.points, e.gesture = (), ()
+    if imgui.is_item_hovered():
+        ui.tooltip(TIP_UNWARP)
+
+
+def _grid_lines(sl: Slice) -> tuple[list[list[surfaces.Point]], list[list[surfaces.Point]]]:
+    """(each row's line, each column's line) of `sl`'s grid on the window, as points."""
+    g = sl.grid
+    if g is None:
+        return [], []
+    along_u = np.linspace(0.0, 1.0, g.cols * LINE_STEPS + 1)
+    along_v = np.linspace(0.0, 1.0, g.rows * LINE_STEPS + 1)
+    rows = surfaces.lattice(sl, along_u, np.linspace(0.0, 1.0, g.rows + 1))
+    cols = surfaces.lattice(sl, np.linspace(0.0, 1.0, g.cols + 1), along_v)
+    return ([[(float(x), float(y)) for x, y in line] for line in rows],
+            [[(float(x), float(y)) for x, y in cols[:, i]] for i in range(g.cols + 1)])
+
+
+def _off_line(line, q, at) -> float:
+    """How far the canvas point `q` is from the polyline `line` (window points, drawn by
+    `at`), in panel px."""
+    best = float("inf")
+    pts = [at(p) for p in line]
+    for a, b in pairwise(pts):
+        ex, ey = b.x - a.x, b.y - a.y
+        t = max(0.0, min(1.0, ((q.x - a.x) * ex + (q.y - a.y) * ey) / max(ex * ex + ey * ey, 1e-9)))
+        best = min(best, ((a.x + t * ex - q.x) ** 2 + (a.y + t * ey - q.y) ** 2) ** 0.5)
+    return best
+
+
+def _spread(points: dict[int, surfaces.Point], k: float) -> dict[int, surfaces.Point]:
+    """`points` moved `k` times as far from their centre."""
+    cx = sum(p[0] for p in points.values()) / len(points)
+    cy = sum(p[1] for p in points.values()) / len(points)
+    return {i: (cx + (p[0] - cx) * k, cy + (p[1] - cy) * k) for i, p in points.items()}
+
+
+def _held(p: surfaces.Point) -> surfaces.Point:
+    return _clamped(p, "dst")
+
+
+def _warp_canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int, int]) -> None:
+    """The wall with the selected slice's grid on it: its lines, its control points, the
+    selection and the box being dragged."""
+    k_all = 1.0 + 2.0 * MARGIN
+    w = imgui.get_content_region_avail().x / k_all
+    h = min(w * size[1] / size[0], CANVAS_MAX_H / k_all)
+    w = h * size[0] / size[1]
+    top = imgui.get_cursor_screen_pos()
+    c0 = imgui.ImVec2(top.x + MARGIN * w, top.y + MARGIN * h)
+    dl = imgui.get_window_draw_list()
+    flip_x, flip_y = _flips(run, tag)
+
+    def at(p) -> imgui.ImVec2:               # a window point as the canvas draws it
+        x, y = (1.0 - p[0] if flip_x else p[0]), (1.0 - p[1] if flip_y else p[1])
+        return imgui.ImVec2(c0.x + x * w, c0.y + y * h)
+
+    imgui.invisible_button(f"##surface.{k}.canvas", imgui.ImVec2(w * k_all, h * k_all))
+    hovered, active = imgui.is_item_hovered(), imgui.is_item_active()
+    if hovered and not active and not e.points:
+        ui.tooltip(TIP_WARP_WALL)
+    io = imgui.get_io()
+    mouse = imgui.get_mouse_pos()
+    here = ((mouse.x - c0.x) / w, (mouse.y - c0.y) / h)
+    if flip_x:
+        here = (1.0 - here[0], here[1])
+    if flip_y:
+        here = (here[0], 1.0 - here[1])
+    col = imgui.get_color_u32
+    sel = _sel(s, e)
+    sl = s.slices[sel]
+    dl.add_rect_filled(c0, imgui.ImVec2(c0.x + w, c0.y + h), col(ui.PAD_BG))
+    dl.add_rect(c0, imgui.ImVec2(c0.x + w, c0.y + h), col(ui.LINE))
+    for i, other in enumerate(s.slices):
+        if i != sel:
+            quad = [at(p) for p in other.dst]
+            for c in range(4):
+                dl.add_line(quad[c], quad[(c + 1) % 4], col(ui.FAINT), 1.0)
+    rows, cols = _grid_lines(sl)
+    for line in rows + cols:
+        pts = [at(p) for p in line]
+        for a, b in pairwise(pts):
+            dl.add_line(a, b, col(ui.DIM), 1.0)
+    if sl.grid is None:
+        quad = [at(p) for p in sl.dst]
+        for c in range(4):
+            dl.add_line(quad[c], quad[(c + 1) % 4], col(ui.TEXT), 1.5)
+    pts = surfaces.control_points(sl)
+    chosen = set(e.points)
+    for i, p in enumerate(pts):
+        dl.add_circle_filled(at(p), ui.HANDLE_R * (1.0 if i in chosen else 0.7),
+                             col(ui.RED if i in chosen else ui.TEXT))
+    if e.gesture[:1] == ("box",):
+        a = at(e.gesture[1])
+        dl.add_rect(imgui.ImVec2(min(a.x, mouse.x), min(a.y, mouse.y)),
+                    imgui.ImVec2(max(a.x, mouse.x), max(a.y, mouse.y)), col(ui.RED))
+
+    if hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left):
+        near = [i for i, p in enumerate(pts)
+                if ((at(p).x - mouse.x) ** 2 + (at(p).y - mouse.y) ** 2) ** 0.5 <= ui.HANDLE_PICK]
+        line = None
+        g = sl.grid
+        if not near and g is not None:
+            gaps = [(_off_line(ln, mouse, at), ("row", j)) for j, ln in enumerate(rows)]
+            gaps += [(_off_line(ln, mouse, at), ("col", i)) for i, ln in enumerate(cols)]
+            gap, line = min(gaps)
+            if gap > ui.HANDLE_PICK * 0.5:
+                line = None
+            elif line[0] == "row":
+                line = tuple(g.index(i, line[1]) for i in range(g.cols + 1))
+            else:
+                line = tuple(g.index(line[1], j) for j in range(g.rows + 1))
+        if near:
+            i = near[0]
+            if io.key_shift:
+                e.points = tuple(sorted(chosen ^ {i}))
+            elif i not in chosen:
+                e.points = (i,)
+        elif line is not None:
+            e.points = tuple(sorted(chosen | set(line))) if io.key_shift else line
+        else:
+            under = [i for i, other in enumerate(s.slices) if surfaces.inside(other.dst, here)]
+            xs, ys = [p[0] for p in pts or sl.dst], [p[1] for p in pts or sl.dst]
+            on_mine = min(xs) <= here[0] <= max(xs) and min(ys) <= here[1] <= max(ys)
+            if under and under[-1] != sel and not on_mine:
+                e.slice, e.points = under[-1], ()
+                return
+            e.gesture = ("box", here, e.points if io.key_shift else ())
+            return
+        if e.points and (near or line is not None):
+            spread = (io.key_ctrl or io.key_super) and len(e.points) > 1
+            e.gesture = ("spread" if spread else "move", s, here)
+    if e.gesture and active and imgui.is_mouse_dragging(imgui.MouseButton_.left, 0.0):
+        if e.gesture[0] == "box":
+            a = e.gesture[1]
+            x0, x1 = sorted((a[0], here[0]))
+            y0, y1 = sorted((a[1], here[1]))
+            inside = {i for i, p in enumerate(pts) if x0 <= p[0] <= x1 and y0 <= p[1] <= y1}
+            e.points = tuple(sorted(set(e.gesture[2]) | inside))
+        else:
+            base, start = e.gesture[1], e.gesture[2]
+            b = base.slices[sel]
+            was = surfaces.control_points(b)
+            mine = {i: was[i] for i in e.points if i < len(was)}
+            if e.gesture[0] == "move":
+                dx, dy = here[0] - start[0], here[1] - start[1]
+                to = {i: (p[0] + dx, p[1] + dy) for i, p in mine.items()}
+            else:
+                cx = sum(p[0] for p in mine.values()) / len(mine)
+                cy = sum(p[1] for p in mine.values()) / len(mine)
+                far = ((start[0] - cx) * size[0]) ** 2 + ((start[1] - cy) * size[1]) ** 2
+                now = ((here[0] - cx) * size[0]) ** 2 + ((here[1] - cy) * size[1]) ** 2
+                to = _spread(mine, (now / far) ** 0.5 if far > 1.0 else 1.0)
+            e.draft = surfaces.with_slice(base, sel, surfaces.with_points(
+                b, {i: _held(p) for i, p in to.items()}))
+    if e.gesture and not imgui.is_mouse_down(imgui.MouseButton_.left):
+        e.gesture = ()
+        if e.draft is not None:
+            _choose(run, tag, e.draft)
+
+
+def _warp_keys(run, tag: str, s: Surface, e: Editing, size: tuple[int, int]) -> None:
+    """The arrows move the selected control points; Esc lets them go."""
+    if not e.points:
+        return
+    if imgui.is_key_pressed(imgui.Key.escape):
+        e.points = ()
+        return
+    io = imgui.get_io()
+    step = NUDGE_BIG if io.key_shift else NUDGE
+    for key, (dx, dy) in ((imgui.Key.left_arrow, (-1, 0)), (imgui.Key.right_arrow, (1, 0)),
+                          (imgui.Key.up_arrow, (0, -1)), (imgui.Key.down_arrow, (0, 1))):
+        if imgui.is_key_pressed(key):
+            sel = _sel(s, e)
+            sl = s.slices[sel]
+            pts = surfaces.control_points(sl)
+            to = {i: _held((pts[i][0] + dx * step / size[0], pts[i][1] + dy * step / size[1]))
+                  for i in e.points if i < len(pts)}
+            _choose(run, tag, surfaces.with_slice(s, sel, surfaces.with_points(sl, to)))
+            return

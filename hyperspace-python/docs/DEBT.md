@@ -29,10 +29,17 @@ fix deletes the entry and its pointers.
 
 ### surface-canvas-geometry-only
 
-- **Where:** `hyperspace/ui_surface.py:_canvas` (the wall and the source)
+- **Where:** `hyperspace/ui_surface.py:_canvas` (the wall and the source), `_warp_canvas`
 - **What it does now:** the editor's canvases draw the window's outline, the slices' quads and the masks over a plain ground, not the picture: the source canvas shows where each slice's `src` sits but not what part of the picture that is. The projector itself shows the picture (or the test card) with the handles on it.
 - **The proper fix:** the stage texture (steps 1–5 of the display's present), or output N's `Preview`, drawn under the source canvas's handles, and the presented picture under the wall's.
 - **Cost while it stays:** calibrating needs a view of the projection itself; from the control window alone a mask can't be traced around what the picture shows, and a slice's source is chosen by its coordinates, not by what it frames.
+
+### surface-warp-marks-cap
+
+- **Where:** `hyperspace/ui_surface.py:marks`
+- **What it does now:** the projector shows at most `outputs.MAX_MARKS` (128) handles, the selected control points first; a warp of more than 128 points (past 10 × 10 cells, up to 16 × 16's 289) leaves the rest of its points off the projector while they are on the editor's wall.
+- **The proper fix:** the marks drawn as instanced quads from a vertex buffer, as the mesh is, rather than looped over a uniform array in `MARKS_FS`, so any number of them fits.
+- **Cost while it stays:** on a fine grid, placing a point by eye on the wall means finding it on the editor's canvas, not on the projection.
 
 ### surface-reorder-by-arrows
 
