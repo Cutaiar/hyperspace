@@ -705,22 +705,26 @@ def _spread(points: dict[int, surfaces.Point], k: float) -> dict[int, surfaces.P
     return {i: (cx + (p[0] - cx) * k, cy + (p[1] - cy) * k) for i, p in points.items()}
 
 
-def _reach(sl: Slice, at) -> float:
-    """How near, in panel px, a click takes a control point of `sl`: `ui.HANDLE_PICK`, or
-    less on a grid so fine that its points are nearer together, so a click takes the point
-    under it and the space between points stays for a line or a box."""
+def _reach(sl: Slice, at) -> list[float]:
+    """How near, in panel px, a click takes each control point of `sl`: `ui.HANDLE_PICK`,
+    or less where its neighbours are nearer than that, so a click takes the point under it
+    and the space between points stays for a line or a box; never less than the handle as
+    drawn."""
     g = sl.grid
     if g is None:
-        return ui.HANDLE_PICK
+        return []
     pts = [at(p) for p in surfaces.control_points(sl)]
-    step = float("inf")
+    out = []
     for row in range(g.rows + 1):
         for col in range(g.cols + 1):
             a = pts[g.index(col, row)]
-            for b in ([pts[g.index(col + 1, row)]] if col < g.cols else []) + \
-                     ([pts[g.index(col, row + 1)]] if row < g.rows else []):
-                step = min(step, ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5)
-    return max(min(ui.HANDLE_PICK, 0.4 * step), 2.0)
+            step = float("inf")
+            for c, r in ((col - 1, row), (col + 1, row), (col, row - 1), (col, row + 1)):
+                if 0 <= c <= g.cols and 0 <= r <= g.rows:
+                    b = pts[g.index(c, r)]
+                    step = min(step, ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5)
+            out.append(max(min(ui.HANDLE_PICK, 0.4 * step), ui.HANDLE_R * 0.7))
+    return out
 
 
 def _held(p: surfaces.Point) -> surfaces.Point:
@@ -786,7 +790,7 @@ def _warp_canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int,
     if hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left):
         reach = _reach(sl, at)
         gaps_px = [((at(p).x - mouse.x) ** 2 + (at(p).y - mouse.y) ** 2) ** 0.5 for p in pts]
-        near = sorted((d, i) for i, d in enumerate(gaps_px) if d <= reach)
+        near = sorted((d, i) for i, d in enumerate(gaps_px) if d <= reach[i])
         near = [i for _, i in near]
         line = None
         g = sl.grid
@@ -794,7 +798,7 @@ def _warp_canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int,
             gaps = [(_off_line(ln, mouse, at), ("row", j)) for j, ln in enumerate(rows)]
             gaps += [(_off_line(ln, mouse, at), ("col", i)) for i, ln in enumerate(cols)]
             gap, line = min(gaps)
-            if gap > reach * 0.5:
+            if gap > min(reach) * 0.5:
                 line = None
             elif line[0] == "row":
                 line = tuple(g.index(i, line[1]) for i in range(g.cols + 1))

@@ -478,40 +478,68 @@ def evaluate(sl: Slice, u: float, v: float) -> Point:
     return float(x), float(y)
 
 
+_SEEDS: dict[Slice, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+SEEDS_KEPT = 32
+
+
+def _seeds(sl: Slice) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(u, v, where the lattice `v` × `u` lands): the slice's mesh lattice, which `unbend`
+    starts from, made once per slice (the last `SEEDS_KEPT` slices are kept)."""
+    have = _SEEDS.get(sl)
+    if have is not None:
+        return have
+    if len(_SEEDS) >= SEEDS_KEPT:
+        _SEEDS.clear()
+    _SEEDS[sl] = _lattice_of(sl)
+    return _SEEDS[sl]
+
+
+def _lattice_of(sl: Slice) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    g = sl.grid
+    nu, nv = (g.cols, g.rows) if g is not None else (1, 1)
+    u = np.linspace(0.0, 1.0, nu * MESH_PER + 1)
+    v = np.linspace(0.0, 1.0, nv * MESH_PER + 1)
+    return u, v, lattice(sl, u, v)
+
+
 def unbend(sl: Slice, p: Point, steps: int = 24) -> Point | None:
     """The (u, v) of the slice that lands on the window point `p`; None where none does
     (`p` is off the slice) or the search does not settle (the grid folds there). Newton's
-    method, started from the nearest point of the slice's mesh lattice and each step halved
-    until it lands nearer, so an uneven grid's shallow cells do not throw it off."""
+    method inside the unit square, started from the nearest point of the slice's mesh
+    lattice, each step halved until it lands nearer; it stops when no step does."""
     goal, e = np.asarray(p, float), 1e-6
-    g = sl.grid
-    nu, nv = ((g.cols, g.rows) if g is not None else (1, 1))
-    u = np.linspace(0.0, 1.0, nu * MESH_PER + 1)
-    v = np.linspace(0.0, 1.0, nv * MESH_PER + 1)
-    near = np.hypot(*(lattice(sl, u, v) - goal).transpose(2, 0, 1))
+    u, v, at = _seeds(sl)
+    near = np.hypot(*(at - goal).transpose(2, 0, 1))
     j, i = np.unravel_index(int(np.argmin(near)), near.shape)
     st = np.array((u[i], v[j]))
 
-    def miss(at: np.ndarray) -> np.ndarray:
-        return np.array(evaluate(sl, *at)) - goal
+    def miss(q: np.ndarray) -> np.ndarray:
+        return np.array(evaluate(sl, *q)) - goal
+
+    def slope(q: np.ndarray, axis: int) -> np.ndarray:
+        d = np.zeros(2)
+        d[axis] = -e if q[axis] + e > 1.0 else e        # inward at the far edge
+        return (miss(q + d) - miss(q)) / d[axis]
 
     off = miss(st)
     for _ in range(steps):
-        if float(np.hypot(*off)) < 1e-10:
+        gap = float(np.hypot(*off))
+        if gap < 1e-10:
             break
-        du = (miss(st + (e, 0.0)) - off) / e
-        dv = (miss(st + (0.0, e)) - off) / e
         try:
-            step = np.linalg.solve(np.column_stack((du, dv)), off)
+            step = np.linalg.solve(np.column_stack((slope(st, 0), slope(st, 1))), off)
         except np.linalg.LinAlgError:
             return None
         k = 1.0
         while k > 1e-3:
-            nxt = np.clip(st - k * step, -0.5, 1.5)
-            if float(np.hypot(*miss(nxt))) < float(np.hypot(*off)):
+            nxt = np.clip(st - k * step, 0.0, 1.0)
+            trial = miss(nxt)
+            if float(np.hypot(*trial)) < gap:
+                st, off = nxt, trial
                 break
             k *= 0.5
-        st, off = nxt, miss(nxt)
+        else:
+            break
     if float(np.hypot(*off)) > 1e-7:
         return None
     return float(st[0]), float(st[1])

@@ -204,3 +204,46 @@ def test_a_window_point_goes_back_through_an_uneven_grid():
         sl = Slice(grid=Grid(3, 3, curve, off))
         for uv in ((0.4, 0.5), (0.05, 0.3), (0.7, 0.9), (0.95, 0.1)):
             assert S.unbend(sl, S.evaluate(sl, *uv)) == pytest.approx(uv, abs=1e-6)
+
+
+def test_a_window_point_near_a_rotated_slices_far_edge_goes_back():
+    """A 1 × 1 warp that turns the whole picture: a point just inside the edge at u = 1
+    is found inside, not on the extrapolated side past it; one just outside is not."""
+    want = {(0, 0): (0.875, 0.375), (1, 0): (0.625, 0.875), (0, 1): (0.375, 0.125),
+            (1, 1): (0.125, 0.625)}
+    off = tuple((want[(c, r)][0] - c, want[(c, r)][1] - r) for r in range(2) for c in range(2))
+    for curve in S.CURVES:
+        sl = Slice(grid=Grid(1, 1, curve, off))
+        assert S.unbend(sl, S.evaluate(sl, 0.98, 0.5)) == pytest.approx((0.98, 0.5), abs=1e-6)
+        assert S.through(Surface(slices=(sl,)), S.evaluate(sl, 0.98, 0.5)) is not None
+        assert S.through(Surface(slices=(sl,)), (0.95, 0.95)) is None
+
+
+def test_a_window_point_far_off_a_warped_slice_is_given_up_on_quickly():
+    off = tuple((0.0, 0.02 * (c % 2)) for _ in range(4) for c in range(4))
+    sl = Slice(dst=((0.7, 0.0), (0.9, 0.0), (0.9, 1.0), (0.7, 1.0)), grid=Grid(3, 3, "spline", off))
+    calls = []
+    real = S.evaluate
+
+    def counted(*a):
+        calls.append(a)
+        return real(*a)
+
+    S.evaluate = counted
+    try:
+        assert S.unbend(sl, (0.15, 0.5)) is None
+    finally:
+        S.evaluate = real
+    assert len(calls) < 40
+
+
+def test_the_lattice_unbend_starts_from_is_made_once_per_slice():
+    sl = _column()
+    S._SEEDS.clear()
+    S.unbend(sl, S.evaluate(sl, 0.3, 0.6))
+    first = S._SEEDS[sl]
+    S.unbend(sl, S.evaluate(sl, 0.7, 0.2))
+    assert S._SEEDS[sl] is first
+    moved = S.with_points(sl, {3: (0.5, 0.2)})
+    S.unbend(moved, S.evaluate(moved, 0.3, 0.6))
+    assert S._SEEDS[moved] is not first

@@ -1498,10 +1498,13 @@ class Mouse:
             return
         x, y = glfw.get_cursor_pos(win)
         w, h = glfw.get_window_size(win)
-        on = surfaced(self.surface() if self.surface is not None else None, x, y, w, h)
+        left = glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_LEFT) == glfw.PRESS
+        right = glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_RIGHT) == glfw.PRESS
+        # the cursor goes back through the surface only while it can drag
+        on = (surfaced(self.surface() if self.surface is not None else None, x, y, w, h)
+              if left or right else (x, y))
         x, y = flipped(self.switches, *(on or (x, y)), w, h)
-        left = on is not None and glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_LEFT) == glfw.PRESS
-        right = on is not None and glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_RIGHT) == glfw.PRESS
+        left, right = left and on is not None, right and on is not None
         # shift+drag pans too — a trackpad has no right button to hold
         btn = "pan" if (right or (left and shift)) else "orbit" if left else None
         if btn != drag["btn"]:

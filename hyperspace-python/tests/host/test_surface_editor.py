@@ -472,3 +472,17 @@ def test_a_long_slice_name_leaves_the_warp_sizes_inside_the_pane(ed):
     for axis in ("cols", "rows"):
         d.run(d.reveal(f"surface.1.{axis}"), d.wait(1))
         assert d.rect(f"surface.1.{axis}")[2] <= right + 1
+
+
+def test_a_crowded_row_leaves_the_other_handles_their_whole_reach(ed):
+    r = _warp(ed)
+    d = ed.d
+    s = ed.surfaces.get("TV")
+    sl = s.slices[0]
+    top = {i: (p[0], 0.32) for i, p in enumerate(surfaces.control_points(sl)[:4])}
+    ed.surfaces.set("TV", surfaces.with_slice(s, 0, surfaces.with_points(sl, top)))
+    d.run(d.wait(2))
+    sl = ed.surfaces.get("TV").slices[0]
+    x, y = _point(r, sl, 9)                                      # row 2, far from the crowd
+    d.run(d.click((x + 3, y)), d.wait(1))
+    assert ed.surfaces.editing.points == (9,)
