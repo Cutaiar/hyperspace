@@ -1,0 +1,57 @@
+{
+ "schema": "hyperspace.loadable/13",
+ "name": "field-octaves",
+ "note": "Perlin noise in octaves: Octaves' flow wired into Displace, so the shape swims in rounded lumps with finer ripples riding on them. The sub band pushes Roughness; the right hand's height pushes the Displace amount.",
+ "graph": {"frame": "wired",
+ "nodes": [
+  {"kind": "hands", "laid": "over"},
+  {"kind": "effect", "file": "octaves"},
+  {"kind": "effect", "file": "displace"}
+ ],
+ "wires": [
+  {"from": "shape", "to": "scene.geometry"},
+  {"from": "pattern", "to": "shape.faces"},
+  {"from": "scene", "to": "displace.image"},
+  {"from": "octaves", "to": "displace.field"},
+  {"from": "displace", "to": "output.all.image"},
+  {"from": "hands", "to": "hands.layer.hands"},
+  {"from": "hands.layer", "to": "output.all.hands"},
+  {"from": "hands.layer", "to": "output.all.guide"}
+ ]},
+ "values": {
+  "ghost.on": true,
+  "ghost.alpha": 0.35,
+  "view.shape": 55,
+  "view.faces": true,
+  "view.pattern": 2,
+  "view.speed": 0.3,
+  "view.bright": 1.35,
+  "camera.zoom": 1.5,
+  "fx.octaves.on": true,
+  "fx.octaves.out": 1,
+  "fx.octaves.scale": 1.5,
+  "fx.octaves.octaves": 5,
+  "fx.octaves.roughness": 0.5,
+  "fx.octaves.drift": 0.6,
+  "fx.displace.on": true,
+  "fx.displace.amount": 0.05
+ },
+ "routes": [
+  {"source": "lane:0", "target": "fx.octaves.roughness", "op": "push", "value": 0.3},
+  {"source": "hand:right.y", "target": "fx.displace.amount", "op": "push", "value": 0.1},
+  {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:1", "target": "rot.rate.XW", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:2", "target": "rot.rate.YW", "op": "push", "value": -0.0625, "scale": "master.gain"},
+  {"source": "lane:3", "target": "rot.rate.XY", "op": "push", "value": -0.0625, "scale": "master.gain"},
+  {"source": "lane:4", "target": "rot.rate.XZ", "op": "push", "value": 0.0625, "scale": "master.gain"},
+  {"source": "lane:5", "target": "rot.rate.YZ", "op": "push", "value": -0.0625, "scale": "master.gain"}
+ ],
+ "macros": {},
+ "units": {
+  "camera.pan": "world",
+  "fx.depth": "taper"
+ },
+ "media": {
+  "channels": {}
+ }
+}

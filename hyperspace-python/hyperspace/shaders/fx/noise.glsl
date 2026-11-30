@@ -3,6 +3,7 @@
 // @family field
 // @speed 1
 // @clock u_drift_t drift*scale
+// DEBT: noise-drift-precision
 // @makes field
 // @takes image none
 // @takes field field
