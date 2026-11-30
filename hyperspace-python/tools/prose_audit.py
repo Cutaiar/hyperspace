@@ -166,6 +166,13 @@ def check() -> int:
             "\n  add an entry to hyperspace-python/docs/DEBT.md and leave at most a one-line"
             "\n  `# DEBT: <slug>` pointer in the code. (The pointer is not counted.)"
             "\n- large fixture: generate it from a tool in a test, or shrink it."
+            "\n"
+            "\nDo not try to get past this check. Rewording a marker just enough that the"
+            "\npattern misses it, building the string at runtime, moving the text to a file"
+            "\nthe audit skips, or raising the baseline all leave the history in place and only"
+            "\nhide it. Rework the code so it no longer says where it came from or excuses"
+            "\na shortcut. That is what the check is for. If a hit is not history at all (data"
+            "\nthe app itself defines, say), stop and tell the owner rather than disguising it."
             "\nSee CLAUDE.md at the repository root."
         )
         return 1

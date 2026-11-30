@@ -36,7 +36,7 @@
 // Checkpoints: a clerk commits and pushes the session's branch after Scaffold, after each
 // part's batches are all checked, after Carry and after Switch, so a restart loses one
 // part's work at most. The first also commits the audit folder's build/ and pushes it to
-// test-audit/data. Commits name only their own paths and run one at a time; no other agent
+// test-audit/data. Commits name only their own paths and run one at a time; only the clerk
 // touches git. After: read the result; the branch holds every step.
 //
 // args: { auditDir: "/abs/path", batch?: 30, parts?: ["registry", ...], built?: ["registry", ...] }
