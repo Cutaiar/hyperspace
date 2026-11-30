@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3 — 2026-11-28
+## v1.3 — 2026-11-29
 
 ### Panel
 
@@ -71,6 +71,7 @@
 - **save as ▾** beside the chip: **save as name…** saves under a name you type, **save to location…** into a folder you pick (new folders too) inside the library; a taken name is refused and nothing is written over (#481)
 - No `[library] path` means no library: nothing is ever saved into `~/Hyperspace`, saves are refused in words and SYSTEM shows "library: none set — saves are off"; old library folders left in `~/Hyperspace` are flagged in red, and `tools/move_library.py` now moves them aside into `old-local-library-<date>-<time>/` (#480)
 - Loading a patch with no units marker now says which route depths it rescaled (old → new), instead of changing them silently; a save writes the marker (#468)
+- The app reads only the current file schemas (`hyperspace.loadable/13`, `hyperspace.patch/4`, `hyperspace.install/1`): older patches, fragments and installs are refused untouched and point to `tools/migrate_library.py`; run `tools/migrate_library.py --apply` and update both Macs together (#539)
 
 ### Routes
 
@@ -145,6 +146,7 @@
 - Any number of cameras onto one world: add another scene from the picker and it gets its own eye (`eye.2.fov`, `.distance`, `.yaw`, `.pitch`) and its own cover and depth pins, and starts out seeing what the first scene sees; the shape is posed once and drawn through each eye (#528)
 - A **point cloud** node (scene ▸ point cloud) draws the cloud or Kinect device you pick on its menu (device ▸), only where it is wired into a scene, with its own size, look, pose and copies (`cloud.2.*` for a second); an old show gains a cloud node for each listed device it drew, and the first save keeps a `.bak-v12-clouds` backup (#525)
 - A narrow, soft matte keeps its edges on the Mac's GPU too, and an empty wired frame says "no graph: nothing is wired" again (#534, #535)
+- New **Octaves** field node: sums Perlin noise across 1–8 octaves (**Scale**, **Octaves**, **Roughness**, **Drift**, **Out** value / flow) for layered bumps and finer detail; runs with nothing wired in, shifts or warps when fed a field and takes a field on **Roughness**; example `field-octaves` (#542)
 
 ### Shapes
 
@@ -225,6 +227,7 @@
 - Plan 90 is built: `stack.DelayStack` (a half-float texture array, made only when read, 1 GiB cap), `graph.STACK` / `fx.STACK` and `// @takes stack stack` (#519); `glsl.KEY_SHAPE` shared by Key and Matte (#520); `Delay.read_as_stack` and `render._draw_cover` (#521); `graphmigrate.lookbacks` / `dreams` / `master_switch` and `patches._retire_lookbacks` / `_retire_dreams`, with `Lookback`, `History`, `EchoNode`, `DreamNode`, `Dreamer` and the `dream.*` params deleted (#522, #523); `shaders/fx/dream.glsl` with `// @hook dream` and `dreamhook.py` (#523); `tests/test_time_displace_488.py` proves #488's shader equals Line → `read.at` (#524)
 - `graph.CloudAt`, `params.declare_clouds` and loadables `/13` (`graphmigrate.thirteen`), with the standing cloud wire and `Graph.clouds` gone (#525); `graph.HandMaskAt`, `hand_polygon` and `masks.POLYGON_FS` (#526); `graph.BackdropAt`, `NUMBERED_FRAME_KINDS` and `entry_declares`, with the conflict sheet's replace rows removed (#527); `graph.SceneAt`, `render.ScenePass` and `Renderer.pose_shape` / `draw_posed` (#528); plan 94, a body skeleton from the Kinect, is written (#529)
 - The test corpus is cut (10,046 → about 8,200 tests), `tests/built.py` builds patches and shows in code, and 64 golden frames are recorded for the eight fixtures (#533, #535); `tools/suite_audit.py` and the test-audit workflow judge every test against its architecture part (#532, #536); comments lose plan references, with `CLAUDE.md` and `docs/DEBT.md` (#530); full-suite fixes for Linux and Mac GL, `fractal_gl.probe` binding its own framebuffer (#531, #534)
+- Live schema and wired-frame helpers move into `schema.py` and `framewords.py`, and all migration code moves out of `hyperspace/` into `tools/migration/`, held by `tests/test_migration_boundary.py` (#537, #539); `shaders/fx/octaves.glsl` adds Octaves (#542); the test audit report covers all 15 parts (`docs/TEST-AUDIT-2026-11.md`), and `tools/suite_audit.py` + `.claude/workflows/test-rebuild.js` add the suite-rebuild workflow with `tools/ci_shard.py` finding subfolder tests (#540, #541); plan 95, the DAW plugin spike, is written (#538)
 
 ## v1.2 — 2026-11-02
 
