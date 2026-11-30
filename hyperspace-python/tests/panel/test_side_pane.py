@@ -1,0 +1,212 @@
+"""The side pane: one view at a time, owned by ui.page; PAGE_KEYS; walking the views; every view
+reachable by the mouse."""
+
+from __future__ import annotations
+
+import pytest
+from imgui_bundle import imgui
+from support.ui_pane import _click_view, _st
+from support.ui_shell import frame
+
+from hyperspace import ui, ui_graph, ui_pane
+from hyperspace.ui import PAGE_KEYS
+
+from ._3 import SECTION_IDS, inside, pane, pane_rig  # noqa: F401
+
+
+def test_the_pane_shows_one_view_at_a_time_owned_by_ui_page(tmp_path, monkeypatch):
+    # every page draws headless, twice (the second frame has layout state), the strip
+    # following the analyzer's band count
+    from hyperspace.audio import AudioEngine
+    from hyperspace.control import Control
+    from hyperspace.ui import Panel, apply_style, load_fonts
+    from hyperspace.view import ViewState
+
+    ctx = imgui.create_context()
+    try:
+        io = imgui.get_io()
+        io.display_size = imgui.ImVec2(1280, 820)
+        io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
+        apply_style()
+        load_fonts()
+        audio = AudioEngine()
+        panel = Panel(Control(audio.chain), audio, ViewState())  # no library: no strips
+        for k in range(len(PAGE_KEYS)):
+            panel.reg["ui.page"].set(k)
+            for _ in range(2):
+                imgui.new_frame()
+                panel.draw(1 / 60, 60.0)
+                imgui.end_frame()
+        panel.reg["ui.page"].set(PAGE_KEYS.index("analyzer"))
+        for change in (panel.reg["band.remove"].fire, panel.reg["band.add"].fire,
+                       panel.reg["band.add"].fire):
+            change()
+            imgui.new_frame()
+            panel.draw(1 / 60, 60.0)
+            imgui.end_frame()
+        assert audio.chain.n == 7
+    finally:
+        imgui.destroy_context(ctx)
+
+    with pane_rig(tmp_path, monkeypatch) as (r, d):
+        st = _st(r)
+        # a walk through the views: each shown alone, the one before gone; GRAPH's slot is the
+        # selection again
+        for key in ("lfo", "seq", "audio"):
+            r.reg["ui.page"].set(PAGE_KEYS.index(key))
+            d.run(d.wait(2))
+            assert st["pane_drawn"] == [key], key
+        r.reg["ui.page"].set(PAGE_KEYS.index("graph"))
+        d.run(d.wait(2))
+        assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
+
+        # a key row pressed twice, the selection's chip clicked between: the second press shows
+        # the section again
+        k = PAGE_KEYS.index("seq")
+        r.reg["ui.page"].set(k)
+        d.run(d.wait(3))
+        d.run(d.click("pane.selection"), d.park())
+        assert ui_pane.showing(r.panel) == "selection"
+        r.reg["ui.page"].set(k)
+        d.run(d.wait(3))
+        assert ui_pane.showing(r.panel) == "seq" and st["pane_drawn"] == ["seq"]
+
+        # a click on the selection's chip with a section up: `ui.page` and `Panel.page` say so
+        # too, so the history has it
+        r.reg["ui.page"].set(PAGE_KEYS.index("fx"))
+        d.run(d.wait(3))
+        assert r.reg["ui.page"].value == PAGE_KEYS.index("fx")
+        d.run(d.click("pane.selection"), d.park())
+        assert ui_pane.showing(r.panel) == "selection" and PAGE_KEYS[r.panel.page] == "graph"
+        assert r.reg["ui.page"].value == PAGE_KEYS.index("graph")
+
+        # the view is UI state: not saved, not modulatable, out of range lands on the last page
+        p = r.reg["ui.page"]
+        assert p.group == "ui" and not p.persist and not p.modulatable
+        assert p.names == PAGE_KEYS
+        p.set(99)
+        frame(r.panel)
+        assert r.panel.page == len(PAGE_KEYS) - 1
+
+
+def test_page_keys_are_append_only_so_saved_indices_keep_their_slot(pane):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    # the FX page is gone; its slot stays, so a key row or an old show that names it lands on
+    # the effects
+    assert PAGE_KEYS == [
+        "output", "view", "faces", "media", "camera", "lookback", "fx", "audio", "analyzer",
+        "routing", "graph", "lfo", "seq", "hands", "loadable", "system", "players", "playlist",
+        "fractal"]                                       # (appended, every slot kept)
+    fx = PAGE_KEYS.index("fx")
+    assert "fx" not in st["pane_drawn"]
+    r.reg["ui.page"].set(fx)
+    assert PAGE_KEYS[r.panel.page] == "fx"
+    d.run(d.wait(3))
+    assert ui_pane.showing(r.panel) == "fx" and st["pane_drawn"] == ["fx"]
+    assert inside(d.rect("fx.on"), st["details_rect"])
+    # set straight, not through the param (⌘[ / ⌘]'s history): the same
+    r.panel.page = PAGE_KEYS.index("lfo")
+    d.run(d.wait(3))
+    assert ui_pane.showing(r.panel) == "lfo" and st["pane_drawn"] == ["lfo"]
+
+    # the table `ui.page` indexes names a section in every slot, GRAPH's being the selection;
+    # the playlist's slot is kept for saved bindings (the meta controller's now) and shows the
+    # selection, the LOOKBACK page's too and shows fx
+    assert ui_pane.section_of("graph") == "selection"
+    assert {k for k in PAGE_KEYS if ui_pane.section_of(k) != k} == {"graph", "playlist",
+                                                                    "lookback"}
+    assert set(ui_pane.KEYS) - set(PAGE_KEYS) == {"selection"}
+    # append-only: every saved binding keeps its slot
+    assert PAGE_KEYS.index("players") == 16 and PAGE_KEYS.index("system") == 15
+    assert "players" in ui_pane.KEYS
+
+    # nothing stranded: the selection and every section reachable by the mouse — its own chip,
+    # or a row of the sections menu — and by `ui.page`
+    assert set(ui_pane.TABS) | set(ui_pane.MENU) == set(ui_pane.KEYS)
+    assert not set(ui_pane.TABS) & set(ui_pane.MENU)
+    assert ui_pane.MENU == tuple(k for k in ui_pane.KEYS if k in ui_pane.MENU)   # in order
+    for k in ui_pane.KEYS:
+        assert ui_pane.section_of(PAGE_KEYS[ui_pane.slot_of(k)]) == k
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("key", [k for k in ui_pane.KEYS if k != "selection"])
+def test_every_view_is_reachable_by_the_mouse(pane, key):  # noqa: F811
+    """Each section, from the selection, by its chip or by the sections
+    chip and its row: shown alone, its chip lit, `ui.page` saying so — and
+    the selection's chip brings the selection back."""
+    r, d = pane
+    st = _st(r)
+    d.run(_click_view(d, key), d.wait(2))
+    assert ui_pane.showing(r.panel) == key and st["pane_drawn"] == [key]
+    assert r.reg["ui.page"].value == PAGE_KEYS.index(key)
+    d.run(d.click("pane.selection"), d.park(), d.wait(1))
+    assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
+    if key == "players":
+        assert "players" in ui_pane.TABS            # no node leads there: a chip of its own
+
+
+def test_cmd_brackets_walk_back_and_forth_through_every_view_shown(pane):  # noqa: F811
+    """⌘[ / ⌘] (`ui.PageHistory`, noted each frame by app.frame as
+    `ui.view_of`, stepped by `ui.go_view`) through views brought up every
+    way — a chip, a menu row, a node's open on …, its ← chip — and through
+    the nodes the selection view showed, each one selected again."""
+    r, d = pane
+    p = r.panel
+    hist = p.history = ui.PageHistory(ui.view_of(p))       # the selection, as at launch
+
+    def note(frames=1):
+        for _ in range(frames):
+            yield
+            hist.note(ui.view_of(p))
+
+    def step(by):
+        view = hist.step(by)
+        assert view is not None
+        ui.go_view(p, view)
+        d.run(note(4))
+        assert ui.view_of(p) == view
+        return ui_pane.showing(p), p.graph_selected
+
+    view = ui_graph.view_of(p)
+    picked = [n for n in view.nodes if n.kind != "modifier" and ui_graph.home_page(n) is not None
+              and ui_graph.drawn_node(_st(r), n)]       # (one the canvas can select)
+    a, b = picked[0], next(n for n in picked[1:] if n.id != picked[0].id)
+    home = ui_graph.home_page(b)[0]
+    d.run(_click_view(d, "loadable"), note())
+    d.run(_click_view(d, "lfo"), note())
+    p.select_graph_node(a.id)                          # by code, in a section: no step
+    d.run(note(3))
+    d.run(d.click("pane.selection"), d.park(), note(2))
+    p.select_graph_node(b.id)                          # in the selection's view: a step
+    d.run(note(3))
+    d.run(d.click("graph.side.open"), d.park(), note(2))
+    d.run(d.click("pane.back"), d.park(), note(2))
+    assert len(hist.visited) == 7
+    assert step(-1) == (home, b.id)
+    assert step(-1) == ("selection", b.id)
+    assert step(-1) == ("selection", a.id)             # A selected and centred again
+    assert step(-1)[0] == "lfo"
+    assert step(-1)[0] == "loadable"
+    assert step(-1) == ("selection", None)             # launch: nothing selected
+    assert hist.step(-1) is None
+    assert step(1)[0] == "loadable"
+    assert step(1)[0] == "lfo"
+    assert step(1) == ("selection", a.id)
+
+
+@pytest.mark.parametrize("key", sorted(SECTION_IDS))
+def test_a_section_shown_by_a_click_has_its_controls_found_by_id(pane, key):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    pid = SECTION_IDS[key]
+    from hyperspace import ui_kit
+    if pid == "new##new" and ui_kit.ready():
+        pid = "strip.loadable:new"      # the kit strip's (ui_strip): a Button has no words in its id
+    assert key not in st["pane_drawn"]
+    with pytest.raises(KeyError):
+        d.rect(pid)
+    d.run(_click_view(d, key), d.wait(1))
+    assert st["pane_drawn"] == [key]
+    assert inside(d.rect(pid), st["details_rect"])   # drawn in the pane, under its page's id

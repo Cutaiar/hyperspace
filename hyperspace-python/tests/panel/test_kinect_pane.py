@@ -1,0 +1,251 @@
+"""A Kinect's side pane: every control asks through `request` with its value, the placement
+goes through `place`, a control the device cannot use asks nothing, and the telemetry shows.
+Over a stand-in device: no hardware."""
+
+from __future__ import annotations
+
+import pytest
+from imgui_bundle import imgui
+from support.ui_shell import build_rig, frame
+from ui_driver import Driver
+
+from hyperspace import graphview, kinect, ui_graph, ui_kinect
+
+# a window of its own: "side" is test_dial's, and a layout saved under it (imgui.ini) reaches that test
+PANE_WINDOW = "kinect.pane.test"
+
+OPEN = {k: "" for k in ("tilt", "led", "ir", "video", "restart", "reconnect", "auto_exposure",
+                        "white_balance", "flicker")}
+
+
+def radar_profile() -> tuple:
+    """A radar profile: a person's width of readings at 2 m, a wall at 4 m, gaps."""
+    p = [0] * kinect.RADAR_COLS
+    for c in range(30, 42):
+        p[c] = 2000
+    for c in range(60, 80):
+        p[c] = 4000
+    p[5] = 9000                                   # past the radar's range
+    return tuple(p)
+
+
+class Dev:
+    """What the pane reads of a KinectDevice."""
+
+    role, kind = "room", "kinect"
+
+    def __init__(self, **tele):
+        base = {"live": True, "model": "1414", "depth_fps": 30.0, "video_fps": 29.0,
+                "frames": 1234, "video_frames": 1200, "restarts": 2, "reconnects": 1,
+                "share": 0.93, "nearest": 0.52, "median": 1.84, "points": 61234, "tilt": 1.0,
+                "tilt_status": "stopped", "accel": (-0.38, 9.44, 0.2), "led": "green",
+                "target": 0.0, "ir": 30, "exposure": 10000, "flags": {"auto_exposure": False},
+                "video": "color", "log": "", "said": "", "can": {**OPEN, "exposure": ""}, "focal": 575.0,
+                "radar": radar_profile()}
+        self.telemetry = kinect.Telemetry(**{**base, **tele})
+        self.status = "connected"
+        self.options = kinect.Options()
+        self.asked: list[tuple] = []
+        self.placed: list[dict] = []
+
+    def request(self, kind, value=None):
+        self.asked.append((kind, value))
+        return ""
+
+    def place(self, **kw):
+        self.placed.append(kw)
+        return ""
+
+
+def node(dev) -> graphview.VNode:
+    return graphview.VNode(f"device:{dev.role}", "device", dev.role, ref=dev)
+
+
+class Pane:
+    """The pane drawn in a window of a width, a frame at a time."""
+
+    def __init__(self, r, monkeypatch, dev, width, height=1800):
+        self.r, self.dev, self.size = r, dev, (width, height)
+        imgui.get_io().display_size = imgui.ImVec2(width + 40, height + 40)
+        self.d = Driver(step=self.frame)
+        self.d.record(monkeypatch.setattr)
+        self.d.run(self.d.wait(3))
+
+    def frame(self) -> None:
+        r = self.r
+        st = ui_graph._state(r.panel)
+        imgui.new_frame()
+        imgui.set_next_window_pos(imgui.ImVec2(10, 10))
+        imgui.set_next_window_size(imgui.ImVec2(*self.size))
+        imgui.begin(PANE_WINDOW, None, imgui.WindowFlags_.no_move)
+        ui_graph._side(r.panel, st, st["view"], ("node", node(self.dev)))
+        imgui.end()
+        imgui.end_frame()
+
+
+@pytest.fixture()
+def rig(tmp_path):
+    with build_rig(tmp_path) as r:
+        imgui.get_io().set_ini_filename("")           # these tests save no layout (imgui.ini)
+        r.panel.desk = False
+        ui_graph._state(r.panel)               # (made by a frame, below)
+        frame(r.panel, "graph")
+        yield r
+
+
+def _said_words(monkeypatch) -> list[str]:
+    """Every wrapped line the pane draws from here on."""
+    said = []
+    real = imgui.text_wrapped
+    monkeypatch.setattr(imgui, "text_wrapped", lambda s, *a: (said.append(s), real(s, *a))[1])
+    return said
+
+
+def test_tilt_is_sent_on_release_and_go_and_level_each_once(rig, monkeypatch):
+    dev = Dev()
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W)
+    d = p.d
+    x0, y0, x1, y1 = d.rect("kinect.tilt")
+    y = (y0 + y1) / 2
+    d.run(d.move("kinect.tilt"), d.press(True))
+    for i in range(1, 9):                                    # a drag, a frame at a time
+        d.run(d.move((x0 + (x1 - x0) * i / 10, y)))
+        assert dev.asked == [], f"sent while dragging, frame {i}"
+    d.run(d.press(False))
+    d.run(d.wait(2))
+    assert [k for k, _ in dev.asked] == ["tilt"]
+    _kind, target = dev.asked[0]
+    assert -31.0 <= target <= 31.0 and target != 0.0
+    d.run(d.enter("kinect.tilt", 12))
+    assert dev.asked[-1] == ("tilt", 12.0)
+    n = len(dev.asked)
+    d.run(d.click("kinect.tilt.go"), d.park())
+    assert dev.asked[n:] == [("tilt", 12.0)]
+    d.run(d.click("kinect.tilt.level"), d.park())
+    assert dev.asked[-1] == ("tilt", 0.0)
+    d.run(d.wait(2))
+    d.run(d.click("kinect.tilt.go"), d.park())
+    assert dev.asked[-1] == ("tilt", 0.0)                    # the level is the target now
+
+
+def _led_video_and_streams(d, dev):
+    d.run(d.pick("kinect.led", 4))                           # blink green
+    assert dev.asked[-1] == ("led", 4)
+    d.run(d.pick("kinect.led", 5))
+    assert dev.asked[-1] == ("led", 6)                       # blink red / yellow: libfreenect's 6
+    d.run(d.click("kinect.video.ir"), d.park())
+    assert dev.asked[-1] == ("video", "ir")
+    d.run(d.click("kinect.video.color"), d.park())           # (it is already colour: not asked)
+    assert dev.asked[-1] == ("video", "ir")
+    d.run(d.click("kinect.restart"), d.park())
+    assert dev.asked[-1] == ("restart", None)
+    d.run(d.click("kinect.reconnect"), d.park())
+    assert dev.asked[-1] == ("reconnect", None)
+    d.run(d.click("kinect.flicker"), d.park())
+    assert dev.asked[-1] == ("flicker", True)
+
+
+def _infrared_and_exposure(d, dev):
+    d.run(d.enter("kinect.ir", 42))
+    assert dev.asked[-1] == ("ir", 42)
+    d.run(d.enter("kinect.exposure", 5000))
+    assert dev.asked[-1] == ("exposure", 5000)
+
+
+def _auto_exposure_first_turns_off(d, dev):
+    d.run(d.click("kinect.auto_exposure"), d.park())
+    assert dev.asked[-1] == ("auto_exposure", False)
+
+
+@pytest.mark.parametrize("tele,case", [
+    ({}, _led_video_and_streams),
+    ({}, _infrared_and_exposure),
+    ({"flags": {}, "can": {**OPEN, "exposure": "auto exposure is on"}, "video": "color"},
+     _auto_exposure_first_turns_off)],
+    ids=["led-video-streams", "ir-exposure", "auto-exposure"])
+def test_every_control_asks_through_request_with_its_value(rig, monkeypatch, tele, case):
+    dev = Dev(**tele)
+    case(Pane(rig, monkeypatch, dev, ui_graph.SIDE_W).d, dev)
+
+
+def test_drawing_asks_nothing_and_writes_no_param(rig, monkeypatch):
+    dev = Dev()
+    dev.watched = 0
+    dev.watch = lambda: setattr(dev, "watched", dev.watched + 1)
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W)
+    assert dev.watched >= 3, "told on each of the first three frames"
+    p.d.run(p.d.wait(20))
+    assert dev.asked == [] and dev.placed == []
+
+
+def _a_control_the_device_cannot_use(rig, monkeypatch):
+    said = _said_words(monkeypatch)
+    why = "the motor would not open (x); the camera runs without it"
+    dev = Dev(motor_why=why, tilt=None, tilt_status="", accel=None, flags={},
+              video="off", can={**OPEN, "tilt": why, "led": why, "exposure": "needs the colour stream",
+                                "auto_exposure": "needs the colour stream",
+                                "white_balance": "needs the colour stream",
+                                "flicker": "needs the colour stream"})
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_MIN)
+    d = p.d
+    assert said.count(why) >= 3                              # the tilt's, the LED's, the motor's line
+    assert "auto settings: needs the colour stream" in said        # said once, not four times
+    assert "exposure time: needs the colour stream" not in said
+    n = len(dev.asked)
+    d.run(d.click("kinect.tilt.go"), d.click("kinect.tilt.level"), d.click("kinect.flicker"),
+          d.park())
+    d.run(d.enter("kinect.exposure", 4000))
+    assert dev.asked[n:] == []                               # a disabled control asks nothing
+    d.run(d.click("kinect.restart"), d.park())               # the streams' own are not the motor's
+    assert dev.asked[-1] == ("restart", None)
+
+
+def _no_sensor(rig, monkeypatch):
+    said = _said_words(monkeypatch)
+    dev = Dev(live=False, can={})
+    dev.status = "lost"
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_MIN)
+    p.d.run(p.d.click("kinect.restart"), p.d.click("kinect.reconnect"), p.d.click("kinect.tilt.go"),
+            p.d.park())
+    assert dev.asked == [] and ui_kinect.NO_SENSOR in said
+
+
+def _a_setting_a_sink_row_drives(rig, monkeypatch):
+    said = _said_words(monkeypatch)
+    dev = Dev()
+    dev.driven = frozenset({"ir"})
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W)
+    assert ui_kinect.DRIVEN in said
+    p.d.run(p.d.enter("kinect.ir", 10))
+    assert ("ir", 10) not in dev.asked                       # the slider is the route's now
+    p.d.run(p.d.enter("kinect.exposure", 5000))
+    assert dev.asked[-1] == ("exposure", 5000)               # …and only that one
+
+
+@pytest.mark.parametrize("case", [_a_control_the_device_cannot_use, _no_sensor,
+                                  _a_setting_a_sink_row_drives], ids=lambda f: f.__name__)
+def test_a_control_that_cannot_act_asks_nothing(rig, monkeypatch, case):
+    case(rig, monkeypatch)
+
+
+def test_the_placement_is_this_run_only_and_says_so(rig, monkeypatch):
+    dev = Dev()
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W)
+    d = p.d
+    said = _said_words(monkeypatch)
+    d.run(d.enter("kinect.far", 3), d.click("kinect.mirror"), d.park())
+    assert dev.placed[0] == {"far": 3.0} and dev.placed[-1] == {"mirror": False}
+    assert ui_kinect.NOT_SAVED in said
+    assert dev.asked == []                                   # a placement is no request
+
+
+def test_the_telemetry_shows_the_snapshot(rig, monkeypatch):
+    shown = []
+    real = imgui.text_colored
+    monkeypatch.setattr(imgui, "text_colored", lambda c, s: (shown.append(s), real(c, s))[1])
+    p = Pane(rig, monkeypatch, Dev(log="usb_claim_interface failed"), ui_graph.SIDE_W)
+    p.d.run(p.d.wait(1))
+    text = "\n".join(shown)
+    for want in ("1414", "0.52", "1.84", "61234", "1.0", "stopped", "1234", "93", "-0.38", "9.44",
+                 "0.20"):
+        assert want in text, want

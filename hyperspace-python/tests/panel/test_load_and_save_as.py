@@ -1,0 +1,268 @@
+"""GRAPH's deck row: load… opens the library's patch folder and loads a pick onto the deck off air;
+save as writes a new patch beside the loaded one, and save as name / to location never write over a
+file."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace as NS
+
+import pytest
+from imgui_bundle import imgui
+from support.save_live import _graph
+from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
+
+from hyperspace import ui_loadable
+from hyperspace.library import LOADABLE
+
+FOLDER = "4-install-nov/distort"
+
+
+def _stand_in_meta(r):
+    """Enough of a meta controller for GRAPH's deck row: the panel on deck 1, on air."""
+    one, two = NS(name="deck 1"), NS(name="deck 2")
+    return NS(decks=(one, two), panel=one, on_air=one, timed=None,
+              words=lambda deck: f"{deck.name} · on air", playing=None)
+
+
+def _values(reg) -> dict:
+    """What a loadable patch holds of the registry: its part of the split."""
+    return reg.snapshot(part="patch")
+
+
+def _naming(r):
+    return ui_loadable._state(r.panel).get("naming")
+
+
+def test_a_picked_patch_loads_off_air_by_the_pads_road(rig):  # noqa: F811
+    """`DeckInstall.load_named`: the deck `row_load` names, refused (said) while the fader is
+    between its ends."""
+    from hyperspace.library import DeckInstall
+
+    said, loaded = [], []
+    deck = NS(current=None)
+
+    def load(name):
+        loaded.append(name)
+        deck.current = name
+    deck.load = load
+    target = NS(_loader=lambda: deck, lib=NS(error=""))
+    inst = DeckInstall.__new__(DeckInstall)
+    object.__setattr__(inst, "lib", NS(say=lambda **k: said.append(k)))
+    object.__setattr__(inst, "meta", NS(
+        row_load=lambda: (target, None), loaded_words=lambda n: f"{n} loaded off air"))
+    target.lib.say = lambda **k: said.append(k)
+    assert inst.load_named("TRIP") == "TRIP" and loaded == ["TRIP"]
+    assert said[-1] == {"status": "TRIP loaded off air"}
+    object.__setattr__(inst, "meta", NS(row_load=lambda: (None, "between its ends")))
+    assert inst.load_named("WAKE") is None and loaded == ["TRIP"]
+    assert "between its ends" in said[-1]["warning"]
+
+
+# ---- save as ----
+
+
+def _one_click(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        assert ui_loadable.SAVE_AS_ID in d.rects                     # beside load…
+        load, save = d.rects["graph.load"], d.rects[ui_loadable.SAVE_AS_ID]
+        assert save[0] > load[2] and abs(save[1] - load[1]) < 1      # on its line, right of it
+        r.reg["view.bright"].set(0.37)
+        want = _values(r.reg)
+        files = set((lib.home / "loadable").rglob("*.json"))
+
+        d.run(d.click(ui_loadable.SAVE_AS_ID, frames=2))
+
+        made = set((lib.home / "loadable").rglob("*.json")) - files
+        assert len(made) == 1
+        new = made.pop()
+        assert new.parent == lib.home / "loadable" / FOLDER          # the loaded one's folder
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo 2"
+        assert ui_loadable.save_as_label(r.panel) == "saved moo 2"   # the name, for a moment
+        d.run(d.wait(1))
+        assert d.rects.get("saved moo 2##" + ui_loadable.SAVE_AS_ID)
+        assert ui_loadable.save_as_label(
+            r.panel, imgui.get_time() + ui_loadable.SAVED_S) == "save as"
+        # loads back equal: move away, load it, every saved value as it was
+        r.reg["view.bright"].set(0.9)
+        lib.load(LOADABLE, f"{FOLDER}/moo 2")
+        assert _values(r.reg) == want
+
+
+def _second_click(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        first = ui_loadable.save_as(r.panel)
+        moo = (lib.home / "loadable" / FOLDER / "moo.json").read_text()
+        second = ui_loadable.save_as(r.panel)
+        assert (first, second) == (f"{FOLDER}/moo 2", f"{FOLDER}/moo 3")
+        assert (lib.home / "loadable" / FOLDER / "moo.json").read_text() == moo
+        assert len(list((lib.home / "loadable" / FOLDER).glob("*.json"))) == 3
+
+
+def _nothing_loaded(tmp_path, monkeypatch):
+    """The library's top level, ``PATCH <n>``."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        assert lib.current(LOADABLE) is None
+        name = ui_loadable.save_as(r.panel)
+        assert name is not None and "/" not in name and name.startswith("PATCH ")
+        assert lib.path_of(LOADABLE, name).parent == lib.home / "loadable"
+
+
+def _dialog(tmp_path, monkeypatch):
+    """No ImFileDialog headless: the native one is asked, where the loaded patch is, with the
+    one-press name typed in; its answer saves there."""
+    from imgui_bundle import portable_file_dialogs as pfd
+
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        asked = {}
+
+        class Dialog:
+            def __init__(self, title, default_path, filters):
+                asked["at"] = default_path
+
+            def ready(self):
+                return True
+
+            def result(self):
+                return str(lib.home / "loadable" / FOLDER / "picked.json")
+
+        monkeypatch.setattr(ui_browse, "_setup", lambda: False)
+        monkeypatch.setattr(pfd, "save_file", Dialog)
+        ui_browse.open_save(r.panel)
+        assert asked["at"] == str(lib.home / "loadable" / FOLDER / "moo 2.json")
+        assert ui_browse.is_saving(r.panel) and not ui_browse.is_loading(r.panel)
+        ui_browse.draw(r.panel)
+        assert not ui_browse.is_open(r.panel)
+        assert lib.current(LOADABLE) == f"{FOLDER}/picked"
+
+
+SAVE_AS_CASES = {
+    "one click saves a new patch that loads back equal": _one_click,
+    "a second click never overwrites": _second_click,
+    "nothing loaded saves at the top": _nothing_loaded,
+    "the dialog opens on the loaded folder": _dialog,
+}
+
+
+@pytest.mark.parametrize("case", sorted(SAVE_AS_CASES))
+def test_save_as_writes_a_new_patch_beside_the_loaded_one(tmp_path, monkeypatch, case):
+    SAVE_AS_CASES[case](tmp_path, monkeypatch)
+
+
+# ---- save as name, save to location ----
+
+
+def _more_arrow(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        d.rect(ui_loadable.SAVE_AS_ID), d.rect(ui_loadable.MORE_ID)          # both drawn
+        assert ui_loadable.BY_NAME_ID not in d.rects
+        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1))
+        assert ui_loadable.BY_NAME_ID in d.rects and ui_loadable.AT_ID in d.rects
+
+
+def _typed_name(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
+              d.click(ui_loadable.BY_NAME_ID, frames=2), d.wait(2))
+        assert _naming(r) == ui_loadable.NAMING
+        assert lib.install.next_save_name() == f"{FOLDER}/moo 2"
+        assert ui_loadable._state(r.panel)["buf"] == "moo 2"     # one press's name, to type over
+        r.reg["view.bright"].set(0.41)
+        want = _values(r.reg)
+        d.run(d.type("closing look"), d.key(imgui.Key.enter), d.wait(2))
+        assert _naming(r) is None
+        assert lib.current(LOADABLE) == f"{FOLDER}/closing look"
+        assert lib.path_of(LOADABLE, f"{FOLDER}/closing look").parent \
+            == lib.home / "loadable" / FOLDER
+        assert f"{FOLDER}/closing look" in lib.install.bank               # it took a pad
+        assert ui_loadable.save_as_label(r.panel) == "saved closing look"
+        r.reg["view.bright"].set(0.9)
+        lib.load(LOADABLE, f"{FOLDER}/closing look")
+        assert _values(r.reg) == want
+
+
+def _taken_name(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        moo = (lib.home / "loadable" / FOLDER / "moo.json").read_text()
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        ui_loadable.begin_save_by_name(r.panel)
+        d.run(d.wait(2), d.key(imgui.Key.a, d.ctrl), d.type("MOO"), d.key(imgui.Key.enter),
+              d.wait(2))
+        assert _naming(r) == ui_loadable.NAMING                  # still open, to type another
+        assert "already" in lib.warning
+        assert (lib.home / "loadable" / FOLDER / "moo.json").read_text() == moo
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo"
+        d.run(d.key(imgui.Key.escape), d.wait(2))
+        assert _naming(r) is None
+
+
+def _location_names(tmp_path, monkeypatch):
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        base = lib.home / "loadable"
+        assert ui_browse.save_name(lib, base / "top.json") == "top"
+        assert ui_browse.save_name(
+            lib, base / "party" / "deep" / "Last One.json") == "party/deep/Last One"
+        assert ui_browse.save_name(lib, base / "plain") == "plain"           # no suffix typed
+        assert ui_browse.save_name(lib, tmp_path / "Desktop" / "x.json") is None
+        assert ui_browse.save_name(lib, base.parent / "installs" / "x.json") is None
+        # a new folder made in the dialog: saved there, loaded, on a pad
+        (base / "new era").mkdir(parents=True)
+        assert ui_browse.save_at(r.panel, base / "new era" / "opener.json") == "new era/opener"
+        assert lib.current(LOADABLE) == "new era/opener"
+        assert lib.path_of(LOADABLE, "new era/opener").parent == base / "new era"
+        assert "new era/opener" in lib.install.bank
+
+
+def _location_refused(tmp_path, monkeypatch):
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as("moo")
+        before = set(tmp_path.rglob("*.json"))
+        assert ui_browse.save_at(r.panel, tmp_path / "Desktop" / "x.json") is None
+        assert "patches folder" in lib.warning
+        moo = lib.path_of(LOADABLE, "moo")
+        text = moo.read_text()
+        assert ui_browse.save_at(r.panel, moo) is None                  # the dialog's "Replace?"
+        assert "already" in lib.warning and moo.read_text() == text
+        assert set(tmp_path.rglob("*.json")) == before
+
+
+NEVER_OVER_CASES = {
+    "the more arrow offers two ways to save": _more_arrow,
+    "a typed name lands in the loaded folder": _typed_name,
+    "a taken name is refused and the box stays open": _taken_name,
+    "a location is named from the folder and file picked": _location_names,
+    "a location outside the library or over a file writes nothing": _location_refused,
+}
+
+
+@pytest.mark.parametrize("case", sorted(NEVER_OVER_CASES))
+def test_save_as_name_and_to_location_never_write_over_a_file(tmp_path, monkeypatch, case):
+    NEVER_OVER_CASES[case](tmp_path, monkeypatch)
