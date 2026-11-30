@@ -564,7 +564,7 @@ and `FRAME_EDGES` for an old section's read before it migrates; both leave
 an edge into a delay out. GRAPH draws none of the internals: `delay(write)`
 is not a node on the canvas, a delay's `image` port is the pin
 `rin:<delay>/image`. Pictures unmoved: the 741 goldens before the resize fixtures
-(`tests/graph/test_delay.py`, `tests/test_graph_echo.py`,
+(`tests/graph/test_delay.py`,
 `tests/graph/test_resize.py`, `tests/graph/test_loops.py`).
 
 **The WYSIWYG graph** (plan 36, `hyperspace.preset/7`). The graph on GRAPH
@@ -1583,7 +1583,6 @@ docstring has the rest.
 | `config.py` | `config.toml`: defaults, reading, `[[output.screens]]`, `[[devices]]` (checked per entry; the old device tables translated; `[hands] out` → `hands-daw`) | `DEFAULTS`, `load`, `screens`, `number`, `devices`, `read_devices`, `DEVICE_TABLES`, `MIDI_OUT`, `DAW_ROLE` | a bad value is its default with a note, never a raise (`tests/library/test_config.py`) |
 | `undo.py` | undo and redo with no write hook; three stacks since plan 44 D5b, one per `Deck` scoped to its loadable patch (`only`) and the meta controller's, and `here` says which ⌘Z reaches | `Undo` (`beside`: state a restore of the camera carries, row 1018), `watched`, `alike`, `own` (a base with the `Param.follow` moves made since put on, row 1018), `install`, `install_meta`, `here`, `where`, `push`, `push_on`, `push_meta`, `by_hand`, `on_air`, `takes_back`, `SETTLE_S`, `LIMIT` | a leaf (`tests/undo/test_safety_net.py::test_undo_imports_nothing_from_the_package`); §3.2 (`tests/support/undo`) |
 | `groupwords.py` | what the panel calls a param group where that is not its saved key (wave 4 AZ, rows 737–738) | `GroupWords`, `GROUPS`, `group_word`, `group_title`, `group_part`, reached from `undo.py` through `Registry.group_word` | a leaf; `tests/audio/test_analyzer_words.py` |
-| `hold.py` | hold the projector (plan 38): the program drawn from the wiring, bus cables and look held at HOLD while edits land as the preview behind GRAPH; take, drop; the `output.hold` / `.take` / `.drop` controls | `Hold` (`engage`, `take`, `drop`, `program`, `draw_preview`, `keep`, `program_only`, `reset_delays`, `changed`, `rewired`), `HELD_GROUPS`, `ONE_FOR_BOTH`, `PROGRAM_IDS`, `program_value`, `preview_size`, `mirror`, `MIRRORED`, `preview_renderer`, `canvas_renderer`, `register` | at module level imports only `undo` and `params`' groups and id helpers, no graph and no GL (`preview_renderer` imports `render` when first called; the renderer, registry and undo are arguments, read duck-typed); the program writes with `Param.put`, never `set`, and puts every live value, the wiring and the meta controller back even when the draw raises; never constructs a `Wiring` or fills in a cable (`tests/test_hold.py`) |
 | `devices.py` | the device registry: the protocol, the ports, today's devices (MIDI, the pad, the bridge, `midi-out`), the point-cloud type, file and device, the list's open / retry / watch / close | `Device`, `Port`, `Context`, `Base`, `OffDevice`, `RefusedDevice`, `MidiDevice`, `PadDevice`, `BridgeDevice`, `MidiOutDevice`, `CloudDevice`, `PointCloud`, `write_clouds`, `read_clouds`, `kinds`, `make`, `DeviceRegistry` (`poll`, `feed`, `send`, `continuous_schemes`, `row_schemes`, `midi_roles`, `primaries`, `wants`, `sink_ports`, `clouds`, `lines`, `watch`, `apply`, `said`), `retry_after`, `WATCH_FRAMES`; what a loadable patch wants (plan 40, §3.11): `wants` → `Want`, `wants_for`, `want_words`, `want_lines`, `missing_chip`, `wanted_lines`, `arrival`, `SCHEME_ROLE` | the one importer of every adapter module, each inside its device's `open` (`tests/host/test_boundary.py::test_importing_app_leaves_every_gated_adapter_unimported`); one device's exception never stops the frame; two enabled devices never feed one Router key — a second pad publishes under its role, a second hands device is refused (`tests/devices/test_entries_and_list_changes.py`) |
 | `osc.py` | an OSC sender as a device: a non-blocking UDP socket read in `poll`, axes fed under the role, hits as rows | `OscDevice`, `Server`, `Layout`, `fire`, `TIMEOUT_S`, `DEFAULT_PORT` | `pythonosc` only inside `Server`; only this module and the kind table name the device (`tests/devices/test_osc.py`) |
 | `kinect.py` (plan 29) | an Xbox 360 Kinect as a device, through libfreenect on a thread of its own: `cloud:<role>` and the pictures `kinect:<role>/depth`, `/color` and `/ir`; a silent stream started again; the motor beside the camera; `request` (a FIFO the thread serves) and `telemetry` (a frozen snapshot) are the pane's only way in | `KinectDevice` (`request`, `place`, `telemetry`), `Sensor`, `Telemetry`, `Options`, `check`, `deproject`, `depth_picture` | the native library is loaded on the thread; only `devices.kinds()` names the device (`tests/devices/test_kinect.py`) |
@@ -1721,14 +1720,6 @@ a picture is drawn as that picture, collapsed or expanded: a thumbnail in a
   `thumbnails · N copied · K repainted · M kept`. A node that painted
   straight into its consumer is repainted at full size for its thumbnail,
   which costs more.
-- **While the projector is held** (plan 38). The thumbnails come from the
-  renderer the canvas reads (`ui_graph.picture_sources` over
-  `hold.canvas_renderer`): the preview renderer, with its own
-  `PreviewTextures`, once the preview has been drawn, so every node shows
-  what TAKE would put up and the main renderer copies none. Output 1's
-  node shows the program's picture, `panel.monitor` (the PROJECTOR inset).
-  With GRAPH closed nothing is wanted and nothing is made (register rows
-  498, 499).
 - **The hover.** On the picture, the hover is `graphview.picture_hover`:
   the title, `summary`'s lines, `W×H picture`, and `gpu N.NN ms` from
   `Renderer.stats["gpu_ms"]`.

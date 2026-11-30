@@ -6,7 +6,7 @@ library, registry, router, loadable patches, a Learn, a MidiIO over fake ports, 
 HandsIO over synthetic hands, the startup loadable patch, the Undo), puts the
 control panel over them in a headless imgui context — no window — and
 prints a transcript of what the menu draws and does. The menu is read the
-way `tests/panel/test_param_menu.py::menu` reads it: the popup's `begin` is
+way `tests/support/ui_shell.py::menu` reads it: the popup's `begin` is
 answered for it, so nothing here is a real right-click.
 
   unbind   a param with a knob, a hand route and an LFO
@@ -38,7 +38,7 @@ import undo_demo as demo
 
 import pytest
 from imgui_bundle import imgui, implot
-from panel.test_param_menu import menu as read_menu
+from support.ui_shell import menu as read_menu
 
 from hyperspace import learn, undo
 from hyperspace.library import LOADABLE
