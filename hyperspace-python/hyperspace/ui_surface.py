@@ -321,11 +321,15 @@ def _canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int, int]
     if active and e.picked[:1] in ((which,), ("point",)) and imgui.is_mouse_dragging(
             imgui.MouseButton_.left):
         to = (here[0] + e.grab[0], here[1] + e.grab[1])
+        moved = None
         if which == "dst" and slicing and not io.key_alt:
             reach = ui.HANDLE_PICK * size[0] / w        # the pick's reach, in px of the window
             base = e.draft if e.draft is not None else s
-            to = surfaces.snapped(base.slices, e.welded, to, size, reach)
-        moved = _moved(s, e, to)
+            snap = surfaces.snapped(base.slices, e.welded, to, size, reach)
+            if snap != to:
+                moved = _moved(s, e, snap)              # None where the snap folds a slice
+        if moved is None:
+            moved = _moved(s, e, to)
         if moved is not None:
             e.draft = moved
     elif e.draft is not None and not imgui.is_mouse_down(imgui.MouseButton_.left):
@@ -513,7 +517,7 @@ def _slice_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
     if imgui.is_item_hovered():
         ui.tooltip(TIP_SLICE_FEATHER)
     if hit:
-        e.draft = surfaces.with_slice(s, sel, replace(sl, feather=float(f)))
+        e.draft = surfaces.with_slice(s, sel, replace(sl, feather=surfaces.clamp_feather(f)))
     if imgui.is_item_deactivated_after_edit() and e.draft is not None:
         _choose(run, tag, e.draft)
     hit, solo = ui.checkbox(f"solo##surface.{k}.solo", e.solo)
@@ -570,6 +574,6 @@ def _mask_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
         if imgui.is_item_hovered():
             ui.tooltip(TIP_FEATHER)
         if hit:
-            e.draft = surfaces.with_mask(s, m_i, replace(m, feather=float(f)))
+            e.draft = surfaces.with_mask(s, m_i, replace(m, feather=surfaces.clamp_feather(f)))
         if imgui.is_item_deactivated_after_edit() and e.draft is not None:
             _choose(run, tag, e.draft)

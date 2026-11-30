@@ -203,3 +203,33 @@ def test_a_build_that_reads_only_surfaces_1_never_writes_over_a_surfaces_2_file(
     older.sync()
     assert "could not be read" in older.said and "surfaces/2" in older.said
     assert (root / FILE).read_text() == written
+
+
+def test_a_surfaces_1_file_whose_backup_cant_be_made_is_not_written_over(macs, monkeypatch):
+    root, one, _ = macs
+    old = json.dumps({"schema": "surfaces/1", "displays": {"EPSON": _one_row()}})
+    (root / FILE).write_text(old)
+    monkeypatch.setattr(L.sharedfile, "backup", lambda path, version: None)
+    s = SurfaceList(root, one)
+    s.set("EPSON", MASKED)
+    s.sync()
+    assert (root / FILE).read_text() == old
+    assert "not written" in s.said and "backup" in s.said
+    assert s.get("EPSON") == MASKED
+
+
+def test_this_macs_surfaces_1_copy_is_backed_up_before_its_first_rewrite_with_the_library_away(
+        tmp_path):
+    root, home = tmp_path / "Drive", tmp_path / "home"
+    home.mkdir()                                       # no library: the copy is all there is
+    old = json.dumps({"schema": "surfaces/1", "displays": {"EPSON": _one_row()}})
+    (home / COPY).write_text(old)
+    s = SurfaceList(root, home)
+    assert s.get("EPSON") == PINNED
+    s.sync()
+    s.close()                                          # no edit: launched and quit
+    assert (home / f"{COPY}.bak-v1").read_text() == old
+    assert json.loads((home / COPY).read_text())["schema"] == SCHEMA
+    s2 = SurfaceList(root, home)
+    s2.close()
+    assert sorted(p.name for p in home.glob(f"{COPY}.bak*")) == [f"{COPY}.bak-v1"]

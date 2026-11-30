@@ -200,7 +200,8 @@ def mask_refusal(points) -> str:
 
 # ---------------------------------------------------------------- the file's row
 
-def _feather(v) -> float:
+def clamp_feather(v) -> float:
+    """`v` as a feather the file keeps as it is: 0 to `MAX_FEATHER` px, 0 for no number."""
     return min(max(float(v), 0.0), MAX_FEATHER) if _finite(v) else 0.0
 
 
@@ -226,7 +227,7 @@ def read(entry) -> tuple[Surface, list[str]]:
             slices.append(Slice(q_src, q_dst,
                                 name=name[:MAX_NAME] if isinstance(name, str) else "",
                                 on=s.get("on") is not False,
-                                feather=_feather(feather)))
+                                feather=clamp_feather(feather)))
         if len(raw_slices) > MAX_SLICES:
             said.append(f"only the first {MAX_SLICES} slices are used")
     elif raw_slices is not None:
@@ -242,7 +243,7 @@ def read(entry) -> tuple[Surface, list[str]]:
             if points is None:
                 said.append(f"mask {i + 1} left out: {why}")
                 continue
-            masks.append(Mask(points, _feather(m.get("feather", 0.0)), m.get("invert") is True))
+            masks.append(Mask(points, clamp_feather(m.get("feather", 0.0)), m.get("invert") is True))
         if len(raw_masks) > MAX_MASKS:
             said.append(f"only the first {MAX_MASKS} masks are used")
     elif raw_masks is not None:

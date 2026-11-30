@@ -275,3 +275,25 @@ def test_a_corner_on_the_source_canvas_chooses_the_slices_part_of_the_picture(ed
     assert sl.src[2] == pytest.approx((0.5, 0.5), abs=2 / w) and sl.dst == surfaces.WHOLE
     _drag(d, (x0 + 0.5 * w, y0 + 0.5 * h), (x1 + 30, y1 + 30))         # held on the picture
     assert ed.surfaces.get("TV").slices[0].src[2] == (1.0, 1.0)
+
+
+def test_a_corner_near_a_snap_that_would_fold_its_slice_lands_where_it_was_let_go(ed):
+    _open(ed)
+    _split(ed, 2)
+    x0, y0, x1, y1 = _wall(ed)
+    w, h = x1 - x0, y1 - y0
+    to = (0.48, 0.02)                    # in reach of the right slice's (0.5, 0): that folds this one
+    reach = ui_surface.ui.HANDLE_PICK * 1920 / w
+    assert ((to[0] - 0.5) * 1920) ** 2 + (to[1] * 1080) ** 2 < reach ** 2
+    _drag(ed.d, (x0 + 1, y0 + 1), (x0 + to[0] * w + 1, y0 + to[1] * h + 1))
+    assert ed.surfaces.get("TV").slices[0].dst[0] == pytest.approx(to, abs=2 / w)
+
+
+def test_a_feather_typed_past_its_range_is_kept_as_the_file_reads_it(ed):
+    _open(ed)
+    d = ed.d
+    d.run(d.reveal("surface.1.feather"), d.enter("surface.1.feather", 250), d.park(), d.wait(2))
+    shown = ed.surfaces.get("TV").slices[0].feather
+    assert shown == surfaces.MAX_FEATHER
+    ed.surfaces.sync()
+    assert SurfaceList(ed.surfaces.root).get("TV").slices[0].feather == shown

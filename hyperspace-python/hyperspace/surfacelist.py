@@ -17,7 +17,9 @@ What a row holds is `surfaces.read`'s. A display with no row has no surface.
 
 **Schemas.** This build writes `surfaces.SCHEMA` and reads it and `surfaces.OLDER` (a
 `surfaces/1` row is a `/2` row without a slice's `name`, `on` and `feather`). The first
-write over an older file keeps it as `surfaces.json.bak-v1` first (`sharedfile.backup`). A
+write over an older file keeps it as `surfaces.json.bak-v1` first (`sharedfile.backup`), and
+this Mac's copy as `surfaces.last.json.bak-v1`; where the backup can't be made, the file is
+not written. A
 build that knows only `/1` reads a `/2` file as one it can't read, and so never writes over
 it.
 
@@ -88,6 +90,11 @@ def _parse(data: bytes) -> tuple[Rows, str]:
     return {placement.memory(str(t)): e for t, e in raw.items()}, str(doc["schema"])
 
 
+def _version(schema: str) -> str:
+    """"surfaces/1" as "1", for a backup's name."""
+    return schema.rpartition("/")[2]
+
+
 def _text(rows: Rows, **more) -> str:
     return json.dumps({"schema": SCHEMA, "displays": rows, **more}, indent=2, sort_keys=True) + "\n"
 
@@ -151,8 +158,8 @@ def _cycle(path: Path, root: Path, mine: Rows, seen: tuple, force: bool, tmp: st
             out.wrote = True
         else:
             try:
-                if schema != SCHEMA:
-                    sharedfile.backup(path, schema.rpartition("/")[2])
+                if schema != SCHEMA and sharedfile.backup(path, _version(schema)) is None:
+                    raise OSError(f"no backup of the {schema} file could be made")
                 sharedfile.put(path, _text(rows), tmp)
                 out.wrote = True
             except OSError as e:
@@ -183,6 +190,7 @@ class SurfaceList:
         self._force = False
         self._seen: tuple = ()
         self._copy_text: str | None = None
+        self._copy_older = ""           # this Mac's copy's version while it is an older schema
         self._tmp = f"{FILE}.{os.getpid()}.{id(self):x}.tmp"
         self._shared = Worker("surfaces: library")
         self._local = Worker("surfaces: this Mac")
@@ -261,7 +269,8 @@ class SurfaceList:
         if self.copy is None:
             return
         try:
-            self.rows = _parse(self.copy.read_bytes())[0]
+            self.rows, schema = _parse(self.copy.read_bytes())
+            self._copy_older = _version(schema) if schema != SCHEMA else ""
         except FileNotFoundError:
             return
         except (OSError, ValueError, TypeError) as e:
@@ -338,9 +347,18 @@ class SurfaceList:
             if self._closing:
                 return
             try:
+                self._back_copy_up(path)
                 sharedfile.put(path, text, still=lambda: not self._closing)
             except OSError as e:
                 self._note(f"surfaces: {path.name} not written: {e}")
+
+    def _back_copy_up(self, path: Path) -> None:
+        """Before this Mac's copy in an older schema is first rewritten, keep it beside itself;
+        an OSError, and no write, when that can't be made."""
+        if self._copy_older:
+            if sharedfile.backup(path, self._copy_older) is None:
+                raise OSError(f"no backup of the surfaces/{self._copy_older} copy could be made")
+            self._copy_older = ""
 
     def look(self) -> None:
         """Each frame, memory only: what the worker found, and its next cycle when one is due.
@@ -381,6 +399,7 @@ class SurfaceList:
         self._closing = True
         got = self._local_lock.acquire(timeout=CLOSE_S)
         try:
+            self._back_copy_up(self.copy)
             sharedfile.put(self.copy, self._copy_now(), f"{self.copy.name}.quit.tmp")
         except OSError as e:
             words = f"surfaces: {self.copy.name} not saved at quit ({e}): a change just made is lost"
