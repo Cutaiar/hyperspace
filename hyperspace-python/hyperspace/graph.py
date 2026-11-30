@@ -5607,7 +5607,7 @@ class BodyMaskNode(Node):
         pts = cloud.cloud(frame)
         if pts is None or not getattr(pts, "n", 0):
             return None, 0.0, BODYMASK_NO_CLOUD.format(cloud=cloud.name)
-        try:
+        try:   # DEBT: bodymask-first-eye-first-copy
             vp, turn, inst = cloud.placement(frame, np.asarray(pts.bounds, np.float64))
         except Exception:  # noqa: BLE001 — a renderer without a field: the cloud as it is
             vp, turn = eye_of_frame(frame), turn_matrix(0.0, 0.0)

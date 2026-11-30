@@ -159,3 +159,18 @@ fix deletes the entry and its pointers.
 - **What it does now:** an install file's tuning, or a current loadable patch's values, that still names one of these old ids is read as it was at load, keyed on the id rather than a schema.
 - **The proper fix:** move the renames into the tool's migration (`tools/migration/shows.py`, `loadables.py`) and drop them from the app, as the schema ladders were.
 - **Cost while it stays:** two small content-keyed migrations still run at load, against the rule that old files are the tool's.
+
+### bodymask-first-eye-first-copy
+
+- **Where:** `hyperspace/graph.py:BodyMaskNode.polygon` (`PointCloud.placement`, `eye_of_frame` outside a scene pass)
+- **What it does now:** the body's joints go through the cloud's first copy on screen and the view's own eye. A cloud wired into a numbered scene (`scene.2`, its own eye) or drawn in several copies is followed only as the first scene's first copy would draw it.
+- **The proper fix:** take the eye of the scene the cloud is wired into (its `ScenePass`), and make one polygon per copy (`MaskPasses.polygon` taking several polygons, or one pass per copy into the same target).
+- **Cost while it stays:** with the cloud in `scene.2` or copied, the mask sits where the first scene's first copy would be, not on the person the audience sees.
+
+### skeleton-accel-axes
+
+- **Where:** `hyperspace/skeleton.py:up_from_accel`
+- **What it does now:** the accelerometer's reading is turned into the cloud's up by an assumed axis convention (its x follows the mirror, its z runs against the cloud's), refused beyond 40° from +y, and signed towards +y. The convention is not checked against a tilted sensor.
+- **The proper fix:** tilt the Kinect to known angles, read `Telemetry.accel`, and fix the mapping (and a test) to what it reads.
+- **Cost while it stays:** with the sensor tilted, a wrong axis sign tilts the floor plane the other way: the floor is not dropped and the feet are pulled into it, or the seed stands the skeleton askew.
+

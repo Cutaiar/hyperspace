@@ -1049,6 +1049,16 @@ here; overturn → the change, then the same.
 | 1217 | A second camera's angle is an orbit of its eye about the world origin, still looking at it: `eye.<n>.yaw` (wraps) and `eye.<n>.pitch` (held to ±1.55 rad, short of straight up or down: the eye orbits with y up), radians as `camera.yaw`. The first eye gains none — `eye.yaw` / `eye.pitch` would be two new saved values on every show's next save — so the first camera stands where it always stood | 983 | (rec) — open: whether the first eye gains an orbit |
 | 1218 | What a second eye shares with the first: the pose is made at the frame's size with the first scene's view state; the painter sort and the depth cue are the shape's own (a 4D shape's `w`, a 3D shape's default-eye depth), so a 3D shape seen from behind keeps the front's see-through order; a fractal's walk is cut for the first eye; the rig's box (`world.box`, the poi) is the first scene's; the faces' picture is painted once and handed to every scene's pass; a hands layer or guide (its own picture) keeps the first eye — laid over a later scene's picture, or depth-composited with its depth, it is from the first camera (Devin on #528; open) | 984 | (rec) — pending the owner |
 | 1219 | No schema bump for `scene.<n>`: an older build refuses a section holding one in words ("scene node: no key 'instance' (it takes nothing)") and draws it black, as any section it cannot read; no saved id moves and no show gains a value. A patch's first scene carries no param (`eye.*` is the look's, as before); a numbered one carries its `eye.<n>.*`, renamed with it on a spawn | — | (rec) — pending the owner |
+| 1220 | The **body skeleton** as the owner designed it (plan 94): fifteen joints, fourteen tubes; the state is the joints' positions (45 numbers) with the bones held by a stiff term and the torso braced, not joint angles; terms `centroids`, `coverage`, `free space`, `bones`, `limits`, `collisions`, `prediction`, `rest`, `speed`, each `(residuals, Jacobian)`, summed with weights; 6 damped Gauss–Newton steps a frame from the prediction; the cloud's floor dropped by gravity, its largest blob kept, 4.5 cm voxel centroids | 985, 986 | (rec) — the owner's design built; these details pending |
+| 1221 | The **body quad** (plan 94 Q1): both hands and both feet by default; `bodymask.quad` also offers the shoulders and hips, the hands and shoulders, and the head, hands and feet (five corners) | 990 | (rec) — pending the owner |
+| 1222 | What the body mask takes (plan 94 Q2): **a cloud node**, whose device fits the body; the joints carried as that cloud is drawn (its turn, its scale, its first copy on screen) and through the view's eye, so the cloud and the mask agree. A cloud drawn by a numbered scene's eye, or in several copies, is followed through the first eye and the first copy only | 990 | (rec) — pending the owner |
+| 1223 | The published joints' left and right (plan 94 Q3) are **the person's own**, mirrored cloud or not; `Body.mirror` says which the cloud was. With the back turned the fit cannot tell them apart; the prediction carries them through a turn and a re-seed may swap them | 988 | (rec) — pending the owner |
+| 1224 | The joints are **not world objects and not lanes** (plan 94 Q4, Q5): the body is the mask's input and the pane's only, for now | — | (rec) — pending the owner |
+| 1225 | The fit runs **in a spawned worker process** per device, only while asked within 2 s (`WANT_S`), forgetting the person after 5 s unasked; a thread would hold the interpreter lock against the frame thread for its thousands of small numpy operations a frame | 987 | (rec) — pending the owner |
+| 1226 | No cloud-file version bump for the recordings' `depth`, `view` and `accel`: optional keys an older build ignores (it plays the points) | — | (rec) — pending the owner |
+| 1227 | How the fit finds a person: seeded upright facing the sensor on the blob, its height tried as the blob's and at 97, 91 and 85 % of it (raised hands make a blob taller) and the closest fit kept; each limb searched over 64 directions for the points no other part explains (at a seed, and when a limb loses its points while tracking); free space pushes only within 25 cm of a measured surface (a tube over the background is beside the body, not in front of it) | 986, 989 | (rec) — pending the owner |
+| 1228 | The Kinect pane's body section sets the tracker's weights, budget and height **for the run**: nothing is saved | 986 | (rec) — pending the owner |
+| 1229 | **Open**: the network term (plan 94 B7: A2J on the depth picture, or a 2D pose model on the infrared picture lifted by depth) is not built; it would be one more term and the re-seed | — | open |
 
 "—": no hand check shows it; tests only.
 
@@ -16502,4 +16512,74 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 - **What.** No `hyperspace.patch` or loadable schema moves; a numbered scene's entry is refused in words by an older build.
 - **Why.** No saved id moves and no file gains a value; both Macs run one build (the precedent: rows 1207, 1215).
 - **Answer.** (rec) — pending the owner.
+- **Judge it.** —.
+
+### 1220. The body skeleton
+
+- **What.** `skeleton.py`: `JOINTS`, `TUBES`, `BRACES`, `TERMS`, `settle`, `reduce`, `Skeleton.step`.
+- **Why.** Positions make every Jacobian a few unit vectors and the settle a 45×45 solve; a fixed budget is a fixed cost. Measured on synthetic people (`tools/body_replay.py --synthetic`): about 1 cm mean error standing, waving, walking and kicking; 20–30 ms a frame on a cloud-session core.
+- **Answer.** (rec) — the owner's design built; these details pending.
+- **Judge it.** 985, 986.
+
+### 1221. The body quad
+
+- **What.** `view.BODYMASK_QUADS`, `bodymask.quad`.
+- **Why.** The plan's natural pick, with the other quads offered since the skeleton has every joint.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 990.
+
+### 1222. What the body mask takes
+
+- **What.** `graph.BodyMaskNode` (port `cloud`), `PointCloud.placement`, `DeviceRegistry.body`.
+- **Why.** The plan's recommendation: the cloud's pose and the mask always agree. The first eye and the first copy are a shortcut (DEBT `bodymask-first-eye-first-copy`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 990.
+
+### 1223. The joints' left and right
+
+- **What.** `skeleton.Skeleton` (`mirror`, `body_axes`' handedness), `Body.mirror`.
+- **Why.** A performer's left hand is the same joint whether or not the projection mirrors them.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 988.
+
+### 1224. Not world objects, not lanes
+
+- **What.** —
+- **Why.** The smallest thing that gives the mask; either can be added on the published `Body`.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** —.
+
+### 1225. The fit in a worker process
+
+- **What.** `bodytrack.BodyTracker` (`process`, `serve`).
+- **Why.** In the app over a recorded person, on a thread the fit slowed by twenty times and took the frame thread's lock; a process has its own.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 987.
+
+### 1226. No cloud-file bump
+
+- **What.** `devices.write_clouds`, `read_clouds`, `CloudFile.picture`, `gravity`.
+- **Why.** An older build loses only the free-space term on a new recording.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** —.
+
+### 1227. How the fit finds a person
+
+- **What.** `Skeleton.seed`, `search_limbs`, `FreeSpace.reach`, `SEED_HEIGHTS`.
+- **Why.** Each was a failure on synthetic people: an arm folded against the body after a seed from rest, legs crossed, an arm overhead sizing the person too tall, an arm over the background pushed back through the wall. Known misses: a forearm pointing straight at the sensor, the far arm in a side view, an arm overhead at the moment of seeding.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 986, 989.
+
+### 1228. The pane's weights are the run's
+
+- **What.** `ui_kinect._body`.
+- **Why.** Tuning is an experiment; a saved set of weights would be a file format.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 986.
+
+### 1229. The network term
+
+- **What.** —
+- **Why.** Plan 94 B7, separate by the plan's build order.
+- **Answer.** open.
 - **Judge it.** —.

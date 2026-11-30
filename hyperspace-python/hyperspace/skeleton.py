@@ -317,7 +317,7 @@ def up_from_accel(accel, mirror: bool) -> np.ndarray | None:
     if not math.isfinite(n) or n < 1.0:
         return None
     u = a / n
-    u = np.array([-u[0] if mirror else u[0], u[1], -u[2]])
+    u = np.array([-u[0] if mirror else u[0], u[1], -u[2]])     # DEBT: skeleton-accel-axes
     if u[1] < 0:
         u = -u
     return u if u[1] >= math.cos(math.radians(40.0)) else None

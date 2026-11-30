@@ -9194,6 +9194,26 @@ Headless: `tests/test_scenes_numbered.py` (declared, the pins, two targets, the 
 
 **984. One shape, its work once.** (Mac, SYSTEM / GRAPH's **gpu cost** chip) Over a 600-cell with a pattern on its faces, note the frame time with one scene, then add `scene.2` into output 2. *Pass:* the second scene costs its draw (about the scene's own GPU line again), not a second shape's CPU: the frame's CPU time barely moves; the faces' picture is the same in both. *Fail:* the CPU time doubling, or output 2's faces showing another picture.
 
+## GN. The body skeleton and the body mask (plan 94, rows 1220–1229, 2026-11-30)
+
+Headless: `tests/devices/test_body_skeleton.py` (synthetic people found, followed, coasted through a missing frame, lost and found; each term alone), `tests/devices/test_body_tracker.py` (recordings with depth, the tracker in a process and on a thread, the Kinect's offers), `tests/graph/test_body_mask.py` (the polygon, the node, its reasons), `tests/panel/test_kinect_pane.py` (the pane's body section). `tools/body_replay.py --synthetic` is the bench.
+
+**985. A recording of a person.** (Mac, the Kinect, Hyperspace quit) `uv run python tools/kinect_record.py person.npz --seconds 60`: walk across, turn round, raise and cross the arms, sit, leave and come back. Then `uv run python tools/body_replay.py person.npz --sheet sheet.png`. *Pass:* about 30 fps recorded with gravity; the sheet's skeletons sit on the person in most frames, tracking (green) while they face the sensor. *Fail:* no frames, no gravity, or the skeleton off the person while they stand facing it.
+
+**986. The fit on the pane.** (Mac, GRAPH, the Kinect's device node) Tick *fit a body* and stand 2–3 m in front. *Pass:* within a second the state is tracking, the front view follows the person, the left hand's ring on the hand they raise as their left; a term set to 0 says off; re-seed places it afresh. *Fail:* no person found, or the figure lags or flips.
+
+**987. What the fit costs.** (Mac, 986's pane, SYSTEM open) Note the frame rate with *fit a body* off, then on. *Pass:* fits a second near the depth's 30, settle under about 25 ms, and the app's frame rate as it was. *Fail:* the frame rate drops, or fits a second far below the depth's.
+
+**988. The person's own left.** (Mac, 986) Raise the left hand, with the entry's `mirror` on and then off (the pane's placement). *Pass:* the ring stays on the raised hand both ways. *Fail:* it moves to the other hand.
+
+**989. Lost and found, and a tilted sensor.** (Mac, 986) Leave the view and come back; turn round slowly; then tilt the sensor 15° and stand again. *Pass:* leaving fades the figure out, coming back finds it within a second; a turn keeps it on the body; tilted, the floor is still dropped and the figure upright. *Fail:* a figure left frozen, never found again, or tilted with the sensor (`skeleton-accel-axes`).
+
+**990. A body mask cuts a picture.** (Mac, GRAPH) Add a cloud node on the Kinect, wire it into `scene.geometry`; masks ▸ body mask, wire the cloud into its `cloud`, the scene into a cut's `image`, the body mask into the cut's `mask`, the cut into output 1. Spread the hands and feet. *Pass:* the scene shows only inside the hands and feet, its corners on them as the cloud draws them, following them; `quad`, `grow`, `feather` and `invert` do what they say; stepping out fades the mask away. *Fail:* the polygon off the joints, or a flicker while tracking.
+
+**991. A recording plays the body mask.** (Mac) List 985's recording as a `kind = "cloud"` device and point 990's cloud node at it. *Pass:* the mask follows the recorded person as it followed the live one. *Fail:* no body on the recording.
+
+**992. The terms one at a time.** (Mac, 986, or `tools/body_replay.py person.npz --weight NAME=0`) Turn each term off alone, then back on. *Pass:* each changes the fit in the way its name says (coverage off: a limb drifts into the air; free space off: an arm in front of the body sinks into it; bones off: the figure stretches) and nothing crashes. *Fail:* a term with no effect, or one that breaks the fit with every other on.
+
 ## FT. The Kinect (row 1130, 2026-11-24)
 
 Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in sensor).
