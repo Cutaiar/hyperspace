@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import moderngl
 import numpy as np
 import pytest
 
@@ -13,16 +12,6 @@ from hyperspace.view import ViewState
 
 EVERY = pytest.mark.parametrize("name", list(fractal.FRACTALS))
 WD, HT = 480, 320
-
-
-@pytest.fixture(scope="module")
-def ctx():
-    try:
-        c = moderngl.create_context(standalone=True)
-    except Exception as e:  # noqa: BLE001
-        pytest.skip(f"no GL context: {e}")
-    yield c
-    c.release()
 
 
 def _dived(name: str, steps: int = 40, **kw) -> ViewState:
