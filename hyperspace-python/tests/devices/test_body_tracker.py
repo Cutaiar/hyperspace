@@ -73,7 +73,7 @@ def test_the_tracker_fits_only_while_asked_and_keeps_only_the_newest():
     """Unasked, an offer is dropped and nothing runs. Asked, the newest
     offer replaces one still waiting (counted), and a fit publishes a body."""
     now = [0.0]
-    tr = bodytrack.BodyTracker("t", clock=lambda: now[0], start=False)
+    tr = bodytrack.BodyTracker("t", clock=lambda: now[0], start=False, process=False)
     pts, _ = _frames(1)
     tr.offer(pts[0], 0.0, 0)
     assert tr._pending is None and not tr.wanted
@@ -91,19 +91,28 @@ def test_the_tracker_fits_only_while_asked_and_keeps_only_the_newest():
     assert not tr._forget and tr.body.state == "tracking"
 
 
-def test_the_tracker_thread_fits_and_survives_a_bad_frame():
-    tr = bodytrack.BodyTracker("t")
+@pytest.mark.parametrize("process", [True, False], ids=["in a process", "on its thread"])
+def test_the_tracker_fits_off_the_frame_thread_and_survives_a_bad_frame(process):
+    """Asked, the tracker fits each offered cloud — in a worker process of
+    its own, or on its own thread — publishes a frozen body, says a bad
+    frame's error and fits the next; closed, nothing is left running."""
+    tr = bodytrack.BodyTracker("t", process=process)
     try:
         tr.want()
         tr.offer(np.zeros((5, 2)), 0.0, 0)              # not N×3: an error, said
         assert until(lambda: tr.error != "")
         pts, _ = _frames(1)
         tr.offer(pts[0], 0.1, 1)
-        assert until(lambda: tr.body is not None, 10.0)
+        assert until(lambda: tr.body is not None, 20.0)
         assert tr.error == "" and tr.fits == 1
+        assert tr.body.state == "tracking" and tr.body.joints.flags.writeable is False
+        worker = tr._worker
+        assert (worker is not None and worker.is_alive()) is process
     finally:
         tr.close()
-    assert tr.body is None
+    assert tr.body is None and tr._worker is None
+    if process:
+        assert not worker.is_alive()
 
 
 @pytest.mark.slow

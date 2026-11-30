@@ -249,3 +249,44 @@ def test_the_telemetry_shows_the_snapshot(rig, monkeypatch):
     for want in ("1414", "0.52", "1.84", "61234", "1.0", "stopped", "1234", "93", "-0.38", "9.44",
                  "0.20"):
         assert want in text, want
+
+
+def _with_body(dev, state="tracking"):
+    """`dev` with a body tracker that has fitted a person (no thread runs)."""
+    import numpy as np
+
+    from hyperspace import bodytrack, skeleton
+
+    tr = bodytrack.BodyTracker("room", start=False)
+    joints = skeleton.figure(1.75, (0.0, -1.0, -0.5), mirror=True, raise_l=60).astype(np.float32)
+    tr.body = skeleton.Body(joints, 0.9, np.full(skeleton.NJ, 0.9, np.float32), 0.012, state, 7,
+                            1.0, {"centroids": 0.6, "prediction": 0.4}, 18.0, 1.75, True, 512)
+    dev.tracker = tr
+    return dev
+
+
+def test_the_body_section_asks_for_the_body_only_while_on_and_sets_the_fit(rig, monkeypatch):
+    """Fit a body: on, the pane asks the tracker each frame; off, it asks
+    nothing. A term's weight set on its slider is the fit's (0 turns it
+    off), the budget and the height too, and re-seed forgets the person.
+    Nothing is asked of the sensor."""
+    said = _said_words(monkeypatch)
+    dev = _with_body(Dev())
+    tr = dev.tracker
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W)
+    d = p.d
+    assert not tr.wanted and "not fitting: nothing asks for the body" in said
+    d.run(d.click("kinect.body.on"), d.park(), d.wait(2))
+    assert tr.wanted
+    d.run(d.enter("kinect.body.rest", 0))
+    assert tr.fit.weights["rest"] == 0.0
+    d.run(d.enter("kinect.body.bones", 250))
+    assert tr.fit.weights["bones"] == pytest.approx(250.0)
+    d.run(d.enter("kinect.body.iterations", 9))
+    assert tr.fit.iterations == 9
+    d.run(d.enter("kinect.body.height", 1.8))
+    assert tr.fit.height == pytest.approx(1.8)
+    d.run(d.click("kinect.body.reseed"), d.park())
+    assert tr._forget
+    assert dev.asked == [] and dev.placed == []
+    assert ui_kinect.BODY_NOT_SAVED in said

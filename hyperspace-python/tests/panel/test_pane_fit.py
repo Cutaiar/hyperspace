@@ -233,7 +233,8 @@ KINECT_CONTROLS = {
     "kinect.video.off", "kinect.video.color", "kinect.video.ir", "kinect.auto_exposure",
     "kinect.white_balance", "kinect.flicker", "kinect.exposure", "kinect.restart",
     "kinect.reconnect", "kinect.near", "kinect.far", "kinect.centre", "kinect.step",
-    "kinect.mirror", "kinect.radar"}
+    "kinect.mirror", "kinect.radar", "kinect.body.on", "kinect.body", "kinect.body.rest",
+    "kinect.body.iterations", "kinect.body.height", "kinect.body.reseed"}
 OPEN = {k: "" for k in ("tilt", "led", "ir", "video", "restart", "reconnect", "auto_exposure",
                         "white_balance", "flicker")}
 
@@ -247,6 +248,20 @@ def _radar_profile() -> tuple:
         p[c] = 4000
     p[5] = 9000                                   # past the radar's range
     return tuple(p)
+
+
+def _tracker():
+    """A body tracker that has fitted a person (no thread runs)."""
+    import numpy as np
+
+    from hyperspace import bodytrack, skeleton
+
+    tr = bodytrack.BodyTracker("room", start=False)
+    joints = skeleton.figure(1.75, (0.0, -1.0, -0.5), mirror=True, raise_l=60).astype(np.float32)
+    tr.body = skeleton.Body(joints, 0.9, np.full(skeleton.NJ, 0.9, np.float32), 0.012,
+                            "tracking", 7, 1.0, {"centroids": 1.0}, 18.0, 1.75, True, 512)
+    tr.want()
+    return tr
 
 
 class Dev:
@@ -267,6 +282,7 @@ class Dev:
         self.options = kinect.Options()
         self.asked: list[tuple] = []
         self.placed: list[dict] = []
+        self.tracker = _tracker()
 
     def request(self, kind, value=None):
         self.asked.append((kind, value))
