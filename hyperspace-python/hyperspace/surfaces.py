@@ -479,23 +479,40 @@ def evaluate(sl: Slice, u: float, v: float) -> Point:
 
 
 def unbend(sl: Slice, p: Point, steps: int = 24) -> Point | None:
-    """The (u, v) of the slice that lands on the window point `p`, found by Newton's method
-    from the pin's inverse; None where it does not settle (`p` is off the slice, or the
-    grid folds there)."""
-    st = np.array(apply(np.linalg.inv(homography(WHOLE, sl.dst)), p))
+    """The (u, v) of the slice that lands on the window point `p`; None where none does
+    (`p` is off the slice) or the search does not settle (the grid folds there). Newton's
+    method, started from the nearest point of the slice's mesh lattice and each step halved
+    until it lands nearer, so an uneven grid's shallow cells do not throw it off."""
     goal, e = np.asarray(p, float), 1e-6
+    g = sl.grid
+    nu, nv = ((g.cols, g.rows) if g is not None else (1, 1))
+    u = np.linspace(0.0, 1.0, nu * MESH_PER + 1)
+    v = np.linspace(0.0, 1.0, nv * MESH_PER + 1)
+    near = np.hypot(*(lattice(sl, u, v) - goal).transpose(2, 0, 1))
+    j, i = np.unravel_index(int(np.argmin(near)), near.shape)
+    st = np.array((u[i], v[j]))
+
+    def miss(at: np.ndarray) -> np.ndarray:
+        return np.array(evaluate(sl, *at)) - goal
+
+    off = miss(st)
     for _ in range(steps):
-        q = np.array(evaluate(sl, *st))
-        miss = q - goal
-        if float(np.hypot(*miss)) < 1e-10:
+        if float(np.hypot(*off)) < 1e-10:
             break
-        du = (np.array(evaluate(sl, st[0] + e, st[1])) - q) / e
-        dv = (np.array(evaluate(sl, st[0], st[1] + e)) - q) / e
+        du = (miss(st + (e, 0.0)) - off) / e
+        dv = (miss(st + (0.0, e)) - off) / e
         try:
-            st = np.clip(st - np.linalg.solve(np.column_stack((du, dv)), miss), -0.5, 1.5)
+            step = np.linalg.solve(np.column_stack((du, dv)), off)
         except np.linalg.LinAlgError:
             return None
-    if float(np.hypot(*(np.array(evaluate(sl, *st)) - goal))) > 1e-7:
+        k = 1.0
+        while k > 1e-3:
+            nxt = np.clip(st - k * step, -0.5, 1.5)
+            if float(np.hypot(*miss(nxt))) < float(np.hypot(*off)):
+                break
+            k *= 0.5
+        st, off = nxt, miss(nxt)
+    if float(np.hypot(*off)) > 1e-7:
         return None
     return float(st[0]), float(st[1])
 

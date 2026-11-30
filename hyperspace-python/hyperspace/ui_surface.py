@@ -623,13 +623,15 @@ def _warp_rows(run, tag: str, s: Surface, e: Editing, k: int) -> None:
     **clear warp**."""
     sel = _sel(s, e)
     sl = s.slices[sel]
-    imgui.align_text_to_frame_padding()
-    imgui.text_disabled(sl.name or f"slice {sel + 1}")
+    imgui.text_disabled(ui.fit_text(sl.name or f"slice {sel + 1}", imgui.get_content_region_avail().x))
     g = sl.grid
     cols, rows = (g.cols, g.rows) if g is not None else e.cells
+    gap = imgui.get_style().item_spacing.x
+    half = max((imgui.get_content_region_avail().x - gap) / 2.0, 1.0)
     for axis, n in (("cols", cols), ("rows", rows)):
-        imgui.same_line()
-        imgui.set_next_item_width(90.0)
+        if axis == "rows":
+            imgui.same_line()
+        imgui.set_next_item_width(half)
         hit, v = imgui.slider_int(f"##surface.{k}.{axis}", n, 1, surfaces.MAX_CELLS, f"{axis} %d")
         if imgui.is_item_hovered():
             ui.tooltip(TIP_CELLS)
@@ -703,6 +705,24 @@ def _spread(points: dict[int, surfaces.Point], k: float) -> dict[int, surfaces.P
     return {i: (cx + (p[0] - cx) * k, cy + (p[1] - cy) * k) for i, p in points.items()}
 
 
+def _reach(sl: Slice, at) -> float:
+    """How near, in panel px, a click takes a control point of `sl`: `ui.HANDLE_PICK`, or
+    less on a grid so fine that its points are nearer together, so a click takes the point
+    under it and the space between points stays for a line or a box."""
+    g = sl.grid
+    if g is None:
+        return ui.HANDLE_PICK
+    pts = [at(p) for p in surfaces.control_points(sl)]
+    step = float("inf")
+    for row in range(g.rows + 1):
+        for col in range(g.cols + 1):
+            a = pts[g.index(col, row)]
+            for b in ([pts[g.index(col + 1, row)]] if col < g.cols else []) + \
+                     ([pts[g.index(col, row + 1)]] if row < g.rows else []):
+                step = min(step, ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5)
+    return max(min(ui.HANDLE_PICK, 0.4 * step), 2.0)
+
+
 def _held(p: surfaces.Point) -> surfaces.Point:
     return _clamped(p, "dst")
 
@@ -764,15 +784,17 @@ def _warp_canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int,
                     imgui.ImVec2(max(a.x, mouse.x), max(a.y, mouse.y)), col(ui.RED))
 
     if hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left):
-        near = [i for i, p in enumerate(pts)
-                if ((at(p).x - mouse.x) ** 2 + (at(p).y - mouse.y) ** 2) ** 0.5 <= ui.HANDLE_PICK]
+        reach = _reach(sl, at)
+        gaps_px = [((at(p).x - mouse.x) ** 2 + (at(p).y - mouse.y) ** 2) ** 0.5 for p in pts]
+        near = sorted((d, i) for i, d in enumerate(gaps_px) if d <= reach)
+        near = [i for _, i in near]
         line = None
         g = sl.grid
         if not near and g is not None:
             gaps = [(_off_line(ln, mouse, at), ("row", j)) for j, ln in enumerate(rows)]
             gaps += [(_off_line(ln, mouse, at), ("col", i)) for i, ln in enumerate(cols)]
             gap, line = min(gaps)
-            if gap > ui.HANDLE_PICK * 0.5:
+            if gap > reach * 0.5:
                 line = None
             elif line[0] == "row":
                 line = tuple(g.index(i, line[1]) for i in range(g.cols + 1))

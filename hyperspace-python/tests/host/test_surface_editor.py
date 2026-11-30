@@ -446,3 +446,29 @@ def test_the_test_card_draws_the_warp_grid(ctx):
         assert col[50] > 150 and col[20] < 50
     finally:
         pres.release()
+
+
+def test_on_a_fine_grid_a_click_takes_the_point_under_it_and_a_line_between_points(ed):
+    r = _warp(ed, 16, 16)
+    d = ed.d
+    sl = ed.surfaces.get("TV").slices[0]
+    g = sl.grid
+    mid = g.index(8, 8)
+    d.run(d.click(_point(r, sl, mid)), d.wait(1))
+    assert ed.surfaces.editing.points == (mid,)
+    a, b = _point(r, sl, g.index(3, 8)), _point(r, sl, g.index(4, 8))
+    d.run(d.click(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)), d.wait(1))
+    assert ed.surfaces.editing.points == tuple(g.index(i, 8) for i in range(17))
+
+
+def test_a_long_slice_name_leaves_the_warp_sizes_inside_the_pane(ed):
+    _warp(ed)
+    s = ed.surfaces.get("TV")
+    ed.surfaces.set("TV", surfaces.with_slice(s, 0, Slice(name="w" * surfaces.MAX_NAME,
+                                                          grid=s.slices[0].grid)))
+    d = ed.d
+    d.run(d.wait(2))
+    right = d.rect("surface.1.canvas")[2]
+    for axis in ("cols", "rows"):
+        d.run(d.reveal(f"surface.1.{axis}"), d.wait(1))
+        assert d.rect(f"surface.1.{axis}")[2] <= right + 1

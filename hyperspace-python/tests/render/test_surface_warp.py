@@ -193,3 +193,14 @@ def test_a_grid_that_is_not_one_is_refused_in_words_and_the_slice_kept(grid, why
 def test_a_grid_with_no_curve_is_a_spline():
     s, said = S.read({"slices": [{"grid": {"cols": 1, "rows": 1, "offsets": [[0, 0]] * 4}}]})
     assert s.slices[0].grid == Grid.zero(1, 1, "spline") and said == []
+
+
+def test_a_window_point_goes_back_through_an_uneven_grid():
+    """Columns at 0.1, 0.2, 0.8 and 0.9 of the window: shallow cells beside a steep one,
+    which a search from the pin's inverse alone overshoots."""
+    xs, home = (0.1, 0.2, 0.8, 0.9), (0.0, 1 / 3, 2 / 3, 1.0)
+    off = tuple((xs[c] - home[c], 0.0) for _ in range(4) for c in range(4))
+    for curve in S.CURVES:
+        sl = Slice(grid=Grid(3, 3, curve, off))
+        for uv in ((0.4, 0.5), (0.05, 0.3), (0.7, 0.9), (0.95, 0.1)):
+            assert S.unbend(sl, S.evaluate(sl, *uv)) == pytest.approx(uv, abs=1e-6)
