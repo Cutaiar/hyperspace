@@ -1093,9 +1093,10 @@ def _hex_rgb(v) -> tuple[int, int, int] | None:
     if len(h) != 6:
         return None
     try:
-        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
     except ValueError:
         return None
+    return r, g, b
 
 
 def pad_effects(vals: dict[int, float], identity) -> object:
@@ -1486,7 +1487,8 @@ class CloudFile:
         """Frame `i`'s accelerometer reading, or None when not recorded."""
         if self.accel is None or not np.isfinite(self.accel[i]).all():
             return None
-        return tuple(float(v) for v in self.accel[i])
+        x, y, z = (float(v) for v in self.accel[i])
+        return x, y, z
 
 
 def write_clouds(path: Path | str, frames, rate: float, colors=None, *, depth=None,

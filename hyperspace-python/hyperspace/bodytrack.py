@@ -194,9 +194,12 @@ class BodyTracker:
             child.close()
             forget = True
         settings = asdict(replace(self.fit, weights=dict(self.fit.weights)))
+        conn = self._conn
+        if conn is None:
+            raise RuntimeError("the fitting process has no pipe")
         try:
-            self._conn.send((job, settings, forget))
-            body, why = self._conn.recv()
+            conn.send((job, settings, forget))
+            body, why = conn.recv()
         except (EOFError, OSError, BrokenPipeError) as e:
             self._end_worker()
             raise RuntimeError(f"the fitting process stopped ({type(e).__name__})") from e
@@ -230,6 +233,8 @@ class BodyTracker:
                 if self._stop.is_set():
                     return
                 job, self._pending = self._pending, None
+            if job is None:
+                continue
             try:
                 self.step_once(job)
                 self.error = ""
