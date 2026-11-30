@@ -9214,6 +9214,22 @@ Headless: `tests/devices/test_body_skeleton.py` (synthetic people found, followe
 
 **992. The terms one at a time.** (Mac, 986, or `tools/body_replay.py person.npz --weight NAME=0`) Turn each term off alone, then back on. *Pass:* each changes the fit in the way its name says (coverage off: a limb drifts into the air; free space off: an arm in front of the body sinks into it; bones off: the figure stretches) and nothing crashes. *Fail:* a term with no effect, or one that breaks the fit with every other on.
 
+## GO. Crop quads on the Kinect (2026-11-30)
+
+Headless: `tests/devices/test_kinect_crop.py` (the rule on points and on the depth picture alike, turned quads, the entry's `crop` read and refused, `place(crop=...)` cutting the cloud and the tracker's offer, a recording's crop, a synthetic person against a couch's arm found only with a quad in front of it), `tests/panel/test_kinect_pane.py` (the crop controls by id, the radar's and the crop view's drawings). `tools/body_replay.py REC.npz --crop QUADS` is the bench; on the owner's recording `b` the two quads below took sitting on the couch from 13 of 110 frames tracked to 109. None of it has met the sensor live.
+
+Setup for all: (Mac, G Hub not running) the Kinect's entry in the device list, its node selected on GRAPH (as FV's setup), the couch in view.
+
+**993. A quad from the pane.** Under **crop**, click **add**. *Pass:* a square appears in the crop view and a line across the radar's fan about 2.5 m out; standing behind it (farther than 2.5 m, in its square) you vanish from the cloud and the depth picture in MEDIA, and stepping in front of it brings you back; **on** off brings you back where you stand; moving **x** moves it to the sensor's right, which on the mirrored radar and crop view is to your screen's left. *Fail:* the quad hiding what is in front of it, the cut lagging the slider by more than a frame or two, or the frame rate dropping while a slider is dragged.
+
+**994. The couch.** Place quads round the couch as on recording `b` (start from `"crop": [{"centre": [0.5, 0.2, 2.52], "size": [3.5, 3.0], "turn": [8.5, 0, 0]}, {"centre": [0.5, -1.05, 2.16], "size": [3.5, 0.7], "turn": [6, 0, 0]}]` if the sensor stands where it stood): one behind where you sit, turned with the couch (yaw), hiding its back and the wall, one low in front of its seat. Tick *fit a body*, walk past the couch's arm, then sit on it with your arms along it. *Pass:* the couch is gone from the depth picture and the cloud, you are not; the state stays tracking as you brush the arm and while you sit. *Fail:* no person while seated, or part of you cut away while you stand in front of it.
+
+**995. The crop stands in the room, not the cloud.** With 994's quads, change **centre** and **mirror** in the placement. *Pass:* the cloud moves and flips, the couch stays cropped and you are not; the crop view flips with the mirror. *Fail:* the cropped region moving when the cloud's placement does.
+
+**996. Copy for the entry.** Click **copy for the entry** and paste the clipboard into the Kinect's entry in the library's `devices.json` (as JSON: `"crop": [...]` beside `"near"`). Quit and launch. *Pass:* the quads are back as placed, on this Mac and, after Drive syncs, on the other. *Fail:* the entry refused (the SYSTEM line says which quad and why), or the quads different from those copied.
+
+**997. A cropped recording.** List recording `b` as a `kind = "cloud"` device with 994's `crop` in its entry, and a body mask on its cloud as in 991. *Pass:* the couch is gone from the recorded cloud and the mask follows the seated person at the recording's end. *Fail:* the entry refused, or the couch still in the cloud.
+
 ## FT. The Kinect (row 1130, 2026-11-24)
 
 Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in sensor).

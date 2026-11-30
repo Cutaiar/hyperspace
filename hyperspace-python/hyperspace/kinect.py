@@ -25,7 +25,14 @@ is `cloud.scale`.
 `far` (metres; outside is dropped; 0.5, 4.5), `centre` (2.0), `step` (every
 n-th pixel and row; 2 is at most 76 800 points), `mirror` (true), `colors`
 (false: colour streams take USB bandwidth, and a dark room has none) and
-`motor` (true: false leaves the motor part unopened).
+`motor` (true: false leaves the motor part unopened) and `crop` (crop
+quads, `crops.py`: rectangles in the sensor's own frame that hide what lies
+behind them; none by default).
+
+**The crop** is applied to the depth picture first, as the sensor's own "no
+reading" (`crops.cut`): the cloud, the published depth picture, the radar,
+the telemetry and the body tracker's offer are all made from the cut
+picture, so nothing downstream sees what a quad hides.
 
 **Threads.** One thread per device (``kinect-<role>``) opens the sensor,
 pumps libfreenect's events, makes the frames and publishes each by one
@@ -42,9 +49,9 @@ or stops is said in `status` and tried again every `RETRY_S`.
 second, never driven: a tilt, an LED colour or an infrared brightness is
 sent only for a `request`, and a request that was waiting when the sensor
 went away or the device closed is dropped, not sent to the next connection.
-The entry's `near`, `far`, `centre`, `step` and `mirror` can be changed for
-this run (`place`); they are never written back (`devicelist` keeps a
-role's entry as it is).
+The entry's `near`, `far`, `centre`, `step`, `mirror` and `crop` can be
+changed for this run (`place`); they are never written back (`devicelist`
+keeps a role's entry as it is).
 
 A stream that starts may say nothing at all, with no error: with both on,
 the colour (or the depth, if it starts second) came up in about 4 of 10
@@ -70,7 +77,7 @@ from dataclasses import asdict, dataclass, field, replace
 
 import numpy as np
 
-from . import bodytrack, devices, skeleton
+from . import bodytrack, crops, devices, skeleton
 from .media.frame import MediaFrame
 from .media.live import SharedSource
 
@@ -108,6 +115,7 @@ VIDEO = ("off", "color", "ir")
 SINK_CHANNELS = (("ir", "infrared brightness"), ("exposure", "exposure time"))
 SINK_S = 0.2         # a sink's value is sent at most this often, and only when it changed
 TILT_STATUS = {0: "stopped", 1: "limit", 4: "moving"}
+PLACEMENT = ("near", "far", "centre", "step", "mirror")     # the entry's numbers `place` changes, beside `crop`
 _FAR_GREY, _NEAR_GREY = 40, 255     # the depth picture's shades at `far` and at `near`
 
 
@@ -128,6 +136,7 @@ class Options:
     colors: bool = False
     motor: bool = True
     infrared: bool = False      # not the entry's: this run's video choice (`colors` and this exclude each other)
+    crop: tuple[crops.CropQuad, ...] = ()
 
     @property
     def video(self) -> str:
@@ -156,7 +165,8 @@ class Options:
 
         o = cls(whole("index", 0, 0, 15), number("near", 0.5), number("far", 4.5),
                 number("centre", 2.0), whole("step", 2, 1, 16),
-                flag("mirror", True), flag("colors", False), flag("motor", True))
+                flag("mirror", True), flag("colors", False), flag("motor", True),
+                crop=crops.read(entry.get("crop")))
         if not 0.0 <= o.near < o.far:
             raise ValueError(f"near = {o.near:g} and far = {o.far:g}: 0 <= near < far")
         return o
@@ -914,21 +924,32 @@ class KinectDevice(devices.Base):
         return self._o
 
     def place(self, **changes) -> str:
-        """Change the entry's `near`, `far`, `centre`, `step` or `mirror` for
-        this run: "" when it took, else why not. The entry is not written —
-        it is the device list's, which a role's is never rewritten in — so
-        opening the device again starts from the entry."""
-        bad = set(changes) - {"near", "far", "centre", "step", "mirror"}
+        """Change the entry's `near`, `far`, `centre`, `step`, `mirror` or
+        `crop` (a sequence of `crops.CropQuad`) for this run: "" when it
+        took, else why not. The entry is not written — it is the device
+        list's, which a role's is never rewritten in — so opening the device
+        again starts from the entry."""
+        bad = set(changes) - {*PLACEMENT, "crop"}
         if bad:
             return f"{', '.join(sorted(bad))}: not a placement setting"
+        quads = self._o.crop
+        if "crop" in changes:
+            given = changes.pop("crop")
+            if not isinstance(given, list | tuple) or not all(
+                    isinstance(q, crops.CropQuad) for q in given):
+                return "crop: not a list of crop quads"
+            try:
+                crops.read([crops.row_of(q) for q in given])     # the entry's checks
+            except ValueError as e:
+                return str(e)
+            quads = tuple(given)
         try:
-            now = {k: v for k, v in asdict(self._o).items()
-                   if k in ("near", "far", "centre", "step", "mirror")}
+            now = {k: v for k, v in asdict(self._o).items() if k in PLACEMENT}
             o = Options.of({**now, **changes})
         except ValueError as e:
             return str(e)
         self._o = replace(self._o, near=o.near, far=o.far, centre=o.centre, step=o.step,
-                          mirror=o.mirror)
+                          mirror=o.mirror, crop=quads)
         return ""
 
     def request(self, kind: str, value=None) -> str:
@@ -1126,6 +1147,9 @@ class KinectDevice(devices.Base):
                        read.size / depth.size) if read.size else (None, None, 0.0))
 
     def _made(self, n: int, s, o: Options, depth: np.ndarray, rgb: np.ndarray | None) -> None:
+        if o.crop:
+            lim = crops.limits(o.crop, float(s.focal or FOCAL), (depth.shape[0], depth.shape[1]), (W, H))
+            depth = crops.cut(depth, lim)
         video = rgb is not None and rgb.ndim == 3
         pts, cols = deproject(depth, s.focal, o, rgb if o.colors and video else None)
         for a in (pts, cols):

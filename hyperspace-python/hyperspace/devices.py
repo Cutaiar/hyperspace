@@ -102,7 +102,7 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 
-from . import bodytrack, skeleton
+from . import bodytrack, crops, skeleton
 from .players import THERE, UNLISTED, UNPLUGGED
 
 # the open-retry schedule — midi.Ports' (RECONNECT_S, RECONNECT_FAST,
@@ -1581,13 +1581,50 @@ def read_clouds(path: Path | str) -> CloudFile:
     return CloudFile(points, offsets, rate, colors, depth, view, accel)
 
 
+def recording_view(f: CloudFile) -> skeleton.View | None:
+    """How a recording's clouds were made from its depth pictures, or None
+    when it holds no view."""
+    v = f.view
+    if v is None:
+        return None
+    return skeleton.View(v["focal"], int(v["width"]), int(v["height"]), v["centre"],
+                         bool(v["mirror"]), int(v["step"]))
+
+
+def cropped(f: CloudFile, i: int, quads: tuple[crops.CropQuad, ...]
+            ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
+    """Frame `i`'s points, colours and depth picture with what `quads` hide
+    taken out (`crops`): the points by their own rays, the picture's readings
+    as no reading. As recorded when there are no quads or no view."""
+    pts, cols = f.frame(i)
+    depth = f.picture(i)
+    view = recording_view(f)
+    if not quads or view is None:
+        return pts, cols, depth
+    keep = crops.keep(view.sensor(pts), quads)
+    pts = pts[keep]
+    pts.flags.writeable = False
+    if cols is not None:
+        cols = cols[keep]
+        cols.flags.writeable = False
+    if depth is not None:
+        lim = crops.limits(quads, view.focal, (depth.shape[0], depth.shape[1]),
+                           (view.width, view.height))
+        depth = crops.cut(depth, lim)
+        depth.flags.writeable = False
+    return pts, cols, depth
+
+
 class CloudDevice(Base):
     """A recorded point cloud played back as a source, so the
     `PointCloud` type is exercised with no sensor (a live one: kinect.py).
     Its entry: `file` (a `write_clouds` .npz; a
     relative path is the home's), `rate` (frames per second; default the
     file's own), `loop` (default true: at the end it starts again; false
-    holds the last frame). It plays at its own rate against the frame's
+    holds the last frame), `crop` (crop quads, as a Kinect's: `crops.py`;
+    only for a recording with its depth pictures and view, which place them
+    in the sensor's frame: the points and the depth picture are cut as the
+    live sensor's would be). It plays at its own rate against the frame's
     clock, whatever the app's frame rate: polled at `now`, it shows
     recorded frame ``floor((now − start) · rate)`` (mod the file's length
     when looping) and that count is the cloud's `frame` id. Its one port
@@ -1604,6 +1641,7 @@ class CloudDevice(Base):
         super().__init__(role, entry, ctx, io=io)
         self.cloud: PointCloud | None = None     # the frame published last; None until polled
         self._start: float | None = None
+        self._crop: tuple[crops.CropQuad, ...] = ()
         self.tracker: bodytrack.BodyTracker | None = None
 
     @property
@@ -1634,7 +1672,11 @@ class CloudDevice(Base):
         if r is not None and (isinstance(r, bool) or not isinstance(r, int | float)
                               or not (math.isfinite(r) and r > 0)):
             raise ValueError(f"rate = {r!r} is not a positive number of frames per second")
-        self.io = read_clouds(self.file)
+        quads = crops.read(self.entry.get("crop"))
+        io = read_clouds(self.file)
+        if quads and recording_view(io) is None:
+            raise ValueError(f"{self.file.name}: crop needs a recording with its depth pictures and view")
+        self.io, self._crop = io, quads
         self.cloud, self._start = None, None
         self.tracker = _new_tracker(self.tracker, f"cloud-{self.role}")
 
@@ -1663,17 +1705,14 @@ class CloudDevice(Base):
         if self.cloud is not None and self.cloud.frame == k:
             return
         i = k % len(io)
-        pts, cols = io.frame(i)
+        view = recording_view(io)
+        pts, cols, depth = cropped(io, i, self._crop)
         self.cloud = PointCloud(pts, now, k, cols)
         tr = self.tracker
         if tr is not None and tr.wanted:
-            v = io.view
-            view = None if v is None else skeleton.View(
-                v["focal"], int(v["width"]), int(v["height"]), v["centre"], bool(v["mirror"]),
-                int(v["step"]))
             g = io.gravity(i)
-            up = None if g is None or v is None else skeleton.up_from_accel(g, bool(v["mirror"]))
-            tr.offer(self.cloud.points, now, k, depth=io.picture(i) if view else None,
+            up = None if g is None or view is None else skeleton.up_from_accel(g, view.mirror)
+            tr.offer(self.cloud.points, now, k, depth=depth if view else None,
                      view=view, up=up)
 
     @property

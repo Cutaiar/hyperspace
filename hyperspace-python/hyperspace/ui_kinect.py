@@ -21,6 +21,14 @@ thread; the pane never touches libfreenect and never waits):
   and no param's or patch's, and they are **not saved**: `devicelist` never
   rewrites a role's entry, and the entry is a file two Macs share. The pane
   says so; to keep a placement, edit the entry.
+- *crop*: the entry's crop quads (`crops.py`), for this run as the rest of
+  the placement: **add**, pick one, turn it **on** or off, **remove** it, and
+  place it by its centre (the sensor's own frame: x to the sensor's right, y
+  up, z its depth), its width and height and its yaw, pitch and roll. Drawn
+  on the radar (from above) and in the **crop view** (as the sensor sees
+  them, mirrored as the cloud). **copy for the entry** puts the quads on the
+  clipboard as the entry's ``"crop": [...]``, to paste into the device list:
+  the pane writes no file.
 
 **Body** (a device with a `tracker`, `bodytrack.BodyTracker`): *fit a body*
 asks the tracker for the body while the pane is open (a body mask asks too);
@@ -41,13 +49,14 @@ are `kinect.*`, after the ``##``."""
 
 from __future__ import annotations
 
+import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from imgui_bundle import imgui
 
-from . import skeleton, ui
+from . import crops, skeleton, ui
 from .dkit.tokens import SPACE
 from .kinect import (
     EXPOSURE_MAX,
@@ -59,6 +68,8 @@ from .kinect import (
     RADAR_COLS,
     RADAR_RANGE,
     TILT_MAX,
+    H,
+    W,
 )
 
 KEY = "kinect.pane"
@@ -78,8 +89,8 @@ SPEC_RANGE = (0.8, 4.0)             # metres: Microsoft's working range for the 
 RADAR_TIP = ("The Kinect from above, the sensor at the bottom. The grey fan is what its depth camera "
              "sees (its own calibration; the lines across it are its working range). The white dots are what it "
              "reads now, the nearest thing in each direction, as libfreenect gives it in millimetres. "
-             "The red wireframe is your near / far / centre: what the cloud keeps. Mirror flips it as "
-             "it flips the cloud.")
+             "The red wireframe is your near / far / centre: what the cloud keeps. The white outlines are "
+             "the crop quads from above (faint when off). Mirror flips it as it flips the cloud.")
 
 BODY_ID = "kinect.body"
 BODY_H = 150.0                      # the skeleton's front view, px high
@@ -90,6 +101,26 @@ BODY_NOT_SAVED = "the weights are this run's: they are not saved"
 TERM_TIPS = {t.name: t.label for t in skeleton.TERMS}
 
 VIDEO_LABELS = (("off", "off"), ("color", "colour"), ("ir", "infrared"))
+
+CROP_VIEW_ID = "kinect.crop.view"
+CROP_NEW = crops.CropQuad((0.0, 0.0, 2.5), 1.0, 1.0)     # an added quad: square on, a metre, 2.5 m out
+CROP_NOT_SAVED = ("for this run, as the rest of the placement. To keep them, copy them for the "
+                  "entry and paste them into it in the device list.")
+CROP_COPIED = "copied: paste it into the entry"
+CROP_TIP = ("A crop quad is a screen held up in the room: what the sensor sees behind it is "
+            "dropped, what is in front of it is kept. Hold one in front of a couch to keep the "
+            "couch out of the cloud and the body fit.")
+CROP_VIEW_TIP = ("The crop quads as the sensor sees them, mirrored as the cloud: the frame is "
+                 "the depth picture. The quad being edited is bright.")
+# (field, label, lo, hi, format, tip) for the selected quad's sliders
+CROP_ROWS = (("x", "x", -5.0, 5.0, "%.2f m", "its centre: metres to the sensor's own right"),
+             ("y", "y", -3.0, 3.0, "%.2f m", "its centre: metres up from the sensor"),
+             ("z", "z", 0.3, 8.0, "%.2f m", "its centre: metres out from the sensor (its depth)"),
+             ("width", "width", crops.SIZE[0], 6.0, "%.2f m", "its width"),
+             ("height", "height", crops.SIZE[0], 6.0, "%.2f m", "its height"),
+             ("yaw", "yaw", -90.0, 90.0, "%.0f°", "turned about the vertical: + takes its right edge away"),
+             ("pitch", "pitch", -90.0, 90.0, "%.0f°", "turned about its horizontal: + leans its top away"),
+             ("roll", "roll", -90.0, 90.0, "%.0f°", "turned in its plane: + counter-clockwise as the sensor sees it"))
 
 
 def is_kinect_node(n) -> bool:
@@ -103,7 +134,7 @@ def is_kinect_node(n) -> bool:
 def _state(panel, role: str) -> dict:
     all_ = panel.__dict__.setdefault(KEY, {})
     return all_.setdefault(role, {"tilt": None, "ir": None, "exposure": None, "held": set(),
-                                  "body": False})
+                                  "body": False, "crop": 0, "copied": False})
 
 
 def _gap(n: float = 2) -> None:
@@ -166,6 +197,7 @@ def body(panel, dev) -> None:
     _video(dev, t, st, why)
     _streams(dev, why("restart"), why("reconnect"))
     _placement(dev)
+    _crop(dev, t, st)
     _telemetry(t)
 
 
@@ -252,6 +284,31 @@ def radar_points(profile, focal: float, mirror: bool, scale: float, ox: float, o
     return runs
 
 
+def crop_footprints(quads, mirror: bool, scale: float, ox: float, oy: float
+                    ) -> list[list[tuple[float, float]]]:
+    """Each crop quad from above, pure: its four corners' (x, z) as radar points, the
+    sensor at (ox, oy), `scale` pixels a metre, x flipped when mirrored as the radar's
+    readings are. A quad square to the floor is a line seen from above."""
+    sign = -1.0 if mirror else 1.0
+    return [[(ox + sign * float(x) * scale, oy - float(z) * scale) for x, _, z in q.corners()]
+            for q in quads]
+
+
+def crop_images(quads, mirror: bool, focal: float, x0: float, y0: float, w: float, h: float
+                ) -> list[list[tuple[float, float]] | None]:
+    """Each crop quad as the sensor sees it (`crops.image`), pure: its corners in a box
+    at (x0, y0) of `w` × `h` points standing for the depth picture, flipped across when
+    mirrored as the cloud is; None for a quad not wholly in front of the sensor."""
+    out: list[list[tuple[float, float]] | None] = []
+    for q in quads:
+        im = crops.image(q, focal, (W, H))
+        if im is None:
+            out.append(None)
+            continue
+        out.append([(x0 + (1.0 - u if mirror else u) * w, y0 + v * h) for u, v in im])
+    return out
+
+
 def _pts(points) -> list[imgui.ImVec2Like]:
     return [imgui.ImVec2(x, y) for x, y in points]
 
@@ -292,6 +349,8 @@ frustum, no readings."""
         dl.add_line(imgui.ImVec2(*a), imgui.ImVec2(*b), strong, 1.5)
     if g.centre:
         dl.add_line(imgui.ImVec2(*g.centre[0]), imgui.ImVec2(*g.centre[1]), strong, 2.0)
+    for q, pts in zip(o.crop, crop_footprints(o.crop, o.mirror, scale, ox, oy), strict=True):
+        dl.add_polyline(_pts(pts), ui.u32(ui.TEXT if q.on else ui.FAINT), 2.0, int(imgui.ImDrawFlags_.closed))
     imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
     room = w / 2 - RADAR_PAD - 2
     for r in (min(o.near, RADAR_RANGE), min(o.far, RADAR_RANGE)):
@@ -560,6 +619,108 @@ def _placement(dev) -> None:
     if said:
         _why(said)
     _why(NOT_SAVED)
+
+
+def crop_text(quads) -> str:
+    """The quads as the entry's key, ready to paste into it."""
+    return '"crop": ' + json.dumps([crops.row_of(q) for q in quads])
+
+
+def _crop_value(q: crops.CropQuad, name: str) -> float:
+    if name in ("x", "y", "z"):
+        return float(q.centre["xyz".index(name)])
+    return float(getattr(q, name))
+
+
+def _crop_with(q: crops.CropQuad, name: str, v: float) -> crops.CropQuad:
+    if name in ("x", "y", "z"):
+        c = list(q.centre)
+        c["xyz".index(name)] = v
+        return replace(q, centre=(c[0], c[1], c[2]))
+    return replace(q, **{name: v})
+
+
+def _crop(dev, t, st: dict) -> None:
+    """The crop quads: picked, added, removed, turned on or off and placed, for this run
+    (`KinectDevice.place`); the crop view; a copy for the entry."""
+    _head("crop")
+    o = dev.options
+    quads = tuple(o.crop)
+    said = ""
+    if quads:
+        st["crop"] = min(max(int(st["crop"]), 0), len(quads) - 1)
+        hit = ui.chip_group([f"{i + 1}##kinect.crop.pick.{i}" for i in range(len(quads))],
+                            lit=[i == st["crop"] for i in range(len(quads))],
+                            tips=[f"edit crop quad {i + 1}" for i in range(len(quads))])
+        if hit is not None:
+            st["crop"] = hit
+        imgui.same_line()
+    imgui.begin_disabled(len(quads) >= crops.MAX_QUADS)
+    if ui.chip("add##kinect.crop.add"):
+        said = dev.place(crop=(*quads, CROP_NEW)) or said
+        if not said:
+            st["crop"] = len(quads)
+    imgui.end_disabled()
+    _tip(CROP_TIP if len(quads) < crops.MAX_QUADS else f"at most {crops.MAX_QUADS} quads")
+    o = dev.options                     # an add shows at once
+    quads = tuple(o.crop)
+    st["crop"] = min(max(int(st["crop"]), 0), max(len(quads) - 1, 0))
+    _crop_view(o, t, int(st["crop"]))
+    if quads:
+        i = int(st["crop"])
+        q = quads[i]
+
+        def put(nq: crops.CropQuad) -> str:
+            return dev.place(crop=(*quads[:i], nq, *quads[i + 1:]))
+
+        changed, on = ui.checkbox("on##kinect.crop.on", bool(q.on))
+        _tip("off: it hides nothing, and is kept")
+        if changed:
+            said = put(replace(q, on=on)) or said
+        imgui.same_line()
+        if ui.chip("remove##kinect.crop.remove"):
+            said = dev.place(crop=(*quads[:i], *quads[i + 1:])) or said
+            st["crop"] = max(i - 1, 0)
+        for name, label, lo, hi, fmt, tip in CROP_ROWS:
+            imgui.text_colored(ui.DIM, label)
+            imgui.same_line(ui.LABEL_W)
+            imgui.set_next_item_width(-1)
+            ok, v = imgui.slider_float(f"##kinect.crop.{name}", _crop_value(q, name), lo, hi, fmt)
+            _tip(tip)
+            if ok:
+                said = put(_crop_with(q, name, float(v))) or said
+                q = dev.options.crop[i] if i < len(dev.options.crop) else q
+        if ui.chip("copy for the entry##kinect.crop.copy"):      # DEBT: kinect-crop-save
+            imgui.set_clipboard_text(crop_text(dev.options.crop))
+            st["copied"] = True
+        _tip('the quads as the entry\'s "crop": [...], on the clipboard')
+        if st["copied"]:
+            _why(CROP_COPIED)
+    if said:
+        _why(said)
+    _why(CROP_NOT_SAVED)
+
+
+def _crop_view(o, t, sel: int) -> None:
+    """The crop quads as the sensor sees them, in a box shaped as the depth picture."""
+    w = max(imgui.get_content_region_avail().x, 40.0)
+    h = w * H / W
+    imgui.invisible_button(f"##{CROP_VIEW_ID}", imgui.ImVec2(w, h))
+    hovered = imgui.is_item_hovered()
+    r0 = imgui.get_item_rect_min()
+    dl = imgui.get_window_draw_list()
+    dl.add_rect(r0, imgui.ImVec2(r0.x + w, r0.y + h), ui.u32(ui.LINE))
+    focal = t.focal if t.focal > 0 else FOCAL
+    dl.push_clip_rect(r0, imgui.ImVec2(r0.x + w, r0.y + h), True)
+    for k, (q, pts) in enumerate(zip(o.crop, crop_images(o.crop, o.mirror, focal, r0.x, r0.y, w, h),
+                                     strict=True)):
+        if pts is None:
+            continue
+        col = ui.TEXT if k == sel else ui.DIM if q.on else ui.FAINT
+        dl.add_polyline(_pts(pts), ui.u32(col), 2.0 if k == sel else 1.0, int(imgui.ImDrawFlags_.closed))
+    dl.pop_clip_rect()
+    if hovered:
+        ui.tooltip(CROP_VIEW_TIP)
 
 
 def _telemetry(t) -> None:

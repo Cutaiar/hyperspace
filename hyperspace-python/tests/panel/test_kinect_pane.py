@@ -4,12 +4,15 @@ Over a stand-in device: no hardware."""
 
 from __future__ import annotations
 
+import dataclasses
+import json
+
 import pytest
 from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import graphview, kinect, ui_graph, ui_kinect
+from hyperspace import crops, graphview, kinect, ui_graph, ui_kinect
 
 # a window of its own: "side" is tests/panel/test_selection.py's, and a layout saved under it (imgui.ini) reaches that test
 PANE_WINDOW = "kinect.pane.test"
@@ -54,6 +57,8 @@ class Dev:
 
     def place(self, **kw):
         self.placed.append(kw)
+        if "crop" in kw:                 # the crop is read back from the options, as a device's
+            self.options = dataclasses.replace(self.options, crop=tuple(kw["crop"]))
         return ""
 
 
@@ -290,3 +295,54 @@ def test_the_body_section_asks_for_the_body_only_while_on_and_sets_the_fit(rig, 
     assert tr._forget
     assert dev.asked == [] and dev.placed == []
     assert ui_kinect.BODY_NOT_SAVED in said
+
+
+def test_crop_quads_are_added_placed_turned_off_removed_and_copied_for_the_entry(rig, monkeypatch):
+    """Every crop control is a `place(crop=...)` of the run's quads with the one change;
+    copy puts them on the clipboard as the entry's key; nothing is asked of the sensor."""
+    said = _said_words(monkeypatch)
+    dev = Dev()
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W, height=2600)
+    d = p.d
+    assert "kinect.crop.add" in d.rects and "kinect.crop.x" not in d.rects
+    d.run(d.click("kinect.crop.add"), d.park(), d.wait(2))
+    assert dev.placed[-1] == {"crop": (ui_kinect.CROP_NEW,)}
+    for ident in ("kinect.crop.pick.0", "kinect.crop.on", "kinect.crop.remove", "kinect.crop.copy",
+                  "kinect.crop.view", *(f"kinect.crop.{name}" for name, *_ in ui_kinect.CROP_ROWS)):
+        assert ident in d.rects, ident
+    d.run(d.enter("kinect.crop.x", 0.5))
+    d.run(d.enter("kinect.crop.z", 2.2))
+    d.run(d.enter("kinect.crop.yaw", 20))
+    d.run(d.enter("kinect.crop.width", 3))
+    q = dev.options.crop[0]
+    assert q.centre == pytest.approx((0.5, 0.0, 2.2)) and q.yaw == pytest.approx(20.0)
+    assert q.width == pytest.approx(3.0) and q.height == 1.0
+    d.run(d.click("kinect.crop.add"), d.park(), d.wait(2))
+    assert len(dev.options.crop) == 2 and "kinect.crop.pick.1" in d.rects
+    d.run(d.click("kinect.crop.on"), d.park())                       # the new one is the one edited
+    assert dev.options.crop[1].on is False and dev.options.crop[0].on is True
+    d.run(d.click("kinect.crop.copy"), d.park())
+    text = imgui.get_clipboard_text() or ""
+    assert text.startswith('"crop": ')
+    pasted = crops.read(json.loads(text.removeprefix('"crop": ')))
+    assert [crops.row_of(x) for x in pasted] == [crops.row_of(x) for x in dev.options.crop]
+    assert ui_kinect.CROP_COPIED in said and ui_kinect.CROP_NOT_SAVED in said
+    d.run(d.click("kinect.crop.pick.0"), d.park(), d.click("kinect.crop.remove"), d.park(), d.wait(2))
+    assert len(dev.options.crop) == 1 and dev.options.crop[0].on is False
+    assert dev.asked == []
+
+
+def test_the_crop_quads_are_drawn_from_above_and_as_the_sensor_sees_them():
+    q = crops.CropQuad((0.5, 0.0, 2.0), 1.0, 1.0)
+    (line,) = ui_kinect.crop_footprints((q,), False, 100.0, 200.0, 400.0)
+    # from above a square-on quad is a line at its depth, from x 0 to 1 m
+    assert [round(x) for x, _ in line] == [200, 300, 300, 200] and {y for _, y in line} == {200.0}
+    (mirrored,) = ui_kinect.crop_footprints((q,), True, 100.0, 200.0, 400.0)
+    assert [round(x) for x, _ in mirrored] == [200, 100, 100, 200]
+    (seen,) = ui_kinect.crop_images((q,), False, kinect.FOCAL, 0.0, 0.0, 640.0, 480.0)
+    assert seen is not None
+    assert seen[0] == pytest.approx((320.0, 240.0 - 0.5 * kinect.FOCAL / 2.0))       # top-left, in pixels
+    (flipped,) = ui_kinect.crop_images((q,), True, kinect.FOCAL, 0.0, 0.0, 640.0, 480.0)
+    assert flipped is not None and flipped[0][0] == pytest.approx(320.0) and flipped[1][0] < 320.0
+    behind = crops.CropQuad((0.0, 0.0, 0.3), 1.0, 1.0, yaw=80.0)
+    assert ui_kinect.crop_images((behind,), False, kinect.FOCAL, 0, 0, 640, 480) == [None]
