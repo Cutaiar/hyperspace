@@ -20,6 +20,20 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### surface-undo
+
+- **Where:** `hyperspace/ui_surface.py` (every `_choose`)
+- **What it does now:** an edit to a display's surface is chosen at once and is no undo step: ⌘Z does not take back a dragged corner or a removed mask. **reset pin** and dragging back are the only ways back.
+- **The proper fix:** each chosen edit a step on the meta controller's undo stack (`deck.MetaController`'s, which watches the meta params and rows), holding the display's row before and after; a drag one step, as a knob's is.
+- **Cost while it stays:** a slip while calibrating (a mask removed, a corner dragged far) has to be redone by hand.
+
+### surface-canvas-geometry-only
+
+- **Where:** `hyperspace/ui_surface.py:_canvas`
+- **What it does now:** the editor's canvas draws the window's outline, the pin and the masks over a plain ground, not the picture the display shows; the projector itself shows the picture (or the test card) with the handles on it.
+- **The proper fix:** the display's presented picture, or output N's `Preview`, drawn under the handles.
+- **Cost while it stays:** calibrating needs a view of the projection itself; from the control window alone a mask can't be traced around what the picture shows.
+
 ### noise-drift-precision
 
 - **Where:** `hyperspace/shaders/fx/noise.glsl` and `octaves.glsl` (their `@clock u_drift_t drift*scale`); `hyperspace/shaders/fx/_lib.glsl:perlin`
