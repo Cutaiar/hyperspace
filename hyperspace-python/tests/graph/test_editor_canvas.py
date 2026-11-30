@@ -1,0 +1,193 @@
+"""The canvas draws the whole graph and its head fits the page: the pad's
+details, the far threshold, the fit box, the head's chips and notes, and the
+head's two menus."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+from imgui_bundle import imgui
+from support.save_live import _graph
+from support.ui_shell import build_rig, frame
+from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
+
+from hyperspace import devices, gamepad, graphview, ui, ui_graph, ui_pad
+
+
+@pytest.fixture()
+def rig(shell_rig):  # noqa: F811
+    return shell_rig
+
+
+def test_the_pad_nodes_details_draw_the_pad(rig, monkeypatch):
+    panel = rig.panel
+    frame(panel, "graph")
+    st = ui_graph._state(panel)
+    pad, other = SimpleNamespace(on=False), SimpleNamespace(on=False)
+    panel.pad = pad
+    drew, real = [], ui_pad.inline
+    monkeypatch.setattr(ui_pad, "inline", lambda p: (drew.append(1), real(p)))
+    picked, combo = [], panel._combo
+    monkeypatch.setattr(panel, "_combo",
+                        lambda pid, *a, **k: (picked.append(pid), combo(pid, *a, **k))[1])
+    said, disabled = [], imgui.text_disabled
+    monkeypatch.setattr(imgui, "text_disabled", lambda s: (said.append(s), disabled(s))[1])
+    port = graphview.VPort("pad:S", "A", "out", patched=True)
+    nodes = (("edge", SimpleNamespace(kind="gamepad", io=pad), [1]),
+             ("pad", SimpleNamespace(kind="gamepad", io=pad), [1]),
+             ("xbox", SimpleNamespace(kind="gamepad", io=other), []),
+             ("off", SimpleNamespace(kind="gamepad", io=None), []),
+             ("apc40", SimpleNamespace(kind="midi", io=pad), []))
+    for role, dev, want in nodes:
+        drew.clear()
+        picked.clear()
+        said.clear()
+        imgui.new_frame()
+        imgui.begin("side")
+        ui_graph._side(panel, st, st["view"],
+                       ("node", graphview.VNode(f"device:{role}", "device", role, [port], ref=dev)))
+        imgui.end()
+        imgui.end_frame()
+        assert drew == want, role
+        # the readout's drop-down, and under the picture the sticks' dials
+        assert picked == (["ui.pad_view", "pad.dial.left", "pad.dial.right"] if want else []), role
+        assert ("A: not live" in said) is (not want), role         # the port lines: not under it
+    assert ui_pad.rect(panel, gamepad.LAYOUT[0]) is not None    # it really laid the pad out
+
+
+def test_far_and_near_hold_between_their_thresholds_and_while_a_button_is_down():
+    text = 20.0
+    out, back = text / ui_graph.FAR_PX, text / ui_graph.NEAR_PX
+    between = (out + back) / 2
+    assert back < between < out
+    assert not ui_graph.is_far(False, between, text) and ui_graph.is_far(True, between, text)
+    assert ui_graph.is_far(False, out * 1.01, text) and not ui_graph.is_far(True, back * 0.99, text)
+    assert not ui_graph.is_far(False, out * 2, text, held=True)     # a drag keeps its pin
+    assert ui_graph.is_far(True, 1.0, text, held=True)
+
+
+def _visible(box, canvas):
+    """Where, on the screen from the canvas's left, the editor puts content
+    when it fits `box` to `canvas` (the box's aspect is the canvas's)."""
+    x0, y0, x1, y1 = box
+    k = canvas[0] / (x1 - x0)
+    assert k == pytest.approx(canvas[1] / (y1 - y0))
+    return k, (lambda x, y: ((x - x0) * k, (y - y0) * k))
+
+
+@pytest.mark.parametrize("content, canvas, pane, start, middle, inside, zoom", [
+    ((0, 0, 2000, 400), (1500.0, 800.0), ("beside", 300.0), 10.0, (600, 400), (1200, 800), None),
+    ((0, 0, 300, 900), (1500.0, 800.0), ("beside", 300.0), 10.0, (600, 400), (1200, 800), None),
+    ((-50, 10, 950, 610), (1500.0, 800.0), ("beside", 300.0), 10.0, (600, 400), (1200, 800), None),
+    ((0, 0, 400, 100), (1000.0, 900.0), ("below", 300.0), 10.0, (500, 300), (None, 600), None),
+    ((0, 0, 50, 20), (1000.0, 900.0), ("beside", 200.0), 1.3, None, None, 1.3),
+])
+def test_fit_box_centres_the_content_beside_the_pane_or_under_the_band(
+        content, canvas, pane, start, middle, inside, zoom):
+    box = ui_graph.fit_box(content, canvas, pane, start)
+    k, at = _visible(box, canvas)
+    (a, b), (c, d) = at(content[0], content[1]), at(content[2], content[3])
+    if middle is not None:
+        assert (a + c) / 2 == pytest.approx(middle[0])    # the middle of what the pane leaves
+        assert (b + d) / 2 == pytest.approx(middle[1])
+    if inside is not None:
+        right, bottom = inside
+        assert c <= right + 1e-6 if right is not None else True
+        assert d <= bottom + 1e-6
+        if pane[0] == "beside":
+            assert 0 <= a + 1e-6 and 0 <= b + 1e-6
+    if zoom is not None:
+        assert k == pytest.approx(zoom)                    # three nodes: not blown up
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("width", [1600, 820, 540, 480])
+def test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node(
+        tmp_path, monkeypatch, width):
+    long_note = ("a refusal long enough that no row of a narrow page could ever hold it beside "
+                 "the chips that are there already, whole, to its last word, on a page of 1600 px "
+                 "or one of 540 px, however many devices are missing from the patch: it wraps")
+    with build_rig(tmp_path) as r:
+        imgui.get_io().display_size = imgui.ImVec2(width, 900)
+        frame(r.panel, "graph")
+        frame(r.panel, "graph")
+        st = ui_graph._state(r.panel)
+        # a message moves no node: the canvas starts where it did
+        y = r.panel.canvas_px[0][1]
+        for key in ("note", "said"):
+            st[key] = "cables: 2 cut"
+            frame(r.panel, "graph")
+            assert r.panel.canvas_px[0][1] == y, key
+            st[key] = ""
+        # a warning, short or long, is drawn whole inside the page
+        imgui.get_io().display_size = imgui.ImVec2(width, 820)
+        for note in ("no", long_note):
+            seen: list[tuple[float, float]] = []
+            real = imgui.text_colored
+
+            def spy(col, text, _seen=seen, _note=note, _real=real):
+                _real(col, text)
+                if text == _note:
+                    _seen.append((imgui.get_item_rect_min().x, imgui.get_item_rect_max().x))
+            with monkeypatch.context() as m:
+                m.setattr(ui_graph.imgui, "text_colored", spy)
+                st["note"] = note
+                frame(r.panel, "graph")
+            assert seen and all(0 <= a and b <= width for a, b in seen), seen
+        st["note"] = ""
+        # with every mark lit and a device missing, every head chip is inside the page
+        imgui.get_io().display_size = imgui.ImVec2(width, 820)
+        monkeypatch.setattr(devices, "missing_chip", lambda ws: "2 devices missing")
+        rects: dict[str, tuple[float, float, float]] = {}
+        with monkeypatch.context() as m:
+            for name in ("chip", "lit_chip"):
+                real_chip = getattr(ui, name)
+
+                def chip_spy(label, *a, _r=real_chip, **k):
+                    hit = _r(label, *a, **k)
+                    rects[label] = (imgui.get_item_rect_min().x, imgui.get_item_rect_max().x,
+                                    imgui.internal.get_current_window().clip_rect.max.x)
+                    return hit
+                m.setattr(ui, name, chip_spy)
+            frame(r.panel, "graph")
+            for key, _ in ui_graph.CANVAS_TOGGLES:          # every word the chip can say
+                st[key] = True
+            frame(r.panel, "graph")
+            rects.clear()
+            frame(r.panel, "graph")
+        head = {k: v for k, v in rects.items()
+                if k.endswith(("##graph", "##graph.areas", "##graph.canvas", "##wants"))}
+        assert {"2 devices missing##wants", ui_graph.AREAS_LABEL, ui_graph.TIDY_CHIP,
+                } <= set(head)
+        said = [k.split("##")[0] for k in head if k.endswith("##graph.canvas")]
+        full = ui_graph.canvas_words(st)
+        assert said in ([full], [f"canvas: {len(ui_graph.CANVAS_TOGGLES)} on"])
+        assert said == [full] or width < 820          # shortened only where it must be
+        for k, (x0, x1, right) in head.items():
+            assert 0 <= x0 and x1 <= right, (k, x0, x1, right)
+
+
+def test_the_head_menus_toggle_and_jump_in_two_clicks(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        st = ui_graph._state(r.panel)
+        top, was = d.rects["graph.canvas"], st["patch_only"]
+        d.run(d.click("graph.canvas", frames=2), d.wait(2))
+        assert d.rects["patch only##graph"][1] > top[3]          # under its chip
+        d.run(d.click("patch only##graph", frames=2))
+        assert st["patch_only"] is not was
+        d.run(d.click(ui_graph.COST_LABEL, frames=2))            # still open
+        assert st["cost"] is True
+        d.run(d.key(imgui.Key.escape), d.wait(2))
+        assert ui_graph.COST_LABEL not in d.rects
+
+        asked = []
+        monkeypatch.setattr(ui_graph, "frame_area",
+                            lambda st_, view, area: asked.append(area) or [])
+        d.run(d.click("graph.areas", frames=2), d.wait(2))
+        label = f"{graphview.TITLES[graphview.SCENE_AREA]}##area"
+        d.run(d.click(label, frames=2), d.wait(2))
+        assert asked == [graphview.SCENE_AREA]
+        assert label not in d.rects                              # and it shut
