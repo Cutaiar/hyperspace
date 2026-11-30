@@ -29,8 +29,8 @@ def test_save_new_never_writes_over_a_file(tmp_path, monkeypatch):
     assert nn("TRIP 2", {"trip-2"}) == "TRIP 3"                # ...and the base's own number never reused
     assert nn("2001", set()) == "2001 2"                       # a number alone is a name
     assert nn("2001 2", set()) == "2001 3"
-    assert nn("BIG BLUE WAVE", set()) == "BIG BLUE WAVE 2"
-    assert nn("BIG BLUE WAVE 9", set()) == "BIG BLUE WAVE 10"
+    assert nn("BIG BLUE SEA", set()) == "BIG BLUE SEA 2"
+    assert nn("BIG BLUE SEA 9", set()) == "BIG BLUE SEA 10"
     assert nn("TRIP2", set()) == "TRIP2 2"                     # no space: not a count
     assert nn("TRIP  7", set()) == "TRIP 8"                    # any whitespace before it is
     assert nn("ACID (2)", set()) == "ACID (2) 2"

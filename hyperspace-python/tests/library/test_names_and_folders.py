@@ -30,7 +30,7 @@ def test_the_list_is_every_folder_down_by_qualified_name(tmp_path):
     lib = rig.lib
     path = rig.loaded_patch.save_as("HI FREK")
     doc = json.loads(path.read_text())
-    copy = path.parent / "hi-frek (Dan's conflicted copy 2026-10-14).json"
+    copy = path.parent / "hi-frek (Dan's conflicted copy).json"
     copy.write_text(json.dumps({**doc, "note": "Dan's"}))
     names = lib.list(LOADABLE)
     assert "HI FREK" in names and copy.stem in names

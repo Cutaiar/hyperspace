@@ -21,24 +21,6 @@
   "hyperspace-python/tests/fixtures/time-displace-488/timedisplace488.glsl": {
    "provenance": 1
   },
-  "hyperspace-python/tests/test_doc_numbers.py": {
-   "provenance": 2
-  },
-  "hyperspace-python/tests/test_graph_effects.py": {
-   "provenance": 1
-  },
-  "hyperspace-python/tests/test_library.py": {
-   "provenance": 3
-  },
-  "hyperspace-python/tests/test_pad_learn.py": {
-   "provenance": 10
-  },
-  "hyperspace-python/tests/test_shared_library.py": {
-   "provenance": 1
-  },
-  "hyperspace-python/tests/test_ui_pad.py": {
-   "provenance": 1
-  },
   "hyperspace-python/tools/catalog_demo.py": {
    "provenance": 1
   },

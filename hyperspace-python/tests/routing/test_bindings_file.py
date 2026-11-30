@@ -27,6 +27,8 @@ from ._3 import meta_rows
 
 ROOT = Path(__file__).resolve().parents[2]
 OWNER_FILE = ROOT / "tests" / "fixtures" / "desk-findings" / "owner-bindings.json"
+# the app's pad layouts, oldest first; a test names them by place, the app by key
+FIRST, SECOND, NEWEST = sorted(routing.PAD_LAYOUTS)
 
 
 def _older(rows, path):
@@ -245,10 +247,10 @@ def _check_the_last_layout(t, path, before):
     assert rows["pad:VIEW"] == (CHASE_PARAM, "momentary")
     assert "hat:W" not in rows and "hat:E" not in rows and "pad:MENU" not in rows
     assert rows["hat:N"] == ("view.bright", "step")
-    assert ("removed pad:MENU → preset.save_new (the pad layout of 2026-11-04: "
+    assert (f"removed pad:MENU → preset.save_new (the pad layout of {NEWEST}: "
             "the button is free)") in t.notes
-    assert "remapped pad:VIEW: tempo.tap → deck.chase (the pad layout of 2026-11-04)" in t.notes
-    assert ("removed hat:W → preset.list.prev (the pad layout of 2026-11-04: "
+    assert f"remapped pad:VIEW: tempo.tap → deck.chase (the pad layout of {NEWEST})" in t.notes
+    assert (f"removed hat:W → preset.list.prev (the pad layout of {NEWEST}: "
             "the button is free)") in t.notes
     written = json.loads(path.read_text())
     assert written["schema"] == schema
@@ -292,7 +294,7 @@ def test_a_bindings_3_file_moves_to_todays_words_once_with_a_backup(tmp_path, ca
          "pad:RSTICK": ("rot.reset_w", "fire"),
          "hat:N": ("fx.wobble.freq", "step")},
         ("pad:MENU",),                                         # the sheet's row gone
-        {"2026-10-14": 4, "2026-10-29": 1, "2026-11-04": 1},
+        {FIRST: 4, SECOND: 1, NEWEST: 1},
         id="old-factory-rows"),
     pytest.param(
         [Binding("pad:E", "preset.list.next", "fire"),
@@ -304,8 +306,8 @@ def test_a_bindings_3_file_moves_to_todays_words_once_with_a_backup(tmp_path, ca
          "pad:W": ("view.screen_strokes", "toggle", 1.0),
          "hat:E": ("view.speed", "step", 2.0)},
         ("hat:W", "pad:MENU"),
-        {"2026-10-29": 2, "2026-11-04": 2},
-        id="the-10-14-layout"),
+        {SECOND: 2, NEWEST: 2},
+        id="the-first-layout"),
 ])
 def test_old_factory_pad_rows_move_to_todays_layout(tmp_path, old, rows_after, absent, notes):
     path = tmp_path / "bindings.json"
