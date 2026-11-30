@@ -5,23 +5,24 @@ its memory (`placement.memory`), each carrying `at`, when it was last chosen; th
 the later of each row, the file's on a tie, so both Macs converge in any order. No loadable
 patch reaches this file. ::
 
-    {"schema": "surfaces/2",
+    {"schema": "surfaces/3",
      "displays": {"EPSON PJ": {"on": true, "at": 1733000000.25,
                                "slices": [{"src": [[0, 0], [1, 0], [1, 1], [0, 1]],
                                            "dst": [[0.03, 0.05], ...],
-                                           "name": "top", "on": true, "feather": 0}],
+                                           "name": "top", "on": true, "feather": 0,
+                                           "grid": {"cols": 3, "rows": 3, "curve": "spline",
+                                                    "offsets": [[0, 0], ...]}}],
                                "masks": [{"points": [[0.1, 0.1], ...], "feather": 6,
                                           "invert": false}]}}}
 
 What a row holds is `surfaces.read`'s. A display with no row has no surface.
 
 **Schemas.** This build writes `surfaces.SCHEMA` and reads it and `surfaces.OLDER` (a
-`surfaces/1` row is a `/2` row without a slice's `name`, `on` and `feather`). The first
-write over an older file keeps it as `surfaces.json.bak-v1` first (`sharedfile.backup`), and
-this Mac's copy as `surfaces.last.json.bak-v1`; where the backup can't be made, the file is
-not written. A
-build that knows only `/1` reads a `/2` file as one it can't read, and so never writes over
-it.
+`surfaces/2` row is a `/3` row whose slices have no `grid`; a `surfaces/1` row has no
+slice `name`, `on` or `feather` either). The first write over an older file keeps it as
+`surfaces.json.bak-v<n>` first (`sharedfile.backup`), and this Mac's copy as
+`surfaces.last.json.bak-v<n>`; where the backup can't be made, the file is not written. An
+older build reads a newer file as one it can't read, and so never writes over it.
 
 **The library away.** `<home>/surfaces.last.json` is this Mac's copy: the rows as it last
 saw them, read at launch, and what a change waits in until the library is back. A file that
