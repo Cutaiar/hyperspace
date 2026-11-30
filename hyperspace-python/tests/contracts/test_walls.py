@@ -67,7 +67,7 @@ PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
     "lfo", "envelope", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
     "field", "geometry", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
-    "segment", "dream", "dreamhook", "media", "previews")
+    "segment", "dream", "dreamhook", "media", "previews", "crops")
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "playlist", "players", "pointer", "app", "devices", "devicelist", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",

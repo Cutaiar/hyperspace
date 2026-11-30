@@ -9214,6 +9214,22 @@ Headless: `tests/devices/test_body_skeleton.py` (synthetic people found, followe
 
 **992. The terms one at a time.** (Mac, 986, or `tools/body_replay.py person.npz --weight NAME=0`) Turn each term off alone, then back on. *Pass:* each changes the fit in the way its name says (coverage off: a limb drifts into the air; free space off: an arm in front of the body sinks into it; bones off: the figure stretches) and nothing crashes. *Fail:* a term with no effect, or one that breaks the fit with every other on.
 
+## GO. Crop quads on the Kinect (2026-11-30)
+
+Headless: `tests/devices/test_kinect_crop.py` (the rule on points and on the depth picture alike, turned quads, a cloud node's `crop` read, refused, saved and loaded with the patch, a patch with none unchanged, the on-air patch's crop handed to the device, `set_crop` cutting the cloud, the tracker's offer and the radar's kept profile, a recording's crop, a synthetic person against a couch's arm found only with a quad in front of it), `tests/panel/test_kinect_pane.py` (the crop controls by id as edits of the patch, the radar's red quads and its two colours of dots). `tools/body_replay.py REC.npz --crop QUADS` is the bench; on the owner's recording `b` the two quads below took sitting on the couch from 13 of 110 frames tracked to 109. None of it has met the sensor live.
+
+Setup for all: (Mac, G Hub not running) the Kinect's entry in the device list; a patch with a cloud node whose device is the Kinect (GRAPH: add a cloud, device ▸ the Kinect), loaded on the deck on air; the Kinect's node selected on GRAPH (as FV's setup), the couch in view.
+
+**993. A quad from the pane.** Under **crop**, click **add**. *Pass:* a square appears in the crop view and a red line across the radar's fan about 2.5 m out, drawn as near and far are; standing behind it (farther than 2.5 m, in its square) you vanish from the cloud and the depth picture in MEDIA, and on the radar your dots turn blue while you stay white in front of it; **on** off brings you back where you stand; moving **x** moves it to the sensor's right, which on the mirrored radar and crop view is to your screen's left; the red line follows the slider while it is dragged and the cut lands when you let go. *Fail:* the quad hiding what is in front of it, blue dots that are not behind a quad, or the frame rate dropping while a slider is dragged.
+
+**994. The couch.** Place quads round the couch as on recording `b` (if the sensor stands where it stood, start from `[{"centre": [0.5, 0.2, 2.52], "size": [3.5, 3.0], "turn": [8.5, 0, 0]}, {"centre": [0.5, -1.05, 2.16], "size": [3.5, 0.7], "turn": [6, 0, 0]}]` as the cloud node's `crop`): one behind where you sit, turned with the couch (yaw), hiding its back and the wall, one low in front of its seat. Tick *fit a body*, walk past the couch's arm, then sit on it with your arms along it. *Pass:* the couch is gone from the depth picture and the cloud and is blue on the radar, you are not; the state stays tracking as you brush the arm and while you sit. *Fail:* no person while seated, or part of you cut away while you stand in front of it.
+
+**995. The crop stands in the room, not the cloud.** With 994's quads, change **centre** and **mirror** in the placement. *Pass:* the cloud moves and flips, the couch stays cropped and you are not; the crop view and the radar flip with the mirror. *Fail:* the cropped region moving when the cloud's placement does.
+
+**996. Saved with the patch, and on air.** Save the patch, load another without a crop, then load it again; then load it on the deck off air and crossfade. *Pass:* ⌘Z takes back a crop edit; the patch shows as changed after one; the patch without a crop shows the couch, the saved one brings the quads back exactly; loaded off air the sensor is not cropped until the crossfade puts it on air, then is from that frame; on the other Mac, after Drive syncs, the patch opens with its quads. *Fail:* the crop lost on save, kept after a patch without one loads, or following the deck off air.
+
+**997. A cropped recording.** List recording `b` as a `kind = "cloud"` device, name it as the device of a cloud node holding 994's `crop`, and put a body mask on that cloud as in 991. *Pass:* the couch is gone from the recorded cloud and the mask follows the seated person at the recording's end. *Fail:* the couch still in the cloud, or no body while seated.
+
 ## FT. The Kinect (row 1130, 2026-11-24)
 
 Headless: `tests/test_kinect.py` (depth to points, the device over a stand-in sensor).

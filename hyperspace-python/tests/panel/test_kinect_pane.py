@@ -9,7 +9,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import graphview, kinect, ui_graph, ui_kinect
+from hyperspace import crops, graphview, kinect, ui, ui_graph, ui_kinect
 
 # a window of its own: "side" is tests/panel/test_selection.py's, and a layout saved under it (imgui.ini) reaches that test
 PANE_WINDOW = "kinect.pane.test"
@@ -290,3 +290,109 @@ def test_the_body_section_asks_for_the_body_only_while_on_and_sets_the_fit(rig, 
     assert tr._forget
     assert dev.asked == [] and dev.placed == []
     assert ui_kinect.BODY_NOT_SAVED in said
+
+
+def _patch_crop(rig) -> tuple:
+    """The crop of the panel's loaded patch's cloud node naming the stand-in Kinect."""
+    spec = ui_graph.render_edit(rig.panel).graph.spec
+    return next(c.crop for c in spec.clouds if c.device == Dev.role)
+
+
+def test_with_no_cloud_naming_the_kinect_the_crop_says_how_to_add_one(rig, monkeypatch):
+    said = _said_words(monkeypatch)
+    p = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600)
+    assert ui_kinect.CROP_NO_CLOUD.format(role=Dev.role) in said
+    assert "kinect.crop.add" not in p.d.rects
+
+
+def test_crop_quads_are_edits_of_the_loaded_patch(rig, monkeypatch):
+    """Every crop control lands the patch's cloud node's crop with the one change (an
+    undoable edit, saved with the patch); a slider lands when let go; nothing is placed
+    on or asked of the device."""
+    e = ui_graph.render_edit(rig.panel)
+    assert graphview.render_add(e, "cloud") is None
+    assert graphview.set_cloud_device(ui_graph.render_edit(rig.panel), e.added, Dev.role) is None
+    said = _said_words(monkeypatch)
+    dev = Dev()
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W, height=2600)
+    d = p.d
+    assert "kinect.crop.add" in d.rects and "kinect.crop.x" not in d.rects
+    d.run(d.click("kinect.crop.add"), d.park(), d.wait(2))
+    assert _patch_crop(rig) == (ui_kinect.CROP_NEW,)
+    for ident in ("kinect.crop.pick.0", "kinect.crop.on", "kinect.crop.remove", "kinect.crop.view",
+                  *(f"kinect.crop.{name}" for name, *_ in ui_kinect.CROP_ROWS)):
+        assert ident in d.rects, ident
+    d.run(d.enter("kinect.crop.x", 0.5))
+    d.run(d.enter("kinect.crop.z", 2.2))
+    d.run(d.enter("kinect.crop.yaw", 20))
+    d.run(d.enter("kinect.crop.width", 3))
+    (q,) = _patch_crop(rig)
+    assert q.centre == pytest.approx((0.5, 0.0, 2.2)) and q.yaw == pytest.approx(20.0)
+    assert q.width == pytest.approx(3.0) and q.height == 1.0
+    d.run(d.click("kinect.crop.add"), d.park(), d.wait(2))
+    assert len(_patch_crop(rig)) == 2 and "kinect.crop.pick.1" in d.rects
+    d.run(d.click("kinect.crop.on"), d.park(), d.wait(2))            # the new one is the one edited
+    assert _patch_crop(rig)[1].on is False and _patch_crop(rig)[0].on is True
+    assert ui_kinect.CROP_WHICH.format(cloud=e.added) in said
+    d.run(d.click("kinect.crop.pick.0"), d.park(), d.click("kinect.crop.remove"), d.park(), d.wait(2))
+    assert len(_patch_crop(rig)) == 1 and _patch_crop(rig)[0].on is False
+    assert dev.asked == [] and dev.placed == []
+
+
+def test_the_crop_quads_are_drawn_from_above_and_as_the_sensor_sees_them():
+    q = crops.CropQuad((0.5, 0.0, 2.0), 1.0, 1.0)
+    (line,) = ui_kinect.crop_footprints((q,), False, 100.0, 200.0, 400.0)
+    # from above a square-on quad is a line at its depth, from x 0 to 1 m
+    assert [round(x) for x, _ in line] == [200, 300, 300, 200] and {y for _, y in line} == {200.0}
+    (mirrored,) = ui_kinect.crop_footprints((q,), True, 100.0, 200.0, 400.0)
+    assert [round(x) for x, _ in mirrored] == [200, 100, 100, 200]
+    (seen,) = ui_kinect.crop_images((q,), False, kinect.FOCAL, 0.0, 0.0, 640.0, 480.0)
+    assert seen is not None
+    assert seen[0] == pytest.approx((320.0, 240.0 - 0.5 * kinect.FOCAL / 2.0))       # top-left, in pixels
+    (flipped,) = ui_kinect.crop_images((q,), True, kinect.FOCAL, 0.0, 0.0, 640.0, 480.0)
+    assert flipped is not None and flipped[0][0] == pytest.approx(320.0) and flipped[1][0] < 320.0
+    behind = crops.CropQuad((0.0, 0.0, 0.3), 1.0, 1.0, yaw=80.0)
+    assert ui_kinect.crop_images((behind,), False, kinect.FOCAL, 0, 0, 640, 480) == [None]
+
+
+def test_the_radar_colours_each_reading_by_whether_a_crop_hides_it():
+    """With no crop every reading is kept; with one, a column whose nearest reading was
+    hidden is a hidden dot there, and what the crop left behind it a kept one."""
+    profile = radar_profile()                 # a person at 2 m (columns 30–41), a wall at 4 m
+    runs, hidden = ui_kinect.radar_dots(profile, None, 575.0, False, 100.0, 0.0, 500.0)
+    assert hidden == [] and sum(map(len, runs)) == 32
+    kept = list(profile)
+    for c in range(30, 36):
+        kept[c] = 0                           # half the person hidden, nothing behind them
+    for c in range(60, 70):
+        kept[c] = 0                           # half the wall
+    runs, hidden = ui_kinect.radar_dots(profile, tuple(kept), 575.0, False, 100.0, 0.0, 500.0)
+    assert len(hidden) == 16 and sum(map(len, runs)) == 16
+    assert {round(y) for _, y in hidden} == {300, 100}           # at 2 m and at 4 m
+    kept[30] = 4000                           # the wall seen behind a hidden reading: both
+    runs, hidden = ui_kinect.radar_dots(profile, tuple(kept), 575.0, False, 100.0, 0.0, 500.0)
+    assert len(hidden) == 16 and sum(map(len, runs)) == 17
+
+
+def test_the_radar_draws_the_crop_as_it_draws_near_and_far(rig, monkeypatch):
+    """The patch's crop quads are red lines on the radar, as near and far; the hidden
+    readings are dots of their own colour."""
+    e = ui_graph.render_edit(rig.panel)
+    assert graphview.render_add(e, "cloud") is None
+    edit = ui_graph.render_edit(rig.panel)
+    assert graphview.set_cloud_device(edit, e.added, Dev.role) is None
+    assert graphview.set_cloud_crop(ui_graph.render_edit(rig.panel), e.added,
+                                    (crops.CropQuad((0.0, 0.0, 2.0), 1.0, 1.0),)) is None
+    kept = list(radar_profile())
+    for c in range(30, 42):
+        kept[c] = 0
+    lines, dots = [], []
+    real_line, real_dot = imgui.ImDrawList.add_line, imgui.ImDrawList.add_circle_filled
+    monkeypatch.setattr(imgui.ImDrawList, "add_line",
+                        lambda self, a, b, col, th=1.0: (lines.append((col, th)), real_line(self, a, b, col, th))[1])
+    monkeypatch.setattr(imgui.ImDrawList, "add_circle_filled",
+                        lambda self, c, r, col, n=0: (dots.append(col), real_dot(self, c, r, col, n))[1])
+    Pane(rig, monkeypatch, Dev(radar_kept=tuple(kept)), ui_graph.SIDE_W, height=2600)
+    red = ui.u32(ui.RED)
+    assert sum(1 for col, th in lines if col == red and th == 1.5) >= 4 + 4    # near, far, 2 edges; 4 quad edges
+    assert dots.count(ui.u32(ui_kinect.CROPPED_DOT)) >= 12 and dots.count(ui.u32(ui.TEXT)) >= 20

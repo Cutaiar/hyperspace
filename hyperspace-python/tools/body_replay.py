@@ -4,12 +4,14 @@ how it went — the bench every change to the fit is measured on.
 
     uv run python tools/body_replay.py REC.npz [--every 1] [--frames A:B]
         [--weight NAME=W ...] [--iterations N] [--height M] [--sheet OUT.png]
-        [--cols 6] [--log]
+        [--cols 6] [--log] [--crop QUADS]
     uv run python tools/body_replay.py --synthetic [SCENARIO ...] [--sheet OUT.png]
 
 A recording is a `devices.write_clouds` file (`tools/kinect_record.py` makes
 one); with its depth pictures and view the free-space term runs, with its
-accelerometer readings up is gravity's. Each frame is fitted in order, as
+accelerometer readings up is gravity's. `--crop` cuts each frame by crop
+quads (`crops.py`) as a Kinect or cloud entry's `crop` would: a JSON list of
+the entry's tables, or a .json file holding one. Each frame is fitted in order, as
 the tracker would, at the recording's own clock. A synthetic scenario is a
 posed tube figure drawn into depth pictures (`skeleton.figure_depth`), so
 the true joints are known and the error is said too.
@@ -33,7 +35,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hyperspace import devices, kinect
+from hyperspace import crops, devices, kinect
 from hyperspace import skeleton as S
 
 AT = (0.0, -1.0, -0.5)
@@ -75,16 +77,31 @@ def _synthetic(name: str):
         yield i, i / 30, kinect.deproject(d, v.focal, o)[0], d, v, None, truth
 
 
-def _recording(path: Path, every: int, span: tuple[int, int] | None):
+def _recording(path: Path, every: int, span: tuple[int, int] | None,
+               quads: tuple[crops.CropQuad, ...] = ()):
     f = devices.read_clouds(path)
-    v = f.view
-    view = None if v is None else S.View(v["focal"], int(v["width"]), int(v["height"]),
-                                          v["centre"], bool(v["mirror"]), int(v["step"]))
+    view = devices.recording_view(f)
+    if quads and view is None:
+        sys.exit(f"{path.name}: crop needs a recording with its depth pictures and view")
     lo, hi = span or (0, len(f))
     for i in range(lo, min(hi, len(f)), every):
         g = f.gravity(i)
         up = None if g is None or view is None else S.up_from_accel(g, view.mirror)
-        yield (i, i / f.rate, f.frame(i)[0], f.picture(i) if view else None, view, up, None)
+        pts, _, depth = devices.cropped(f, i, quads)
+        yield (i, i / f.rate, pts, depth if view else None, view, up, None)
+
+
+def _crop(text: str | None) -> tuple[crops.CropQuad, ...]:
+    if not text:
+        return ()
+    import json
+
+    p = Path(text)
+    raw = json.loads(p.read_text() if p.suffix == ".json" and p.exists() else text)
+    try:
+        return crops.read(raw)
+    except ValueError as e:
+        sys.exit(f"--crop: {e}")
 
 
 def _draw(depth, view, body, label: str):
@@ -182,7 +199,9 @@ def main() -> None:
     ap.add_argument("--sheet-every", type=int, default=0, help="every n-th frame on the sheet")
     ap.add_argument("--cols", type=int, default=6)
     ap.add_argument("--log", action="store_true")
+    ap.add_argument("--crop", help="crop quads: a JSON list of an entry's tables, or a .json file")
     a = ap.parse_args()
+    quads = _crop(a.crop)
     fit = S.Fit(iterations=a.iterations, height=a.height)
     for kv in a.weight:
         k, _, v = kv.partition("=")
@@ -203,7 +222,7 @@ def main() -> None:
                 sys.exit(f"{name}: not a scenario ({', '.join(SCENARIOS)})")
             frames = list(_synthetic(name))
         else:
-            frames = list(_recording(Path(name), a.every, span))
+            frames = list(_recording(Path(name), a.every, span, quads))
         every = a.sheet_every or max(1, len(frames) // 24)
         run(Path(name).stem, frames, S.Fit(dict(fit.weights), fit.iterations, fit.height),
             a.log, every if a.sheet else 0, tiles)
