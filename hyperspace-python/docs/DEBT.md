@@ -167,10 +167,24 @@ fix deletes the entry and its pointers.
 - **The proper fix:** take the eye of the scene the cloud is wired into (its `ScenePass`), and make one polygon per copy (`MaskPasses.polygon` taking several polygons, or one pass per copy into the same target).
 - **Cost while it stays:** with the cloud in `scene.2` or copied, the mask sits where the first scene's first copy would be, not on the person the audience sees.
 
-### skeleton-accel-axes
 
-- **Where:** `hyperspace/skeleton.py:up_from_accel`
-- **What it does now:** the accelerometer's reading is turned into the cloud's up by an assumed axis convention (its x follows the mirror, its z runs against the cloud's), refused beyond 40° from +y, and signed towards +y. The convention is not checked against a tilted sensor.
-- **The proper fix:** tilt the Kinect to known angles, read `Telemetry.accel`, and fix the mapping (and a test) to what it reads.
-- **Cost while it stays:** with the sensor tilted, a wrong axis sign tilts the floor plane the other way: the floor is not dropped and the feet are pulled into it, or the seed stands the skeleton askew.
+### skeleton-unseen-limbs
 
+- **Where:** `hyperspace/skeleton.py` (`View.seen`, `_unseen`; `TubesToData`, `_confidence`, `search_limbs`, `Skeleton.seed`)
+- **What it does now:** a tube outside the picture is unseen: no data term pulls it, so it is placed only by the bones, limits, collisions and rest terms, and a body cut by the picture's bottom edge is seeded at `HEIGHT_DEFAULT` hung from its head. With the sensor at chest height and the person 2–3 m away, the legs below the knees are never seen; they wander and fold to the knee limit.
+- **The proper fix:** hold an unseen limb at its last seen pose, or straight down along gravity, with a stronger rest term for unseen joints only; take the height from the seen part (shoulder width, head to pelvis) instead of the default.
+- **Cost while it stays:** a body mask whose quad uses the feet (the default, hands and feet) puts its lower corners where the unseen feet were guessed; the height is the default's for anyone whose feet are out of view.
+
+### skeleton-joint-confidence
+
+- **Where:** `hyperspace/skeleton.py:_confidence`, `_weak_limbs`
+- **What it does now:** a joint's confidence is the frame's overall fit times its tubes' coverage, so in a hard pose (arms reached towards the sensor, rms 4–5 cm) every joint sits near `LIMB_WEAK` and all four limbs are searched afresh every frame.
+- **The proper fix:** a joint's confidence from its own tubes' residuals and coverage only, so only the limb that is wrong is searched.
+- **Cost while it stays:** the settle takes about 55 ms a frame in such poses (about 20 ms otherwise), so the worker drops frames and fits about 18 a second while they last.
+
+### skeleton-touching-furniture
+
+- **Where:** `hyperspace/skeleton.py:foreground`
+- **What it does now:** the person is the part of the depth picture standing in front of its surroundings. A person touching the furniture beside them (leaning on a couch's arm at its depth) is one surface with it, that part is not in front along most of its outline, and no person is found until they step away.
+- **The proper fix:** a background learned per pixel (the farthest depth seen while the person moves, decaying slowly) beside the parts: a part's pixels nearer than the background are the person's even where they touch furniture.
+- **Cost while it stays:** in a recording walking past a couch, about a second of no body each time the person brushes its arm.

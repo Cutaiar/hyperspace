@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import math
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -234,6 +234,12 @@ class View:
         k = self.focal / np.where(z > 1e-6, z, 1e-6)
         return q[..., 0] * k + self.width / 2, self.height / 2 - q[..., 1] * k, z
 
+    def seen(self, p: np.ndarray) -> np.ndarray:
+        """Whether each cloud-frame point lies inside the picture, in front
+        of the sensor: a tube outside it is unseen, not in empty air."""
+        u, w, z = self.pixels(p)
+        return (z > 0.1) & (u >= 0) & (u < self.width) & (w >= 0) & (w < self.height)
+
 
 # ---------------------------------------------------------------- synthetic depth
 
@@ -302,14 +308,17 @@ FLOOR_BAND = 0.02        # metres: the floor's search bins
 FLOOR_LOW = 0.45         # metres: the floor is looked for this far above the lowest point
 FLOOR_CELLS = 25         # 10 cm cells a band must cover to be ground, not feet
 FLOOR_CLEAR = 0.05       # metres above the floor's surface that are dropped with it
+FLOOR_UNDER = 0.01       # a band with more than this share of the cloud below it is no floor
 
 
 def up_from_accel(accel, mirror: bool) -> np.ndarray | None:
     """Up in the cloud's frame from the accelerometer's reading (m/s², the
     sensor's axes, `Telemetry.accel`), or None when there is none or it is
     more than 40° from the cloud's +y (the sensor tilts ±31° at most): the
-    sign is taken so up is towards +y. The reading's x follows the cloud's
-    mirror and its z the sensor's depth, which the cloud's z runs against."""
+    sign is taken so up is towards +y. The reading's x and z both run
+    against the unmirrored cloud's (checked against the floor's plane on a
+    model 1414 tilted to ±20°: x by the base's roll, z by the tilt), and its
+    x flips again with the mirror."""
     if accel is None:
         return None
     a = np.asarray(accel, np.float64).reshape(3)
@@ -317,7 +326,7 @@ def up_from_accel(accel, mirror: bool) -> np.ndarray | None:
     if not math.isfinite(n) or n < 1.0:
         return None
     u = a / n
-    u = np.array([-u[0] if mirror else u[0], u[1], -u[2]])     # DEBT: skeleton-accel-axes
+    u = np.array([u[0] if mirror else -u[0], u[1], -u[2]])
     if u[1] < 0:
         u = -u
     return u if u[1] >= math.cos(math.radians(40.0)) else None
@@ -328,7 +337,8 @@ def floor_height(points: np.ndarray, up: np.ndarray) -> float | None:
     the lowest part of the cloud is not a floor: the densest
     `FLOOR_BAND` band within `FLOOR_LOW` of the lowest point, if it covers
     at least `FLOOR_CELLS` cells of 10 cm across — a pair of feet covers a
-    handful."""
+    handful — and has almost nothing under it (`FLOOR_UNDER`): a seat or a
+    table with legs below it is not the floor."""
     if len(points) < 50:
         return None
     hgt = points @ up
@@ -346,7 +356,10 @@ def floor_height(points: np.ndarray, up: np.ndarray) -> float | None:
     cells = len(np.unique(flat[:, 0] * 100_003 + flat[:, 1]))
     if cells < FLOOR_CELLS:
         return None
-    return lo + (k + 0.5) * FLOOR_BAND
+    surface = lo + (k + 0.5) * FLOOR_BAND
+    if np.count_nonzero(hgt < surface - 2 * FLOOR_BAND - FLOOR_CLEAR) > FLOOR_UNDER * len(hgt):
+        return None
+    return surface
 
 
 def _keys(cells: np.ndarray) -> np.ndarray:
@@ -387,12 +400,121 @@ def largest_blob(cells: np.ndarray, counts: np.ndarray) -> np.ndarray:
     return lab == int(np.argmax(sums))
 
 
+JUMP = 0.03              # metres: neighbouring pixels further apart than this…
+JUMP_Z2 = 0.015          # …plus this times their depth squared (the sensor's own step) are two surfaces
+FRONT = 0.6              # a part nearer than its neighbours along this share of its outline stands in front
+CUT_ROWS = 3             # a blob within this many cloud rows of the picture's edge runs off it
+
+
+def _components(valid: np.ndarray, d: np.ndarray):
+    """The depth grid `d` (h, w metres) split into parts at depth jumps
+    (`JUMP`, `JUMP_Z2`): each pixel's part label (h·w,), smallest pixel index
+    of its part, and the grid's 4-neighbour edges (i, j) between valid pixels
+    with whether each is cut."""
+    h, w = d.shape
+    idx = np.arange(h * w).reshape(h, w)
+    dv = d.ravel()
+    vv = valid.ravel()
+    ei = np.concatenate([idx[:, :-1].ravel(), idx[:-1, :].ravel()])
+    ej = np.concatenate([idx[:, 1:].ravel(), idx[1:, :].ravel()])
+    both = vv[ei] & vv[ej]
+    ei, ej = ei[both], ej[both]
+    z = np.minimum(dv[ei], dv[ej])
+    cut = np.abs(dv[ei] - dv[ej]) > JUMP + JUMP_Z2 * z * z
+    li, lj = ei[~cut], ej[~cut]
+    parent = np.arange(h * w)
+    while True:
+        pi, pj = parent[li], parent[lj]
+        diff = pi != pj
+        if not diff.any():
+            break
+        np.minimum.at(parent, np.maximum(pi, pj)[diff], np.minimum(pi, pj)[diff])
+        while True:                       # every pixel straight to its root
+            pp = parent[parent]
+            if np.array_equal(pp, parent):
+                break
+            parent = pp
+    return parent, ei, ej, cut
+
+
+def foreground(points: np.ndarray, depth: np.ndarray, view: View,
+               drop: np.ndarray | None = None) -> np.ndarray:
+    """Which of a cloud's points (N, 3) are the person, from the depth
+    picture they were made of: the picture split into parts at depth jumps
+    (`_components`), and the largest part by area that stands in front of
+    its neighbours along most of its outline (`FRONT`) kept — a person in a
+    room hides the wall and the furniture round them; the wall and the
+    furniture are hidden by the person. A part running from the picture's
+    left edge to its right is the room, never the person. Smaller parts in front of the kept
+    one and touching it (an arm reached towards the sensor) join it. With
+    no part in front of its surroundings — an empty room, or a person
+    touching the furniture beside them, one surface with it — no point is
+    kept. Points flagged in `drop` (the floor) are no part's. A boolean
+    (N,)."""
+    pts = np.asarray(points, np.float64)
+    if len(pts) == 0:
+        return np.zeros(0, bool)
+    dw = depth.shape[1]
+    sx = dw / view.width
+    k = max(1, round(view.step * sx))           # one grid pixel a cloud point
+    d = depth[::k, ::k].astype(np.float64) * 0.001
+    gh, gw = d.shape
+    u, w, _ = view.pixels(pts)
+    col = np.clip(np.round(u * sx / k).astype(np.int64), 0, gw - 1)
+    row = np.clip(np.round(w * sx / k).astype(np.int64), 0, gh - 1)
+    cell = row * gw + col
+    valid = d > 0
+    if drop is not None and drop.any():
+        valid.ravel()[cell[drop]] = False
+    lab, ei, ej, cut = _components(valid, d)
+    vv = valid.ravel()
+    dv = d.ravel()
+    n = gh * gw
+    area = np.bincount(lab[vv], weights=dv[vv] ** 2, minlength=n)
+    ci, cj = ei[cut], ej[cut]
+    near_i = dv[ci] < dv[cj]
+    front = (np.bincount(lab[ci][near_i], minlength=n)
+             + np.bincount(lab[cj][~near_i], minlength=n)).astype(np.float64)
+    behind = (np.bincount(lab[ci][~near_i], minlength=n)
+              + np.bincount(lab[cj][near_i], minlength=n)).astype(np.float64)
+    share = (front + 1.0) / (front + behind + 1.0)
+    side = valid.copy()
+    side[:, 1:-1] = False
+    lr = lab.reshape(gh, gw)
+    wide = np.zeros(n, bool)
+    wide[np.intersect1d(lr[:, 0][side[:, 0]], lr[:, -1][side[:, -1]])] = True
+    ok = (area > 0) & (share >= FRONT) & ~wide
+    if not ok.any():
+        return np.zeros(len(pts), bool)
+    keep = np.zeros(n, bool)
+    keep[int(np.argmax(np.where(ok, area, -1.0)))] = True
+    for _ in range(3):
+        li, lj = lab[ci], lab[cj]
+        a_in, b_in = keep[li], keep[lj]
+        # parts touching the kept ones across a cut, nearer than them there
+        out_a = b_in & ~a_in & near_i
+        out_b = a_in & ~b_in & ~near_i
+        cand = np.bincount(li[out_a], minlength=n) + np.bincount(lj[out_b], minlength=n)
+        away = (np.bincount(li[b_in & ~a_in & ~near_i], minlength=n)
+                + np.bincount(lj[a_in & ~b_in & near_i], minlength=n))
+        add = (cand > away) & (share >= 0.5) & ~keep
+        if not add.any():
+            break
+        keep |= add
+    mine = keep[lab[cell]] & vv[cell]
+    if drop is not None:
+        mine &= ~drop
+    return mine
+
+
 @dataclass(frozen=True)
 class Reduced:
     """A cloud reduced for the fit: the blob's voxel `centroids` (k, 3) and
     `counts` (k,), the blob's own `points`, the floor's surface height
-    along `up` (None: no floor seen), and `extent` (lowest and highest point
-    of the blob along `up`)."""
+    along `up` (None: no floor seen), `extent` (lowest and highest point
+    of the blob along `up`), `cut`: the blob runs off the picture's
+    bottom edge, so its lowest point is not its soles, and `cut_top`: off
+    its top edge, so its highest point is not the top of its head."""
 
     centroids: np.ndarray
     counts: np.ndarray
@@ -400,17 +522,39 @@ class Reduced:
     up: np.ndarray
     floor: float | None
     extent: tuple[float, float]
+    cut: bool = False
+    cut_top: bool = False
 
 
-def reduce(points: np.ndarray, up=(0.0, 1.0, 0.0), cell: float = CELL) -> Reduced:
+def reduce(points: np.ndarray, up=(0.0, 1.0, 0.0), cell: float = CELL,
+           depth: np.ndarray | None = None, view: View | None = None) -> Reduced:
     """The fit's points from a cloud (N, 3, cloud frame): the floor dropped
-    (`floor_height`), the largest connected blob kept (`largest_blob`, one
-    actor) and averaged into `cell`-metre voxels."""
+    (`floor_height`), one actor kept and averaged into `cell`-metre voxels.
+    With the depth picture the cloud was made of (and its `view`), the actor
+    is the part of the picture standing in front of the rest
+    (`foreground`); without, the largest connected blob of voxels
+    (`largest_blob`)."""
     up = np.asarray(up, np.float64)
     up = up / np.linalg.norm(up)
     pts = np.asarray(points, np.float64).reshape(-1, 3)
     pts = pts[np.isfinite(pts).all(axis=1)]
     fl = floor_height(pts, up)
+    if depth is not None and view is not None and len(pts):
+        low = (pts @ up <= fl + FLOOR_CLEAR) if fl is not None else None
+        pts = pts[foreground(pts, depth, view, low)]
+        if len(pts) == 0:
+            z = np.zeros((0, 3))
+            return Reduced(z, np.zeros(0), z, up, fl, (0.0, 0.0))
+        cells = np.floor(pts / cell).astype(np.int64)
+        uk, inv, cnt = np.unique(_keys(cells), return_inverse=True, return_counts=True)
+        sums = np.zeros((len(uk), 3))
+        np.add.at(sums, inv, pts)
+        hgt = pts @ up
+        rows = view.pixels(pts)[1]
+        edge = CUT_ROWS * view.step
+        cut = fl is None and float(rows.max()) >= view.height - edge
+        return Reduced(sums / cnt[:, None], cnt.astype(np.float64), pts, up, fl,
+                       (float(hgt.min()), float(hgt.max())), cut, float(rows.min()) <= edge)
     if fl is not None:
         pts = pts[pts @ up > fl + FLOOR_CLEAR]
     if len(pts) == 0:
@@ -472,6 +616,14 @@ def _put(jac: np.ndarray, rows: np.ndarray, joints: np.ndarray, vec: np.ndarray)
     """Add `vec` (m, 3) into the Jacobian's rows at each row's joint's columns."""
     cols = 3 * joints[:, None] + np.arange(3)[None]
     np.add.at(jac, (rows[:, None], cols), vec)
+
+
+def _unseen(q: np.ndarray, s) -> np.ndarray:
+    """Which points (…, 3) fall outside the picture (`View.seen`); none
+    without a view."""
+    if s.view is None:
+        return np.zeros(q.shape[:-1], bool)
+    return ~s.view.seen(q)
 
 
 def _cauchy(e: np.ndarray, sigma: float) -> np.ndarray:
@@ -551,7 +703,8 @@ TUBE_SAMPLES = np.array([0.125, 0.375, 0.625, 0.875])
 class TubesToData(Term):
     """Each tube wants points along its length: samples on its axis each
     want a centroid within its radius. Without it, a limb that drifts into
-    empty air costs nothing."""
+    empty air costs nothing. A sample outside the picture is unseen, not in
+    empty air, and wants nothing."""
 
     name, label = "coverage", "tubes → data"
     sigma = 0.12
@@ -572,6 +725,7 @@ class TubesToData(Term):
         ar = np.arange(m)
         d = np.sqrt(dist[ar, j])
         e = np.maximum(d - s.sizes[ti] - self.slack, 0.0)
+        e[_unseen(q, s)] = 0.0
         u = diff[ar, j] / np.maximum(d, 1e-9)[:, None]
         wt = _cauchy(e, self.sigma) * math.sqrt(_DATA_N / m) * 1.5
         jac = _rows(m)
@@ -912,7 +1066,7 @@ def search_limbs(p: np.ndarray, s: Suggestions, limbs=None) -> np.ndarray:
         on1 = (g1 < SEARCH_NEAR) & (g1 >= -SEARCH_INSIDE) & ok[:, None]
         got1 = (w[:, None] * on1).sum(axis=0) - (w[:, None] * (g1 < -SEARCH_INSIDE)).sum(axis=0)
         q1 = a + samples[None, :, None] * (elb - a)[:, None]
-        air1 = _air(q1, c, rad[u]).sum(axis=1)
+        air1 = (_air(q1, c, rad[u]) & ~_unseen(q1, s)).sum(axis=1)
         # …and the elbow or knee nearer where it hangs at rest: an arm bent
         # towards the sensor shows the same points with elbow and wrist swapped
         rest_mid = p[J["pelvis"]] + (REST[mid] - REST[J["pelvis"]]) * s.height @ basis
@@ -927,7 +1081,7 @@ def search_limbs(p: np.ndarray, s: Suggestions, limbs=None) -> np.ndarray:
         got = ((w[:, None] * (((g2 < SEARCH_NEAR) & (g2 >= -SEARCH_INSIDE) & ok[:, None]) | mine)).sum(axis=0)
                - (w[:, None] * ((g2 < -SEARCH_INSIDE) | inside)).sum(axis=0))
         q2 = e0[:, None] + samples[None, :, None] * (e1 - e0)[:, None]
-        air2 = _air(q2, c, rad[lo]).sum(axis=1)
+        air2 = (_air(q2, c, rad[lo]) & ~_unseen(q2, s)).sum(axis=1)
         score = got - air_w * (air2 + np.repeat(air1[best], len(DIRECTIONS)))
         # a straight limb a hair ahead of a bent one with the same points: the
         # elbow or knee bent backwards is never preferred to straight
@@ -979,6 +1133,7 @@ class Body:
 ITERATIONS = 6           # the settle's budget per frame
 SEED_ITERATIONS = 30     # …and when it is placed anew
 SEED_HEIGHTS = (1.0, 0.97, 0.91, 0.85)    # a fresh seed tries the blob's height times these
+CUT_HEIGHTS = (1.0, 0.94, 1.06)            # …and a blob with no feet in view the default's
 HEAD_TOP = 0.99          # the top of the rest pose's head, in heights
 MIN_CENTROIDS = 25       # fewer: no blob, no body
 LOST_FRAMES = 8          # this many frames below `LOST_BELOW`: lost
@@ -1008,9 +1163,12 @@ def _confidence(p: np.ndarray, s: Suggestions) -> tuple[float, np.ndarray, float
     ti = np.repeat(np.arange(NT), len(TUBE_SAMPLES))
     q = p[TUBE_A[ti]] + tt[:, None] * (p[TUBE_B[ti]] - p[TUBE_A[ti]])
     d = np.sqrt(((q[:, None] - c[None]) ** 2).sum(axis=2).min(axis=1))
-    covered = (d < s.sizes[ti] + 0.06).reshape(NT, -1).mean(axis=1)
+    seen = ~_unseen(q, s).reshape(NT, -1)
+    hits = (d < s.sizes[ti] + 0.06).reshape(NT, -1) & seen
+    looked = seen.sum(axis=1)
+    covered = hits.sum(axis=1) / np.maximum(looked, 1)
     fit = max(0.0, min(1.0, 1.0 - (rms - 0.015) / 0.06))
-    overall = fit * float(np.mean(covered)) ** 0.5
+    overall = fit * float(np.mean(covered[looked > 0]) if looked.any() else 0.0) ** 0.5
     per = np.zeros(NJ)
     cnt = np.zeros(NJ)
     np.add.at(per, TUBE_A, covered)
@@ -1022,9 +1180,12 @@ def _confidence(p: np.ndarray, s: Suggestions) -> tuple[float, np.ndarray, float
 
 def _weak_limbs(p: np.ndarray, s: Suggestions, per: np.ndarray) -> list[int]:
     """The limbs worth searching afresh: an end joint that lost its points
-    (confidence below `LIMB_WEAK`), or more than `LIMB_STRAY` of the body's
-    points left unexplained nearest the limb's root."""
-    weak = {i for i, (_, mid, end, _, _) in enumerate(LIMBS) if min(per[mid], per[end]) < LIMB_WEAK}
+    (confidence below `LIMB_WEAK`) while the limb is in the picture — a limb
+    below its edge has no points to find — or more than `LIMB_STRAY` of the
+    body's points left unexplained nearest the limb's root."""
+    out = _unseen(p, s)     # DEBT: skeleton-joint-confidence
+    weak = {i for i, (_, mid, end, _, _) in enumerate(LIMBS)
+            if min(per[mid], per[end]) < LIMB_WEAK and not (out[mid] and out[end])}
     c, w = s.centroids, s.counts
     gap = _gaps(c, p[TUBE_A], p[TUBE_B], s.sizes).min(axis=1)
     stray = gap > 0.06
@@ -1079,16 +1240,25 @@ class Skeleton:
         (`_place`). It is sized by the fit's height when it has one; else the
         blob's height is tried as the person's and as `SEED_HEIGHTS` of it
         (raised hands make a blob taller than its person), and the closest
-        fit kept."""
+        fit kept. A blob cut by the picture's bottom or top edge
+        (`Reduced.cut`, `cut_top`) says nothing of its height: `CUT_HEIGHTS`
+        of `HEIGHT_DEFAULT` are tried, hung from the blob's top when only its
+        feet are out of the picture, else stood on its soles."""
         lo, hi = red.extent
         soles = red.floor if red.floor is not None else lo - 0.02
         tall = (hi - soles) / HEAD_TOP
-        sizes = ((self.fit.height,) if self.fit.height else
-                 tuple(dict.fromkeys(min(max(tall * f, HEIGHT_MIN), HEIGHT_MAX)
-                                     for f in SEED_HEIGHTS)))
+        if self.fit.height:
+            sizes: tuple = (self.fit.height,)
+        elif red.cut or red.cut_top:
+            sizes = tuple(HEIGHT_DEFAULT * f for f in CUT_HEIGHTS)
+        else:
+            sizes = tuple(dict.fromkeys(min(max(tall * f, HEIGHT_MIN), HEIGHT_MAX)
+                                        for f in SEED_HEIGHTS))
         tried = []
         for h in sizes:
             self.height = float(h)
+            if red.cut and not red.cut_top:          # DEBT: skeleton-unseen-limbs
+                soles = hi - h * HEAD_TOP
             p = self._place(self._upright(red, soles), red, depth, view,
                             SEED_ITERATIONS if len(sizes) == 1 else SEED_ITERATIONS // 2)
             conf, _, rms = _confidence(p, self._suggest(red, depth, view, p, p, 1 / 30))
@@ -1147,7 +1317,7 @@ class Skeleton:
             self.mirror = bool(mirror)
         elif view is not None:
             self.mirror = view.mirror
-        red = reduce(points, (0.0, 1.0, 0.0) if up is None else up)
+        red = reduce(points, (0.0, 1.0, 0.0) if up is None else up, depth=depth, view=view)
         dt = 1 / 30 if self.t is None else min(max(t - self.t, 1e-3), 0.5)
         self.t = t
         k = len(red.centroids)
@@ -1176,14 +1346,20 @@ class Skeleton:
         p, costs = settle(pred, s, self.fit.weights, n)
         conf, per, rms = _confidence(p, s)
         weak = _weak_limbs(p, s, per)
+        jumped: list[int] = []
         if weak:
             q = search_limbs(p, s, weak)
-            q, qc = settle(q, s, self.fit.weights, n)
-            c2, per2, rms2 = _confidence(q, s)
+            # a limb placed afresh is a jump: held to where it was placed, not
+            # pulled back by the prediction and the speed limit of the old pose
+            sq = replace(s, predicted=q, previous=q)
+            q, qc = settle(q, sq, self.fit.weights, n)
+            c2, per2, rms2 = _confidence(q, sq)
             if c2 > conf:
                 p, costs, conf, per, rms = q, qc, c2, per2, rms2
+                jumped = [j for k in weak for j in LIMBS[k][1:3]]
         moved = (p - prev) / dt
         self.velocity = VELOCITY_KEEP * self.velocity + (1 - VELOCITY_KEEP) * moved
+        self.velocity[jumped] = 0.0
         self.pose, self.confidence = p, conf
         self.low = self.low + 1 if conf < LOST_BELOW else 0
         if self.low >= LOST_FRAMES:

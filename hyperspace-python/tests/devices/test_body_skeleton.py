@@ -109,6 +109,92 @@ def test_feet_are_not_a_floor():
     assert S.reduce(pts).floor is None
 
 
+def test_a_seat_with_legs_under_it_is_not_a_floor():
+    """A wide flat band with much of the cloud below it — a seat over the
+    person's legs — is not taken for the floor."""
+    pts, _, _ = _cloud(S.figure(1.75, AT, mirror=True), floor=None)
+    seat = np.random.default_rng(2).uniform((-1.0, -0.55, -1.2), (1.0, -0.53, -0.7), (3000, 3))
+    both = np.vstack([pts, seat]).astype(np.float64)
+    assert S.floor_height(both, np.array([0.0, 1.0, 0.0])) is None
+
+
+def test_with_the_picture_the_person_is_kept_not_the_wall_behind():
+    """A wall inside `far` is most of the cloud; with the depth picture the
+    person, standing in front of it, is what is kept."""
+    truth = S.figure(1.75, AT, mirror=True, raise_l=70)
+    pts, d, v = _cloud(truth, wall=3.2)
+    assert S.reduce(pts).points[:, 2].min() < -1.1          # without the picture: the wall
+    red = S.reduce(pts, depth=d, view=v)
+    assert 200 < len(red.centroids) < 1000
+    assert red.points[:, 2].min() > -0.75                     # nothing of the wall (z −1.2)
+    hand = truth[S.J["l_wrist"]]
+    assert np.linalg.norm(red.points - hand, axis=1).min() < 0.06
+
+
+def test_arms_reached_towards_the_sensor_stay_with_the_person():
+    """Forearms held out in front of the chest are parts of their own on
+    the depth picture (a jump to the chest behind them); they are in front
+    of the kept part and touch it, so they join it."""
+    truth = S.figure(1.75, AT, mirror=True, reach_l=90, reach_r=90)
+    pts, d, v = _cloud(truth, wall=3.2)
+    red = S.reduce(pts, depth=d, view=v)
+    for w in ("l_wrist", "r_wrist"):
+        assert np.linalg.norm(red.points - truth[S.J[w]], axis=1).min() < 0.06
+    assert red.points[:, 2].min() > -0.75
+
+
+def test_an_empty_room_is_no_person():
+    """A room with nobody in it — a wall inside `far` and a box standing on
+    the floor in front of it, both spanning or touching the room — keeps
+    no point, and the skeleton finds no body."""
+    v = _view()
+    depth = np.full((v.height, v.width), 3200, np.uint16)
+    depth[300:, :] = 2600                     # a low couch across the whole picture
+    o = kinect.Options(mirror=True, centre=2.0, step=2, near=0.5, far=3.5)
+    pts, _ = kinect.deproject(depth, v.focal, o)
+    red = S.reduce(pts, depth=depth, view=v)
+    assert len(red.centroids) == 0
+    assert S.Skeleton().step(pts, 0.0, 0, depth=depth, view=v) is None
+    wall = np.full((v.height, v.width), 3200, np.uint16)
+    pts, _ = kinect.deproject(wall, v.focal, o)
+    assert len(S.reduce(pts, depth=wall, view=v).centroids) == 0
+
+
+def test_a_person_whose_head_leaves_the_picture_keeps_a_persons_height():
+    """Standing close with the sensor tilted down, the head runs off the
+    picture's top: the blob's top is not the head's, so the seed is sized at
+    the default height on the soles, not shrunk to what is seen."""
+    v = _view()
+    truth = S.figure(1.75, (0.05, -0.55, 0.3), mirror=True)       # 1.7 m away, feet in view
+    d = S.figure_depth(truth, v, floor=None, wall=None)
+    o = kinect.Options(mirror=True, centre=2.0, step=2, near=0.5, far=3.5)
+    pts, _ = kinect.deproject(d, v.focal, o)
+    red = S.reduce(pts, depth=d, view=v)
+    assert red.cut_top and not red.cut
+    sk = S.Skeleton()
+    sk.step(pts, 0.0, 0, depth=d, view=v)
+    assert sk.height == pytest.approx(1.75, abs=0.12)
+
+
+def test_a_person_whose_legs_leave_the_picture_is_hung_from_the_head():
+    """Standing close, the legs run off the picture's bottom: the blob's
+    height is not the person's. The seed takes the default height from the
+    head down; the legs below the picture are unseen, not in empty air, so
+    they are not pulled up into view."""
+    truth = S.figure(1.75, (0.05, -1.0, 0.4), mirror=True)
+    pts, d, v = _cloud(truth, floor=None)
+    red = S.reduce(pts, depth=d, view=v)
+    assert red.cut
+    sk = S.Skeleton()
+    for i in range(6):
+        b = sk.step(pts, i / 30, i, depth=d, view=v)
+    assert b.state == "tracking" and b.confidence > 0.6
+    assert sk.height == pytest.approx(1.75, abs=0.12)
+    top = ("head", "neck", "l_shoulder", "r_shoulder", "l_elbow", "r_elbow")
+    assert max(_err(b, truth)[S.J[n]] for n in top) < 0.08
+    assert b.joint("l_ankle")[1] < -0.7 and b.joint("r_ankle")[1] < -0.7
+
+
 def test_up_from_the_accelerometer():
     """Gravity's reading gives up in the cloud's frame, signed towards +y,
     its x flipped with the mirror; a reading far from vertical or missing is
@@ -117,8 +203,26 @@ def test_up_from_the_accelerometer():
     assert S.up_from_accel((0.0, 0.0, 0.0), True) is None
     assert np.allclose(S.up_from_accel((0.0, -9.8, 0.0), False), (0, 1, 0))
     tilt = (math.sin(0.3) * 9.8, math.cos(0.3) * 9.8, 0.0)
-    assert S.up_from_accel(tilt, False)[0] > 0 > S.up_from_accel(tilt, True)[0]
+    assert S.up_from_accel(tilt, False)[0] < 0 < S.up_from_accel(tilt, True)[0]
     assert S.up_from_accel((9.8, 0.0, 0.0), False) is None
+
+
+@pytest.mark.parametrize("accel, floor", [
+    # a model 1414 tilted down 15°, 20° and 25°, its base rolled about 1.6°:
+    # the reading, and the floor's normal fitted to the unmirrored cloud
+    ((0.257, 9.288, -2.294), (-0.028, 0.980, 0.198)),
+    ((0.238, 8.995, -3.272), (-0.027, 0.949, 0.315)),
+    ((0.251, 8.687, -4.017), (-0.033, 0.925, 0.379)),
+])
+def test_up_from_the_accelerometer_is_the_real_floors_normal(accel, floor):
+    """On the real sensor, up from the accelerometer is the floor's normal
+    in the cloud, within the few degrees the assumed focal length tilts a
+    plane by, the base's roll on the same side; mirrored, its x turns over."""
+    f = np.asarray(floor) / np.linalg.norm(floor)
+    up = S.up_from_accel(accel, False)
+    assert math.degrees(math.acos(min(1.0, float(up @ f)))) < 4.0
+    assert np.sign(up[0]) == np.sign(f[0]) and np.sign(up[2]) == np.sign(f[2])
+    assert np.allclose(S.up_from_accel(accel, True), up * (-1, 1, 1))
 
 
 # ---------------------------------------------------------------- each term alone
