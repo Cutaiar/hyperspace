@@ -23,7 +23,7 @@ juce_add_plugin(HyperspaceProbe
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD TRUE)
 
-target_sources(HyperspaceProbe PRIVATE Source/Probe.cpp)
+target_sources(HyperspaceProbe PRIVATE Source/Probe.cpp Source/EventTap.mm)
 target_compile_definitions(HyperspaceProbe PUBLIC
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(HyperspaceProbe PRIVATE

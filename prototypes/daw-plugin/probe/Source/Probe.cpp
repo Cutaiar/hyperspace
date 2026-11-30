@@ -4,6 +4,7 @@
 // a plugin window receive.
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "EventTap.h"
 
 namespace
 {
@@ -63,10 +64,11 @@ public:
 };
 
 class ProbeEditor final : public juce::AudioProcessorEditor,
-                          private juce::KeyListener
+                          private juce::KeyListener,
+                          private juce::Timer
 {
 public:
-    explicit ProbeEditor (ProbeProcessor& p) : AudioProcessorEditor (p)
+    explicit ProbeEditor (ProbeProcessor& p) : AudioProcessorEditor (p), proc (p)
     {
         host = juce::PluginHostType().getHostDescription();
         log ("editor opened in " + host);
@@ -80,9 +82,14 @@ public:
 
         slider.setRange (0.0, 1.0);
         slider.setValue (p.slot->get(), juce::dontSendNotification);
-        slider.onDragStart = [&p] { p.slot->beginChangeGesture(); };
-        slider.onValueChange = [this, &p] { p.slot->setValueNotifyingHost ((float) slider.getValue()); };
-        slider.onDragEnd = [&p] { p.slot->endChangeGesture(); };
+        slider.onDragStart = [this, &p] { log ("slot 1 gesture begin"); p.slot->beginChangeGesture(); };
+        slider.onValueChange = [this, &p]
+        {
+            p.slot->setValueNotifyingHost ((float) slider.getValue());
+            lastSlot = p.slot->get();
+        };
+        slider.onDragEnd = [this, &p] { p.slot->endChangeGesture(); log ("slot 1 gesture end at " + juce::String (p.slot->get(), 3)); };
+        lastSlot = p.slot->get();
         addAndMakeVisible (slider);
 
         view.setMultiLine (true);
@@ -93,12 +100,47 @@ public:
         setWantsKeyboardFocus (true);
         addKeyListener (this);
         field.addKeyListener (this);
+        addMouseListener (this, true);
+        startTimerHz (10);
         setResizable (true, true);
         setResizeLimits (400, 300, 2400, 1600);
         setSize (760, 520);
     }
 
-    ~ProbeEditor() override { log ("editor closed"); }
+    ~ProbeEditor() override
+    {
+        stopTimer();
+        removeEventTap (tap);
+        log ("editor closed");
+    }
+
+    void timerCallback() override
+    {
+        // The host's own changes to Slot 1 (automation, a linked controller).
+        auto v = proc.slot->get();
+        if (std::abs (v - lastSlot) > 1.0e-4f)
+        {
+            log ("HOST set slot 1 to " + juce::String (v, 3));
+            lastSlot = v;
+            slider.setValue (v, juce::dontSendNotification);
+        }
+        // The native view exists once the host has put the editor in its window.
+        auto* peer = getPeer();
+        void* nsview = peer != nullptr ? peer->getNativeHandle() : nullptr;
+        if (tap == nullptr && nsview != nullptr)
+        {
+            tap = installEventTap (nsview, [this] (const juce::String& s) { log (s); });
+            log ("event tap on; window " + describeHostWindow (nsview));
+        }
+        if (nsview != nullptr)
+        {
+            // The key-window flag flips on every click; log only a change of window, size or scale.
+            auto w = describeHostWindow (nsview);
+            auto noKey = w.replace (" key", "");
+            if (noKey != lastWindow) log ("window now " + w);
+            lastWindow = noKey;
+        }
+    }
 
     void paint (juce::Graphics& g) override { g.fillAll (juce::Colour (0xff101014)); }
 
@@ -111,40 +153,65 @@ public:
         slider.setBounds (r.removeFromTop (24));
         r.removeFromTop (6);
         view.setBounds (r);
+        auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
         log ("size " + juce::String (getWidth()) + "x" + juce::String (getHeight())
-             + " scale " + juce::String (juce::Component::getApproximateScaleFactorForComponent (this)));
+             + " display scale " + (display != nullptr ? juce::String (display->scale, 1) : juce::String ("?"))
+             + " component scale " + juce::String (juce::Component::getApproximateScaleFactorForComponent (this), 2));
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
         log ("mouse down " + juce::String (e.mods.isPopupMenu() ? "right" : "left")
-             + " at " + e.position.toString() + " mods " + describe (e.mods));
-        grabKeyboardFocus();
+             + " on " + name (e.eventComponent) + " at " + e.getEventRelativeTo (this).position.toString()
+             + " mods " + describe (e.mods) + " clicks " + juce::String (e.getNumberOfClicks()));
+        if (e.eventComponent == this) grabKeyboardFocus();
     }
 
-    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
+    void mouseUp (const juce::MouseEvent& e) override
     {
-        log ("wheel " + juce::String (w.deltaX) + ", " + juce::String (w.deltaY)
-             + (w.isSmooth ? " smooth" : ""));
+        log ("mouse up on " + name (e.eventComponent));
+    }
+
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        log ("wheel on " + name (e.eventComponent) + " dx " + juce::String (w.deltaX, 4) + " dy " + juce::String (w.deltaY, 4)
+             + (w.isSmooth ? " smooth" : "") + (w.isInertial ? " inertial" : ""));
     }
 
     void modifierKeysChanged (const juce::ModifierKeys& m) override { log ("modifiers " + describe (m)); }
-    void focusGained (FocusChangeType) override { log ("focus gained"); }
-    void focusLost (FocusChangeType) override { log ("focus lost"); }
+    void focusGained (FocusChangeType) override { log ("focus gained (editor)"); }
+    void focusLost (FocusChangeType) override { log ("focus lost (editor)"); }
+    void focusOfChildComponentChanged (FocusChangeType) override
+    {
+        auto* f = juce::Component::getCurrentlyFocusedComponent();
+        log ("focus now on " + (f != nullptr ? name (f) : juce::String ("nothing")));
+    }
 
 private:
     bool keyPressed (const juce::KeyPress& k, juce::Component* from) override
     {
-        log ("key " + k.getTextDescription() + "  code " + juce::String (k.getKeyCode())
+        if (from != &field && from != this) return false;
+        if (from == this && getCurrentlyFocusedComponent() == &field) return false; // already logged on field
+        log ("PLUGIN key " + k.getTextDescription() + "  code " + juce::String (k.getKeyCode())
              + "  char " + juce::String::toHexString ((int) k.getTextCharacter())
              + "  on " + (from == &field ? juce::String ("field") : juce::String ("editor")));
         return false;
     }
 
-    bool keyStateChanged (bool down, juce::Component*) override
+    bool keyStateChanged (bool down, juce::Component* from) override
     {
-        log (juce::String ("key state ") + (down ? "down" : "up"));
+        if (from == this) log (juce::String ("PLUGIN key state ") + (down ? "down" : "up"));
         return false;
+    }
+
+    juce::String name (juce::Component* c) const
+    {
+        if (c == &field) return "field";
+        if (c == &slider || (c != nullptr && slider.isParentOf (c))) return "slider";
+        if (c == &view || (c != nullptr && view.isParentOf (c))) return "log";
+        if (c == &title) return "title";
+        if (c == this) return "editor";
+        return "other";
     }
 
     void log (const juce::String& s)
@@ -158,6 +225,10 @@ private:
         }
     }
 
+    ProbeProcessor& proc;
+    void* tap = nullptr;
+    float lastSlot = 0.0f;
+    juce::String lastWindow;
     juce::String host;
     juce::Label title;
     juce::TextEditor field, view;

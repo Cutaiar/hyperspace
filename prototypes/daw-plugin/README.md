@@ -11,14 +11,16 @@ text field, a slider on its one parameter (`Slot 1`) and a log of every
 key, modifier, focus, mouse and wheel event it gets; the log is also
 appended to `~/Library/Logs/HyperspaceProbe.log`.
 
-Build on the Mac (Xcode's command line tools and CMake ≥ 3.22; the first
-configure fetches JUCE):
+Build on the Mac (the Command Line Tools are enough, no Xcode app; CMake ≥
+3.22 and Ninja, `brew install cmake ninja`; the first configure fetches JUCE):
 
 ```bash
 cd prototypes/daw-plugin/probe
-cmake -B build -G Xcode
-cmake --build build --config Release --target HyperspaceProbe_VST3
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target HyperspaceProbe_VST3
 ```
+
+With the Xcode app installed, `-G Xcode` and `--config Release` work too.
 
 The build copies `Hyperspace Probe.vst3` to `~/Library/Audio/Plug-Ins/VST3/`.
 In FL Studio: *Options ▸ Manage plugins ▸ Find plugins*, then add it to a
