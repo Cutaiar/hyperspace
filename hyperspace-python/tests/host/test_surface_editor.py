@@ -1,7 +1,7 @@
 """A display's surface edited from its row with the mouse and keys: a corner dragged and
-nudged, a mask drawn point by point and closed, the test card and the handles reaching the
-projector's window while the editor is open, and every window presented through its own
-display's surface."""
+nudged, a mask drawn point by point and closed, the slice list, split, welded corners, solo
+and the source canvas, the test card and the handles reaching the projector's window while
+the editor is open, and every window presented through its own display's surface."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import app, ui_surface
+from hyperspace import app, surfaces, ui_surface
 from hyperspace.displays import CONTROL, DisplayList, Running, row
 from hyperspace.outputs import MARK_SELECTED, Handoff
 from hyperspace.placement import Screen
@@ -79,7 +79,7 @@ def test_an_arrow_moves_the_selected_corner_one_projector_pixel_and_shift_ten(ed
     _, _, x1, y1 = _open(ed)
     d = ed.d
     d.run(d.click((x1 - 1, y1 - 1)), d.park(), d.wait(1))
-    assert ed.surfaces.editing.picked == ("corner", 2)
+    assert ed.surfaces.editing.picked == ("dst", 0, 2)
     d.run(d.key(imgui.Key.left_arrow), d.wait(1))
     assert ed.surfaces.get("TV").slices[0].dst[2][0] == pytest.approx(1 - 1 / 1920)
     d.run(d.key(imgui.Key.up_arrow, imgui.Key.mod_shift), d.wait(1))
@@ -90,12 +90,12 @@ def test_an_arrow_moves_the_selected_corner_one_projector_pixel_and_shift_ten(ed
 
 
 def test_a_mask_is_drawn_point_by_point_and_closed_on_its_first_point(ed):
-    x0, y0, x1, y1 = _open(ed)
-    w, h = x1 - x0, y1 - y0
+    _open(ed)
     d = ed.d
     d.run(d.click("surface.1.masks"), d.park(), d.wait(1))
     d.run(d.click("surface.1.new"), d.park(), d.wait(2))
     x0, y0, x1, y1 = ui_surface.window_rect(d.rect("surface.1.canvas"))
+    w, h = x1 - x0, y1 - y0
     pts = [(0.2, 0.2), (0.8, 0.25), (0.5, 0.8)]
     for fx, fy in pts:
         d.run(d.click((x0 + fx * w, y0 + fy * h)), d.wait(1))
@@ -151,7 +151,7 @@ def test_a_handle_dragged_past_the_window_can_be_picked_again(ed):
     d.run(d.key(imgui.Key.escape), d.wait(1))
     assert ed.surfaces.editing.picked == ()
     d.run(d.click((x0 + tl[0] * w, y0 + tl[1] * h)), d.park(), d.wait(1))
-    assert ed.surfaces.editing.picked == ("corner", 0)
+    assert ed.surfaces.editing.picked == ("dst", 0, 0)
 
 
 def test_leaving_the_section_closes_the_editor_and_its_test_card(ed):
@@ -167,3 +167,111 @@ def test_leaving_the_section_closes_the_editor_and_its_test_card(ed):
     ed.surfaces.look()
     assert ed.surfaces.editing is None and ed.surfaces.shown("TV")[1:] == (False, ())
     assert ed.surfaces.get("TV").identity                # nothing chosen is lost
+
+
+def _hold_alt(down: bool):
+    io = imgui.get_io()
+    io.add_key_event(imgui.Key.left_alt, down)
+    io.add_key_event(imgui.Key.mod_alt, down)
+    yield
+
+
+def _split(ed, n: int, across: bool = True):
+    d = ed.d
+    if n != ed.surfaces.editing.split:
+        d.run(d.reveal("surface.1.split"), d.enter("surface.1.split", n), d.park(), d.wait(1))
+    words = "across" if across else "down"
+    d.run(d.reveal(f"surface.1.split.{words}"), d.click(f"surface.1.split.{words}"), d.park(),
+          d.wait(2))
+
+
+def _wall(ed) -> tuple[float, float, float, float]:
+    ed.d.run(ed.d.reveal("surface.1.canvas"), ed.d.wait(1))
+    return ui_surface.window_rect(ed.d.rect("surface.1.canvas"))
+
+
+def test_split_makes_n_slices_side_by_side_or_stacked(ed):
+    _open(ed)
+    _split(ed, 3)
+    got = ed.surfaces.get("TV").slices
+    assert [s.name for s in got] == ["1 of 3", "2 of 3", "3 of 3"]
+    assert [s.dst[0][0] for s in got] == pytest.approx([0, 1 / 3, 2 / 3])
+    assert all(s.src == s.dst for s in got)
+    _split(ed, 2, across=False)
+    assert [s.dst[3][1] for s in ed.surfaces.get("TV").slices] == pytest.approx([0.5, 1.0])
+    assert ed.surfaces.get("TV").words() == "2 slices"
+
+
+def test_a_welded_corner_drags_and_nudges_both_slices_and_alt_pulls_it_apart(ed):
+    _open(ed)
+    _split(ed, 2)
+    x0, y0, x1, y1 = _wall(ed)
+    w, h = x1 - x0, y1 - y0
+    d = ed.d
+    _drag(d, (x0 + 0.5 * w, y0 + 1), (x0 + 0.6 * w, y0 + 0.1 * h + 1))      # the shared top
+    a, b = ed.surfaces.get("TV").slices
+    assert a.dst[1] == b.dst[0] == pytest.approx((0.6, 0.1), abs=2 / w)
+    assert set(ed.surfaces.editing.welded) == {(0, 1), (1, 0)}
+    d.run(d.key(imgui.Key.right_arrow), d.wait(1))
+    a2, b2 = ed.surfaces.get("TV").slices
+    assert a2.dst[1] == b2.dst[0] and a2.dst[1][0] == pytest.approx(a.dst[1][0] + 1 / 1920)
+    held = a2.dst[1]
+    at = (x0 + held[0] * w, y0 + held[1] * h)
+    d.run(_hold_alt(True), d.move(at), d.press(True), d.move((at[0] + 10, at[1] + 20)),
+          d.move((at[0] + 20, at[1] + 40), frames=2), d.press(False), _hold_alt(False), d.wait(2))
+    a3, b3 = ed.surfaces.get("TV").slices
+    moved, stayed = (a3, b3) if a3.dst[1] != held else (b3, a3)
+    assert stayed.dst[1 if stayed is a3 else 0] == pytest.approx(held)
+    assert moved.dst[1 if moved is a3 else 0] != pytest.approx(held, abs=1e-3)
+    # dragged back near, it snaps onto the other again
+    far = moved.dst[1 if moved is a3 else 0]
+    _drag(d, (x0 + far[0] * w, y0 + far[1] * h), (x0 + held[0] * w + 4, y0 + held[1] * h + 3))
+    a4, b4 = ed.surfaces.get("TV").slices
+    assert a4.dst[1] == b4.dst[0] == pytest.approx(held)
+
+
+def test_the_slice_list_adds_duplicates_renames_turns_off_reorders_and_deletes(ed):
+    _open(ed)
+    d = ed.d
+    d.run(d.click("surface.1.add"), d.park(), d.wait(1))
+    s = ed.surfaces.get("TV")
+    assert len(s.slices) == 2 and ed.surfaces.editing.slice == 1
+    d.run(d.click("surface.1.name"), d.key(imgui.Key.a, d.ctrl), d.type("top"),
+          d.key(imgui.Key.enter), d.park(), d.wait(1))
+    assert ed.surfaces.get("TV").slices[1].name == "top"
+    d.run(d.click("surface.1.duplicate"), d.park(), d.wait(1))
+    assert [sl.name for sl in ed.surfaces.get("TV").slices] == ["", "top", "top"]
+    d.run(d.click("surface.1.slice.0.on"), d.park(), d.wait(1))
+    assert not ed.surfaces.get("TV").slices[0].on
+    d.run(d.click("surface.1.slice.0.down"), d.park(), d.wait(1))
+    assert [sl.on for sl in ed.surfaces.get("TV").slices] == [True, False, True]
+    d.run(d.click("surface.1.slice.1"), d.park(), d.wait(1))
+    assert ed.surfaces.editing.slice == 1
+    d.run(d.click("surface.1.delete"), d.park(), d.wait(1))
+    assert [sl.on for sl in ed.surfaces.get("TV").slices] == [True, True]
+
+
+def test_solo_shows_only_the_selected_slice_with_the_test_card(ed):
+    _open(ed)
+    _split(ed, 3)
+    d = ed.d
+    d.run(d.click("surface.1.slice.1"), d.park(), d.wait(1))
+    d.run(d.click("surface.1.solo"), d.park(), d.wait(1))
+    shown, card, marks = ed.surfaces.shown("TV")
+    assert shown.slices == (ed.surfaces.get("TV").slices[1],) and card and len(marks) == 4
+    assert len(ed.surfaces.get("TV").slices) == 3                # nothing chosen
+    d.run(d.click("surface.1.solo"), d.park(), d.wait(1))
+    assert len(ed.surfaces.shown("TV")[0].slices) == 3 and not ed.surfaces.shown("TV")[1]
+
+
+def test_a_corner_on_the_source_canvas_chooses_the_slices_part_of_the_picture(ed):
+    _open(ed)
+    d = ed.d
+    d.run(d.reveal("surface.1.source"), d.wait(1))
+    x0, y0, x1, y1 = ui_surface.window_rect(d.rect("surface.1.source"))
+    w, h = x1 - x0, y1 - y0
+    _drag(d, (x0 + w - 1, y0 + h - 1), (x0 + 0.5 * w, y0 + 0.5 * h))
+    (sl,) = ed.surfaces.get("TV").slices
+    assert sl.src[2] == pytest.approx((0.5, 0.5), abs=2 / w) and sl.dst == surfaces.WHOLE
+    _drag(d, (x0 + 0.5 * w, y0 + 0.5 * h), (x1 + 30, y1 + 30))         # held on the picture
+    assert ed.surfaces.get("TV").slices[0].src[2] == (1.0, 1.0)

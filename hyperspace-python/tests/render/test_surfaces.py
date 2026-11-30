@@ -59,6 +59,8 @@ def test_identity_is_the_whole_picture_on_the_whole_window_with_no_mask_or_off()
 
 def test_the_words_say_what_it_does():
     assert Surface().words() == ""
+    assert Surface(slices=(*S.split(3, True)[:2], Slice(dst=PIN, on=False))).words() \
+        == "3 slices · 1 not drawn"
     assert Surface(slices=(Slice(dst=PIN),), masks=(Mask(((0, 0), (1, 0), (0, 1))),) * 2).words() \
         == "pinned · 2 masks"
     assert Surface(on=False, slices=(Slice(dst=PIN),)).words() == "off"
@@ -82,7 +84,8 @@ def test_a_quad_wound_either_way_is_kept():
 
 
 def test_a_row_reads_back_as_it_was_written():
-    s = Surface(on=False, slices=(Slice(dst=PIN),),
+    s = Surface(on=False, slices=(Slice(dst=PIN), Slice(src=PIN, name="top", on=False,
+                                                        feather=12.0)),
                 masks=(Mask(((0.1, 0.1), (0.9, 0.1), (0.5, 0.9)), 6.0, True),))
     row = json.loads(json.dumps(S.row_of(s, 12.5)))
     back, said = S.read(row)
@@ -99,6 +102,16 @@ def test_a_row_with_bad_parts_keeps_the_rest_and_says_what_it_dropped():
     assert s.masks == (Mask(((0, 0), (1, 0), (0, 1)), S.MAX_FEATHER, False),)
     assert said == ["slice 1 left out: its corners cross or fold in: a quad has to stay convex",
                     "mask 1 left out: a mask is at least three points"]
+
+
+def test_a_slice_without_name_on_or_feather_reads_with_their_defaults():
+    s, said = S.read({"slices": [{"dst": [list(p) for p in PIN]}]})
+    (sl,) = s.slices
+    assert (sl.name, sl.on, sl.feather) == ("", True, 0.0) and said == []
+    odd, _ = S.read({"slices": [{"name": 7, "on": "no", "feather": -3},
+                                {"name": "x" * 99, "on": False, "feather": float("inf")}]})
+    assert [(s.name, s.on, s.feather) for s in odd.slices] == [("", True, 0.0),
+                                                              ("x" * S.MAX_NAME, False, 0.0)]
 
 
 def test_a_row_with_no_slice_left_shows_the_whole_picture():
@@ -124,6 +137,56 @@ def test_mask_edits_add_replace_and_remove():
     s = S.with_mask(s, 0, m2)
     assert s.masks == (m2,)
     assert S.with_mask(s, 0, None).masks == ()
+
+
+def test_an_off_or_refused_slice_is_not_drawn_and_the_mouse_goes_through_the_rest():
+    left = Slice(dst=((0, 0), (0.5, 0), (0.5, 1), (0, 1)))
+    over = Slice(dst=WHOLE, on=False)
+    flat = Slice(dst=((0, 0), (1, 0), (1, 0), (0, 0)))
+    s = Surface(slices=(left, over, flat))
+    assert S.drawn(s) == (left,)
+    assert S.through(s, (0.25, 0.5)) == pytest.approx((0.5, 0.5))
+    assert S.through(s, (0.75, 0.5)) is None
+    assert S.drawn(Surface(on=False, slices=(left,))) == (Slice(),)
+
+
+def test_identity_needs_its_one_slice_on_and_hard_edged():
+    assert Surface(slices=(Slice(name="all"),)).identity
+    assert not Surface(slices=(Slice(on=False),)).identity
+    assert not Surface(slices=(Slice(feather=4.0),)).identity
+
+
+@pytest.mark.parametrize("across", [True, False])
+def test_split_cuts_the_whole_picture_in_n_rectangles_each_where_it_is(across):
+    got = S.split(3, across)
+    assert [s.name for s in got] == ["1 of 3", "2 of 3", "3 of 3"]
+    for i, s in enumerate(got):
+        assert s.src == s.dst and S.quad_refusal(s.src) == ""
+        lo, hi = (s.src[0][0], s.src[1][0]) if across else (s.src[0][1], s.src[3][1])
+        assert (lo, hi) == pytest.approx((i / 3, (i + 1) / 3))
+    assert S.through(Surface(slices=got), (0.4, 0.7)) == pytest.approx((0.4, 0.7))
+    assert len(S.split(99, across)) == S.MAX_SLICES and len(S.split(0, across)) == 1
+
+
+def test_corners_within_reach_are_welded_and_move_as_one():
+    a, b = S.split(2, True)
+    size = (1000, 500)
+    assert S.welded((a, b), (0, 1), size, 4.0) == ((0, 1), (1, 0))   # the shared top
+    assert S.welded((a, b), (0, 0), size, 4.0) == ((0, 0),)
+    nudged = Slice(b.src, S.moved(b.dst, 0, (0.503, 0.0)))           # 3 px off: still welded
+    assert S.welded((a, nudged), (0, 1), size, 4.0) == ((0, 1), (1, 0))
+    s = S.moved_corners(Surface(slices=(a, b)), ((0, 1), (1, 0)), (0.6, 0.1))
+    assert s.slices[0].dst[1] == s.slices[1].dst[0] == (0.6, 0.1)
+    assert S.moved_corners(Surface(slices=(a, b)), ((0, 1),), (-0.5, 0.9)) is None   # folds a
+
+
+def test_a_corner_dragged_near_another_slices_corner_snaps_onto_it():
+    a, b = S.split(2, True)
+    far = Slice(b.src, S.moved(b.dst, 0, (0.7, 0.2)))
+    size = (1000, 500)
+    assert S.snapped((a, far), ((0, 1),), (0.705, 0.21), size, 12.0) == (0.7, 0.2)
+    assert S.snapped((a, far), ((0, 1),), (0.6, 0.21), size, 12.0) == (0.6, 0.21)
+    assert S.snapped((a, far), ((0, 1), (1, 0)), (0.705, 0.21), size, 12.0) == (0.705, 0.21)
 
 
 def test_a_gl_matrix_is_column_major():

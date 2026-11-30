@@ -1,7 +1,8 @@
 """Step 6 of a window's present: the picture through a display's surface. A surface that
 changes nothing draws byte for byte as none; a pin puts each part of the picture where its
 homography says; outside every slice and where a mask lets no light through is the ground;
-masks join and cut; the test card and the handles; what is made again and what is kept."""
+masks join and cut; slices drawn in list order, each with its feathered edge, an off or
+refused one skipped; the test card and the handles; what is made again and what is kept."""
 
 from __future__ import annotations
 
@@ -180,3 +181,39 @@ def test_a_pin_whose_window_origin_is_past_its_vanishing_line_still_shows_inside
     h = S.homography(WHOLE, dst)
     assert tuple(_at(img, *S.apply(h, (0.75, 0.75)))[:3]) == (255, 255, 255)
     assert tuple(_at(img, *S.apply(h, (0.25, 0.75)))[:3]) == (0, 0, 255)
+
+
+RED_Q = ((0.0, 0.0), (0.5, 0.0), (0.5, 0.5), (0.0, 0.5))      # the picture's red quarter
+GREEN_Q = ((0.5, 0.0), (1.0, 0.0), (1.0, 0.5), (0.5, 0.5))
+WHITE_Q = ((0.5, 0.5), (1.0, 0.5), (1.0, 1.0), (0.5, 1.0))
+LEFT_60 = ((0.0, 0.0), (0.6, 0.0), (0.6, 1.0), (0.0, 1.0))
+RIGHT_60 = ((0.4, 0.0), (1.0, 0.0), (1.0, 1.0), (0.4, 1.0))
+
+
+def test_where_two_slices_overlap_the_later_in_the_list_is_on_top(rig):
+    red, green = Slice(RED_Q, LEFT_60), Slice(GREEN_Q, RIGHT_60)
+    img = _show(rig, surface=Surface(slices=(red, green)))
+    assert tuple(_at(img, 0.5, 0.5)[:3]) == (0, 255, 0)
+    assert tuple(_at(img, 0.2, 0.5)[:3]) == (255, 0, 0)
+    assert tuple(_at(img, 0.8, 0.5)[:3]) == (0, 255, 0)
+    swapped = _show(rig, surface=Surface(slices=(green, red)))
+    assert tuple(_at(swapped, 0.5, 0.5)[:3]) == (255, 0, 0)
+
+
+def test_a_feathered_slice_ramps_from_its_edge_inwards(rig):
+    img = _show(rig, surface=Surface(slices=(Slice(WHITE_Q, LEFT, feather=10.0),)))
+    row = img[H // 2, :, 0].astype(int)
+    edge = W // 2
+    assert row[edge - 12] == 255 and row[edge + 2] == 0
+    ramp = row[edge - 10: edge]
+    assert (np.diff(ramp) <= 0).all() and 0 < ramp[5] < 255
+    assert img[H // 2, 0, 0] < 40                       # the window's edge is the slice's too
+
+
+def test_a_slice_that_is_off_or_refused_is_skipped_and_the_rest_draw(rig):
+    bow = ((0.5, 0.0), (1.0, 1.0), (1.0, 0.0), (0.5, 1.0))
+    right = ((0.5, 0.0), (1.0, 0.0), (1.0, 1.0), (0.5, 1.0))
+    for other in (Slice(dst=bow), Slice(dst=right, on=False)):
+        img = _show(rig, surface=Surface(slices=(Slice(dst=LEFT), other)))
+        assert tuple(_at(img, 0.12, 0.25)) == (255, 0, 0, 255)
+        assert (img[:, W // 2 + 1:, :3] == 0).all()

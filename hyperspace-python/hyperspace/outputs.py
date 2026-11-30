@@ -124,9 +124,10 @@ class Handoff:
     6. with a `surface` that changes something (or the `testcard`, or `marks`): steps 1–5
        (or the test card) go into a texture of the window's size instead, and the window
        is cleared to the ground and shows that texture through the surface's slices — a
-       slice's `src` is a fraction of what steps 1–5 made, top-left origin — then its
-       masks, then the `marks`. Outside every slice, and where a mask lets no light
-       through, is the ground.
+       slice's `src` is a fraction of what steps 1–5 made, top-left origin — in list
+       order, each over the last, its `dst` edge feathered; a slice off or refused is
+       skipped (`surfaces.drawn`) — then its masks, then the `marks`. Outside every
+       slice, and where a mask lets no light through, is the ground.
 
     The textures are valid until the next `draw_outputs`; the renderer's
     context must be flushed (`glFlush`) before the presenter's samples
@@ -1146,9 +1147,11 @@ void main() {{
 """
 
 # the window through the slices: each a window → unit square map (`u_back`) and a unit
-# square → source map (`u_fwd`), on fractions from the top-left; a later slice is on top.
-# Every slice is sampled whatever the fragment, so the derivatives the mipmaps read stay
-# defined; the mask texture is read 1:1
+# square → source map (`u_fwd`), on fractions from the top-left, drawn over the ground in
+# list order, a later slice on top; each one's cover ramps from 0 at its `dst` edge
+# (`u_dst`, window px, GL rows) to 1 `u_feather` px inside. Every slice is sampled whatever
+# the fragment, so the derivatives the mipmaps read stay defined; the mask texture is read
+# 1:1
 SURFACE_FS = f"""
 #version 330
 uniform sampler2D u_src;
@@ -1157,13 +1160,15 @@ uniform int u_masked;
 uniform int u_n;
 uniform mat3 u_back[{surfaces.MAX_SLICES}];
 uniform mat3 u_fwd[{surfaces.MAX_SLICES}];
+uniform vec2 u_dst[{4 * surfaces.MAX_SLICES}];
+uniform float u_feather[{surfaces.MAX_SLICES}];
 uniform vec2 u_size;
 uniform float u_ground;
 out vec4 f_color;
 void main() {{
     vec2 w = vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y);
-    vec4 c = vec4(0.0);
-    float on = 0.0;
+    vec4 ground = vec4(0.0, 0.0, 0.0, u_ground);
+    vec4 c = ground;
     for (int i = 0; i < {surfaces.MAX_SLICES}; i++) {{
         if (i >= u_n) break;
         vec3 st = u_back[i] * vec3(w, 1.0);
@@ -1171,12 +1176,22 @@ void main() {{
         vec3 uv = u_fwd[i] * vec3(s, 1.0);
         vec4 got = texture(u_src, vec2(uv.x / uv.z, 1.0 - uv.y / uv.z));
         if (st.z > 0.0 && all(greaterThanEqual(s, vec2(0.0))) && all(lessThanEqual(s, vec2(1.0)))) {{
-            c = got;
-            on = 1.0;
+            float a = 1.0;
+            if (u_feather[i] > 0.0) {{
+                float d = 1e9;
+                for (int k = 0; k < 4; k++) {{
+                    vec2 p0 = u_dst[4 * i + k];
+                    vec2 e = u_dst[4 * i + (k + 1) % 4] - p0;
+                    vec2 q = gl_FragCoord.xy - p0;
+                    d = min(d, length(q - e * clamp(dot(q, e) / max(dot(e, e), 1e-6), 0.0, 1.0)));
+                }}
+                a = clamp(d / u_feather[i], 0.0, 1.0);
+            }}
+            c = mix(c, got, a);
         }}
     }}
     float m = u_masked != 0 ? texelFetch(u_mask, ivec2(gl_FragCoord.xy), 0).r : 1.0;
-    f_color = mix(vec4(0.0, 0.0, 0.0, u_ground), c, on * m);
+    f_color = mix(ground, c, m);
 }}
 """
 
@@ -1239,16 +1254,22 @@ def stage_wanted(ho) -> bool:
                 or (s is not None and not s.identity))
 
 
-def slice_uniforms(s: surfaces.Surface) -> tuple[int, list[float], list[float]]:
-    """(how many, `u_back` and `u_fwd` flattened) for `SURFACE_FS`; off, the whole window."""
-    use = s.slices if s.on else (surfaces.Slice(),)
-    back, fwd = [], []
-    for sl in use[:surfaces.MAX_SLICES]:
+def slice_uniforms(s: surfaces.Surface, size: tuple[int, int]) -> dict:
+    """`SURFACE_FS`'s uniforms for the slices of `s` that are drawn (`surfaces.drawn`) on a
+    window of `size` px: `u_n`, `u_back`, `u_fwd`, `u_dst` and `u_feather`, padded."""
+    use = surfaces.drawn(s)[:surfaces.MAX_SLICES]
+    back, fwd, dst, feather = [], [], [], []
+    w, h = float(size[0]), float(size[1])
+    for sl in use:
         b, f = surfaces.slice_maps(sl)
-        back.extend(surfaces.gl_matrix(b))
-        fwd.extend(surfaces.gl_matrix(f))
-    pad = [0.0] * 9 * (surfaces.MAX_SLICES - len(use))
-    return len(use), back + pad, fwd + pad
+        back.append(surfaces.gl_matrix(b))
+        fwd.append(surfaces.gl_matrix(f))
+        dst.extend((x * w, (1.0 - y) * h) for x, y in sl.dst)
+        feather.append(float(sl.feather))
+    pad = surfaces.MAX_SLICES - len(use)
+    return {"u_n": len(use), "u_back": back + [(0.0,) * 9] * pad,
+            "u_fwd": fwd + [(0.0,) * 9] * pad, "u_dst": dst + [(0.0, 0.0)] * 4 * pad,
+            "u_feather": feather + [0.0] * pad}
 
 
 def _uniforms(prog, **values) -> None:
@@ -1266,10 +1287,6 @@ def _gl(obj, **state) -> None:
 
 def _pairs(flat: list[float]) -> list[tuple[float, float]]:
     return list(zip(flat[0::2], flat[1::2], strict=True))
-
-
-def _nines(flat: list[float]) -> list[tuple[float, ...]]:
-    return [tuple(flat[i:i + 9]) for i in range(0, len(flat), 9)]
 
 
 def mask_px(points, size: tuple[int, int]) -> list[float]:
@@ -1549,7 +1566,6 @@ class Presenter:
         s = ho.surface if ho.surface is not None else surfaces.NONE
         masked = bool(s.on and s.masks)
         mask = self._mask_texture(s, size) if masked else None
-        n, back, fwd = slice_uniforms(s)
         if s.on and s.pinned:
             tex.build_mipmaps()
             _gl(tex, filter=(moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR), anisotropy=16.0)
@@ -1561,8 +1577,8 @@ class Presenter:
         tex.use(location=0)
         if mask is not None:
             mask.use(location=1)
-        _uniforms(self._staged["surf"], u_src=0, u_mask=1, u_masked=int(masked), u_n=n,
-                  u_back=_nines(back), u_fwd=_nines(fwd),
+        _uniforms(self._staged["surf"], u_src=0, u_mask=1, u_masked=int(masked),
+                  **slice_uniforms(s, size),
                   u_size=(float(size[0]), float(size[1])), u_ground=float(ho.bg_alpha))
         self._staged["surf_vao"].render(moderngl.TRIANGLES, vertices=3)
         marks = ho.marks[:MAX_MARKS]

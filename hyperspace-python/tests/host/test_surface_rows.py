@@ -1,6 +1,7 @@
 """The surface rows: one per display in the shared surfaces.json, the later choice winning
-on both Macs, this Mac's copy while the library is away, and a file that can't be read
-never written over."""
+on both Macs, this Mac's copy while the library is away, a file that can't be read never
+written over, a surfaces/1 file read and backed up before its first rewrite, and a build
+that reads only surfaces/1 leaving a surfaces/2 file alone."""
 
 from __future__ import annotations
 
@@ -151,3 +152,54 @@ def test_the_other_macs_row_landing_drops_the_editors_selection(macs):
     a.editing.picked = ("point", 0, 0)
     a.sync()                                           # nothing new: the selection stands
     assert a.editing.picked == ("point", 0, 0)
+
+
+def _one_row() -> dict:
+    """A display's row as a build that writes `surfaces/1` wrote it: no slice name, on or
+    feather."""
+    return {"on": True, "at": 1.0, "masks": [],
+            "slices": [{"src": [[0, 0], [1, 0], [1, 1], [0, 1]], "dst": [list(p) for p in PIN]}]}
+
+
+def test_a_surfaces_1_file_reads_and_its_first_rewrite_keeps_it_as_a_backup(macs):
+    root, one, _ = macs
+    old = json.dumps({"schema": "surfaces/1", "displays": {"EPSON": _one_row(),
+                                                           "TV": {**_one_row(), "at": 2.0}}})
+    (root / FILE).write_text(old)
+    s = SurfaceList(root, one, wall=Wall(5000.0))
+    (sl,) = s.get("EPSON").slices
+    assert sl == Slice(dst=PIN) and (sl.name, sl.on, sl.feather) == ("", True, 0.0)
+    s.sync()
+    assert _file(root)["schema"] == "surfaces/1"          # read, nothing chosen: left as it is
+    s.set("EPSON", Surface(slices=(Slice(dst=PIN, name="top", feather=3.0),)))
+    s.sync()
+    doc = _file(root)
+    assert doc["schema"] == SCHEMA == "surfaces/2"
+    assert doc["displays"]["EPSON"]["slices"][0]["name"] == "top"
+    assert SurfaceList(root, one).get("TV") == PINNED     # the other row came through
+    assert (root / f"{FILE}.bak-v1").read_text() == old
+    s.set("EPSON", PINNED)
+    s.sync()
+    assert sorted(p.name for p in root.glob(f"{FILE}.bak*")) == [f"{FILE}.bak-v1"]
+
+
+def test_this_macs_surfaces_1_copy_reads(macs):
+    root, one, _ = macs
+    (one / COPY).write_text(json.dumps({"schema": "surfaces/1", "displays": {"EPSON": _one_row()}}))
+    s = SurfaceList(root, one)
+    assert s.get("EPSON") == PINNED
+
+
+def test_a_build_that_reads_only_surfaces_1_never_writes_over_a_surfaces_2_file(macs, monkeypatch):
+    root, one, two = macs
+    new = SurfaceList(root, one)
+    new.set("EPSON", Surface(slices=(Slice(dst=PIN, name="top"),)))
+    new.sync()
+    written = (root / FILE).read_text()
+    monkeypatch.setattr(L, "SCHEMA", "surfaces/1")        # the older build's reader and writer
+    monkeypatch.setattr(L.surfaces, "OLDER", ())
+    older = SurfaceList(root, two)
+    older.set("TV", PINNED)
+    older.sync()
+    assert "could not be read" in older.said and "surfaces/2" in older.said
+    assert (root / FILE).read_text() == written

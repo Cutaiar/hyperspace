@@ -29,10 +29,24 @@ fix deletes the entry and its pointers.
 
 ### surface-canvas-geometry-only
 
-- **Where:** `hyperspace/ui_surface.py:_canvas`
-- **What it does now:** the editor's canvas draws the window's outline, the pin and the masks over a plain ground, not the picture the display shows; the projector itself shows the picture (or the test card) with the handles on it.
-- **The proper fix:** the display's presented picture, or output N's `Preview`, drawn under the handles.
-- **Cost while it stays:** calibrating needs a view of the projection itself; from the control window alone a mask can't be traced around what the picture shows.
+- **Where:** `hyperspace/ui_surface.py:_canvas` (the wall and the source)
+- **What it does now:** the editor's canvases draw the window's outline, the slices' quads and the masks over a plain ground, not the picture: the source canvas shows where each slice's `src` sits but not what part of the picture that is. The projector itself shows the picture (or the test card) with the handles on it.
+- **The proper fix:** the stage texture (steps 1–5 of the display's present), or output N's `Preview`, drawn under the source canvas's handles, and the presented picture under the wall's.
+- **Cost while it stays:** calibrating needs a view of the projection itself; from the control window alone a mask can't be traced around what the picture shows, and a slice's source is chosen by its coordinates, not by what it frames.
+
+### surface-reorder-by-arrows
+
+- **Where:** `hyperspace/ui_surface.py:_slice_rows`, `_reorder`
+- **What it does now:** a slice moves up or down the draw order one place per click of its ↑ / ↓ button; the list can't be dragged.
+- **The proper fix:** a drag-and-drop list (imgui's drag-drop source and target on each row), the ↑ / ↓ kept for the keys.
+- **Cost while it stays:** moving a slice from the bottom of a long list to the top takes a click per place.
+
+### backup-twice
+
+- **Where:** `hyperspace/sharedfile.py:backup`, `hyperspace/routing.py:backup`
+- **What it does now:** two functions keep a file beside itself before a newer format rewrites it: `routing.backup` (stamped names, a note on stderr) for the bindings and projects, `sharedfile.backup` (numbered names, silent, on the shared file's worker) for `surfaces.json`.
+- **The proper fix:** one, in `sharedfile` (no package imports, so `routing` can use it), with the stamped naming, and `routing.backup` calling it.
+- **Cost while it stays:** a backup's name differs by file (`.bak-v1-2` against `.bak-v3-20261130-120000`), and a fix to one is not a fix to the other.
 
 ### noise-drift-precision
 

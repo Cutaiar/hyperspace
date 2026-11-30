@@ -1,5 +1,6 @@
 """What a file both Macs share needs, whatever it holds: the worker no
-stalled Drive can hold up, a whole write, and a stat that says a folder has gone. `devicelist`
+stalled Drive can hold up, a whole write, a backup before a newer format's first write, and
+a stat that says a folder has gone. `devicelist`
 and `displays` each keep their own merge and their own words. No GL, no imgui, nothing of the
 package.
 """
@@ -32,6 +33,24 @@ def put(path: Path, text: str, tmp_name: str | None = None,
         except OSError:
             pass
         raise
+
+
+def backup(path: Path, version: str) -> Path | None:
+    """The file as it is, kept beside itself before a newer format first writes over it:
+    ``<file>.bak-v<version>``, else ``<file>.bak-v<version>-<n>`` at the first free n, so
+    nothing already there is overwritten. The path written; None, said nowhere, when it
+    could not be made (the write goes ahead: the rows are in memory and this Mac's copy)."""
+    for n in range(1, 1000):
+        bak = path.with_name(f"{path.name}.bak-v{version}" + (f"-{n}" if n > 1 else ""))
+        try:
+            with open(bak, "xb") as f:
+                f.write(path.read_bytes())
+            return bak
+        except FileExistsError:
+            continue
+        except OSError:
+            return None
+    return None
 
 
 def stat(path: Path, root: Path) -> tuple:
