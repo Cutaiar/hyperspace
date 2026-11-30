@@ -14,7 +14,9 @@ For each planned test, read the new test and its `sources` (`sed -n '<a>,<b>p'
 
 - **Nothing lost.** Every assertion of every source is still asserted, on the same
   values, with the same tolerance, unless the test's `rewrite` note says to drop it.
-  A merge's parametrize covers every input its sources ran.
+  A merge's parametrize covers every input its sources ran. The sources are the ones
+  listed: a test's `gone` names sources deleted from the tree on purpose, and nothing
+  of theirs comes back.
 - **Nothing weakened.** No new skip, xfail, `try/except` round an assertion, widened
   `approx`, or mocked-out code that a source ran for real.
 - **The plan followed.** The test proves its `outcomes` as `asserts` describes; a
@@ -44,3 +46,7 @@ git status --short hyperspace/      # must print nothing: the app is untouched
 ```
 
 Return what you fixed and the two break tests. Do not commit.
+
+Use git only to look at the working tree (`git status`, `git diff`). No `git stash`,
+`checkout`, `reset` or `commit`, which change a checkout other agents share, and no
+`git show` or `git log` to read an old version of a file.

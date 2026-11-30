@@ -69,7 +69,7 @@ def gl_error(e: Exception, names: dict[int, str]) -> str:
 
 
 # the file as shipped — what the post pass compiles against when the
-# user's edit does not. tests/test_fx.py holds it equal to the file.
+# user's edit does not. tests/render/test_shader_edits.py holds it equal to the file.
 # Black is clear: the ramp every key pass shares (the media fit pass,
 # `media_tex.FIT_FS`, any picture node's `masks.KEY_FS`, Key's pass
 # `KEY_RAMP` and Matte's `masks.MATTE_FS`) — how solid a pixel of straight

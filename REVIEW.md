@@ -68,7 +68,7 @@ In Claude Code, `/deep-review` runs this review on the current branch
 - **A section stays inside the pane; it may scroll down.** There are no
   pages (plan 49): a section scrolls in its body, and no control passes the
   pane's right edge beside the canvas at `SIDE_MIN` and `SIDE_W` or in the
-  narrow band (`tests/test_ui_pane.py::test_every_section_focused_lands_in_view_and_inside_the_pane`,
+  narrow band (`tests/panel/test_pane_fit.py::test_every_section_stays_inside_the_pane_at_every_layout`,
   which checks controls, so look at long text as well).
 - **Widgets fit their narrowest width.** A widget fits the narrowest place
   it is drawn, such as GRAPH's side pane.

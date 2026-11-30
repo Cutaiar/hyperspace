@@ -31,7 +31,7 @@ through to the sources, so whatever feeds one with no bank still feeds it.
 
 A leaf below `routing`: it imports `motion`, `pointer` and numpy, and `glfw` /
 `gamepad` only lazily, to resolve key and pad names
-(`tests/test_routing_boundary.py`). The meta controller facts the device registry
+(`tests/routing/test_import_walls.py`). The meta controller facts the device registry
 states — which schemes are rows, which MIDI role an unqualified row
 means, which device is a scheme's primary — are written into every live
 binding table that follows these sources (`follow`, held weakly). The
@@ -60,7 +60,7 @@ BUILTIN_LANES = ("lane", "lfo", "env", "seq")
 # the schemes a deck makes for itself and no device feeds: its banks' lanes
 # and its modifiers'. Each router keeps its own
 # (`LaneLayer`), so two decks' `lfo:0` are two lanes; held equal to the
-# banks' and `modifiers.SCHEME` by tests/test_routing_sources.py
+# banks' and `modifiers.SCHEME` by tests/host/test_decks.py
 DECK_SCHEMES = frozenset(("lfo", "env", "seq", "mod"))
 
 # the schemes no controller feeds: an analyzer's lanes and a deck's own. A route from one is

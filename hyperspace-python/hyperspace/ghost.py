@@ -372,7 +372,7 @@ def camera(box, m: np.ndarray, aspect: float) -> tuple[np.ndarray, np.ndarray]:
 # world (hands.core.Units, in hands.json). The hands draw through
 # `shared_camera` (`Ghost.poses`); `camera` above is the hands' own camera,
 # kept as the reference the default calibration is tuned against
-# (tests/test_hands_node.py).
+# (tests/devices/test_hands_drawn.py).
 #
 # The eye is the loadable patch's, and
 # where the hands are drawn decides what it does to them. The calibration

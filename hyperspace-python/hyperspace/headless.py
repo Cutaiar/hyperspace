@@ -1,7 +1,7 @@
 """The app's loadable patch half with no window, no audio and no GL: the registry,
 the library, the router (with the LFO, envelope and sequencer banks) and
 `loadable.LoadedPatch`, as app.main wires them — what the tests load and save
-loadable patches through (tests/test_modulator_wiring.make_app) and what
+loadable patches through (tests/support/modulator_wiring.make_app) and what
 tools/migrate_library.py rewrites a library with.
 
 `resave` is the one road a file takes there: copied into a scratch library

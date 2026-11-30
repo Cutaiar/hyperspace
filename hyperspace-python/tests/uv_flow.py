@@ -16,7 +16,7 @@ around it; one the shader multiplies into the phase (`u_phase * u_drift`)
 moves the field by `phase × Δ` — whole screens, hours in — and the step
 frame's displacement is far off the rest's.
 
-`tests/test_fx_clock.py` uses it; K2–K4 prove each port with it.
+`tests/render/test_effect_clocks_and_tapers.py` uses it; K2–K4 prove each port with it.
 """
 
 from __future__ import annotations

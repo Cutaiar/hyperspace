@@ -17,77 +17,18 @@ import pytest
 
 # ---------------------------------------------------------------- test tiers
 # A bare `pytest` runs the fast tier in parallel (pyproject addopts:
-# -n auto -m "not golden and not slow and not live and not sweep"); `pytest
-# --all` runs everything. The markers are applied here, by name, so no test
-# file carries them: re-measure with `pytest --all --durations=60` and edit
-# these tables when a test is added or its time changes.
+# -n auto -m "not slow and not live"); `pytest --all` runs everything. A test
+# carries its own tier marker: `slow` for a second or more (CI runs those in
+# .github/workflows/sweeps.yml), `live` for one that needs a device, a
+# loopback or a library only the Mac has (never on CI). Re-measure with
+# `pytest --all --durations=60` when a test is added or its time changes.
 
-_FAST = "not golden and not slow and not live and not sweep"   # = pyproject's addopts -m
-_GOLDEN_FILES = {"test_golden_frames.py"}
-# whole files: torch on MPS, or loopbacks with multi-second timeouts
-_LIVE_FILES = {"test_media_live.py", "test_media_publish.py"}
-_SLOW_FILES = {"test_dream.py"}
-# single tests, "file::function" (any parametrisation)
-_LIVE_TESTS = {
-    # the real app's windows take the focus on a Mac; its rule stays in the fast tier
-    "test_hot_reload_app.py::test_a_save_reaches_every_live_object_of_the_real_app",
-    "test_media_render.py::test_a_syphon_frame_samples_through_the_fit_pass",
-    "test_media_core.py::test_bad_file_is_an_error",      # polls; fails under load
-    # the real segment backends, once each on a synthetic frame
-    # (one worker at a time: torch must not share MPS with another test)
-    "test_segment.py::test_vision_runs_once_on_a_synthetic_frame",
-    "test_segment.py::test_vision_frees_each_jobs_memory",     # 300 Vision jobs, ~2 s
-    "test_segment.py::test_torch_runs_once_on_a_synthetic_frame",
-    # the dream's real VGG on MPS (its file's only MPS test; also slow, by
-    # file): the same rule, so it never shares MPS with the segment's torch
-    "test_dream.py::test_end_to_end_offscreen",
-}
-_SLOW_TESTS = {
-    "test_media_core.py::test_heic_opens",
-    "test_media_channels.py::test_close_with_a_hung_source_returns_within_two_seconds",
-    "test_media_channels.py::test_rapid_switching_with_slow_closes_stays_fast_and_balances",
-    "test_media_channels.py::test_a_video_stuck_opening_never_jams_the_closer",
-    "test_media_channels.py::test_a_slow_close_never_holds_the_frame_thread",
-    "test_ghost.py::test_tethers_draw_only_when_toggled_and_keep_the_alpha",
-    "test_ghost.py::test_a_style_never_draws_the_guide",
-    "test_analyzer.py::test_manual_normalisation_makes_trim_monotonic",
-    "test_geometry.py::test_warm_all_fills_every_shapes_caches",
-    "test_app_boundary.py::test_the_app_exits_within_two_seconds_with_reads_and_a_transcode_stuck",
-    "test_watchdog.py::test_a_stall_that_holds_the_gil_is_caught_by_the_c_backstop",
-    "test_render.py::test_nothing_aimed_at_the_faces_is_the_old_frame_exactly",
-    "test_render.py::test_every_layout_and_motion_draws_any_count",
-}
-
-# The sweep tier: a test that walks a whole library of content (every
-# effect, knob or shape), a long soak, or a check that a
-# finished migration still lands as the old way did. Its use is while that content
-# changes, not on every merge, so it is out of the fast tier and of `tests.yml`:
-# `pytest -m sweep` runs it, `--all` too, and `.github/workflows/sweeps.yml` runs it
-# on its own runner when a PR touches what it walks (its `paths:` name every file
-# below, tests/test_ci_layout.py holds the two together). A contract any PR can
-# break (the watch list, the walls, the words, a registration) stays in the fast
-# tier however it is spelled.
-_SWEEP_TESTS = {
-    "test_analyzer.py::test_legacy_layout_is_bit_exact",
-    "test_catalog.py::test_a_catalog_shape_is_well_formed",
-    "test_catalog.py::test_a_shortlisted_polytope_has_the_measured_counts",
-    "test_fx.py::test_each_effect_changes_the_frame",
-    "test_fx.py::test_every_effect_runs_on_the_face_target",
-    "test_fx_palette.py::test_the_defaults_leave_every_frame_byte_identical",
-    "test_ghost.py::test_the_guide_on_the_hand_reads_the_same_in_every_style_but_hands",
-    "test_media_faces_aux.py::test_old_effects_still_compile",
-    "test_outputs.py::test_every_style_behaves_as_the_hands_in_every_state",
-    "test_patterns.py::test_every_input_moves_every_mode_from_1_to_2_6",
-    "test_render.py::test_shape_renders",
-    "test_shapes4d.py::test_every_4d_shape_clears_the_volume_floor",
-    "test_shapes4d.py::test_every_shape_draws_what_it_was_recorded_drawing",
-    "test_step_continuity.py::test_every_knob_of_every_effect_steps_the_same_an_hour_in",
-}
+_FAST = "not slow and not live"   # = pyproject's addopts -m
 
 
 def pytest_addoption(parser):
     parser.addoption("--all", action="store_true",
-                     help="run every tier (golden, slow, live), not just the fast one")
+                     help="run every tier (slow, live), not just the fast one")
 
 
 def _serial(config) -> bool:
@@ -125,19 +66,6 @@ def pytest_configure(config):
 
 
 def pytest_collection_modifyitems(config, items):
-    for item in items:
-        path = item.path.name
-        key = f"{path}::{item.originalname or item.name}"
-        if path in _GOLDEN_FILES:
-            item.add_marker(pytest.mark.golden)
-        if path in _LIVE_FILES or key in _LIVE_TESTS:
-            # loopbacks share global Syphon / NDI names, torch and Vision the
-            # GPU: one at a time across every worker and run (the live lock)
-            item.add_marker(pytest.mark.live)
-        if path in _SLOW_FILES or key in _SLOW_TESTS:
-            item.add_marker(pytest.mark.slow)
-        if key in _SWEEP_TESTS:
-            item.add_marker(pytest.mark.sweep)
     # The longest first: `--dist load` hands tests out in this order,
     # so a 20 s test that sorts late by name starts while the quick ones fill in
     # around it, not alone at the end with every other worker idle. The times are
@@ -271,8 +199,8 @@ def ctx():
     release, so whatever a test builds lives as long as the context — one
     shared by a module grew a worker past 4 GB on Mesa's llvmpipe, which
     holds textures in the process (CI's runner, 16 GB for four workers).
-    test_golden_frames.py and test_graph_frame.py keep their own, and make
-    it current again before each test: releasing this one leaves no context
+    tests/render/test_golden_frames.py keeps its own, and makes it
+    current again before each test: releasing this one leaves no context
     current, and GL calls go to the current one."""
     moderngl = pytest.importorskip("moderngl")
     try:
@@ -302,7 +230,7 @@ def _a_launch_waits_for_its_read(monkeypatch):
     """A launch waits `devicelist.LAUNCH_S` for the first read of the shared list, which a
     loaded machine can pass, and then says the library isn't answering, as it should (row
     803). Tests are about what that read found, so the ceiling is out of reach; the
-    stalled tests of `test_devicelist.py` set their own."""
+    stalled tests of `tests/devices/test_device_list_disk.py` set their own."""
     from hyperspace import devicelist, displays
 
     monkeypatch.setattr(devicelist, "LAUNCH_S", devicelist.SYNC_S)
@@ -315,8 +243,8 @@ def _no_real_process_list(monkeypatch):
     rows, unless the test patches `subprocess.run` itself (a later setattr
     wins). `tools/migrate_library.py --apply` asks it whether Hyperspace is
     open (`app_running`) and refuses if so, and the suite does open it:
-    `test_quit_signal.py` launches the real app, which another xdist worker's
-    migration then saw and refused over (on the
+    `tests/contracts/test_kept_for_other_parts.py` launches the real app,
+    which another xdist worker's migration then saw and refused over (on the
     owner's Mac it would be the owner's own running app). Every other
     command goes through untouched."""
     import subprocess
@@ -408,15 +336,12 @@ def _renderers_draw_todays_frame(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _graph_page_starts_on_the_full_canvas(request, monkeypatch):
+def _graph_page_starts_on_the_full_canvas(monkeypatch):
     """The GRAPH page's **preset only** chip starts lit in
     the app, hiding the controllers and modulation. The page tests look at
-    the whole canvas, so theirs starts off; tests/test_graph_patch_only.py
-    turns it back on."""
+    the whole canvas, so theirs starts off."""
     from hyperspace import ui_graph
 
-    if request.node.name == "test_default_is_on":
-        return
     monkeypatch.setattr(ui_graph, "PATCH_ONLY", False)
 
 

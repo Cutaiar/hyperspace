@@ -114,7 +114,7 @@ AXIS_RESTS = (0.5, 0.5, 0.5, 0.5, 0.0, 0.0)
 STICKS = frozenset(AXES[:4])      # centred: a learn on one lands a push
 
 # a pair's lane, its scheme (routing_sources.PAIR_SCHEME, restated:
-# nothing above pads/ is imported here; tests/test_paired_axes.py holds them equal)
+# nothing above pads/ is imported here)
 PAIR_SCHEME = "pair"
 
 # how far from rest an axis must travel to complete a learn

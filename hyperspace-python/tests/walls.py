@@ -5,7 +5,7 @@ beside it, and everything under an `audio/` package.
 
 `family` runs while pytest collects, so it never raises: an error there would stop the whole
 tier. A stem with no file comes back as the file it should be, and the tests reading it fail
-by name, with `test_type_ratchet.py::test_every_module_a_wall_names_is_there`."""
+by name, with `tests/contracts/test_walls.py::test_a_wall_names_a_stem_its_splits_stay_behind_and_a_missing_one_fails_by_name`."""
 
 from __future__ import annotations
 

@@ -130,8 +130,7 @@ existing lanes, params and ops only. It lives in
 that drive the pad back sit beside it in `…/session-rows/` under the same
 name. The lab plays those same files: it runs each patch's numbers through a
 copy of the app's row maths, so what it sends `edge:N` is what the app would
-send. `tests/test_pads_examples.py` holds the lab's copy equal to the files
-and to the app's ranges.
+send.
 
 **Why the outputs are separate.** A patch can't carry a sink row:
 `patches.check` refuses `param:… → edge:N` ("nothing of the patch's"), and

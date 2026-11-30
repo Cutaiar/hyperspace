@@ -9,7 +9,7 @@
                                                                parts already read as they were
     python3 tools/suite_audit.py validate <dir> <file.json>      a spec, reading, challenge or rebuild file
     python3 tools/suite_audit.py tally <dir>                     readings + challenges -> verdicts.json and totals
-    python3 tools/suite_audit.py buildplan <dir> [--batch 60] [--helpers 8]
+    python3 tools/suite_audit.py buildplan <dir> [--batch 60] [--helpers 8] [--keep-helpers]
                                                                rebuild/*.json -> build/batches/<part>-<n>.json,
                                                                the kept bodies as they are on disk now
     python3 tools/suite_audit.py buildinit <dir>                 tests/support/ and tests/<part>/ as packages
@@ -767,36 +767,117 @@ def _on_disk(root: Path, tid: str, cache: dict) -> tuple[str, tuple[int, int]] |
     return (f, span) if span else None
 
 
+def _top_level_names(tree: ast.Module) -> set[str]:
+    """Names a module defines itself: functions, classes and assigned names, not imports."""
+    out: set[str] = set()
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.add(n.name)
+        elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            for t in n.targets if isinstance(n, ast.Assign) else [n.target]:
+                out.update(x.id for x in ast.walk(t) if isinstance(x, ast.Name))
+    return out
+
+
 def _helper_imports(root: Path) -> dict[str, dict]:
-    """Old test modules other test files import from: module -> names, importers."""
-    out: dict[str, dict] = {}
+    """Old test modules other test files import helpers from: module -> names, importers.
+
+    `import test_x as t` counts the attributes used through `t`. Only names the module
+    still defines are listed, so once a helper lives in tests/support/ (the old module
+    imports it back) it drops out, and a module with nothing left to move is not listed.
+    """
+    trees: dict[str, ast.Module] = {}
     for p in sorted((root / "tests").glob("test_*.py")):
         try:
-            tree = ast.parse(p.read_text())
+            trees[p.stem] = ast.parse(p.read_text())
         except SyntaxError:
             continue
+    out: dict[str, dict] = {}
+    for stem, tree in trees.items():
+        aliases: dict[str, str] = {}
         for n in ast.walk(tree):
             mods = []
             if isinstance(n, ast.ImportFrom) and n.module and n.module.split(".")[0].startswith("test_"):
                 mods = [(n.module.split(".")[0], [a.name for a in n.names])]
             elif isinstance(n, ast.Import):
-                mods = [(a.name.split(".")[0], ["*module*"]) for a in n.names
-                        if a.name.split(".")[0].startswith("test_")]
+                for a in n.names:
+                    if a.name.split(".")[0].startswith("test_"):
+                        aliases[a.asname or a.name] = a.name.split(".")[0]
             for m, names in mods:
-                if m == p.stem:
-                    continue
-                e = out.setdefault(m, {"module": m, "names": set(), "importers": set()})
-                e["names"].update(names)
-                e["importers"].add(p.name)
-    return {m: {"module": m, "names": sorted(e["names"]), "importers": sorted(e["importers"])}
-            for m, e in sorted(out.items())}
+                if m != stem:
+                    e = out.setdefault(m, {"names": set(), "importers": set()})
+                    e["names"].update(names)
+                    e["importers"].add(f"{stem}.py")
+        for n in ast.walk(tree):
+            if (isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
+                    and n.value.id in aliases and aliases[n.value.id] != stem):
+                e = out.setdefault(aliases[n.value.id], {"names": set(), "importers": set()})
+                e["names"].add(n.attr)
+                e["importers"].add(f"{stem}.py")
+    listed = {}
+    for m, e in sorted(out.items()):
+        names = sorted(e["names"] & _top_level_names(trees[m])) if m in trees else []
+        if names:
+            listed[m] = {"module": m, "names": names, "importers": sorted(e["importers"])}
+    return listed
 
 
-def cmd_buildplan(d: Path, size: int, helper_batch: int) -> None:
-    """rebuild/<part>.json -> build/batches/<part>-<n>.json, one a builder, and build/plan.json."""
+def _helper_batches(helpers: dict[str, dict], size: int) -> list[list[dict]]:
+    """Helper modules cut into batches that can be scaffolded in order.
+
+    A helper module that imports from another helper module comes after it, so each
+    batch's support/ modules can import every name they need from support/ modules
+    already written. Modules that import each other in a cycle share one batch, which
+    may then hold more than `size` modules.
+    """
+    deps = {m: {i[:-3] for i in e["importers"]} for m, e in helpers.items()}
+    uses = {m: sorted(n for n in helpers if m in deps[n]) for m in helpers}
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    groups: list[list[str]] = []      # strongly connected, dependencies first (Tarjan)
+
+    def visit(m: str) -> None:
+        index[m] = low[m] = len(index)
+        stack.append(m)
+        for n in uses[m]:
+            if n not in index:
+                visit(n)
+                low[m] = min(low[m], low[n])
+            elif n in stack:
+                low[m] = min(low[m], index[n])
+        if low[m] == index[m]:
+            group = []
+            while True:
+                n = stack.pop()
+                group.append(n)
+                if n == m:
+                    break
+            groups.append(sorted(group))
+
+    for m in sorted(helpers):
+        if m not in index:
+            visit(m)
+    batches: list[list[dict]] = []
+    for group in groups:
+        if not batches or len(batches[-1]) + len(group) > size and batches[-1]:
+            batches.append([])
+        batches[-1].extend(helpers[m] for m in group)
+    return batches
+
+
+def cmd_buildplan(d: Path, size: int, helper_batch: int, keep_helpers: bool = False) -> None:
+    """rebuild/<part>.json -> build/batches/<part>-<n>.json, one a builder, and build/plan.json.
+
+    Source line ranges are read from the tests on disk, so a plan made before the scaffold
+    edits the old files is stale once it has: run it again after, with `keep_helpers`, which
+    leaves build/helpers/ as it is (the scaffolded imports no longer show what was moved).
+    """
     root = Path(__file__).resolve().parent.parent
     out_dir = d / "build" / "batches"
     out_dir.mkdir(parents=True, exist_ok=True)
+    for stale in out_dir.glob("*.json"):
+        stale.unlink()
     cache: dict = {}
     plan = {"root": str(root), "parts": [], "helpers": [], "unaudited": []}
     for rp in sorted((d / "rebuild").glob("*.json")):
@@ -854,13 +935,18 @@ def cmd_buildplan(d: Path, size: int, helper_batch: int) -> None:
             "dropped": dropped,
             "outcomes_lost": lost,        # every planned test of these was built only from gone tests
             "gaps": doc.get("gaps") or []})
-    helpers = list(_helper_imports(root).values())
-    plan["helpers"] = [helpers[i:i + helper_batch] for i in range(0, len(helpers), helper_batch)]
     help_dir = d / "build" / "helpers"
     help_dir.mkdir(parents=True, exist_ok=True)
-    for i, mods in enumerate(plan["helpers"], 1):
-        (help_dir / f"helpers-{i}.json").write_text(json.dumps(
-            {"batch": f"helpers-{i}", "modules": mods}, indent=1))
+    if keep_helpers:
+        kept = sorted(help_dir.glob("helpers-*.json"), key=lambda q: int(q.stem.split("-")[1]))
+        plan["helpers"] = [json.loads(q.read_text())["modules"] for q in kept]
+    else:
+        plan["helpers"] = _helper_batches(_helper_imports(root), helper_batch)
+        for stale in help_dir.glob("helpers-*.json"):
+            stale.unlink()
+        for i, mods in enumerate(plan["helpers"], 1):
+            (help_dir / f"helpers-{i}.json").write_text(json.dumps(
+                {"batch": f"helpers-{i}", "modules": mods}, indent=1))
     audited = set()
     for u in _units(d).values():
         audited.update(t["id"] for t in u["tests"])
@@ -878,6 +964,8 @@ def cmd_buildplan(d: Path, size: int, helper_batch: int) -> None:
         by_file.setdefault(f, []).append({"name": name, "lines": list(w[1]) if w else None})
     carry_dir = d / "build" / "carry"
     carry_dir.mkdir(parents=True, exist_ok=True)
+    for stale in carry_dir.glob("carry-*.json"):
+        stale.unlink()
     plan["carry"], cur, n_cur = [], [], 0
     for f, tests in sorted(by_file.items()):
         if cur and n_cur + len(tests) > max(size // 2, 1):
@@ -925,7 +1013,8 @@ def _marked(fn: ast.AST, module_marks: set[str]) -> set[str]:
 
 
 def cmd_buildcheck(d: Path, what: str) -> int:
-    """A built batch (render-3), a part (render) or all of them, against the plan."""
+    """A built batch (render-3), a part (render) or all of them, against the plan. A test
+    the plan does not name is a fault unless a carry batch moved it there."""
     root = Path(__file__).resolve().parent.parent
     bdir = d / "build" / "batches"
     if what == "all":
@@ -937,6 +1026,8 @@ def cmd_buildcheck(d: Path, what: str) -> int:
     if not paths:
         print(f"no batch or part {what!r} under {bdir} (run buildplan)")
         return 1
+    carried = {t["name"] for cp in (d / "build" / "carry").glob("carry-*.json")
+               for f in json.loads(cp.read_text())["files"] for t in f["tests"]}
     errs, n = [], 0
     for bp in paths:
         b = json.loads(bp.read_text())
@@ -989,7 +1080,7 @@ def cmd_buildcheck(d: Path, what: str) -> int:
                 if not want and marks:
                     errs.append(f"{f['path']}::{name}: planned fast, marked {sorted(marks)}")
             for name in fns:
-                if name.startswith("test_") and name not in planned:
+                if name.startswith("test_") and name not in planned and name not in carried:
                     errs.append(f"{f['path']}::{name}: not in the plan")
     for e in errs[:80]:
         print("✗", e)
@@ -1043,11 +1134,12 @@ def main(argv: list[str]) -> int:
     elif cmd == "buildplan":
         size = int(rest[rest.index("--batch") + 1]) if "--batch" in rest else 60
         hb = int(rest[rest.index("--helpers") + 1]) if "--helpers" in rest else 8
-        cmd_buildplan(d, size, hb)
+        cmd_buildplan(d, size, hb, "--keep-helpers" in rest)
     elif cmd == "buildinit":
         cmd_buildinit(d)
     elif cmd == "buildcheck":
-        return cmd_buildcheck(d, rest[0] if rest else "all")
+        what = rest[0] if rest else "all"
+        return cmd_buildcheck(d, Path(what).stem if what.endswith(".json") else what)
     elif cmd == "switchlist":
         cmd_switchlist(d)
     else:

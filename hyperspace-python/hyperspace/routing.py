@@ -421,7 +421,7 @@ SEQ_PAGE_SOURCE = f"note:0:{apc40.N_SEND_A}"
 # absolute knobs or faders takes to arrive (midi.py's glide). One meta controller
 # param for the whole desk. SLEW_MAX_S stays under undo.SETTLE_S by more
 # than a slow frame, so one knob turn is still one undo step
-# (tests/test_undo.py pins the two together). A bare table has it off —
+# (tests/undo/test_gestures.py pins the two together). A bare table has it off —
 # the adapter then applies the knob unsmoothed, to the bit;
 # SLEW_DEFAULT_S is what the app sets on its table before the show's
 # meta controller values land (app.main), so a show that saved the number keeps it.
@@ -454,7 +454,7 @@ MODIFIERS = ("SHIFT", "SUPER", "CONTROL")
 # written back once. A row the user put on one of those sources is never
 # touched, and a second load finds nothing to do. Named here rather than
 # read from DEFAULT_MAP so the remap says the same thing whatever the map
-# of the day (test_routing pins the two together).
+# of the day.
 #
 # The old crossfader factory row on the overlay's ground is swapped the
 # same way, and a crossfader row the owner changed is left alone.
@@ -2070,7 +2070,7 @@ def renamed_session(session: dict) -> dict:
 
 def legacy_planedrive(lanes, gain: float = 1.0) -> np.ndarray:
     """The reference's PLANEDRIVE from six lanes — what the legacy6 routes
-    must land on rot.rate.* (tests/test_core.py computes it from the
+    must land on rot.rate.* (tests/audio/test_lanes_in_range.py computes it from the
     offline driver's `out`; offline.py itself ends at the lanes)."""
     drive = np.ones(6)
     for i, b in enumerate(BANDS[: len(lanes)]):
@@ -4585,7 +4585,7 @@ def _modifier_node(m) -> str:
 
 def write_factory(path: Path = FACTORY_FILE) -> Path:
     """Export the factory meta table — the file a fresh `bindings.json`
-    would be (`python -m hyperspace.routing`); test_routing guards it
+    would be (`python -m hyperspace.routing`); tests/routing/test_factory_table.py guards it
     against drift. Outside the library tree: it is no group's loadable patch."""
     path.write_text(Bindings.factory().dumps())
     return path

@@ -3,7 +3,7 @@
 
 Every picture is drawn by `Renderer.draw_outputs` (render.py) onto
 offscreen framebuffers standing in for the windows, with two synthetic
-ghost hands (tests/test_ghost.py's open hand and fist — no tracker) over
+ghost hands (tests/support/ghost.py's open hand and fist — no tracker) over
 a 24-cell with face patterns and effects on. No window, screen, glass or
 projector is involved: the sheets show what the renderer writes into
 each output's framebuffer, not how it looks on the rig.
@@ -53,7 +53,7 @@ DIM_INK = (150, 150, 160)
 
 
 def hands(guide: bool = False) -> NS:
-    """Two synthetic hands, as tests/test_ghost.py feeds the ghost; with
+    """Two synthetic hands, as tests/support/ghost.py feeds the ghost; with
     `guide`, the axes a guide reads (a HandsIO with no camera)."""
     sk = {"left": skeleton(hand("left", "open", (-90.0, 210.0, 0.0))),
           "right": skeleton(hand("right", "fist", (90.0, 200.0, 10.0)))}
@@ -231,13 +231,13 @@ def style(ctx, name: str = "CAGE") -> Path:
     style bends with the shape, the guide and its labels do not."""
     import tempfile
 
-    from test_ghost import _routed_rig
+    from render._17 import routed_rig
 
     from hyperspace import ghost as G
 
     pad, head = 14, 26
     small, title = _font(14), _font(17)
-    router, io = _routed_rig(Path(tempfile.mkdtemp()),
+    router, io = routed_rig(Path(tempfile.mkdtemp()),
                              ["hand:left.x", "hand:left.roll", "hand:right.y", "hand:right.pitch"])
     for st in io.state:
         st.follow.y = 0.65

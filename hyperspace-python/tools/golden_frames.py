@@ -24,7 +24,7 @@ picture). The pipeline each state reached (the old `outputs.route`'s
 table, kept here as data, `ROUTES`: SCENE, SCENE+HANDS, HANDS or none,
 and the hands laid over after) is recorded beside it, so the manifest
 lists what each loadable patch actually reaches.
-`tests/test_golden_frames.py` compares every hash exactly, on the
+`tests/render/test_golden_frames.py` compares every hash exactly, on the
 renderer the goldens were recorded on (`GL_RENDERER`), and skips with a
 note elsewhere.
 
@@ -76,7 +76,7 @@ SAMPLES = 4              # output 1, like the window (app.py: glfw SAMPLES 4)
 RENDER_CAP = (1920, 1080)    # overlay.RENDER_DEFAULT, "1080p"
 THUMB = 4                # the PNG is 1/THUMB of the frame on each side
 
-# the eight output states, in tests/test_outputs.py's EIGHT order
+# the eight output states, in tests/render/_18.py's EIGHT order
 STATES: tuple[tuple[str, dict], ...] = tuple(
     ("+".join([w for w, on in (("scene", a), ("hands", b), ("through", c)) if on]) or "none",
      {"scene": a, "hands": b, "through": c})
@@ -381,7 +381,7 @@ _PARK = None       # a 1×1 framebuffer bound between rigs, so none of theirs is
 def context() -> moderngl.Context:
     """The one standalone context every rig draws on, made once and kept
     (releasing a context leaves none current, which strands the caller's;
-    tests/test_golden_frames.py uses this one too), and made current again
+    tests/render/test_golden_frames.py uses this one too), and made current again
     on every call: a context made and released since (each test's own,
     tests/conftest.py) left none current, and GL calls go to the current
     one. Its objects are freed when they are collected (`gc_mode` auto),
@@ -702,7 +702,7 @@ def _shoot_rig(slug, hands, states, size, logical, dpr, *,
         return shots, said
     finally:
         rig.close()
-        _PARK.use()        # never free a bound framebuffer (see test_outputs.today)
+        _PARK.use()        # never free a bound framebuffer (see render/_18.today)
 
 
 def _value_ids(source) -> set[str]:
@@ -846,7 +846,7 @@ def record(shots: list[Shot], said: dict, renderer: str, only: set[str] | None,
     fixtures.update({k: v for k, v in said.items() if k in FIXTURE_LOADABLES})
     doc = {
         "about": "golden frames: tools/golden_frames.py --record writes this; "
-                 "tests/test_golden_frames.py compares every sha256 exactly. Far fewer "
+                 "tests/render/test_golden_frames.py compares every sha256 exactly. Far fewer "
                  "pictures than goldens are distinct, by design: with hands absent the "
                  "hands switch and through change nothing, with no effect on through is "
                  "hands over, and every state with no scene and no hand shown is the "

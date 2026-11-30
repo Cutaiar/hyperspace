@@ -31,7 +31,7 @@ Contract for hot classes:
     fine). A class that needs slots there takes them from a base in cold
     `hot_slots.py`, as the deck's views do; slots directly over `object` or a
     cold base re-class while the names stay the same.
-    tests/test_hot_reload_app.py holds this on every class in a hot module.
+    tests/contracts/test_kept_for_other_parts.py holds this on every class in a hot module.
   - a target that refuses (that error, or a hook that raises) never stands in
     the way of the others: all are re-classed that can be, `error` names every
     one that couldn't, and the next save tries them again.
@@ -62,7 +62,7 @@ from pathlib import Path
 # module after it, so cross-module imports always rebind fresh. Every
 # module in the package but app (the cold core) and this one is here; a
 # module that `from .x import Name`s another comes after it, and a
-# subpackage's modules are named with a dot (tests/test_hotreload.py
+# subpackage's modules are named with a dot (tests/host/test_hot_reload.py
 # holds both rules against the package's own imports).
 MODULES = (
     "writes", "media.frame", "media.ids", "media.source", "media.pool", "media.still", "media.proxy", "media.video", "media.adapters", "media.thumbs", "media.folder", "media",

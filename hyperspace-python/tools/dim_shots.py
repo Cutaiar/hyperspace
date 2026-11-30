@@ -3,7 +3,7 @@
 
 Renders a 24-cell with face patterns through the real pipeline (render.py)
 with an effect on and two synthetic ghost hands over it (the hands
-tests/test_ghost.py feeds — no tracker), then the same frame with
+tests/support/ghost.py feeds — no tracker), then the same frame with
 `Renderer.dim` at 1.0, 0.5, 0.15 and 0, and writes the strip to
 docs/plans/assets/15-safety-net/dim.png. Under each tile it
 prints the mean of the picture and its lowest alpha: the colour scales,

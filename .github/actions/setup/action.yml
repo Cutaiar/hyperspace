@@ -10,7 +10,7 @@ runs:
       # ALSA headers to build python-rtmidi; PortAudio for sounddevice's
       # import; Mesa + Xvfb for GL and GLFW; libgl-dev for the unversioned
       # libGL.so moderngl's loader opens; glslang, the reference compiler
-      # test_patterns holds the face shaders to. The panel's fonts ship in
+      # tests/render/test_shader_edits.py holds the face shaders to. The panel's fonts ship in
       # the package (hyperspace/fonts/). Cached by the list: an
       # apt-get update and install costs 11-16 s a run. Bump `version`
       # to refetch the same list.

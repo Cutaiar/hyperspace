@@ -61,7 +61,7 @@ SHAPE = "shape"
 HANDS = {"left": "hand.left", "right": "hand.right"}   # side → the hand object's id
 KINDS = ("shape", "hand")
 # the physics' fixed step and its cap a frame: poi.py's STEP_S and MAX_STEPS,
-# restated (this module imports nothing from the package; tests/test_world.py
+# restated (this module imports nothing from the package; tests/world/test_physics_step.py
 # holds them equal)
 STEP_S = 1.0 / 960.0
 MAX_STEPS = 96

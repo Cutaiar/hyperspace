@@ -190,7 +190,7 @@ the owner's: no browser lab). D1–D5 are recommendations pending the
 owner (register rows 565–569); hand check 425 ran on the real Joy-Con
 the same day: the flash, every button, the stick's rest and reach, the
 sensors' axes and the outputs all as built (findings and a tape slice in
-the tree, `tests/test_pads_joycon_real.py`); 424 and 426–429 (group AV)
+the tree, `tests/devices/test_pads_nintendo.py`); 424 and 426–429 (group AV)
 remain. **Restart** rather than hot reload (the road's module list
 changed).
 
@@ -287,7 +287,7 @@ an idealized control object; draft PR #342 is its record.
   kernel's** — a Python handler cannot run while the main thread is wedged
   in a driver call, which is when a kill matters most, so handling it would
   cost more than the teardown it would buy.
-  `tests/test_quit_signal.py` runs the real app and interrupts it.
+  `tests/contracts/test_kept_for_other_parts.py` runs the real app and interrupts it.
 - A change to a file format backs the old file up before the first
   rewrite.
 - **Work on current `main`, and stay on it.** `git fetch origin main` before
@@ -296,7 +296,7 @@ an idealized control object; draft PR #342 is its record.
   undoes what merged meanwhile for anyone who runs it (2026-11-07: a branch
   cut before #426 brought the CONTROLS title bar back on the owner's
   screen). After a rebase, check the hand-check numbers and DECISIONS rows
-  against `main`'s (`tests/test_doc_numbers.py`).
+  against `main`'s (`tests/contracts/test_doc_tails.py`).
 
 ## Ideas for later (not started)
 

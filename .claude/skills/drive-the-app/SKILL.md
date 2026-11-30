@@ -35,7 +35,7 @@ yourself, at the video's frame rate.
 
 ## 2. A panel control in a test: `tests/ui_driver.py`
 
-The headless rig (`tests/test_ui_shell.build_rig`) plus a `Driver`:
+The headless rig (`tests/support/ui_shell.build_rig`) plus a `Driver`:
 
 ```python
 d = Driver(step=lambda: frame(r.panel, "view"))
@@ -45,7 +45,7 @@ d.run(d.pick("view.inst_layout", NAMES.index("FCC")))
 d.run(d.enter("view.instances", 12))
 ```
 
-`tests/test_ui_driver.py` is the worked example. Prefer it to a new
+`tests/panel/test_widgets_write_the_base.py` is the worked example. Prefer it to a new
 `_click` helper and a hand-wrapped widget in a test file.
 
 ## 3. The whole app: `tools/app_driver.py`

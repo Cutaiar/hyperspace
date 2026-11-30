@@ -45,7 +45,7 @@ Vec = tuple[float, float, float]
 Mat = tuple[Vec, Vec, Vec]          # rows
 
 # tracking mode → Leap axes in room axes: room = M · leap. ghost.MODES's table
-# (the instrument imports nothing from the host; tests/test_hands_room.py pins
+# (the instrument imports nothing from the host; tests/devices/test_hands_room_lanes.py pins
 # the two together). Screentop and HMD are as unmeasured here as there
 MODES: dict[str, Mat] = {
     "desktop": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),

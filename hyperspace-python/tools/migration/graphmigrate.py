@@ -4,7 +4,7 @@ An effect's place in the picture used to be a number: `fx.<n>.order`
 in the stack, `fx.<n>.target` (the frame or the faces), and the faces' and
 backdrop's channel were `view.media` / `backdrop.channel`. The free graph
 says all of that as wires, so a loadable patch written before it has to be read as
-wires (`to_free`, `migrate`). A save always writes the newest schema
+wires (`migrate`). A save always writes the newest schema
 (`SAVE_SCHEMA`; both Macs run the same build), so nothing here writes a
 graph back in older words — the migration is one way, on load.
 
@@ -18,7 +18,7 @@ What it keeps and what it makes:
   while something in the loadable patch drives its params is said in a load note.
 - `migrate(doc, specs)` is the whole-document entry point (the section, the
   values with the retired ones dropped, any switch's select, the retargeted
-  rows, the notes); `to_free(doc, specs)` is its section and notes alone.
+  rows, the notes).
 - A route onto `view.media` or `backdrop.channel` becomes a switch over the
   eight channels, the rows retargeted onto `switch.select`.
 
@@ -419,7 +419,7 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
     """`doc` read as the free graph: (a copy with the graph section holding
     the runs and channel wires, the retired values dropped, any switch's
     `select` set and the rows that drove a channel choice retargeted; the
-    load notes). `to_free` is this document's graph section alone.
+    load notes).
 
     With `wire` (every load), the section
     in the new ids (`renamed`) written as a wired frame (`wired_section`:
@@ -430,8 +430,8 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
     kept as it is; an unreadable one is left as it is (the loader says so).
     A row that drives `backdrop.history` is dropped with a note
     (`DRIVEN_RETIRED_NOTE`): the capture is a wire, nothing to drive.
-    Without `wire` the section stays in the old ids, unwired (`to_free`, and
-    `wiring_for`'s rigs).
+    Without `wire` the section stays in the old ids, unwired (`wiring_for`'s
+    rigs).
 
     Run membership: aimed at the frame (`target` absent or 0)
     or the faces (1), not placed or wired by the section, and `on` with
@@ -553,21 +553,6 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
         out["graph"] = wired_section(renamed(sec), old, backdrop_history=held_backdrop,
                                      notes=notes)
     return out, notes
-
-
-def to_free(doc: dict, specs: Specs) -> tuple[dict, list[str]]:
-    """The section half of `migrate`: `doc`'s `graph` section with its runs and channel wires added
-    (unchanged when it already has them; `{}` for a loadable patch with no section
-    and nothing to add), and the load notes. `migrate` is the rest of the
-    document: the values and rows this changes.
-
-    No production caller (a load takes the whole document, `migrate`):
-    tests/test_graph_migrate.py reads the migration's section on its own,
-    one rule at a time, so the section comes without a wired frame
-    (`migrate`'s `wire` off)."""
-    out, notes = migrate(doc, specs, wire=False)
-    section = out.get("graph")
-    return (section if isinstance(section, dict) else {}), notes
 
 
 # ---------------------------------------------------------------- a test rig's run, as a load lands it
@@ -1839,7 +1824,7 @@ def twelve(doc: dict) -> tuple[dict, list[str]]:
 # turn): Line (45°, Scale √2: p.x + p.y) and Rings (Scale 2: 2 |p|), each
 # weighted by a Scale (1 − Rings, Rings), added (Combine), × Spread (a Scale,
 # so a route on Spread keeps a knob to land on). The picture is Hue cycle's to
-# the GPU's rounding (`tests/test_hue_turn.py`). Keyed on the file, not a
+# the GPU's rounding. Keyed on the file, not a
 # schema: a document still naming `huecycle`, of any version, is rewritten on
 # load (`retire_hue_cycle`), so no schema moves (DECISIONS)
 HUE_CYCLE, HUE_TURN = "huecycle", "hueturn"

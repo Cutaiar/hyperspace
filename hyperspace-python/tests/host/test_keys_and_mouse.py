@@ -1,0 +1,303 @@
+# ruff: noqa: F811 — `fake` is support.app_boundary's fixture, taken as each test's argument
+"""The keys (Q, Esc, Cmd+R, Cmd+[ ], the depth ride) and the mouse on
+output 1's window, over fake GLFW state."""
+
+from __future__ import annotations
+
+import math
+from types import SimpleNamespace
+
+import pytest
+from support.app_boundary import _host, fake  # noqa: F401
+from support.meta_controller import _pointed
+from support.undo import boot
+
+from hyperspace import app, tapers, undo
+from hyperspace.analysis import Analyser
+from hyperspace.analyzer import Analyzer
+from hyperspace.app import D4_RATE0, _ride_depth, _zoom_about
+from hyperspace.control import Control
+from hyperspace.deck import MOUSE
+from hyperspace.params import Registry, build_registry
+from hyperspace.render import ViewState
+
+OCT = tapers.OCT                                   # T_DEPTH: detents per octave of (depth − 1)
+
+
+@pytest.fixture()
+def rig(tmp_path):
+    yield _pointed(boot(tmp_path / "home"))
+    undo.install(None)
+
+
+def _look(deck) -> dict:
+    """What a loadable patch is, on one deck: nothing here may move when the other acts."""
+    t = deck.table
+    return {"bases": deck.reg.snapshot(part="patch"),
+            "routes": [b.to_json() for b in t.routes()],
+            "desk": [b.to_json() for b in t.desk()],
+            "name": deck.loaded_patch.current,
+            "landing": deck.loaded_patch.landing[1],
+            "labels": dict(deck.loaded_patch.labels),
+            "lit": deck.loaded_patch.active_slot,
+            "steps": [s.label for s in deck.undo.stack]}
+
+
+def _registry():
+    chain = Analyzer(Analyser())
+    return build_registry(ViewState(), Control(chain), SimpleNamespace(chain=chain))
+
+
+def _view():
+    """A yaw (wrapping), a zoom (log), a pan and the real 4D depth taper on one object."""
+    obj = SimpleNamespace(yaw=0.0, zoom=1.0, pan=[0.0, 0.0], depth4=tapers.T_DEPTH.map(80))
+    reg = Registry()
+    reg.continuous("camera.yaw", "Yaw", lambda: obj.yaw, lambda v: setattr(obj, "yaw", v),
+                   lo=-math.pi, hi=math.pi, wrap=True)
+    reg.continuous("camera.zoom", "Zoom", lambda: obj.zoom, lambda v: setattr(obj, "zoom", v),
+                   lo=0.05, hi=40.0, log=True)
+    for i, axis in enumerate("xy"):
+        reg.continuous(f"camera.pan.{axis}", f"Pan {axis}", lambda i=i: obj.pan[i],
+                       lambda v, i=i: obj.pan.__setitem__(i, v), lo=-4000.0, hi=4000.0)
+    reg.continuous("view.depth4", "4D depth", lambda: obj.depth4,
+                   lambda v: setattr(obj, "depth4", v), taper=tapers.T_DEPTH)
+    return obj, reg
+
+
+def _frames(reg, p, offset: float, n: int, move) -> None:
+    """n frames: the writer moves, the performer holds `offset`, apply() lands both."""
+    for _ in range(n):
+        move()
+        p.modulate(offset)
+        reg.apply()
+
+
+# ---- the keys
+
+def test_keys_fire_on_the_edge_from_either_window_with_their_modifiers_unless_imgui_is_typing(fake):
+    g = app.glfw
+    keys = app.Keys("render", "ctrl")
+    assert not keys.pressed(g.KEY_B)
+    fake.keys.add(("render", g.KEY_B))
+    assert keys.pressed(g.KEY_B)
+    assert not keys.pressed(g.KEY_B) and keys.down(g.KEY_B)   # held, not re-fired
+    fake.keys.clear()
+    assert not keys.pressed(g.KEY_B)
+    # the control window counts too — but not while imgui owns the keyboard
+    fake.keys.add(("ctrl", g.KEY_B))
+    keys.typing = True
+    assert not keys.pressed(g.KEY_B)
+    keys.typing = False
+    assert keys.pressed(g.KEY_B)
+
+    # the modifiers the table spells, read from either window
+    fake.keys.clear()
+    keys = app.Keys("render", "ctrl")
+    assert not keys.shift() and not keys.super() and not keys.control()
+    fake.keys.add(("ctrl", g.KEY_RIGHT_SHIFT))
+    fake.keys.add(("render", g.KEY_LEFT_SUPER))
+    assert keys.shift() and keys.super() and not keys.control()
+    fake.keys.add(("render", g.KEY_RIGHT_CONTROL))
+    assert keys.control()
+    # every modifier the table may spell is one the adapter reads
+    from hyperspace.routing import MODIFIERS
+    assert MODIFIERS == ("SHIFT", "SUPER", "CONTROL")
+    assert all(callable(getattr(keys, m.lower())) for m in MODIFIERS)
+
+
+def test_a_keys_hold_time_reads_the_frames_clock(fake):
+    """held() is measured on the `now` the loop hands it, not a clock of
+    its own: the same instant every other frame reader sees."""
+    g = app.glfw
+    keys = app.Keys("render", "ctrl")
+    assert keys.held(g.KEY_UP, 10.0) == 0.0
+    fake.keys.add(("render", g.KEY_UP))
+    assert keys.held(g.KEY_UP, 10.0) == 0.0          # the press frame
+    assert keys.held(g.KEY_UP, 10.25) == pytest.approx(0.25)
+    assert keys.held(g.KEY_UP, 11.0) == pytest.approx(1.0)
+    fake.keys.clear()
+    assert keys.held(g.KEY_UP, 11.1) == 0.0
+    fake.keys.add(("render", g.KEY_UP))
+    assert keys.held(g.KEY_UP, 12.0) == 0.0          # a new press starts over
+
+
+def test_q_quits_esc_never_and_cmd_r_restarts_and_claims_rs_edge():
+    """Q closes (Esc does not), Cmd+R restarts the process, and the panel's restart
+    button restarts too. R alone is a table row: the loop leaves its edge for
+    `router.keys`; with ⌘ held the loop claims the edge first, so the
+    `key:R` row (camera.reset) never hears a restart."""
+    g = app.glfw
+    log: list[str] = []
+    h = _host(log, pressed={g.KEY_ESCAPE})
+    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    assert "quit" not in log                                    # Esc is no footgun
+    log.clear()
+    h = _host(log, pressed={g.KEY_Q})
+    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    assert log[2] == "quit" and "restart" not in log
+    log.clear()
+    h = _host(log, pressed={g.KEY_R})
+    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    assert "restart" not in log and h.reg.fired == []           # the loop leaves R alone…
+    assert h.keys.pressed(g.KEY_R)                               # …its edge is the table's
+    log.clear()
+    h = _host(log, pressed={g.KEY_R}, super_=True)
+    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    assert log.count("restart") == 1 and h.reg.fired == []
+    assert log.index("restart") < log.index("router.keys")
+    assert not h.keys.pressed(g.KEY_R)                           # claimed before the table
+    log.clear()
+    h = _host(log)
+    h.panel.restart_requested = True
+    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    assert log[-1] == "restart" and h.panel.restart_requested is False
+
+
+def test_cmd_brackets_walk_the_pages_visited():
+    """⌘[ / ⌘] walk `ui.PageHistory` as a browser's back and forward do:
+    a visit made after going back drops the forward run."""
+    g = app.glfw
+    log: list[str] = []
+    h = _host(log)
+    for page in (4, 8):                     # the rail: view → camera → routing
+        h.panel.page = page
+        app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+
+    def press(key: int) -> int:
+        h.keys.super = lambda: True
+        h.keys.pressed = lambda k: k == key
+        app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+        return h.panel.page
+    assert press(g.KEY_LEFT_BRACKET) == 4
+    assert press(g.KEY_LEFT_BRACKET) == 1
+    assert press(g.KEY_LEFT_BRACKET) == 1           # the oldest: nothing further back
+    assert press(g.KEY_RIGHT_BRACKET) == 4
+    h.panel.page = 2                                # a new visit…
+    assert press(g.KEY_RIGHT_BRACKET) == 2          # …and routing is no longer forward
+    assert press(g.KEY_LEFT_BRACKET) == 4
+
+
+@pytest.mark.parametrize("performer", [True, False], ids=["performer", "no-performer"])
+def test_riding_depth_moves_the_base_in_octaves_with_or_without_a_performer(performer):
+    """↑ at the instant of the press: D4_RATE0 octaves/s is 0.0075 per
+    frame at 60 Hz, well under T_DEPTH's 0.05-octave detent. The base
+    must move on the very first frame and add up exactly — set_value's
+    detent snap would have parked it for a second of hold. Under a
+    performer only the base moves, and their share of depth is untouched;
+    with none, the object takes the raw value each frame, and a gamepad
+    trigger at 60 % (0.0024 oct/frame) moves it too."""
+    obj, reg = _view()
+    depth = reg["view.depth4"]
+    o, n, off = D4_RATE0 / 60, 40, 0.1
+    assert o == pytest.approx(0.0075) and o * OCT < 0.5   # sub-detent, the case that stuck
+    if performer:
+        start = depth.base
+        _frames(reg, depth, off, 1, lambda: _ride_depth(depth, o))
+        assert depth.base > start                                 # it moved, this frame
+        _frames(reg, depth, off, n - 1, lambda: _ride_depth(depth, o))
+        want = tapers.T_DEPTH.map(80 + n * o * OCT)               # 80 detents + 0.3 octave
+        assert depth.base == pytest.approx(want, rel=1e-9)
+        assert obj.depth4 == pytest.approx(
+            tapers.T_DEPTH.map(80 + n * o * OCT + off * 160), rel=1e-9)
+        reg.apply()
+        assert obj.depth4 == pytest.approx(want, rel=1e-9)
+    else:
+        for _ in range(n):
+            _ride_depth(depth, o)
+        assert obj.depth4 == pytest.approx(tapers.T_DEPTH.map(86), rel=1e-9)
+        before = obj.depth4
+        _ride_depth(depth, 0.6 * 2.4 / 60)
+        assert obj.depth4 > before
+
+
+# ---- the mouse
+
+def test_the_mouse_orbits_pans_and_zooms_on_the_base(fake):
+    """Left drag orbits, shift-drag or right-drag pans, the wheel zooms about
+    the cursor — every one a relative move on the param's base."""
+    g = app.glfw
+    reg = _registry()
+    view = ViewState()
+    mouse = app.Mouse("render", reg, view)
+    yaw, pitch, zoom = reg["camera.yaw"], reg["camera.pitch"], reg["camera.zoom"]
+    pan_x, pan_y = reg["camera.pan.x"], reg["camera.pan.y"]
+    y0, p0, z0 = yaw.base, pitch.base, zoom.base
+    # a press anchors the drag; the next frame's movement is the move
+    fake.cursor, fake.buttons = (100.0, 100.0), {g.MOUSE_BUTTON_LEFT}
+    mouse.poll(shift=False)
+    fake.cursor = (140.0, 120.0)
+    mouse.poll(shift=False)
+    assert yaw.base == pytest.approx(y0 + 40 * 0.005)
+    assert pitch.base == pytest.approx(p0 + 20 * 0.005)
+    assert (pan_x.base, pan_y.base) == (0.0, 0.0)
+    # shift turns the same drag into a pan (a trackpad has no right button)
+    mouse.poll(shift=True)                            # re-anchors as a pan
+    fake.cursor = (150.0, 110.0)
+    mouse.poll(shift=True)
+    # the pan is in world units — the cursor's px over the px a
+    # unit spans at the origin through the eye
+    unit = app._px_per_unit(view, *g.get_window_size("render"))
+    assert (pan_x.base, pan_y.base) == pytest.approx((10.0 / unit, -10.0 / unit))
+    # letting go ends it; the wheel zooms
+    fake.buttons.clear()
+    mouse.poll(shift=False)
+    assert fake.scroll is not None
+    fake.scroll("render", 0.0, 2.0)
+    mouse.poll(shift=False)
+    assert zoom.base == pytest.approx(min(z0 * 2.0 ** (2.0 * 0.15), zoom.hi))
+    assert zoom.base > z0
+
+
+@pytest.mark.parametrize("pinned", [False, True], ids=["free", "pinned"])
+def test_a_wheel_zoom_keeps_the_point_under_the_cursor_even_with_the_zoom_pinned(pinned):
+    obj, reg = _view()
+    zoom, px, py = reg["camera.zoom"], reg["camera.pan.x"], reg["camera.pan.y"]
+    f = 2.0 ** 0.15
+    if not pinned:
+        # no performer: the picture zooms by the wheel's factor about the
+        # projection centre, and the pan moves so the cursor's point stays put
+        _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
+        assert obj.zoom == pytest.approx(f)
+        # the pan in world units, 0.3 × 600 = 180 px a unit here
+        assert obj.pan[0] == pytest.approx((400 - 100) / 180 * (f - 1))
+        assert obj.pan[1] == pytest.approx((300 - 500) / 180 * (f - 1))
+        return
+    # base 30×, a performer pushing the effective past 40× — the picture
+    # is pinned at the stop. Wheeling in moves the base (what shows when the
+    # performer leaves) and nothing on screen, so the pan must not move.
+    obj.zoom = 30.0
+    zoom.modulate(0.5)
+    reg.apply()
+    assert obj.zoom == pytest.approx(40.0) and zoom.base == pytest.approx(30.0)
+    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
+    assert zoom.base == pytest.approx(30.0 * f)
+    assert obj.pan == pytest.approx([0.0, 0.0], abs=1e-9)
+    assert (px.base, py.base) == pytest.approx((0.0, 0.0), abs=1e-9)
+    # off the stop, the pan follows the ratio the picture actually moves by:
+    # a base ×f under a performer's ratio K lands at min(30·K·f, 40)
+    reg.apply()                                    # the performer lets go
+    obj.zoom = 30.0
+    zoom.modulate(0.03)                            # 36.7×: the wheel's ×1.11 hits the stop
+    reg.apply()
+    eff = obj.zoom
+    assert 36.0 < eff < 40.0 and eff * 2.0 ** 0.15 > 40.0
+    _zoom_about(zoom, px, py, obj, 1.0, 100.0, 500.0, 800.0, 600.0)
+    factor = min(eff * 2.0 ** 0.15, 40.0) / eff
+    assert 1.0 < factor < 2.0 ** 0.15
+    assert obj.pan[0] == pytest.approx((400 - 100) / 180 * (factor - 1))
+
+
+def test_the_mouse_drives_the_deck_its_pointer_is_on(rig, fake):
+    meta, one, two = rig.meta, rig.one, rig.two
+    g = app.glfw
+    mouse = app.Mouse("render", one.reg, one.view, pointer=meta.pointer(MOUSE))
+    assert mouse.yaw is one.reg["camera.yaw"]
+    meta.point(MOUSE, two)
+    before, was = _look(one), two.reg["camera.yaw"].base
+    fake.cursor, fake.buttons = (100.0, 100.0), {g.MOUSE_BUTTON_LEFT}
+    mouse.poll(shift=False)
+    fake.cursor = (160.0, 100.0)
+    mouse.poll(shift=False)
+    assert mouse.yaw is two.reg["camera.yaw"] and mouse.view is two.view
+    assert two.reg["camera.yaw"].base != was
+    assert _look(one) == before

@@ -18,7 +18,7 @@ it was, and everything as it was: a promoted display steps back, so the slot's f
 its size meanwhile (`Root.hold_size`). A TV's HDMI re-sync costs a blank TV and no window. **It doesn't:** the window closes, in
 the one order: that window current, `Presenter.release`, destroy, `Pacer.choose`. GL makes a
 vertex array's number per context, so let go with the root current it can take the root's. (Apple's
-driver numbers them across the share group, so it can't here, as `test_hotplug` shows: the order
+driver numbers them across the share group, so it can't here, as `tests/devices/test_display_hotplug.py` shows: the order
 is for what GL says, not for what was measured.)
 **Later,** the job is on its row, by `placement.memory`: a new window, 35–38 ms on the main thread
 on this Mac, which is the hitch a display change costs. Nothing else here takes time.

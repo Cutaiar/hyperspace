@@ -1263,9 +1263,7 @@ def _build_orbit() -> dict:
 # Flow mark is five pill-shaped bars (stadia), read off the paths of
 # wisprflow.ai's own SVG on its 28-unit artboard: each bar's x centre and
 # its top and bottom edge, SVG y running down, and the one end radius
-# (half a bar's width) they share. The SVG is tests/fixtures/flow-mark.svg,
-# and tests/test_catalog.py::test_flow_bars_are_the_svgs_paths holds these
-# numbers to it.
+# (half a bar's width) they share. The SVG is tests/fixtures/flow-mark.svg.
 
 FLOW_R = 0.8648
 FLOW_BARS = ((8.8096, 7.9961, 20.0039), (11.4058, 13.4966, 18.7963),
@@ -1780,7 +1778,7 @@ def project(
     DPR 1. pd is the post-rotation w-coordinate used for depth cueing. This
     is the parity oracle the golden traces are checked against; it is
     `project_h` — the renderer's path — without the homogeneous divisor, so
-    the two can never disagree (tests/test_core.py pins it on every shape).
+    the two can never disagree (tests/render/test_camera_and_pose.py pins it on every shape).
     """
     px, py, pd, _ = project_h(V, ang, yaw, pitch, d4=d4, w=w, h=h)
     return px, py, pd
@@ -2175,7 +2173,7 @@ def project_h(
 # origin, and min(w, h)·SCALE px per unit at the origin is a field of view
 # across the shorter side with tan(fov / 2) = 1 / (2·SCALE·distance). With
 # the default eye, zoom 1 and pan 0, `eye_project` lands every vertex
-# where project_h puts it (tests/test_camera.py: within a millionth of a
+# where project_h puts it (tests/render/test_camera_and_pose.py: within a millionth of a
 # pixel in float64, and the float32 the GPU sees well inside half a pixel);
 # project / project_h stay the parity oracle.
 
@@ -2382,7 +2380,7 @@ def shape_world(
 # How much volume a shape keeps on screen: the projected 3D cloud's
 # smallest singular value over its largest (centred). 1 is a ball, 0 a
 # plane or a line. tools/turntable.py sweeps it through the W planes,
-# tests/test_shapes4d.py gates the 4D shapes on it.
+# tests/render/test_shapes.py gates the 4D shapes on it.
 
 # the floor a 4D shape keeps through a full turn of each W plane. The 18
 # polytopes' worst case — from rest and from generic poses, which 2000
