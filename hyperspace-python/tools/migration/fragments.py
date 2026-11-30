@@ -1,0 +1,203 @@
+"""A fragment — a patch, a patch of one group or a module preset — of any
+schema this ladder knows, as the ``hyperspace.patch`` this build reads.
+
+The steps, in order: a module preset (``hyperspace.preset/1`` with a
+`group`) is its ``patch/2``; ``/1`` → ``/2`` adds nothing (``/2`` is ``/1``
+plus the optional `group`); ``/2`` → ``/3`` makes each copy a slot of its
+effect (`graphmigrate.slots_of_copies`); then the retired Hue cycle,
+look-back and dream are made their parts, which ``/4`` is the first
+version to promise. Last, the content-keyed fixes the app's doors ran: the
+depths onto the retapered effect params measured along their tapers (a
+patch with no depth marker, `params.retaper_depths`), and a group patch's
+camera pan in world units and its palette as the slice.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from hyperspace import patches as P
+from hyperspace.params import fx_files, retaper_depths
+from hyperspace.patches import GROUP_KEY, KEYED, KIND, MODULE_KIND, MODULE_VERSION, SCHEMA
+
+from . import graphmigrate
+from .loadables import pan_world
+from .palettecompat import palette_slice
+
+_schema = P._schema
+
+
+def _module_step(doc: Mapping) -> dict:
+    """``hyperspace.preset/1`` (a module preset: one group's values) → its
+    ``patch/2``: the same name, note, values and any key beside them (the
+    analyzer's `layout`, the camera's `units`), the `group` kept, the
+    schema the patch's."""
+    out = {"schema": f"{KIND}/2", "name": doc.get("name", ""), **(
+        {"note": doc["note"]} if "note" in doc else {}), GROUP_KEY: doc.get(GROUP_KEY)}
+    out.update((k, v) for k, v in doc.items() if k not in ("schema", "name", "note", GROUP_KEY))
+    return out
+
+
+def _slots_step(doc: Mapping) -> dict:
+    """``patch/2`` → ``patch/3``: its copies made slots of their
+    effects (`graphmigrate.slots_of_copies`, the loadable patch's rule): the
+    entries, the wires, `keys`, a boundary port's own end (`to` / `from`)
+    renamed, and a copy's canvas place dropped (its effect's node has one).
+    A copy of an effect the patch does not hold is dropped with its wires."""
+    out = {**dict(doc), "schema": f"{KIND}/3"}
+    section = {k: doc[k] for k in ("nodes", "wires", KEYED) if k in doc}
+    got, renames, _notes = graphmigrate.slots_of_copies(section)
+    if got is section:
+        return out
+    out.update(got)
+    # (the copy's `key.<copy>.*` knobs and canvas mentions elsewhere, the slot's)
+    for k in ("values", "routes", "desk", "macros", "modifiers"):
+        if k in out:
+            out[k] = graphmigrate.retarget_copies(out[k], renames)
+    copies = {f"render:{graphmigrate.copy_name(e)}" for e in doc.get("nodes") or ()
+              if isinstance(e, Mapping) and e.get("kind") == "copy"}
+    if isinstance(doc.get("layout"), Mapping):
+        out["layout"] = {k: v for k, v in doc["layout"].items() if k not in copies}
+    ports = []
+    for p in doc.get("ports") or ():
+        if isinstance(p, Mapping):
+            p = dict(p)
+            if isinstance(p.get("from"), str):
+                p["from"] = renames.get(p["from"], p["from"])
+            if isinstance(p.get("to"), str):
+                node, _, port = p["to"].rpartition(".")
+                if node in renames:
+                    p["to"] = f"{renames[node]}.{port}"
+        ports.append(p)
+    if "ports" in doc:
+        out["ports"] = ports
+    return out
+
+
+# the ladder's steps: (kind, version) → that document one version on, in
+# the patch's kind (a module preset's one step lands it on `/2` at once)
+STEPS = {
+    (KIND, 1): lambda doc: {**dict(doc), "schema": f"{KIND}/2"},   # /2 is /1 plus `group`
+    (KIND, 2): _slots_step,                                       # /3: copies are slots
+    (MODULE_KIND, MODULE_VERSION): _module_step,
+}
+
+
+def _retire_dreams(doc: dict) -> dict:
+    """A fragment holding an old dream with it made public parts,
+    (`graphmigrate.retire_dreams`)."""
+    nodes, wires = doc.get("nodes"), doc.get("wires")
+    if not isinstance(nodes, list) or not isinstance(wires, list):
+        return doc
+    rest = {k: v for k, v in doc.items()
+            if k not in ("nodes", "wires", "ports", "schema", "name", "keys")}
+    ports = doc.get("ports") if isinstance(doc.get("ports"), list) else None
+    keys = doc.get("keys") if isinstance(doc.get("keys"), list) else None
+    nodes2, wires2, rest2, ports2, keys2, notes = graphmigrate.retire_dreams(
+        nodes, wires, rest, ports, keys)
+    if not notes and rest2 == rest and nodes2 == nodes and wires2 == wires:
+        return doc
+    out = {k: doc[k] for k in ("schema", "name") if k in doc}
+    out.update(rest2)
+    out.update(nodes=nodes2, wires=wires2)
+    if ports2 is not None:
+        out["ports"] = ports2
+    if keys2:
+        out["keys"] = keys2
+    return out
+
+
+def _retire_lookbacks(doc: dict) -> dict:
+    """A fragment naming a look-back with it made public parts,
+    (`graphmigrate.retire_lookbacks`)."""
+    nodes, wires = doc.get("nodes"), doc.get("wires")
+    if not isinstance(nodes, list) or not isinstance(wires, list):
+        return doc
+    rest = {k: v for k, v in doc.items()
+            if k not in ("nodes", "wires", "ports", "schema", "name", "keys")}
+    ports = doc.get("ports") if isinstance(doc.get("ports"), list) else None
+    keys = doc.get("keys") if isinstance(doc.get("keys"), list) else None
+    nodes2, wires2, rest2, ports2, keys2, notes = graphmigrate.retire_lookbacks(
+        nodes, wires, rest, ports, keys)
+    if not notes and rest2 == rest and nodes2 == nodes and wires2 == wires:
+        return doc
+    out = {k: doc[k] for k in ("schema", "name") if k in doc}
+    out.update(rest2)
+    out.update(nodes=nodes2, wires=wires2)
+    if ports2 is not None:
+        out["ports"] = ports2
+    if keys2:
+        out["keys"] = keys2
+    # (a row kept onto the host's dream — the look-back's shared knobs — is
+    # the fragment's only where its source is: a desk knob onto a dream the
+    # fragment does not hold is nothing of the patch's, refused by `check`;
+    # its copy onto the part stays)
+    shared = {f"dream.{k}" for k in graphmigrate.LB_SHARED}
+    if not any(isinstance(e, dict) and e.get("kind") == "dream" for e in nodes2):
+        # (a malformed file passes through untouched, for `check` to refuse in
+        # words — never raised here)
+        try:
+            m = P._members_of(out)
+        except (TypeError, ValueError, AttributeError):
+            return out
+        for key in ("routes", "desk"):
+            rows = out.get(key)
+            if isinstance(rows, list):
+                out[key] = [r for r in rows if not (
+                    isinstance(r, dict) and isinstance(r.get("target"), str)
+                    and r["target"] in shared and not m.owns(r["target"])
+                    and not (isinstance(r.get("source"), str) and m.own_lane(r["source"])))]
+    return out
+
+
+def _retire_hue_cycle(doc: dict) -> dict:
+    """A fragment naming Hue cycle with it retired
+    (`graphmigrate.retire_hue_cycle`)."""
+    nodes, wires = doc.get("nodes"), doc.get("wires")
+    if not isinstance(nodes, list) or not isinstance(wires, list):
+        return doc
+    rest = {k: v for k, v in doc.items() if k not in ("nodes", "wires", "ports", "schema", "name")}
+    ports = doc.get("ports") if isinstance(doc.get("ports"), list) else None
+    nodes2, wires2, rest2, ports2, notes = graphmigrate.retire_hue_cycle(nodes, wires, rest, ports)
+    if not notes:
+        return doc
+    out = {k: doc[k] for k in ("schema", "name") if k in doc}
+    out.update(rest2)
+    out.update(nodes=nodes2, wires=wires2)
+    if ports2 is not None:
+        out["ports"] = ports2
+    return out
+
+
+def forward(doc: Mapping, files: dict | None = None) -> dict:
+    """Fragment `doc` as a ``patch/4``, a copy; one already current as it
+    is. `files`: the effect specs its depths are measured against
+    (`params.fx_files`; the shader folder's when None). Anything else (a
+    whole loadable patch, another kind, a newer patch) is a ValueError, in
+    words."""
+    kind, version = _schema(doc)
+    if kind == KIND and version == P.VERSION:
+        return dict(doc)
+    if kind == MODULE_KIND and version == MODULE_VERSION and isinstance(
+            doc.get(GROUP_KEY), str):
+        out: dict[str, Any] = STEPS[(kind, version)](doc)
+        version = 2
+    elif kind == KIND and version is not None and version < P.VERSION:
+        out = dict(doc)
+    elif kind == KIND and version is not None:
+        raise ValueError(P.NEWER_WORDS.format(schema=doc.get("schema"), newest=SCHEMA))
+    else:
+        raise ValueError(P.NOT_FRAGMENT_WORDS.format(
+            schema=doc.get("schema") if isinstance(doc, Mapping) else None, kind=KIND))
+    while version < 3:
+        out = STEPS[(KIND, version)](out)
+        version += 1
+    out = _retire_dreams(_retire_lookbacks(_retire_hue_cycle(out)))
+    if GROUP_KEY not in out:
+        out, _ = retaper_depths(out, files if files is not None else fx_files())
+    elif out.get(GROUP_KEY) == "camera":
+        out, _ = pan_world(out)
+    elif out.get(GROUP_KEY) == "fx":
+        out, _ = palette_slice(out)
+    return {**out, "schema": SCHEMA}

@@ -80,7 +80,7 @@ from .analyzer import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .bands import CEIL, NORMS, SHAPERS
 from .fx import FxState
 from .fx import declare as declare_fx
-from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES, pan_px_to_world
+from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES
 from .ghost import GhostState
 from .ghost import register as declare_ghost
 from .media import channels as media_channels
@@ -141,7 +141,7 @@ F_KEYS = 8
 # output, the UI, the desk's own feel: `desk.slew`, routing.register_desk),
 # which a loadable patch never moves, so a tapped BPM or the band
 # scene survives a loadable patch load. Every persisted param is in exactly one
-# (tests/test_params.py walks the full registry); a group in neither
+# (tests/registry/test_flags_and_layers.py walks the full registry); a group in neither
 # (`preset`, the bank) has no persisted params, and `rot.phase.*` is `persist=False`.
 # `mod`: the modifier nodes' params, `mod.<n>.<p>` — the
 # loadable patch's, declared while it holds the modifier (routing.declare_modifiers)
@@ -199,7 +199,7 @@ SHARED_META_KEYS: dict[str, tuple[str, ...]] = {"ghost": ("mirror",)}
 # (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
 # verbs and the desk's page latch: no part of a look. Asked first by `part_of_id`,
 # so a table with no registry (`routing.meta_refusal`) and `part_of` cannot
-# disagree (tests/test_meta_rule.py walks the registry)
+# disagree (tests/registry/test_flags_and_layers.py walks the registry)
 SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select")
 # the spin's pose — where each plane is in its turn,
 # `view.body` folded in (`ViewState.pose`) — saved by every loadable patch under
@@ -218,7 +218,7 @@ PER_DECK_META = "per_deck_meta"
 PARTS = {"patch": PATCH_GROUPS, "shared_meta": SHARED_META_GROUPS,
          PER_DECK_META: PER_DECK_META_GROUPS}
 # the two layers, and no others: these parts are the meta controller's, and "patch" is the patch's. A param
-# is in exactly one (tests/test_layer_boundary.py, over the app's whole registry)
+# is in exactly one (tests/registry/test_flags_and_layers.py, over the app's whole registry)
 META_PARTS = ("shared_meta", PER_DECK_META)
 
 # the reference's fader → rotation-rate factor (its PLANEDRIVE was
@@ -914,7 +914,7 @@ def instance_of(pid: str, node: str) -> tuple[int, str] | None:
     """`instance_id` backwards: (n, key) when `pid` is a param of some
     instance of `node`, else None. A purely decimal segment right after
     the prefix is the marker (n ≥ 2); no key and no effect file is ever
-    purely decimal (tests/test_params.py pins it), so today's ids all
+    purely decimal (tests/registry/test_node_params.py pins it), so today's ids all
     read as the first instance."""
     head = f"{node}."
     if not pid.startswith(head):
@@ -1341,7 +1341,7 @@ class Registry:
 
 # the sticks' dial readings. Restated from `gamepad`
 # (`DIAL_MODES`, `DIAL_DEFAULT`): the import wall forces it, `params` being both layers'
-# and `gamepad` the meta controller's, and it imports glfw. tests/test_dial.py holds them equal
+# and `gamepad` the meta controller's, and it imports glfw
 DIAL_READINGS = ("petal", "blend")
 DIAL_SIDES = (("L", "left", "petal"), ("R", "right", "blend"))   # stick, its id's word, default
 
@@ -1474,10 +1474,8 @@ class MetaRegistry(Registry):
 # ---------------------------------------------------------------- builder
 
 # camera.pan is in world units (the shape's unit circumradius), not logical
-# px. A document saved in world units says so with this key (the
-# schema stays preset/2: `load_doc` ignores keys it does not know, so an
-# older build still loads the file — reading its pan as px); one without
-# it is a preset/2 file from before, its pan read in px and converted
+# px; every save says so under this key (tools/migration converts a file
+# from before, which stored px)
 UNITS_KEY = "units"
 # A route's depth onto an effect's `speed` or an `amount` param
 # is measured along the param's taper (`fx.retaper_of`), where a document
@@ -1486,37 +1484,6 @@ UNITS_KEY = "units"
 DEPTH_UNIT, DEPTH_TAPER = "fx.depth", "taper"
 UNITS = {"camera.pan": "world", DEPTH_UNIT: DEPTH_TAPER}
 PAN_IDS = ("camera.pan.x", "camera.pan.y")
-
-
-def pan_world(doc: dict) -> tuple[dict, bool]:
-    """A loadable patch document — a whole loadable patch (`preset.load_doc`) or a camera
-    module preset (`Library._apply_doc`, `Library.defaults`) — with its
-    camera.pan in world units:
-    a file without the `units` key stored logical px, which become world
-    units through the default eye on the 1080p screen
-    (`geometry.pan_px_to_world`), so the shape sits where it did there.
-    Only its values are converted: a route's or a desk row's depth and a
-    macro base subscriber's from / to are fractions of the param's range
-    (`Sub.at` lands a norm), and `params.PAN_RANGE` was chosen so that
-    range reaches as far on that screen as the old ±4000 px did (±12 units,
-    ±3888 px). Returns (a copy, whether anything changed); the document
-    itself when it is already in world units or names no pan value."""
-    units = doc.get(UNITS_KEY)
-    # a hand-edited non-object `units` is no marker: the pan is read in px
-    if isinstance(units, dict) and units.get("camera.pan") == "world":
-        return doc, False
-    values = doc.get("values")
-    if not isinstance(values, dict) or not any(k in values for k in PAN_IDS):
-        return doc, False
-    out = copy.deepcopy(doc)
-    changed = False
-    for pid in PAN_IDS:
-        v = out["values"].get(pid)
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
-            new = pan_px_to_world(v)
-            changed |= new != v
-            out["values"][pid] = new
-    return out, changed
 
 
 # ---- a depth onto a retapered effect param, read as it was ----

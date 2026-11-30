@@ -25,7 +25,7 @@ argument, duck-typed, never imported:
 
 panel.py is the one piece that knows this host: it draws the HANDS page
 with the host's imgui panel and palette. Extracting the package means
-replacing panel.py, nothing else. tests/test_hands_boundary.py fails the
+replacing panel.py, nothing else. tests/devices/test_import_walls.py fails the
 build if core or signal ever grows a hyperspace import.
 
 What the host must still provide when embedded (see app.py):

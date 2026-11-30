@@ -40,7 +40,7 @@ router learns its scheme from `routing.BANKS` and steps an instance
 handed to `Router.use_bank`.
 
 A leaf: nothing here imports from the package — the registry and the
-router are duck-typed arguments (tests/test_modbank.py holds the rule).
+router are duck-typed arguments (tests/modulators/test_boundary.py holds the rule).
 """
 
 from __future__ import annotations

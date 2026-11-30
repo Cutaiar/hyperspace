@@ -38,8 +38,7 @@ outside the table — relative writers — and they nudge a param's *base*
 (Param.nudge / scale), so a performer's offset rides on the move rather
 than folding into it.
 
-The in-app cheat sheet (ui.CHEATSHEET) is the canonical human list;
-tests/test_ui_shell.py checks it against the tables and LOOP_KEYS below.
+The in-app cheat sheet (ui.CHEATSHEET) is the canonical human list.
 
 The engine hot-reloads (hotreload.py): save a module on its watch list
 (hotreload.MODULES) while the app runs and live objects pick the code up
@@ -1575,7 +1574,7 @@ class Host:
     frame over it. Optional adapters are `None` when their config gate is
     shut. `draw_render` / `draw_panel` / `restart` / `quit` are the window
     system's four moves, closures in `main()` so the order can be tested
-    over stubs (tests/test_app_boundary.py)."""
+    over stubs (tests/host/test_windows_and_presenting.py)."""
 
     reg: Registry
     view: ViewState
@@ -2043,7 +2042,7 @@ def palm_in_world(skel: dict, cal: np.ndarray):
     are `hands.room.palm_axes` (right, up, back) of the palm through the
     calibration's turn: a proper rotation, mirror or not. None for a palm that
     gives no frame. Here, not in ghost.py: `hands` is the meta controller's,
-    and the render stack does not reach it (tests/test_layer_boundary.py)."""
+    and the render stack does not reach it (tests/contracts/test_walls.py)."""
     from .hands.room import palm_axes  # lazily: importing app imports no hands adapter
 
     p = cal @ np.array([*map(float, skel["palm"]), 1.0])

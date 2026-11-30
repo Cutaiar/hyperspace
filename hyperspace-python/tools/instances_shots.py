@@ -35,9 +35,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from hyperspace.fx import FxState
-from hyperspace.graphmigrate import wiring_of
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "16-paper-cuts"
 W, H = 640, 400

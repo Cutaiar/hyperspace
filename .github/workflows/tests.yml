@@ -9,8 +9,8 @@
 # can require, green only when they all are. Public repository: each runner
 # costs nothing; a run holds up to five of the account's twenty concurrent
 # jobs. The
-# sweep tier is not here: sweeps.yml runs it on its own runner, when a PR
-# touches what it walks.
+# slow tier is not here: sweeps.yml runs it on its own runner at the same time,
+# and wait_green.py waits for both.
 #
 # Linux only. A macOS job is not run: its GL is Apple's software renderer
 # (no GPU in the VM either), and about fifty tests hang there to the
@@ -59,7 +59,7 @@ jobs:
       - name: Types
         # the ratchet's one real pyright run here rather than on a
         # fast-tier worker, where it would be the longest test (22-55 s)
-        run: uv run pytest -q -n0 -p no:cacheprovider tests/test_type_ratchet.py::test_no_new_complaint_in_the_app
+        run: uv run pytest -q -n0 -p no:cacheprovider --all tests/contracts/test_type_ratchet.py::test_no_new_complaint_in_the_app
 
   fast:
     name: fast tier ${{ matrix.shard }}
@@ -86,7 +86,7 @@ jobs:
         run: >
           xvfb-run -a -s "-screen 0 1920x1080x24"
           uv run pytest -q -rs --dist load --timeout 120 --max-worker-restart=4 --durations=10
-          --deselect tests/test_type_ratchet.py::test_no_new_complaint_in_the_app
+          --deselect tests/contracts/test_type_ratchet.py::test_no_new_complaint_in_the_app
           --junitxml=../junit-${{ matrix.shard }}.xml
           $(python3 tools/ci_shard.py files ${{ matrix.shard }} $SHARDS)
 

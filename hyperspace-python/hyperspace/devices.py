@@ -18,7 +18,7 @@ a source, its out half a sink) and a `midi-out` entry is a sink alone
 its adapter object (`io`: `midi.MidiIO`, `gamepad.Pad`, `hands.HandsIO`,
 `bridge.Bridge`). This module is the one importer of every adapter
 module, each imported lazily inside its device's `open`, so importing
-`app` imports none of them (tests/test_app_boundary.py).
+`app` imports none of them (tests/host/test_boundary.py).
 
 **Roles, not serials** (decision 11): an entry has a `role` — `apc40`,
 `pad`, `leap`, `wand1` — the name the SYSTEM page, the notes and a MIDI
@@ -106,7 +106,7 @@ from .players import THERE, UNLISTED, UNPLUGGED
 
 # the open-retry schedule — midi.Ports' (RECONNECT_S, RECONNECT_FAST,
 # RECONNECT_SLOW_S), restated here because midi is imported only behind
-# a device's entry; tests/test_devices.py holds the two equal
+# a device's entry; tests/devices/test_one_device_fails_alone.py holds the two equal
 RETRY_S = 2.0
 RETRY_FAST = 5
 RETRY_SLOW_S = 10.0

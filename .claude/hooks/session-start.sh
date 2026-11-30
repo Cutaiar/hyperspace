@@ -5,7 +5,7 @@
 #
 # - the system libraries CI installs: ALSA headers (python-rtmidi builds
 #   from source), PortAudio, Mesa + Xvfb, DejaVu (ui.py's fonts off the
-#   Mac), glslang (test_patterns' reference compiler)
+#   Mac), glslang (tests/render/test_shader_edits.py's reference compiler)
 # - `uv sync --locked` without the `hands` and `dream` groups — no Ultraleap
 #   SDK to build leapc-cffi against, and Linux torch is gigabytes of CUDA.
 #   UV_NO_GROUP stays set for the session: `uv run` re-syncs the default

@@ -72,7 +72,7 @@ the cap of 16, come and go by stable id like the LFOs. Its loadable patch key,
 compares with `DEFAULT`), so a file saved without any is the file it was.
 
 Nothing here imports from the host but the leaf `modbank`: the clock and
-the registry are duck-typed arguments (tests/test_envelope_boundary.py).
+the registry are duck-typed arguments (tests/modulators/test_boundary.py).
 """
 
 from __future__ import annotations

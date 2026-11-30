@@ -27,7 +27,7 @@
 //                          a param — `u_phase * u_drift` jumps the field by
 //                          phase × Δdrift on a knob step, hours into a set;
 //                          declare a @clock and read the phase instead
-//                          (tests/test_shader_time_lint.py holds every file to it)
+//                          (tests/render/test_effect_clocks_and_tapers.py holds every file to it)
 //   v_uv       vec2      — this pixel, 0..1 across the frame, y up
 //   u_aux      sampler2D — the second picture, wired into the effect's aux
 //                          port (a channel, the scene, the history);

@@ -12,7 +12,7 @@ What is true of the python-rtmidi we ship (1.5.8, read from its binary):
   `except`. Once a client exists no later look or open can reach that line.
 - `sandbox-exec` denying the MIDI server reproduces it: status -10833, then
   `mido.get_input_names()` dies with exit 134. Through here, a sentence
-  (`test_midiports.py` runs it for real).
+  (`tests/devices/test_midi_ports.py` runs it for real).
 
 So the first look is the dangerous one, and we ask first in words that can be
 told no: `_create_client` calls `MIDIClientCreate` itself, which returns a
@@ -42,7 +42,7 @@ than refuses wasn't measured; no one here can make one, and RtMidi's own ask wou
 hang the same.
 
 Only this module may list ports, and an open (`midi.Ports`, `bridge._open_out`)
-looks here first: `test_midiports.py` holds it to that.
+looks here first: `tests/devices/test_midi_ports.py` holds it to that.
 """
 
 from __future__ import annotations

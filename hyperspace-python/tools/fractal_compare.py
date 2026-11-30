@@ -73,7 +73,7 @@ class Grid:
         self.ctx, self.w, self.h = ctx, w, h
         self.r = Renderer(ctx)
         from hyperspace.graph import Wiring
-        from hyperspace.graphmigrate import wired_wiring
+        from tools.migration.graphmigrate import wired_wiring
         self.r.wiring = wired_wiring(Wiring())
         tex = ctx.texture((w, h), 3)
         self.fbo = ctx.framebuffer(color_attachments=[tex])

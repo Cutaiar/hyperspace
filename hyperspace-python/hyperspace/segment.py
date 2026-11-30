@@ -20,7 +20,7 @@ model's, and a model is too slow for the frame thread, so it runs here: one
 
 Backends are classes with `open()`, `run(frame, quality) -> mask` and
 `close()`; `open` runs inside the worker's first job, so the libraries are
-imported there and never on `import hyperspace.app` (tests/test_app_boundary.py):
+imported there and never on `import hyperspace.app` (tests/host/test_boundary.py):
 
 - `VisionBackend`: Apple Vision's `VNGeneratePersonSegmentationRequest`
   through pyobjc, on the Neural Engine — the request built once per

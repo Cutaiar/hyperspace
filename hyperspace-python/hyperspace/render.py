@@ -9,7 +9,7 @@ camera's zoom and pan are a copy's scale and centre). The default eye
 is project_h's old 3D divide, so at zoom 1 and pan 0 every vertex lands
 within a ten-thousandth of a pixel of where project_h — the renderer's
 path before the camera, and geometry.project's, the parity oracle — puts it
-(tests/test_camera.py). The dataclass it draws, ViewState, lives in
+(tests/render/test_camera_and_pose.py). The dataclass it draws, ViewState, lives in
 view.py so nothing has to import moderngl to hold a view.
 
 The shape is taken to 3D once and drawn once per copy by instanced draws:
@@ -120,6 +120,7 @@ from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
     field,
     inst_positions,
 )
+from .framewords import factory_wiring
 from .fx import SCREEN, FxChain, FxState
 from .geometry import (
     EYE_DISTANCE,
@@ -4546,9 +4547,8 @@ def render_offscreen(
     Pattern time defaults to 0.0 so offscreen renders are deterministic.
     `media`: the channels the frame reads (`Renderer.media`), None for none;
     `wiring`: the graph's (`Renderer.wiring`; a channel on the faces is the
-    wire `media.<c> → pattern.media`). None means the tool's own wiring: the
-    one-way migration of a loadable patch with no section
-    (`graphmigrate.wired_wiring`), never the renderer's, whose own is the
+    wire `media.<c> → pattern.media`). None means the factory frame
+    (`framewords.factory_wiring`), never the renderer's, whose own is the
     empty frame."""
     own = ctx is None
     if own:
@@ -4559,8 +4559,7 @@ def render_offscreen(
     r = Renderer(ctx)
     r.media = media
     if wiring is None:
-        from .graphmigrate import wired_wiring
-        wiring = wired_wiring(Wiring())
+        wiring = factory_wiring()
     r.wiring = wiring
     r.draw(s, w, h, t_now=t_now)
     data = np.frombuffer(fbo.read(components=3), dtype=np.uint8).reshape(h, w, 3)[::-1]

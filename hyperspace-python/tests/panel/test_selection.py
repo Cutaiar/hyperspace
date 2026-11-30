@@ -1,0 +1,295 @@
+"""GRAPH's selection: published on the panel, drivable from outside, shown in the side pane."""
+
+from __future__ import annotations
+
+import ast
+import inspect
+from types import SimpleNamespace as NS
+
+import pytest
+from imgui_bundle import imgui
+from imgui_bundle import imgui_node_editor as ed
+from support.pad_learn import ScriptedPad
+from support.ui_pane import _st
+from support.ui_shell import build_rig, frame
+from support.ui_shell import rig as shell_rig  # noqa: F401
+
+from hyperspace import app, devices, graphview, kinect, ui_graph, ui_kinect, ui_pane
+from hyperspace.ui import PAGE_KEYS
+
+from ._3 import pane  # noqa: F401
+
+
+def node_point(monkeypatch, st) -> dict:
+    """Each frame: a node drawn on the canvas, left of the pane, as (its id, a screen point
+    inside its title) — read while the editor draws."""
+    seen: dict = {}
+    real = ui_graph._moved
+
+    def moved(panel, st_, view):
+        left = st_["details_rect"][0][0] if st_.get("details_rect") else 1e9
+        for n in view.nodes:
+            if n.kind == "modifier" or not ui_graph.drawn_node(st_, n):
+                continue
+            at = ed.canvas_to_screen(ed.get_node_position(ed.NodeId(ui_graph._id(st_, "n:" + n.id))))
+            if 0 < at.x + 12 < left - 20 and at.y > 0:
+                seen["node"] = (n.id, (at.x + 12, at.y + 8))
+                break
+        return real(panel, st_, view)
+    monkeypatch.setattr(ui_graph, "_moved", moved)
+    return seen
+
+
+def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, monkeypatch):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    seen = node_point(monkeypatch, st)
+    # nothing selected: the pane is on, with the selection view, and says so
+    assert r.panel.graph_selected is None
+    assert st["details_rect"] is not None
+    assert {f"pane.{k}" for k in ui_pane.TABS} | {"pane.sections"} <= set(d.rects)
+    assert not [k for k in d.rects if k.startswith("page") and k[4:].isdigit()]    # no rail
+    said: list[str] = []
+    real = imgui.text_wrapped
+    monkeypatch.setattr(imgui, "text_wrapped", lambda s, *a: (said.append(s), real(s, *a)))
+    d.run(d.wait(1))
+    assert ui_pane.NOTHING in said
+    assert st["pane_drawn"] == ["selection"] and ui_pane.showing(r.panel) == ui_pane.SELECTION
+    monkeypatch.setattr(imgui, "text_wrapped", real)
+
+    # a click on a node, while a section is up, brings the selection view up with it; a click
+    # on the bare canvas, which selects nothing, leaves the view as it is
+    d.run(d.click("pane.loadable"), d.park(), d.wait(2))
+    assert st["pane_drawn"] == ["loadable"] and "node" in seen
+    nid, at = seen["node"]
+    d.run(d.click(at), d.wait(3))
+    assert r.panel.graph_selected == nid
+    assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
+    d.run(d.click("pane.loadable"), d.park(), d.wait(1))
+    (px, py), _size = st["details_rect"]
+    d.run(d.click((px - 6, py + 6)), d.wait(3))       # the bare canvas by the pane's corner
+    assert r.panel.graph_selected is None
+    assert ui_pane.showing(r.panel) == "loadable"
+
+    # select_graph_node publishes the selection
+    d.run(d.click("pane.selection"), d.park(), d.wait(1))
+    view = ui_graph.view_of(r.panel)
+    node = next(n for n in view.nodes if n.kind != "modifier" and n.id != nid
+                and ui_graph.drawn_node(st, n))
+    r.panel.select_graph_node(node.id)
+    d.run(d.wait(3))
+    assert r.panel.graph_selected == node.id
+    assert ui_graph._selection(st, st["view"])[1].id == node.id
+    assert st["pane_drawn"] == ["selection"]
+
+    # graph_selected follows the canvas with any section focused
+    other = next(n.id for n in view.nodes if n.id not in (nid, node.id)
+                 and n.kind != "modifier" and ui_graph.drawn_node(st, n))
+    r.reg["ui.page"].set(PAGE_KEYS.index("system"))
+    d.run(d.wait(2))
+    st["select_node"] = other                          # the canvas's selection, no page moved
+    d.run(d.wait(3))
+    assert r.panel.graph_selected == other
+    assert PAGE_KEYS[r.panel.page] == "system"
+
+    # selecting by code does not move the view: the section being worked in stays
+    r.reg["ui.page"].set(PAGE_KEYS.index("output"))
+    d.run(d.wait(2))
+    ui_graph.select_node(r.panel, "output.all")
+    d.run(d.wait(2))
+    assert ui_pane.showing(r.panel) == "output" and st["pane_drawn"] == ["output"]
+
+
+def test_open_on_shows_the_nodes_section_and_back_returns(pane):  # noqa: F811
+    """A node's **open on …** shows its section at the pane's height, with a
+    ← chip back to the node; a section the node does not lead to has none."""
+    r, d = pane
+    st = _st(r)
+    view = ui_graph.view_of(r.panel)
+    node, home = next((n, ui_graph.home_page(n)) for n in view.nodes
+                      if ui_graph.home_page(n) is not None)
+    r.panel.select_graph_node(node.id)
+    d.run(d.wait(3))
+    d.run(d.click("graph.side.open"), d.park(), d.wait(2))
+    assert ui_pane.showing(r.panel) == home[0] and st["pane_drawn"] == [home[0]]
+    assert "pane.back" in d.rects
+    d.run(d.click("pane.back"), d.park(), d.wait(2))
+    assert ui_pane.showing(r.panel) == "selection" and r.panel.graph_selected == node.id
+    assert "pane.back" not in d.rects
+    other = next(k for k in ui_pane.TABS if k not in ("selection", home[0]))
+    d.run(d.click(f"pane.{other}"), d.park(), d.wait(1))
+    assert "pane.back" not in d.rects
+
+
+def test_a_selected_effects_key_toggles_are_checkboxes(pane, monkeypatch):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    e = ui_graph.group_edit(r.panel)
+    assert e.add_node("effect", "acid") is None
+    assert e.set_key("acid", True) is None
+    d.run(d.wait(3))
+    drawn: list[tuple[str, str]] = []
+    for how in ("_row", "_check"):
+        real = getattr(r.panel, how)
+
+        def spy(pid, *a, _real=real, _how=how, **k):
+            drawn.append((_how, pid))
+            return _real(pid, *a, **k)
+        monkeypatch.setattr(r.panel, how, spy)
+    r.panel.select_graph_node("render:acid")
+    d.run(d.wait(4))
+    assert st["pane_drawn"] == ["selection"] and r.panel.graph_selected == "render:acid"
+    kinds = {pid: how for how, pid in drawn}
+    assert kinds["key.acid.keep"] == kinds["key.acid.invert"] == "_check"
+    assert kinds["key.acid.level"] == kinds["key.acid.measure"] == "_row"
+
+
+def _fake_pick(monkeypatch, pick: dict[str, int]) -> None:
+    """Every enum in `pick` (param id → index) is chosen the frame it is drawn:
+    through imgui's combo, or, on the kit (`ui_fields.select`), its Select."""
+    from hyperspace import ui_kit
+
+    def chosen(label, cur, *a, **kw):
+        pid = label.rpartition("##")[2]
+        return (pid in pick, pick.get(pid, cur))
+    monkeypatch.setattr(imgui, "combo", chosen)
+    if ui_kit.ready() or ui_kit.enabled():
+        I = ui_kit.mod("interact")
+        real = I.select
+
+        def select(ui, key, *a, **kw):
+            out = real(ui, key, *a, **kw)
+            return (str(pick[key]), out[1]) if key in pick else out
+        monkeypatch.setattr(I, "select", select)
+
+
+def _pad_pane(panel, pad):
+    """The pad node's details, as GRAPH draws them in its side pane."""
+    from hyperspace import ui_routing
+    frame(panel, "graph")
+    st = ui_graph._state(panel)
+    n = graphview.VNode("device:pad", "device", "pad", ref=NS(kind="gamepad", io=pad))
+    imgui.new_frame()
+    imgui.begin("side", None)
+    ui_graph._node_side(panel, st, st["view"], ui_routing.router_of(panel), n)
+    imgui.end()
+    imgui.end_frame()
+
+
+def test_a_selected_pad_node_sets_its_dial_readings(tmp_path, monkeypatch):
+    """The readings are enums: the pad node offers their choices, and picking one sets
+    it (an enum row is a combo, never a slider, whose write an enum refuses)."""
+    _fake_pick(monkeypatch, {"pad.dial.left": 1, "pad.dial.right": 0})
+    with build_rig(tmp_path) as r:
+        pad = ScriptedPad()
+        r.panel.pad = pad
+        _pad_pane(r.panel, pad)
+        assert r.reg.dial_modes == {"L": "blend", "R": "petal"}
+
+
+# a window of its own: the side pane's own window keeps a layout the Kinect's would reach
+PANE_WINDOW = "kinect.pane.test"
+OPEN = {k: "" for k in ("tilt", "led", "ir", "video", "restart", "reconnect", "auto_exposure",
+                        "white_balance", "flicker")}
+
+
+def radar_profile() -> tuple:
+    """A radar profile: a person's width of readings at 2 m, a wall at 4 m, gaps."""
+    p = [0] * kinect.RADAR_COLS
+    for c in range(30, 42):
+        p[c] = 2000
+    for c in range(60, 80):
+        p[c] = 4000
+    p[5] = 9000                                   # past the radar's range
+    return tuple(p)
+
+
+class Dev:
+    """What the pane reads of a KinectDevice."""
+
+    role, kind = "room", "kinect"
+
+    def __init__(self, **tele):
+        base = {"live": True, "model": "1414", "depth_fps": 30.0, "video_fps": 29.0,
+                "frames": 1234, "video_frames": 1200, "restarts": 2, "reconnects": 1,
+                "share": 0.93, "nearest": 0.52, "median": 1.84, "points": 61234, "tilt": 1.0,
+                "tilt_status": "stopped", "accel": (-0.38, 9.44, 0.2), "led": "green",
+                "target": 0.0, "ir": 30, "exposure": 10000, "flags": {"auto_exposure": False},
+                "video": "color", "log": "", "said": "", "can": {**OPEN, "exposure": ""},
+                "focal": 575.0, "radar": radar_profile()}
+        self.telemetry = kinect.Telemetry(**{**base, **tele})
+        self.status = "connected"
+        self.options = kinect.Options()
+        self.asked: list[tuple] = []
+        self.placed: list[dict] = []
+
+    def request(self, kind, value=None):
+        self.asked.append((kind, value))
+        return ""
+
+    def place(self, **kw):
+        self.placed.append(kw)
+        return ""
+
+
+def _kinect_node(dev) -> graphview.VNode:
+    return graphview.VNode(f"device:{dev.role}", "device", dev.role, ref=dev)
+
+
+@pytest.fixture()
+def kinect_rig(tmp_path):
+    with build_rig(tmp_path) as r:
+        imgui.get_io().set_ini_filename("")           # these tests save no layout (imgui.ini)
+        r.panel.desk = False
+        ui_graph._state(r.panel)               # (made by a frame, below)
+        frame(r.panel, "graph")
+        yield r
+
+
+def _node_side(rig, n) -> None:
+    st = ui_graph._state(rig.panel)
+    imgui.new_frame()
+    imgui.begin(PANE_WINDOW)
+    ui_graph._node_side(rig.panel, st, st["view"], None, n)       # must not raise
+    imgui.end()
+    imgui.end_frame()
+
+
+def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeypatch):
+    """The Kinect's body is for a kinect device only: another kind's node, and a disabled
+    kinect entry (an `OffDevice` that keeps its kind and has no panel), never reach it."""
+    rig = kinect_rig
+    calls = []
+    monkeypatch.setattr(ui_kinect, "body", lambda panel, dev: calls.append(dev))
+    for kind in ("gamepad", "midi", "hands", "osc", "cloud", ""):
+        n = graphview.VNode(f"device:{kind or 'x'}", "device", kind or "x",
+                            ref=NS(kind=kind, io=None))
+        _node_side(rig, n)
+    assert calls == []
+    assert ui_kinect.is_kinect_node(_kinect_node(Dev()))
+    assert not ui_kinect.is_kinect_node(graphview.VNode("render:acid", "render", "acid", ref=Dev()))
+    _node_side(rig, _kinect_node(Dev()))
+    assert len(calls) == 1
+
+    calls.clear()
+    reg = devices.DeviceRegistry([{"role": "room", "kind": "kinect", "enabled": False}],
+                                 devices.Context())
+    off = reg.get("room")
+    assert off.kind == "kinect" and not hasattr(off, "telemetry")
+    n = graphview.device_node(off)[0]
+    assert not ui_kinect.is_kinect_node(n)
+    _node_side(rig, n)
+    assert calls == []
+
+
+def test_every_attribute_app_frame_reads_is_a_real_panels(shell_rig):  # noqa: F811
+    """`app.frame` reads the panel through `h.panel.<name>`; a name only a stub has must fail
+    here, against the real Panel the app builds."""
+    tree = ast.parse(inspect.getsource(app.frame))
+    names = {n.attr for n in ast.walk(tree)
+             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Attribute)
+             and n.value.attr == "panel" and isinstance(n.value.value, ast.Name)
+             and n.value.value.id == "h"}
+    assert names
+    missing = sorted(n for n in names if not hasattr(shell_rig.panel, n))
+    assert not missing, f"app.frame reads h.panel.{missing} that Panel never sets"

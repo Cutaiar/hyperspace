@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### noise-drift-precision
+
+- **Where:** `hyperspace/shaders/fx/noise.glsl` and `octaves.glsl` (their `@clock u_drift_t drift*scale`); `hyperspace/shaders/fx/_lib.glsl:perlin`
+- **What it does now:** the drift clock has no period, so the noise's sampling coordinate grows without bound in a float32. Octaves multiplies it by up to 128 for its finest octave. Past about 2^16 cells, sampling moves in 1/128-cell steps. Past 2^23 it has no fraction left and `perlin` returns 0 there, while that octave still counts in Octaves' normalisation. At Scale 2, Drift 1 and 5 octaves this takes about 5.7 h; at Scale 64, Drift 8 and 8 octaves the finest octaves coarsen within seconds.
+- **The proper fix:** a lattice hash that repeats every P cells, and the drift clock wrapped to P cells (`@clock … period`). Every octave's coordinate is 2^k × the coarsest one's, so each wraps at a multiple of P with no seam. P must be large enough that octave k's repeat (P / 2^k coarse cells) doesn't show, yet small enough to keep the coordinate's fraction. Splitting each octave's drift into whole and fractional cells before the hash is the alternative.
+- **Cost while it stays:** at high Scale × Drift, a long set loses Octaves' finest detail, then Noise's.
+
 ### value-port-unbuilt
 
 - **Where:** `hyperspace/graph.py:VALUE` (and `PORT_TYPES`); `hyperspace/modgraph.py:RENDER_VALUE` names it without importing it
@@ -85,7 +92,35 @@ fix deletes the entry and its pointers.
 
 ### both-layers-modules
 
-- **Where:** `tests/test_layer_boundary.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`
-- **What it does now:** each of these modules holds classes of both the patch layer and the meta layer (for example `params.MetaRegistry`, `routing.MetaTable`, `library.MetaMarks`), which an import cannot tell apart. The boundary test cannot classify them as one side, so `META_NAMES` lists the meta layer's names and `test_a_patch_module_takes_only_the_listed_meta_names_from_a_module_of_both` checks what a patch module takes from them.
+- **Where:** `tests/contracts/test_walls.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`
+- **What it does now:** each of these modules holds classes of both the patch layer and the meta layer (for example `params.MetaRegistry`, `routing.MetaTable`, `library.MetaMarks`), which an import cannot tell apart. The boundary test cannot classify them as one side, so `META_NAMES` lists the meta layer's names and `test_a_patch_module_reaches_the_meta_controller_only_through_the_surface` checks what a patch module takes from them.
 - **The proper fix:** split each module by layer, so the boundary test can check imports directly and `BOTH_LAYERS` and `META_NAMES` go away.
 - **Cost while it stays:** the guard is by name prefix, so a meta-layer name that does not start with a `META_NAMES` prefix crosses unseen; the attribute-handle test covers only the listed handles.
+
+### graph-reads-old-sections
+
+- **Where:** `hyperspace/graph.py`: the unwired section's reading (`read_graph` with no `"frame": "wired"`, `GraphSpec.wiring`'s run and placements, `PLACE_KEYS`, `split_wires`), the `copy` entry, the `lookback` kind and its `legacy` read, `OLD_ECHOES`, the old canvas ids (`old_id`, `NEW_IDS`); their callers are `tools/migration/graphmigrate.py` and the tests
+- **What it does now:** the app reads only a wired `/13` section, and the migration that lifts an old one lives in `tools/migration/`, but the code that reads an old section's words is still in `graph.py`, because the migration reads old sections through `read_graph` and `GraphSpec`. The app never reaches it: an old file is refused before its section is read, and a wired frame that names one of these words is refused in words.
+- **The proper fix:** give the migration a reader of its own for the old section (the unwired `GraphSpec`, placements, copies, the old look-back and the old ids) under `tools/migration/`, and delete those branches from `graph.py`.
+- **Cost while it stays:** `graph.py` is longer than the app needs, and a change to the live graph's reader can break the migration's.
+
+### tests-build-wirings-from-old-words
+
+- **Where:** about fifty test files import `tools.migration.graphmigrate` (`wired_wiring`, `wiring_of`, `wiring_for`, `wired_of`) to build a renderer's wiring from the words before the wired frame, and `tests/wiredframe.py` lays the retired switch states over one (`output_wires`, `Shows`)
+- **What it does now:** a render or graph test says its picture as an old `Wiring` (a run, placements) and has the tool's migration wire it, so those tests run the migration code although they test the renderer.
+- **The proper fix:** build each test's wired frame in current words (`tests/built.py`'s builders, or a section literal), and keep the migration code to the migration tests.
+- **Cost while it stays:** a change to the migration moves render tests that have nothing to do with it, and the render suite cannot run without `tools/migration/`.
+
+### old-schema-test-inputs
+
+- **Where:** the fixtures still in an older schema, each read only through the tool's code: `tests/fixtures/camera/`, `desk-trust/old-desk.json`, `driven-saves/`, `merge-31-32/`, `desk-templates/presets/templated.json`, `patches/acid-wash-1.json`; and `tests/support/loadable.put`, which lifts a document given an older schema (or an unwired `graph`) before writing it
+- **What it does now:** the migration tests that stood on these files read them through `tools/migration/` (`tests/lifted.py`) and check what the app makes of the result, rather than building a minimal old document in code.
+- **The proper fix:** replace each with the smallest old document its test needs, built in the test, and drop the fixture.
+- **Cost while it stays:** a test's old input is a file to read rather than the two or three keys it is about.
+
+### install-tuning-old-ids
+
+- **Where:** `hyperspace/library.py:Install._take` (`routing.renamed_session`, the stick spring's `desk.pad.hz` / `.damp` read as today's knobs) and `Install.write` (`SPRING_BACKUP`); `hyperspace/loadable.py:LoadedPatch.load_doc` (`BMP_PREFIX`, the one bitmap file's ids)
+- **What it does now:** an install file's tuning, or a current loadable patch's values, that still names one of these old ids is read as it was at load, keyed on the id rather than a schema.
+- **The proper fix:** move the renames into the tool's migration (`tools/migration/shows.py`, `loadables.py`) and drop them from the app, as the schema ladders were.
+- **Cost while it stays:** two small content-keyed migrations still run at load, against the rule that old files are the tool's.

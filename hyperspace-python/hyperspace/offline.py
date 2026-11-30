@@ -5,7 +5,7 @@ neither knows nor cares whether its frames come from a file or a live
 capture. The history ends at the lanes: the reference's PLANEDRIVE is a
 route (routing.legacy_planedrive), and the test that needs it computes it
 from `out`. This module is part of the audio stack and imports nothing
-above it (tests/test_audio_boundary.py).
+above it (tests/audio/test_import_boundary.py).
 """
 
 from __future__ import annotations

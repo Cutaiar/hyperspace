@@ -174,7 +174,7 @@ PAD_SCHEMES = ("pad", "hat", "axis", "pair", "touch", "motion")  # what can comp
 # a push learn's depth when the adapter names none. The hands
 # adapter passes its own `hands.learn_depth`, whose default is this number
 # written a second time: hands/core.py imports nothing from the package
-# (tests/test_learn.py::test_the_two_default_depths_agree holds them equal)
+# (tests/learn/test_route_table.py::test_the_default_push_depth_agrees_with_the_hands_adapter holds them equal)
 PUSH_DEPTH = 0.25
 # a band lane's push depth. A lane reads u = band / bands.CEIL, ≈ 0.385 for
 # a nominal band, so a `position` row would park the param at ~38 % of its

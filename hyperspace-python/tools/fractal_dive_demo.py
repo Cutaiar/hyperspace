@@ -37,9 +37,9 @@ if str(ROOT) not in sys.path:
 from hyperspace import fractal
 from hyperspace.geometry import shape_index
 from hyperspace.graph import Wiring
-from hyperspace.graphmigrate import wired_wiring
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wired_wiring
 
 FPS = 30
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"

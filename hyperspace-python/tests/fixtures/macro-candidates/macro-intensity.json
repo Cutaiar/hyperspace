@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.preset/2",
+ "schema": "hyperspace.loadable/13",
  "name": "MACRO INTENSITY",
  "note": "One idea built three ways, to hear which is right (D1-D3; D4-D7 the scene knobs). 1 INTENSITY both: the music's grip and the resting glow and FX together. 2 INT DEPTH only how hard the music drives: silent, nothing moves. 3 INT SCENE only the resting look: spin, speed, glow and FX, the music's share unchanged. All rest at noon; turn one at a time and bring it back to noon (1 and 3 share glow and FX mix: the last one turned wins).",
  "values": {
@@ -49,9 +49,6 @@
   "fx.warp.on": true,
   "fx.warp.amount": 0.5,
   "fx.warp.speed": 1.0,
-  "fx.huecycle.on": true,
-  "fx.huecycle.paint": 0.3,
-  "fx.huecycle.speed": 0.25,
   "macro.1": 0.5,
   "macro.2": 0.5,
   "macro.3": 0.5,
@@ -59,7 +56,28 @@
   "macro.5": 0.5,
   "macro.6": 0.5,
   "macro.7": 0.5,
-  "macro.8": 0.5
+  "macro.8": 0.5,
+  "fx.hueturn.on": true,
+  "fx.hueturn.paint": 0.3,
+  "fx.hueturn.speed": 0.25,
+  "fx.line.on": true,
+  "fx.line.angle": 0.7853981633974483,
+  "fx.line.scale": 1.4142135623730951,
+  "fx.line.out": 0,
+  "fx.rings.on": true,
+  "fx.rings.scale": 2.0,
+  "fx.rings.out": 0,
+  "fx.scale.on": true,
+  "fx.scale.mul": 0.5,
+  "fx.scale.offset": 0.0,
+  "fx.scale.2.on": true,
+  "fx.scale.2.mul": 0.5,
+  "fx.scale.2.offset": 0.0,
+  "fx.combine.on": true,
+  "fx.combine.how": 0,
+  "fx.scale.3.on": true,
+  "fx.scale.3.mul": 0.8,
+  "fx.scale.3.offset": 0.0
  },
  "routes": [
   {"source": "lane:0", "target": "rot.rate.ZW", "op": "push", "value": 0.0625, "scale": "master.gain"},
@@ -376,8 +394,34 @@
    ]
   }
  },
- "modules": {},
  "units": {
   "fx.depth": "taper"
- }
+ },
+ "graph": {"frame": "wired",
+ "nodes": [
+  {"kind": "effect", "file": "line"},
+  {"kind": "effect", "file": "rings"},
+  {"kind": "effect", "file": "scale"},
+  {"kind": "effect", "file": "scale", "instance": 2},
+  {"kind": "effect", "file": "combine"},
+  {"kind": "effect", "file": "scale", "instance": 3}
+ ],
+ "wires": [
+  {"from": "line", "to": "scale.image"},
+  {"from": "rings", "to": "scale.2.image"},
+  {"from": "scale", "to": "combine.image"},
+  {"from": "scale.2", "to": "combine.field"},
+  {"from": "combine", "to": "scale.3.image"},
+  {"from": "scale.3", "to": "hueturn.turn", "depth": 360.0},
+  {"from": "shape", "to": "scene.geometry"},
+  {"from": "scene", "to": "zoomblur.image"},
+  {"from": "zoomblur", "to": "warp.image"},
+  {"from": "warp", "to": "deconverge.image"},
+  {"from": "deconverge", "to": "hueturn.image"},
+  {"from": "hueturn", "to": "output.all.image"},
+  {"from": "hands.layer", "to": "output.all.hands"},
+  {"from": "hands.layer", "to": "output.all.guide"},
+  {"from": "pattern", "to": "shape.faces"},
+  {"from": "hands", "to": "hands.layer.hands"}
+ ]}
 }

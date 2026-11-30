@@ -41,7 +41,7 @@ through `texture` as a consumer's would.
 
 A rectangle texture cannot be read as 2D: binding the client's texture as
 2D is GL_INVALID_OPERATION and reads whatever 2D texture was bound before
-(`test_a_syphon_frame_samples_through_the_fit_pass` samples the real
+(`test_a_real_syphon_frame_samples_through_the_fit_pass` samples the real
 thing).
 
 Render stack (ARCHITECTURE §3): moderngl and numpy only; the frame is

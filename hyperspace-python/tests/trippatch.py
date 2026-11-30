@@ -1,5 +1,5 @@
 """A Trip warp look as a patch of primitives — the mapping the
-comparison (`tests/test_trip_patch.py`) and the field example use.
+field example uses.
 
     noise (Out flow: two drifting octaves)  ─▶ combine (multiply) ─▶ scale (× 0.4 Amount) ─┐
     rings (the distance from the middle)    ─▶ combine.field                               │

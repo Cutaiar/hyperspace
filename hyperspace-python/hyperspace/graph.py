@@ -180,8 +180,7 @@ schema change:
   from a bitmap (a camera frame of a neighbouring install) — an `IMAGE`
   port whose reading becomes values.
 
-**No node publishes or reads a `VALUE` in this plan**
-(`test_the_value_port_type_exists_and_no_node_uses_it`): `Node.__init__`
+**No node publishes or reads a `VALUE` in this plan**: `Node.__init__`
 type-checks a wired port, so the first node to declare one wires like
 any other."""
 # A field is its own wire: a value, or a pair, at every pixel — float32 at the frame's size, signed, unbounded, never
@@ -233,7 +232,7 @@ HISTORY_OF = ("scene", "scene+hands")
 DRAWS = ("solid", "lines")
 # the media channels a `media.<c>` node reads — `media.channels.
 # CHANNELS`, kept here because this module imports no media module (the
-# render stack's rule); `test_the_graph_knows_the_channels_media_does`
+# render stack's rule); `test_the_tables_other_parts_mirror_stay_equal`
 # holds the two equal
 MEDIA_CHANNELS = "abcdefgh"
 # the render nodes are named in the new ids — the SYSTEM lines and
@@ -438,7 +437,7 @@ class GraphError(ValueError):
 # the names a placed effect may sit after or into — the graph's
 # own node names, the words the OUTPUT and SYSTEM pages use: the scene, a
 # hands' layer, the history, an output, an effect instance
-PLACE_KEYS = ("after", "into")
+PLACE_KEYS = ("after", "into")   # DEBT: graph-reads-old-sections
 _INSTANCE = r"(?:[2-9]|[1-9][0-9]+)"
 MAX_SLOTS = 8         # the most pictures one effect node draws on (as a switch's eight)
 # (and the new ids a wired frame places on — `lookback`, the layers

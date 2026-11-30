@@ -45,7 +45,7 @@ is `undo.LIMIT`, and each load and each fade latches the panel's stack, so ⌘Z 
 a cart left running refuses and takes nothing back until someone changes something there.
 
 Imports only `library`; the meta controller, the decks and the fade arrive as arguments
-and are used duck-typed, so `tests/test_playlist.py` runs `tick` over stand-ins.
+and are used duck-typed, so `tests/library/test_playlist.py` runs `tick` over stand-ins.
 """
 
 from __future__ import annotations

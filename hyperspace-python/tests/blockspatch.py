@@ -1,5 +1,5 @@
-"""A Blocks look as a patch of primitives: the mapping the proof
-(`tests/test_blocks_patch.py`) and the field example use.
+"""A Blocks look as a patch of primitives: the mapping the field
+example uses.
 
     cells   (a value: the cell's number, its size riding along)
         ─▶ waveform (Shape, Drift, Phase ¼) ─▶ cell action.image

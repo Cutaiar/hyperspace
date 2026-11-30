@@ -1,0 +1,779 @@
+# ruff: noqa: F811 — the fixtures `learn_rig` and `pair_rig` are the support modules', taken as arguments
+"""The pad's buttons: momentary, hold and learn presses, per pad and per deck."""
+
+from types import SimpleNamespace as NS
+
+import numpy as np
+import pytest
+from support.pad_learn import ScriptedPad
+from support.pad_learn import rig as learn_rig  # noqa: F401
+from support.paired_axes import ScriptedPad as PairPad
+from support.paired_axes import clear_pad_rows
+from support.paired_axes import rig as pair_rig  # noqa: F401
+from support.routing import rig as registry_rig
+
+import hyperspace.gamepad as gp
+from hyperspace import devices, osc, routing, totem
+from hyperspace.pads.models import MODELS
+from hyperspace.params import CHASE_LABEL, CHASE_PARAM
+from hyperspace.players import Duty
+from hyperspace.routing import Binding, Bindings, Router
+
+from ._3 import (
+    EDGE,
+    JOYCON,
+    ROLE,
+    ChasePad,
+    FakePad,
+    HeldPad,
+    TwoPadsPad,
+    chase_rig,  # noqa: F401
+    hold_menu,
+    house,
+    layout_rig,
+    momentary_layout,
+    node_rig,  # noqa: F401
+    note,
+    pan_bases,
+    params_for,
+    players_rig,  # noqa: F401
+    point,
+    pointed_rig,  # noqa: F401
+    press,
+    push,
+    row_on_desk,
+    saved,
+    step,
+    two_patches,
+)
+
+DT = 1 / 60
+
+
+def test_pad_buttons_and_hat_fire_their_factory_targets(tmp_path):
+    r = registry_rig(tmp_path=tmp_path, full=True)
+    router = Router(r.reg, house())
+    pad = FakePad()
+    r.view.shape = 5
+    pad.hits = {gp.RB, gp.Y}
+    pad.hat = gp.HAT_UP | gp.HAT_LEFT
+    p0, s0 = r.reg["view.bright"].position(), r.reg["view.speed"].position()
+    lines = r.view.lines
+    router.pad(pad)
+    assert r.view.shape == 6 and r.view.lines is not lines
+    assert r.reg["view.bright"].position() == p0 + 3
+    assert r.reg["view.speed"].position() == s0      # ← walks the list, held only
+    r.view.yaw = 1.0
+    pad.hits, pad.hat = {gp.LSTICK}, 0
+    router.pad(pad)
+    assert r.view.yaw == 0.0
+
+
+# ---------------------------------------------------------------- momentary rows
+
+
+def _a_toggle_row(learn_rig):
+    pad, r = ScriptedPad(), learn_rig.router
+    learn_rig.table.add(Binding("pad:GUIDE", "view.faces", "momentary"))
+    faces = learn_rig.reg["view.faces"]
+    faces.set(False)
+
+    def hold():
+        pad.frame(held={gp.GUIDE})
+        r.pad(pad)
+
+    def release():
+        pad.frame()
+        r.pad(pad)
+
+    return NS(hold=hold, release=release, on=lambda: bool(faces.value), lose=None)
+
+
+def _the_chase_on_back(learn_rig):
+    pad, r = ScriptedPad(), learn_rig.router
+    clock = iter(range(1, 1000))
+
+    def hold():
+        pad.frame(held={gp.VIEW})
+        r.pad(pad, now=next(clock) * 0.25)      # past HOLD_S held
+
+    def release():
+        pad.frame()
+        r.pad(pad, now=next(clock) * 0.25)      # past HOLD_S held
+
+    return NS(hold=hold, release=release, on=lambda: learn_rig.reg.chasing, lose=None)
+
+
+def _a_joycon_shoulder_on_the_chase(model, button):
+    def case(_):
+        reg, _, router, pad = layout_rig(model)
+        chase = reg[CHASE_PARAM]
+
+        def hold():
+            pad.frame(hold=(button,))
+            router.pad(pad, buttons=True)
+
+        def release():
+            pad.frame()
+            router.pad(pad, buttons=True)
+
+        return NS(hold=hold, release=release, on=lambda: chase.value is True,
+                  lose=router.pad_lost)         # unplugged under a held shoulder
+    return case
+
+
+def _a_layout_row(_):
+    reg, _, router, pad = momentary_layout()
+    reg["view.points"].set(False)
+
+    def hold():
+        pad.frame(hold=("LB",))
+        router.pad(pad, buttons=True)
+
+    def release():
+        pad.frame()
+        router.pad(pad, buttons=True)
+
+    def lose():
+        pad.on = False                                      # the pad gone: it lets go
+        router.pad(pad, buttons=True)
+
+    return NS(hold=hold, release=release, on=lambda: reg["view.points"].value is True, lose=lose)
+
+
+@pytest.mark.parametrize(("fixture", "case"), [
+    ("learn_rig", _a_toggle_row),
+    ("learn_rig", _the_chase_on_back),
+    ("tmp_path", _a_joycon_shoulder_on_the_chase(JOYCON, "LB")),
+    ("tmp_path", _a_joycon_shoulder_on_the_chase(MODELS["joycon-r"], "RB")),
+    ("tmp_path", _a_layout_row),
+], ids=["toggle", "chase-on-back", "joycon-L-chase", "joycon-R-chase", "layout-row"])
+def test_a_momentary_row_holds_until_its_release(request, fixture, case):
+    h = case(request.getfixturevalue(fixture))
+    for _ in range(5):
+        h.hold()
+        assert h.on()                    # held across frames, not a press that ends
+    h.release()
+    assert not h.on()
+    h.hold()
+    assert h.on()
+    if h.lose:
+        h.lose()
+        assert not h.on()
+
+
+# ---------------------------------------------------------------- a pad lost, asleep or moved
+
+
+def _a_lost_pad_lets_go_of_a_learned_button(rig):
+    for b in [b for b in rig.table.bindings if b.target == CHASE_PARAM]:
+        rig.table.remove(b)                    # BACK's factory row: this stub is one button
+    rig.learn.arm(CHASE_PARAM)
+    assert rig.learn.learn_pad_button("pad:N")
+    row = [b for b in rig.table.bindings if b.target == CHASE_PARAM]
+    assert [b.op for b in row] == ["momentary"]
+    pad = ChasePad()
+    pad.is_down = True
+    rig.router.pad(pad, now=0.0)
+    assert rig.reg.chasing
+    pad.was_down = True
+    rig.router.pad(pad, now=0.1)
+    assert rig.reg.chasing, "still held"
+    pad.on = False                             # asleep, or unplugged, with the button down
+    rig.router.pad(pad, now=0.2)
+    assert not rig.reg.chasing
+    # …and the totem taking the button has the same hole
+    pad.on, pad.was_down = True, False
+    rig.router.pad(pad, now=0.3)
+    assert rig.reg.chasing
+    pad.was_down = True
+    rig.router.pad(pad, now=0.4, skip=frozenset({"pad:N"}))
+    assert not rig.reg.chasing
+    # a release as ever
+    pad.was_down = False
+    rig.router.pad(pad, now=0.5)
+    assert rig.reg.chasing
+    pad.was_down, pad.is_down = True, False
+    rig.router.pad(pad, now=0.6)
+    assert not rig.reg.chasing
+
+
+def _a_lost_pad_leaves_a_toggle_it_did_not_hold(rig):
+    rig.reg[CHASE_PARAM].set(True)             # held from elsewhere
+    pad = ChasePad()
+    pad.on = False
+    rig.router.pad(pad, now=0.0)
+    assert rig.reg.chasing
+
+
+def _a_sleeping_pad_lets_go_of_back(rig):
+    pad, r = ScriptedPad(), rig.router
+    pad.frame(held={gp.VIEW})
+    r.pad(pad, now=0.0)
+    assert rig.reg.chasing
+    pad.source = None                           # asleep with the button down
+    r.pad(pad, now=0.1)
+    assert not rig.reg.chasing
+
+
+def _a_pad_gone_lets_go_of_what_a_node_held(rig):
+    pid = point(rig, *params_for(rig.one, 1))[0]
+    q = rig.one.reg[pid]
+    q.set_norm(0.5)
+    for _ in range(3):
+        step(rig, push(lx=1.0))
+    assert rig.one.table.node_held() == {pid}
+    rig.io.lose()
+    rig.pad.act(rig.one.router)
+    rig.one.router.modulate(NS(lanes=np.zeros(32)), DT, 100.0)
+    rig.one.reg.apply()
+    assert rig.one.table.node_held() == frozenset()
+    assert q.eff_norm == pytest.approx(0.5, abs=1e-6)
+    assert rig.one.table.node_rows(ROLE)            # still drawn: the file still says so
+
+
+@pytest.mark.parametrize(("fixture", "scenario"), [
+    ("chase_rig", _a_lost_pad_lets_go_of_a_learned_button),
+    ("chase_rig", _a_lost_pad_leaves_a_toggle_it_did_not_hold),
+    ("learn_rig", _a_sleeping_pad_lets_go_of_back),
+    ("node_rig", _a_pad_gone_lets_go_of_what_a_node_held),
+], ids=["learned-button", "toggle-held-elsewhere", "sleeping-back", "node-held"])
+def test_a_lost_or_sleeping_pad_lets_go_only_of_what_it_held(request, fixture, scenario):
+    scenario(request.getfixturevalue(fixture))
+
+
+# ---------------------------------------------------------------- two presses on one param
+
+
+def _a_desk_button_and_a_pad_button(rig):
+    row_on_desk(rig)
+    pad = ChasePad()
+    rig.inp.queue.append(note(True))
+    rig.midi.poll()
+    assert rig.reg.chasing
+    pad.is_down = True
+    rig.router.pad(pad, now=0.0)                # BACK down
+    pad.was_down, pad.is_down = True, False
+    rig.router.pad(pad, now=0.1)                # …and up: a brush
+    assert rig.reg.chasing, "the APC's button still holds it"
+    pad.was_down, pad.is_down = False, True
+    rig.router.pad(pad, now=0.2)
+    rig.inp.queue.append(note(False))
+    rig.midi.poll()
+    assert rig.reg.chasing, "the pad's button still holds it"
+    rig.inp.queue.append(note(True))
+    rig.midi.poll()
+    rig.midi._let_go_held()                     # the cable went
+    assert rig.reg.chasing, "the pad's button still holds it"
+    pad.was_down, pad.is_down = True, False
+    rig.router.pad(pad, now=0.3)
+    assert not rig.reg.chasing
+
+
+def _two_buttons_on_the_chase(rig):
+    rig.table.add(Binding("pad:N", CHASE_PARAM, "momentary"))
+    pad, r = ScriptedPad(), rig.router
+    pad.frame(held={gp.VIEW})
+    r.pad(pad, now=0.0)
+    pad.frame(held={gp.VIEW, gp.Y})
+    r.pad(pad, now=0.1)
+    pad.frame(held={gp.VIEW})                   # a brush of Y
+    r.pad(pad, now=0.2)
+    assert rig.reg.chasing
+    pad.frame()
+    r.pad(pad, now=0.3)
+    assert not rig.reg.chasing
+
+
+def _a_hidden_table_row_on_the_same_param(_):
+    import dataclasses
+    model = dataclasses.replace(JOYCON, id="test-hidden",
+                                layout=(*JOYCON.layout[:3], ("VIEW", "totem.reset", "fire", 1.0),
+                                        ("LB", "view.points", "momentary", 1.0)))
+    reg, _, router, pad = layout_rig(model, [routing.Binding("pad:VIEW", "view.points", "momentary")])
+    reg["view.points"].set(False)
+    for _ in range(3):
+        pad.frame(hold=("LB",))
+        router.pad(pad, buttons=True)
+        assert reg["view.points"].value is True
+
+
+@pytest.mark.parametrize(("fixture", "scenario"), [
+    ("chase_rig", _a_desk_button_and_a_pad_button),
+    ("learn_rig", _two_buttons_on_the_chase),
+    ("tmp_path", _a_hidden_table_row_on_the_same_param),
+], ids=["desk-and-pad", "two-pad-buttons", "layout-and-table-row"])
+def test_two_presses_on_one_param_hold_it_until_the_last_lets_go(request, fixture, scenario):
+    scenario(request.getfixturevalue(fixture))
+
+
+# ---------------------------------------------------------------- a skipped button, a removed row
+
+
+def _skip_holds_a_layout_row_off_too(_):
+    reg, _, router, pad = layout_rig()
+    start = reg["view.shape"].base
+    pad.frame(hold=("RP",))
+    router.pad(pad, buttons=True, skip=frozenset({"pad:RP"}))
+    assert reg["view.shape"].base == start
+
+
+def _the_totem_skipping_a_learned_row(rig):
+    rig.table.add(Binding("pad:S", CHASE_PARAM, "momentary"))
+    pad, r = ScriptedPad(), rig.router
+    for now in (0.0, 0.1):
+        pad.frame(held={gp.VIEW})
+        r.pad(pad, now=now, skip=totem.SKIP)
+        assert rig.reg.chasing, "BACK held under a skip on another row"
+    pad.frame()
+    r.pad(pad, now=0.2, skip=totem.SKIP)
+    assert not rig.reg.chasing
+    # and A's own press, taken by the skip when it starts, is let go
+    pad.frame(held={gp.A})
+    r.pad(pad, now=0.3)
+    assert rig.reg.chasing
+    pad.frame(held={gp.A})
+    r.pad(pad, now=0.4, skip=totem.SKIP)
+    assert not rig.reg.chasing
+
+
+@pytest.mark.parametrize(("fixture", "scenario"), [
+    ("tmp_path", _skip_holds_a_layout_row_off_too),
+    ("learn_rig", _the_totem_skipping_a_learned_row),
+], ids=["layout-row", "learned-row"])
+def test_a_skipped_button_lets_go_and_the_others_stay_held(request, fixture, scenario):
+    scenario(request.getfixturevalue(fixture))
+
+
+def test_removing_a_row_under_a_held_button_lets_go(learn_rig):
+    rig = learn_rig
+    pad, r = ScriptedPad(), rig.router
+    pad.frame(held={gp.VIEW})
+    r.pad(pad, now=0.0)
+    assert rig.reg.chasing
+    rig.table.remove(next(b for b in rig.table.bindings if b.source == "pad:VIEW"))
+    pad.frame(held={gp.VIEW})
+    r.pad(pad, now=0.1)
+    assert not rig.reg.chasing
+
+
+# ---------------------------------------------------------------- hold rows
+
+
+def _hold_fires_once_after_hold_s(rig):
+    pad, r = ScriptedPad(), rig.router
+    fired = []
+    rig.reg["camera.reset"].fire = lambda: fired.append(1)
+    rig.table.add(Binding("hat:E", "camera.reset", "hold"))
+    pad.frame(hat=gp.HAT_RIGHT)
+    r.pad(pad, now=10.0)
+    pad.frame(hat=gp.HAT_RIGHT)
+    r.pad(pad, now=10.0 + routing.HOLD_S / 2)
+    assert not fired
+    pad.frame(hat=gp.HAT_RIGHT)
+    r.pad(pad, now=10.0 + routing.HOLD_S)
+    pad.frame(hat=gp.HAT_RIGHT)
+    r.pad(pad, now=11.0 + routing.HOLD_S)
+    assert fired == [1]                 # once per press
+    pad.frame()
+    r.pad(pad, now=12.0)
+    pad.frame(hat=gp.HAT_RIGHT)         # a short tap: nothing
+    r.pad(pad, now=13.0)
+    pad.frame()
+    r.pad(pad, now=13.1)
+    assert fired == [1]
+
+
+def _each_pad_times_its_own_holds(tmp_path):
+    r = registry_rig(tmp_path=tmp_path, full=True)
+    fired: list[str] = []
+    r.reg.trigger("t.one", "one", lambda: fired.append("one"))
+    r.reg.trigger("t.two", "two", lambda: fired.append("two"))
+    table = Bindings([Binding("pad:MENU", "t.one", "hold"),
+                      Binding("pad@p2:MENU", "t.two", "hold")])
+    router = Router(r.reg, table)
+    one, two = TwoPadsPad(), TwoPadsPad()
+    one.hits = {gp.MENU}
+    router.pad(one, now=0.0)
+    router.pad(two, now=0.0, role="p2")
+    one.prev = {gp.MENU}
+    two.hits = {gp.MENU}                                  # p2 pressed later
+    router.pad(one, now=0.3)
+    router.pad(two, now=0.3, role="p2")
+    two.prev = {gp.MENU}
+    router.pad(one, now=routing.HOLD_S + 0.01)
+    router.pad(two, now=routing.HOLD_S + 0.01, role="p2")
+    assert fired == ["one"]                               # p2's press did not reset pad's
+    router.pad(one, now=0.3 + routing.HOLD_S + 0.01)
+    router.pad(two, now=0.3 + routing.HOLD_S + 0.01, role="p2")
+    assert fired == ["one", "two"]
+
+
+@pytest.mark.parametrize(("fixture", "scenario"), [
+    ("learn_rig", _hold_fires_once_after_hold_s),
+    ("tmp_path", _each_pad_times_its_own_holds),
+], ids=["once-per-press", "each-pad-its-own-timer"])
+def test_a_hold_row_fires_once_after_hold_s_on_each_pads_own_timer(request, fixture, scenario):
+    scenario(request.getfixturevalue(fixture))
+
+
+def _hold_to_save_is_in_the_edges_layout_once(_):
+    reg, _, router, pad = layout_rig(EDGE, [routing.Binding("pad:MENU", "preset.save_new", "hold")])
+    fired = saved(reg)
+    hold_menu(router, pad, 0.05)
+    assert fired == []                                      # a brush saves nothing
+    hold_menu(router, pad, routing.HOLD_S + 0.1)
+    assert fired == [1]                                     # the old table row is not a second save
+
+
+def _an_edge_on_any_table_saves_and_no_other_pad_does(_):
+    reg, _, router, pad = layout_rig(EDGE)
+    router.table.bindings = [b for b in router.table.bindings if b.source != "pad:MENU"]
+    fired = saved(reg)
+    hold_menu(router, pad, routing.HOLD_S + 0.1)
+    assert fired == [1]
+    assert not MODELS["dualsense"].layout and not MODELS["x360"].layout
+
+
+def _an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone(edge_is_primary):
+    def scenario(rig):
+        rig.table.add(Binding("pad@edge:MENU", "preset.save_new", "hold"))
+        rig.table.write()
+        t = Bindings.load(rig.path, legacy_midi=None)
+        assert [b.target for b in t.of("pad") if b.source == "pad@edge:MENU"] == ["preset.save_new"]
+        assert not [n for n in t.notes if "MENU" in n]
+        table, r = rig.table, rig.router
+        table.primaries = {"pad": "edge" if edge_is_primary else "pad"}
+        fired = []
+        rig.reg["preset.save_new"].fire = lambda: fired.append(1)
+        edge_role = "" if edge_is_primary else "edge"
+        other_role = "p2" if edge_is_primary else ""
+
+        def held(role, base):
+            pad = ScriptedPad()
+            pad.frame(held={gp.MENU})
+            r.pad(pad, now=base, role=role)
+            pad.frame(held={gp.MENU})
+            r.pad(pad, now=base + routing.HOLD_S, role=role)
+        held(other_role, 1.0)
+        assert fired == []
+        held(edge_role, 3.0)
+        assert fired == [1]
+    return scenario
+
+
+@pytest.mark.parametrize(("fixture", "scenario"), [
+    ("tmp_path", _hold_to_save_is_in_the_edges_layout_once),
+    ("tmp_path", _an_edge_on_any_table_saves_and_no_other_pad_does),
+    ("learn_rig", _an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone(True)),
+    ("learn_rig", _an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone(False)),
+], ids=["layout-once", "any-table", "entry-primary", "entry-second"])
+def test_the_edges_layout_saves_on_a_long_hold_only_for_its_own_pad(request, fixture, scenario):
+    scenario(request.getfixturevalue(fixture))
+
+
+# ---------------------------------------------------------------- the Joy-Con's layout
+
+
+@pytest.mark.parametrize("model", [JOYCON, MODELS["joycon-r"]])
+@pytest.mark.parametrize("totem_on", [False, True])
+def test_the_joycons_sl_and_sr_step_the_shape_in_both_modes(model, totem_on):
+    reg, _, router, pad = layout_rig(model)
+    reg["totem.on"].set(totem_on)
+    start = reg["view.shape"].base
+    press(router, pad, "RP")
+    assert reg["view.shape"].base == start + 1
+    press(router, pad, "LP")
+    assert reg["view.shape"].base == start
+
+
+def test_a_second_pads_layout_is_under_its_own_role():
+    reg, _, router, pad = layout_rig()
+    assert {b.device for b in routing.layout_of(JOYCON, "p2").rows} == {"p2"}
+    chase = reg[CHASE_PARAM]
+    for _ in range(3):
+        pad.frame(hold=("LB",))
+        router.pad(pad, buttons=True, role="p2")
+        assert chase.value is True
+    pad.frame()
+    router.pad(pad, buttons=True, role="p2")
+    assert chase.value is False
+
+
+# ---------------------------------------------------------------- a press given to a learn
+
+
+def _the_learning_press_does_not_fire_the_old_row(rig):
+    pad, lrn = ScriptedPad(), rig.learn
+    faces = rig.reg["view.faces"].value
+    lrn.arm("view.points", "pad")
+    pad.frame()
+    pad.frame(held={gp.A})              # pad:S is view.faces's in the factory table
+    learned = gp.learn_from(pad, lrn)
+    rig.router.pad(pad, buttons=not learned)
+    assert rig.reg["view.faces"].value == faces
+
+
+def _a_release_this_pad_did_not_press_touches_nothing(rig):
+    rig.reg[CHASE_PARAM].set(True)
+    pad, r = ScriptedPad(), rig.router
+    pad.frame(held={gp.VIEW})
+    r.pad(pad, now=0.0, buttons=False)
+    pad.frame()
+    r.pad(pad, now=0.1)
+    assert rig.reg.chasing
+    rig.reg[CHASE_PARAM].set(False)
+
+
+def _a_learn_press_lets_a_step_row_be(rig):
+    p = rig.reg["view.bright"]
+    clear_pad_rows(rig.table)
+    rig.table.add(Binding("pair:hat.N/hat.S", p.id, "step", 1.0))
+    pad = PairPad()
+    pad.frame()
+    rig.router.pad(pad, 0.0)
+    was = p.position()
+    pad.frame(hat=gp.HAT_UP)
+    rig.router.pad(pad, 0.1, buttons=False)
+    assert p.position() == was
+
+
+@pytest.mark.parametrize(("fixture", "scenario"), [
+    ("learn_rig", _the_learning_press_does_not_fire_the_old_row),
+    ("learn_rig", _a_release_this_pad_did_not_press_touches_nothing),
+    ("pair_rig", _a_learn_press_lets_a_step_row_be),
+], ids=["old-row", "release-elsewhere", "pair-step-row"])
+def test_a_press_given_to_a_learn_fires_and_releases_nothing(request, fixture, scenario):
+    scenario(request.getfixturevalue(fixture))
+
+
+# ---------------------------------------------------------------- two pads
+
+
+def _the_router_keeps_two_pads_apart(tmp_path):
+    r = registry_rig(tmp_path=tmp_path, full=True)
+    table = Bindings([Binding("pad:S", "view.faces", "toggle"),
+                      Binding("pad@p2:S", "view.points", "toggle")])
+    router = Router(r.reg, table)
+    one, two = TwoPadsPad(), TwoPadsPad()
+    faces, points = r.reg["view.faces"].value, r.reg["view.points"].value
+    two.hits = {gp.A}
+    router.pad(one, now=0.0)
+    router.pad(two, now=0.0, role="p2")
+    assert r.reg["view.faces"].value == faces and r.reg["view.points"].value != points
+    assert router.labels["axis@p2"] == list(gp.LANE_LABELS) and "axis" in router.labels
+    assert float(router.feeds["axis@p2"][5]) == 1.0
+    assert router.lane("axis@p2:RT") == ("axis@p2", 5)
+    points = r.reg["view.points"].value
+    one.hits = {gp.A}
+    two.prev = {gp.A}
+    router.pad(one, now=0.1)
+    router.pad(two, now=0.1, role="p2")
+    assert r.reg["view.faces"].value != faces and r.reg["view.points"].value == points
+    two.on = False
+    router.pad(two, now=0.2, role="p2")
+    assert router.feeds["axis@p2"] is None and router.feeds["axis"] is not None
+    # the pad's feel is one set, applied to every pad
+    assert router.source_feel("axis@p2") == router.source_feel("axis")
+    a2 = Binding("axis@p2:LX", "view.inst_amp", "push", 0.25)
+    assert router.feel_of(a2) == router.source_feel("axis")
+    # the primary's camera job counts only its own axes as claimed
+    table.add(a2)
+    assert router.claimed("axis") == set() and router.claimed("axis@p2") == {0}
+
+
+def _two_pads_drive_their_own_routes(rig):
+    one, two, r, t = ScriptedPad(), ScriptedPad(), rig.router, rig.table
+    t.add(Binding("axis@p2:RT", "view.inst_amp", "position", 1.0))
+    t.add(Binding("axis:RT", "rot.rate.XY", "position", 1.0))
+    amp, rate = rig.reg["view.inst_amp"], rig.reg["rot.rate.XY"]
+    one.frame()
+    two.frame(axes=[0, 0, 0, 0, -1, 1.0])               # p2's right trigger, all the way
+    r.pad(one)
+    r.pad(two, role="p2")
+    r.modulate()
+    rig.reg.apply()
+    assert amp.value == pytest.approx(amp.hi) and rate.value < rate.hi
+    assert r.claimed("axis") == {gp.AX_RT} and r.claimed("axis@p2") == {gp.AX_RT}
+    one.frame(axes=[0, 0, 0, 0, -1, 1.0])
+    two.frame()
+    r.pad(one)
+    r.pad(two, role="p2")
+    r.modulate()
+    rig.reg.apply()
+    assert rate.value == pytest.approx(rate.hi) and amp.value < amp.hi
+
+
+def _a_routed_axis_drives_its_param_and_is_claimed(rig):
+    pad, r = ScriptedPad(), rig.router
+    rig.table.add(Binding("axis:RT", "view.inst_amp", "position", 1.0))
+    gp.publish(r)                       # the pad names its axes, not the router
+    assert r.claimed("axis") == {gp.AX_RT}
+    pad.frame(axes=[0, 0, 0, 0, -1, 1.0])
+    r.pad(pad)
+    assert list(r.feeds["axis"][:6]) == [0.5, 0.5, 0.5, 0.5, 0.0, 1.0]
+    assert r.describe(rig.table.owner("view.inst_amp")).startswith("right trigger")
+    r.modulate()
+    rig.reg.apply()
+    amp = rig.reg["view.inst_amp"]
+    assert amp.value == pytest.approx(amp.hi)
+    pad.source = None                   # unplugged: the lanes go dark
+    r.pad(pad)
+    assert r.feeds["axis"] is None
+
+
+@pytest.mark.parametrize(("fixture", "scenario"), [
+    ("tmp_path", _the_router_keeps_two_pads_apart),
+    ("learn_rig", _two_pads_drive_their_own_routes),
+    ("learn_rig", _a_routed_axis_drives_its_param_and_is_claimed),
+], ids=["second-pad-rows", "two-routes", "one-routed-axis"])
+def test_two_pads_feed_and_fire_only_their_own_rows(request, fixture, scenario):
+    scenario(request.getfixturevalue(fixture))
+
+
+# ---------------------------------------------------------------- a press ends on its deck
+
+
+def _a_pad_moved_mid_press(rig):
+    meta, one, two = rig.meta, rig.one, rig.two
+    one.table.add(Binding("pad:RP", "view.lines", "momentary", layer="preset"))
+    two.table.add(Binding("pad:RP", "view.lines", "momentary", layer="preset"))
+    one.reg["view.lines"].set(False)
+    two.reg["view.lines"].set(True)
+    io = HeldPad()
+    io.is_down = False
+    pad = devices.PadDevice("pad", None, devices.Context(reg=one.reg, table=one.table), io=io)
+    registry = devices.DeviceRegistry(devices=[pad])
+    registry.point(meta.pointer, meta.panel_pointer)
+
+    def frame(down):
+        io.was_down, io.is_down = io.is_down, down
+        registry.poll(1 / 60, 1.0, router=one.router)
+        assert not registry.error
+
+    frame(True)
+    assert one.reg["view.lines"].value is True
+    meta.point("pad", two)
+    frame(True)
+    assert one.reg["view.lines"].value is False               # let go where it was held
+    assert two.reg["view.lines"].value is True
+    frame(False)
+    assert two.reg["view.lines"].value is True                # no press here, no release
+    frame(True)                                               # the next press is this deck's
+    assert two.reg["view.lines"].value is True
+    frame(False)
+    assert two.reg["view.lines"].value is False
+
+
+def _a_duty_change_mid_press(rig):
+    meta, one, two = rig.meta, rig.one, rig.two
+    row = "pad@p2:VIEW"
+    one.table.add(Binding(row, "view.lines", "momentary", layer="preset"))
+    two.table.add(Binding(row, "view.lines", "momentary", layer="preset"))
+    two_was = two.reg["view.lines"].value
+    rig.pad2.press("VIEW")
+    rig.frame()
+    was = one.reg["view.lines"]
+    assert was.value is True and was.__dict__["_pressed_by"] == {row}
+    meta.move_player(2, Duty.OFF_AIR)
+    rig.pad2.was = rig.pad2.held                # still down, the press already seen
+    rig.frame()
+    assert one.reg["view.lines"].value is False and not was.__dict__["_pressed_by"]
+    assert two.reg["view.lines"].value == two_was
+    rig.pad2.press()                            # the release has nothing to end on deck 2
+    rig.frame()
+    assert two.reg["view.lines"].value == two_was and one.reg["view.lines"].value is False
+    rig.pad2.press("VIEW")                      # a new press acts there
+    rig.frame()
+    assert two.reg["view.lines"].value is True and one.reg["view.lines"].value is False
+
+
+def _an_osc_press(rig):
+    one, two = rig.one, rig.two
+    source = "phone:hit"
+    one.table.row_schemes = (*one.table.row_schemes, "phone")   # what its device tells the table
+    for d in (one, two):
+        d.table.add(Binding(source, "view.lines", "momentary", layer="preset"))
+    d = osc.OscDevice("phone", {"hits": ["hit"]}, rig.devs.ctx, io=NS())
+    d.heard, d.now = 0.0, 0.0                   # connected, for all it is asked here
+    d.hits = [("hit", 1.0)]
+    d.act(one.router)
+    assert one.reg["view.lines"].value is True
+    d.hits = []
+    d.act(two.router)
+    assert one.reg["view.lines"].value is False and not d._pressed
+    assert not one.reg["view.lines"].__dict__["_pressed_by"]
+
+
+def _a_chase_held_when_the_player_moves(rig):
+    meta, one, two = rig.meta, rig.one, rig.two
+    two_patches(rig)
+    row = "pad@p2:VIEW"
+    for d in (one, two):
+        d.table.add(Binding(row, "deck.chase", "momentary", layer="preset"))
+    rig.pad2.press("VIEW")
+    rig.frame()
+    assert one.reg.chasing
+    meta.move_player(2, Duty.OFF_AIR)
+    rig.pad2.was = rig.pad2.held
+    rig.frame()
+    assert not one.reg.chasing and not two.reg.chasing
+
+
+def _an_undo_mid_press(rig):
+    from ._3 import by_hand, here_meta, undo_once
+    here_meta(rig)
+    meta, one, two = rig.meta, rig.one, rig.two
+    row = "pad@p2:VIEW"
+    one.table.add(Binding(row, "view.lines", "momentary", layer="preset"))
+    two.table.add(Binding(row, "view.lines", "momentary", layer="preset"))
+    one_was = one.reg["view.lines"].value
+    by_hand(rig, meta.move_player, 2, Duty.OFF_AIR)
+    rig.pad2.press("VIEW")
+    rig.frame()
+    was = two.reg["view.lines"]
+    assert was.value is True and was.__dict__["_pressed_by"] == {row}
+    undo_once(rig)
+    rig.pad2.was = rig.pad2.held                # still down, the press already seen
+    rig.frame()
+    assert two.reg["view.lines"].value is False and not was.__dict__["_pressed_by"]
+    assert one.reg["view.lines"].value == one_was
+
+
+@pytest.mark.parametrize(("fixture", "scenario"), [
+    ("pointed_rig", _a_pad_moved_mid_press),
+    ("players_rig", _a_duty_change_mid_press),
+    ("players_rig", _an_osc_press),
+    ("players_rig", _a_chase_held_when_the_player_moves),
+    ("players_rig", _an_undo_mid_press),
+], ids=["pointer-move", "duty-change", "osc-hit", "chase-held", "undone-move"])
+def test_a_press_ends_on_the_deck_it_began_on(request, fixture, scenario):
+    scenario(request.getfixturevalue(fixture))
+
+
+def test_a_chase_follows_the_players_deck(players_rig):
+    rig = players_rig
+    meta, one, two = rig.meta, rig.one, rig.two
+    two_patches(rig)
+    row = "pad@p2:VIEW"
+    for d in (one, two):
+        d.table.add(Binding(row, "deck.chase", "momentary", layer="preset"))
+    meta.move_player(2, Duty.OFF_AIR)
+    bases_one = pan_bases(one)
+    steps_one = len(one.undo.stack)
+    rig.pad2.x = 1.0
+    rig.pad2.press("VIEW")
+    rig.frame()
+    assert two.reg.chasing and not one.reg.chasing
+    rig.frame(3)
+    pushed = two.reg["camera.pan.x"].value
+    rig.pad2.press()
+    rig.frame()
+    assert not two.reg.chasing
+    rig.pad2.x = 0.5                            # the look stays, on deck 2
+    rig.frame()
+    assert two.reg["camera.pan.x"].base == pytest.approx(pushed)
+    assert two.reg["camera.pan.x"].value == pytest.approx(pushed)
+    assert pan_bases(one) == bases_one
+    assert len(one.undo.stack) == steps_one
+    assert [s.label for s in two.undo.stack].count(CHASE_LABEL) == 1

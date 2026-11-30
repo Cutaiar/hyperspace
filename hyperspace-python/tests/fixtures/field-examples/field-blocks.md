@@ -48,6 +48,5 @@ Set **Pairs** across, **Action** swap: whole cells trade places.
 **Not quite byte for byte.** Blocks counts its grid in pixels and Cells in frame
 heights, so the patch is Blocks at the frame height it was mapped for (1080 here);
 where a cell's edge falls exactly on a pixel's centre the two may put that pixel in
-either cell, and elsewhere they agree to within one level
-(`tests/test_blocks_patch.py`). The Blocks effect itself still draws every saved look
+either cell, and elsewhere they agree to within one level. The Blocks effect itself still draws every saved look
 as it always did.

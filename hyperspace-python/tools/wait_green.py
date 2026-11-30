@@ -6,12 +6,13 @@
 Standard library only, so plain `python3`: `uv run` would sync a project first,
 and uv's own failure codes would read as the codes below.
 
-    0  the newest run of the `tests` workflow on that head finished with success
+    0  the newest run of the `tests` workflow on that head finished with success, and so did
+       the newest `sweeps` run, where one ran (its `paths:` leave it off some PRs)
     1  the arguments are wrong (no PR, or a head under 7 characters); also `--help`
-    2  that run finished any other way, skipped and cancelled included
+    2  either run finished any other way, skipped and cancelled included
     3  the PR's head is not the expected one, or moved during the wait
     4  no `tests` run appeared for that head in 10 minutes
-    5  that run was still going 30 minutes after it appeared
+    5  a run was still going 30 minutes after the `tests` run appeared
     6  `gh` gave no answer: at the first read, or for 5 minutes in a row. Its
        own stderr comes through, so a login or a rate limit says so
 
@@ -22,7 +23,7 @@ clock's, so a slow `gh` can't stretch them, and they can run over by one poll.
 
 `main` has no required checks, so `gh pr merge --auto` merges at once:
 whoever merges runs this first and merges by hand after it. Hence nothing here
-but two reads, and `tests/test_wait_green.py` holds it to that. The only exit 0 is
+but two reads, and `tests/contracts/test_wait_green.py` holds it to that. The only exit 0 is
 a green head, so there is no `--help` exit 0: it prints the help and exits 1.
 """
 
@@ -41,6 +42,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 WORKFLOW = "tests"      # `name:` in .github/workflows/tests.yml; a test holds the two together
+# `name:` in .github/workflows/sweeps.yml: gates the merge whenever it ran on the head. Both
+# start from the same push, so by the time `tests` finishes a `sweeps` run that is due exists.
+SWEEPS = "sweeps"
 # Polls of 5 s: a merge waits up to one poll past green, and with CI
 # near two minutes 20 s was a sixth of it. Two `gh` reads a poll, far inside the API's limit.
 APPEAR_S, APPEAR_POLL_S = 10 * 60, 5    # for a run to appear
@@ -84,9 +88,10 @@ def runs_on(head: str) -> list[dict] | None:
     return None
 
 
-def newest(runs: list[dict]) -> dict | None:
-    """The run that speaks for this head: `tests`, newest attempt. An older one was superseded."""
-    ours = [r for r in runs if r.get("workflowName") == WORKFLOW]
+def newest(runs: list[dict], workflow: str = WORKFLOW) -> dict | None:
+    """The run of `workflow` that speaks for this head: the newest attempt. An older one was
+    superseded."""
+    ours = [r for r in runs if r.get("workflowName") == workflow]
     return max(ours, key=lambda r: (r.get("databaseId") or 0, r.get("attempt") or 0), default=None)
 
 
@@ -119,13 +124,16 @@ def wait(pr: str, want: str, sleep: Callable[[float], None] = time.sleep,
             if run is not None:
                 if finish_by is None:
                     finish_by = clock() + FINISH_S
-                if run.get("status") == "completed":
-                    if run.get("conclusion") == "success":
-                        print(f"CI green on {head}")
-                        return GREEN
+                gates = [run] + [r for r in (newest(runs, SWEEPS),) if r is not None]
+                done = [r for r in gates if r.get("status") == "completed"]
+                red = next((r for r in done if r.get("conclusion") != "success"), None)
+                if red is not None:
                     print(f"CI NOT green on {head}")
-                    print(run.get("workflowName"), run.get("conclusion"), run.get("url"))
+                    print(red.get("workflowName"), red.get("conclusion"), red.get("url"))
                     return RED
+                if len(done) == len(gates):
+                    print(f"CI green on {head}")
+                    return GREEN
         left = (appear_by if finish_by is None else finish_by) - clock()
         if left <= 0:
             if finish_by is None:

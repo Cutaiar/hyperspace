@@ -282,7 +282,7 @@ const applied = await parallel(kinds.map(kind => () => run(
 
 Proposals: \`.audit/proposals/${kind}-*.md\`. You are the only agent editing ${DOC[kind]}.
 - Merge duplicates across batches: one shortcut or one rule seen from several files is one entry.
-- Keep the doc's existing structure, voice and numbering. ${kind === 'decision' ? 'DECISIONS rows are numbered; `tests/test_doc_numbers.py` checks that numbers are unique, so take the next free numbers.' : ''}${kind === 'architecture' ? 'ARCHITECTURE.html is maintained alongside the Markdown: mirror each change into it where it covers the same section.' : ''}${kind === 'debt' ? 'Where entries merge, update every `# DEBT: <slug>` pointer in the code to the merged slug, and remove pointers for dropped items. Pointers are comments, so `verify` stays ok.' : ''}
+- Keep the doc's existing structure, voice and numbering. ${kind === 'decision' ? 'DECISIONS rows are numbered; `tests/contracts/test_doc_tails.py` checks that numbers are unique, so take the next free numbers.' : ''}${kind === 'architecture' ? 'ARCHITECTURE.html is maintained alongside the Markdown: mirror each change into it where it covers the same section.' : ''}${kind === 'debt' ? 'Where entries merge, update every `# DEBT: <slug>` pointer in the code to the merged slug, and remove pointers for dropped items. Pointers are comments, so `verify` stays ok.' : ''}
 - No plan numbers, rows, PRs, dates or people in what you add. Write in the present tense.
 Return the counts.`,
   { phase: 'Synthesize', label: `apply ${kind}`, schema: APPLIED, model: SYNTH, effort: EFFORT })))

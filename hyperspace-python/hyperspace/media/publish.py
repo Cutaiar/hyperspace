@@ -22,7 +22,7 @@ publisher: ``<kind> out <name> — <fps> fps, readback <ms> ms``.
   queued.
 
 Neither library is imported until a publisher of its kind is made (the
-app's boundary, tests/test_app_boundary.py). A publisher never raises
+app's boundary, tests/host/test_boundary.py). A publisher never raises
 into the frame: what goes wrong — on the frame thread, on the sender's,
 or in the renderer's copy for it (`fail`) — is its `status` (``error:
 …``, `media.source.error`), said once on stderr and in its `notes` (the

@@ -76,7 +76,7 @@ product of the file's params (``drift*scale``, each once): warp counts
 its scroll in noise cells, so the cells a second are drift × scale and a
 scale step re-zooms the cells about the centre without sliding them. The phases live on
 ``FxState.clocks`` and survive a hot reload of this module as the speed
-phases do; ``tests/test_shader_time_lint.py`` holds every shipped shader
+phases do; ``tests/render/test_effect_clocks_and_tapers.py`` holds every shipped shader
 to the rule.
 
 An effect exists where the loadable patch's graph wires

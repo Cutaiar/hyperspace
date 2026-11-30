@@ -93,7 +93,7 @@ This is how a video's sound reaches the other `Deck`, and that is accepted: only
 `Deck` on air feeds the mixer, the analyzer hears what the room hears, and the
 `Deck` off air reads the same analyzer's lanes. The toggle says so
 (`ui.VIDEO_SOUND_REACHES`, the tip of ``audio.mix``);
-`tests/test_video_sound_path.py` names the road.
+`tests/audio/test_listen_to_the_mix.py` names the road.
 
 `sounddevice` is imported only when the stream is first opened (the
 package's rule: importing the app pulls no adapter library)."""
