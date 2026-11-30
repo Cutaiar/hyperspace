@@ -70,7 +70,7 @@ from dataclasses import asdict, dataclass, field, replace
 
 import numpy as np
 
-from . import devices
+from . import bodytrack, devices, skeleton
 from .media.frame import MediaFrame
 from .media.live import SharedSource
 
@@ -800,6 +800,7 @@ class KinectDevice(devices.Base):
         self._shown: np.ndarray | None = None     # the video picture published last
         self._o = Options()                       # this run's: the entry's, and what `place` changed
         self._tele = Telemetry()
+        self.tracker: bodytrack.BodyTracker | None = None
         self._reset_counts()
 
     def _reset_counts(self) -> None:
@@ -828,6 +829,7 @@ class KinectDevice(devices.Base):
         self._fault, self._live, self.cloud, self._fresh, self._fps = "", False, None, None, 0.0
         self._reset_counts()
         self._tele = Telemetry()
+        self.tracker = devices._new_tracker(self.tracker, f"kinect-{self.role}")
         prev, self._stop = self._thread, threading.Event()
         q = self._requests = queue.SimpleQueue()
         self._thread = threading.Thread(target=self._run, args=(o, self._stop, prev, q),
@@ -897,6 +899,11 @@ class KinectDevice(devices.Base):
             self.request(kind, v)
 
     @property
+    def body(self) -> skeleton.Body | None:
+        """The newest body fitted to this Kinect's cloud (`bodytrack`), or None."""
+        return None if self.tracker is None else self.tracker.body
+
+    @property
     def telemetry(self) -> Telemetry:
         """The newest snapshot (any thread)."""
         return self._tele
@@ -959,6 +966,8 @@ class KinectDevice(devices.Base):
         self._drop(self._requests)
         self._live, self.cloud, self._fresh, self._pictures = False, None, None, {}
         self._tele = replace(self._tele, live=False, depth_fps=0.0, video_fps=0.0, can={})
+        if self.tracker is not None:
+            self.tracker.close()
         super().close()
 
     # -- the thread ----------------------------------------------------------
@@ -1125,6 +1134,12 @@ class KinectDevice(devices.Base):
         self._fresh = (n, pts, cols)
         self._points = len(pts)
         t = time.monotonic()
+        tr = self.tracker
+        if tr is not None and tr.wanted:
+            depth.flags.writeable = False
+            tr.offer(pts, t, n, depth=depth,
+                     view=skeleton.View(s.focal or FOCAL, W, H, o.centre, o.mirror, o.step),
+                     up=skeleton.up_from_accel(self._tele.accel, o.mirror))
         if t - self._measured >= STATS_S and t - self._watched < WATCH_S:
             self._measured = t
             self._measure(depth, s.focal)

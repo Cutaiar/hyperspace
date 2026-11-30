@@ -984,7 +984,8 @@ class Body:
 
 ITERATIONS = 6           # the settle's budget per frame
 SEED_ITERATIONS = 30     # …and when it is placed anew
-SEED_HEIGHTS = (1.0, 0.94, 0.88, 0.82)    # a fresh seed tries the blob's height times these
+SEED_HEIGHTS = (1.0, 0.97, 0.91, 0.85)    # a fresh seed tries the blob's height times these
+HEAD_TOP = 0.99          # the top of the rest pose's head, in heights
 MIN_CENTROIDS = 25       # fewer: no blob, no body
 LOST_FRAMES = 8          # this many frames below `LOST_BELOW`: lost
 LOST_BELOW = 0.25
@@ -1087,7 +1088,7 @@ class Skeleton:
         fit kept."""
         lo, hi = red.extent
         soles = red.floor if red.floor is not None else lo - 0.02
-        tall = hi - soles
+        tall = (hi - soles) / HEAD_TOP
         sizes = ((self.fit.height,) if self.fit.height else
                  tuple(dict.fromkeys(min(max(tall * f, HEIGHT_MIN), HEIGHT_MAX)
                                      for f in SEED_HEIGHTS)))
