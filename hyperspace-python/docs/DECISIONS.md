@@ -263,7 +263,7 @@ replaces a row, rewrite that row instead of adding a new one.
 | **What is published is before the surface** (the owner, 2026-11-30): Syphon and NDI carry the picture, not one projector's calibration. | `Renderer._published` (no surface), `app._surfaced` (after the publishers) | owner |
 | **Masks are drawn in the projector's window, after the slices** (the owner, 2026-11-30): a mask says where light lands, whatever the pin does to the picture. | `Presenter._mask_texture` | owner |
 | **`--laptop` reads no surfaces**, as it reads no display rows (the owner, 2026-11-30). | `app.main` | owner |
-| **A surface's handle takes the editor's keys while it is selected** (2026-11-30, rec): the arrows nudge it a pixel of the projector (⇧ ten) and the loop's ↑ / ↓ and key rows stand aside until Esc, a mode change or closing the editor lets go. A drag shows on the projector as it goes and is chosen when it ends. | `ui_surface._keys`, `Editing.draft` | rec |
+| **A surface's handle takes the editor's keys while it is selected** (2026-11-30, rec): the arrows nudge it a pixel of the projector (⇧ ten) and the loop's ↑ / ↓ and key rows stand aside until Esc, a mode change or closing the editor lets go. A drag shows on the projector as it goes and is chosen when it ends. The editor closes when its section is not drawn, so the test card never outlives it; another Mac's row landing drops its selection. | `ui_surface._keys`, `Editing.draft`, `SurfaceList.look`, `SurfaceList._landed` | rec |
 
 ## Media
 

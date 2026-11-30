@@ -14,6 +14,10 @@ ends; a tick, a slider and a key are chosen at once.
   ⌥-click on a mask's edge adds a point there, ⌫ removes the selected point (a mask left
   under three points goes). Each mask has its feather, invert and remove.
 
+The canvas leaves `MARGIN` clear past the window's edge, and a handle goes no further, so
+one dragged off the window can always be picked again. The editor closes when it is not
+drawn (`SurfaceList.look`): leaving the section takes the test card off the projector.
+
 While a handle is selected, or a mask is being drawn, the keys are the editor's: the loop's
 ↑ / ↓ and key rows don't hear them (`imgui.set_next_frame_want_capture_keyboard`, which the
 host reads as typing). Esc lets go.
@@ -33,6 +37,9 @@ from .surfaces import Mask, Slice, Surface
 DEFAULT_SIZE = (1920, 1080)          # a display with no window open here
 CANVAS_MAX_H = 360.0                 # px of the panel
 NUDGE, NUDGE_BIG = 1.0, 10.0         # px of the projector
+# the canvas's clear room past the window's edge on every side, a fraction of the window:
+# a handle is dragged or nudged no further, so it can always be picked again
+MARGIN = 0.12
 
 TIP_OPEN = ("Masks and a corner pin for this display: where its picture lands on the surface "
             "the projector shows it on, and where light is let through. Kept for this display "
@@ -117,8 +124,7 @@ def _handles(s: Surface, e: Editing) -> list[tuple[tuple, surfaces.Point]]:
 
 def _moved(s: Surface, picked: tuple, p: surfaces.Point) -> Surface | None:
     """`s` with the handle `picked` at `p`, or None where that would leave no quad."""
-    p = (min(max(p[0], surfaces.REACH[0]), surfaces.REACH[1]),
-         min(max(p[1], surfaces.REACH[0]), surfaces.REACH[1]))
+    p = (min(max(p[0], -MARGIN), 1.0 + MARGIN), min(max(p[1], -MARGIN), 1.0 + MARGIN))
     if picked[0] == "corner":
         q = surfaces.moved(s.slices[0].dst, picked[1], p)
         return None if q is None else surfaces.with_slice(s, 0, replace(s.slices[0], dst=q))
@@ -146,17 +152,28 @@ def _near_edge(m: Mask, p: surfaces.Point, size: tuple[float, float]) -> int | N
 
 # ---------------------------------------------------------------- the canvas
 
+def window_rect(canvas: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    """Where the window's outline sits in the canvas's rect (x0, y0, x1, y1): `MARGIN` of it
+    clear on every side, room for a handle past the window's edge."""
+    x0, y0, x1, y1 = canvas
+    k = 1.0 + 2.0 * MARGIN
+    w, h = (x1 - x0) / k, (y1 - y0) / k
+    return x0 + MARGIN * w, y0 + MARGIN * h, x0 + MARGIN * w + w, y0 + MARGIN * h + h
+
+
 def _canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int, int]) -> None:
-    w = imgui.get_content_region_avail().x
-    h = min(w * size[1] / size[0], CANVAS_MAX_H)
+    k_all = 1.0 + 2.0 * MARGIN
+    w = imgui.get_content_region_avail().x / k_all
+    h = min(w * size[1] / size[0], CANVAS_MAX_H / k_all)
     w = h * size[0] / size[1]
-    c0 = imgui.get_cursor_screen_pos()
+    top = imgui.get_cursor_screen_pos()
+    c0 = imgui.ImVec2(top.x + MARGIN * w, top.y + MARGIN * h)
     dl = imgui.get_window_draw_list()
 
     def at(p) -> imgui.ImVec2:
         return imgui.ImVec2(c0.x + p[0] * w, c0.y + p[1] * h)
 
-    imgui.invisible_button(f"##surface.{k}.canvas", imgui.ImVec2(w, h))
+    imgui.invisible_button(f"##surface.{k}.canvas", imgui.ImVec2(w * k_all, h * k_all))
     hovered, active = imgui.is_item_hovered(), imgui.is_item_active()
     mouse = imgui.get_mouse_pos()
     here = ((mouse.x - c0.x) / w, (mouse.y - c0.y) / h)
@@ -282,6 +299,7 @@ def body(run, tag: str, k: int) -> None:
     """The editor for the display `tag`, under its row."""
     store = run.surfaces
     e = store.editing
+    e.drawn = True
     s = e.draft if e.draft is not None else store.get(tag)
     size = window_size(run, tag)
     hit, on = ui.checkbox(f"on##surface.{k}.on", s.on)

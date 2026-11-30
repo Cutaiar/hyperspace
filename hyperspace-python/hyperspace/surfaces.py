@@ -249,9 +249,9 @@ def apply(h: np.ndarray, p: Point) -> Point:
 def slice_maps(s: Slice) -> tuple[np.ndarray, np.ndarray]:
     """(window → the slice's unit square, the unit square → the picture), each a 3×3 on
     fractions, top-left origin. A window point is on the slice when the first maps it into
-    [0, 1]²."""
-    back = np.linalg.inv(homography(WHOLE, s.dst))
-    return back / back[2, 2], homography(WHOLE, s.src)
+    [0, 1]². The first is the forward map's plain inverse, not rescaled: its third
+    coordinate keeps the forward map's sign, positive on the slice, which the shader reads."""
+    return np.linalg.inv(homography(WHOLE, s.dst)), homography(WHOLE, s.src)
 
 
 def through(surface: Surface, p: Point) -> Point | None:

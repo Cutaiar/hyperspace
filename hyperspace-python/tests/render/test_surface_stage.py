@@ -170,3 +170,13 @@ def test_a_reload_rebuilds_the_surface_programs_in_their_own_context(rig):
     pres.on_reload()
     after = _show(rig, surface=s)
     assert pres._staged["surf"] is not old and np.array_equal(before, after)
+
+
+def test_a_pin_whose_window_origin_is_past_its_vanishing_line_still_shows_inside(rig):
+    """A corner dragged in far enough puts the window's origin across the homography's
+    vanishing line; inside the pin the picture still shows."""
+    dst = ((0.4, 0.4), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+    img = _show(rig, surface=Surface(slices=(Slice(dst=dst),)))
+    h = S.homography(WHOLE, dst)
+    assert tuple(_at(img, *S.apply(h, (0.75, 0.75)))[:3]) == (255, 255, 255)
+    assert tuple(_at(img, *S.apply(h, (0.25, 0.75)))[:3]) == (0, 0, 255)

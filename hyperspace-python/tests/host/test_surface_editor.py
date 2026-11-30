@@ -10,7 +10,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import app
+from hyperspace import app, ui_surface
 from hyperspace.displays import CONTROL, DisplayList, Running, row
 from hyperspace.outputs import MARK_SELECTED, Handoff
 from hyperspace.placement import Screen
@@ -56,7 +56,7 @@ def _open(r) -> tuple[float, float, float, float]:
     d.run(d.click("display.1.surface"), d.park(), d.wait(2))
     assert r.surfaces.editing is not None and r.surfaces.editing.tag == "TV"
     d.run(d.reveal("surface.1.canvas"), d.wait(1))
-    return d.rect("surface.1.canvas")
+    return ui_surface.window_rect(d.rect("surface.1.canvas"))
 
 
 def _drag(d, a, b):
@@ -95,7 +95,7 @@ def test_a_mask_is_drawn_point_by_point_and_closed_on_its_first_point(ed):
     d = ed.d
     d.run(d.click("surface.1.masks"), d.park(), d.wait(1))
     d.run(d.click("surface.1.new"), d.park(), d.wait(2))
-    x0, y0, x1, y1 = d.rect("surface.1.canvas")
+    x0, y0, x1, y1 = ui_surface.window_rect(d.rect("surface.1.canvas"))
     pts = [(0.2, 0.2), (0.8, 0.25), (0.5, 0.8)]
     for fx, fy in pts:
         d.run(d.click((x0 + fx * w, y0 + fy * h)), d.wait(1))
@@ -138,3 +138,32 @@ def test_the_mouse_on_output_one_goes_back_through_its_surface():
     assert app.surfaced(left, 25.0, 50.0, 100.0, 100.0) == pytest.approx((50.0, 50.0))
     assert app.surfaced(left, 75.0, 50.0, 100.0, 100.0) is None       # off the picture
     assert app.surfaced(None, 75.0, 50.0, 100.0, 100.0) == (75.0, 50.0)
+
+
+def test_a_handle_dragged_past_the_window_can_be_picked_again(ed):
+    x0, y0, x1, y1 = _open(ed)
+    w, h = x1 - x0, y1 - y0
+    cx0, cy0, _, _ = ed.d.rect("surface.1.canvas")
+    _drag(ed.d, (x0 + 1, y0 + 1), (cx0 - 40, cy0 - 40))            # past the canvas, even
+    tl = ed.surfaces.get("TV").slices[0].dst[0]
+    assert tl == pytest.approx((-ui_surface.MARGIN, -ui_surface.MARGIN), abs=2 / w)
+    d = ed.d
+    d.run(d.key(imgui.Key.escape), d.wait(1))
+    assert ed.surfaces.editing.picked == ()
+    d.run(d.click((x0 + tl[0] * w, y0 + tl[1] * h)), d.park(), d.wait(1))
+    assert ed.surfaces.editing.picked == ("corner", 0)
+
+
+def test_leaving_the_section_closes_the_editor_and_its_test_card(ed):
+    _open(ed)
+    d = ed.d
+    d.run(d.click("surface.1.card"), d.park(), d.wait(1))
+    ed.surfaces.look()                                   # the loop's, each frame
+    d.run(d.wait(1))
+    assert ed.surfaces.shown("TV")[1] is True
+    ed.reg["ui.page"].set(PAGE_KEYS.index("view"))
+    d.run(d.wait(2))
+    ed.surfaces.look()
+    ed.surfaces.look()
+    assert ed.surfaces.editing is None and ed.surfaces.shown("TV")[1:] == (False, ())
+    assert ed.surfaces.get("TV").identity                # nothing chosen is lost

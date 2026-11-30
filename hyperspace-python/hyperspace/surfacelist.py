@@ -99,6 +99,7 @@ class Editing:
     grab: tuple[float, float] = (0.0, 0.0)   # the picked handle less the cursor, as it was taken
     adding: tuple[tuple[float, float], ...] | None = None   # a new mask's points so far
     draft: Surface | None = None    # what a drag under way shows, chosen when it ends
+    drawn: bool = True              # the editor was drawn since the last `SurfaceList.look`
 
 
 @dataclass
@@ -274,7 +275,14 @@ class SurfaceList:
             self._backoff(now)
             return
         landed = merged(r.rows, self.rows)
+        before = self.rows
         self.rows = {t: (self.rows[t] if self.rows.get(t) == e else e) for t, e in landed.items()}
+        ed = self.editing
+        if ed is not None:
+            key = placement.memory(ed.tag)
+            if self.rows.get(key) is not before.get(key):
+                # the other Mac's row landed: a selection by place in it may name another handle
+                ed.picked, ed.adding, ed.draft = (), None, None
         self._force = self._force or self.rows != r.rows
         if r.wrote:
             if self.said:
@@ -312,7 +320,15 @@ class SurfaceList:
                 self._note(f"surfaces: {path.name} not written: {e}")
 
     def look(self) -> None:
-        """Each frame, memory only: what the worker found, and its next cycle when one is due."""
+        """Each frame, memory only: what the worker found, and its next cycle when one is due.
+        An editor not drawn since the last look (its section left, the panel hidden) is
+        closed, so no test card or handle stays on a projector with nothing to turn it off."""
+        e = self.editing
+        if e is not None:
+            if e.drawn:
+                e.drawn = False
+            else:
+                self.editing = None
         self._take()
         now = self.clock()
         if self._asked:

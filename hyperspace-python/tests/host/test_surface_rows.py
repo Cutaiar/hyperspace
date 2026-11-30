@@ -9,7 +9,7 @@ import json
 import pytest
 
 from hyperspace import surfacelist as L
-from hyperspace.surfacelist import COPY, FILE, SCHEMA, SurfaceList
+from hyperspace.surfacelist import COPY, FILE, SCHEMA, Editing, SurfaceList
 from hyperspace.surfaces import NONE, Mask, Slice, Surface
 
 PIN = ((0.05, 0.1), (0.9, 0.02), (0.97, 0.95), (0.02, 0.88))
@@ -133,3 +133,21 @@ def test_open_takes_the_library_config_toml_names(macs):
     root, one, _ = macs
     s = L.SurfaceList.open({"library": {"path": str(root)}}, one)
     assert s.path == root / FILE and not s.local_only
+
+
+def test_the_other_macs_row_landing_drops_the_editors_selection(macs):
+    root, one, two = macs
+    tri = Mask(((0.1, 0.1), (0.3, 0.1), (0.2, 0.3)))
+    a, b = SurfaceList(root, one, wall=Wall(1000.0)), SurfaceList(root, two, wall=Wall(2000.0))
+    a.set("EPSON", Surface(masks=(tri, tri, tri)))
+    a.sync()
+    b.sync()
+    a.editing = Editing("EPSON", mode="masks", picked=("point", 1, 0), adding=((0.5, 0.5),))
+    b.set("EPSON", Surface(masks=(tri, tri)))           # the other Mac removes one
+    b.sync()
+    a.sync()
+    assert len(a.get("EPSON").masks) == 2
+    assert a.editing.picked == () and a.editing.adding is None
+    a.editing.picked = ("point", 0, 0)
+    a.sync()                                           # nothing new: the selection stands
+    assert a.editing.picked == ("point", 0, 0)
