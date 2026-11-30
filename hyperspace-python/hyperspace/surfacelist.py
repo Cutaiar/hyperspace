@@ -5,14 +5,23 @@ its memory (`placement.memory`), each carrying `at`, when it was last chosen; th
 the later of each row, the file's on a tie, so both Macs converge in any order. No loadable
 patch reaches this file. ::
 
-    {"schema": "surfaces/1",
+    {"schema": "surfaces/2",
      "displays": {"EPSON PJ": {"on": true, "at": 1733000000.25,
                                "slices": [{"src": [[0, 0], [1, 0], [1, 1], [0, 1]],
-                                           "dst": [[0.03, 0.05], ...]}],
+                                           "dst": [[0.03, 0.05], ...],
+                                           "name": "top", "on": true, "feather": 0}],
                                "masks": [{"points": [[0.1, 0.1], ...], "feather": 6,
                                           "invert": false}]}}}
 
 What a row holds is `surfaces.read`'s. A display with no row has no surface.
+
+**Schemas.** This build writes `surfaces.SCHEMA` and reads it and `surfaces.OLDER` (a
+`surfaces/1` row is a `/2` row without a slice's `name`, `on` and `feather`). The first
+write over an older file keeps it as `surfaces.json.bak-v1` first (`sharedfile.backup`), and
+this Mac's copy as `surfaces.last.json.bak-v1`; where the backup can't be made, the file is
+not written. A
+build that knows only `/1` reads a `/2` file as one it can't read, and so never writes over
+it.
 
 **The library away.** `<home>/surfaces.last.json` is this Mac's copy: the rows as it last
 saw them, read at launch, and what a change waits in until the library is back. A file that
@@ -32,7 +41,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import placement, sharedfile, surfaces
@@ -67,17 +76,23 @@ def merged(doc: Rows, mine: Rows) -> Rows:
     return out
 
 
-def _parse(data: bytes) -> Rows:
+def _parse(data: bytes) -> tuple[Rows, str]:
+    """(the rows, the schema they were in)."""
     try:
         doc = json.loads(data.decode("utf-8"))
     except RecursionError as e:
         raise ValueError("nested too deep") from e
-    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
+    if not isinstance(doc, dict) or doc.get("schema") not in (SCHEMA, *surfaces.OLDER):
         raise ValueError(f"schema {doc.get('schema')!r}" if isinstance(doc, dict) else "not a table")
     raw = doc.get("displays")
     if not isinstance(raw, dict) or not all(isinstance(e, dict) for e in raw.values()):
         raise ValueError("displays is not a table of tables")
-    return {placement.memory(str(t)): e for t, e in raw.items()}
+    return {placement.memory(str(t)): e for t, e in raw.items()}, str(doc["schema"])
+
+
+def _version(schema: str) -> str:
+    """"surfaces/1" as "1", for a backup's name."""
+    return schema.rpartition("/")[2]
 
 
 def _text(rows: Rows, **more) -> str:
@@ -94,8 +109,14 @@ class Editing:
     testcard: bool = False
     handles: bool = True            # the handles on the projector too
     marks: tuple[tuple[float, float, int], ...] = ()
-    mode: str = "pin"               # "pin" or "masks": what the canvas edits
-    picked: tuple = ()              # ("corner", i) or ("point", mask, i): the selected handle
+    mode: str = "slices"            # "slices" or "masks": what the canvases edit
+    slice: int = 0                  # the selected slice
+    solo: bool = False              # the projector shows the selected slice alone, the test card
+    split: int = 2                  # how many slices the split helpers make
+    # the selected handle: ("dst", slice, corner) on the wall, ("src", slice, corner) on the
+    # source, ("point", mask, i)
+    picked: tuple = ()
+    welded: tuple[tuple[int, int], ...] = ()   # the (slice, corner)s a `dst` drag moves
     grab: tuple[float, float] = (0.0, 0.0)   # the picked handle less the cursor, as it was taken
     adding: tuple[tuple[float, float], ...] | None = None   # a new mask's points so far
     draft: Surface | None = None    # what a drag under way shows, chosen when it ends
@@ -119,8 +140,9 @@ def _cycle(path: Path, root: Path, mine: Rows, seen: tuple, force: bool, tmp: st
         stat = sharedfile.stat(path, root)
         if stat == seen and not force:
             return _Seen(sharedfile.SAME, stat=stat)
+        schema = SCHEMA
         try:
-            doc, state = _parse(path.read_bytes()), sharedfile.OK
+            (doc, schema), state = _parse(path.read_bytes()), sharedfile.OK
         except FileNotFoundError:
             doc, state = None, sharedfile.ABSENT if root.is_dir() else sharedfile.GONE
             if state == sharedfile.GONE:
@@ -136,6 +158,8 @@ def _cycle(path: Path, root: Path, mine: Rows, seen: tuple, force: bool, tmp: st
             out.wrote = True
         else:
             try:
+                if schema != SCHEMA and sharedfile.backup(path, _version(schema)) is None:
+                    raise OSError(f"no backup of the {schema} file could be made")
                 sharedfile.put(path, _text(rows), tmp)
                 out.wrote = True
             except OSError as e:
@@ -166,6 +190,7 @@ class SurfaceList:
         self._force = False
         self._seen: tuple = ()
         self._copy_text: str | None = None
+        self._copy_older = ""           # this Mac's copy's version while it is an older schema
         self._tmp = f"{FILE}.{os.getpid()}.{id(self):x}.tmp"
         self._shared = Worker("surfaces: library")
         self._local = Worker("surfaces: this Mac")
@@ -212,11 +237,16 @@ class SurfaceList:
 
     def shown(self, tag: str) -> tuple[Surface, bool, tuple]:
         """(the surface, the test card, the handles) a window on the display `tag` presents
-        with: the card and the handles only while the editor is open on it."""
+        with: the card and the handles only while the editor is open on it. A solo slice is
+        shown alone, on, with the card."""
         s = self.get(tag)
         e = self.editing
         if e is not None and tag and placement.memory(tag) == placement.memory(e.tag):
-            return (e.draft if e.draft is not None else s), e.testcard, e.marks
+            s = e.draft if e.draft is not None else s
+            if e.solo and 0 <= e.slice < len(s.slices):
+                one = replace(s.slices[e.slice], on=True)
+                return Surface(True, (one,), s.masks), True, e.marks
+            return s, e.testcard, e.marks
         return s, False, ()
 
     # ---- choosing ----
@@ -239,7 +269,8 @@ class SurfaceList:
         if self.copy is None:
             return
         try:
-            self.rows = _parse(self.copy.read_bytes())
+            self.rows, schema = _parse(self.copy.read_bytes())
+            self._copy_older = _version(schema) if schema != SCHEMA else ""
         except FileNotFoundError:
             return
         except (OSError, ValueError, TypeError) as e:
@@ -282,7 +313,8 @@ class SurfaceList:
             key = placement.memory(ed.tag)
             if self.rows.get(key) is not before.get(key):
                 # the other Mac's row landed: a selection by place in it may name another handle
-                ed.picked, ed.adding, ed.draft = (), None, None
+                ed.picked, ed.welded, ed.adding, ed.draft = (), (), None, None
+                ed.slice = min(ed.slice, len(self.get(ed.tag).slices) - 1)
         self._force = self._force or self.rows != r.rows
         if r.wrote:
             if self.said:
@@ -315,9 +347,18 @@ class SurfaceList:
             if self._closing:
                 return
             try:
+                self._back_copy_up(path)
                 sharedfile.put(path, text, still=lambda: not self._closing)
             except OSError as e:
                 self._note(f"surfaces: {path.name} not written: {e}")
+
+    def _back_copy_up(self, path: Path) -> None:
+        """Before this Mac's copy in an older schema is first rewritten, keep it beside itself;
+        an OSError, and no write, when that can't be made."""
+        if self._copy_older:
+            if sharedfile.backup(path, self._copy_older) is None:
+                raise OSError(f"no backup of the surfaces/{self._copy_older} copy could be made")
+            self._copy_older = ""
 
     def look(self) -> None:
         """Each frame, memory only: what the worker found, and its next cycle when one is due.
@@ -358,6 +399,7 @@ class SurfaceList:
         self._closing = True
         got = self._local_lock.acquire(timeout=CLOSE_S)
         try:
+            self._back_copy_up(self.copy)
             sharedfile.put(self.copy, self._copy_now(), f"{self.copy.name}.quit.tmp")
         except OSError as e:
             words = f"surfaces: {self.copy.name} not saved at quit ({e}): a change just made is lost"

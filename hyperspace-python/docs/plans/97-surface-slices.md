@@ -1,6 +1,8 @@
 # Plan 97 — several flat faces per projector
 
-**Planned, not scheduled** (2026-11-30). Size **S–M**. Needs
+**Built** (2026-11-30): the four recommendations below taken, each a DECISIONS row marked rec;
+the bump is `surfaces/2`. Reorder is by ↑ / ↓ per row, not a drag (DEBT
+`surface-reorder-by-arrows`). Size **S–M**. Needs
 [plan 96](96-surface-mask-and-corner-pin.md) landed. Its own PR.
 
 ## Why

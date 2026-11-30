@@ -6,7 +6,10 @@ kept by `surfacelist.SurfaceList`). It holds:
 
 - **slices**, each a `src` quad in the picture and a `dst` quad on the window: the part of
   the picture in `src` is drawn onto `dst`, squared by a homography (exact perspective).
-  A corner pin is one slice whose `src` is the whole picture. Later slices are on top.
+  A corner pin is one slice whose `src` is the whole picture. The list is the draw order:
+  a later slice is on top. A slice has a `name`, is `on` or off, and its `dst` edge is
+  `feather` window px soft, inside the quad. One that is off, or whose quads are refused,
+  is not drawn (`drawn`); the others still are.
 - **masks**, closed polygons on the window, after the slices: a mask lets light through
   inside it, an inverted mask blacks out inside it. With no plain mask everything passes,
   then each inverted mask cuts its shape away; with plain masks, light passes inside any of
@@ -25,15 +28,17 @@ A leaf: the standard library and numpy only.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-SCHEMA = "surfaces/1"
+SCHEMA = "surfaces/2"
+OLDER = ("surfaces/1",)          # read as they are: a slice's name, on and feather absent
 MAX_SLICES = 16
 MAX_MASKS = 16
 MAX_POINTS = 64                  # in one mask
 MAX_FEATHER = 200.0              # px of the window
+MAX_NAME = 40                    # characters of a slice's name
 REACH = (-1.0, 2.0)              # how far past the window a point may sit, in fractions
 MIN_AREA = 1e-6                  # a quad smaller than this, in fractions², is refused
 
@@ -45,10 +50,19 @@ WHOLE: Quad = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
 
 @dataclass(frozen=True)
 class Slice:
-    """The picture inside `src` drawn onto `dst` on the window."""
+    """The picture inside `src` drawn onto `dst` on the window, when `on`; `dst`'s edge
+    ramps up over `feather` window px inside it."""
 
     src: Quad = WHOLE
     dst: Quad = WHOLE
+    name: str = ""
+    on: bool = True
+    feather: float = 0.0
+
+    @property
+    def plain(self) -> bool:
+        """The whole picture on the whole window, hard-edged and on: changes nothing."""
+        return self.on and self.feather <= 0.0 and _same(self.src, WHOLE) and _same(self.dst, WHOLE)
 
 
 @dataclass(frozen=True)
@@ -75,21 +89,33 @@ class Surface:
         """True when it changes nothing on the window."""
         if not self.on:
             return True
-        return (not self.masks and len(self.slices) == 1
-                and _same(self.slices[0].src, WHOLE) and _same(self.slices[0].dst, WHOLE))
+        return not self.masks and len(self.slices) == 1 and self.slices[0].plain
 
     @property
     def pinned(self) -> bool:
         """Any slice moves the picture."""
         return any(not (_same(s.src, WHOLE) and _same(s.dst, WHOLE)) for s in self.slices)
 
+    @property
+    def identity_on(self) -> bool:
+        """True when, turned on, it would change nothing."""
+        return Surface(True, self.slices, self.masks).identity
+
     def words(self) -> str:
-        """"pinned · 2 masks", "off", "" when it changes nothing."""
+        """"pinned · 2 masks", "3 slices · 1 not drawn", "off", "" when it changes
+        nothing."""
         if not self.on:
-            return "off" if self.pinned or self.masks else ""
+            return "off" if not self.identity_on else ""
         bits = []
-        if self.pinned:
-            bits.append("pinned" if len(self.slices) == 1 else f"{len(self.slices)} slices")
+        if len(self.slices) > 1:
+            bits.append(f"{len(self.slices)} slices")
+        elif self.pinned:
+            bits.append("pinned")
+        elif any(sl.feather > 0.0 for sl in self.slices):
+            bits.append("feathered")
+        dark = len(self.slices) - len(drawn(self))
+        if dark:
+            bits.append(f"{dark} not drawn")
         if self.masks:
             bits.append("1 mask" if len(self.masks) == 1 else f"{len(self.masks)} masks")
         return " · ".join(bits)
@@ -136,6 +162,12 @@ def _cross(o: Point, a: Point, b: Point) -> float:
     return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
 
 
+def inside(q: Quad, p: Point) -> bool:
+    """`p` inside (or on) the convex quad `q`, wound either way."""
+    turns = [_cross(q[i], q[(i + 1) % 4], p) for i in range(4)]
+    return all(t >= 0 for t in turns) or all(t <= 0 for t in turns)
+
+
 def quad_refusal(q) -> str:
     """Why `q` is not a quad a slice can use ("" when it is): four points, convex (a
     homography maps a convex quad to a convex quad, so no other shape is reachable), and
@@ -168,6 +200,11 @@ def mask_refusal(points) -> str:
 
 # ---------------------------------------------------------------- the file's row
 
+def clamp_feather(v) -> float:
+    """`v` as a feather the file keeps as it is: 0 to `MAX_FEATHER` px, 0 for no number."""
+    return min(max(float(v), 0.0), MAX_FEATHER) if _finite(v) else 0.0
+
+
 def read(entry) -> tuple[Surface, list[str]]:
     """A row of the file as a `Surface`, and in words what was left out of it. A slice or a
     mask that is refused is dropped and said; a row with no slice left gets the whole
@@ -185,7 +222,12 @@ def read(entry) -> tuple[Surface, list[str]]:
             if why or q_src is None or q_dst is None:
                 said.append(f"slice {i + 1} left out: {why}")
                 continue
-            slices.append(Slice(q_src, q_dst))
+            name = s.get("name", "")
+            feather = s.get("feather", 0.0)
+            slices.append(Slice(q_src, q_dst,
+                                name=name[:MAX_NAME] if isinstance(name, str) else "",
+                                on=s.get("on") is not False,
+                                feather=clamp_feather(feather)))
         if len(raw_slices) > MAX_SLICES:
             said.append(f"only the first {MAX_SLICES} slices are used")
     elif raw_slices is not None:
@@ -201,9 +243,7 @@ def read(entry) -> tuple[Surface, list[str]]:
             if points is None:
                 said.append(f"mask {i + 1} left out: {why}")
                 continue
-            feather = m.get("feather", 0.0)
-            feather = min(max(float(feather), 0.0), MAX_FEATHER) if _finite(feather) else 0.0
-            masks.append(Mask(points, feather, m.get("invert") is True))
+            masks.append(Mask(points, clamp_feather(m.get("feather", 0.0)), m.get("invert") is True))
         if len(raw_masks) > MAX_MASKS:
             said.append(f"only the first {MAX_MASKS} masks are used")
     elif raw_masks is not None:
@@ -215,7 +255,8 @@ def read(entry) -> tuple[Surface, list[str]]:
 def row_of(s: Surface, at: float) -> dict:
     """`s` as the file's row, chosen at `at` (wall seconds)."""
     return {"on": s.on, "at": at,
-            "slices": [{"src": [list(p) for p in sl.src], "dst": [list(p) for p in sl.dst]}
+            "slices": [{"src": [list(p) for p in sl.src], "dst": [list(p) for p in sl.dst],
+                        "name": sl.name, "on": sl.on, "feather": sl.feather}
                        for sl in s.slices],
             "masks": [{"points": [list(p) for p in m.points], "feather": m.feather,
                        "invert": m.invert} for m in s.masks]}
@@ -254,12 +295,29 @@ def slice_maps(s: Slice) -> tuple[np.ndarray, np.ndarray]:
     return np.linalg.inv(homography(WHOLE, s.dst)), homography(WHOLE, s.src)
 
 
+def drawn(surface: Surface) -> tuple[Slice, ...]:
+    """The slices that are drawn, in order: those on whose quads are not refused and fix a
+    homography. Turned off, the whole picture on the whole window."""
+    if not surface.on:
+        return (Slice(),)
+    out = []
+    for s in surface.slices:
+        if not s.on or quad_refusal(s.src) or quad_refusal(s.dst):
+            continue
+        try:
+            slice_maps(s)
+        except (ValueError, np.linalg.LinAlgError):
+            continue
+        out.append(s)
+    return tuple(out)
+
+
 def through(surface: Surface, p: Point) -> Point | None:
-    """The point of the picture a window point `p` shows, through the topmost slice it is
-    on; None on no slice. Off, or changing nothing: `p` itself."""
+    """The point of the picture a window point `p` shows, through the topmost slice drawn
+    there; None on no slice. Off, or changing nothing: `p` itself."""
     if surface.identity:
         return p
-    for s in reversed(surface.slices):
+    for s in reversed(drawn(surface)):
         back, fwd = slice_maps(s)
         st = apply(back, p)
         if 0.0 <= st[0] <= 1.0 and 0.0 <= st[1] <= 1.0:
@@ -277,6 +335,73 @@ def gl_matrix(h: np.ndarray) -> tuple[float, ...]:
 def with_slice(s: Surface, i: int, sl: Slice) -> Surface:
     out = list(s.slices)
     out[i] = sl
+    return Surface(s.on, tuple(out), s.masks)
+
+
+def with_slices(s: Surface, slices) -> Surface:
+    """`s` with these slices (at least one: none puts the whole picture back)."""
+    return Surface(s.on, tuple(slices)[:MAX_SLICES] or (Slice(),), s.masks)
+
+
+def split(n: int, across: bool) -> tuple[Slice, ...]:
+    """The whole picture in `n` slices side by side (`across`) or stacked, each a
+    rectangle of the picture on the same rectangle of the window, named "1 of n" and on."""
+    n = max(1, min(int(n), MAX_SLICES))
+    out = []
+    for i in range(n):
+        a, b = i / n, (i + 1) / n
+        q: Quad = (((a, 0.0), (b, 0.0), (b, 1.0), (a, 1.0)) if across else
+                   ((0.0, a), (1.0, a), (1.0, b), (0.0, b)))
+        out.append(Slice(q, q, name=f"{i + 1} of {n}"))
+    return tuple(out)
+
+
+Corner = tuple[int, int]            # (slice, corner)
+
+
+def welded(slices, at: Corner, size: tuple[float, float], reach: float) -> tuple[Corner, ...]:
+    """The `dst` corners welded to corner `at`: `at` and each other slice's corner within
+    `reach` window px of it (`size` the window's px), one per slice at most, the nearest."""
+    i0, c0 = at
+    p = slices[i0].dst[c0]
+    out = [at]
+    for i, s in enumerate(slices):
+        if i == i0:
+            continue
+        best, pick = reach, None
+        for c, q in enumerate(s.dst):
+            d = math.hypot((q[0] - p[0]) * size[0], (q[1] - p[1]) * size[1])
+            if d <= best:
+                best, pick = d, c
+        if pick is not None:
+            out.append((i, pick))
+    return tuple(out)
+
+
+def snapped(slices, group, p: Point, size: tuple[float, float], reach: float) -> Point:
+    """`p`, or the nearest `dst` corner within `reach` window px of it of a slice that has
+    no corner in `group`: where a corner dragged there welds."""
+    mine = {i for i, _ in group}
+    best, out = reach, p
+    for i, s in enumerate(slices):
+        if i in mine:
+            continue
+        for q in s.dst:
+            d = math.hypot((q[0] - p[0]) * size[0], (q[1] - p[1]) * size[1])
+            if d <= best:
+                best, out = d, q
+    return out
+
+
+def moved_corners(s: Surface, group, p: Point, which: str = "dst") -> Surface | None:
+    """`s` with each (slice, corner) of `group` in the `which` quad ("dst" or "src") at `p`,
+    or None when that would leave any of them no quad."""
+    out = list(s.slices)
+    for i, c in group:
+        q = moved(getattr(out[i], which), c, p)
+        if q is None:
+            return None
+        out[i] = replace(out[i], **{which: q})
     return Surface(s.on, tuple(out), s.masks)
 
 
