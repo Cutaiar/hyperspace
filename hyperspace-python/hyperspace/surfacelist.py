@@ -5,23 +5,24 @@ its memory (`placement.memory`), each carrying `at`, when it was last chosen; th
 the later of each row, the file's on a tie, so both Macs converge in any order. No loadable
 patch reaches this file. ::
 
-    {"schema": "surfaces/2",
+    {"schema": "surfaces/3",
      "displays": {"EPSON PJ": {"on": true, "at": 1733000000.25,
                                "slices": [{"src": [[0, 0], [1, 0], [1, 1], [0, 1]],
                                            "dst": [[0.03, 0.05], ...],
-                                           "name": "top", "on": true, "feather": 0}],
+                                           "name": "top", "on": true, "feather": 0,
+                                           "grid": {"cols": 3, "rows": 3, "curve": "spline",
+                                                    "offsets": [[0, 0], ...]}}],
                                "masks": [{"points": [[0.1, 0.1], ...], "feather": 6,
                                           "invert": false}]}}}
 
 What a row holds is `surfaces.read`'s. A display with no row has no surface.
 
 **Schemas.** This build writes `surfaces.SCHEMA` and reads it and `surfaces.OLDER` (a
-`surfaces/1` row is a `/2` row without a slice's `name`, `on` and `feather`). The first
-write over an older file keeps it as `surfaces.json.bak-v1` first (`sharedfile.backup`), and
-this Mac's copy as `surfaces.last.json.bak-v1`; where the backup can't be made, the file is
-not written. A
-build that knows only `/1` reads a `/2` file as one it can't read, and so never writes over
-it.
+`surfaces/2` row is a `/3` row whose slices have no `grid`; a `surfaces/1` row has no
+slice `name`, `on` or `feather` either). The first write over an older file keeps it as
+`surfaces.json.bak-v<n>` first (`sharedfile.backup`), and this Mac's copy as
+`surfaces.last.json.bak-v<n>`; where the backup can't be made, the file is not written. An
+older build reads a newer file as one it can't read, and so never writes over it.
 
 **The library away.** `<home>/surfaces.last.json` is this Mac's copy: the rows as it last
 saw them, read at launch, and what a change waits in until the library is back. A file that
@@ -109,7 +110,7 @@ class Editing:
     testcard: bool = False
     handles: bool = True            # the handles on the projector too
     marks: tuple[tuple[float, float, int], ...] = ()
-    mode: str = "slices"            # "slices" or "masks": what the canvases edit
+    mode: str = "slices"            # "slices", "warp" or "masks": what the canvases edit
     slice: int = 0                  # the selected slice
     solo: bool = False              # the projector shows the selected slice alone, the test card
     split: int = 2                  # how many slices the split helpers make
@@ -117,6 +118,13 @@ class Editing:
     # source, ("point", mask, i)
     picked: tuple = ()
     welded: tuple[tuple[int, int], ...] = ()   # the (slice, corner)s a `dst` drag moves
+    points: tuple[int, ...] = ()    # the selected slice's selected control points (warp)
+    # the warp canvas's drag under way: ("move" | "spread", the surface as it began, where it
+    # began) or ("box", where it began, the points selected before it)
+    gesture: tuple = ()
+    resizing: Surface | None = None  # the surface a cols or rows slider's drag began from
+    cells: tuple[int, int] = (3, 3)  # the size a new warp gets
+    card: tuple = ()                # the test card's warp grid (`outputs.Handoff.card_grid`)
     grab: tuple[float, float] = (0.0, 0.0)   # the picked handle less the cursor, as it was taken
     adding: tuple[tuple[float, float], ...] | None = None   # a new mask's points so far
     draft: Surface | None = None    # what a drag under way shows, chosen when it ends
@@ -249,6 +257,14 @@ class SurfaceList:
             return s, e.testcard, e.marks
         return s, False, ()
 
+    def card(self, tag: str) -> tuple:
+        """The warp grid the test card draws for the display `tag` (`outputs.Handoff.card_grid`):
+        the editor's, while it is open there; () for the card's own lines."""
+        e = self.editing
+        if e is not None and tag and placement.memory(tag) == placement.memory(e.tag):
+            return e.card
+        return ()
+
     # ---- choosing ----
 
     def set(self, tag: str, s: Surface) -> None:
@@ -314,6 +330,7 @@ class SurfaceList:
             if self.rows.get(key) is not before.get(key):
                 # the other Mac's row landed: a selection by place in it may name another handle
                 ed.picked, ed.welded, ed.adding, ed.draft = (), (), None, None
+                ed.points, ed.gesture, ed.resizing = (), (), None
                 ed.slice = min(ed.slice, len(self.get(ed.tag).slices) - 1)
         self._force = self._force or self.rows != r.rows
         if r.wrote:

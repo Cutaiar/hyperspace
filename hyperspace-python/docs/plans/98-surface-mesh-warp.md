@@ -1,6 +1,9 @@
 # Plan 98 — a slice bent onto a curved surface: the mesh warp
 
-**Planned, not scheduled** (2026-11-30). Size **M–L**. Needs
+**Built** (2026-11-30): the four recommendations below taken, each a DECISIONS row marked
+rec; the bump is `surfaces/3`. A vertex carries the pin's homogeneous weight and (u, v) in
+place of a bilinear `src`, so a grid that bends nothing draws exactly as the pin. The
+projector's handles are capped at 128 (DEBT `surface-warp-marks-cap`). Size **M–L**. Needs
 [plan 97](97-surface-slices.md) landed (and so 96). Its own PR.
 
 ## Why

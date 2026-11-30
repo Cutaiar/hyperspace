@@ -163,6 +163,10 @@ class Handoff:
     surface: surfaces.Surface | None = None
     # the test card (`TESTCARD_FS`) in place of steps 1–5, through the surface
     testcard: bool = False
+    # a warp's grid on the test card in place of its tenths, inside that slice's part of the
+    # picture: `surfaces.card_grid`'s (cols, rows, then the picture → the slice's unit
+    # square as a GLSL mat3); () for the tenths alone
+    card_grid: tuple[float, ...] = ()
     # handles drawn over everything: (x, y, kind), x and y window fractions from the
     # top-left, kind one of `MARK_CORNER`, `MARK_POINT`, `MARK_SELECTED`
     marks: tuple[tuple[float, float, int], ...] = ()
@@ -1195,12 +1199,113 @@ void main() {{
 }}
 """
 
+# A surface with a warped slice is drawn slice by slice, in list order, onto the ground:
+# each fragment's colour (index 0) is mixed over what is there by its coverage (index 1's
+# alpha, dual-source blending: `SRC1_ALPHA`), as `SURFACE_FS` mixes, then the masks mix the
+# ground back in where they let no light through.
+SRC1_ALPHA, ONE_MINUS_SRC1_ALPHA = 0x8589, 0x88FB          # GL_SRC1_ALPHA, GL_ONE_MINUS_SRC1_ALPHA
+
+# a warped slice's triangles (`surfaces.tessellate`): window px from the top-left, (u, v)
+# on the slice, and the pin's weight as w, so (u, v) is interpolated in its perspective
+MESH_VS = """
+#version 330
+in vec2 a_pos;
+in vec2 a_uv;
+in float a_w;
+uniform vec2 u_size;
+out vec2 v_uv;
+void main() {
+    v_uv = a_uv;
+    vec2 ndc = vec2(a_pos.x / u_size.x * 2.0 - 1.0, 1.0 - a_pos.y / u_size.y * 2.0);
+    gl_Position = vec4(ndc * a_w, 0.0, a_w);
+}
+"""
+
+# the picture at (u, v) through the slice's unit square → source map (`u_fwd`, as
+# `SURFACE_FS`'s), its edge `u_feather` window px wide: the distance to the slice's border
+# in (u, v) over how fast (u, v) changes per px here
+MESH_FS = """
+#version 330
+uniform sampler2D u_src;
+uniform mat3 u_fwd;
+uniform float u_feather;
+in vec2 v_uv;
+layout(location = 0, index = 0) out vec4 f_color;
+layout(location = 0, index = 1) out vec4 f_cover;
+void main() {
+    vec3 uv = u_fwd * vec3(v_uv, 1.0);
+    f_color = texture(u_src, vec2(uv.x / uv.z, 1.0 - uv.y / uv.z));
+    float k = 1.0;
+    if (u_feather > 0.0) {
+        vec2 rate = max(vec2(length(vec2(dFdx(v_uv.x), dFdy(v_uv.x))),
+                             length(vec2(dFdx(v_uv.y), dFdy(v_uv.y)))), vec2(1e-6));
+        vec2 px = min(v_uv, 1.0 - v_uv) / rate;
+        k = clamp(min(px.x, px.y) / u_feather, 0.0, 1.0);
+    }
+    f_cover = vec4(k);
+}
+"""
+
+# one flat slice of a surface drawn slice by slice: `SURFACE_FS`'s maps and feather for
+# one slice, and no cover off it
+SLICE_FS = """
+#version 330
+uniform sampler2D u_src;
+uniform mat3 u_back;
+uniform mat3 u_fwd;
+uniform vec2 u_dst[4];
+uniform float u_feather;
+uniform vec2 u_size;
+layout(location = 0, index = 0) out vec4 f_color;
+layout(location = 0, index = 1) out vec4 f_cover;
+void main() {
+    vec2 w = vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y);
+    vec3 st = u_back * vec3(w, 1.0);
+    vec2 s = st.xy / st.z;
+    vec3 uv = u_fwd * vec3(s, 1.0);
+    f_color = texture(u_src, vec2(uv.x / uv.z, 1.0 - uv.y / uv.z));
+    float a = 0.0;
+    if (st.z > 0.0 && all(greaterThanEqual(s, vec2(0.0))) && all(lessThanEqual(s, vec2(1.0)))) {
+        a = 1.0;
+        if (u_feather > 0.0) {
+            float d = 1e9;
+            for (int k = 0; k < 4; k++) {
+                vec2 e = u_dst[(k + 1) % 4] - u_dst[k];
+                vec2 q = gl_FragCoord.xy - u_dst[k];
+                d = min(d, length(q - e * clamp(dot(q, e) / max(dot(e, e), 1e-6), 0.0, 1.0)));
+            }
+            a = clamp(d / u_feather, 0.0, 1.0);
+        }
+    }
+    f_cover = vec4(a);
+}
+"""
+
+# the masks over a surface drawn slice by slice: the ground mixed back in where they let
+# no light through (the mask texture read 1:1)
+GROUND_FS = """
+#version 330
+uniform sampler2D u_mask;
+uniform float u_ground;
+layout(location = 0, index = 0) out vec4 f_color;
+layout(location = 0, index = 1) out vec4 f_cover;
+void main() {
+    f_color = vec4(0.0, 0.0, 0.0, u_ground);
+    f_cover = vec4(1.0 - texelFetch(u_mask, ivec2(gl_FragCoord.xy), 0).r);
+}
+"""
+
 # the test card, on fractions from the top-left: a dark ground, a line every tenth, the
 # middle's cross and a circle, and a colour in each corner (top-left red, top-right green,
-# bottom-right blue, bottom-left yellow), so a slice's corners can be told apart on a wall
+# bottom-right blue, bottom-left yellow), so a slice's corners can be told apart on a wall.
+# With `u_cells` (a warp's cols and rows, 0 for none), inside the slice's part of the
+# picture (`u_unit` maps the picture onto the slice's unit square) the lines are the warp
+# grid's instead of the tenths, about 2 px wide whatever the cell
 TESTCARD_FS = """
 #version 330
 uniform vec2 u_size;
+uniform vec2 u_cells;
+uniform mat3 u_unit;
 out vec4 f_color;
 void main() {
     vec2 px = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y);
@@ -1208,7 +1313,15 @@ void main() {
     vec3 c = vec3(0.12);
     vec2 cell = u_size / 10.0;
     vec2 g = abs(px - cell * floor(px / cell + 0.5));
-    if (min(g.x, g.y) < 1.0) c = vec3(0.75);
+    bool line = min(g.x, g.y) < 1.0;
+    if (u_cells.x > 0.0) {
+        vec3 st = u_unit * vec3(f, 1.0);
+        vec2 s = st.xy / st.z * u_cells;
+        vec2 q = abs(fract(s + 0.5) - 0.5) / max(fwidth(s), vec2(1e-6));
+        if (st.z > 0.0 && all(greaterThanEqual(s, vec2(-0.01))) && all(lessThanEqual(s, u_cells + 0.01)))
+            line = min(q.x, q.y) < 1.0;
+    }
+    if (line) c = vec3(0.75);
     vec2 mid = abs(px - u_size * 0.5);
     if (min(mid.x, mid.y) < 2.0) c = vec3(1.0);
     float r = length(px - u_size * 0.5) - 0.4 * min(u_size.x, u_size.y);
@@ -1324,6 +1437,7 @@ class Presenter:
         self._staged: dict[str, Any] = {}       # step 6's programs and arrays, made on its first use
         self._stage: tuple | None = None        # (size, texture, framebuffer)
         self._mask: tuple | None = None         # ((surface, size), texture, framebuffer)
+        self._meshes: dict[int, tuple] = {}     # slice index: ((slice, size), vbo, ibo, vao)
 
     def _build(self) -> None:
         if getattr(self, "_stale", False):
@@ -1374,7 +1488,10 @@ class Presenter:
                 stage.use()
                 _gl(ctx, viewport=full)
                 ctx.disable(moderngl.BLEND)
-                _uniforms(self._card, u_size=(float(size[0]), float(size[1])))
+                grid = tuple(getattr(ho, "card_grid", ()))
+                _uniforms(self._card, u_size=(float(size[0]), float(size[1])),
+                          u_cells=grid[:2] if len(grid) == 11 else (0.0, 0.0),
+                          u_unit=grid[2:] if len(grid) == 11 else (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
                 self._card_vao.render(moderngl.TRIANGLES, vertices=3)
                 self.presented += 1
             else:
@@ -1480,8 +1597,9 @@ class Presenter:
 
     def _drop(self) -> None:
         staged = getattr(self, "_staged", {})
-        held = [*(r for k in ("card_vao", "card", "surf_vao", "surf", "poly_vao", "poly",
-                               "marks_vao", "marks") for r in (staged.get(k),)),
+        meshes = getattr(self, "_meshes", {})
+        held = [*(r for _, *made in meshes.values() for r in reversed(made)),
+                *(staged[k] for k in sorted(staged, key=lambda k: not k.endswith("_vao"))),
                 *(getattr(self, "_stage", None) or (None, None, None))[1:],
                 *(getattr(self, "_mask", None) or (None, None, None))[1:]]
         for res in (self._dim_vao, self._dim, self._vao, self._prog, *held):
@@ -1492,20 +1610,24 @@ class Presenter:
                     pass
         self._prog = self._vao = self._dim = self._dim_vao = None
         self._ext = {}
-        self._staged, self._stage, self._mask = {}, None, None
+        self._staged, self._stage, self._mask, self._meshes = {}, None, None, {}
 
     # ---- step 6 ----
 
     def _build_stage(self) -> None:
         """Step 6's programs, in this context, once (again after a reload's `_drop`)."""
+        if not hasattr(self, "_meshes"):
+            self._meshes = {}
         if getattr(self, "_staged", None):
             return
         ctx, made = self.ctx, {}
         try:
             for name, fs in (("card", TESTCARD_FS), ("surf", SURFACE_FS),
-                             ("poly", SURFACE_MASK_FS), ("marks", MARKS_FS)):
+                             ("poly", SURFACE_MASK_FS), ("marks", MARKS_FS),
+                             ("slice", SLICE_FS), ("ground", GROUND_FS)):
                 made[name] = ctx.program(vertex_shader=QUAD_VS, fragment_shader=fs)
                 made[name + "_vao"] = ctx.vertex_array(made[name], [])
+            made["mesh"] = ctx.program(vertex_shader=MESH_VS, fragment_shader=MESH_FS)
         except Exception:
             for res in made.values():
                 res.release()
@@ -1577,10 +1699,16 @@ class Presenter:
         tex.use(location=0)
         if mask is not None:
             mask.use(location=1)
-        _uniforms(self._staged["surf"], u_src=0, u_mask=1, u_masked=int(masked),
-                  **slice_uniforms(s, size),
-                  u_size=(float(size[0]), float(size[1])), u_ground=float(ho.bg_alpha))
-        self._staged["surf_vao"].render(moderngl.TRIANGLES, vertices=3)
+        use = surfaces.drawn(s)[:surfaces.MAX_SLICES]
+        if s.on and any(sl.grid is not None for sl in use):
+            self._slice_by_slice(use, size, mask, float(ho.bg_alpha))
+        else:
+            if self._meshes:
+                self._forget_meshes()
+            _uniforms(self._staged["surf"], u_src=0, u_mask=1, u_masked=int(masked),
+                      **slice_uniforms(s, size),
+                      u_size=(float(size[0]), float(size[1])), u_ground=float(ho.bg_alpha))
+            self._staged["surf_vao"].render(moderngl.TRIANGLES, vertices=3)
         marks = ho.marks[:MAX_MARKS]
         if marks:
             w, h = full[2], full[3]
@@ -1592,6 +1720,67 @@ class Presenter:
                 blend_func=(moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA,
                             moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA))
             self._staged["marks_vao"].render(moderngl.TRIANGLES, vertices=3)
+
+    def _mesh(self, i: int, sl: surfaces.Slice, size: tuple[int, int]):
+        """Slice `i`'s triangles as a vertex array on this context, tessellated again only
+        when the slice or the window's size changes."""
+        key = (sl, (int(size[0]), int(size[1])))
+        have = self._meshes.get(i)
+        if have is not None and have[0][1] == key[1] and (have[0][0] is sl or have[0] == key):
+            return have[3]
+        if have is not None:
+            for res in reversed(have[1:]):
+                res.release()
+            del self._meshes[i]
+        verts, idx = surfaces.tessellate(sl, key[1])
+        ctx = self.ctx
+        vbo = ctx.buffer(verts.tobytes())
+        ibo = ctx.buffer(idx.tobytes())
+        try:
+            vao = ctx.vertex_array(self._staged["mesh"], [(vbo, "2f 2f 1f", "a_pos", "a_uv", "a_w")],
+                                   index_buffer=ibo, index_element_size=4)
+        except Exception:
+            ibo.release()
+            vbo.release()
+            raise
+        self._meshes[i] = (key, vbo, ibo, vao)
+        return vao
+
+    def _forget_meshes(self, keep=()) -> None:
+        """Every slice's triangles but `keep`'s let go."""
+        for i in [i for i in self._meshes if i not in keep]:
+            for res in reversed(self._meshes.pop(i)[1:]):
+                res.release()
+
+    def _slice_by_slice(self, use, size: tuple[int, int], mask, ground: float) -> None:
+        """Step 6 for slices `use` (`surfaces.drawn`'s) of which one is warped, onto the bound
+        framebuffer: the ground, each slice over it in order (a warped one as its mesh, a
+        flat one through its homography), then the masks."""
+        ctx, staged = self.ctx, self._staged
+        w, h = float(size[0]), float(size[1])
+        ctx.clear(0.0, 0.0, 0.0, ground)
+        ctx.enable(moderngl.BLEND)
+        _gl(ctx, blend_equation=moderngl.FUNC_ADD, blend_func=(SRC1_ALPHA, ONE_MINUS_SRC1_ALPHA))
+        used = set()
+        for i, sl in enumerate(use):
+            fwd = surfaces.gl_matrix(surfaces.homography(surfaces.WHOLE, sl.src))
+            if sl.grid is not None:
+                used.add(i)
+                vao = self._mesh(i, sl, size)
+                _uniforms(staged["mesh"], u_src=0, u_size=(w, h), u_fwd=fwd,
+                          u_feather=float(sl.feather))
+                vao.render(moderngl.TRIANGLES)
+            else:
+                back = surfaces.gl_matrix(surfaces.slice_maps(sl)[0])
+                _uniforms(staged["slice"], u_src=0, u_back=back, u_fwd=fwd, u_size=(w, h),
+                          u_dst=[(x * w, (1.0 - y) * h) for x, y in sl.dst],
+                          u_feather=float(sl.feather))
+                staged["slice_vao"].render(moderngl.TRIANGLES, vertices=3)
+        self._forget_meshes(used)
+        if mask is not None:
+            _uniforms(staged["ground"], u_mask=1, u_ground=ground)
+            staged["ground_vao"].render(moderngl.TRIANGLES, vertices=3)
+        ctx.disable(moderngl.BLEND)
 
     def release(self) -> None:
         """Free the programs and arrays; call with this context current, every

@@ -10,6 +10,10 @@ kept by `surfacelist.SurfaceList`). It holds:
   a later slice is on top. A slice has a `name`, is `on` or off, and its `dst` edge is
   `feather` window px soft, inside the quad. One that is off, or whose quads are refused,
   is not drawn (`drawn`); the others still are.
+  A slice may carry a **grid** (a warp): cols × rows cells of control points over its pin,
+  each stored as its offset from where the pin puts it, so the slice bends onto a curved
+  surface. `evaluate` is where a point of the slice lands; with no grid, the pin's
+  homography alone.
 - **masks**, closed polygons on the window, after the slices: a mask lets light through
   inside it, an inverted mask blacks out inside it. With no plain mask everything passes,
   then each inverted mask cuts its shape away; with plain masks, light passes inside any of
@@ -32,8 +36,9 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-SCHEMA = "surfaces/2"
-OLDER = ("surfaces/1",)          # read as they are: a slice's name, on and feather absent
+SCHEMA = "surfaces/3"
+# read as they are: a slice's name, on and feather absent from /1, its grid from /1 and /2
+OLDER = ("surfaces/1", "surfaces/2")
 MAX_SLICES = 16
 MAX_MASKS = 16
 MAX_POINTS = 64                  # in one mask
@@ -41,6 +46,10 @@ MAX_FEATHER = 200.0              # px of the window
 MAX_NAME = 40                    # characters of a slice's name
 REACH = (-1.0, 2.0)              # how far past the window a point may sit, in fractions
 MIN_AREA = 1e-6                  # a quad smaller than this, in fractions², is refused
+MAX_CELLS = 16                   # a grid's cols, and its rows
+MAX_OFFSET = REACH[1] - REACH[0]  # how far a control point may sit from where the pin puts it
+CURVES = ("spline", "linear")
+MESH_PER = 8                     # a grid cell is drawn as MESH_PER × MESH_PER quads
 
 Point = tuple[float, float]
 Quad = tuple[Point, Point, Point, Point]
@@ -49,20 +58,43 @@ WHOLE: Quad = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
 
 
 @dataclass(frozen=True)
+class Grid:
+    """A warp's control points over a slice: (cols + 1) × (rows + 1) of them, row by row
+    from the top, each an offset in window fractions from where the slice's pin puts it.
+    `curve` is "spline" (Catmull-Rom, through every point) or "linear" (bilinear cells)."""
+
+    cols: int
+    rows: int
+    curve: str
+    offsets: tuple[Point, ...]
+
+    @classmethod
+    def zero(cls, cols: int = 3, rows: int = 3, curve: str = "spline") -> Grid:
+        """A grid that bends nothing: the pin itself."""
+        return cls(cols, rows, curve, ((0.0, 0.0),) * ((cols + 1) * (rows + 1)))
+
+    def index(self, col: int, row: int) -> int:
+        return row * (self.cols + 1) + col
+
+
+@dataclass(frozen=True)
 class Slice:
     """The picture inside `src` drawn onto `dst` on the window, when `on`; `dst`'s edge
-    ramps up over `feather` window px inside it."""
+    ramps up over `feather` window px inside it. Bent by `grid` when it has one."""
 
     src: Quad = WHOLE
     dst: Quad = WHOLE
     name: str = ""
     on: bool = True
     feather: float = 0.0
+    grid: Grid | None = None
 
     @property
     def plain(self) -> bool:
-        """The whole picture on the whole window, hard-edged and on: changes nothing."""
-        return self.on and self.feather <= 0.0 and _same(self.src, WHOLE) and _same(self.dst, WHOLE)
+        """The whole picture on the whole window, hard-edged, unbent and on: changes
+        nothing."""
+        return (self.on and self.feather <= 0.0 and self.grid is None
+                and _same(self.src, WHOLE) and _same(self.dst, WHOLE))
 
 
 @dataclass(frozen=True)
@@ -94,7 +126,13 @@ class Surface:
     @property
     def pinned(self) -> bool:
         """Any slice moves the picture."""
-        return any(not (_same(s.src, WHOLE) and _same(s.dst, WHOLE)) for s in self.slices)
+        return any(s.grid is not None or not (_same(s.src, WHOLE) and _same(s.dst, WHOLE))
+                   for s in self.slices)
+
+    @property
+    def warped(self) -> bool:
+        """Any slice has a grid: the presenter draws it as a mesh."""
+        return any(s.grid is not None for s in self.slices)
 
     @property
     def identity_on(self) -> bool:
@@ -116,6 +154,8 @@ class Surface:
         dark = len(self.slices) - len(drawn(self))
         if dark:
             bits.append(f"{dark} not drawn")
+        if self.warped:
+            bits.append("warped")
         if self.masks:
             bits.append("1 mask" if len(self.masks) == 1 else f"{len(self.masks)} masks")
         return " · ".join(bits)
@@ -198,6 +238,35 @@ def mask_refusal(points) -> str:
     return ""
 
 
+def _count(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= MAX_CELLS
+
+
+def grid_refusal(g) -> str:
+    """Why `g` (a row's `grid`) is not a warp a slice can use ("" when it is)."""
+    if not isinstance(g, dict):
+        return "a grid is a table"
+    cols, rows = g.get("cols"), g.get("rows")
+    if not (isinstance(cols, int) and isinstance(rows, int) and _count(cols) and _count(rows)):
+        return f"its cols and rows are whole numbers from 1 to {MAX_CELLS}"
+    if g.get("curve", "spline") not in CURVES:
+        return f"its curve is one of {', '.join(CURVES)}"
+    off = g.get("offsets")
+    if not isinstance(off, list) or len(off) != (cols + 1) * (rows + 1):
+        return "it has (cols + 1) × (rows + 1) offsets"
+    for d in off:
+        if not (isinstance(d, (list, tuple)) and len(d) == 2 and all(_finite(v) for v in d)
+                and all(abs(float(v)) <= MAX_OFFSET for v in d)):
+            return f"an offset is not a pair of numbers within ±{MAX_OFFSET:g}"
+    return ""
+
+
+def _grid(g) -> Grid:
+    """A row's `grid` that `grid_refusal` passed."""
+    return Grid(int(g["cols"]), int(g["rows"]), str(g.get("curve", "spline")),
+                tuple((float(d[0]), float(d[1])) for d in g["offsets"]))
+
+
 # ---------------------------------------------------------------- the file's row
 
 def clamp_feather(v) -> float:
@@ -224,10 +293,17 @@ def read(entry) -> tuple[Surface, list[str]]:
                 continue
             name = s.get("name", "")
             feather = s.get("feather", 0.0)
+            grid = None
+            if s.get("grid") is not None:
+                why = grid_refusal(s["grid"])
+                if why:
+                    said.append(f"slice {i + 1}'s warp left out: {why}")
+                else:
+                    grid = _grid(s["grid"])
             slices.append(Slice(q_src, q_dst,
                                 name=name[:MAX_NAME] if isinstance(name, str) else "",
                                 on=s.get("on") is not False,
-                                feather=clamp_feather(feather)))
+                                feather=clamp_feather(feather), grid=grid))
         if len(raw_slices) > MAX_SLICES:
             said.append(f"only the first {MAX_SLICES} slices are used")
     elif raw_slices is not None:
@@ -252,12 +328,20 @@ def read(entry) -> tuple[Surface, list[str]]:
                    masks=tuple(masks)), said
 
 
+def _slice_row(sl: Slice) -> dict:
+    out: dict = {"src": [list(p) for p in sl.src], "dst": [list(p) for p in sl.dst],
+                 "name": sl.name, "on": sl.on, "feather": sl.feather}
+    if sl.grid is not None:
+        g = sl.grid
+        out["grid"] = {"cols": g.cols, "rows": g.rows, "curve": g.curve,
+                       "offsets": [list(d) for d in g.offsets]}
+    return out
+
+
 def row_of(s: Surface, at: float) -> dict:
     """`s` as the file's row, chosen at `at` (wall seconds)."""
     return {"on": s.on, "at": at,
-            "slices": [{"src": [list(p) for p in sl.src], "dst": [list(p) for p in sl.dst],
-                        "name": sl.name, "on": sl.on, "feather": sl.feather}
-                       for sl in s.slices],
+            "slices": [_slice_row(sl) for sl in s.slices],
             "masks": [{"points": [list(p) for p in m.points], "feather": m.feather,
                        "invert": m.invert} for m in s.masks]}
 
@@ -319,8 +403,8 @@ def through(surface: Surface, p: Point) -> Point | None:
         return p
     for s in reversed(drawn(surface)):
         back, fwd = slice_maps(s)
-        st = apply(back, p)
-        if 0.0 <= st[0] <= 1.0 and 0.0 <= st[1] <= 1.0:
+        st = apply(back, p) if s.grid is None else unbend(s, p)
+        if st is not None and 0.0 <= st[0] <= 1.0 and 0.0 <= st[1] <= 1.0:
             return apply(fwd, st)
     return None
 
@@ -330,7 +414,215 @@ def gl_matrix(h: np.ndarray) -> tuple[float, ...]:
     return tuple(float(v) for v in h.T.reshape(-1))
 
 
+# ---------------------------------------------------------------- the warp
+
+def _weights(t: np.ndarray, n: int, curve: str) -> np.ndarray:
+    """(len(t), n + 1): how much each of n + 1 evenly spaced control points counts at each
+    of `t` (0 to 1). "linear" is a hat per point; "spline" is uniform Catmull-Rom, its two
+    points past the ends taken in a straight line from the last two (P₋₁ = 2P₀ − P₁), so
+    each weight row sums to 1 and an even spacing stays even."""
+    t = np.clip(np.asarray(t, float), 0.0, 1.0) * n
+    k = np.minimum(np.floor(t).astype(int), n - 1)
+    f = t - k
+    w = np.zeros((t.size, n + 1))
+    rows = np.arange(t.size)
+    if curve == "linear":
+        w[rows, k] += 1.0 - f
+        w[rows, k + 1] += f
+        return w
+    f2, f3 = f * f, f * f * f
+    basis = (0.5 * (-f3 + 2 * f2 - f), 0.5 * (3 * f3 - 5 * f2 + 2),
+             0.5 * (-3 * f3 + 4 * f2 + f), 0.5 * (f3 - f2))
+    for j, b in zip(range(-1, 3), basis, strict=True):
+        at = k + j
+        lo, hi = at < 0, at > n
+        mid = ~(lo | hi)
+        w[rows[mid], at[mid]] += b[mid]
+        w[rows[lo], 0] += 2 * b[lo]                    # P₋₁ = 2P₀ − P₁
+        w[rows[lo], 1] -= b[lo]
+        w[rows[hi], n] += 2 * b[hi]                    # Pₙ₊₁ = 2Pₙ − Pₙ₋₁
+        w[rows[hi], n - 1] -= b[hi]
+    return w
+
+
+def _offsets(g: Grid) -> np.ndarray:
+    return np.asarray(g.offsets, float).reshape(g.rows + 1, g.cols + 1, 2)
+
+
+def bend(g: Grid, u, v) -> np.ndarray:
+    """The grid's offset at each (u, v) of the lattice `v` × `u`: shape (len(v), len(u), 2)."""
+    wu = _weights(np.atleast_1d(u), g.cols, g.curve)
+    wv = _weights(np.atleast_1d(v), g.rows, g.curve)
+    return np.einsum("aj,bi,jid->abd", wv, wu, _offsets(g))
+
+
+def _pin(sl: Slice, u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """The pin's homography of the lattice `v` × `u`, (len(v), len(u), 2) window fractions."""
+    h = homography(WHOLE, sl.dst)
+    uu, vv = np.meshgrid(u, v)
+    p = np.stack((uu, vv, np.ones_like(uu)), axis=-1) @ h.T
+    return p[..., :2] / p[..., 2:3]
+
+
+def lattice(sl: Slice, u, v) -> np.ndarray:
+    """`evaluate` over the lattice `v` × `u` at once: (len(v), len(u), 2)."""
+    u, v = np.atleast_1d(np.asarray(u, float)), np.atleast_1d(np.asarray(v, float))
+    p = _pin(sl, u, v)
+    return p if sl.grid is None else p + bend(sl.grid, u, v)
+
+
+def evaluate(sl: Slice, u: float, v: float) -> Point:
+    """Where the point (u, v) of the slice's unit square lands on the window, in fractions:
+    the pin's homography of it, plus the grid's offset there."""
+    x, y = lattice(sl, [u], [v])[0, 0]
+    return float(x), float(y)
+
+
+_SEEDS: dict[Slice, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+SEEDS_KEPT = 32
+
+
+def _seeds(sl: Slice) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(u, v, where the lattice `v` × `u` lands): the slice's mesh lattice, which `unbend`
+    starts from, made once per slice (the last `SEEDS_KEPT` slices are kept)."""
+    have = _SEEDS.get(sl)
+    if have is not None:
+        return have
+    if len(_SEEDS) >= SEEDS_KEPT:
+        _SEEDS.clear()
+    _SEEDS[sl] = _lattice_of(sl)
+    return _SEEDS[sl]
+
+
+def _lattice_of(sl: Slice) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    g = sl.grid
+    nu, nv = (g.cols, g.rows) if g is not None else (1, 1)
+    u = np.linspace(0.0, 1.0, nu * MESH_PER + 1)
+    v = np.linspace(0.0, 1.0, nv * MESH_PER + 1)
+    return u, v, lattice(sl, u, v)
+
+
+def unbend(sl: Slice, p: Point, steps: int = 24) -> Point | None:
+    """The (u, v) of the slice that lands on the window point `p`; None where none does
+    (`p` is off the slice) or the search does not settle (the grid folds there). Newton's
+    method inside the unit square, started from the nearest point of the slice's mesh
+    lattice, each step halved until it lands nearer; it stops when no step does."""
+    goal, e = np.asarray(p, float), 1e-6
+    u, v, at = _seeds(sl)
+    near = np.hypot(*(at - goal).transpose(2, 0, 1))
+    j, i = np.unravel_index(int(np.argmin(near)), near.shape)
+    st = np.array((u[i], v[j]))
+
+    def miss(q: np.ndarray) -> np.ndarray:
+        return np.array(evaluate(sl, *q)) - goal
+
+    def slope(q: np.ndarray, axis: int) -> np.ndarray:
+        d = np.zeros(2)
+        d[axis] = -e if q[axis] + e > 1.0 else e        # inward at the far edge
+        return (miss(q + d) - miss(q)) / d[axis]
+
+    off = miss(st)
+    for _ in range(steps):
+        gap = float(np.hypot(*off))
+        if gap < 1e-10:
+            break
+        try:
+            step = np.linalg.solve(np.column_stack((slope(st, 0), slope(st, 1))), off)
+        except np.linalg.LinAlgError:
+            return None
+        k = 1.0
+        while k > 1e-3:
+            nxt = np.clip(st - k * step, 0.0, 1.0)
+            trial = miss(nxt)
+            if float(np.hypot(*trial)) < gap:
+                st, off = nxt, trial
+                break
+            k *= 0.5
+        else:
+            break
+    if float(np.hypot(*off)) > 1e-7:
+        return None
+    return float(st[0]), float(st[1])
+
+
+def resample(g: Grid, cols: int, rows: int) -> Grid:
+    """`g` as a cols × rows grid of the same curve: each new control point is the old
+    curve's offset there, so the shape stays."""
+    cols, rows = (min(max(int(n), 1), MAX_CELLS) for n in (cols, rows))
+    d = bend(g, np.linspace(0.0, 1.0, cols + 1), np.linspace(0.0, 1.0, rows + 1))
+    return Grid(cols, rows, g.curve, tuple((float(x), float(y)) for x, y in d.reshape(-1, 2)))
+
+
+def control_points(sl: Slice) -> tuple[Point, ...]:
+    """Where each of the grid's control points is on the window, in its order; () with no
+    grid."""
+    g = sl.grid
+    if g is None:
+        return ()
+    p = _pin(sl, np.linspace(0.0, 1.0, g.cols + 1), np.linspace(0.0, 1.0, g.rows + 1))
+    return tuple((float(x), float(y)) for x, y in (p + _offsets(g)).reshape(-1, 2))
+
+
+def with_points(sl: Slice, at: dict[int, Point]) -> Slice:
+    """`sl` with each control point `i` of `at` moved to its window point."""
+    g = sl.grid
+    if g is None:
+        return sl
+    home = np.asarray(control_points(sl)) - _offsets(g).reshape(-1, 2)
+    off = list(g.offsets)
+    for i, p in at.items():
+        dx, dy = (float(p[0]) - home[i, 0], float(p[1]) - home[i, 1])
+        off[i] = (min(max(dx, -MAX_OFFSET), MAX_OFFSET), min(max(dy, -MAX_OFFSET), MAX_OFFSET))
+    return replace(sl, grid=Grid(g.cols, g.rows, g.curve, tuple(off)))
+
+
+def card_grid(sl: Slice) -> tuple[float, ...]:
+    """The test card's lines for `sl`'s warp (`outputs.Handoff.card_grid`): its cols and rows,
+    then the picture → the slice's unit square (the inverse of its `src` map) as a GLSL
+    `mat3`; () with no grid."""
+    if sl.grid is None:
+        return ()
+    unit = gl_matrix(np.linalg.inv(homography(WHOLE, sl.src)))
+    return (float(sl.grid.cols), float(sl.grid.rows), *unit)
+
+
+def tessellate(sl: Slice, size: tuple[int, int], per: int = MESH_PER
+               ) -> tuple[np.ndarray, np.ndarray]:
+    """The slice as triangles: (vertices, indices). Each vertex is five float32s: where it
+    lands (`evaluate`) in window px from the top-left, its (u, v) on the slice, and the
+    pin's homogeneous weight there (positive, 1 on average), which the presenter gives the
+    GPU as the vertex's w so (u, v) is interpolated as the pin's perspective has it: with
+    no bend, each triangle maps exactly as the pin does. Each grid cell is `per` × `per`
+    quads (the pin alone, one cell); indices are uint32 triangles."""
+    g = sl.grid
+    nu, nv = (g.cols, g.rows) if g is not None else (1, 1)
+    u = np.linspace(0.0, 1.0, nu * per + 1)
+    v = np.linspace(0.0, 1.0, nv * per + 1)
+    at = lattice(sl, u, v) * np.array([float(size[0]), float(size[1])])
+    uu, vv = np.meshgrid(u, v)
+    w = np.stack((uu, vv, np.ones_like(uu)), axis=-1) @ homography(WHOLE, sl.dst)[2]
+    w = w / np.mean(w)
+    verts = np.concatenate((at, uu[..., None], vv[..., None], w[..., None]), axis=-1)
+    cu = len(u)
+    a = (np.arange(len(v) - 1)[:, None] * cu + np.arange(cu - 1)[None, :]).reshape(-1)
+    idx = np.stack((a, a + 1, a + cu + 1, a, a + cu + 1, a + cu), axis=-1).reshape(-1)
+    return verts.reshape(-1, 5).astype("f4"), idx.astype("u4")
+
+
 # ---------------------------------------------------------------- edits
+
+def warped(sl: Slice, cols: int, rows: int, curve: str = "spline") -> Slice:
+    """`sl` with a cols × rows grid of `curve`: its current grid resampled to that size, or
+    a grid that bends nothing when it has none."""
+    cols, rows = (min(max(int(n), 1), MAX_CELLS) for n in (cols, rows))
+    curve = curve if curve in CURVES else "spline"
+    g = sl.grid
+    if g is None:
+        return replace(sl, grid=Grid.zero(cols, rows, curve))
+    if (cols, rows) != (g.cols, g.rows):
+        g = resample(g, cols, rows)
+    return replace(sl, grid=Grid(g.cols, g.rows, curve, g.offsets))
+
 
 def with_slice(s: Surface, i: int, sl: Slice) -> Surface:
     out = list(s.slices)
