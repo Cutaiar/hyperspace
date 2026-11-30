@@ -11,7 +11,7 @@ import pytest
 
 from hyperspace import surfacelist as L
 from hyperspace.surfacelist import COPY, FILE, SCHEMA, Editing, SurfaceList
-from hyperspace.surfaces import NONE, Mask, Slice, Surface
+from hyperspace.surfaces import NONE, Mask, Slice, Surface, warped
 
 PIN = ((0.05, 0.1), (0.9, 0.02), (0.97, 0.95), (0.02, 0.88))
 PINNED = Surface(slices=(Slice(dst=PIN),))
@@ -174,7 +174,7 @@ def test_a_surfaces_1_file_reads_and_its_first_rewrite_keeps_it_as_a_backup(macs
     s.set("EPSON", Surface(slices=(Slice(dst=PIN, name="top", feather=3.0),)))
     s.sync()
     doc = _file(root)
-    assert doc["schema"] == SCHEMA == "surfaces/2"
+    assert doc["schema"] == SCHEMA == "surfaces/3"
     assert doc["displays"]["EPSON"]["slices"][0]["name"] == "top"
     assert SurfaceList(root, one).get("TV") == PINNED     # the other row came through
     assert (root / f"{FILE}.bak-v1").read_text() == old
@@ -190,16 +190,52 @@ def test_this_macs_surfaces_1_copy_reads(macs):
     assert s.get("EPSON") == PINNED
 
 
-def test_a_build_that_reads_only_surfaces_1_never_writes_over_a_surfaces_2_file(macs, monkeypatch):
+@pytest.mark.parametrize(("schema", "older"), [("surfaces/1", ()), ("surfaces/2", ("surfaces/1",))])
+def test_an_older_build_never_writes_over_a_surfaces_3_file(macs, monkeypatch, schema, older):
     root, one, two = macs
     new = SurfaceList(root, one)
-    new.set("EPSON", Surface(slices=(Slice(dst=PIN, name="top"),)))
+    new.set("EPSON", WARPED)
     new.sync()
     written = (root / FILE).read_text()
-    monkeypatch.setattr(L, "SCHEMA", "surfaces/1")        # the older build's reader and writer
-    monkeypatch.setattr(L.surfaces, "OLDER", ())
-    older = SurfaceList(root, two)
-    older.set("TV", PINNED)
-    older.sync()
-    assert "could not be read" in older.said and "surfaces/2" in older.said
+    monkeypatch.setattr(L, "SCHEMA", schema)              # the older build's reader and writer
+    monkeypatch.setattr(L.surfaces, "OLDER", older)
+    older_build = SurfaceList(root, two)
+    older_build.set("TV", PINNED)
+    older_build.sync()
+    assert "could not be read" in older_build.said and "surfaces/3" in older_build.said
     assert (root / FILE).read_text() == written
+
+
+WARPED = Surface(slices=(warped(Slice(dst=PIN, name="column"), 5, 3),))
+
+
+def test_a_surfaces_2_file_reads_and_its_first_rewrite_keeps_it_as_a_backup(macs):
+    root, one, two = macs
+    row = {**_one_row(), "slices": [{**_one_row()["slices"][0], "name": "top", "on": False,
+                                     "feather": 4.0}]}
+    old = json.dumps({"schema": "surfaces/2", "displays": {"EPSON": row}})
+    (root / FILE).write_text(old)
+    s = SurfaceList(root, one, wall=Wall(5000.0))
+    (sl,) = s.get("EPSON").slices
+    assert sl == Slice(dst=PIN, name="top", on=False, feather=4.0) and sl.grid is None
+    s.sync()
+    assert (root / FILE).read_text() == old               # read, nothing chosen: left as it is
+    s.set("TV", WARPED)
+    s.sync()
+    doc = _file(root)
+    assert doc["schema"] == SCHEMA
+    assert doc["displays"]["TV"]["slices"][0]["grid"]["cols"] == 5
+    assert doc["displays"]["EPSON"] == row                # the older row came through as it was
+    assert (root / f"{FILE}.bak-v2").read_text() == old
+    other = SurfaceList(root, two)
+    assert other.get("TV") == WARPED and other.get("EPSON") == s.get("EPSON")
+
+
+def test_a_newer_file_cant_be_read_and_is_never_written_over(macs):
+    root, one, _ = macs
+    (root / FILE).write_text('{"schema": "surfaces/4", "displays": {}}')
+    s = SurfaceList(root, one)
+    s.set("TV", WARPED)
+    s.sync()
+    assert "could not be read" in s.said and "surfaces/4" in s.said
+    assert json.loads((root / FILE).read_text())["schema"] == "surfaces/4"
