@@ -27,7 +27,7 @@ from devices._12 import (
 from hyperspace import devices, headless, kinect, library
 from hyperspace.media.source import READY
 
-PATCH = Path(__file__).resolve().parents[2] / "loadable" / "kinect" / "kinect-mirror.json"
+PATCHES = Path(__file__).resolve().parents[2] / "loadable" / "kinect"
 
 
 @pytest.fixture()
@@ -286,13 +286,15 @@ def test_the_placement_changes_this_run_and_the_entry_stays():
         d.close()
 
 
-def test_the_shipped_kinect_patch_opens_with_no_note(tmp_path):
-    doc = json.loads(PATCH.read_text())
+@pytest.mark.parametrize("name", ["kinect-mirror", "kinect-body"])
+def test_the_shipped_kinect_patches_open_with_no_note(tmp_path, name):
+    patch = PATCHES / f"{name}.json"
+    doc = json.loads(patch.read_text())
     folder = tmp_path / library.LOADABLE / "kinect"
     folder.mkdir(parents=True)
-    shutil.copy(PATCH, folder / PATCH.name)
+    shutil.copy(patch, folder / patch.name)
     app = headless.make_app(tmp_path)
-    assert app.loaded_patch.load("kinect/kinect-mirror") == []
+    assert app.loaded_patch.load(f"kinect/{name}") == []
     assert not app.lib.warning
     live = {(b.source, b.target) for b in app.router.table.routes()}
     for row in doc["routes"]:
