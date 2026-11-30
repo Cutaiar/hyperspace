@@ -1500,9 +1500,9 @@ class Mouse:
         w, h = glfw.get_window_size(win)
         left = glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_LEFT) == glfw.PRESS
         right = glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_RIGHT) == glfw.PRESS
-        # the cursor goes back through the surface only while it can drag
+        # the cursor goes back through the surface only while it drags or zooms
         on = (surfaced(self.surface() if self.surface is not None else None, x, y, w, h)
-              if left or right else (x, y))
+              if left or right or self._wheel else (x, y))
         x, y = flipped(self.switches, *(on or (x, y)), w, h)
         left, right = left and on is not None, right and on is not None
         # shift+drag pans too — a trackpad has no right button to hold

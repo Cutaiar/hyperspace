@@ -301,3 +301,20 @@ def test_the_mouse_drives_the_deck_its_pointer_is_on(rig, fake):
     assert mouse.yaw is two.reg["camera.yaw"] and mouse.view is two.view
     assert two.reg["camera.yaw"].base != was
     assert _look(one) == before
+
+
+def test_the_wheel_zooms_about_the_picture_point_under_the_cursor_on_a_surface(fake, monkeypatch):
+    """Output 1's picture pinned onto the window's left half: the wheel zooms about the
+    picture point the cursor is over, not about the window point."""
+    from hyperspace.surfaces import Slice, Surface
+    reg = _registry()
+    mouse = app.Mouse("render", reg, ViewState())
+    left = Surface(slices=(Slice(dst=((0.0, 0.0), (0.5, 0.0), (0.5, 1.0), (0.0, 1.0))),))
+    mouse.surface = lambda: left
+    about = []
+    monkeypatch.setattr(app, "_zoom_about", lambda *a: about.append(a[5:7]))
+    w, _ = app.glfw.get_window_size("render")
+    fake.cursor, fake.buttons = (w / 4, 100.0), set()
+    mouse._wheel = 1.0
+    mouse.poll(shift=False)
+    assert about == [pytest.approx((w / 2, 100.0))]
