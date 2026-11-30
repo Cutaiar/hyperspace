@@ -3339,18 +3339,15 @@ gave until 2026-11-06 were `-n auto` on a suite of about 3,940 tests.)
 list go in the merge body or the PR body, **never in a commit on the PR**: a commit moves
 the head that CI just vouched for. The orchestrator updates the line above, with the date
 and head, in the next docs commit that lands anyway. Plan 58 §6's "cheaper goldens" waits
-on this figure, and conftest's tier tables are re-measured from the same list.
+on this figure, and the tier markers are re-measured from the same list.
 
-- Tiers: `golden`, `slow`, `live` and `sweep` are markers `tests/conftest.py`
-  applies by name (see "Running the automated tests" in
-  `TESTING-GUIDE.md`); the default run is `-n auto` without them. Run
-  `--all` before a merge and after touching rendering or loadable patches.
-  `sweep` (row 870) is a test that walks a whole library of content (every
-  effect, knob or shape), a soak, or a finished
-  migration's old-way check: worth running while that content changes, not
-  on every merge. `pytest -m sweep` runs that tier alone. A contract any PR
-  can break (the watch list, the walls, the words, a registration) stays in
-  the fast tier, however it is spelled.
+- Tiers: `slow` and `live` are markers each test carries itself (see "Running the
+  automated tests" in `TESTING-GUIDE.md`, which also says where the tests live); the
+  default run is `-n auto` without them. `slow` is a second or more; CI's `sweeps`
+  workflow runs it, less the `live` tests, beside the merge gate. `live` needs what only
+  the Mac has and runs only in `--all`. Run `--all` before a merge and after touching
+  rendering or loadable patches. A contract any PR can break (the watch list, the
+  walls, the words, a registration) stays in the fast tier, however it is spelled.
 - **A test stays when it protects an outcome that matters, and for no other reason.**
   `.claude/workflows/test-audit.js` judges the suite against the app as it is: per
   architecture part (§1 of ARCHITECTURE, plus `contracts`, the tests of the repository
@@ -3372,8 +3369,8 @@ on this figure, and conftest's tier tables are re-measured from the same list.
 - **A builder's last check may be CI rather than a machine slot** (row 770). Push, then
   `python3 tools/wait_green.py <pr> <head>`, plain `python3` because it is standard library
   only and `uv run`'s own failure codes would read as its codes. It waits for that head's
-  newest `tests` run and exits 0 only if that run finished with success. 2: it finished
-  any other way, skipped included. 3: the PR's head isn't the one given or moved during the
+  newest `tests` run, and for its newest `sweeps` run where one ran, and exits 0 only if
+  each finished with success. 2: one finished any other way, skipped included. 3: the PR's head isn't the one given or moved during the
   wait; it is read again on every poll, since a push cancels the old head's run
   (`cancel-in-progress`). 4: no run appeared in 10 minutes. 5: still going 30 minutes after
   it appeared. 6: `gh` gave no answer, at the first read or for 5 minutes in a row, with
@@ -3381,8 +3378,8 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   only waits and it merges nothing, with two `gh` reads and no other way out
   (`tests/contracts/test_wait_green.py`). `main` has no required checks, so `gh pr merge --auto`
   merges at once: whoever merges waits first, and then merges by hand. CI is ruff, the type
-  ratchet and the fast tier on Linux, so it sees no golden, no `slow`, `live` or `sweep` test
-  and no Mac GL (`sweeps.yml` runs the sweeps beside it, below, and this waits for none of it). A PR
+  ratchet and the fast tier on Linux, with the `slow` tests that are not `live` beside it
+  (`sweeps.yml`, below), so it sees no `live` test and no Mac GL. A PR
   that touches the render path, the loader or `graphmigrate` still gets the orchestrator's
   `--all`, and a builder reports "CI green at <head>" as that, not as a run of the fast tier.
 - **CI is fanned out for the time between merges** (row 870). `tests.yml` runs five
@@ -3399,10 +3396,12 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   hands out the tests the timings name as 1 s or more first, so a long test never
   starts last with the other workers idle. The shards upload their JUnit reports on
   each push to `main`; when a shard runs long, `python3 tools/ci_shard.py durations
-  junit-*.xml` rewrites the timings. `sweeps.yml` runs the `sweep` tier on a runner of
-  its own when a PR touches what it walks (its `paths:`, held to conftest's list by
-  `tests/contracts/test_tiers_and_shards.py`) and after every push to `main`; it shows on the PR as its
-  own check, and `wait_green.py` doesn't wait for it. `wait_green.py` polls every 5 s.
+  junit-*.xml` rewrites the timings. `sweeps.yml` runs `pytest -m "slow and not live"` on
+  a runner of its own, at the same time, on every PR that touches anything outside the docs
+  and after every push to `main` (`tests/contracts/test_tiers_and_shards.py` holds its
+  `-m`); `wait_green.py` waits for it whenever it ran, so a merge waits for the slower of
+  the two. When it grows past the fast tier's time, shard it as `tests.yml` does.
+  `wait_green.py` polls every 5 s.
   The system libraries come from a cache keyed on their list
   (`.github/actions/setup`, which every job of both workflows runs).
 - **A hung test fails by name.** pyproject's addopts carry
@@ -3539,7 +3538,7 @@ on this figure, and conftest's tier tables are re-measured from the same list.
   failed after a real-GL test (row 606). The source is fixed too: a test that calls `glfw.init()`
   calls `glfw.terminate()` when it is done (that test does now); the
   guard stays as the belt.
-- The fast tier skips three tests on the Mac (2026-11-06, `-rs`):
+- The fast tier skips two tests on the Mac (2026-11-06, `-rs`):
   `tests/devices/test_hand_tapes.py::test_handsio_plays_a_tape_instead_of_the_camera`,
   because no real hand tape has been recorded into
   `tests/fixtures/hands/` (`tools/hands_tape.py record` on the rig);

@@ -179,25 +179,36 @@ changes brightness or volume instead).
 
 ## Running the automated tests (tiers)
 
-`uv run pytest` is the inner loop: it runs the fast tier on every core
-(its size and cost: the last-measured line in `ENGINEERING.md` §16). It leaves out four
-tiers that `tests/conftest.py` marks by name:
+**Where the tests live.** Each test is in `tests/<part>/`, one folder per
+architecture part (`ARCHITECTURE.md` §1) plus `contracts/` for the
+repository's own rules, one file per topic. A helper more than one file
+uses is in `tests/support/`; a helper only one part uses is a `_<n>.py`
+module beside that part's tests. No test file imports another test file.
+`tests/<part>/` and `tests/support/` are packages, so two parts can each
+have a `test_keys.py`.
 
-- `golden`: the golden-frame draws (`tests/render/test_golden_frames.py`: one
-  test per rig job, comparing hashes, the shader programs pooled).
-  Run them after touching rendering, shaders, a preset or
-  the graph's evaluation, and once before a merge.
-- `slow`: about 1 s or more each (torch dream, undo, plan 12 presets,
-  whole-library sweeps).
-- `live`: Syphon, NDI and file loopbacks with timeouts; they share global
-  names, so they run on one worker and can fail under heavy load. Plan
-  39's two real-model tests are here too (Apple Vision and torchvision,
-  once each on a made-up frame: `uv run pytest -q --all tests/render/test_segment_and_dream_workers.py`).
-- `sweep`: a test that walks a whole library of content (every effect, knob
-  or shape), a soak, or a finished migration's old-way
-  check (row 870). Run them while changing that content: `uv run pytest -m sweep`.
-  CI runs them on a runner of their own when a PR touches what they walk
-  (`.github/workflows/sweeps.yml`), never in the merge gate.
+**The tiers.** Every test carries its own tier marker; one with none is in the
+fast tier.
+
+- **fast** (no marker): `uv run pytest` runs it on every core in about a
+  minute, and CI's `tests` workflow runs it on every PR. It needs no
+  device, no torch and no Mac.
+- `slow`: a second or more each: whole-library walks (every effect, knob,
+  shape or corpus loadable patch), soaks, finished migrations' old-way
+  checks, golden frames, undo, the torch dream. CI's `sweeps` workflow runs
+  the slow tests that are not also `live`, on a runner of its own, at the
+  same time as `tests`, on every PR that touches the app and after every
+  push to `main`. `uv run pytest -m "slow and not live"` runs the same
+  set anywhere.
+- `live`: a test that needs what only the Mac has: Syphon, NDI and file
+  loopbacks with timeouts, a real camera, Apple Vision, torch on the GPU.
+  They share global names and the GPU, so they take turns across every
+  pytest process on the machine (`tests/live_lock.py`) and can fail under
+  heavy load. CI never runs them.
+
+`tools/wait_green.py` waits for the `tests` run on a PR's head and, when
+`sweeps` ran on it too, for that one as well, so a merge waits for the slower
+of the two, not both in turn.
 
 GL-window tests (a real hidden GLFW window: the Syphon loopbacks) probe `glfw.init()` in a child process first
 (`tests/gl_probe.py`, 8 s) and skip if it does not answer, on top of the live
@@ -205,12 +216,12 @@ lock. Why it can hang on the Mac, how to find the stuck process and how to
 recover: `ENGINEERING.md` §16, "Why `glfwInit()` hangs on the Mac". Never run
 two test tiers at once on the Mac.
 
-`uv run pytest --all` runs every tier. Pick a tier with
-`-m golden`, `-m slow`, `-m live` or `-m sweep` (add `--all` or name the file), and
-use `-n0` to run serially (for a debugger). A test named by node id is
-still skipped by the default `-m`: add `--all`. A new test that takes a
-second or more goes in the tables at the top of `tests/conftest.py`; so does a new
-sweep, in `_SWEEP_TESTS`, with its file in `sweeps.yml`'s `paths:`.
+`uv run pytest --all` runs every tier: the full suite, which only the Mac
+passes whole. Pick a tier with `-m slow` or `-m live` (add `--all` or name the
+file), and use `-n0` to run serially (for a debugger). A test named by node id
+is still skipped by the default `-m`: add `--all`. A new test that takes a
+second or more gets `@pytest.mark.slow`; one that needs the Mac's hardware or
+libraries gets `@pytest.mark.live` as well.
 
 ## Summary
 
