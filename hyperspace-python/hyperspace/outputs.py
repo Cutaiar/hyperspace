@@ -163,6 +163,10 @@ class Handoff:
     surface: surfaces.Surface | None = None
     # the test card (`TESTCARD_FS`) in place of steps 1–5, through the surface
     testcard: bool = False
+    # a warp's grid on the test card in place of its tenths, inside that slice's part of the
+    # picture: `surfaces.card_grid`'s (cols, rows, then the picture → the slice's unit
+    # square as a GLSL mat3); () for the tenths alone
+    card_grid: tuple[float, ...] = ()
     # handles drawn over everything: (x, y, kind), x and y window fractions from the
     # top-left, kind one of `MARK_CORNER`, `MARK_POINT`, `MARK_SELECTED`
     marks: tuple[tuple[float, float, int], ...] = ()
@@ -1293,10 +1297,15 @@ void main() {
 
 # the test card, on fractions from the top-left: a dark ground, a line every tenth, the
 # middle's cross and a circle, and a colour in each corner (top-left red, top-right green,
-# bottom-right blue, bottom-left yellow), so a slice's corners can be told apart on a wall
+# bottom-right blue, bottom-left yellow), so a slice's corners can be told apart on a wall.
+# With `u_cells` (a warp's cols and rows, 0 for none), inside the slice's part of the
+# picture (`u_unit` maps the picture onto the slice's unit square) the lines are the warp
+# grid's instead of the tenths, about 2 px wide whatever the cell
 TESTCARD_FS = """
 #version 330
 uniform vec2 u_size;
+uniform vec2 u_cells;
+uniform mat3 u_unit;
 out vec4 f_color;
 void main() {
     vec2 px = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y);
@@ -1304,7 +1313,15 @@ void main() {
     vec3 c = vec3(0.12);
     vec2 cell = u_size / 10.0;
     vec2 g = abs(px - cell * floor(px / cell + 0.5));
-    if (min(g.x, g.y) < 1.0) c = vec3(0.75);
+    bool line = min(g.x, g.y) < 1.0;
+    if (u_cells.x > 0.0) {
+        vec3 st = u_unit * vec3(f, 1.0);
+        vec2 s = st.xy / st.z * u_cells;
+        vec2 q = abs(fract(s + 0.5) - 0.5) / max(fwidth(s), vec2(1e-6));
+        if (st.z > 0.0 && all(greaterThanEqual(s, vec2(-0.01))) && all(lessThanEqual(s, u_cells + 0.01)))
+            line = min(q.x, q.y) < 1.0;
+    }
+    if (line) c = vec3(0.75);
     vec2 mid = abs(px - u_size * 0.5);
     if (min(mid.x, mid.y) < 2.0) c = vec3(1.0);
     float r = length(px - u_size * 0.5) - 0.4 * min(u_size.x, u_size.y);
@@ -1471,7 +1488,10 @@ class Presenter:
                 stage.use()
                 _gl(ctx, viewport=full)
                 ctx.disable(moderngl.BLEND)
-                _uniforms(self._card, u_size=(float(size[0]), float(size[1])))
+                grid = tuple(getattr(ho, "card_grid", ()))
+                _uniforms(self._card, u_size=(float(size[0]), float(size[1])),
+                          u_cells=grid[:2] if len(grid) == 11 else (0.0, 0.0),
+                          u_unit=grid[2:] if len(grid) == 11 else (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
                 self._card_vao.render(moderngl.TRIANGLES, vertices=3)
                 self.presented += 1
             else:

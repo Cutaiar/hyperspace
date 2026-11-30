@@ -297,3 +297,152 @@ def test_a_feather_typed_past_its_range_is_kept_as_the_file_reads_it(ed):
     assert shown == surfaces.MAX_FEATHER
     ed.surfaces.sync()
     assert SurfaceList(ed.surfaces.root).get("TV").slices[0].feather == shown
+
+
+def _hold(key: imgui.Key, mod: imgui.Key, down: bool):
+    io = imgui.get_io()
+    io.add_key_event(key, down)
+    io.add_key_event(mod, down)
+    yield
+
+
+def _warp(ed, cols: int = 3, rows: int = 3) -> tuple[float, float, float, float]:
+    """The editor open in warp mode on a slice with a cols × rows grid; the wall's window
+    rect."""
+    _open(ed)
+    d = ed.d
+    d.run(d.click("surface.1.warp"), d.park(), d.wait(1))
+    assert ed.surfaces.editing.mode == "warp"
+    for axis, n in (("cols", cols), ("rows", rows)):
+        if n != 3:
+            d.run(d.reveal(f"surface.1.{axis}"), d.enter(f"surface.1.{axis}", n), d.park(), d.wait(1))
+    d.run(d.click("surface.1.grid"), d.park(), d.wait(1))
+    g = ed.surfaces.get("TV").slices[0].grid
+    assert (g.cols, g.rows) == (cols, rows) and not any(any(o) for o in g.offsets)
+    return _wall(ed)
+
+
+def _point(r, sl, i) -> tuple[float, float]:
+    x0, y0, x1, y1 = r
+    p = surfaces.control_points(sl)[i]
+    return x0 + p[0] * (x1 - x0), y0 + p[1] * (y1 - y0)
+
+
+def test_warp_gives_the_slice_a_grid_that_bends_nothing_and_clear_takes_it_away(ed):
+    _warp(ed, 5, 3)
+    s = ed.surfaces.get("TV")
+    assert s.words() == "pinned · warped"
+    marks = ed.surfaces.shown("TV")[2]
+    assert len(marks) == 6 * 4                                     # every control point
+    d = ed.d
+    d.run(d.click("surface.1.card"), d.park(), d.wait(1))
+    assert ed.surfaces.card("TV")[:2] == (5.0, 3.0)                # the card's lines follow
+    assert ed.surfaces.card("Built-in") == ()
+    d.run(d.click("surface.1.unwarp"), d.park(), d.wait(1))
+    assert ed.surfaces.get("TV").slices[0].grid is None and ed.surfaces.card("TV") == ()
+
+
+def test_shift_click_takes_several_points_and_a_drag_moves_them_together(ed):
+    r = _warp(ed)
+    w, h = r[2] - r[0], r[3] - r[1]
+    d = ed.d
+    sl = ed.surfaces.get("TV").slices[0]
+    a, b = _point(r, sl, 5), _point(r, sl, 6)
+    d.run(d.click(a), d.wait(1), _hold(imgui.Key.left_shift, imgui.Key.mod_shift, True),
+          d.click(b), _hold(imgui.Key.left_shift, imgui.Key.mod_shift, False), d.wait(1))
+    assert ed.surfaces.editing.points == (5, 6)
+    _drag(d, a, (a[0] + 0.05 * w, a[1] + 0.1 * h))
+    after = surfaces.control_points(ed.surfaces.get("TV").slices[0])
+    before = surfaces.control_points(sl)
+    for i in (5, 6):
+        assert after[i] == pytest.approx((before[i][0] + 0.05, before[i][1] + 0.1), abs=2 / w)
+    assert all(after[i] == pytest.approx(before[i]) for i in range(16) if i not in (5, 6))
+    assert ed.surfaces.editing.draft is None
+    assert {k for *_, k in ed.surfaces.shown("TV")[2]} == {MARK_SELECTED, ui_surface.MARK_POINT}
+
+
+def test_a_click_on_a_grid_line_takes_its_row_or_column_and_arrows_nudge_it(ed):
+    r = _warp(ed)
+    d = ed.d
+    sl = ed.surfaces.get("TV").slices[0]
+    a, b = _point(r, sl, 4), _point(r, sl, 5)                    # row 1, between columns 0 and 1
+    d.run(d.click(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)), d.wait(1))
+    assert ed.surfaces.editing.points == (4, 5, 6, 7)
+    d.run(d.key(imgui.Key.down_arrow), d.wait(1))
+    pts = surfaces.control_points(ed.surfaces.get("TV").slices[0])
+    assert [p[1] for p in pts[4:8]] == pytest.approx([1 / 3 + 1 / 1080] * 4)
+    d.run(d.key(imgui.Key.right_arrow, imgui.Key.mod_shift), d.wait(1))
+    pts = surfaces.control_points(ed.surfaces.get("TV").slices[0])
+    assert pts[4][0] == pytest.approx(10 / 1920)
+    assert imgui.get_io().want_capture_keyboard
+    top, below = _point(r, sl, 1), _point(r, sl, 5)            # column 1, rows 0 and 1
+    d.run(d.click((top[0], (top[1] + below[1]) / 2)), d.wait(1))
+    assert ed.surfaces.editing.points == (1, 5, 9, 13)
+
+
+def test_a_box_dragged_across_the_wall_takes_the_points_in_it(ed):
+    r = _warp(ed)
+    w, h = r[2] - r[0], r[3] - r[1]
+    d = ed.d
+    _drag(d, (r[0] + 0.2 * w, r[1] + 0.2 * h), (r[0] + 0.9 * w, r[1] + 0.9 * h))
+    assert ed.surfaces.editing.points == (5, 6, 9, 10)
+    assert ed.surfaces.get("TV").slices[0].grid.offsets == ((0.0, 0.0),) * 16
+
+
+def test_cmd_drag_spreads_the_selection_about_its_centre(ed):
+    r = _warp(ed)
+    w = r[2] - r[0]
+    d = ed.d
+    _drag(d, (r[0] + 0.2 * w, r[1] + 0.2 * (r[3] - r[1])), (r[0] + 0.9 * w, r[1] + 0.9 * (r[3] - r[1])))
+    sl = ed.surfaces.get("TV").slices[0]
+    a = _point(r, sl, 10)                                        # (2/3, 2/3), the centre (1/2, 1/2)
+    far = (r[0] + (0.5 + 2 * (2 / 3 - 0.5)) * w, r[1] + (0.5 + 2 * (2 / 3 - 0.5)) * (r[3] - r[1]))
+    d.run(_hold(imgui.Key.left_super, d.ctrl, True), d.move(a), d.press(True),
+          d.move(((a[0] + far[0]) / 2, (a[1] + far[1]) / 2)), d.move(far, frames=2),
+          d.press(False), _hold(imgui.Key.left_super, d.ctrl, False), d.wait(2))
+    pts = surfaces.control_points(ed.surfaces.get("TV").slices[0])
+    assert pts[5] == pytest.approx((1 / 6, 1 / 6), abs=3 / w)      # twice as far from the centre
+    assert pts[10] == pytest.approx((5 / 6, 5 / 6), abs=3 / w)
+
+
+def test_a_new_size_resamples_the_bend(ed):
+    r = _warp(ed)
+    w, h = r[2] - r[0], r[3] - r[1]
+    d = ed.d
+    sl = ed.surfaces.get("TV").slices[0]
+    a = _point(r, sl, 5)
+    d.run(d.click(a), d.wait(1))
+    _drag(d, a, (a[0], a[1] + 0.1 * h))
+    bent = ed.surfaces.get("TV").slices[0]
+    d.run(d.reveal("surface.1.cols"), d.enter("surface.1.cols", 6), d.park(), d.wait(1))
+    d.run(d.reveal("surface.1.rows"), d.enter("surface.1.rows", 6), d.park(), d.wait(1))
+    finer = ed.surfaces.get("TV").slices[0]
+    assert (finer.grid.cols, finer.grid.rows, finer.grid.curve) == (6, 6, "spline")
+    assert surfaces.control_points(finer)[finer.grid.index(2, 2)] == pytest.approx(
+        surfaces.control_points(bent)[5], abs=1e-9)                # 3 × 3's points are on 6 × 6
+    u = [i / 20 for i in range(21)]
+    assert abs(surfaces.lattice(finer, u, u) - surfaces.lattice(bent, u, u)).max() < 2 / w
+    d.run(d.click("surface.1.linear"), d.park(), d.wait(1))
+    assert ed.surfaces.get("TV").slices[0].grid.curve == "linear"
+
+
+def test_the_test_card_draws_the_warp_grid(ctx):
+    """The card's lines are the warp grid's, cols × rows across the slice's part of the
+    picture, not its tenths."""
+    import numpy as np
+
+    from hyperspace.outputs import Presenter
+    pres = Presenter(ctx)
+    try:
+        out = ctx.framebuffer(color_attachments=[ctx.texture((200, 100), 4)])
+        grid = surfaces.card_grid(surfaces.warped(Slice(), 4, 2))
+        pres.present(Handoff(None, (200, 100), (0, 0, 200, 100), testcard=True, card_grid=grid),
+                     (200, 100), target=out)
+        img = np.frombuffer(out.read(components=4), np.uint8).reshape(100, 200, 4)[::-1]
+        row = img[30, :, 0]                       # clear of the middle's cross and circle
+        assert row[50] > 150 and row[150] > 150     # a quarter across: the 4 × 2 grid's lines
+        assert row[40] < 50 and row[160] < 50       # a fifth: the tenths' lines, not drawn
+        col = img[:, 30, 0]
+        assert col[50] > 150 and col[20] < 50
+    finally:
+        pres.release()

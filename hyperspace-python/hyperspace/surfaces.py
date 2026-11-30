@@ -247,7 +247,7 @@ def grid_refusal(g) -> str:
     if not isinstance(g, dict):
         return "a grid is a table"
     cols, rows = g.get("cols"), g.get("rows")
-    if not (_count(cols) and _count(rows)):
+    if not (isinstance(cols, int) and isinstance(rows, int) and _count(cols) and _count(rows)):
         return f"its cols and rows are whole numbers from 1 to {MAX_CELLS}"
     if g.get("curve", "spline") not in CURVES:
         return f"its curve is one of {', '.join(CURVES)}"
@@ -529,6 +529,16 @@ def with_points(sl: Slice, at: dict[int, Point]) -> Slice:
         dx, dy = (float(p[0]) - home[i, 0], float(p[1]) - home[i, 1])
         off[i] = (min(max(dx, -MAX_OFFSET), MAX_OFFSET), min(max(dy, -MAX_OFFSET), MAX_OFFSET))
     return replace(sl, grid=Grid(g.cols, g.rows, g.curve, tuple(off)))
+
+
+def card_grid(sl: Slice) -> tuple[float, ...]:
+    """The test card's lines for `sl`'s warp (`outputs.Handoff.card_grid`): its cols and rows,
+    then the picture → the slice's unit square (the inverse of its `src` map) as a GLSL
+    `mat3`; () with no grid."""
+    if sl.grid is None:
+        return ()
+    unit = gl_matrix(np.linalg.inv(homography(WHOLE, sl.src)))
+    return (float(sl.grid.cols), float(sl.grid.rows), *unit)
 
 
 def tessellate(sl: Slice, size: tuple[int, int], per: int = MESH_PER
