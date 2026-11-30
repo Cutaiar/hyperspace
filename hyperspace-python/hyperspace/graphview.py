@@ -119,10 +119,10 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import crops, modbank, modgraph, patches
 from . import envelope as envmod
 from . import graph as rgraph
 from . import learn as learnmod
-from . import modbank, modgraph, patches
 from . import modifiers as modmod
 from . import sequencer as seqmod
 from .devices import SCHEME_ROLE
@@ -954,6 +954,7 @@ def wanted_windows(spec, bus_cuts=None) -> list[int]:
 # a point cloud's device pick (its node's menu, `set_cloud_device`)
 CLOUD_DEVICE_SAID = "{cloud}: {device}"
 CLOUD_NO_SUCH = "no {cloud} node in this patch"
+CLOUD_CROP_SAID = "{cloud}: {n} crop quads"
 # the picker's starters ▸ — each a pre-wired group, one
 # undo step, every node and cable ordinary after it. (key, the item's words)
 STARTERS = (("scene", "scene chain"), ("tracers", "tracers"),
@@ -7142,11 +7143,29 @@ def set_cloud_device(edit: Edit, name: str, device: str) -> str | None:
                and _node_name(e) == name), None)
     if at is None:
         return CLOUD_NO_SUCH.format(cloud=name)
-    n = rgraph.split_instance(name)[1]
-    entry = rgraph.CloudAt(n, str(device or "")).to_json()
+    entry = {**nodes[at], rgraph.CLOUD_DEVICE_KEY: str(device or "")}
+    if not device:
+        entry.pop(rgraph.CLOUD_DEVICE_KEY)
     doc["nodes"] = [*nodes[:at], entry, *nodes[at + 1:]]
     said = CLOUD_DEVICE_SAID.format(cloud=name, device=device or "no device")
     return _land(edit, doc, f"device {name}", said)
+
+
+def set_cloud_crop(edit: Edit, name: str, quads) -> str | None:
+    """Cloud node `name`'s crop quads are `quads` (`crops.CropQuad`s, none:
+    no crop), the patch's, one undo step: the device the node names applies
+    them while the patch is on air (`graph.cloud_crops`)."""
+    doc = _doc(edit)
+    nodes = doc.get("nodes", [])
+    at = next((i for i, e in enumerate(nodes) if e.get("kind") == "cloud"
+               and _node_name(e) == name), None)
+    if at is None:
+        return CLOUD_NO_SUCH.format(cloud=name)
+    entry = {k: v for k, v in nodes[at].items() if k != rgraph.CLOUD_CROP_KEY}
+    if quads:
+        entry[rgraph.CLOUD_CROP_KEY] = [crops.row_of(q) for q in quads]
+    doc["nodes"] = [*nodes[:at], entry, *nodes[at + 1:]]
+    return _land(edit, doc, f"crop {name}", CLOUD_CROP_SAID.format(cloud=name, n=len(quads)))
 
 
 def render_insert(edit: Edit, cable, kind: str, file: str | None = None,

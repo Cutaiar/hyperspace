@@ -100,6 +100,7 @@ from . import (
 )
 from . import field as field_mod
 from . import ghost as ghosts
+from . import graph as rgraph
 from . import undo as undos
 from . import world as worlds
 from .audio import AudioEngine
@@ -1830,6 +1831,15 @@ def _fly(h: Host, reg) -> None:
     fractal.fold_flight(h.view, reg, shape[1].offset.model3(), shape[1].epoch)
 
 
+def on_air_crops(h) -> dict:
+    """The crop quads of the on-air deck's patch, by the device they crop
+    (`graph.cloud_crops` of its graph section); a patch on a deck off air
+    crops nothing. No deck or no graph: {}."""
+    deck = getattr(h, "deck", None)
+    gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
+    return rgraph.cloud_crops(getattr(gs, "spec", None))
+
+
 def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     """One frame, in the order ARCHITECTURE §2 states: the scene-setters
     (keys, loop keys, the devices polled — pad, MIDI — the macros' base
@@ -1925,6 +1935,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         devs.poll(dt, now, router=router, learn=h.learn)
         if devs.error:
             ok, reloader.runtime_error = False, devs.error
+        devs.crop(on_air_crops(h))      # the sensors cut what the on-air patch's crop quads hide
 
     # ---- the media channels: each follows its slot — a source
     # opened or closed, never decoded here — and a clip's transport steps

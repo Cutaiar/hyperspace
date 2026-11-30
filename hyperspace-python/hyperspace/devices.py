@@ -1621,10 +1621,10 @@ class CloudDevice(Base):
     Its entry: `file` (a `write_clouds` .npz; a
     relative path is the home's), `rate` (frames per second; default the
     file's own), `loop` (default true: at the end it starts again; false
-    holds the last frame), `crop` (crop quads, as a Kinect's: `crops.py`;
-    only for a recording with its depth pictures and view, which place them
-    in the sensor's frame: the points and the depth picture are cut as the
-    live sensor's would be). It plays at its own rate against the frame's
+    holds the last frame). The on-air patch's crop quads for it (`set_crop`,
+    as a Kinect's) cut its points and depth pictures as the live sensor's
+    would be, on a recording with its view (which places them in the
+    sensor's frame); on one without, they are not applied. It plays at its own rate against the frame's
     clock, whatever the app's frame rate: polled at `now`, it shows
     recorded frame ``floor((now − start) · rate)`` (mod the file's length
     when looping) and that count is the cloud's `frame` id. Its one port
@@ -1672,11 +1672,7 @@ class CloudDevice(Base):
         if r is not None and (isinstance(r, bool) or not isinstance(r, int | float)
                               or not (math.isfinite(r) and r > 0)):
             raise ValueError(f"rate = {r!r} is not a positive number of frames per second")
-        quads = crops.read(self.entry.get("crop"))
-        io = read_clouds(self.file)
-        if quads and recording_view(io) is None:
-            raise ValueError(f"{self.file.name}: crop needs a recording with its depth pictures and view")
-        self.io, self._crop = io, quads
+        self.io = read_clouds(self.file)
         self.cloud, self._start = None, None
         self.tracker = _new_tracker(self.tracker, f"cloud-{self.role}")
 
@@ -1714,6 +1710,18 @@ class CloudDevice(Base):
             up = None if g is None or view is None else skeleton.up_from_accel(g, view.mirror)
             tr.offer(self.cloud.points, now, k, depth=depth if view else None,
                      view=view, up=up)
+
+    @property
+    def crop(self) -> tuple[crops.CropQuad, ...]:
+        """The crop quads it is cut by: the on-air patch's."""
+        return self._crop
+
+    def set_crop(self, quads) -> None:
+        """The on-air patch's crop quads for this recording (none: no crop);
+        a change shows from the next recorded frame."""
+        quads = tuple(quads)
+        if quads != self._crop:
+            self._crop, self.cloud = quads, None
 
     @property
     def body(self) -> skeleton.Body | None:
@@ -2184,6 +2192,20 @@ class DeviceRegistry:
             if c is not None and d.role in self._opened:
                 out[f"{CLOUD_SCHEME}:{d.role}"] = c
         return out
+
+    def crop(self, by_role: dict) -> None:
+        """Each open device that takes a crop (`set_crop`) gets the quads
+        `by_role` names for its role, none when it names none: what the
+        on-air patch's cloud nodes say (`graph.cloud_crops`), handed over
+        each frame. A device that raises is recorded, as a poll's."""
+        for d in self.devices:
+            fn = getattr(d, "set_crop", None)
+            if fn is None or d.role not in self._opened:
+                continue
+            try:
+                fn(by_role.get(d.role, ()))
+            except Exception as e:  # noqa: BLE001 — one device's fault, said on its line
+                d.error = f"crop: {type(e).__name__}: {e}"
 
     def body(self, role: str) -> skeleton.Body | None:
         """The newest body fitted to the cloud of device `role`, asking for

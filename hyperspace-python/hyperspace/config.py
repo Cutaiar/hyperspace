@@ -205,10 +205,6 @@ like the rename above. The SYSTEM page shows both.
                             #                step = 2  mirror = true  colors = false
                             #                motor = true  (false leaves the tilt, LED and
                             #                accelerometer part unopened)
-                            #                crop = [{ centre = [0.5, 0.2, 2.5],
-                            #                  size = [3.5, 3.0], turn = [8.5, 0, 0] }]
-                            #                (crop quads, crops.py: in the sensor's
-                            #                own frame, what is behind each is dropped)
 
     [gamepad]               # a game controller (gamepad.py, pads/): an Xbox pad through
                             # GLFW, a DualSense / DualSense Edge over USB or Bluetooth,

@@ -186,13 +186,6 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/skeleton.py:foreground`
 - **What it does now:** the person is the part of the depth picture standing in front of its surroundings. A person touching the furniture beside them (sitting on a couch, a hand on its arm) is one surface with it: no person is found until they step away, or, while tracking, a blob bigger than a person is cut to the points near the body (`CENTROIDS_MAX`, `BODY_REACH`), which keeps the furniture within 25 cm of them.
-- **What a crop does about it:** crop quads (`crops.py`) placed by hand in front of the furniture take it out of the picture before the fit reads it, and the person is found: on the owner's recording `b` with two quads round the couch, sitting on it went from 13 of 110 frames tracked to 109. Without quads, or in a room nobody has cropped, the person touching furniture is still lost.
+- **What a crop does about it:** crop quads (`crops.py`, on the patch's cloud node) placed by hand in front of the furniture take it out of the picture before the fit reads it, and the person is found: on the owner's recording `b` with two quads round the couch, sitting on it went from 13 of 110 frames tracked to 109. Without quads, or in a room nobody has cropped, the person touching furniture is still lost.
 - **The proper fix:** a background learned per pixel (the farthest depth seen while the person moves) beside the parts, so nothing has to be placed by hand.
-- **Cost while it stays:** each room's furniture has to be cropped in the Kinect pane; uncropped, about a second of no body each time the person brushes a couch's arm, and none while they sit on it.
-
-### kinect-crop-save
-
-- **Where:** `hyperspace/ui_kinect.py:_crop` (**copy for the entry**), `hyperspace/devicelist.py`
-- **What it does now:** crop quads placed in the Kinect pane last for the run. **copy for the entry** puts the entry's `"crop": [...]` on the clipboard, and keeping them means pasting that into the role's entry in the library's `devices.json` by hand.
-- **The proper fix:** a **save to entry** that writes the run's placement into the role's entry: `devicelist` learning to rewrite chosen keys of a role's entry, stamped so the newer write wins over an older copy Drive lands (as `surfacelist` stamps a display's row), instead of an entry's identity being all its keys and a role never rewritten.
-- **Cost while it stays:** placing a crop is done twice, in the pane and again in a text editor; a paste that breaks the JSON leaves the device list unreadable until it is fixed (the list then stands as it was).
+- **Cost while it stays:** each room's furniture has to be cropped in the Kinect pane, in each patch that fits a body there; uncropped, about a second of no body each time the person brushes a couch's arm, and none while they sit on it.

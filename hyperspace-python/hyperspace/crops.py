@@ -27,14 +27,18 @@ no reading (`cut`), one comparison a pixel. The ray of a pixel of a picture
 smaller than the sensor's (a recording's) is that of the full picture's pixel
 it stands for, as `skeleton.foreground` reads it. **On points** in the
 sensor's frame, `keep` says the same of each point's own ray. Seen from the
-sensor, a quad is a `surfaces.Quad` on the picture (`image`): a pixel's ray
-passes through the rectangle exactly when the pixel is inside that quad.
+sensor, a quad is a quad on the picture in `surfaces.Quad`'s shape (`image`):
+a pixel's ray passes through the rectangle exactly when the pixel is inside
+it.
 
-**An entry's `crop`** is a list of tables, each ``{"centre": [x, y, z],
-"size": [width, height], "turn": [yaw, pitch, roll], "on": true}`` (`turn`
-degrees, and `on`, optional), read by `read` and written by `row_of`.
+**A patch's crop** is a cloud node's `crop` (`graph.CloudAt`): a list of
+tables, each ``{"centre": [x, y, z], "size": [width, height], "turn": [yaw,
+pitch, roll], "on": true}`` (`turn` degrees, and `on`, optional), read by
+`read` and written by `row_of`. The device the node names applies it
+(`devices.DeviceRegistry.crop`).
 
-A leaf: numpy, the standard library and `surfaces`' types.
+A leaf: numpy and the standard library; the patch's, imported by the meta
+controller's devices.
 """
 
 from __future__ import annotations
@@ -45,7 +49,8 @@ from functools import lru_cache
 
 import numpy as np
 
-from .surfaces import Quad
+Point = tuple[float, float]
+Quad = tuple[Point, Point, Point, Point]     # `surfaces.Quad`'s shape: four corners, in its order
 
 MAX_QUADS = 8
 REACH = 10.0                 # metres: how far from the sensor a centre may sit, on any axis

@@ -1,17 +1,22 @@
 """Crop quads (`crops.py`): a reading whose ray passes through a quad and lies beyond it is
-dropped, on points and on a depth picture alike; a Kinect's and a recording's entry carry
-them, `place` changes them for the run, and the cloud, the published picture and the body
-tracker's offer are all cut. No libfreenect and no hardware."""
+dropped, on points and on a depth picture alike; a patch's cloud node carries them, the
+on-air patch's are handed to the device it names, and the cloud, the published picture and
+the body tracker's offer are all cut. No libfreenect and no hardware."""
 
 from __future__ import annotations
 
+import copy
+import json
 import math
+from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.loadable import boot, put
 
 from devices._12 import F, O, Steered, depth_at, live, until
-from hyperspace import crops, devices, kinect, surfaces
+from hyperspace import app, crops, devices, framewords, graphview, kinect, loadable, surfaces
+from hyperspace import graph as G
 from hyperspace import skeleton as S
 
 Q = crops.CropQuad
@@ -111,18 +116,24 @@ def test_a_quad_seen_from_the_sensor_is_the_surfaces_quad_it_cuts():
     assert crops.image(Q((0.0, 0.0, 0.3), 1.0, 1.0, yaw=80.0), F) is None     # a corner behind the sensor
 
 
-# ---------------------------------------------------------------- the entry
+# ---------------------------------------------------------------- the patch's
 
-def test_the_entrys_crop_is_read_checked_and_written_back():
-    rows = [{"centre": [0.5, -0.3, 2.5], "size": [3.0, 2.0], "turn": [8.5, 0, 0]},
-            {"centre": [0, -1, 2.1], "size": [1, 0.5], "on": False}]
-    quads = crops.read(rows)
+ROWS = [{"centre": [0.5, -0.3, 2.5], "size": [3.0, 2.0], "turn": [8.5, 0, 0]},
+        {"centre": [0, -1, 2.1], "size": [1, 0.5], "on": False}]
+
+
+def test_a_cloud_nodes_crop_is_read_checked_and_written_back():
+    quads = crops.read(ROWS)
     assert quads[0] == Q((0.5, -0.3, 2.5), 3.0, 2.0, 8.5, 0.0, 0.0)
     assert quads[1].on is False and quads[1].yaw == 0.0
     assert [crops.row_of(q) for q in quads] == [
-        rows[0], {"centre": [0.0, -1.0, 2.1], "size": [1.0, 0.5], "on": False}]
+        ROWS[0], {"centre": [0.0, -1.0, 2.1], "size": [1.0, 0.5], "on": False}]
     assert crops.read(None) == ()
-    assert O.of({"crop": rows}).crop == quads and O.of({}).crop == ()
+    entry = {"kind": "cloud", "device": "room", "crop": [crops.row_of(q) for q in quads]}
+    at = G._cloud_entry(entry)
+    assert at.crop == quads and at.to_json() == entry
+    plain = {"kind": "cloud", "device": "room"}
+    assert G._cloud_entry(plain).crop == () and G._cloud_entry(plain).to_json() == plain   # no key added
 
 
 @pytest.mark.parametrize("crop,words", [
@@ -135,8 +146,30 @@ def test_the_entrys_crop_is_read_checked_and_written_back():
     ([{"centre": [0, 0, 2], "size": [1, 1], "colour": "red"}], "quad 1: a crop quad has no colour"),
     ([{"centre": [0, 0, 2], "size": [1, 1]}] * 9, "at most 8")])
 def test_a_bad_crop_is_refused_by_name(crop, words):
-    with pytest.raises(ValueError, match=words):
-        O.of({"crop": crop})
+    with pytest.raises(G.GraphError, match=words):
+        G._cloud_entry({"kind": "cloud", "device": "room", "crop": crop})
+
+
+def test_a_graphs_crops_are_gathered_by_the_device_they_crop():
+    a, b = Q((0.0, 0.0, 2.0)), Q((1.0, 0.0, 3.0), on=False)
+    spec = NS(clouds=(G.CloudAt(1, "room", (a,)), G.CloudAt(2, "room", (b,)),
+                      G.CloudAt(3, "scan", ()), G.CloudAt(4, "", (a,))))
+    assert G.cloud_crops(spec) == {"room": (a, b)}
+    assert G.cloud_crops(None) == {} and G.cloud_crops(NS(clouds=())) == {}
+
+
+def test_the_crop_follows_the_patch_on_air():
+    """The frame hands the devices the on-air deck's crops: what that deck's patch says,
+    nothing for a deck with no graph or no crop."""
+    q = Q((0.0, 0.0, 2.0))
+
+    def host(*clouds):
+        return NS(deck=NS(loaded_patch=NS(graph=NS(spec=NS(clouds=clouds)))))
+
+    assert app.on_air_crops(host(G.CloudAt(1, "room", (q,)))) == {"room": (q,)}
+    assert app.on_air_crops(host(G.CloudAt(1, "room"))) == {}
+    assert app.on_air_crops(NS(deck=None)) == {}
+    assert app.on_air_crops(NS(deck=NS(loaded_patch=NS(graph=NS(spec=None))))) == {}
 
 
 # ---------------------------------------------------------------- a Kinect
@@ -157,27 +190,36 @@ class Offers:
 
 
 def test_a_kinects_crop_cuts_the_cloud_the_picture_and_the_trackers_offer():
-    entry = {"role": "room", "kind": "kinect", "crop": [crops.row_of(SQUARE)]}
-    before = dict(entry)
-    d = kinect.KinectDevice("room", entry, sensor=lambda o: Steered())     # one reading, 2 m on the axis
+    """The crop handed over is the thread's on its next frame; the radar's profile is
+    measured on the picture as the sensor gave it and on the cut one."""
+    entry = {"role": "room", "kind": "kinect"}
+    patch = np.zeros((480, 640), np.uint16)
+    patch[236:245, 316:325] = 2000                       # a few readings, 2 m on the axis
+    d = kinect.KinectDevice("room", entry, sensor=lambda o: Steered(patch))
     d.open()
     seen = Offers()
     d.tracker = seen                    # type: ignore[assignment]
     try:
         live(d)
-        assert d.options.crop == (SQUARE,)
-        assert until(lambda: d._fresh is not None and d._fresh[1].shape[0] == 1)   # on the quad: kept
+        assert d.crop == ()
+        assert until(lambda: d._fresh is not None and d._fresh[1].shape[0] > 0)
+        n = d._fresh[1].shape[0]
+        d.set_crop((SQUARE,))
+        assert until(lambda: d._fresh[1].shape[0] == n)                           # on the quad: kept
         nearer = Q((0.0, 0.0, 1.5), 1.0, 1.0)
-        assert d.place(crop=(nearer,)) == ""
+        d.set_crop((nearer,))
+        assert d.crop == (nearer,)
         assert until(lambda: d._fresh[1].shape[0] == 0)                           # behind it: cut
         assert until(lambda: bool(seen.depth) and seen.depth[-1][240, 320] == 0)  # …for the tracker too
-        assert d.place(crop=(crops.CropQuad((0.0, 0.0, 1.5), on=False),)) == ""
-        assert until(lambda: d._fresh[1].shape[0] == 1)
-        assert "not a list of crop quads" in d.place(crop=[{"centre": [0, 0, 1]}])
-        assert "size" in d.place(crop=(Q(width=0.0),))
-        assert d.options.crop[0].on is False                                      # refused: as it was
-        assert d.place(near=1.0) == "" and d.options.crop[0].on is False          # the rest keeps it
-        assert entry == before                                                    # never written
+        d.watch()
+        mid = kinect.RADAR_COLS // 2
+        assert until(lambda: d.telemetry.radar is not None and d.telemetry.radar_kept is not None
+                     and d.telemetry.radar[mid] == 2000 and d.telemetry.radar_kept[mid] == 0)
+        d.set_crop(())
+        assert until(lambda: d._fresh[1].shape[0] == n)
+        assert d.place(near=1.0) == "" and d.crop == ()
+        assert "not a placement setting" in d.place(crop=(nearer,))
+        assert entry == {"role": "room", "kind": "kinect"}
     finally:
         d.close()
 
@@ -202,27 +244,41 @@ def _recording(tmp_path, view=True):
 
 
 def test_a_recordings_crop_cuts_its_points_and_its_picture(tmp_path):
+    """Handed over through the registry, as the on-air patch's are: a role named gets
+    its quads, every other device none."""
     path, n = _recording(tmp_path)
     q = Q((0.0, 0.0, 2.0), 1.0, 1.0)
-    dev = devices.CloudDevice("rec", {"kind": "cloud", "file": str(path), "crop": [crops.row_of(q)]})
+    reg = devices.DeviceRegistry([{"role": "rec", "kind": "cloud", "file": str(path)}],
+                                 devices.Context(home=tmp_path), clock=lambda: 0.0)
+    reg.open_all()
+    try:
+        dev = reg.get("rec")
+        assert isinstance(dev, devices.CloudDevice)
+        dev.poll(0.0, 0.0)
+        assert dev.cloud is not None and dev.cloud.n == n
+        reg.crop({"rec": (q,)})
+        assert dev.crop == (q,)
+        dev.poll(0.0, 0.0)                                    # the same frame, cut now
+        assert dev.cloud is not None and 0 < dev.cloud.n < n
+        assert dev.io is not None
+        pts, _, depth = devices.cropped(dev.io, 0, (q,))
+        assert depth is not None and depth[120, 160] == 0 and depth[0, 0] == 3000
+        assert len(pts) == dev.cloud.n and crops.keep(_sensor(pts, O()), (q,)).all()
+        reg.crop({"other": (q,)})
+        assert dev.crop == ()
+        dev.poll(0.0, 0.0)
+        assert dev.cloud is not None and dev.cloud.n == n
+    finally:
+        reg.close()
+
+
+def test_a_crop_on_a_recording_without_its_view_crops_nothing(tmp_path):
+    path, n = _recording(tmp_path, view=False)
+    dev = devices.CloudDevice("rec", {"kind": "cloud", "file": str(path)})
     dev.open()
+    dev.set_crop((SQUARE,))
     dev.poll(0.0, 0.0)
-    assert dev.cloud is not None and 0 < dev.cloud.n < n
-    pts, _, depth = devices.cropped(dev.io, 0, (q,))
-    assert depth is not None and depth[120, 160] == 0 and depth[0, 0] == 3000
-    assert len(pts) == dev.cloud.n and crops.keep(_sensor(pts, O()), (q,)).all()
-    plain = devices.CloudDevice("rec", {"kind": "cloud", "file": str(path)})
-    plain.open()
-    plain.poll(0.0, 0.0)
-    assert plain.cloud is not None and plain.cloud.n == n
-
-
-def test_a_crop_on_a_recording_without_its_view_is_refused(tmp_path):
-    path, _ = _recording(tmp_path, view=False)
-    dev = devices.CloudDevice("rec", {"kind": "cloud", "file": str(path),
-                                      "crop": [crops.row_of(SQUARE)]})
-    with pytest.raises(ValueError, match="crop needs a recording with its depth pictures and view"):
-        dev.open()
+    assert dev.cloud is not None and dev.cloud.n == n
 
 
 # ---------------------------------------------------------------- the body fit
@@ -269,3 +325,54 @@ def test_a_person_touching_furniture_is_found_with_a_quad_in_front_of_it():
     assert found is not None and found.state == "tracking"
     err = np.linalg.norm(np.asarray(found.joints, np.float64) - truth, axis=1)
     assert err.mean() < 0.02
+
+
+# ---------------------------------------------------------------- saved with the patch
+
+def _section(**cloud) -> dict:
+    frame = copy.deepcopy(framewords.FACTORY_SECTION)
+    frame["nodes"] = [*frame.get("nodes", []), {"kind": "cloud", "device": "room", **cloud}]
+    return frame
+
+
+def _cloud_entry(doc: dict) -> dict:
+    (cloud,) = [e for e in doc["graph"]["nodes"] if e.get("kind") == "cloud"]
+    return cloud
+
+
+def test_a_patchs_crop_loads_saves_and_round_trips(tmp_path):
+    """A cloud node's crop is the patch's: it loads, an edit of it is an edit of the patch,
+    and a save writes it back in the newest schema, into a fresh rig as it was."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    r = boot(a)
+    put(a, "COUCH", graph=_section(crop=ROWS))
+    r.lib.poll()
+    assert r.loaded_patch.load("COUCH") == []
+    assert G.cloud_crops(r.loaded_patch.graph.spec) == {"room": crops.read(ROWS)}
+    saved = json.loads(r.loaded_patch.save_as("COUCH").read_text())
+    assert saved["schema"] == loadable.SAVE_SCHEMA
+    assert crops.read(_cloud_entry(saved)["crop"]) == crops.read(ROWS)
+
+    moved = Q((0.2, 0.0, 2.4), 2.0, 1.0, yaw=10.0)
+    assert graphview.set_cloud_crop(graphview.Edit(graph=r.loaded_patch.graph), "cloud", (moved,)) is None
+    assert G.cloud_crops(r.loaded_patch.graph.spec) == {"room": (moved,)}
+    assert r.loaded_patch.is_dirty()
+    (b / "loadable").mkdir(parents=True)
+    (b / "loadable" / "couch.json").write_text(r.loaded_patch.save_as("COUCH").read_text())
+    r2 = boot(b)
+    assert r2.loaded_patch.load("COUCH") == []
+    assert G.cloud_crops(r2.loaded_patch.graph.spec) == {"room": (moved,)}
+    edit = graphview.Edit(graph=r2.loaded_patch.graph)
+    assert graphview.set_cloud_device(edit, "cloud", "scan") is None
+    assert G.cloud_crops(r2.loaded_patch.graph.spec) == {"scan": (moved,)}    # the device moved, the crop kept
+    assert graphview.set_cloud_crop(edit, "cloud.9", ()) == graphview.CLOUD_NO_SUCH.format(cloud="cloud.9")
+
+
+def test_a_patch_with_no_crop_is_as_it_was(tmp_path):
+    r = boot(tmp_path)
+    put(tmp_path, "PLAIN", graph=_section())
+    r.lib.poll()
+    assert r.loaded_patch.load("PLAIN") == []
+    assert G.cloud_crops(r.loaded_patch.graph.spec) == {}
+    plain = json.loads(r.loaded_patch.save_as("PLAIN").read_text())
+    assert _cloud_entry(plain) == {"kind": "cloud", "device": "room"}

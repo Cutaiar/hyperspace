@@ -125,6 +125,7 @@ from typing import Any, ClassVar
 import moderngl
 import numpy as np
 
+from . import crops as _crops
 from . import fx as _fx
 from .field import SHAPE_EXTENT
 from .geometry import EYE_DISTANCE, EYE_FOV, EYE_NEAR, eye_matrix, turn_matrix
@@ -1139,6 +1140,7 @@ NODE_KINDS["cut"] = _cut_entry
 # a point cloud's device word on its entry — a role this Mac's device
 # list may hold (`[[devices]]`, a `cloud` or `kinect` kind), or "" for none
 CLOUD_DEVICE_KEY = "device"
+CLOUD_CROP_KEY = "crop"         # its crop quads (`crops.py`), the patch's
 
 
 @dataclass(frozen=True)
@@ -1148,10 +1150,14 @@ class CloudAt:
     device it names (`device`, a role, picked by hand on its node: "" none),
     drawn where it is wired (`cloud → scene.geometry`), posed and copied as
     the shape is (`cloud[.n].*`, values, not the graph) — `cloud`,
-    `cloud.2` …"""
+    `cloud.2` …. `crop`: the patch's crop quads for that device
+    (`crops.py`, `"crop": [...]`, written only when there are any), which
+    the device applies to its depth while this patch is on air
+    (`cloud_crops`, `DeviceRegistry.crop`)."""
 
     n: int = 1
     device: str = ""
+    crop: tuple[_crops.CropQuad, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
@@ -1169,15 +1175,33 @@ class CloudAt:
             d["instance"] = self.n
         if self.device:
             d[CLOUD_DEVICE_KEY] = self.device
+        if self.crop:
+            d[CLOUD_CROP_KEY] = [_crops.row_of(q) for q in self.crop]
         return d
 
 
 def _cloud_entry(e: dict) -> CloudAt:
-    _entry_keys(e, "cloud", ("instance", CLOUD_DEVICE_KEY))
+    _entry_keys(e, "cloud", ("instance", CLOUD_DEVICE_KEY, CLOUD_CROP_KEY))
     device = e.get(CLOUD_DEVICE_KEY, "")
     if not isinstance(device, str):
         raise GraphError(f"cloud node: device {device!r}, a device's role")
-    return CloudAt(_instance(e), device)
+    try:
+        crop = _crops.read(e.get(CLOUD_CROP_KEY))
+    except ValueError as why:
+        raise GraphError(f"cloud node: {why}") from why
+    return CloudAt(_instance(e), device, crop)
+
+
+def cloud_crops(spec) -> dict[str, tuple[_crops.CropQuad, ...]]:
+    """A graph's crop quads by the device they crop: every cloud node's
+    `crop`, in node order, under the role its `device` names (two clouds of
+    one device: both's quads). `spec` None, or no cloud with a device and a
+    crop: {}."""
+    out: dict[str, tuple[_crops.CropQuad, ...]] = {}
+    for c in getattr(spec, "clouds", ()) or ():
+        if c.device and c.crop:
+            out[c.device] = (*out.get(c.device, ()), *c.crop)
+    return out
 
 
 def cloud_name(n: int) -> str:

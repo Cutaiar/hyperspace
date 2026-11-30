@@ -25,14 +25,16 @@ is `cloud.scale`.
 `far` (metres; outside is dropped; 0.5, 4.5), `centre` (2.0), `step` (every
 n-th pixel and row; 2 is at most 76 800 points), `mirror` (true), `colors`
 (false: colour streams take USB bandwidth, and a dark room has none) and
-`motor` (true: false leaves the motor part unopened) and `crop` (crop
-quads, `crops.py`: rectangles in the sensor's own frame that hide what lies
-behind them; none by default).
+`motor` (true: false leaves the motor part unopened).
 
-**The crop** is applied to the depth picture first, as the sensor's own "no
-reading" (`crops.cut`): the cloud, the published depth picture, the radar,
-the telemetry and the body tracker's offer are all made from the cut
-picture, so nothing downstream sees what a quad hides.
+**The crop** is the on-air patch's (crop quads on the cloud node naming this
+device, `crops.py`), handed over by `set_crop` (`DeviceRegistry.crop`). The
+thread cuts the depth picture first, as the sensor's own "no reading"
+(`crops.cut`): the cloud, the published depth picture and the body
+tracker's offer are made from the cut picture, so nothing downstream sees
+what a quad hides. The telemetry reads the picture as the sensor gave it,
+and the radar both (`Telemetry.radar`, `radar_kept`), so the pane shows what
+each quad hides.
 
 **Threads.** One thread per device (``kinect-<role>``) opens the sensor,
 pumps libfreenect's events, makes the frames and publishes each by one
@@ -49,9 +51,9 @@ or stops is said in `status` and tried again every `RETRY_S`.
 second, never driven: a tilt, an LED colour or an infrared brightness is
 sent only for a `request`, and a request that was waiting when the sensor
 went away or the device closed is dropped, not sent to the next connection.
-The entry's `near`, `far`, `centre`, `step`, `mirror` and `crop` can be
-changed for this run (`place`); they are never written back (`devicelist`
-keeps a role's entry as it is).
+The entry's `near`, `far`, `centre`, `step` and `mirror` can be changed for
+this run (`place`); they are never written back (`devicelist` keeps a
+role's entry as it is).
 
 A stream that starts may say nothing at all, with no error: with both on,
 the colour (or the depth, if it starts second) came up in about 4 of 10
@@ -115,7 +117,7 @@ VIDEO = ("off", "color", "ir")
 SINK_CHANNELS = (("ir", "infrared brightness"), ("exposure", "exposure time"))
 SINK_S = 0.2         # a sink's value is sent at most this often, and only when it changed
 TILT_STATUS = {0: "stopped", 1: "limit", 4: "moving"}
-PLACEMENT = ("near", "far", "centre", "step", "mirror")     # the entry's numbers `place` changes, beside `crop`
+PLACEMENT = ("near", "far", "centre", "step", "mirror")     # what `place` changes
 _FAR_GREY, _NEAR_GREY = 40, 255     # the depth picture's shades at `far` and at `near`
 
 
@@ -136,7 +138,6 @@ class Options:
     colors: bool = False
     motor: bool = True
     infrared: bool = False      # not the entry's: this run's video choice (`colors` and this exclude each other)
-    crop: tuple[crops.CropQuad, ...] = ()
 
     @property
     def video(self) -> str:
@@ -165,8 +166,7 @@ class Options:
 
         o = cls(whole("index", 0, 0, 15), number("near", 0.5), number("far", 4.5),
                 number("centre", 2.0), whole("step", 2, 1, 16),
-                flag("mirror", True), flag("colors", False), flag("motor", True),
-                crop=crops.read(entry.get("crop")))
+                flag("mirror", True), flag("colors", False), flag("motor", True))
         if not 0.0 <= o.near < o.far:
             raise ValueError(f"near = {o.near:g} and far = {o.far:g}: 0 <= near < far")
         return o
@@ -772,6 +772,7 @@ class Telemetry:
     can: dict = field(default_factory=dict)      # control → why not ("" it can)
     focal: float = FOCAL             # the depth camera's, pixels (the radar's fan)
     radar: tuple | None = None       # `radar_profile` of the last measure, mm a column (None until measured)
+    radar_kept: tuple | None = None  # …of the cropped picture (None: no crop, every reading kept)
 
 
 class Picture(SharedSource):
@@ -809,6 +810,7 @@ class KinectDevice(devices.Base):
         self._fps = 0.0
         self._shown: np.ndarray | None = None     # the video picture published last
         self._o = Options()                       # this run's: the entry's, and what `place` changed
+        self._crop: tuple[crops.CropQuad, ...] = ()   # the on-air patch's (`set_crop`)
         self._tele = Telemetry()
         self.tracker: bodytrack.BodyTracker | None = None
         self._reset_counts()
@@ -825,6 +827,7 @@ class KinectDevice(devices.Base):
         self._measured = 0.0
         self._points = 0
         self._radar: tuple | None = None
+        self._radar_kept: tuple | None = None
         self._watched = float("-inf")
         self._focal = FOCAL
         self._look: tuple[float | None, float | None, float | None] = (None, None, None)
@@ -924,33 +927,31 @@ class KinectDevice(devices.Base):
         return self._o
 
     def place(self, **changes) -> str:
-        """Change the entry's `near`, `far`, `centre`, `step`, `mirror` or
-        `crop` (a sequence of `crops.CropQuad`) for this run: "" when it
-        took, else why not. The entry is not written — it is the device
-        list's, which a role's is never rewritten in — so opening the device
-        again starts from the entry."""
-        bad = set(changes) - {*PLACEMENT, "crop"}
+        """Change the entry's `near`, `far`, `centre`, `step` or `mirror` for
+        this run: "" when it took, else why not. The entry is not written —
+        it is the device list's, which a role's is never rewritten in — so
+        opening the device again starts from the entry."""
+        bad = set(changes) - set(PLACEMENT)
         if bad:
             return f"{', '.join(sorted(bad))}: not a placement setting"
-        quads = self._o.crop
-        if "crop" in changes:
-            given = changes.pop("crop")
-            if not isinstance(given, list | tuple) or not all(
-                    isinstance(q, crops.CropQuad) for q in given):
-                return "crop: not a list of crop quads"
-            try:
-                crops.read([crops.row_of(q) for q in given])     # the entry's checks
-            except ValueError as e:
-                return str(e)
-            quads = tuple(given)
         try:
             now = {k: v for k, v in asdict(self._o).items() if k in PLACEMENT}
             o = Options.of({**now, **changes})
         except ValueError as e:
             return str(e)
         self._o = replace(self._o, near=o.near, far=o.far, centre=o.centre, step=o.step,
-                          mirror=o.mirror, crop=quads)
+                          mirror=o.mirror)
         return ""
+
+    @property
+    def crop(self) -> tuple[crops.CropQuad, ...]:
+        """The crop quads the thread cuts the depth with: the on-air patch's."""
+        return self._crop
+
+    def set_crop(self, quads) -> None:
+        """The on-air patch's crop quads for this device (none: no crop), taken
+        by the thread on its next frame by one reference swap."""
+        self._crop = tuple(quads)
 
     def request(self, kind: str, value=None) -> str:
         """Ask the thread for something (`check` says what): "" when it is
@@ -1127,7 +1128,7 @@ class KinectDevice(devices.Base):
             target=info.get("target"), ir=info.get("ir"), exposure=info.get("exposure"),
             flags=info.get("flags", {}), video=info.get("video", self._o.video),
             log=info.get("log", ""), said=self._said, can=info.get("can", {}),
-            focal=self._focal, radar=self._radar)
+            focal=self._focal, radar=self._radar, radar_kept=self._radar_kept)
 
     def watch(self) -> None:
         """The pane looked just now. The share, the nearest and median depth and
@@ -1135,20 +1136,24 @@ class KinectDevice(devices.Base):
         (`WATCH_S`): a Kinect nobody is looking at pays for none of it."""
         self._watched = time.monotonic()
 
-    def _measure(self, depth: np.ndarray, focal: float = FOCAL) -> None:
+    def _measure(self, depth: np.ndarray, focal: float = FOCAL,
+                 cut: np.ndarray | None = None) -> None:
         """What the depth picture reads, a few times a second: the share of
         pixels with a reading, and the nearest and median of those, metres
         (a view filled by something very close reads as a share that falls),
-        and the radar's profile."""
+        and the radar's profile; `cut`, the picture the crop left, its
+        profile too (`Telemetry.radar_kept`)."""
         self._focal = focal if focal and focal > 0 else FOCAL
         self._radar = radar_profile(depth)
+        self._radar_kept = None if cut is None or cut is depth else radar_profile(cut)
         read = depth[depth > 0]
         self._look = ((float(read.min()) * 0.001, float(np.median(read)) * 0.001,
                        read.size / depth.size) if read.size else (None, None, 0.0))
 
     def _made(self, n: int, s, o: Options, depth: np.ndarray, rgb: np.ndarray | None) -> None:
-        if o.crop:
-            lim = crops.limits(o.crop, float(s.focal or FOCAL), (depth.shape[0], depth.shape[1]), (W, H))
+        raw, quads = depth, self._crop
+        if quads:
+            lim = crops.limits(quads, float(s.focal or FOCAL), (depth.shape[0], depth.shape[1]), (W, H))
             depth = crops.cut(depth, lim)
         video = rgb is not None and rgb.ndim == 3
         pts, cols = deproject(depth, s.focal, o, rgb if o.colors and video else None)
@@ -1166,7 +1171,7 @@ class KinectDevice(devices.Base):
                      up=skeleton.up_from_accel(self._tele.accel, o.mirror))
         if t - self._measured >= STATS_S and t - self._watched < WATCH_S:
             self._measured = t
-            self._measure(depth, s.focal)
+            self._measure(raw, s.focal, depth)     # as the sensor gave it, and cropped
         for sid, pic in self._pictures.items():
             if not pic.held:
                 continue
