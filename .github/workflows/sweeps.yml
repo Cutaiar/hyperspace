@@ -45,4 +45,4 @@ jobs:
       - name: Sweeps
         run: >
           xvfb-run -a -s "-screen 0 1920x1080x24"
-          uv run pytest -q -rs -m "slow and not live" --dist load --timeout 120 --max-worker-restart=4 --durations=10
+          uv run pytest -q -rs -m "slow and not live" --deselect tests/contracts/test_type_ratchet.py::test_no_new_complaint_in_the_app --dist load --timeout 120 --max-worker-restart=4 --durations=10

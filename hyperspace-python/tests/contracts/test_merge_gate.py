@@ -35,7 +35,10 @@ def test_every_shard_runs_and_the_ratchet_runs_once():
     matrix = json.loads(re.search(r"^        shard: (\[[\d, ]+\])", text, re.MULTILINE)[1])
     assert matrix == list(range(shards))
     assert f"--deselect {RATCHET}" in text, "the shards would run pyright four more times"
-    assert f"pytest -q -n0 -p no:cacheprovider {RATCHET}" in text, "nothing would run the ratchet"
+    # the ratchet is slow: `--all` lifts the default `-m`, which would deselect it
+    assert f"pytest -q -n0 -p no:cacheprovider --all {RATCHET}" in text, "nothing would run the ratchet"
+    sweeps = (WORKFLOWS / "sweeps.yml").read_text()
+    assert f"--deselect {RATCHET}" in sweeps, "sweeps would run pyright a second time"
 
 
 _BLOCK = '''
