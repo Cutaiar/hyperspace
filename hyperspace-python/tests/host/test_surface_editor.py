@@ -76,7 +76,7 @@ def test_a_corner_dragged_lands_where_it_was_let_go_and_reaches_the_file(ed):
 
 
 def test_an_arrow_moves_the_selected_corner_one_projector_pixel_and_shift_ten(ed):
-    x0, y0, x1, y1 = _open(ed)
+    _, _, x1, y1 = _open(ed)
     d = ed.d
     d.run(d.click((x1 - 1, y1 - 1)), d.park(), d.wait(1))
     assert ed.surfaces.editing.picked == ("corner", 2)
@@ -112,7 +112,7 @@ def test_the_test_card_and_the_handles_reach_only_the_display_being_edited(ed):
     _open(ed)
     d = ed.d
     d.run(d.click("surface.1.card"), d.park(), d.wait(1))
-    s, card, marks = ed.surfaces.shown("TV")
+    _, card, marks = ed.surfaces.shown("TV")
     assert card and len(marks) == 4
     assert ed.surfaces.shown("Built-in")[1:] == (False, ())
     d.run(d.click("surface.1.handles"), d.park(), d.wait(1))
