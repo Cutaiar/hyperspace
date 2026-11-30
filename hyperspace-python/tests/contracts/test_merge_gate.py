@@ -10,8 +10,6 @@ import sys
 import textwrap
 from pathlib import Path
 
-import conftest
-
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT.parent / ".github" / "workflows"
 SETUP = ROOT.parent / ".github" / "actions" / "setup" / "action.yml"
@@ -69,7 +67,6 @@ def test_the_fast_tier_collects_without_the_hands_and_dream_groups(tmp_path):
     assert setup.index("cache-apt-pkgs-action") < setup.index("name: Linker cache")
 
     # every module of the fast tier imports with torch and the Leap bindings missing:
-    # only a file conftest keeps out of the fast tier may fail to collect
     (tmp_path / "blockhands.py").write_text(textwrap.dedent(_BLOCK))
     out = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", "-n0", "-p", "no:cacheprovider",
@@ -78,6 +75,5 @@ def test_the_fast_tier_collects_without_the_hands_and_dream_groups(tmp_path):
         capture_output=True, text=True, timeout=900, check=False)
     text = out.stdout + out.stderr
     assert re.search(r"\d+(/\d+)? tests? collected", text), text[-3000:]
-    out_of_the_fast_tier = (conftest._GOLDEN_FILES | conftest._LIVE_FILES | conftest._SLOW_FILES)
     broken = set(re.findall(r"^ERROR (?:collecting )?(\S+?\.py)", text, re.MULTILINE))
-    assert broken <= {f"tests/{f}" for f in out_of_the_fast_tier}, text[-3000:]
+    assert not broken, text[-3000:]

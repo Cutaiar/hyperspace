@@ -9,8 +9,8 @@
 # can require, green only when they all are. Public repository: each runner
 # costs nothing; a run holds up to five of the account's twenty concurrent
 # jobs. The
-# sweep tier is not here: sweeps.yml runs it on its own runner, when a PR
-# touches what it walks.
+# slow tier is not here: sweeps.yml runs it on its own runner at the same time,
+# and wait_green.py waits for both.
 #
 # Linux only. A macOS job is not run: its GL is Apple's software renderer
 # (no GPU in the VM either), and about fifty tests hang there to the

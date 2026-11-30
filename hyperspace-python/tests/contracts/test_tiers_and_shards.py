@@ -1,13 +1,12 @@
 """Which tier a test is in, and how the fast tier is split over CI's shards.
 
 tools/ci_shard.py splits the test files by CI time; .github/workflows/sweeps.yml runs
-conftest's sweep tier when a PR touches what it walks. These hold the pieces to
-each other, so none can drift from the rest without a failing test.
+the slow tier without the live tests. These hold the pieces to each other, so none
+can drift from the rest without a failing test.
 """
 
 from __future__ import annotations
 
-import ast
 import importlib.util
 import re
 import sys
@@ -32,46 +31,20 @@ def _tool():
 tool = _tool()
 
 
-def _sweep_keys() -> set[str]:
-    return set(conftest._SWEEP_TESTS)
-
-
 class _Item:
     def __init__(self, nodeid):
-        self.nodeid, self.markers = nodeid, []
-        path, self.name = nodeid.split("::")
-        self.path, self.originalname = Path(path), self.name
-
-    def add_marker(self, mark):
-        self.markers.append(mark.name)
+        self.nodeid = nodeid
 
 
-def test_the_default_run_is_the_fast_tier_and_a_sweep_is_out_of_it(monkeypatch):
-    assert "not sweep" in conftest._FAST
-    assert conftest._FAST in (ROOT / "pyproject.toml").read_text()
-
-    monkeypatch.setattr(conftest, "_ci_durations", dict)
-    key = "test_a_walk.py::test_every_effect"
-    monkeypatch.setattr(conftest, "_SWEEP_TESTS", {key, *conftest._SWEEP_TESTS})
-    item = _Item(f"tests/{key}")
-    conftest.pytest_collection_modifyitems(None, [item])
-    assert item.markers == ["sweep"]
+def test_the_default_run_is_the_fast_tier():
+    assert conftest._FAST == "not slow and not live"
+    assert f"-m '{conftest._FAST}'" in (ROOT / "pyproject.toml").read_text()
 
 
-def test_every_sweep_names_a_test_that_exists():
-    """A renamed sweep would slip back into the fast tier with its old name left here."""
-    for key in sorted(_sweep_keys()):
-        path, name = key.split("::")
-        tree = ast.parse((ROOT / "tests" / path).read_text())
-        names = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
-        assert name in names, key
-
-
-def test_sweeps_yml_runs_on_every_file_of_the_sweep_tier():
-    paths = set(re.findall(r"^      - (hyperspace-python/tests/\S*test_\S+\.py)$",
-                           (WORKFLOWS / "sweeps.yml").read_text(), re.MULTILINE))
-    want = {f"hyperspace-python/tests/{k.split('::')[0]}" for k in _sweep_keys()}
-    assert paths == want
+def test_sweeps_yml_runs_the_slow_tier_but_not_the_live_tests():
+    text = (WORKFLOWS / "sweeps.yml").read_text()
+    runs = re.findall(r"uv run pytest .*", text)
+    assert len(runs) == 1 and '-m "slow and not live"' in runs[0], runs
 
 
 @pytest.mark.parametrize("count", [1, 2, 3, 4, 6])

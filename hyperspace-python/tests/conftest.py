@@ -17,36 +17,18 @@ import pytest
 
 # ---------------------------------------------------------------- test tiers
 # A bare `pytest` runs the fast tier in parallel (pyproject addopts:
-# -n auto -m "not golden and not slow and not live and not sweep"); `pytest
-# --all` runs everything. A test carries its own tier marker; the tables
-# below add one by name to a test that does not: re-measure with
+# -n auto -m "not slow and not live"); `pytest --all` runs everything. A test
+# carries its own tier marker: `slow` for a second or more (CI runs those in
+# .github/workflows/sweeps.yml), `live` for one that needs a device, a
+# loopback or a library only the Mac has (never on CI). Re-measure with
 # `pytest --all --durations=60` when a test is added or its time changes.
 
-_FAST = "not golden and not slow and not live and not sweep"   # = pyproject's addopts -m
-_GOLDEN_FILES: set[str] = set()
-# whole files: torch on MPS, or loopbacks with multi-second timeouts
-_LIVE_FILES: set[str] = set()
-_SLOW_FILES: set[str] = set()
-# single tests, "file::function" (any parametrisation)
-_LIVE_TESTS: set[str] = set()
-_SLOW_TESTS: set[str] = set()
-
-
-# The sweep tier: a test that walks a whole library of content (every
-# effect, knob or shape), a long soak, or a check that a
-# finished migration still lands as the old way did. Its use is while that content
-# changes, not on every merge, so it is out of the fast tier and of `tests.yml`:
-# `pytest -m sweep` runs it, `--all` too, and `.github/workflows/sweeps.yml` runs it
-# on its own runner when a PR touches what it walks (its `paths:` name every file
-# below, tests/contracts/test_tiers_and_shards.py holds the two together). A
-# contract any PR can break (the watch list, the walls, the words, a
-# registration) stays in the fast tier however it is spelled.
-_SWEEP_TESTS: set[str] = set()
+_FAST = "not slow and not live"   # = pyproject's addopts -m
 
 
 def pytest_addoption(parser):
     parser.addoption("--all", action="store_true",
-                     help="run every tier (golden, slow, live), not just the fast one")
+                     help="run every tier (slow, live), not just the fast one")
 
 
 def _serial(config) -> bool:
@@ -84,19 +66,6 @@ def pytest_configure(config):
 
 
 def pytest_collection_modifyitems(config, items):
-    for item in items:
-        path = item.path.name
-        key = f"{path}::{item.originalname or item.name}"
-        if path in _GOLDEN_FILES:
-            item.add_marker(pytest.mark.golden)
-        if path in _LIVE_FILES or key in _LIVE_TESTS:
-            # loopbacks share global Syphon / NDI names, torch and Vision the
-            # GPU: one at a time across every worker and run (the live lock)
-            item.add_marker(pytest.mark.live)
-        if path in _SLOW_FILES or key in _SLOW_TESTS:
-            item.add_marker(pytest.mark.slow)
-        if key in _SWEEP_TESTS:
-            item.add_marker(pytest.mark.sweep)
     # The longest first: `--dist load` hands tests out in this order,
     # so a 20 s test that sorts late by name starts while the quick ones fill in
     # around it, not alone at the end with every other worker idle. The times are

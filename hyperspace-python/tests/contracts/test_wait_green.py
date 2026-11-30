@@ -155,9 +155,41 @@ def test_anything_but_a_success_is_2_and_names_the_run(gh, capsys, conclusion):
     assert f"tests {conclusion} https://ci/tests/100" in out
 
 
-def test_the_workflow_it_waits_on_is_the_one_ci_runs():
-    workflow = (ROOT.parent / ".github" / "workflows" / "tests.yml").read_text()
-    assert re.search(r"^name: (\S+)$", workflow, re.MULTILINE)[1] == _tool().WORKFLOW
+def test_the_workflows_it_waits_on_are_the_ones_ci_runs():
+    for file, name in (("tests.yml", _tool().WORKFLOW), ("sweeps.yml", _tool().SWEEPS)):
+        workflow = (ROOT.parent / ".github" / "workflows" / file).read_text()
+        assert re.search(r"^name: (\S+)$", workflow, re.MULTILINE)[1] == name, file
+
+
+_SWEEP_GOING = _run(status="in_progress", conclusion="", workflow="sweeps", run_id=300)
+
+
+@pytest.mark.parametrize(
+    ("answers", "code", "slept", "named"),
+    [
+        pytest.param([[_run(), _run(workflow="sweeps", run_id=300)]], 0, [], None,
+                     id="both green"),
+        pytest.param([[_run(), _SWEEP_GOING], [_run(), _SWEEP_GOING],
+                      [_run(), _run(workflow="sweeps", run_id=300)]], 0, [20, 20], None,
+                     id="a green tests run waits for the sweeps still going"),
+        pytest.param([[_run(), _run(conclusion="failure", workflow="sweeps", run_id=300)]], 2,
+                     [], "sweeps failure https://ci/sweeps/300", id="a red sweeps run is red"),
+        pytest.param([[GOING, _run(conclusion="failure", workflow="sweeps", run_id=300)]], 2,
+                     [], "sweeps failure https://ci/sweeps/300",
+                     id="a red sweeps run is red before tests finishes"),
+        pytest.param([[_run(conclusion="failure", workflow="sweeps", run_id=299),
+                       _run(workflow="sweeps", run_id=300), _run()]], 0, [], None,
+                     id="the newest sweeps run speaks"),
+        pytest.param([[_run(workflow="sweeps", run_id=300)]] * 5, 4, [10] * 4, None,
+                     id="a green sweeps run with no tests run is not green"),
+    ],
+)
+def test_a_sweeps_run_on_the_head_gates_it_too(gh, capsys, answers, code, slept, named):
+    gh.script(runs=[_out(runs) for runs in answers])
+    assert gh.wait() == code
+    assert gh.slept == slept
+    if named is not None:
+        assert named in capsys.readouterr().out
 
 
 # --- the head
