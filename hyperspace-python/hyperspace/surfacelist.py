@@ -85,6 +85,23 @@ def _text(rows: Rows, **more) -> str:
 
 
 @dataclass
+class Editing:
+    """The display the editor is open on (`tag`, its label), what its window shows for it
+    (the test card in place of the picture, the handles: `outputs.Handoff.marks`), and the
+    editor's own state, `ui_surface`'s."""
+
+    tag: str
+    testcard: bool = False
+    handles: bool = True            # the handles on the projector too
+    marks: tuple[tuple[float, float, int], ...] = ()
+    mode: str = "pin"               # "pin" or "masks": what the canvas edits
+    picked: tuple = ()              # ("corner", i) or ("point", mask, i): the selected handle
+    grab: tuple[float, float] = (0.0, 0.0)   # the picked handle less the cursor, as it was taken
+    adding: tuple[tuple[float, float], ...] | None = None   # a new mask's points so far
+    draft: Surface | None = None    # what a drag under way shows, chosen when it ends
+
+
+@dataclass
 class _Seen:
     state: str
     why: str = ""
@@ -143,6 +160,7 @@ class SurfaceList:
         self.clock, self.wall = clock, wall
         self.rows: Rows = {}
         self.said = ""
+        self.editing: Editing | None = None
         self._parsed: dict[str, tuple[int, Surface]] = {}
         self._force = False
         self._seen: tuple = ()
@@ -190,6 +208,15 @@ class SurfaceList:
             self._note(f"surfaces: {tag}: {words}")
         self._parsed[key] = (id(e), s)
         return s
+
+    def shown(self, tag: str) -> tuple[Surface, bool, tuple]:
+        """(the surface, the test card, the handles) a window on the display `tag` presents
+        with: the card and the handles only while the editor is open on it."""
+        s = self.get(tag)
+        e = self.editing
+        if e is not None and tag and placement.memory(tag) == placement.memory(e.tag):
+            return (e.draft if e.draft is not None else s), e.testcard, e.marks
+        return s, False, ()
 
     # ---- choosing ----
 

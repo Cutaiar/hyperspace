@@ -1251,6 +1251,19 @@ def slice_uniforms(s: surfaces.Surface) -> tuple[int, list[float], list[float]]:
     return len(use), back + pad, fwd + pad
 
 
+def _uniforms(prog, **values) -> None:
+    """Each of `values` into the uniform of its name."""
+    for name, v in values.items():
+        prog[name].value = v
+
+
+def _gl(obj, **state) -> None:
+    """Each of `state` onto a context's or a texture's attribute of its name (a viewport,
+    a blend, a filter)."""
+    for name, v in state.items():
+        setattr(obj, name, v)
+
+
 def _pairs(flat: list[float]) -> list[tuple[float, float]]:
     return list(zip(flat[0::2], flat[1::2], strict=True))
 
@@ -1342,9 +1355,9 @@ class Presenter:
             tex, stage = self._stage_target(size)
             if ho.testcard:
                 stage.use()
-                ctx.viewport = full
+                _gl(ctx, viewport=full)
                 ctx.disable(moderngl.BLEND)
-                self._card["u_size"].value = (float(size[0]), float(size[1]))
+                _uniforms(self._card, u_size=(float(size[0]), float(size[1])))
                 self._card_vao.render(moderngl.TRIANGLES, vertices=3)
                 self.presented += 1
             else:
@@ -1352,10 +1365,10 @@ class Presenter:
             self._surface(ho, size, fb, tex)
         finally:
             ctx.enable(moderngl.BLEND)
-            ctx.blend_equation = moderngl.FUNC_ADD
-            ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+            _gl(ctx, blend_equation=moderngl.FUNC_ADD,
+                blend_func=(moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA))
             fb.use()
-            ctx.viewport = full
+            _gl(ctx, viewport=full)
 
     def _compose(self, ho: Handoff, size: tuple[int, int], fb) -> None:
         """Steps 1–5 into `fb`, a framebuffer of this context of `size` px."""
@@ -1513,23 +1526,18 @@ class Presenter:
         tex = ctx.texture(key[1], 1)
         fbo = ctx.framebuffer(color_attachments=[tex])
         fbo.use()
-        ctx.viewport = (0, 0, *key[1])
         plain = [m for m in s.masks if not m.invert]
         fbo.clear(0.0 if plain else 1.0, 0.0, 0.0, 1.0)
-        prog, vao = self._staged["poly"], self._staged["poly_vao"]
         ctx.enable(moderngl.BLEND)
         for m in plain + [m for m in s.masks if m.invert]:
-            if m.invert:
-                ctx.blend_equation = moderngl.FUNC_ADD
-                ctx.blend_func = moderngl.ZERO, moderngl.SRC_COLOR
-            else:
-                ctx.blend_equation = moderngl.MAX
-            prog["u_pts"].value = _pairs(mask_px(m.points, key[1]))
-            prog["u_n"].value = len(m.points)
-            prog["u_feather"].value = float(m.feather)
-            prog["u_invert"].value = int(m.invert)
-            vao.render(moderngl.TRIANGLES, vertices=3)
-        ctx.blend_equation = moderngl.FUNC_ADD
+            _gl(ctx, viewport=(0, 0, *key[1]),
+                **({"blend_equation": moderngl.FUNC_ADD,
+                    "blend_func": (moderngl.ZERO, moderngl.SRC_COLOR)} if m.invert else
+                   {"blend_equation": moderngl.MAX}))
+            _uniforms(self._staged["poly"], u_pts=_pairs(mask_px(m.points, key[1])),
+                      u_n=len(m.points), u_feather=float(m.feather), u_invert=int(m.invert))
+            self._staged["poly_vao"].render(moderngl.TRIANGLES, vertices=3)
+        _gl(ctx, blend_equation=moderngl.FUNC_ADD)
         self._mask = (key, tex, fbo)
         return tex
 
@@ -1542,40 +1550,31 @@ class Presenter:
         masked = bool(s.on and s.masks)
         mask = self._mask_texture(s, size) if masked else None
         n, back, fwd = slice_uniforms(s)
-        moved = s.on and s.pinned
-        if moved:
+        if s.on and s.pinned:
             tex.build_mipmaps()
-            tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
-            tex.anisotropy = 16.0
+            _gl(tex, filter=(moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR), anisotropy=16.0)
         else:
-            tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
+            _gl(tex, filter=(moderngl.LINEAR, moderngl.LINEAR))
         fb.use()
-        ctx.viewport = full
+        _gl(ctx, viewport=full)
         ctx.disable(moderngl.BLEND)
-        prog = self._staged["surf"]
         tex.use(location=0)
-        prog["u_src"].value = 0
         if mask is not None:
             mask.use(location=1)
-        prog["u_mask"].value = 1
-        prog["u_masked"].value = int(masked)
-        prog["u_n"].value = n
-        prog["u_back"].value = _nines(back)
-        prog["u_fwd"].value = _nines(fwd)
-        prog["u_size"].value = (float(size[0]), float(size[1]))
-        prog["u_ground"].value = float(ho.bg_alpha)
+        _uniforms(self._staged["surf"], u_src=0, u_mask=1, u_masked=int(masked), u_n=n,
+                  u_back=_nines(back), u_fwd=_nines(fwd),
+                  u_size=(float(size[0]), float(size[1])), u_ground=float(ho.bg_alpha))
         self._staged["surf_vao"].render(moderngl.TRIANGLES, vertices=3)
         marks = ho.marks[:MAX_MARKS]
         if marks:
             w, h = full[2], full[3]
             flat = [(float(x) * w, (1.0 - float(y)) * h, float(k)) for x, y, k in marks]
-            mp = self._staged["marks"]
-            mp["u_marks"].value = flat + [(0.0, 0.0, 0.0)] * (MAX_MARKS - len(flat))
-            mp["u_n"].value = len(flat)
+            _uniforms(self._staged["marks"], u_marks=flat + [(0.0, 0.0, 0.0)] * (MAX_MARKS - len(flat)),
+                      u_n=len(flat))
             ctx.enable(moderngl.BLEND)
-            ctx.blend_equation = moderngl.FUNC_ADD
-            ctx.blend_func = (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA,
-                              moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+            _gl(ctx, blend_equation=moderngl.FUNC_ADD,
+                blend_func=(moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA,
+                            moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA))
             self._staged["marks_vao"].render(moderngl.TRIANGLES, vertices=3)
 
     def release(self) -> None:

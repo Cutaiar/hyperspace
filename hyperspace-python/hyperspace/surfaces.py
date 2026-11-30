@@ -115,6 +115,23 @@ def _point(p) -> Point | None:
     return None
 
 
+def _points(seq) -> tuple[Point, ...] | None:
+    """`seq` as points, or None if any is not one (`_point`)."""
+    out = []
+    for p in seq:
+        q = _point(p)
+        if q is None:
+            return None
+        out.append(q)
+    return tuple(out)
+
+
+def _quad(q) -> Quad | None:
+    """`q` as a quad, or None where it is not four points."""
+    pts = _points(q) if isinstance(q, (list, tuple)) and len(q) == 4 else None
+    return None if pts is None else (pts[0], pts[1], pts[2], pts[3])
+
+
 def _cross(o: Point, a: Point, b: Point) -> float:
     return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
 
@@ -125,8 +142,8 @@ def quad_refusal(q) -> str:
     not too small."""
     if not isinstance(q, (list, tuple)) or len(q) != 4:
         return "a quad is four corners"
-    pts = [_point(p) for p in q]
-    if any(p is None for p in pts):
+    pts = _quad(q)
+    if pts is None:
         return f"a corner is not a pair of numbers from {REACH[0]:g} to {REACH[1]:g}"
     turns = [_cross(pts[i], pts[(i + 1) % 4], pts[(i + 2) % 4]) for i in range(4)]
     if not (all(t > 0 for t in turns) or all(t < 0 for t in turns)):
@@ -164,10 +181,11 @@ def read(entry) -> tuple[Surface, list[str]]:
             s = s if isinstance(s, dict) else {}
             src, dst = s.get("src", WHOLE), s.get("dst", WHOLE)
             why = quad_refusal(src) or quad_refusal(dst)
-            if why:
+            q_src, q_dst = _quad(src), _quad(dst)
+            if why or q_src is None or q_dst is None:
                 said.append(f"slice {i + 1} left out: {why}")
                 continue
-            slices.append(Slice(tuple(_point(p) for p in src), tuple(_point(p) for p in dst)))
+            slices.append(Slice(q_src, q_dst))
         if len(raw_slices) > MAX_SLICES:
             said.append(f"only the first {MAX_SLICES} slices are used")
     elif raw_slices is not None:
@@ -179,12 +197,13 @@ def read(entry) -> tuple[Surface, list[str]]:
             m = m if isinstance(m, dict) else {}
             pts = m.get("points")
             why = mask_refusal(pts)
-            if why:
+            points = None if why else _points(pts)
+            if points is None:
                 said.append(f"mask {i + 1} left out: {why}")
                 continue
             feather = m.get("feather", 0.0)
             feather = min(max(float(feather), 0.0), MAX_FEATHER) if _finite(feather) else 0.0
-            masks.append(Mask(tuple(_point(p) for p in pts), feather, m.get("invert") is True))
+            masks.append(Mask(points, feather, m.get("invert") is True))
         if len(raw_masks) > MAX_MASKS:
             said.append(f"only the first {MAX_MASKS} masks are used")
     elif raw_masks is not None:
@@ -277,4 +296,4 @@ def moved(q: Quad, corner: int, p: Point) -> Quad | None:
     """`q` with `corner` at `p`, or None when that would leave it no quad (`quad_refusal`)."""
     out = list(q)
     out[corner] = (float(p[0]), float(p[1]))
-    return None if quad_refusal(out) else tuple(out)
+    return None if quad_refusal(out) else _quad(out)

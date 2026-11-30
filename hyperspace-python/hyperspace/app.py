@@ -92,6 +92,7 @@ from . import (
     replay,
     shapeframe,
     sharedfile,
+    surfaces,
     tempo,
     totem,
     ui_browse,
@@ -148,6 +149,8 @@ from .players import Players
 from .pointer import Pointer, Through
 from .render import Renderer
 from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_desk
+from .surfacelist import SurfaceList
+from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
 from .view import ViewState
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
@@ -1038,8 +1041,19 @@ def _mix_viewport(mix, frame_size, rect) -> tuple[int, int, int, int] | None:
             round(mix.size[0] * sx), round(mix.size[1] * sy))
 
 
+def _surfaced(ho: Handoff | None, display: str, surfaces) -> Handoff | None:
+    """`ho` with the surface of the display it is presented on (`surfacelist.SurfaceList.shown`),
+    or `ho` itself when that changes nothing."""
+    if ho is None or surfaces is None:
+        return ho
+    s, card, marks = surfaces.shown(display)
+    if s.identity and not card and not marks:
+        return ho
+    return replace(ho, surface=s, testcard=card, marks=marks)
+
+
 def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, flush=None,
-                 preview=None, monitor=None, fade=None, panel_deck=None) -> None:
+                 preview=None, monitor=None, fade=None, panel_deck=None, surfaces=None) -> None:
     """One render frame onto every output; the picture depends on no display:
 
     1. the root's context current; the stranded-target check; the handover,
@@ -1084,7 +1098,11 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     backdrop is that deck's picture (`Fade.preview`), not output 1's, and a look
     just landed there is drawn once small (`Fade.warm`). Output 1 then rides
     `monitor` (another `Preview`, the page's inset of what is on air) when the
-    page asked for it."""
+    page asked for it.
+
+    `surfaces` (a `surfacelist.SurfaceList`): each window is presented through the surface
+    of the display it is on (`Handoff.surface`, step 6), after the publishers took the
+    picture, so what is published is never one projector's calibration."""
     first = slots[0]
     glfw.make_context_current(root.win)
     # the panel's NDI on/off asks (MEDIA ▸ Live), made so with the render context current
@@ -1162,7 +1180,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
                 try:
                     fbx, fby = glfw.get_framebuffer_size(also.win)
                     also.size = (int(fbx), int(fby))
-                    ho = _also_handoff(sl, v, also, first, root.frame.tex, (fbw, fbh))
+                    ho = _surfaced(_also_handoff(sl, v, also, first, root.frame.tex, (fbw, fbh)),
+                                   also.display, surfaces)
                     if v.exc is not None or ho is None or min(also.size) <= 0:
                         continue
                     glfw.make_context_current(also.win)
@@ -1184,6 +1203,7 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
                     size = (int(wx), int(wy))
                     rect = fit((fbw, fbh), size)
                 ho = Handoff(root.frame.tex, (fbw, fbh), rect, bg_alpha=v.bg_alpha)
+            ho = _surfaced(ho, sl.display, surfaces)
             sl.error = v.error
             if v.exc is not None or ho is None or size[0] <= 0 or size[1] <= 0:
                 continue                # a failed or empty picture: it holds what it shows
@@ -1431,11 +1451,14 @@ class Mouse:
     """
 
     def __init__(self, win, reg: Registry, view: ViewState, switches=None,
-                 pointer: Pointer | None = None):
+                 pointer: Pointer | None = None, surface: Callable[[], Surface] | None = None):
         self.win = win
         # output 1's switches: on a flipped output the cursor
         # is mirrored before use, so a drag and the wheel follow the picture
         self.switches = switches
+        # output 1's first display's surface, asked each poll: the cursor is taken back
+        # through it to the picture first, and off every slice it holds nothing
+        self.surface = surface
         self.pointer = pointer      # the deck it is on; None: `reg`, always
         self.use(reg, view)
         self.drag = {"btn": None, "x": 0.0, "y": 0.0}
@@ -1474,9 +1497,10 @@ class Mouse:
             return
         x, y = glfw.get_cursor_pos(win)
         w, h = glfw.get_window_size(win)
-        x, y = flipped(self.switches, x, y, w, h)
-        left = glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_LEFT) == glfw.PRESS
-        right = glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_RIGHT) == glfw.PRESS
+        on = surfaced(self.surface() if self.surface is not None else None, x, y, w, h)
+        x, y = flipped(self.switches, *(on or (x, y)), w, h)
+        left = on is not None and glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_LEFT) == glfw.PRESS
+        right = on is not None and glfw.get_mouse_button(win, glfw.MOUSE_BUTTON_RIGHT) == glfw.PRESS
         # shift+drag pans too — a trackpad has no right button to hold
         btn = "pan" if (right or (left and shift)) else "orbit" if left else None
         if btn != drag["btn"]:
@@ -1495,6 +1519,16 @@ class Mouse:
         wheel, self._wheel = self._wheel, 0.0
         if wheel:
             _zoom_about(self.zoom, self.pan_x, self.pan_y, s, wheel, x, y, w, h)
+
+
+def surfaced(surface: Surface | None, x: float, y: float, w: float,
+             h: float) -> tuple[float, float] | None:
+    """A cursor position in a window taken back through its display's surface to the
+    picture it shows there (`surfaces.through`); None off every slice. No surface: as is."""
+    if surface is None or surface.identity or w <= 0 or h <= 0:
+        return x, y
+    p = surfaces.through(surface, (x / w, y / h))
+    return None if p is None else (p[0] * w, p[1] * h)
 
 
 def flipped(switches, x: float, y: float, w: float, h: float) -> tuple[float, float]:
@@ -2143,6 +2177,8 @@ def main(argv: list[str] | None = None) -> None:
     display_list = (None if args.laptop else
                     DisplayList.open(cfg, home, placement.screens(glfw), (RENDER_SIZE, CONTROL_SIZE)))
     want = None if display_list is None else wanted(display_list.current, placement.screens(glfw))
+    # each display's surface (its masks and pin), kept beside the rows; --laptop reads none
+    surface_list = None if args.laptop else SurfaceList.open(cfg, home)
     # the players, on this Mac: beside bindings.json, before the devices
     # read who holds what
     players = Players.load(home, cfg.setdefault("notes", []))
@@ -2313,7 +2349,8 @@ def main(argv: list[str] | None = None) -> None:
         panel.publish_home = None if args.laptop else home   # MEDIA ▸ Live's NDI out, this Mac's
         if display_list is not None:           # …and a row per display
             panel.displays = Running(display_list, lambda: placement.screens(glfw), slots,
-                                     opened_of(slots, want.control if want is not None else None))
+                                     opened_of(slots, want.control if want is not None else None),
+                                     surfaces=surface_list)
         panel.preview = Preview(ctx)           # output 1 behind the GRAPH page
         panel.monitor = Preview(ctx)           # on the deck off air, what is on air's inset there
         panel.canvas_tap = CanvasTap(ui_gl)    # the GRAPH canvas as `panel:graph`
@@ -2476,6 +2513,7 @@ def main(argv: list[str] | None = None) -> None:
         *[(a.output.backend, "overlay", "GlfwBackend") for sl in slots for a in sl.also],
         *[(a.presenter, "outputs", "Presenter") for sl in slots for a in sl.also],
         *([(display_list, "displays", "DisplayList")] if display_list is not None else []),
+        *([(surface_list, "surfacelist", "SurfaceList")] if surface_list is not None else []),
         *([(plug, "hotplug", "Hotplug"), (plug.backend, "overlay", "GlfwBackend"),
            *[(h.output, "overlay", "Output") for h in plug.held],
            *[(h.presenter, "outputs", "Presenter") for h in plug.held]] if plug is not None else []),
@@ -2519,7 +2557,9 @@ def main(argv: list[str] | None = None) -> None:
         # (pyGLFW's stub types the callback (window, int, str); it is called (window, paths))
         glfw.set_drop_callback(_w, on_drop)  # pyright: ignore[reportArgumentType]
     mouse = Mouse(render_win, reg, s, slots[0].switches,          # the mouse: output 1 only
-                  pointer=meta.pointer(MOUSE))
+                  pointer=meta.pointer(MOUSE),
+                  surface=(None if surface_list is None else
+                           lambda: surface_list.get(slots[0].display)))
 
     def draw_render(dt: float) -> None:
         # every render output: drawn on the root's context, presented, the
@@ -2527,7 +2567,7 @@ def main(argv: list[str] | None = None) -> None:
         on_air = meta.on_air
         _draw_render(on_air.renderer, ctx, on_air.view, slots, root, render_watch,
                      preview=panel.preview, monitor=panel.monitor, fade=fade,
-                     panel_deck=meta.panel)
+                     panel_deck=meta.panel, surfaces=surface_list)
 
     titled = [None]                     # what the control window's title last said
 
@@ -2605,7 +2645,8 @@ def main(argv: list[str] | None = None) -> None:
                 draw_render=draw_render, draw_panel=draw_panel,
                 restart=lambda: _restart(audio, (watchdog, awake, panel, *host.adapters,
                                                  publishers, segmenters,
-                                                 *([display_list] if display_list else [])), impl,
+                                                 *([display_list] if display_list else []),
+                                                 *([surface_list] if surface_list else [])), impl,
                                          ctrl_win,
                                          save=save_windows, windows=all_windows()),
                 quit=lambda: glfw.set_window_should_close(ctrl_win, True),
@@ -2650,6 +2691,8 @@ def main(argv: list[str] | None = None) -> None:
                     glfw.set_window_should_close(ctrl_win, True)
             if display_list is not None:
                 display_list.look()        # memory: its worker does the disk
+            if surface_list is not None:
+                surface_list.look()
             glfw.poll_events()
             if plug is not None:
                 plug.between_frames()      # a display came or went: never inside the poll, or a frame
@@ -2696,6 +2739,8 @@ def main(argv: list[str] | None = None) -> None:
     # (its GRAPH page's node editor context)
     if display_list is not None:
         _quiet(display_list.close)
+    if surface_list is not None:
+        _quiet(surface_list.close)
     close_all(audio, watchdog, awake, panel, *host.adapters, publishers, segmenters)
     impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash

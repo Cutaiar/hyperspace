@@ -658,7 +658,8 @@ class Running:
     slots, and `opened`, each display's target as it's open now (`hotplug.py` keeps it). A display
     is always asked for by its label now and matched by its memory: a second of its name plugged
     in mid-run makes "TV" "TV #1", and it's the same window. `held`: the numbers displays keep for
-    the run (`placement.labels`). `plug`: the running app's `hotplug.Hotplug`, None in a test."""
+    the run (`placement.labels`). `plug`: the running app's `hotplug.Hotplug`, None in a test.
+    `surfaces`: each display's surface, edited from its row."""
 
     store: DisplayList
     screens: Callable[[], list[Screen]]
@@ -666,6 +667,7 @@ class Running:
     opened: dict[str, str] = field(default_factory=dict)
     held: dict[int, str] = field(default_factory=dict)
     plug: Any = None
+    surfaces: Any = None            # the running app's `surfacelist.SurfaceList`; None: no editor
 
     def labels(self, scr: list[Screen]) -> list[str]:
         """Each of `scr`'s labels, this run: see `placement.labels`."""

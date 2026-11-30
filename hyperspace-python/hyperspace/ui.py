@@ -155,6 +155,8 @@ ROUND = 8.0      # corner radius of frames; chips and grabs go rounder
 # loadable patch's name — where the "●" glyph left about 7 px of ink — and the
 # side pane's chip dot, radius 5, on a section whose group has moved off its loadable patch
 DOT_R = 6.0
+HANDLE_R = 5.0          # a surface handle on the canvas (ui_surface)
+HANDLE_PICK = 12.0      # how near a click takes a handle
 HEADER_DOT_R = 5.0
 
 # ---- font atlas (ENGINEERING.md, control-surface conventions) ----

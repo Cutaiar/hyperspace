@@ -1,5 +1,6 @@
 """The output section's rows: one per connected display, each choosing what
-targets it, with its fullscreen and flips. Not a dropdown of screens.
+targets it, with its fullscreen and flips, and its surface (`ui_surface`). Not a dropdown
+of screens.
 
 What the rows are, and the file they go to, is `displays.py`. A change of target acts at once
 (`hotplug.py`, at the next frame), and so do fullscreen and flips on a window that's open there.
@@ -11,7 +12,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import displays, placement, ui
+from . import displays, placement, ui, ui_surface
 from .displays import CONTROL, NOTHING, Running
 from .hotplug import OTHER_MAC
 
@@ -109,6 +110,10 @@ def _row(panel, run: Running, k: int, tag: str, connected: list[str]) -> None:
             ui.tooltip(tip)
         if hit:
             _tick(panel, run, tag, key, on, row["target"])
+    if run.surfaces is not None:
+        ui_surface.chip(run, tag, k)
+        if ui_surface.opened_on(run, tag):
+            ui_surface.body(run, tag, k)
     wrong = open_on[1].error if open_on is not None and open_on[1] is not None else ""
     if wrong:
         imgui.text_colored(ui.WARN, ui.fit_text(wrong, imgui.get_content_region_avail().x))
@@ -124,6 +129,10 @@ def section(panel, run: Running) -> None:
     connected = [tags[i] for i in placement.arranged(scr)]
     for k, tag in enumerate(connected):
         _row(panel, run, k, tag, connected)
+    editing = getattr(run.surfaces, "editing", None)
+    if editing is not None and (editing.tag not in connected or displays.output_of(
+            displays.read_row(displays.find(run.store.current, editing.tag))["target"]) is None):
+        run.surfaces.editing = None            # its display went, or shows no output now
     if run.store.said:
         _warn(run.store.said)
     want = displays.wanted(run.store.current, scr, tags)
