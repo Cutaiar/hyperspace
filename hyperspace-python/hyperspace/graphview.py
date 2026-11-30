@@ -510,6 +510,8 @@ OWNERS: dict[str, str | Callable[[str, _Ctx], str | None]] = {
     "segment": _resize_owner,
     # `handmask[.<n>].<key>` on its hand mask's node (the resize's rule)
     "handmask": _resize_owner,
+    # `bodymask[.<n>].<key>` on its body mask's node, likewise
+    "bodymask": _resize_owner,
     "ghost": _hands_owner,
     "cloud": _cloud_owner,
     "fx": _effect_owner,
@@ -867,6 +869,7 @@ LABELS: dict[str, str] = {
     "channel": "Channel", "composite": "Composite", "switch": "Switch", "delay": "Delay",
     "resize": "Resize", "slot": "slot",
     "matte": "Matte", "cut": "Cut", "segment": "Segment", "handmask": "Hand mask",
+    "bodymask": "Body mask",
     "output": "Output", rgraph.ALL_OUTPUTS: "All outputs", rgraph.GROUND: "Ground",
 }
 # … and its hover, one line (an effect says its file's own `@tip` when it
@@ -900,6 +903,9 @@ HOVERS: dict[str, str] = {
                 "moves — with the matte between them as a mask."),
     "handmask": ("A mask of the shape your two thumbs and index fingers make on screen. "
                  "Wire hands into it, and it into a cut's mask."),
+    "bodymask": ("A mask of the shape a person's hands and feet (or other joints) make on "
+                 "screen, from the body fitted to a point cloud. Wire a cloud into it, and it "
+                 "into a cut's mask."),
     "echo": "The k-th newest look-back frame.",
     "output": "A window: shows its picture, the hands over it, the guide over all.",
     rgraph.ALL_OUTPUTS: ("The meta controller's bus: a window shows it by a cable from here, unless the "
@@ -1054,6 +1060,7 @@ THUMBS: dict[str, str] = {
     # a cut is its picture; a
     # matte's is its mask, and a segment's its matte (fg, bg are its pins)
     "cut": PICTURE, "matte": MASK_PIC, "segment": MASK_PIC, "handmask": MASK_PIC,
+    "bodymask": MASK_PIC,
     "shape": SCENE_PIC, "cloud": SCENE_PIC, "hands": LAYER_PIC,
     "output": WINDOW_PIC,
 }
@@ -1337,6 +1344,7 @@ FRAME_CLASS: dict[str, type] = {
     "delay": rgraph.Delay, "resize": rgraph.ResizeNode,
     "matte": rgraph.MatteNode, "cut": rgraph.CutNode, "segment": rgraph.SegmentNode,
     "handmask": rgraph.HandMaskNode,
+    "bodymask": rgraph.BodyMaskNode,
     "output": rgraph.Output, rgraph.ALL_OUTPUTS: rgraph.Output,
     rgraph.GROUND: GroundNode,
 }
@@ -1387,6 +1395,11 @@ def _cut_said(name: str, into: dict[str, str]) -> str:
     return f"{into['image']} cut by {m}" if m else CUT_NO_MASK
 
 
+def _bodymask_said(name: str, into: dict[str, str]) -> str:
+    src = into.get("cloud")
+    return f"the polygon the body in {src} makes" if src else rgraph.BODYMASK_UNWIRED
+
+
 def _handmask_said(name: str, into: dict[str, str]) -> str:
     src = into.get("hands")
     return f"the polygon {src}'s fingertips make" if src else rgraph.HANDMASK_UNWIRED
@@ -1406,7 +1419,7 @@ CUT_NO_MASK = "no mask wired: its picture through, whole"
 SEGMENT_UNWIRED = "nothing wired into its image: no worker runs"
 STAND_IN_SAID: dict[str, Callable[[str, dict[str, str]], str]] = {
     "matte": _matte_said, "cut": _cut_said, "segment": _segment_said,
-    "handmask": _handmask_said}
+    "handmask": _handmask_said, "bodymask": _bodymask_said}
 
 
 def _built(rnodes: Iterable[rgraph.Node]) -> dict[str, rgraph.Node]:
@@ -5768,7 +5781,7 @@ PICKER_GROUP: dict[str, str] = {
     # segment there too (what a channel's picture is cut into), the mask
     # nodes in their own group, masks ▸
     "channel": "media", "segment": "media",
-    "matte": "masks", "cut": "masks", "handmask": "masks",
+    "matte": "masks", "cut": "masks", "handmask": "masks", "bodymask": "masks",
     "effect": "effects",
     "slot": "slot on",
 }
@@ -5788,7 +5801,7 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     a switch over the channels, resize and delay); media ▸
     (channel a … channel h, each the channel's letter as its
     file — picking one makes nothing, the channels always exist; then
-    the segment); masks ▸ (the matte and cut, the hand mask); every
+    the segment); masks ▸ (the matte and cut, the hand and body masks); every
     effect file this build has; and one more slot on each effect
     instance in the section."""
     gs = edit.graph
@@ -5806,7 +5819,7 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     # masks ▸ the matte and the cut
     out += [("channel", c, f"channel {c}") for c in rgraph.MEDIA_CHANNELS]
     out += [("segment", None, "segment"), ("matte", None, "matte"), ("cut", None, "cut"),
-            ("handmask", None, "hand mask")]
+            ("handmask", None, "hand mask"), ("bodymask", None, "body mask")]
     out += [("effect", f, f) for f in sorted(files or ())]
     out += [("slot", name, f"slot on {name}") for name in _instances(spec)]
     return out
@@ -6024,7 +6037,7 @@ def _node_name(e: dict) -> str | None:
     # (`lookback` may be declared again: `lookback.2` — an old frame's, which a
     # load makes public parts)
     if kind in ("composite", "switch", "delay", "resize", "matte", "cut", "segment",
-                "lookback", "cloud", "handmask", "backdrop", "scene"):
+                "lookback", "cloud", "handmask", "bodymask", "backdrop", "scene"):
         return kind if n == 1 else f"{kind}.{n}"
     if kind in rgraph.FRAME_KINDS:
         return kind
@@ -6298,6 +6311,8 @@ ADD_SAID = {
               "scene.geometry"),
     "handmask": ("{name} added: wire hands into {name}.hands — it makes a mask of the polygon "
                  "their thumbs and index fingers make; wire it into a cut's mask"),
+    "bodymask": ("{name} added: wire a point cloud into {name}.cloud — it makes a mask of the "
+                 "polygon the body fitted to it makes; wire it into a cut's mask"),
 }
 
 
@@ -6825,7 +6840,7 @@ def drop_refusal(name: str, label: str | None = None) -> str | None:
         return SCENE_NODE.format(label=label)
     if kind in ("layer", "guide"):
         return HANDS_NODE.format(label=label)
-    if kind in ("matte", "handmask"):
+    if kind in ("matte", "handmask", "bodymask"):
         return MASK_NODE.format(label=label)
     if kind in ("output", rgraph.ALL_OUTPUTS):
         return OUTPUT_NODE.format(label=label)
@@ -7101,7 +7116,8 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
     if kind in ADD_SAID:
         at = {"matte": rgraph.MatteAt, "cut": rgraph.CutAt,
               "segment": rgraph.SegmentAt, "cloud": rgraph.CloudAt,
-              "handmask": rgraph.HandMaskAt}[kind](_next(spec, kind))
+              "handmask": rgraph.HandMaskAt,
+              "bodymask": rgraph.BodyMaskAt}[kind](_next(spec, kind))
         doc["nodes"].append(at.to_json())
         return at.name, ADD_SAID[kind].format(name=at.name)
     return f"no node kind {kind!r}: the picker adds what its groups list"

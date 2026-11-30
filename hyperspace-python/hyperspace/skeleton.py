@@ -137,12 +137,6 @@ COLLIDE = np.array(
 SPEED = np.array([3.0, 3.0, 3.5, 4.0, 7.0, 10.0, 4.0, 7.0, 10.0,
                   3.0, 5.0, 7.0, 3.0, 5.0, 7.0], np.float64)
 
-# the joints a body mask's quad can be made of, by choice (`QUADS`)
-QUADS = (("hands and feet", ("l_wrist", "r_wrist", "r_ankle", "l_ankle")),
-         ("shoulders and hips", ("l_shoulder", "r_shoulder", "r_hip", "l_hip")),
-         ("hands and shoulders", ("l_wrist", "l_shoulder", "r_shoulder", "r_wrist")),
-         ("head and feet", ("head", "l_wrist", "r_ankle", "l_ankle")))
-
 HEIGHT_MIN, HEIGHT_MAX = 0.9, 2.3      # metres: a blob outside is not taken as a person
 HEIGHT_DEFAULT = 1.75
 

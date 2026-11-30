@@ -235,12 +235,13 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # never the running app's
     # pinch is cold too: its AppKit monitor adds to the module it was made
     # in, so a reloaded copy would sum nothing
-    # segment is cold: a worker module, its threads outlive a reload
+    # segment and bodytrack are cold: worker modules, their threads outlive a reload
     # hot_slots is what a hot class's slots stand on across a reload
     # imgui_gl holds the control window's backend: one live object, made at launch
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
-    cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "segment", "hot_slots",
+    cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "segment", "bodytrack",
+            "hot_slots",
             "imgui_gl"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))
