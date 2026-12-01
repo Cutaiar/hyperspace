@@ -350,3 +350,20 @@ def test_a_view_holds_the_wheel_only_while_the_cursor_is_over_it(tmp_path, monke
         assert owner[-1] != nobody              # the pane under the wheel does not scroll
         d.run(d.move(d.centre(P + "a1_val")), d.wait(2))
         assert owner[-1] == nobody              # off the wheel the pane scrolls again
+
+
+def test_a_pause_after_scrolling_the_pane_hands_the_next_swipe_to_the_view_under_the_cursor(
+        tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        imgui.get_io().display_size = imgui.ImVec2(1600, 500)
+        r.reg[P + "a2_sat"].set_value(0.5)
+        _show(r, d, 1, "dots")
+        x0, _y0, x1, _y1 = d.rect("palette.dot.palette.2")
+        d.run(d.move(((x0 + x1) / 2, 300)), d.wait(2))
+        for _ in range(200):                    # the pane scrolls the dot up under the cursor
+            d.run(d.scroll(0.0, -0.2))
+            if d.centre("palette.dot.palette.2")[1] < 300:
+                break
+        before = r.reg[P + "a2_hue"].base, r.reg[P + "a2_sat"].base
+        d.run(d.wait(20), d.scroll(0.0, -1.0, 4))   # a pause past the gesture's, then a swipe
+        assert (r.reg[P + "a2_hue"].base, r.reg[P + "a2_sat"].base) != before

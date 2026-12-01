@@ -177,7 +177,9 @@ def _scroll(panel, key: str, x: float, y: float, w: float, h: float):
     began over until the fingers pause `GESTURE_GAP`, so the pane's scroll
     carrying an area under the cursor goes on scrolling the pane. While the
     cursor rests over an area the area owns imgui's wheel, so the pane under
-    it stands still; a scroll taken is taken from imgui too."""
+    it stands still; a scroll taken is taken from imgui too. imgui latches
+    its wheel to the window it scrolled for longer than `GESTURE_GAP`: once
+    the pane's gesture is over by this measure, the latch is let go."""
     io = imgui.get_io()
     g = _gesture(panel)
     now = imgui.get_time()
@@ -187,7 +189,11 @@ def _scroll(panel, key: str, x: float, y: float, w: float, h: float):
     if not over or (now - g["t"] < GESTURE_GAP and g["key"] != key):
         return None
     owner = imgui.get_id(f"##palette.scroll.{key}")
-    mine = imgui.internal.get_key_owner(imgui.Key.mouse_wheel_y) == owner
+    held_by = imgui.internal.get_key_owner(imgui.Key.mouse_wheel_y)
+    mine = held_by == owner
+    ctx = imgui.get_current_context()
+    if not mine and ctx.wheeling_window is not None and held_by == ctx.wheeling_window.id_:
+        ctx.wheeling_window_release_timer = 0.0
     for k in (imgui.Key.mouse_wheel_x, imgui.Key.mouse_wheel_y):
         imgui.internal.set_key_owner(k, owner)
     wx, wy = io.mouse_wheel_h, io.mouse_wheel
