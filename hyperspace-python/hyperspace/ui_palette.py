@@ -499,9 +499,13 @@ def _bar(panel, sel: str, n: int, rects: dict) -> None:
     if h_held:
         _write(panel, sel, {pre + "hue": min(max((m.y - o.y) / side, 0.0), 1.0) * 360.0})
     h, s, v = (_base(panel, sel, pre + c) for c in ("hue", "sat", "val"))
-    white, black, pure = _col(0, 0, 1), _col(0, 0, 0), _col(h, 1, 1)
-    dl.add_rect_filled_multi_color(o, imgui.ImVec2(o.x + side, o.y + side),
-                                   white, pure, black, black)
+    # saturation across, then brightness down over it: each layer is linear
+    # on one axis, so the rect's two triangles draw it exactly
+    white, pure = _col(0, 0, 1), _col(h, 1, 1)
+    clear, black = _col(0, 0, 0, 0.0), _col(0, 0, 0)
+    far = imgui.ImVec2(o.x + side, o.y + side)
+    dl.add_rect_filled_multi_color(o, far, white, pure, pure, white)
+    dl.add_rect_filled_multi_color(o, far, clear, clear, black, black)
     dl.add_rect(o, imgui.ImVec2(o.x + side, o.y + side), ui.u32(ui.LINE))
     _handle(dl, imgui.ImVec2(o.x + s * side, o.y + (1 - v) * side), _col(h, s, v), sv_held)
     for k in range(6):
