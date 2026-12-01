@@ -1,4 +1,4 @@
-"""The patch list faded in from a pad: the Edge's D-pad ← / → (register row 1199).
+"""The patch list faded in from a pad: the Edge's D-pad ← / →.
 
 A press loads the patch one step from the one **on air** onto the deck off air and
 runs the crossfader across on its own, over `output.xfade_s`. The step is from what

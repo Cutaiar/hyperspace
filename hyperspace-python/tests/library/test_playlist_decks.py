@@ -1,11 +1,10 @@
-"""The playlist over two real decks, and the hands that reach its cue (register row 1199).
+"""The playlist over two real decks, and the hands that reach its cue.
 
 Every bank verb from a row lands on the deck off air, which during the lead time is the
 deck the playlist has cued. These are the cases that told the two apart: a hand's load
 that takes the room keeps the list's place, a load that never airs keeps the list's own
 deadline, a rename touches neither, and a D-pad fade still waiting on its warm draw is
-not reloaded over. The findings are PR #475's review; the guards are `Playing._due` and
-`Playing._arm`.
+not reloaded over. The guards are `Playing._due` and `Playing._arm`.
 """
 
 from __future__ import annotations

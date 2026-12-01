@@ -127,8 +127,8 @@ _JOYCON_L_LAYOUT = (*_JOYCON_ROWS, ("VIEW", "totem.reset", "fire", 1.0),
 _JOYCON_R_LAYOUT = (*_JOYCON_ROWS, ("MENU", "totem.reset", "fire", 1.0),
                     ("GUIDE", "totem.on", "toggle", 1.0),
                     ("RB", "deck.chase", "momentary", 1.0))
-# hold-to-save is the Edge's alone. Row 902 puts the patch list back on its
-# D-pad, for that same reason and only on this pad: ← / → walk the list from the
+# hold-to-save is the Edge's alone, and so is the patch list on its D-pad,
+# for that same reason and only on this pad: ← / → walk the list from the
 # patch on air onto the deck off air and fade the room into it (`preset.fade.*`),
 # the one row that moves the room from a controller. ↑ / ↓ stay the brightness the
 # table gives every pad. Named `hat.W` / `hat.E`: a layout row on a D-pad

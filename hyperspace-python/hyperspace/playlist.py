@@ -298,7 +298,7 @@ class Playing:
         self.waited = False
         if (taken := self._cue_lost()) is not None:
             # a fade asked for and waiting on its warm draw is the room already moving
-            # (`MetaController.waiting`, row 1199): the Edge's press must not be stomped
+            # (`MetaController.waiting`): the Edge's press must not be stomped
             took = self.armed_on is meta.on_air or bool(getattr(meta, "waiting", False))
             self._cue_taken(taken, now, took)
             return
@@ -425,8 +425,8 @@ class Playing:
 
     def _cue_lost(self) -> Entry | None:
         """The armed entry a hand has loaded over on the deck it was cued onto, or None.
-        Every bank verb from a row lands on the deck off air (`DeckInstall._landing`,
-        row 700) — a bank pad, a slot, the Edge's D-pad fade (row 1199) — and while the
+        Every bank verb from a row lands on the deck off air
+        (`DeckInstall._landing`) — a bank pad, a slot, the Edge's D-pad fade — and while the
         fader sits at an end that deck is the cued one, so the load replaces the cue.
         `_due` would then see the cue's deck go on air and count the entry as played,
         when a hand's look aired instead.
@@ -440,7 +440,7 @@ class Playing:
         applies, and two patches saved from one look at different turns compare alike.
         The **landing** catches what no load counted: a reset, or a new patch. Neither
         moves for a hand's edits, so twiddling the deck off air leaves the cue alone
-        (row 707 writes over it anyway), and an entry's own name is a third spelling
+        (a load writes over it anyway), and an entry's own name is a third spelling
         again (`party-tumble` loads as `TUMBLE`) that nothing compares against.
 
         Loading the very same patch over the cue does count as taking it, since the
