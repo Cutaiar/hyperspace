@@ -185,3 +185,26 @@ def test_each_view_fits_the_pane_at_its_narrowest(tmp_path, monkeypatch, mode, v
         d.rect(P + first)
         spills = _spills(d, _st(r))
         assert not spills, sorted(spills)
+
+
+@pytest.mark.parametrize("hf, ht, turn_deg, moved, want", [
+    (0.0, 360.0, -30.0, "hue_to", 330.0),       # a whole wheel: back from the end
+    (0.0, 360.0, 30.0, "hue_from", 30.0),       # forward from the start
+    (200.0, 200.0, 30.0, "hue_to", 230.0),      # one hue: forward opens its end
+])
+def test_two_hue_ends_on_one_spot_move_the_end_the_drag_goes(tmp_path, monkeypatch, hf, ht,
+                                                              turn_deg, moved, want):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "hue_from"].set_value(hf)
+        r.reg[P + "hue_to"].set_value(ht)
+        _show(r, d, 0, "wheel")
+        x0, y0, x1, y1 = d.rect(P + "hue_turn")
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        x, y = d.centre(P + "hue_from")
+        rad = math.hypot(x - cx, y - cy)
+        to = (cx + rad * math.cos(math.radians(hf + turn_deg)),
+              cy - rad * math.sin(math.radians(hf + turn_deg)))
+        _drag(d, (x, y), to, frames=6)
+        other = "hue_from" if moved == "hue_to" else "hue_to"
+        assert r.reg[P + moved].base == pytest.approx(want, abs=3.0)
+        assert r.reg[P + other].base == {"hue_from": hf, "hue_to": ht}[other]

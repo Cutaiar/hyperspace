@@ -295,8 +295,24 @@ def _wheel(panel, sel: str, rects: dict) -> None:
           "sat_to": _polar(cx, cy, mid, st * R), "sat_from": _polar(cx, cy, mid, sf * R)}
     m = imgui.get_mouse_pos()
     held = {k: _dot_item(panel, sel, k, at[k], rects) for k in at}
-    if held["hue_from"]:
-        _write(panel, sel, {"hue_from": (_angle(cx, cy, m) - turn) % 360.0})
+    # the two hue ends on one spot (a whole wheel, or one hue): the hit is
+    # hue_from's, and the way the drag goes says which end it moves
+    ends_st = ui_fields._held(panel, f"palette.ends.{sel}", held["hue_from"],
+                              lambda: (_angle(cx, cy, m),))
+    if ends_st is not None:
+        if "same" not in ends_st:
+            ends_st["same"] = math.dist(at["hue_from"], at["hue_to"]) < DOT_R
+        key = "hue_from"
+        if ends_st["same"]:
+            d = (_angle(cx, cy, m) - ends_st["t"][0] + 180.0) % 360.0 - 180.0
+            if "key" not in ends_st and abs(d) >= 1.0:
+                wide = ui_fx.slice_arc(float(P["hue_from"][1].base),
+                                       float(P["hue_to"][1].base)) > 180.0
+                ends_st["key"] = ("hue_from" if d > 0 else "hue_to") if wide else \
+                    ("hue_to" if d > 0 else "hue_from")
+            key = ends_st.get("key")
+        if key is not None:
+            _write(panel, sel, {key: (_angle(cx, cy, m) - turn) % 360.0})
     if held["hue_to"]:
         _write(panel, sel, {"hue_to": (_angle(cx, cy, m) - turn) % 360.0})
     for k in ("sat_from", "sat_to"):
