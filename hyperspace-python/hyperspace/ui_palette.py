@@ -614,9 +614,9 @@ def _swatches(panel, sel: str) -> None:
         imgui.invisible_button(f"##palette.swatch.{sel}.{j}", imgui.ImVec2(SWATCH_W, SWATCH_H))
         hov = imgui.is_item_hovered()
         if hov:
-            ui.tooltip(f"{name}\nclick to load its four colours")
+            ui.tooltip(f"{name}\nclick to load its {len(stops)} colours")
         if imgui.is_item_clicked() and not ui_fields._dim(panel):
-            vals = {"anchors": 4.0}
+            vals = {"anchors": float(len(stops))}
             for i, (h, s, v) in enumerate(stops):
                 vals.update({f"a{i + 1}_hue": h, f"a{i + 1}_sat": s, f"a{i + 1}_val": v})
             _write(panel, sel, vals)
@@ -624,5 +624,6 @@ def _swatches(panel, sel: str) -> None:
         dl.add_rect(p, imgui.ImVec2(p.x + SWATCH_W, p.y + SWATCH_H),
                     ui.u32(ui.TEXT if hov else ui.LINE), 3.0)
     if _chips(["save these"]) is not None:
+        n = min(max(round(_base(panel, sel, "anchors")), 2), 4)
         saved.append(tuple(tuple(_base(panel, sel, f"a{i + 1}_{c}") for c in ("hue", "sat", "val"))
-                           for i in range(4)))
+                           for i in range(n)))

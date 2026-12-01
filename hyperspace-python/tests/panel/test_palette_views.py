@@ -218,3 +218,14 @@ def test_a_double_click_takes_a_grading_wheels_tint_out(tmp_path, monkeypatch):
         at = (cx + 15, cy - 15)
         d.run(d.click(at), d.click(at), d.park())
         assert r.reg[P + "a2_sat"].base == 0.0
+
+
+def test_a_saved_swatch_keeps_its_number_of_colours(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "anchors"].set_value(3)
+        _show(r, d, 1, "dots")
+        d.run(d.click("save these"), d.park())
+        d.run(d.click("palette.swatch.palette.0"), d.park())       # four colours
+        assert r.reg[P + "anchors"].base == 4
+        d.run(d.click(f"palette.swatch.palette.{len(ui_palette.SWATCHES)}"), d.park())
+        assert r.reg[P + "anchors"].base == 3
