@@ -208,3 +208,13 @@ def test_two_hue_ends_on_one_spot_move_the_end_the_drag_goes(tmp_path, monkeypat
         other = "hue_from" if moved == "hue_to" else "hue_to"
         assert r.reg[P + moved].base == pytest.approx(want, abs=3.0)
         assert r.reg[P + other].base == {"hue_from": hf, "hue_to": ht}[other]
+
+
+def test_a_double_click_takes_a_grading_wheels_tint_out(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "anchors"].set_value(3)
+        _show(r, d, 1, "wheels")
+        cx, cy = d.centre(P + "a2_val")
+        at = (cx + 15, cy - 15)
+        d.run(d.click(at), d.click(at), d.park())
+        assert r.reg[P + "a2_sat"].base == 0.0

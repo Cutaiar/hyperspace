@@ -546,10 +546,12 @@ def _grading(panel, sel: str, n: int, rects: dict) -> None:
         pre = f"a{i + 1}_"
         val_a, val_p = _param(panel, sel, pre + "val")
         held, hov = _item(panel, f"##{val_a.id}", x, y, ws, ws, val_a, rects)
+        st = ui_fields._held(panel, f"palette.grade.{sel}.{i}", held, lambda: (0.0,))
         if hov and imgui.is_mouse_double_clicked(0):
             _write(panel, sel, {pre + "sat": 0.0})
-        st = ui_fields._held(panel, f"palette.grade.{sel}.{i}", held, lambda: (0.0,))
-        if st is not None:
+            if st is not None:
+                st["reset"] = True          # the rest of this press leaves the puck at the centre
+        if st is not None and not st.get("reset"):
             if "ring" not in st:
                 st["ring"] = math.hypot(m.x - cx, m.y - cy) > R
             if st["ring"]:
