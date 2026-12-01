@@ -509,7 +509,7 @@ def _bright_bar(panel, sel: str, P: dict, rects: dict) -> None:
             _write(panel, sel, {k: min(max((m.x - bx) / bw, 0.0), 1.0)})
     d = _scroll(panel, f"bright.{sel}", bx - DOT_R, o.y, bw + 2 * DOT_R, h)
     if d is not None:
-        k = _target(panel, lambda: min(("val_from", "val_to"), key=lambda k: abs(
+        k = _target(panel, lambda: min(("val_to", "val_from"), key=lambda k: abs(
             bx + bw * float(P[k][1].base) - m.x)))
         _write(panel, sel, {k: min(max(float(P[k][1].base) + _along(d) / bw, 0.0), 1.0)})
     vf, vt = float(P["val_from"][1].base), float(P["val_to"][1].base)
@@ -556,8 +556,8 @@ def _dots(panel, sel: str, n: int, rects: dict) -> None:
             _write(panel, sel, {f"a{i + 1}_hue": _angle(cx, cy, m),
                                 f"a{i + 1}_sat": min(math.hypot(m.x - cx, m.y - cy) / R, 1.0)})
     d = _scroll(panel, f"dots.{sel}", cx - side / 2, o.y, side, side)
-    if d is not None:            # two fingers move the dot nearest the cursor
-        i = _target(panel, lambda: min(range(n), key=lambda i: math.dist(spot(i), m)))
+    if d is not None:            # two fingers move the dot nearest the cursor, the top one of a pile
+        i = _target(panel, lambda: min(reversed(range(n)), key=lambda i: math.dist(spot(i), m)))
         to = _moved(spot(i), d)
         _write(panel, sel, {f"a{i + 1}_hue": _angle(cx, cy, to),
                             f"a{i + 1}_sat": min(math.hypot(to.x - cx, to.y - cy) / R, 1.0)})

@@ -378,3 +378,23 @@ def test_a_swipe_from_hue_ends_on_one_spot_keeps_the_end_it_took(tmp_path, monke
               d.scroll(-0.2, 0.0, 2), d.scroll(0.2, 0.0, 4), d.park(), d.wait(30))
         moved = [k for k in ("hue_from", "hue_to") if r.reg[P + k].base != 90.0]
         assert len(moved) == 1
+
+
+def test_two_fingers_on_a_pile_of_dots_move_the_one_on_top(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        for i in (1, 4):
+            r.reg[P + f"a{i}_hue"].set_value(0.0)
+            r.reg[P + f"a{i}_sat"].set_value(0.5)
+        _show(r, d, 1, "dots")
+        _swipe(d, d.centre("palette.dot.palette.4"), 0.0, -1.0)
+        assert r.reg[P + "a4_hue"].base != 0.0
+        assert (r.reg[P + "a1_hue"].base, r.reg[P + "a1_sat"].base) == (0.0, 0.5)
+
+
+def test_two_fingers_on_brightness_ends_on_one_spot_move_the_one_on_top(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette") as (r, d, _st):
+        r.reg[P + "val_from"].set_value(0.5)
+        r.reg[P + "val_to"].set_value(0.5)
+        _show(r, d, 0, "wheel")
+        _swipe(d, d.centre(P + "val_to"), 1.0, 0.0)
+        assert r.reg[P + "val_to"].base > 0.5 and r.reg[P + "val_from"].base == 0.5
