@@ -1,9 +1,17 @@
 # Plan 99 — many analyzers over a multichannel interface
 
-**A design, not a build** (2026-12-01; revised the same day — §6.1 for the owner's 8 × 8 ceiling, §6.2 for the GPU question, and §2 and §6 corrected where a measurement was wrong). Asked for: work with a professional
-interface (the Scarlett 18i20), have any number of analyzers — 10 or 12 — each
-listening to an arbitrary combination of individual line inputs, with basic
-mixer capabilities, and a way to scale the analyzer count that stays cheap.
+**A design, not a build** (2026-12-01, revised twice the same day). Asked for:
+work with a professional interface (the Scarlett 18i20), have any number of
+analyzers each listening to an arbitrary combination of individual line inputs,
+with basic mixer capabilities, and a way to scale the analyzer count that stays
+cheap.
+
+**The ceiling is eight analyzers of eight bands** (the owner; the analyzer
+count a peak, not a steady state), and that answer sizes the whole plan: the
+rack costs **1.90 ms a frame with the code as it stands**, so the two
+vectorisation packages are out and the build is **14–20 days** (§6.1, §9).
+Also revised: the GPU is the wrong tool and §6.3 says why, and §2 and §6.2
+carry corrected measurements where an earlier one was wrong.
 
 Tags: **[V]** read in the code, **[M]** measured in this session (Linux
 container, numpy 2.5.3 — a Mac will differ, so the Mac numbers are a hand
@@ -65,10 +73,11 @@ essentially `analyzers × bands`. The front end (`Analyser.feed` +
 `float_frequency_data`) is 0.048 ms an analyzer, of which the `rfft` itself is
 0.033 ms; the history ring is 0.025 ms an analyzer.
 
-**At 12 × 16 that is 5.3 ms a frame, and the efficiency work in §6 is
-required. At 8 × 8 it is 1.9 ms, and the efficiency work is optional** — see
-§6.1. This container is an Intel Xeon at 2.10 GHz; an M-series Mac should run
-this scalar Python 2–3× faster, which is a hand check, not an assumption.
+**At 8 × 8 — the ceiling — that is 1.90 ms a frame, and no efficiency work is
+needed** (§6.1). At 12 × 16 it would have been 5.3 ms and §6.2 would have been
+in the build. This container is an Intel Xeon at 2.10 GHz; an M-series Mac
+should run this scalar Python 2–3× faster, which is a hand check, not an
+assumption.
 
 It is not a numpy problem; it is a Python-loop problem.
 
@@ -81,12 +90,12 @@ It is not a numpy problem; it is a Python-loop problem.
                                             │  mix matrix  M[A, C]  (gain per tap)
                                             ▼
                                     A analyzer feeds (mono)
-                                            │  one batched rfft over (A, FFT_SIZE)
+                                            │  one rfft an analyzer (batching is slower)
                                             ▼
                                        A spectra
                                             │  band weights W[ΣN, bins]
                                             ▼
-                             one pooled chain over ΣN bands (≤ 192)
+                        the chain over ΣN bands (≤ 64 at the ceiling)
                                             │
                                             ▼
                                lanes, published per analyzer
@@ -198,13 +207,43 @@ where the sensor stands."
 - **Nothing analyzer-shaped goes in a patch.** A look that named the owner's
   input wiring would not open on another rig.
 
-## 6. The efficiency work [M]
+## 6. Efficiency: not needed at this ceiling [M]
 
-Measured, and it stages. A prototype of the real op sequence — the chain
-rewritten over a flat band axis, with every transcendental **of a per-band
-value** left scalar (see §7) — gives:
+**The ceiling is eight analyzers of eight bands** (the owner, 2026-12-01: a
+peak, not a steady state). At that ceiling the whole rack costs **1.90 ms a
+frame with the code exactly as it stands**, so **no part of this section is in
+the build.** §6.1 is the budget; §6.2 and §6.3 are kept as recorded analysis
+for the day the ceiling moves, and because §6.3 answers the GPU question
+properly.
 
-Chain only, excluding the front end and the history:
+### 6.1 The budget at 8 × 8 [M]
+
+| | this container | Mac estimate |
+|---|---|---|
+| **today's code, untouched** | **1.90 ms** | **0.6–0.8 ms** |
+| + history only for the shown analyzer | ≈ 1.72 ms | — |
+| + pooled chain (§6.2) | ≈ 0.60 ms | 0.2–0.3 ms |
+
+1.90 ms is the peak, with all eight running, against a renderer whose heavy
+scenes the GPU-cost work measured in the tens of milliseconds. The one line
+worth taking anyway is **the history ring only for the analyzer whose heat map
+is on screen** — 0.025 ms × 7 for rings nothing reads. A few lines, no parity
+risk; it sits in WP E, not in a vectorisation package.
+
+**What this buys the plan:** WP A and WP F are out (§9), the parity problem in
+§7 stops being a problem at all, and the lane count across the whole rack is
+**64**, not 192 — which is what makes the panel work in WP E tractable.
+
+**The one number to watch.** The chain is flat at **≈ 21 µs a band** and the
+cost is linear in `analyzers × bands` and nothing else. 8 × 8 is 1.90 ms;
+8 × 16 would be 3.86 ms and this section comes back. The ceiling is on the
+*bands*, not only on the analyzers.
+
+### 6.2 If the ceiling moves [M]
+
+A prototype of the real op sequence — the chain rewritten over a flat band
+axis, with every transcendental **of a per-band value** left scalar (§7) —
+gives, chain only, excluding the front end and the history:
 
 | chain cost | 1 × 8 | 8 × 8 | 1 × 16 | 12 × 16 |
 |---|---|---|---|---|
@@ -215,25 +254,17 @@ Chain only, excluding the front end and the history:
 Note what the middle row says: **vectorising inside one analyzer barely pays
 at 8 bands** (0.19 → 0.14 ms). Roughly 45 numpy calls at ~1.5 µs of fixed
 overhead each is a ~70 µs floor whatever the band count, so eight scalar
-iterations are not worth replacing. Pooling is the only vectorisation that
-pays below about 16 bands.
+iterations are not worth replacing — which is the second, independent reason
+WP A is out, beyond simply not being needed.
 
-So:
+**Pooling is the only vectorisation that pays at this band count.** The rack
+owns the arrays and an `Analyzer` becomes a view over a slice of them;
+`_reshape` already re-lays every per-band array along an index list, so the
+machinery is there. It takes 8 × 8 to 0.20 ms and 12 × 16 to 0.42 ms.
+Deferring it costs nothing — the state is already per-band numpy arrays — so
+it stays WP F, unbuilt.
 
-**Step 1 — vectorise `Analyzer.step` over its band axis.** The state is
-*already* numpy arrays indexed by band, so this is a rewrite of `step()` and
-nothing else: no change to `_reshape`, `apply_layout`, `add_band`, the layout
-schema or any caller. It alone takes one analyzer from 0.47 to 0.18 ms and
-makes 12 analyzers ≈ 2.1 ms. **Contained, and worth doing even with one
-analyzer.**
-
-**Step 2 — pool the band axis across analyzers.** The rack owns the arrays;
-an `Analyzer` becomes a view over a slice of them. `_reshape` already re-lays
-every per-band array along an index list, so the machinery is there. Takes 12
-analyzers to 0.42 ms. Bigger change, and only needed if the Mac measurement
-after step 1 says 2 ms is too much.
-
-**Step 3 — the cheap extras.** Compute the band RMS as one matmul `W @ power` against
+**The cheap extras**, if that day comes. Compute the band RMS as one matmul `W @ power` against
 a dense weight matrix rebuilt on layout change (4 µs at 16 bands, 0.15 ms at
 192 [M]) instead of a per-band slice. Keep a **linear** smoothed magnitude
 beside the dB spectrum, so the band RMS stops round-tripping through
@@ -248,42 +279,15 @@ others').
 pocketfft is already near-optimal per contiguous 1-D transform at this size and
 batching only adds a temporary. The FFT stays a loop.
 
-Target: **12 analyzers × 16 bands under 1.1 ms a frame**, against 5.9 ms today.
+If pooling were built, the target would be **12 × 16 under 1.1 ms a frame**,
+against 5.9 ms today. At 8 × 8 it would be 0.60 ms against 1.90 — a saving
+worth 3–4 days only if 1.90 ms ever turns out to matter.
 
-### 6.1 If the ceiling is 8 × 8 [M]
-
-Eight analyzers of eight bands is **1.90 ms a frame as the code stands**, with
-nothing in this plan's §6 done — and that is the *peak*, with all eight
-running. It is likely 0.6–0.8 ms on the Mac. Against a renderer whose heavy
-scenes are already measured in tens of milliseconds, that is noise.
-
-So at an 8 × 8 ceiling the efficiency work is **not on the critical path**:
-
-| | 8 × 8, this container | 8 × 8, Mac estimate |
-|---|---|---|
-| today's code, untouched | 1.90 ms | 0.6–0.8 ms |
-| + history only for the shown analyzer | ≈ 1.72 ms | — |
-| + pooled chain (WP F) | ≈ 0.60 ms | 0.2–0.3 ms |
-
-The one piece worth taking anyway is **history only for the analyzer whose
-heat map is on screen** — 0.025 ms × 7 for rings nothing reads. That is a
-few lines, no parity risk, and it belongs in WP B or E rather than in a
-vectorisation package.
-
-**This drops WP A and WP F from the build**, which is 5–7 days: see the
-revised sizing in §9. Two things to hold on to even so:
-
-- The ceiling is a ceiling. 8 × 8 is flat at ≈ 21 µs a band, so if it ever
-  becomes 8 × 16 it is 3.9 ms and §6 comes back. The cost is linear in
-  `analyzers × bands` and nothing else — that is the number to watch.
-- Pooling is cheap to add later. The state is already per-band numpy arrays
-  and `_reshape` already re-lays them along an index list, so WP F does not
-  get harder by being deferred.
-
-### 6.2 The GPU [V]
+### 6.3 The GPU [V]
 
 **No, and not because of the hardware.** Three independent reasons, each
-sufficient on its own.
+sufficient on its own. This is recorded for the line it draws, not because
+anything at 8 × 8 needs it.
 
 **There is no compute shader on this rig.** `app.py` asks GLFW for OpenGL
 **3.3 core** and every shader is `#version 330`; there is no `compute_shader`
@@ -326,10 +330,11 @@ clear: if the band count went to thousands (a per-pixel spectrogram feeding a
 shader), or if the lanes only ever fed `u_levels` and never a param, so there
 were no readback. Neither is this.
 
-**Better levers than a GPU, in order**, if numpy ever stops being enough:
+**Better levers than a GPU, in order**, if numpy ever stops being enough — and
+at 8 × 8 it has not:
 
-1. **Pool the band axis** (WP F) — measured, 6.7× at 8 × 8, pure numpy, no new
-   dependency, bit-exact.
+1. **Pool the band axis** (WP F, §6.2) — measured, 6.7× at 8 × 8, pure numpy,
+   no new dependency, bit-exact.
 2. **A scalar JIT** on the band loop — numba or Cython. This workload is
    exactly what they are good at (dependent scalar math over a short loop) and
    would likely beat the pooled numpy, since it has no per-op overhead at all.
@@ -338,9 +343,14 @@ were no readback. Neither is this.
    not first.
 3. **A worker thread** for the rack. Least attractive: the arrays are far too
    small for numpy to release the GIL usefully, and it would put the lanes a
-   frame behind, which is the one thing §6.2 says they cannot be.
+   frame behind, which is the one thing this section says they cannot be.
 
-## 7. The parity constraint [M]
+## 7. The parity constraint — not live in this build [M]
+
+**Nothing in the build touches `Analyzer.step`, so the reference parity is
+untouched and this section is moot** (§6.1). It is kept because it is the
+reason WP A and WP F must never be taken casually, and because the measurement
+below is the one that would decide them.
 
 `tests/audio/test_reference_parity.py::test_the_legacy_layout_moves_bit_for_bit_like_the_reference_chain`
 asserts `np.array_equal(old.inp, new.inp)` and `np.array_equal(old.out, new.out)`
@@ -373,7 +383,7 @@ grouping bands by `fn`; `trem` (`math.sin` of a per-band phase) and `sprg`
 (`motion.spring`) stay a scalar loop over just the bands that use them.
 
 The alternative — relax the test to a tolerance — is the owner's call, not
-this plan's, and it should not be needed.
+this plan's, and at this ceiling it never arises.
 
 ## 8. Everything that assumes one analyzer [V]
 
@@ -384,7 +394,7 @@ The inventory, since this is what the sizing is made of. 13 modules under
 |---|---|---|
 | `audio.AudioEngine` | one source, one mono ring, one chain | becomes the rack; mode/transport move per-input |
 | `audio.input_devices` | 1 channel a device | read `max_input_channels` |
-| `analyzer.Analyzer.step` | a Python band loop | §6 step 1 |
+| `analyzer.Analyzer.step` | a Python band loop | **nothing** — 21 µs a band is affordable at 8 × 8 (§6.1) |
 | `analyzer.scene_rows` / `scene_strip` | `band.{i}.{key}`, 3 segments | the role parser, §4 |
 | `params.build_meta` / `build_bands` | one `chain()`, one `band.*` block | per analyzer, rebuilt per analyzer |
 | `params.SHARED_META_GROUPS` | `band` is one group | stays one group, wider ids |
@@ -416,34 +426,40 @@ Sizes are **engineering days of focused work including tests**, assuming the
 house rules are honoured (a DECISIONS row per decision, ARCHITECTURE's tables
 updated, a hand check where only a person at the rig can judge).
 
+Sized for the **8 analyzers × 8 bands** ceiling, so the two vectorisation
+packages are out of the build (§6.1).
+
 | WP | What | Size | Depends on |
 |---|---|---|---|
-| **A** | **Vectorise `Analyzer.step`** over the band axis, bit-exact (§6 step 1, §7). RMS as a matmul, linear magnitude kept beside dB. No API change, no file change. *Not needed at an 8 × 8 ceiling (§6.1); barely pays below 16 bands.* | **2–3 d** | — |
 | **B** | **Multichannel capture.** `audio-in` device kind, `max_input_channels` read, the 2-D channel bus, the file player and media mix as bus channels. One interface, no analyzer changes: analyzer 1 taps channel 1. | **2–3 d** | — |
 | **C** | **The mixer.** Taps as `(channel, gain)`, the `M[A, C]` matmul, `[[analyzers]]` in `config.toml` with its watch, gains as shared meta params, the panel's tap strip. | **3–4 d** | B |
-| **D** | **The rack and the naming.** `AudioRack` replaces `Host.audio`; the `band.<role>.{i}.*` parser; `lane@<role>`; `Device.send(reg, rack)`; `Router.modulate` taking the rack; `sink_values` qualified; the lane pickers grouped by analyzer; the file-format mapping, backup and old-show test. | **5–7 d** | A, C |
-| **E** | **The panel.** An analyzer picker; the band editor, meters, strip and GRAPH node per analyzer; `graphview` one node an analyzer; which analyzer feeds `u_levels` and the bridge. | **4–5 d** | D |
-| **F** | **Pool the band axis** across analyzers (§6 step 2). Only if the Mac measurement after D says it is needed — at 8 × 8 it is not (§6.1). Deferring costs nothing. | **3–4 d** | D |
-| **G** | **Docs, decisions, hand checks.** ARCHITECTURE §1 and §5, DECISIONS' Audio section, DEBT for anything cut, the hand checks only the rig can answer (an 18i20 plugged in, 12 analyzers running a set). | **1–2 d** | all |
+| **D** | **The rack and the naming.** `AudioRack` replaces `Host.audio`; the `band.<role>.{i}.*` parser; `lane@<role>`; `Device.send(reg, rack)`; `Router.modulate` taking the rack; `sink_values` qualified; the file-format mapping, backup and old-show test. | **5–7 d** | C |
+| **E** | **The panel.** An analyzer picker; the band editor, meters, strip and GRAPH node per analyzer; the lane pickers grouped by analyzer; `graphview` one node an analyzer; which analyzer feeds `u_levels` and the bridge; the history ring only for the shown analyzer (§6.1). | **3–4 d** | D |
+| **G** | **Docs, decisions, hand checks.** ARCHITECTURE §1 and §5, DECISIONS' Audio section, DEBT for anything cut, the hand checks only the rig can answer (an 18i20 plugged in, eight analyzers running a set). | **1–2 d** | all |
 
-**Total: 17–24 days without the pool, 20–28 with it.** Three to five weeks of
-one person's full attention; call it **six to eight weeks** at a realistic
-pace alongside everything else.
+**Total: 14–20 days.** Three to four weeks of one person's full attention;
+call it **five to seven weeks** at a realistic pace alongside everything else.
 
-**At an 8 × 8 ceiling (§6.1), WP A and WP F both drop out: 12–17 days.** The
-history-for-the-shown-analyzer line goes into WP E. That is the sizing to use
-unless the band count per analyzer is going above about twelve.
+Not in the build, and sized only so the cost of changing the ceiling is on
+the record:
 
-Two cuts are available if that is too much:
+| WP | What | Size |
+|---|---|---|
+| ~~**A**~~ | Vectorise `Analyzer.step` inside one analyzer. Out twice over: not needed at 1.90 ms, and it barely pays at 8 bands (§6.2). | 2–3 d |
+| ~~**F**~~ | Pool the band axis across analyzers (§6.2). 1.90 → 0.60 ms. Only if the band count rises; deferring costs nothing. | 3–4 d |
 
-- **A + B alone (4–6 d)** gives a *faster* single analyzer and an 18i20 whose
-  channel 1 it can listen to. No second analyzer. This is the cheapest thing
-  that is genuinely useful, and nothing in it is thrown away later.
-- **A + B + C + D, no E (12–17 d)** gives 12 working analyzers addressable
-  from routes, the APC40 and a show, with the panel only able to edit
-  analyzer 1. Usable at a rig that is driven from the desk.
+Two cuts, if 14–20 days is too much:
+
+- **B alone (2–3 d)** — an 18i20 the one analyzer can listen to on any one of
+  its channels. No second analyzer, no mixer. The cheapest genuinely useful
+  thing, and nothing in it is thrown away later.
+- **B + C + D, no panel (10–14 d)** — eight working analyzers addressable from
+  routes, the APC40 and a show, with the panel only able to edit analyzer 1.
+  Usable at a rig driven from the desk.
 
 ## 10. Decisions wanted from the owner
+
+Four open, one moot, one answered.
 
 1. **The param spelling.** `band.<role>.{i}.{knob}` with a non-decimal role
    (§4, [Rec]), against `band.{a}.{i}.{knob}` with a numeric analyzer index
@@ -451,40 +467,52 @@ Two cuts are available if that is too much:
    second keeps analyzer names out of the file format.
 2. **One `audio-in` device per interface** (§3, [Rec]) — or the rack opens
    PortAudio itself and stays off the device list.
-3. **Keep the reference parity bit-exact** (§7, [Rec]) at ≈ 0.13 ms for 192
-   bands, against relaxing the test to a tolerance.
+3. ~~Keep the reference parity bit-exact?~~ **Moot** — nothing in the build
+   touches `Analyzer.step` (§7). It only becomes a question again with WP A
+   or WP F, and §7 holds the measurement that would settle it.
 4. **Where the mix lives** (§5, [Rec]): channels and roles rig, gains shared
    meta, nothing in a patch.
 5. **Which analyzer feeds `u_levels`** (the pattern shaders read 8 lanes) and
    **which goes out the bridge**. Simplest answer is analyzer 1; the
    alternative is a `band.shader` / `band.bridge` picker.
-6. **The ceiling is 8 analyzers × 8 bands** (the owner, 2026-12-01: a peak,
-   not a steady state). Taken, and §6.1 is the consequence: 1.90 ms a frame as
-   the code stands, so WP A and WP F drop and the build is 12–17 days. The
-   open part is only **whether 8 bands is really the per-analyzer ceiling** —
-   at 16 it is 3.9 ms and §6 comes back.
+**Answered.**
+
+6. ~~How many is the real target?~~ **Eight analyzers × eight bands, both
+   ceilings** (the owner, 2026-12-01; the analyzer count a peak, not a steady
+   state). §6.1 is the consequence: 1.90 ms a frame as the code stands, WP A
+   and WP F out of the build, 64 lanes across the rack, and the parity problem
+   in §7 moot. The sizing in §9 is this answer's.
 
 ## 11. Risks
 
-- **Bit-exactness** (§7). Mitigated and measured, but it is the thing most
-  likely to turn a one-day WP A into three.
+- ~~**Bit-exactness**~~ (§7). **Gone from this build.** Nothing touches
+  `Analyzer.step`, so the frozen-reference parity cannot move. It returns only
+  with WP A or WP F.
 - **Shows are a file format.** `band.*` is shared meta, so every id decision
   reaches saved shows. The mapping, the backup and the end-to-end old-file
   test are not optional.
 - **Hot reload.** The rack, the bus and the mix matrix are new fields on live
   objects, which hot reload does not backfill: these PRs say **restart**.
   New modules go into `hotreload.MODULES` beside `bands, analyzer, audio`.
+- **The ceiling is load-bearing.** The whole 14–20 day sizing rests on
+  8 × 8 = 1.90 ms. Because cost is linear in `analyzers × bands`, raising the
+  bands per analyzer to 16 doubles it and pulls WP F (3–4 d) back in. Raising
+  the *analyzer* count alone is cheaper than raising the band count, since the
+  panel and lane-picker work in WP E scales with the product too.
 - **The device the owner actually has.** Everything above is measured on a
   Linux container with no interface attached. The 18i20's channel count,
   whether CoreAudio hands all 18 channels on one stream, the real block size
-  and the real Mac cost of WP A are **hand checks**, and WP B should start
-  with them.
+  and the real Mac cost of the rack at 8 × 8 are **hand checks**, and WP B
+  should start with them.
 - **PortAudio has no channel subset** in `sounddevice`'s plain API: the stream
   opens all 18 inputs and the selection happens in software. At 48 kHz that is
   6.9 MB/s, which is nothing, but it means an interface's full channel count
   is always being carried.
-- **Lane sprawl in the UI.** 192 entries in a flat picker is unusable. WP E
-  has to group by analyzer, and that is a design question, not a mechanical one.
+- **Lane sprawl in the UI.** 64 entries across the rack — eight analyzers of
+  eight — is far better than the 192 a 12 × 16 ceiling would have given, but a
+  flat picker of 64 is still poor. WP E has to group by analyzer, and that is a
+  design question, not a mechanical one. It is now the largest piece of
+  judgement left in the build.
 
 ## 12. Not in this plan
 
