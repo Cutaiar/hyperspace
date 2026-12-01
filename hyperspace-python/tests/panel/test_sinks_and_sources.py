@@ -1,0 +1,161 @@
+# ruff: noqa: F811 — `rig` is support.ui_shell's fixture, taken as each test's argument
+"""Learn sink, the FACES section's + source and ROUTING's add: how a param is sent out and how a
+push is added into the loaded patch."""
+
+import json
+
+import pytest
+from support.fx import PageRig
+from support.ui_shell import frame
+from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
+from support.undo import boot, settle
+
+from hyperspace import patterns, routing, ui, ui_patterns, ui_routing, undo
+from hyperspace.motion import DEFAULT_ROUTE_FEEL
+from hyperspace.routing import Binding, Bindings, Router
+
+from ._8 import run_scenario
+
+
+@pytest.fixture()
+def rig(shell_rig):
+    return shell_rig
+
+
+class FacesRig(PageRig):
+    """PageRig with the FACES page in its frame, at the page's own width, and the links' rects
+    recorded too."""
+
+    def __init__(self, tmp_path, monkeypatch, r=None):
+        super().__init__(tmp_path, monkeypatch, r)
+        imgui = self.imgui
+        real = imgui.invisible_button
+
+        def rec(label, *a, **k):
+            out = real(label, *a, **k)
+            lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+            self.rects[label.split("##", 1)[-1]] = (lo.x, lo.y, hi.x, hi.y)
+            return out
+        monkeypatch.setattr(imgui, "invisible_button", rec)
+
+    def frame(self) -> None:
+        from hyperspace.ui import PANEL_W
+
+        imgui = self.imgui
+        self.rects.clear()
+        self.texts.clear()
+        self.wrapped.clear()
+        imgui.new_frame()
+        imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+        imgui.set_next_window_size(imgui.ImVec2(PANEL_W, self.size[1]))
+        imgui.begin("page", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_move)
+        ui_patterns.page(self.panel, 1 / 60)
+        imgui.end()
+        imgui.end_frame()
+
+
+@pytest.fixture()
+def faces(tmp_path, monkeypatch):
+    r = FacesRig(tmp_path, monkeypatch)
+    r.panel.router = Router(r.reg, Bindings([]))
+    r.reg["view.faces"].set(True)
+    yield r
+    r.close()
+
+
+def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monkeypatch):
+    faces.reg["ui.page"].set(ui.PAGE_KEYS.index("faces"))
+    faces.reg["view.pattern"].set(4)
+    names = faces.panel.audio.chain.band_names
+    assert ui_patterns.suggest(faces.panel, 0) == ("lane:0", names[0])
+    assert ui_patterns.suggest(faces.panel, patterns.HUE) == ("lfo:0", "LFO 1")
+    assert ui_patterns.suggest(faces.panel, patterns.SPREAD) == ("lfo:1", "LFO 2")
+    asked = []
+    real = ui_routing.add_route
+    monkeypatch.setattr(ui_routing, "add_route",
+                        lambda panel, pid, **kw: (asked.append((pid, kw)), real(panel, pid, **kw))[1])
+    faces.frame()
+    faces.click("route.pattern.mod.0")
+    assert asked == [("pattern.mod.0", {"source": "lane:0", "depth": ui_patterns.ROUTE_DEPTH})]
+    (b,) = faces.panel.router.table.routes_to("pattern.mod.0")
+    assert (b.source, b.op, b.value) == ("lane:0", "push", ui_patterns.ROUTE_DEPTH)
+    assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("faces")
+    faces.frame()
+    assert "drv.pattern.mod.0" in faces.rects and "route.pattern.mod.0" not in faces.rects
+
+
+def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
+    table = faces.panel.router.table
+    table.add(Binding("lane:1", "pattern.mod.1", "push", 0.5))
+    faces.reg["view.pattern"].set(1)
+    said = ui_patterns.drivers(faces.panel, "pattern.mod.1")
+    assert said.startswith("lane 1 pushes +0.5") or "pushes +0.5" in said
+    faces.frame()
+    assert "drv.pattern.mod.1" in faces.rects
+    assert "drv.pattern.mod.0" not in faces.rects                   # nothing on SCALE
+    faces.click("drv.pattern.mod.1")
+    assert faces.reg["ui.page"].value == ui.PAGE_KEYS.index("routing")
+    assert ui_routing._state(faces.panel)["find"] == "pattern.mod.1"
+
+
+def _a_meta_control_on_an_input_is_named_and_nothing_is_offered(faces):
+    table = faces.panel.router.table
+    table.bindings.append(Binding("cc:0:48", "pattern.mod.3", "abs", layer="global"))
+    faces.reg["view.pattern"].set(4)
+    assert ui_patterns.drivers(faces.panel, "pattern.mod.3").endswith("sets it")
+    faces.frame()
+    assert "drv.pattern.mod.3" in faces.rects and "route.pattern.mod.3" not in faces.rects
+
+
+@pytest.mark.parametrize("scenario", [
+    _an_undriven_input_offers_the_conventions_source_and_stays_here,
+    _a_routed_input_shows_its_source_and_a_click_opens_routing,
+    _a_meta_control_on_an_input_is_named_and_nothing_is_offered,
+], ids=lambda f: f.__name__.lstrip("_"))
+def test_the_faces_source_chip_adds_a_push_through_the_table(request, scenario):
+    run_scenario(request, scenario)
+
+
+def _with_router(rig, tmp_path):
+    table = Bindings.factory(path=routing.bindings_path(tmp_path))
+    table.set_routes(routing.legacy6_routes())     # a house preset's performer rows
+    rig.panel.router = Router(rig.reg, table)
+    return rig.panel.router
+
+
+def test_routing_add_lands_a_lane_push_and_delete_removes_only_it(rig, tmp_path):
+    panel, reg = rig.panel, rig.reg
+    router = _with_router(rig, tmp_path)
+    frame(panel, "routing")
+    b = ui_routing.add_route(panel, "view.bright", depth=0.5)
+    assert b.source == "lane:0" and b.op == "push" and b.value == 0.5
+    assert b.motion == DEFAULT_ROUTE_FEEL        # a new route is the smooth spring
+    assert router.table.routes_to("view.bright") == [b]
+    frame(panel)
+    reg["band.select"].set(3)
+    b2 = ui_routing.add_route(panel, "camera.zoom", depth=-0.25)
+    assert b2.source == "lane:3" and b2.value == -0.25
+    frame(panel)
+    router.table.remove(b)
+    assert not router.table.routes_to("view.bright") and b2 in router.table.routes()
+    frame(panel)
+
+
+def test_learn_sink_writes_a_session_row_with_no_question_undo_or_dirt(tmp_path):
+    home = tmp_path / "home"
+    r = boot(home)
+    try:
+        settle(r)
+        steps = len(r.undo.stack)
+        assert not r.lib.is_dirty("loadable")
+        row = r.learn.learn_sink("view.bright", "bridge:2")
+        assert (row.source, row.target, row.op) == ("param:view.bright", "bridge:2", "send")
+        assert row in r.table.sinks()
+        doc = json.loads(routing.bindings_path(home).read_text())
+        assert {"source": "param:view.bright", "target": "bridge:2", "op": "send"} in doc["bindings"]
+        assert r.learn.pending is None and r.learn.pair_ask is None and not r.learn.refused
+        settle(r)
+        assert len(r.undo.stack) == steps
+        assert not r.lib.is_dirty("loadable")
+    finally:
+        undo.install(None)

@@ -1,0 +1,254 @@
+"""The scene pass: solid then see-through, depth, the cut-through blend and each
+scene its own camera."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+from support.camera import _draw, _view
+
+from hyperspace import graph as G
+from hyperspace.overlay import Output
+from hyperspace.view import BackdropState, EyeState, ViewState
+
+moderngl = pytest.importorskip("moderngl")
+
+VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
+
+
+class Rig:
+    """A renderer on an RGBA texture target of size (w, h), read back as arrays."""
+
+    def __init__(self, ctx, w, h, bg_alpha=1.0):
+        from hyperspace.render import Renderer
+
+        self.ctx, self.w, self.h = ctx, w, h
+        self.tex = ctx.texture((w, h), 4)
+        self.fbo = ctx.framebuffer(color_attachments=[self.tex])
+        self.r = Renderer(ctx)
+        self.r.bg_alpha = bg_alpha
+        self.s = ViewState(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+
+    def frame(self, t=0.0):
+        self.fbo.use()
+        self.ctx.viewport = (0, 0, self.w, self.h)
+        self.r.draw(self.s, self.w, self.h, t_now=t)
+        self.s.ang[3] += 0.03
+
+    def read(self):
+        return np.frombuffer(self.fbo.read(components=4), dtype=np.uint8).reshape(
+            self.h, self.w, 4).copy()
+
+    def release(self):
+        self.fbo.release()
+        self.tex.release()
+
+
+def _ink(img) -> int:
+    return int(img[..., :3].sum())
+
+
+@pytest.mark.slow
+def test_an_opacity_at_zero_takes_its_layer_away_and_one_changes_nothing(ctx):
+    from hyperspace.render import render_offscreen
+
+    def frame(**kw):
+        s = ViewState(shape=3, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, **kw)
+        return render_offscreen(s, 320, 240, ctx=ctx, t_now=0.0)
+
+    both = frame()
+    assert (frame(lines_alpha=1.0, points_alpha=1.0) == both).all()
+    lines_only = frame(points=False)
+    points_only = frame(lines=False)
+    assert (frame(points_alpha=0.0) == lines_only).all()
+    assert (frame(lines_alpha=0.0) == points_only).all()
+    half = frame(points=False, lines_alpha=0.5)
+    assert 0 < int(half.sum()) < int(lines_only.sum())
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("zoom", [0.5, 2.0])
+def test_on_the_fitted_field_the_strokes_scale_with_the_copies(ctx, zoom):
+    """Fit frames the copy (its scale is never under the framed size, as a
+    zoom under 1 does not shrink a fitted field): the fitted copies are
+    larger than the framed size, so in world space they draw heavier ink than the
+    same frame in screen space, whatever the zoom."""
+    world, _ = _draw(ctx, _view(lines=True, zoom=zoom, bright=1.6, inst_fit=True))
+    screen, _ = _draw(ctx, _view(lines=True, zoom=zoom, bright=1.6, inst_fit=True,
+                                 screen_strokes=True))
+    assert _ink(world) > _ink(screen)
+
+
+@pytest.mark.slow
+def test_only_a_shapes_corners_are_dotted(ctx):
+    # the snub icosidodecadodecahedron's V holds its 60 corners and then the
+    # 60 points where its pentagrams' edges cross, which only its faces use
+    # (geometry.geom's "corners"): a dot — one quad, six vertices — on each
+    # corner and none on a crossing; a shape without them dots every row
+    from hyperspace.geometry import geom, shape_index
+    from hyperspace.render import Renderer
+
+    fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((300, 200))])
+    fbo.use()
+    ctx.viewport = (0, 0, 300, 200)
+    r = Renderer(ctx)
+    snub, cube = shape_index("Snub icosidodecadodecahedron"), shape_index("Cube")
+    r.draw(ViewState(shape=snub, **VIEW), 300, 200)
+    assert geom(snub)["n"] == 120 and r._point_verts == 60 * 6
+    r.draw(ViewState(shape=cube, **VIEW), 300, 200)
+    assert r._point_verts == geom(cube)["n"] * 6
+    fbo.release()
+
+
+@pytest.mark.slow
+def test_the_shapes_depth_is_its_nearest_visible_surface(ctx):
+    """With a depth attachment the colour is exactly the frame without one
+    (the see-through shape is painter-sorted, never depth-tested against
+    itself), and the depth holds the shape where its strokes are over the
+    threshold; a faint shape writes none."""
+    from hyperspace.render import DEPTH_ALPHA
+
+    s = _view(shape=3, lines=True, faces=True, bright=1.6)
+    plain, _ = _draw(ctx, s)
+    col, z = _draw(ctx, s, depth=True)
+    assert np.array_equal(plain, col)
+    lit = z < 1.0
+    assert lit.any() and (col[lit][:, :3].max(axis=1) > 0).all()
+    assert 0.5 < z[lit].min() < 1.0
+    faint = _view(shape=3, lines=True, faces=True, bright=0.05)
+    _, z = _draw(ctx, faint, depth=True)
+    assert (z == 1.0).all() and DEPTH_ALPHA > 0.05
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("lines,points", [(True, False), (False, True), (True, True)])
+@pytest.mark.parametrize("zoom", [0.5, 2.0])
+def test_world_strokes_scale_with_the_zoom_and_screen_strokes_do_not(ctx, lines, points, zoom):
+    """At zoom 1 both stroke spaces draw the same bytes; off it the world-space
+    strokes thicken (zoom 2) or thin (zoom 0.5) with the shape while the screen-space
+    ones keep their pixel weight; on the fitted field (the zoom in the copy's
+    scale) the screen-space frame is the zoom-1 frame."""
+    for shape in (0, 3):
+        for bright in ({}, {"bright": 1.6}):
+            one = {"shape": shape, "lines": lines, "points": points, "zoom": 1.0, **bright}
+            w1, _ = _draw(ctx, _view(**one))
+            s1, _ = _draw(ctx, _view(screen_strokes=True, **one))
+            assert np.array_equal(w1, s1)
+        kw = {"shape": shape, "lines": lines, "points": points, "bright": 1.6}
+        world, _ = _draw(ctx, _view(zoom=zoom, **kw))
+        screen, _ = _draw(ctx, _view(zoom=zoom, screen_strokes=True, **kw))
+        assert not np.array_equal(world, screen)
+        if zoom > 1:
+            assert _ink(world) > _ink(screen)
+        else:
+            assert _ink(world) < _ink(screen)
+        fit1, _ = _draw(ctx, _view(zoom=1.0, screen_strokes=True, inst_fit=True, **kw))
+        fitz, _ = _draw(ctx, _view(zoom=zoom, screen_strokes=True, inst_fit=True, **kw))
+        assert np.array_equal(fit1, fitz)
+
+
+def _section(b: str) -> dict:
+    nodes = [] if b == "backdrop" else [{"kind": "backdrop", "instance": int(b.split(".")[1])}]
+    return {"frame": "wired", "nodes": nodes, "wires": [
+        {"from": "pattern", "to": "shape.faces"}, {"from": "shape", "to": "scene.geometry"},
+        {"from": "scene", "to": f"{b}.scene"}, {"from": "pattern", "to": f"{b}.image"},
+        {"from": b, "to": "output.all.image"}]}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("alpha", [1.0, 0.4, 0.0])
+def test_a_second_backdrop_draws_as_the_first_at_its_own_alpha(alpha):
+    from hyperspace.render import render_offscreen
+    one = render_offscreen(ViewState(faces=True, pattern=1, backdrop_alpha=alpha), 160, 100,
+                           wiring=G.read_graph(_section("backdrop")).wiring())
+    two = render_offscreen(ViewState(faces=True, pattern=1, backdrop_alpha=0.9,
+                                     backdrops={"backdrop.2": BackdropState(alpha=alpha)}),
+                           160, 100, wiring=G.read_graph(_section("backdrop.2")).wiring())
+    assert np.array_equal(one, two)
+
+
+@pytest.mark.slow
+def test_cut_through_is_taken_only_on_a_see_through_window(ctx):
+    """On an opaque ground — window and fullscreen — faces leave every pixel
+    at alpha 255 whether cut-through is on (the default) or off, and the fills
+    still draw. In overlay mode's see-through ground cut-through on lets the
+    fills lower the window's alpha below the ground's; off, alpha composites
+    over the ground and never drops below it."""
+    rig = Rig(ctx, 256, 256, bg_alpha=Output(None, None).bg_alpha)   # window mode: 1
+    rig.s.faces, rig.s.lines, rig.s.points = True, True, False
+    assert rig.s.cut_through
+    for cut in (True, False):
+        rig.s.cut_through = cut
+        rig.frame()
+        out = rig.read()
+        assert (out[..., 3] == 255).all(), f"cut_through={cut} let the desktop through"
+        assert out[..., :3].max() > 0, "the fills must still draw"
+    rig.release()
+
+    out_ = Output(None, None, allowed=True)   # [output] overlay = true
+    out_.overlay, out_.bg = True, 0.6
+    rig = Rig(ctx, 256, 256, bg_alpha=out_.bg_alpha)
+    ground = round(0.6 * 255)
+    rig.s.faces, rig.s.lines, rig.s.points = True, False, False
+    rig.s.cut_through = True
+    rig.frame()
+    assert rig.read()[..., 3].min() < ground - 2, "in overlay the fills must cut the alpha"
+    rig.s.cut_through = False
+    rig.frame()
+    out = rig.read()
+    assert out[..., 3].min() >= ground - 1
+    assert out[..., :3].max() > 0
+    rig.release()
+
+
+def _two_scenes() -> dict:
+    """One shape seen by two scenes, each into its own output."""
+    return {"frame": "wired", "nodes": [{"kind": "scene", "instance": 2}], "wires": [
+        {"from": "shape", "to": "scene.geometry"}, {"from": "shape", "to": "scene.2.geometry"},
+        {"from": "scene", "to": "output.1.image"}, {"from": "scene.2", "to": "output.2.image"}]}
+
+
+@pytest.mark.slow
+def test_two_scenes_pose_a_shared_shape_once_and_draw_it_through_each_eye(ctx):
+    from hyperspace.outputs import Switches, View
+    from hyperspace.render import Renderer
+
+    w, h = 240, 160
+    r = Renderer(ctx)
+    r.wiring = G.read_graph(_two_scenes()).wiring()
+    poses = []
+    real = r.pose_shape
+
+    def counted(*a, **k):
+        poses.append(1)
+        return real(*a, **k)
+
+    r.pose_shape = counted
+    fbos = [ctx.framebuffer(color_attachments=[ctx.renderbuffer((w, h), 4)]) for _ in range(2)]
+    views = [View(Switches(), (w, h), target=f) for f in fbos]
+
+    def frame(eye2, k=0):
+        s = ViewState(shape=3, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"],
+                      lines=True, points=True, eyes={"scene.2": eye2})
+        before = len(poses)
+        r.draw_outputs(s, w, h, 1.0, views, t_now=2.0 + k / 60)
+        assert len(poses) == before + 1 and r.stats["posed"] == 1   # once a frame, not a scene
+        assert ctx.error == "GL_NO_ERROR"
+        return [np.frombuffer(f.read(components=4), dtype=np.uint8).copy() for f in fbos]
+
+    try:
+        first, second = frame(EyeState(eye_yaw=0.6, eye_distance=6.0))
+        a, b = r.scene_pass_of("scene"), r.scene_pass_of("scene.2")
+        assert a is not b and a.target is not b.target and a.cover is not b.cover
+        assert a.target.tex is not None and a.target.tex is not b.target.tex
+        assert isinstance(b.eye, EyeState) and b.eye.eye_yaw == 0.6
+        assert first.max() > 0 and second.max() > 0
+        assert not np.array_equal(first, second)    # each through its own eye
+        again, _ = frame(EyeState(eye_yaw=0.6, eye_distance=6.0), 1)
+        assert np.array_equal(first, again)
+        kept, moved = frame(EyeState(eye_yaw=-0.9, eye_pitch=0.3, eye_distance=4.0), 2)
+        assert not np.array_equal(moved, second)
+        assert np.array_equal(kept, first)          # the other scene's bytes are alone
+    finally:
+        for f in fbos:
+            f.release()

@@ -1,0 +1,47 @@
+"""The registry rig the routing tests share with other test files."""
+
+from pathlib import Path
+from types import SimpleNamespace
+
+from hyperspace import envelope, hands, lfo, sequencer, tempo
+from hyperspace.analysis import Analyser
+from hyperspace.analyzer import Analyzer, legacy_layout
+from hyperspace.bands import default_params
+from hyperspace.control import Control
+from hyperspace.deck import Mix, register_xfade
+from hyperspace.library import Library
+from hyperspace.overlay import Output
+from hyperspace.params import build_registry
+from hyperspace.view import ViewState
+
+
+def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
+    """A registry over a legacy-layout analyzer; `full` adds the app-level
+    params (panel, audio transport, overlay, themes) the factory table names."""
+    chain = Analyzer(Analyser(sr), default_params(), layout=legacy_layout())
+    control = Control(chain)
+    audio = SimpleNamespace(chain=chain, on=True)
+    view = ViewState()
+    lib = Library(tmp_path) if full else None
+    project = lib.install if full else None
+    reg = build_registry(view, control, audio, project)
+    if full:
+        lib.attach(reg)
+    if full:
+        reg.toggle("ui.panel", "Panel", lambda: True, lambda v: None)
+        reg.toggle("ui.cheatsheet", "Sheet", lambda: True, lambda v: None)
+        reg.trigger("audio.restart", "Restart", lambda: None)
+        reg.trigger("audio.stop", "Stop", lambda: None)
+        reg.toggle("audio.play", "Play", lambda: False, lambda v: None)
+        Output(None, None).register(reg)
+        register_xfade(reg, Mix())
+        clock = tempo.Clock(now=lambda: 0.0)
+        tempo.register(reg, clock)
+        lfos = lfo.LFOs(seed=1)
+        lfo.register(reg, lfos, clock)
+        # the envelopes and the sequencer (seq-demo's ids)
+        envelope.register(reg, envelope.Envelopes(), clock)
+        sequencer.register(reg, sequencer.Sequencer(), clock)
+        hands.register(reg, hands.HandSettings.from_config({}))  # the global track knobs
+    return SimpleNamespace(reg=reg, view=view, control=control, audio=audio, chain=chain,
+                           lib=lib, lfos=lfos if full else None, clock=clock if full else None)

@@ -1,12 +1,12 @@
-"""Patches — a group of nodes and its boundary, as data (plan 40 P1).
+"""Patches — a group of nodes and its boundary, as data.
 
 A **patch** is a loadable patch fragment with a boundary: the nodes of a region of
 the GRAPH page, their values, the wires among them, the routes, desk rows,
 modifiers, voices and macro subscribers among them — and every cable that
 crosses the region's edge. Its file is ``<library>/patches/<slug>.json``,
-``hyperspace.patch/1``, in the loadable patch's own keys plus one, ``ports``::
+``hyperspace.patch/4``, in the loadable patch's own keys plus one, ``ports``::
 
-    {"schema": "hyperspace.patch/1", "name": "acid wash", "note": "…",
+    {"schema": "hyperspace.patch/4", "name": "acid wash", "note": "…",
      "nodes":  [{"kind": "effect", "file": "acid"}, {"kind": "delay"}, …],
      "wires":  [{"from": "acid", "to": "wobble.image"}, …],
      "values": {"fx.acid.speed": 0.4, …},
@@ -36,48 +36,47 @@ not stored twice** (`read`):
   hold) onto one it does, a member macro's base subscriber onto a host
   param, a modifier input read from a host lane.
 
-D5 (the owner's): a patch **drives** a host param through a port, it never
+A patch **drives** a host param through a port, it never
 **sets** one — ``values`` holds only its members' params.
 
 Four functions: `check` (the refusals in words), `read` (the fragment and
 its boundary), `lift` (cut a patch out of a loaded patch's parts: the
 pure half of *save as patch*) and `spawn` (what landing it in another
-loadable patch would add: the pure half of *spawn*, P3 lands it through today's
-doors as one undo step). A leaf like `graphmigrate.py`: pure data in, pure
+loadable patch would add: the pure half of *spawn*, landed through the
+GRAPH page's doors as one undo step). A leaf: pure data in, pure
 data out — it imports `graph`'s names and helpers, `routing`'s `Binding`
 and scheme split and the modifiers' id rule, and nothing of the app.
 `library` imports it (for `check`), never the reverse.
 
-**One format** (plan 50): a patch, a group and a loadable patch are one document
+**One format**: a patch, a group and a loadable patch are one document
 shape (`shape_of`). A *loadable patch* is a patch that fills the whole frame — no
-``ports``, every part replaced when it opens (``hyperspace.preset/10``,
-its own ladder in `graphmigrate`); a *group* is a patch not yet saved
-(its members and its boundary pins: `groupable` is the canvas's rule,
-`select` the save's); a *patch* is ``hyperspace.patch/2`` — ``/1`` plus
-the optional ``group`` key: a **patch of one param group**
-(``{"group": "dream", "values": {…}}``, no canvas part) is what a module
+``ports``, every part replaced when it opens (``hyperspace.loadable/13``);
+a *group* is a patch not yet saved (its members and its boundary pins:
+`groupable` is the canvas's rule, `select` the save's); a *patch* is
+``hyperspace.patch/4``, with the optional ``group`` key: a **patch of one
+param group**
+(``{"group": "camera", "values": {…}}``, no canvas part) is what a module
 loadable patch was, kept under ``<library>/patches/<group>/`` and opened from that
 group's strip as a spawn that replaces the group's values (`spawn`'s
-`Landing.replaces`). Every fragment comes in through `forward`, the one
-ladder (a ``patch/1`` and a ``hyperspace.preset/1`` module preset are read
-as their ``/2``), so a file of any age reaches `check`, `read` and
-`spawn` in today's words.
+`Landing.replaces`). Every fragment comes in through `forward`, which
+reads the current schema only: an older patch or a ``hyperspace.preset/1``
+module preset is refused in words naming tools/migrate_library.py, whose
+ladder (`tools/migration/fragments.py`) lifts it.
 
-**Frame kinds** (wave 3 P1): a patch holds any render node a loadable patch file
+**Frame kinds**: a patch holds any render node a loadable patch file
 holds but the meta controller's own and the look's one camera — the scene, the shape,
-the backdrop, the pattern, a look-back, the dream, hands 1, its layer and
+the backdrop, the pattern, hands 1, its layer and
 its guide as well as what `MAY_HOLD` always named — so a "dream + fx +
-composite" patch exists. No schema moves (the file's keys are as they were;
-an older build's `check` refuses such a file in words). A patch owns of a
+composite" patch exists (the dream is an effect, renamed as
+any is; a second is said by its hook as it runs). The file's keys are the
+same as ever; an older build's `check` refuses such a file in words. A patch owns of a
 frame kind only that kind's params (`_param_rows`: `rot.*` and most of
-`view.*` the shape's, a look-back's `LOOKBACK_KEYS`, the dream the rest of
-`dream.*`; `scene.*` is the band scene's and no node's). What can be made
-twice is renamed as ever (hands 1 lands as `hands.2`, a look-back as
-`lookback.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
+`view.*` the shape's; `scene.*` is the band scene's and
+no node's). What can be made twice is renamed as ever (hands 1 lands as
+`hands.2`); what a frame holds one of (`ONE_PER_FRAME`) keeps its name,
 and a host that already has it refuses the spawn in words, nothing landed
-(`Landing.taken`, `Landing.refusal`) — but for the dream (`REPLACEABLE`,
-wave 3 P2): the conflict sheet asks to replace the host's, whose wires and
-values go (`Landing.replacing`, `graphview.Edit.spawn`).
+(`Landing.taken`, `Landing.refusal`). Nothing is replaced: the kinds a
+host could hold a second of are numbered instead.
 """
 
 from __future__ import annotations
@@ -90,30 +89,30 @@ from typing import Any
 
 from . import envelope as envmod
 from . import graph as G
-from . import graphmigrate, modbank
 from . import lfo as lfomod
+from . import modbank
 from . import modifiers as modmod
+from . import schema as schemawords
 from .groupwords import group_word
-from .lookback import is_lookback_key
 from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_refusal
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# plan 50: `/2` is `/1` plus the optional `group` key (a patch of one param
-# group, what a module preset was). Plan 89: `/3` is `/2` with no copy node —
-# a copy is a slot of its effect (`_slots_step`). Every save writes `/3`; a
-# load reads each through `forward` (the one ladder); an older build refuses it
-VERSION = 3
+# `/4` is what every save writes and the one version a load reads: a
+# `/3` could still hold the retired Hue cycle, look-back or dream, so it is
+# lifted by tools/migrate_library.py (`tools/migration/fragments.py`), as is
+# every older patch and module preset
+VERSION = 4
 SCHEMA = f"{KIND}/{VERSION}"
-READS = (1, 2, 3)
-# a module preset as it was before plan 50 — `hyperspace.preset/1` with a
-# `group` — read through `forward` as a `/2`, never written
+READS = (VERSION,)
+# a module preset — `hyperspace.preset/1` with a `group`: refused, in
+# words naming the tool, never written
 MODULE_KIND, MODULE_VERSION = "hyperspace.preset", 1
-# plan 57 (FQ4): a whole loadable patch's kind since `/11` (`graphmigrate.LOADABLE_KIND`, restated:
-# tests/test_format_lane.py holds them equal)
+# a whole loadable patch's kind since `/11` (`schema.LOADABLE_KIND`, restated)
 LOADABLE_KIND = "hyperspace.loadable"
-# plan 50: the key that makes a patch one param group's, its value the
-# registry group (``"dream"``). Such a patch holds `values` — and, for a
+# the key that makes a patch one param group's, its value the
+# registry group (``"camera"``; a `dream` one is retired, left on
+# disk and never opened — `RETIRED_GROUPS`). Such a patch holds `values` — and, for a
 # group that lays out its own params (the analyzer's bands, `Library.extra`),
 # that group's `layout`: a group patch has no canvas, so the key is the
 # group's — and nothing of the canvas, the rows or the voices
@@ -122,14 +121,16 @@ GROUP_KEYS = ("schema", "name", "note", GROUP_KEY, "values", "layout", "units")
 # the one document shape's three readings (`shape_of`)
 LOADABLE_SHAPE, PATCH_SHAPE, GROUP_SHAPE = "preset", "patch", "group"
 NEWER_WORDS = "{schema} is newer than this build ({newest})"
+OLDER_WORDS = ("{schema} is older than the one patch schema this build reads ({newest}): "
+               f"run {schemawords.MIGRATE_TOOL}. The file is untouched")
 NOT_FRAGMENT_WORDS = "schema {schema!r} is not a {kind}"
 GROUP_EMPTY_WORDS = "group is {value!r}: the key names no param group"
 GROUP_ONLY_WORDS = ("{key}: a patch of one group ({group}) holds values only — no canvas, "
                     "rows or voices")
-# the marker that a patch's depths are measured along the effect tapers
-# (wave 0 T1), as a loadable patch's `units` is — `params.UNITS_KEY`, `DEPTH_UNIT`
+# the marker that a patch's depths are measured along the effect tapers,
+# as a loadable patch's `units` is — `params.UNITS_KEY`, `DEPTH_UNIT`
 # and `DEPTH_TAPER`, spelled here a second time because this module is a
-# leaf (tests/test_retaper.py holds the two spellings equal). A file
+# leaf (tests/library/test_lift_and_spawn.py holds the two spellings equal). A file
 # without it is read as it was by the library's door (`Library.read_patch`,
 # `params.retaper_depths`), never here: `read` and `spawn` are pure
 UNITS_KEY = "units"
@@ -137,35 +138,33 @@ UNITS = {"fx.depth": "taper"}
 # the file's keys, in the order a lift writes them
 KEYS = ("schema", "name", "note", "nodes", "wires", "values", "modifiers", "routes", "desk",
         "macros", "lfos", "envs", "ports", "layout", UNITS_KEY)
-# plan 87: a fragment's members keyed (black is clear) — the loadable patch's
+# a fragment's members keyed (black is clear) — the loadable patch's
 # graph `"keys"` cut to the members, written last and only when one is (so not
 # among `KEYS`, the keys every fragment writes, in order)
 KEYED = "keys"
-# (a patch of one group's keys are `GROUP_KEYS`, plan 50: `check` reads it apart)
+# (a patch of one group's keys are `GROUP_KEYS`: `check` reads it apart)
 
 # what a patch may hold of the render graph: the kinds a loadable patch's section
-# declares (`graph.wire_node_kind(…, wired=True)`), since wave 3 P1 the
+# declares (`graph.wire_node_kind(…, wired=True)`), and the
 # frame's too. Not here: the meta controller's (`FIXTURE_KINDS`), the look's one camera, and
 # what is a name but no node of a wired frame (an echo pin, `fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
             "segment", "hands", "layer", "guide", "scene", "shape", "backdrop", "pattern",
-            "lookback", "dream")
-# what a frame holds one of: never renamed by a spawn (`scene.2` is no node;
-# `dream.2` may be declared but no wire may touch it, D2 of plan 36), so a
-# host that already has one refuses the spawn in words (`Landing.taken`).
+            "lookback", "cloud", "handmask", "bodymask")
+# what a frame holds one of: never renamed by a spawn (`shape.2` is no node),
+# so a host that already has one refuses the spawn in words (`Landing.taken`).
 # Hands 1 is no such thing — every other hands is a new number — nor is a
-# look-back (`lookback.2`)
-ONE_PER_FRAME = ("scene", "shape", "backdrop", "pattern", "dream")
-# (wave 3 P2, row 661) of those, what the conflict sheet may replace rather
-# than refuse. The dream alone for now; a kind added here gets the sheet's row
-# and `Edit.spawn`'s door as they are, fresh values by what the node owns
-REPLACEABLE = ("dream",)
+# look-back (`lookback.2`), the dream (an effect), the backdrop
+# (`backdrop.2`) or the scene (`scene.2`)
+ONE_PER_FRAME = ("shape", "pattern")
+# a scene's eye's keys (`params.EYE_KEYS`, restated: patches never imports the
+# registry)
+EYE_KEYS = ("fov", "distance", "yaw", "pitch")
 # the render nodes the GRAPH page never deletes and a patch never holds —
-# `graphview.spec_name` refuses the camera (the look's one, `CAMERA_KEPT`,
-# plan 43 C2) and the clouds (the meta controller's, `NOT_REMOVABLE`); the windows are
-# refused by kind, `output`. Copied, not imported (graphview is the app's);
-# tests/test_patches.py holds the two lists equal
-FIXTURE_NODES = ("camera", "cloud")
+# `graphview.spec_name` refuses the camera (the look's one, `CAMERA_KEPT`);
+# the windows are refused by kind, `output`. (A point cloud is the patch's own
+# node, held like a matte.) Copied, not imported (graphview is the app's);
+FIXTURE_NODES = ("camera",)
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
 VOICES = (LFO, ENV)
@@ -175,23 +174,22 @@ LANE_ENVS = envmod.LANE_ENVS
 FIRST_ENV = max(LANE_ENVS) + 1
 MACROS = 8                     # macro.1 … macro.8, the meta controller's eight knobs
 # the control-side sources one control drives one param from (the Learn rule:
-# "one axis, one param", plan 18 fork 7) — a patch row on one of these that
-# the host already sends somewhere else is a conflict (P3's sheet). A desk
+# "one axis, one param") — a patch row on one of these that
+# the host already sends somewhere else is a conflict (the conflict sheet). A desk
 # control is judged by `Binding.overlaps` instead; every other scheme (an
 # audio band, an LFO, an OSC fader) may drive any number of params
 ONE_OWNER = ("hand", "axis")
 
-# the refusals' words (P1: name the thing and why)
+# the refusals' words: name the thing and why
 WINDOW_WORDS = "{name} is the meta controller's window; left out — a patch's picture leaves by a port"
 FIXTURE_WORDS = "{name} is the meta controller's; left out"
-CAMERA_WORDS = "{name} is the look's one camera, never a patch's; left out"   # plan 43 C2
+CAMERA_WORDS = "{name} is the look's one camera, never a patch's; left out"
 CHANNEL_WORDS = ("{name} is a media channel, this Mac's files; left out — a patch reads one "
                  "through a port")
 NOT_HELD_WORDS = "{name} is no node a patch holds; left out"
-# (a spawn, wave 3 P1) the single-instance nodes the host already has
+# (a spawn) the single-instance nodes the host already has
 TAKEN_WORDS = ("{name} not spawned: this loadable patch already has {nodes}, and a frame holds one "
                "of each — delete it here first; nothing landed")
-SECOND_DREAM_WORDS = "{name} is a second dream, which no wire may touch (one live dream); left out"
 SEQ_WORDS = "the sequencer is the look's one, never a patch's; left out"
 LANE_ENV_WORDS = ("{name} is a sequencer lane's envelope; left out (a patch's envelope "
                   "spawns as {first} or more)")
@@ -204,12 +202,12 @@ NO_MACRO_NOTE = "{mid}: no free macro — its subscribers not spawned"
 NO_VOICE_NOTE = "{vid}: {why} — not spawned, nor its routes"
 NO_INPUT_NOTE = "{mid}: its input {k} read {vid}, which did not spawn — left empty"
 CROSSES_WORDS = "wire {wire} crosses the edge: a port says it"
-# plan 89: a copy entry in a `/3` (a `/2`'s is moved by the ladder, `_slots_step`)
-COPY_GONE_WORDS = ("{name} is gone (plan 89): an effect draws on another picture by a slot "
+# a copy entry in a `/3` (a `/2`'s is moved by the ladder, `_slots_step`)
+COPY_GONE_WORDS = ("{name} is gone: an effect draws on another picture by a slot "
                    "of its own; left out")
 # a node entry of a kind that is no node a section declares but names a
 # thing a patch may not hold (`check`): said as that thing
-_KIND_WORDS = {"output": WINDOW_WORDS, "camera": CAMERA_WORDS, "cloud": FIXTURE_WORDS,
+_KIND_WORDS = {"output": WINDOW_WORDS, "camera": CAMERA_WORDS,
                "channel": CHANNEL_WORDS, "media": CHANNEL_WORDS, "copy": COPY_GONE_WORDS}
 
 
@@ -221,7 +219,7 @@ def slug(name: str) -> str:
     return s or "untitled"
 
 
-# ---------------------------------------------------------------- one format (plan 50)
+# ---------------------------------------------------------------- one format
 
 def _schema(doc: Mapping) -> tuple[str, int | None]:
     """A document's schema as (kind, version); version None when the
@@ -233,121 +231,38 @@ def _schema(doc: Mapping) -> tuple[str, int | None]:
     return k, int(v) if v.isdigit() else None
 
 
-def _module_step(doc: Mapping) -> dict:
-    """``hyperspace.preset/1`` (a module preset: one group's values) → its
-    ``patch/2``: the same name, note, values and any key beside them (the
-    analyzer's `layout`, the camera's `units`), the `group` kept, the
-    schema the patch's."""
-    out = {"schema": SCHEMA, "name": doc.get("name", ""), **(
-        {"note": doc["note"]} if "note" in doc else {}), GROUP_KEY: doc.get(GROUP_KEY)}
-    out.update((k, v) for k, v in doc.items() if k not in ("schema", "name", "note", GROUP_KEY))
-    return out
-
-
-def _slots_step(doc: Mapping) -> dict:
-    """``patch/2`` → ``patch/3`` (plan 89): its copies made slots of their
-    effects (`graphmigrate.slots_of_copies`, the loadable patch's rule): the
-    entries, the wires, `keys`, a boundary port's own end (`to` / `from`)
-    renamed, and a copy's canvas place dropped (its effect's node has one).
-    A copy of an effect the patch does not hold is dropped with its wires."""
-    out = {**dict(doc), "schema": f"{KIND}/3"}
-    section = {k: doc[k] for k in ("nodes", "wires", KEYED) if k in doc}
-    got, renames, _notes = graphmigrate.slots_of_copies(section)
-    if got is section:
-        return out
-    out.update(got)
-    # (the copy's `key.<copy>.*` knobs and canvas mentions elsewhere, the slot's)
-    for k in ("values", "routes", "desk", "macros", "modifiers"):
-        if k in out:
-            out[k] = graphmigrate.retarget_copies(out[k], renames)
-    copies = {f"render:{graphmigrate.copy_name(e)}" for e in doc.get("nodes") or ()
-              if isinstance(e, Mapping) and e.get("kind") == "copy"}
-    if isinstance(doc.get("layout"), Mapping):
-        out["layout"] = {k: v for k, v in doc["layout"].items() if k not in copies}
-    ports = []
-    for p in doc.get("ports") or ():
-        if isinstance(p, Mapping):
-            p = dict(p)
-            if isinstance(p.get("from"), str):
-                p["from"] = renames.get(p["from"], p["from"])
-            if isinstance(p.get("to"), str):
-                node, _, port = p["to"].rpartition(".")
-                if node in renames:
-                    p["to"] = f"{renames[node]}.{port}"
-        ports.append(p)
-    if "ports" in doc:
-        out["ports"] = ports
-    return out
-
-
-# the ladder's steps: (kind, version) → that document one version on, in
-# the patch's kind (a module preset's one step lands it on `/2` at once)
-STEPS = {
-    (KIND, 1): lambda doc: {**dict(doc), "schema": f"{KIND}/2"},   # /2 is /1 plus `group`
-    (KIND, 2): _slots_step,                                       # /3: copies are slots
-    (MODULE_KIND, MODULE_VERSION): _module_step,
-}
-
-
 def forward(doc: Mapping) -> dict:
-    """The one ladder for a fragment (plan 50): a ``patch/1``, a ``patch/2``
-    or a module preset (``hyperspace.preset/1`` with a `group`) → its
-    ``patch/3`` (plan 89), step by step (`STEPS`), a copy — the input is never
-    changed. A whole loadable patch (``hyperspace.preset/2`` and up) is no fragment:
-    its ladder is `graphmigrate`'s, so it is refused here, as is anything
-    newer than this build or of another kind (ValueError, in words)."""
+    """A fragment (a patch, or a patch of one group) as this build reads
+    it: a ``patch/4``, a copy — the input is never changed. Anything else is
+    a ValueError, in words: an older patch or a module preset names the tool
+    that lifts it (`schema.old_words`), a newer one says so, and a whole
+    loadable patch is no fragment."""
     kind, version = _schema(doc)
-    if kind == MODULE_KIND and version == MODULE_VERSION and isinstance(
-            doc.get(GROUP_KEY), str):
-        return STEPS[(kind, version)](doc)
+    got = doc.get("schema") if isinstance(doc, Mapping) else None
+    if kind == KIND and version == VERSION:
+        return dict(doc)
+    if kind == KIND and version is not None and version > VERSION:
+        raise ValueError(NEWER_WORDS.format(schema=got, newest=SCHEMA))
+    if (kind == KIND and version is not None) or (
+            kind == MODULE_KIND and version == MODULE_VERSION
+            and isinstance(doc.get(GROUP_KEY), str)):
+        raise ValueError(OLDER_WORDS.format(schema=got, newest=SCHEMA))
     if kind == MODULE_KIND and version is not None and version > MODULE_VERSION and isinstance(
             doc.get(GROUP_KEY), str):
         # (one group's values under a later module schema: a newer build's)
-        raise ValueError(NEWER_WORDS.format(schema=doc.get("schema"), newest=SCHEMA))
-    if kind != KIND or version is None:
-        raise ValueError(NOT_FRAGMENT_WORDS.format(schema=doc.get("schema")
-                                                   if isinstance(doc, Mapping) else None,
-                                                   kind=KIND))
-    if version > VERSION:
-        raise ValueError(NEWER_WORDS.format(schema=doc.get("schema"), newest=SCHEMA))
-    out = dict(doc)
-    while version < VERSION:
-        step = STEPS.get((KIND, version))
-        if step is None:
-            raise ValueError(f"no step from {KIND}/{version}")
-        out = step(out)
-        version += 1
-    return _retire_hue_cycle(out)
-
-
-def _retire_hue_cycle(doc: dict) -> dict:
-    """Plan 67: a fragment naming Hue cycle with it retired, at any version
-    (`graphmigrate.retire_hue_cycle`; keyed on the file, not the schema)."""
-    nodes, wires = doc.get("nodes"), doc.get("wires")
-    if not isinstance(nodes, list) or not isinstance(wires, list):
-        return doc
-    rest = {k: v for k, v in doc.items() if k not in ("nodes", "wires", "ports", "schema", "name")}
-    ports = doc.get("ports") if isinstance(doc.get("ports"), list) else None
-    nodes2, wires2, rest2, ports2, notes = graphmigrate.retire_hue_cycle(nodes, wires, rest, ports)
-    if not notes:
-        return doc
-    out = {k: doc[k] for k in ("schema", "name") if k in doc}
-    out.update(rest2)
-    out.update(nodes=nodes2, wires=wires2)
-    if ports2 is not None:
-        out["ports"] = ports2
-    return out
+        raise ValueError(NEWER_WORDS.format(schema=got, newest=SCHEMA))
+    raise ValueError(NOT_FRAGMENT_WORDS.format(schema=got, kind=KIND))
 
 
 def shape_of(doc: Mapping) -> str:
-    """Which reading of the one document shape `doc` is (plan 50):
+    """Which reading of the one document shape `doc` is:
     `LOADABLE_SHAPE` — a whole loadable patch, a patch that fills the frame (no
     ports, its parts replace the open loadable patch's when it opens); `GROUP_SHAPE`
     — a patch of one param group (its `group` key: what a module preset
     was; it replaces that group's values); `PATCH_SHAPE` — a fragment of
     the canvas with its boundary, spawned into the open loadable patch under fresh
     ids. By the schema's kind, then the `group` key — its presence, as
-    `check` reads it (review fix 6: a `group` that is empty or not text is
+    `check` reads it (a `group` that is empty or not text is
     still a group patch's key, and `check` refuses it in one line,
     `GROUP_EMPTY_WORDS`)."""
     kind, version = _schema(doc)
@@ -366,8 +281,8 @@ def names_group(doc: Mapping) -> bool:
 
 def group_doc(group: str, name: str, values: Mapping[str, Any], *, note: str = "",
               extra: Mapping[str, Any] | None = None) -> dict:
-    """A patch of one param group (plan 50; what a module preset was):
-    ``{"schema": "hyperspace.patch/2", "name", ["note",] "group", "values",
+    """A patch of one param group (what a module preset was):
+    ``{"schema": "hyperspace.patch/4", "name", ["note",] "group", "values",
     …extra}`` — `extra` the group's own keys beside the values (the
     analyzer's `layout`, the camera's `units`)."""
     doc: dict[str, Any] = {"schema": SCHEMA, "name": name}
@@ -401,21 +316,19 @@ def _check_group(doc: Mapping) -> list[str]:
 def _kind(name: str) -> str | None:
     """A render node name's kind as the GRAPH page reads it
     (`graphview.kind_of`, restated): a wired frame's kinds, All outputs as
-    an output, the look's camera and the meta controller's clouds."""
+    an output and the look's camera (a cloud is a wired kind)."""
     if not isinstance(name, str):
         return None
     if name == G.ALL_OUTPUTS:
         return "output"
     if name == "camera":
         return "camera"
-    if name == G.CLOUD_KIND or name.startswith(f"{G.CLOUD_KIND}."):
-        return "cloud"
     return G.wire_node_kind(name, wired=True)
 
 
 def _node_of(src: str) -> str:
     """A wire's end → the node it is drawn on (a pin is its node:
-    `segment.2.fg` → `segment.2`, `scene.depth` → `scene`; plan 89: an
+    `segment.2.fg` → `segment.2`, `scene.depth` → `scene`; an
     effect's slot its effect, `acid.slot.2` → `acid`)."""
     return G.pin_node(src) or G.effect_of(src)
 
@@ -424,7 +337,7 @@ def _family(name: str) -> tuple[str, int, str]:
     """A render node name → (its base, its instance, a suffix): `acid.2` →
     ("acid", 2, ""), `hands.3.layer` → ("hands", 3, ".layer"). The base and
     instance are what a rename moves — a hands node, its layer and its
-    guide move together; plan 89: an effect's slot moves with its effect,
+    guide move together; an effect's slot moves with its effect,
     `acid.slot.2` → ("acid", 1, ".slot.2")."""
     kind = _kind(name)
     if kind == "slot":
@@ -446,7 +359,7 @@ def _join(base: str, n: int, suffix: str = "") -> str:
 
 def held_words(name: str) -> str | None:
     """Why render node `name` may not be in a patch, in words — None when
-    it may (`MAY_HOLD`; wave 3 P1: the frame's kinds too)."""
+    it may (`MAY_HOLD`, the frame's kinds too)."""
     kind = _kind(name)
     if kind == "camera":
         return CAMERA_WORDS.format(name=name)
@@ -456,8 +369,6 @@ def held_words(name: str) -> str | None:
         return WINDOW_WORDS.format(name=name)
     if kind == "channel":
         return CHANNEL_WORDS.format(name=name)
-    if kind == "dream" and name != "dream":
-        return SECOND_DREAM_WORDS.format(name=name)
     if kind not in MAY_HOLD:
         return NOT_HELD_WORDS.format(name=name) if kind is not None else (
             NO_NODE_WORDS.format(name=name))
@@ -559,11 +470,11 @@ class _Members:
     def param_rows(self) -> tuple[_ParamRow, ...]:
         """Which params the members own: each ``(prefix, member, keys)``
         (`fx.acid.2` is `acid.2`'s, `ghost.2` `hands.2`'s, `lfo.3` `lfo.3`'s,
-        `rot` the shape's, `dream` the look-back's and the dream's by key)."""
+        `rot` the shape's)."""
         out: list[_ParamRow] = []
         for name in self.render:
             out += [(pre, name, keys) for pre, keys in _param_rows(name)]
-            # plan 87: its black is clear knobs, while it is keyed
+            # its black is clear knobs, while it is keyed
             out.append((f"key.{name}", name, _any_key))
         for scheme in (MOD, LFO, ENV):
             for n in self.ids(scheme):
@@ -593,21 +504,6 @@ def _any_key(_key: str) -> bool:
     return True
 
 
-def _is_dream_key(key: str) -> bool:
-    return not is_lookback_key(key)
-
-
-def dream_owner(pid: str) -> str:
-    """The node a `dream.*` param is drawn on and saved with (wave 3 P2): a
-    look-back's knobs on it (`dream.2.fade` on `lookback.2`), the rest on the
-    dream. `graphview.OWNERS` and `ui_graph.node_params` ask here; `_param_rows`
-    is the same split as prefixes."""
-    key, *n = pid.split(".")[:0:-1]
-    if not is_lookback_key(key):
-        return "dream"
-    return f"lookback.{n[0]}" if len(n) == 1 else "lookback"
-
-
 def is_pattern_view_key(key: str) -> bool:
     """Is `view.<key>` the faces pattern's (the pattern and its media layer),
     not the shape's? The one spelling: `graphview._view_owner` asks here."""
@@ -620,26 +516,24 @@ def _is_shape_view_key(key: str) -> bool:
 
 def _param_rows(name: str) -> list[tuple[str, Callable[[str], bool]]]:
     """Render node `name`'s params as ``(prefix, keys)`` — what is its to
-    carry (D5) and to rename. The canvas's owners where a frame kind's
+    carry and to rename. The canvas's owners where a frame kind's
     params are not under its own name (`graphview.OWNERS`, the app's, so
-    restated here; tests/test_patches_frame_kinds.py holds the two equal):
+    restated here; tests/library/test_lift_and_spawn.py holds the two equal):
     `rot.*`, `view.*` and `fx.face_map` the shape's, `pattern.*`,
-    `view.pattern*` and `view.media_*` the pattern's; `dream.*` split by
-    key between a look-back and the dream (`params.is_lookback_knob`), so
-    either can be in a patch, and land, without the other's values. The
-    scene has none: `scene.*` is the band scene's (a shared meta group)."""
+    `view.pattern*` and `view.media_*` the pattern's
+    (the look-back's are its parts'). The first scene has none:
+    `eye.*` is the look's, and `scene.*` the band scene's (a shared meta
+    group); a scene past it (each scene a camera) carries its own eye,
+    `eye.<n>.*`."""
     kind = _kind(name)
     if kind == "scene":
-        return []
+        pre = G.eye_prefix(name)
+        return [] if pre == "eye" else [(pre, lambda key: key in EYE_KEYS)]
     if kind == "shape":
         return [("rot", _any_key), ("view", _is_shape_view_key),
                 ("fx", lambda key: key == "face_map")]
     if kind == "pattern":
         return [("pattern", _any_key), ("view", is_pattern_view_key)]
-    if kind == "lookback":
-        return [(G.param_prefix(name), is_lookback_key)]
-    if kind == "dream":
-        return [("dream", _is_dream_key)] if name == "dream" else []
     return [(G.param_prefix(name), _any_key)]
 
 
@@ -749,10 +643,14 @@ class _Renamer:
         if vo is not None:
             return f"{vo[0]}.{self.voice(*vo)}" + pid[len(pre):]
         moved = self.name(who)
-        if pre.startswith("key."):                # plan 87: `key.<node>.*` by the node's name
+        if pre.startswith("key."):                # `key.<node>.*` by the node's name
             return f"key.{moved}" + pid[len(pre):]
         # (a member that keeps its name keeps its ids: `rot.*` is no `shape.*`)
-        return pid if moved == who else G.param_prefix(moved) + pid[len(pre):]
+        if moved == who:
+            return pid
+        if _kind(who) == "scene":                # its eye, `eye.<n>.*`
+            return G.eye_prefix(moved) + pid[len(pre):]
+        return G.param_prefix(moved) + pid[len(pre):]
 
     def canvas(self, cid: str) -> str:
         if cid.startswith("render:"):
@@ -772,7 +670,7 @@ class _Renamer:
         return out
 
     def wire(self, w: Mapping) -> dict:
-        # (plan 67 P3: a wire's other keys — a knob's field's depth — kept)
+        # (a wire's other keys — a knob's field's depth — kept)
         return {**w, "from": self.src(w["from"]), "to": self.dst(w["to"])}
 
     def row(self, r: Mapping) -> dict:
@@ -847,10 +745,10 @@ class Patch:
     ports: tuple[dict, ...]
     control_rows: tuple[dict, ...]
     host_ports: tuple[dict, ...]
-    # plan 50: the param group a patch of one group is (`GROUP_KEY`), "" for
+    # the param group a patch of one group is (`GROUP_KEY`), "" for
     # a canvas fragment
     group: str = ""
-    # plan 87: the members keyed (black is clear), by name
+    # the members keyed (black is clear), by name
     keys: tuple[str, ...] = ()
 
     @property
@@ -873,12 +771,13 @@ def _port_order(p: Mapping) -> tuple[str, int, str]:
 
 def _in_order(wires: Iterable[dict]) -> tuple[dict, ...]:
     """A file's wires in `read`'s fixed order — except that the wires into a
-    many-wire port (`graph.MANY_PORTS`: the scene's geometry) keep theirs
-    among themselves, it being the draw order (wave 3 P1: the scene in a
+    many-wire port (`graph.is_many_port`: a scene's geometry) keep theirs
+    among themselves, it being the draw order (the scene in a
     patch)."""
     held = list(wires)
     out = sorted(held, key=_wire_key)
-    for port in G.MANY_PORTS:
+    # (each scene's geometry, `scene.2.geometry` too)
+    for port in dict.fromkeys(w.get("to") for w in held if G.is_many_port(w.get("to"))):
         them = iter([w for w in held if w.get("to") == port])
         out = [next(them) if w.get("to") == port else w for w in out]
     return tuple(out)
@@ -899,15 +798,15 @@ def read(doc: Mapping) -> Patch:
     (nodes by name, wires and ports in a fixed order, so two equal patches
     read equal), and its boundary classified. Tolerant: a shape `check`
     would refuse reads as what it can; the library refuses before this —
-    and reads a file from before wave 0 T1 (no `units` marker) as it was
+    and reads a file with no `units` marker as it was
     (`Library.read_patch`, `params.retaper_depths`), so what arrives here
     has its depths along the effect tapers."""
     nodes = tuple(sorted((dict(e) for e in doc.get("nodes") or () if isinstance(e, Mapping)),
                          key=lambda e: (entry_name(e) or "", str(e))))
     m = _members_of({**doc, "nodes": nodes})
     wires = _in_order(dict(w) for w in doc.get("wires") or () if isinstance(w, Mapping))
-    # (review of #435: a patch saved before bindings/4 says its pad sources in the old
-    # words; `nsew` is idempotent, so every read takes them into today's)
+    # (a patch saved before bindings/4 says its pad sources in the old
+    # words; `nsew` is idempotent, so every read takes them into the current words)
     routes = tuple({**r, "source": nsew(r["source"])} if isinstance(r.get("source"), str)
                    else dict(r) for r in doc.get("routes") or () if isinstance(r, Mapping))
     desk = tuple(dict(r) for r in doc.get("desk") or () if isinstance(r, Mapping))
@@ -961,7 +860,7 @@ def read(doc: Mapping) -> Patch:
                  lfos=tuple(sorted(m.lfos)), envs=tuple(sorted(m.envs)), layout=layout,
                  ports=ports, control_rows=tuple(control), host_ports=tuple(host),
                  group=str(doc.get(GROUP_KEY) or ""),
-                 # (plan 89: a member effect's slot may be keyed: it is the effect's)
+                 # (a member effect's slot may be keyed: it is the effect's)
                  keys=tuple(sorted(k for k in set(doc.get(KEYED) or ())
                                    if isinstance(k, str) and _node_of(k) in m.render)))
 
@@ -975,16 +874,16 @@ def _macro_n(mid: Any) -> int:
 def check(doc: Any) -> list[str]:
     """The reasons `doc` is no patch this build can spawn, in words — []
     when it is one. The schema and the shape of every key; a node a patch
-    may not hold (an output, a cloud, the camera, a media channel); a port of an unknown type or onto no
+    may not hold (an output, the camera, a media channel); a port of an unknown type or onto no
     member; a wire to a node the patch lacks that no port covers; a value
-    of a param no member has (D5); a lane envelope 1–5."""
+    of a param no member has; a lane envelope 1–5."""
     if not isinstance(doc, Mapping):
         return [f"a patch is a JSON object, not {type(doc).__name__}"]
     out: list[str] = []
     kind, version = _schema(doc)
-    if kind != KIND or version not in READS:     # (plan 50: a /1 is read as its /2)
+    if kind != KIND or version not in READS:
         out.append(f"schema {doc.get('schema')!r} is not {SCHEMA}")
-    if GROUP_KEY in doc:                  # plan 50: a patch of one param group
+    if GROUP_KEY in doc:                  # a patch of one param group
         return out + _check_group(doc)
     extra = sorted(set(doc) - set(KEYS) - {KEYED})
     if extra:
@@ -1015,7 +914,7 @@ def check(doc: Any) -> list[str]:
     if len(set(m.render)) != len(m.render):
         out.append("a node named twice")
     for k in doc.get(KEYED) or ():
-        # (plan 89: a member effect's slot may be keyed: it is the effect's)
+        # (a member effect's slot may be keyed: it is the effect's)
         if not isinstance(k, str) or _node_of(k) not in m.render:
             out.append(f"keys: {k!r} is not a node of the patch"[:120])
     held = set(m.render)
@@ -1050,7 +949,7 @@ def check(doc: Any) -> list[str]:
         src, dst = w["from"], w["to"]
         # a patch's wires are its own, both ends in it; a cable across the edge
         # is a port, never a wire — a wire would be landed by a spawn, an
-        # attachment by its saved name (D2, plan 36: no hidden edge)
+        # attachment by its saved name (no hidden edge)
         for end in (_node_of(src), _node_of(dst.rpartition(".")[0])):
             if end in held:
                 continue
@@ -1064,7 +963,7 @@ def check(doc: Any) -> list[str]:
         if str(pid).startswith(modmod.PREFIX):
             out.append(f"{pid} is a modifier's: set in its entry")
         elif not m.owns(pid):
-            out.append(f"{pid} is the host's: a patch drives a host param, never sets it (D5)")
+            out.append(f"{pid} is the host's: a patch drives a host param, never sets it")
     ids: set[str] = set()
     for d in doc.get("modifiers") or ():
         try:
@@ -1088,7 +987,7 @@ def check(doc: Any) -> list[str]:
                 out.append(f"route {b.source} → {b.target}: not a performer row")
             if not (m.owns(b.target) or m.own_lane(b.source)):
                 out.append(f"{key} row {b.source} → {b.target}: nothing of the patch's")
-            elif (why := meta_refusal(b.target)) is not None:    # register row 744
+            elif (why := meta_refusal(b.target)) is not None:
                 out.append(f"{key} row {b.source} → {b.target}: {why}")
     for mid, mac in (doc.get("macros") or {}).items():
         if not (isinstance(mid, str) and is_macro(mid) and 1 <= _macro_n(mid) <= MACROS):
@@ -1097,7 +996,7 @@ def check(doc: Any) -> list[str]:
             out.append(f"{mid}: a macro is {{label, subs}}")
         else:
             try:
-                out += [f"{mid}'s subscriber: {meta_refusal(pid)}"      # register row 744
+                out += [f"{mid}'s subscriber: {meta_refusal(pid)}"
                         for pid in Macro.from_json(mac).meta_subs()]
             except (KeyError, TypeError, ValueError, AttributeError) as e:
                 out.append(f"{mid}: a subscriber this build cannot read: {e!r}"[:120])
@@ -1119,7 +1018,7 @@ def check(doc: Any) -> list[str]:
 
 # ---------------------------------------------------------------- the boundary
 #
-# Plan 40 T2: the one classifier of what crosses a region's edge. `lift`
+# The one classifier of what crosses a region's edge. `lift`
 # cuts a patch with it and `read` classifies a file's rows with it; the
 # GRAPH page's group node (`graphview.VGroup`) draws a group's boundary
 # with it — so a group folded on the canvas shows exactly the pins and
@@ -1132,24 +1031,24 @@ def check(doc: Any) -> list[str]:
 INSIDE, CONTROL, INTO, OUT = "inside", "control", "into", "out"
 NESTED_WORDS = "{name} is a group: a group holds nodes, not groups; left out"
 # the meta controller's own render kinds, always there — its windows (an output, All
-# outputs), its media channels (this Mac's files) and its clouds — which no
-# loadable patch file holds as a node; `graphview.FIXTURE_KINDS` is this list. Plan 50
-# (review fix 1): no group holds one either, so a group can never carry what
+# outputs) and its media channels (this Mac's files; a cloud is a patch's own
+# node) — which no loadable patch file holds as a node;
+# `graphview.FIXTURE_KINDS` is this list. No group holds one either, so a group can never carry what
 # no patch can
-FIXTURE_KINDS = ("output", "channel", "cloud")
+FIXTURE_KINDS = ("output", "channel")
 NEVER_GROUPED = FIXTURE_KINDS
 
 
 def select(spec: G.GraphSpec | None, table, node_ids: Iterable[str]
            ) -> tuple[_Members, list[str]]:
     """The members a region of GRAPH canvas ids may hold, and, in words,
-    every id it may not (P1's rule — `lift`'s, and the GRAPH page's Group):
-    an output, the camera or a cloud, a media channel, a hands' layer or
+    every id it may not (`lift`'s rule, and the GRAPH page's Group):
+    an output, the camera, a media channel, a hands' layer or
     guide without its hands, the sequencer, a lane envelope, a node the section lacks, a modifier
     the table lacks, a group (no nesting),
     any other canvas id (a device, the analyzer: the meta controller's). Pure.
 
-    Plan 50: this is the **save's** rule — `Edit.save_patch` asks it, and a
+    This is the **save's** rule — `Edit.save_patch` asks it, and a
     group holding what it refuses is not saved, in its words. What a group
     may hold on the canvas is `groupable`'s, wider."""
     return _select(spec, table, node_ids, save=True)
@@ -1157,15 +1056,14 @@ def select(spec: G.GraphSpec | None, table, node_ids: Iterable[str]
 
 def groupable(spec: G.GraphSpec | None, table, node_ids: Iterable[str]
               ) -> tuple[_Members, list[str]]:
-    """The members a **group** may hold, and the words for the rest (plan
-    50, the second half of harden-node-groups: "a group holds any node,
-    checked at save"). A group is a patch not yet saved, so it holds any
+    """The members a **group** may hold, and the words for the rest.
+    A group is a patch not yet saved, so it holds any
     node the loadable patch file saves: every render node of its section — the
     frame's singletons, hands 1, the camera —
     its modifiers, its LFOs and envelopes (the lane envelopes too) and the
     macros. Refused here only what no loadable patch holds and what a group cannot:
     the meta controller's render kinds (`FIXTURE_KINDS`: a window, All outputs, a media
-    channel, a cloud), a device, the analyzer, the sequencer, a node or
+    channel), a device, the analyzer, the sequencer, a node or
     modifier the loadable patch lacks, a group (no nesting). Whether it can be saved
     as a patch is asked at the save (`select`). Pure."""
     return _select(spec, table, node_ids, save=False)
@@ -1308,7 +1206,7 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
          layout: Mapping[str, Any] | None, node_ids: Iterable[str]
          ) -> tuple[dict, list[str]]:
     """Cut a patch out of a loaded patch's parts — the pure half of *save
-    as patch* (P1). `spec` is the landed graph section, `table` the
+    as patch*. `spec` is the landed graph section, `table` the
     `routing.Bindings` (its routes, patch-layer desk, modifiers, macros),
     `values` the registry's snapshot of the patch params, `layout`
     the GRAPH page's positions, `node_ids` the canvas ids picked
@@ -1316,7 +1214,7 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
 
     Returns ``(doc, refused)``: the file's dict (``schema``, ``name`` and
     ``note`` empty, for the caller to fill) and, in words, every id it left
-    out — an output, the camera or a cloud, a media channel, a second dream,
+    out — an output, the camera, a media channel,
     the sequencer, a lane envelope, a copy without its original, a hands'
     layer or guide without its hands,
     a host macro's subscriber on a member. The caller says them and saves
@@ -1333,7 +1231,7 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
     member is kept verbatim; a row from a member lane onto a host param, or
     from a host lane onto a member, is kept with the host's end as it is
     (a host port, derived at `read`). `values` holds only the members'
-    params (D5)."""
+    params."""
     members, refused = select(spec, table, node_ids)
     render = list(members.render)
     entries = {entry_name(e): e for e in (spec.to_json().get("nodes", []) if spec else [])}
@@ -1345,7 +1243,9 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
         if n not in by_base.setdefault(base, []):
             by_base[base].append(n)
     for base, ns in by_base.items():
-        first = 2 if base == "hands" else 1
+        # (a numbered scene never becomes the first — its eye, `eye.<n>.*`, is
+        # its own and the first's is the look's)
+        first = 2 if base == "hands" or (_kind(base) == "scene" and 1 not in ns) else 1
         for k, n in enumerate(sorted(ns)):
             rn.render[(base, n)] = first + k
     rn.voices = {MOD: {n: k + 1 for k, n in enumerate(members.mods)},
@@ -1370,20 +1270,20 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
             ins += 1
             port: dict[str, Any] = {"id": _join("in", ins), "type": wire_type(w, where),
                                     "to": rn.dst(w.dst), "was": w.src}
-            if w.depth != 1.0:      # plan 67 P3: a field into a knob keeps its depth
+            if w.depth != 1.0:      # a field into a knob keeps its depth
                 port[G.WIRE_DEPTH] = w.depth
             # a many-wire port's order is the draw order: where this inlet
             # sits among the patch's own wires into it (absent: after them)
             nxt = next((x for x, at in crossed[k + 1:]
                         if at == INSIDE and x.dst == w.dst), None)
-            if w.dst in G.MANY_PORTS and nxt is not None:
+            if G.is_many_port(w.dst) and nxt is not None:
                 port["before"] = rn.src(nxt.src)
             ports.append(port)
         else:
             outs += 1
             port = {"id": _join("out", outs), "type": wire_type(w, where),
                     "from": rn.src(w.src), "was": w.dst}
-            if w.depth != 1.0:      # (an outlet into a host's knob too: Devin, #497)
+            if w.depth != 1.0:      # (an outlet into a host's knob too)
                 port[G.WIRE_DEPTH] = w.depth
             ports.append(port)
     # the rows: every one that touches a member
@@ -1422,9 +1322,9 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
            "lfos": sorted(rn.voice(LFO, n) for n in members.lfos),
            "envs": sorted(rn.voice(ENV, n) for n in members.envs),
            "ports": ports, "layout": lay, UNITS_KEY: dict(UNITS)}
-    # (plan 89: a member effect's keyed slot too, renamed with its effect)
+    # (a member effect's keyed slot too, renamed with its effect)
     keyed = sorted(rn.name(n) for n in getattr(spec, "keys", ()) if _node_of(n) in render)
-    if keyed:                                     # plan 87: only when a member is keyed
+    if keyed:                                     # only when a member is keyed
         doc[KEYED] = keyed
     return doc, refused
 
@@ -1499,7 +1399,7 @@ class Host:
 
 @dataclass(frozen=True)
 class Conflict:
-    """One collision between a patch's row and the host (P3's sheet, D3),
+    """One collision between a patch's row and the host (the conflict sheet),
     with enough for a two-way choice in words:
 
     - ``"desk"``: a desk control the host's patch layer maps
@@ -1525,19 +1425,19 @@ class Conflict:
 @dataclass(frozen=True)
 class Landing:
     """What spawning a patch into a host adds (`spawn`), renamed and placed,
-    for P3 to land through today's doors as one undo step: the rename map
+    for the GRAPH page to land through its doors as one undo step: the rename map
     (only the ids that moved: ``{"acid": "acid.2", "mod.1": "mod.7",
     "lfo.1": "lfo.6"}``), the render `nodes` and internal `wires` (to join
     the host's section), the `values`, the `modifiers` entries, the `routes`
     and `desk` rows (JSON, as a loadable patch holds them), the `macros` (each
     member macro's label and subscribers), the bank voices `lfos` / `envs`,
-    the `layout` moved to the drop point, the `group` entry (P2's shape:
-    ``{"name", "patch", "nodes", "open": false}`` — **no `id`**: T2 numbers
+    the `layout` moved to the drop point, the `group` entry (
+    ``{"name", "patch", "nodes", "open": false}`` — **no `id`**: the caller numbers
     groups, the caller adds ``"id": "group.<n>"``), the `ports` with their
     ends renamed (each an open pin: one whose `was` the host lacks is no
-    note), the `conflicts` (P3's sheet; empty: land at once), the `wants`
+    note), the `conflicts` (the conflict sheet; empty: land at once), the `wants`
     (the control-side sources by scheme head — ``cc``, ``hand``, ``axis@p2`` —
-    each with the rows and modifier inputs that read it, for P4 to word)
+    each with the rows and modifier inputs that read it, for the caller to word)
     and the `notes` (a macro with no free number, a bank with no room)."""
 
     renames: dict[str, str]
@@ -1556,48 +1456,24 @@ class Landing:
     conflicts: tuple[Conflict, ...]
     wants: dict[str, tuple[dict, ...]]
     notes: tuple[str, ...]
-    # plan 50: the param group a patch of one group replaces the values of
+    # the param group a patch of one group replaces the values of
     # ("" for a canvas fragment): its `values` are the group's, landed over
     # the group's fresh values (`Library.resolved`), nothing else moves
     replaces: str = ""
-    # wave 3 P1: the patch's single-instance nodes (`ONE_PER_FRAME`) the host
+    # the patch's single-instance nodes (`ONE_PER_FRAME`) the host
     # already has. Not empty: this landing does not land (`refusal`).
     taken: tuple[str, ...] = ()
-    # plan 87: the members keyed (black is clear), renamed — into the host's `keys`
+    # the members keyed (black is clear), renamed — into the host's `keys`
     keys: tuple[str, ...] = ()
-    # wave 3 P2: what replacing `replacing` costs the host and what it keeps,
-    # in words, and the host they were read off, the sheet's
-    # (`dataclasses.replace` by `ui_graph.spawn`: this module cannot see the
-    # registry; `graphview.Edit.replace_said`). `asked` is empty for a landing
-    # no sheet put a question for
-    loses: tuple[str, ...] = ()
-    keeps: tuple[str, ...] = ()
-    asked: tuple = ()
-
-    @property
-    def replacing(self) -> tuple[str, ...]:
-        """Of `taken`, what the conflict sheet may replace (`REPLACEABLE`)."""
-        return tuple(n for n in self.taken if _kind(n) in REPLACEABLE)
 
     @property
     def refusal(self) -> str | None:
         """Why this landing cannot land, in words, or None: what the loadable patch
-        has to delete first (`TAKEN_WORDS`). What it may replace (`replacing`) is
-        no refusal but a row of the sheet."""
-        nodes = [n for n in self.taken if n not in self.replacing]
-        if not nodes:
-            return None
-        return TAKEN_WORDS.format(name=self.group.get("name") or "the patch", nodes=", ".join(nodes))
-
-    def unanswered(self, choices: Mapping | None) -> str | None:
-        """The words for a landing that would replace a node nobody said to
-        (`replace_key` not in `choices`: only the sheet says it), or None. A
-        node is more than a row: D9's "not answered is the patch's" stops here."""
-        left = [n for n in self.replacing if replace_key(n) not in (choices or {})]
-        if not left:
+        has to delete first (`TAKEN_WORDS`)."""
+        if not self.taken:
             return None
         return TAKEN_WORDS.format(name=self.group.get("name") or "the patch",
-                                  nodes=", ".join(left))
+                                  nodes=", ".join(self.taken))
 
 
 def node_members(names: Iterable[str]) -> _Members:
@@ -1605,20 +1481,8 @@ def node_members(names: Iterable[str]) -> _Members:
     return _Members(tuple(names))
 
 
-def replaceable(render: Iterable[str]) -> tuple[str, ...]:
-    """Of a patch's render nodes, those the sheet could replace in a host
-    that has them (`REPLACEABLE`)."""
-    return tuple(n for n in render if _kind(n) in REPLACEABLE)
-
-
-def replace_key(name: str) -> str:
-    """The sheet's answer "replace the host's `name`" in `Edit.spawn`'s
-    choices, beside its rows' numbers (`keep all existing` leaves it alone)."""
-    return f"replace:{name}"
-
-
 def _group_landing(p: Patch) -> Landing:
-    """`spawn` of a patch of one param group (plan 50; a module preset's
+    """`spawn` of a patch of one param group (a module preset's
     load): no node, row or voice, so nothing is renamed and nothing can
     conflict — the group's values, to replace that group's."""
     return Landing(renames={}, nodes=(), wires=(), values=dict(p.values), modifiers=(),
@@ -1656,15 +1520,14 @@ def _sub_dropped(s: Any, gone: _Members) -> bool:
 def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
           patch: str | None = None) -> Landing:
     """What spawning patch `doc` into `host` at canvas point `at` would add
-    — the pure half of *spawn* (P1, P3). Writes nothing.
+    — the pure half of *spawn*. Writes nothing.
 
     Renames, in the patch's order: a render node takes the lowest instance
     of its base the host does not hold (`graphview._new_instance`'s rule:
     `acid` → `acid.2` where the host has `acid`; a hands node and its layer
     and guide move together, hands 1 being always the frame's; a node a
     frame holds one of, `ONE_PER_FRAME`, keeps its name, and one the host
-    already has is said in `Landing.taken`, which refuses the landing or,
-    for the dream, makes it the sheet's to replace, `Landing.replacing`); a
+    already has is said in `Landing.taken`, which refuses the landing); a
     modifier one past the highest the host
     holds (`modifiers.next_id`); an LFO or envelope the bank's next id (its
     high-water rule; an envelope 6 or more), none when the bank is full or
@@ -1673,8 +1536,8 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     its old number, which would read the host's voice). The lowest free
     instance may be one a host's dormant rows still name (a removed
     `acid.2`'s): they wake with the spawn, as after an add on the canvas.
-    Only the patch's own wires land: a crossing is a port, an open pin
-    (D2). A value lands only for a member's param (D5). A macro keeps its number when the host
+    Only the patch's own wires land: a crossing is a port, an open pin.
+    A value lands only for a member's param. A macro keeps its number when the host
     does not use it, else takes the lowest free of the eight, else is a
     note — ``"macro.2: no free macro — its subscribers not spawned"`` — and
     it, its value and every row onto it stay out, the rest spawned.
@@ -1683,7 +1546,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     host has its second copy's control rows collide with the first's, row by
     row. `patch` is the group's provenance slug (default: the name's).
 
-    Plan 50: a patch of one param group (`GROUP_KEY`, what a module preset
+    A patch of one param group (`GROUP_KEY`, what a module preset
     was) spawns as its values alone, `Landing.replaces` naming the group
     (`host` is not read: nothing of it can collide)."""
     p = read(doc)
@@ -1700,12 +1563,16 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
         if (base, n) in rn.render:
             continue
         hold = taken.setdefault(base, set())
-        if _kind(name) in ONE_PER_FRAME:     # never renumbered (`dream.2` is no `dream`)
+        if _kind(name) in ONE_PER_FRAME:     # never renumbered (`scene.2` is no node)
             if name in host.names:
                 singles.append(name)
             hold.add(n)
             rn.render[(base, n)] = n
             continue
+        if _kind(name) == "scene" and n != 1:
+            # (a numbered scene lands numbered, never as the first, whose eye
+            # is the look's)
+            hold.add(1)
         new = next(k for k in range(1, len(hold) + 2) if k not in hold)
         hold.add(new)
         rn.render[(base, n)] = new
@@ -1759,13 +1626,13 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
                 renames[f"{scheme}.{n}"] = f"{scheme}.{new}"
     nodes = tuple(rn.entry(e) for e in p.nodes)
     # only the patch's own wires, both ends members: a crossing is a port, an
-    # open pin — never a wire landed by its saved name (D2), whatever the file
+    # open pin — never a wire landed by its saved name, whatever the file
     held = set(m.render)
     wires = tuple(rn.wire(w) for w in p.wires
                   if isinstance(w.get("from"), str) and isinstance(w.get("to"), str)
                   and _node_of(w["from"]) in held
                   and _node_of(w["to"].rpartition(".")[0]) in held)
-    # D5 for any caller, not only one that ran `check`: a member's params only
+    # a patch never sets a host param, for any caller, not only one that ran `check`: a member's params only
     values = {rn.param(k): v for k, v in p.values.items() if m.owns(k) and not lost.owns(k)}
     mods = []
     for x in p.modifiers:
@@ -1796,7 +1663,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     group = {"name": p.name, "patch": slug(p.name) if patch is None else patch,
              "nodes": canvas, "open": False}
     ports = tuple(rn.port(x) for x in p.ports)
-    # the conflicts (D3): against the host as it stands
+    # the conflicts: against the host as it stands
     conflicts: list[Conflict] = []
     for r in desk:
         b = Binding.from_json({**r, "layer": "preset"})
@@ -1868,7 +1735,6 @@ __all__ = [
     "is_control_source",
     "lift",
     "read",
-    "replace_key",
     "select",
     "side",
     "slug",

@@ -694,10 +694,10 @@ here; overturn → the change, then the same.
 | 658 | Wave 3 P1: a patch's single-instance node the host already has (`patches.ONE_PER_FRAME`: scene, shape, backdrop, pattern, dream) refuses the whole spawn in words, nothing landed, no sheet — the dream's is now "replace the host's dream" (row 661); hands 1 lands as the next hands, a look-back as the next look-back | 498 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 659 | Wave 3 P1: what a frame kind carries is its own params, the canvas's owners (`patches._param_rows`): `rot.*`, most of `view.*` and `fx.face_map` the shape's; `pattern.*`, `view.pattern*`, `view.media_*` the pattern's; `dream.*` split by key between a look-back (`LOOKBACK_KEYS`) and the dream; `scene.*` no node's. The spin's pose stays the host's. A hands' layer or guide needs its hands at a **save**, in words; a file an older build saved with `hands.2.layer` alone still reads and spawns as it did. A second dream (`dream.2`) is refused at a save and at a read, and never renumbered onto `dream`. An inlet into `scene.geometry` keeps its draw order (the port's optional `before`) | 497, 499 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 660 | Wave 3 P1: the "empty frame" row 641 left open — a whole preset lifted and spawned into an empty frame is that frame (proved over the corpus, hands one number on), but `Presets.load_doc` stays the replace landing, and no preset file is spawned directly (save it as a patch). A new preset holds the scene chain, so a whole-frame patch is refused there in words | — | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; the literal merge not built |
-| 661 | Wave 3 P2: a spawn holding a dream into a host with one is a row of the conflict sheet, "replace the host's dream": one press (**Replace and spawn**), one undo step, what the host's loses in words. No two-way row, Cancel being what keeps the preset's; **keep all existing** answers only the controls. Scope: the dream alone (`patches.REPLACEABLE`), the same door open to the other single-instance kinds. A dream only the output hold keeps stays refused in the hold's words | 500 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
-| 662 | Wave 3 P2: what a replaced dream loses and keeps — its entry, every wire touching it and its place in a group go, as a delete takes them, and nothing is attached by itself (D2; **wire as saved** puts it on the host's picture); its values are the patch's over fresh; a macro's **base** subscribers on those params let go, said, since they would overwrite them at the next re-landing; routes, desk rows and depth subscribers on its params stay and drive the patch's dream, the sheet's own rows answering any that collide. A sheet whose preset changed under it refuses, nothing landed | 500, 501 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
+| 661 | *Retired by row 1200 (2026-11-28).* Wave 3 P2: a spawn holding a dream into a host with one is a row of the conflict sheet, "replace the host's dream": one press (**Replace and spawn**), one undo step, what the host's loses in words. No two-way row, Cancel being what keeps the preset's; **keep all existing** answers only the controls. Scope: the dream alone (`patches.REPLACEABLE`), the same door open to the other single-instance kinds. A dream only the output hold keeps stays refused in the hold's words | 500 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
+| 662 | *Retired by row 1200 (2026-11-28).* Wave 3 P2: what a replaced dream loses and keeps — its entry, every wire touching it and its place in a group go, as a delete takes them, and nothing is attached by itself (D2; **wire as saved** puts it on the host's picture); its values are the patch's over fresh; a macro's **base** subscribers on those params let go, said, since they would overwrite them at the next re-landing; routes, desk rows and depth subscribers on its params stay and drive the patch's dream, the sheet's own rows answering any that collide. A sheet whose preset changed under it refuses, nothing landed | 500, 501 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 663 | Wave 3 P2: the dream owns its params — `graphview.OWNERS` splits `dream.*` by key as `patches._param_rows` does, a look-back's `LOOKBACK_KEYS` on that look-back (`dream.2.fade` on `lookback.2`) and the rest on the dream, and `ui_graph.node_params` the same. A section with no such node leaves them on `group:dream`, as any param of a node the section lacks. No param renamed, no schema moved, no saved value touched | 502 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
-| 664 | Wave 3 P2: a splice onto a cable of the dream being replaced is refused in words before the sheet (the cable goes with the dream, so the patch would be wired to what it took out); a splice onto any other cable replaces and splices in one step. The dream buffer is not cleared by a replace: the old picture fades under the new dream's speed | 500 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
+| 664 | *Retired by row 1200 (2026-11-28).* Wave 3 P2: a splice onto a cable of the dream being replaced is refused in words before the sheet (the cable goes with the dream, so the patch would be wired to what it took out); a splice onto any other cable replaces and splices in one step. The dream buffer is not cleared by a replace: the old picture fades under the new dream's speed | 500 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 665 | Wave 3 P3: the take-over chip under **wire as saved**, drawn only while a press of the plain chip would refuse a taken port this one could take; its label names each cut, a line each, up to three, then the count; one press, one undo step, its result drawn, the cut said after; the cut's source stays on the canvas, not re-wired | 503 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; the chip is row 524's answer, the details built as recommended |
 | 666 | Wave 3 P3: what the chip does not take — a taken inlet is no open pin, so a hand's wire stays; `scene.geometry` takes many, so nothing is cut and `before` holds the draw order; a pin refused for another reason ("no node tripcolour") stays refused beside a take-over; the rig's bus cable is not a cut; a cut the read would refuse draws no chip | 504 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
 | 667 | Wave 3 P3: a press is judged against what the chip said as the mouse went down; if the section or the plan has moved since, it refuses in words and nothing is cut | 505 | **bulk accepted by Dan, 2026-11-06, not heavily reviewed**; was: (rec) — pending the owner; built as recommended |
@@ -1010,7 +1010,55 @@ here; overturn → the change, then the same.
 | 1034 | Plan 83: the playlist's entries are a list of their own that scrolls, as tall as the screen leaves under the popup (never under three rows), with the add list under it always in view; each entry is one row 34 px tall (`ui_playlist.ROW_H`): its place and name, its dwell, a square × | 834 | owner (2026-11-23, as recommended) |
 | 1035 | Plan 83: the entry on air is scrolled to the list's middle when the popup opens and each time it changes; between, a hand's scroll is left where it put the list | 835 | owner (2026-11-23, as recommended) |
 | 1113 | The snub icosidodecadodecahedron is shape index 109, in Star polyhedra, after the fractals: corners from the plastic number (one corner's turns by the icosahedral group), edges the pairs at edge length, faces whole and crossing, each pentagram filled through the five points where its edges cross. Those points are rows of V after its corners (`geom()["corners"]`), dotted nowhere — alone or in a scene — and V in VIEW's header and ENGINEERING's table is the corners. No schema bump: a build from before freezes on a patch saved with it (it has no index 109); both Macs run one build | 892 | owner — 2026-11-11: "can you add this shape to hyperspace as one of our polytopes?" (the shape); (rec) its drawing |
+| 1160 | GRAPH's head is two rows: the deck row as it was, then **patches**, **Turbo Tidy**, an **areas** menu, a **canvas** menu (expand all, patched only, patch only, output behind, tint cables, gpu cost, the counts), the missing devices and what the page says. The canvas chip's words are the toggles that are on; it is lit while tint or gpu cost is | 940 | (rec) the layout; the owner agreed only to "a slimmer GRAPH head" (2026-11-24) |
 | 1130 | A `kinect` device publishes `cloud:<role>` and the pictures `kinect:<role>/depth` and `/color`; its placement (`centre`, `mirror`, `near`, `far`, `step`) is its device entry's, never a param. No schema bump for the `kinect:` media kind: both Macs run one build | 910, 911 | owner — 2026-11-24 (the device); (rec) its shape |
+| 1170 | A Kinect's side pane in GRAPH (`ui_kinect.py`) holds its manual controls (tilt, LED, infrared brightness, video, exposure and the auto flags, stream restart / reconnect, placement for this run) and its telemetry. Every libfreenect call is on the device's thread through `KinectDevice.request`; nothing is sent on open or by itself; placement is not saved back to the device list | 950, 951, 952, 953, 954, 955, 956, 957, 958 | owner — 2026-11-25 |
+| 1171 | A delay keeps the pictures it takes (at its rate) as a stack for a reader, `delay[.n].depth` 1–64, in a half-float texture array beside its pair, copied in at the turn, made on a reader's ask, grown never shrunk, a deck's stacks within 1 GiB (past it, the frames that fit); its own picture unchanged. A `stack` port takes a delay alone | 959, 960 | owner — 2026-11-26 (plan 90 Q20, Q4, Q22) |
+| 1172 | The stack's readers are effect files: Read (At steps back, a field on At a time displace; Between) and Trail (Level, Fade half-life, Lay over / add), `@takes stack stack`, bound on unit 2; only they declare the stack | 960, 961 | owner — 2026-11-26 (plan 90 Q21, Q13) |
+| 1173 | Curve, a picture's remap with the lane modifier `curve`'s name and knobs (Shape 4^shape, Invert); contrast c is Shape log₄ c | 962 | owner — 2026-11-26 (plan 90 Q15) |
+| 1174 | Black is clear's ramp, appended: smooth (the default) or linear — brightness as coverage at level 0, softness 1 on peak | 962 | owner — 2026-11-26 (plan 90 Q19) |
+| 1175 | The look-back is retired onto public parts. A saved look-back (`lookback`, `lookback.<n>`) opens as Curve (where contrast ≠ 1 or a row drives it) → Fade (1 − darken, keyed: peak, linear, level 0, soft 1, keep colour) → Resize (512 long side) → Delay (depth = echoes, Hz = 1 / gap, every frame at gap 0) ═► Trail (level, fade, over) → Cut (inverted, by a Matte of its occluder) → Cut (inverted, by its cover), each at its occlude; an echo pin is a Read at k − 1, nearest, a second delay past the echoes. `graphmigrate.lookbacks`, the ladder's last step, no schema bump, said on load. Rows keep their reach; a row on gap is left out, said; darken, contrast and res stay the dream's until H3, a row on one copied onto the part | 963, 966, 967 | owner — 2026-11-26 (plan 90 Q24–Q27) |
+| 1176 | Matte gains Key's peak measure (`matte.from` 3, appended) and its ramp (`matte.ramp`: smooth, linear); one measure and one ramp for Key and Matte, written once (`glsl.KEY_SHAPE`) | 964 | owner — 2026-11-26 (plan 90 Q23) |
+| 1177 | The tracers starters are a Delay (8, 30 Hz) → Trail (lay add) → Composite (add), tracers + dream the same through the dream; never refused for a second | 965 | owner — 2026-11-26 (plan 90 Q28) |
+| 1178 | A migrated look-back's parts are effects, so `fx.on` and `fx.mix` gate and scale them where the look-back drew regardless: the migration turns `fx.on` on and `fx.mix` to 1 only where needed, the patch's other effects kept as they drew (off where the master was off, their mix × the master's), said; a row on `fx.on` / `fx.mix` now moves the parts too, said | 963 | (rec) — the owner to confirm |
+| 1180 | A look-back's parts land folded in one group, **look-back** (picture in, wake out; the occluder and the cover in) — detail on demand: a migrated one (`graphmigrate.LB_GROUP`, numbered past the file's groups; a group of the file that held the look-back takes the parts instead) and the tracers starter's delay, trail and composite (with the dream, its delay and trail; the dream stays out until H3). The Reads of echo pins stay outside; a fragment's spawn groups what it lands itself | 968 | owner — 2026-11-26 ("detail on demand") |
+| 1179 | `scene.cover` goes into any mask port (a cut's mask), made where a wire takes it; a cut is made in its own run; a delay read as a stack records whether or not its reader is drawn; a composite never paints into the texture its `over` is made in; a wired frame's `keys` save on one line and go with their node. A live graph refuses a look-back or an echo pin in words (`LOOKBACK_RETIRED`); a migration's read still reads one | 963 | (rec) — found building plan 90 H2; follows from 1175 |
+| 1181 | The dream is an effect file with a Python half (`shaders/fx/dream.glsl`, `// @hook dream`, `dreamhook.py`): its picture is the dreamed bitmap at its input's size (`@mix 1`, `@blend mix`; Q30), its alpha the held coverage; knobs `fx.dream.on`, `mix`, `blend`, Hold (`k`, 0.03–1 log, default 1: stateless, Q32), `layer` (the old stored order), `steps`, `step`, `jitter`, `octaves`. It reads back its input only when the worker is free (Q8), hands the knobs with each picture (the worker reads no registry), gates the gradient by its input's alpha; one live dream, a second passing through said by its hook. `DreamNode`, `DreamAt`, `Dreamer`, `DreamState`, `DREAM_FS` and the `dream.*` params are deleted | 969, 970, 975 | owner — 2026-11-26/27 (plan 90 Q21, Q30, Q32) |
+| 1182 | A saved dream (`{"kind": "dream"}`) opens as its chain folded in one group **dream** (Q31): Resize (the old res at 16 : 10 → 256 or 512 on the long side; keyed: peak, linear, level 0, soft ¼, premultiplied — the old mask's 4 × brightness) → Dream → Hue turn (hue, sat) / Palette (tint, its colour) / Curve (contrast), each only where its value is off neutral or a row drives it → Fade (1 − darken, likewise) → Fade (mix) → Composite over the dream's input. `dream.*` → `fx.dream.*` or the parts; `mask_decay` merges into Hold, a tint from the scene keeps its chosen colour, `res` / `mask_decay` / `tint_from` rows left out — each said. A dream that was off with nothing to turn it on drew nothing: left out, said. `graphmigrate.dreams`, the ladder's last step after `lookbacks` (and `split_retired`); `patches._retire_dreams`. No schema bump | 971, 972, 973 | owner — 2026-11-27 (plan 90 Q31, Q16, Q17, Q18) |
+| 1183 | The dream starters land the same chain folded as **dream** — dream on a picture: Resize → Dream → Fade (0.7) → Composite over; tracers + dream: Delay → Trail → Resize → Dream → Composite add (the trail's alpha its coverage: no key, no Fade), one group. A second dream is never refused. The tracers' group, and a migrated look-back's, is named **trail** (was "look-back") | 974 | owner — 2026-11-27 (plan 90 Q29, Q31) |
+| 1184 | Old dream presets (`patches/dream/`, the retired `dream` group's) are retired: left on disk, never listed or opened, said once by the library (`library.RETIRED_MODULES`, `DREAM_RETIRED`) | 973 | owner — 2026-11-27 (plan 90 Q33) |
+| 1185 | The LOOKBACK page is retired into the FX pane: the dream's knobs are its effect strip; what its hook says (no worker, waiting, one live dream, its size) is its node's words on GRAPH | 969 | owner — 2026-11-26 (plan 90 Q21) |
+| 1186 | Time Displace is Read with a field on At (plan 90 §4.8): no node or file of its own. #488's shader, kept as a test fixture over the delay's stack, equals `Line → Read.at` to within 2 levels wherever its age is one the stack holds; younger than the newest frame #488 blended toward the picture now, which a stack holds none of — Read reads its newest, and a slit-scan wanting now composites the picture. #488 closed | 976 | owner — 2026-11-26 (plan 90 Q13) |
+| 1200 | Wave 3 P2's "replace the host's dream" sheet row is retired with its machinery (`patches.REPLACEABLE`, `Landing.replacing`, `Edit.replace_said` and helpers, the sheet's replace rows): no kind is given it. The scene, shape, backdrop and pattern keep refusing a second in words until plan 92 numbers them (the owner: no "only one" rule for these) | — | owner — 2026-11-28 |
+| 1201 | The point cloud is the show's node, a shape with only vertices (plan 93): added from GRAPH, numbered like every node, saved in the frame and in patches, deleted like any; its device named by hand on its node (nothing picked when a device connects; an absent one draws nothing and says so); seen only where `cloud.<n> → scene.geometry` is wired; params numbered as every node's, declared and dropped as the frame names them; the shape's pose and copies by the shape's code; old shows draw as before | 977, 978, 979 | owner — 2026-11-28 (plan 92 §7.1) |
+| 1202 | A cloud's device is a word on its entry (`{"kind": "cloud", "device": "scan"}`, written only when set), picked on its node's menu (device ▸: this Mac's cloud and Kinect roles, and none) — the way an effect's entry carries its `slots` — not a param | 977 | (rec) — pending the owner |
+| 1203 | The loadable patch goes `/12` → `/13`, and the migration (`graphmigrate.thirteen`) uses the cloud devices this Mac lists at load (`tools/migrate_library.py`: the library's device list, else the config's seed): the old standing wire left no trace in a file, so a file with no cloud node could not be told from a new one without a bump. A file opened where no cloud is listed gains none (it drew none), and its shared cloud look, belonging to no node, is dropped | 979 | (rec) — pending the owner |
+| 1204 | A cloud's copies are the shape's rows (`Renderer._copies_of`, field path), one draw of the cloud per copy, its scale the row's (× `cloud.scale`, the shape's zoom) and its brightness × the row's alpha — the points stay opaque, as the solid hands. Fit gives each copy room for the cloud's own reach (its turned box's farthest corner × `field.SHAPE_EXTENT`, `field.field`'s `inst_extent`), as it gives a shape room for any shape's | 978 | (rec) — pending the owner |
+| 1205 | A cloud has the shape's home pose (`yaw`, `pitch`, `pan.*`, `scale`) and no world offset of its own: plan 59's grab and physics move the shape's object only, as before | 978 | (rec) — pending the owner |
+| 1206 | Migrated clouds past the first take the old shared look's values (`cloud.size` … copied to `cloud.<n>.*`); a route or desk row on the shared look stays on the first cloud's id, said in the load's notes (`CLOUD_ROWS_NOTE`) — a row is not duplicated behind the owner | 979 | (rec) — pending the owner |
+| 1207 | No `hyperspace.patch` bump: a patch fragment never held a cloud, so nothing old needs reading; an older build reading a fragment that holds one refuses the entry in words — both Macs run one build | — | (rec) — pending the owner |
+| 1208 | The first save over a loadable patch from before `/13` keeps it beside itself (`<file>.bak-v12-clouds`, `routing.backup`; no backup, no write), on top of the trash copy every overwrite makes. The 61 checked-in `/12` files had their schema line moved and the unused shared cloud look dropped; the Kinect demo (`loadable/kinect/kinect-mirror.json`) got its cloud node naming `room` | 979 | (rec) — pending the owner |
+| 1209 | **Open**: whether a cloud device that connects should be offered on a cloud node that names none (a chip, never a pick). Built: nothing is offered — the owner's "manual configuration is fine for now" | 977 | (rec) — open, for the owner |
+| 1210 | A **hand mask** node (`handmask`, `handmask.2` …): a hands node in on its `hands` port, a mask out — the closed polygon the two thumb tips and two index tips make on screen, at the frame's size. Only a hands node may be wired in (refused in words otherwise); the hands need not be drawn anywhere for the mask to follow them. On GRAPH under masks ▸ | 980 | owner asked for it (2026-11-28); the shape (rec) — pending the owner |
+| 1211 | The four fingertips are joined in order **round their centre**, not in a fixed order (left thumb → left index → right index → right thumb), so the polygon never crosses itself however the hands turn. The pass fills even-odd, so it takes any order and up to `masks.MAX_POLYGON` (8) vertices | 980 | (rec) — pending the owner |
+| 1212 | The fingertips are projected through the **hands layer's camera** by default (`handmask.eye` layer: the reference eye, where hands laid over a picture are drawn), or the scene's (`eye` scene: the patch's eye, for hands wired into the scene) — so the mask lands on the hands as they are seen | 981 | (rec) — pending the owner |
+| 1213 | With **no polygon** (one hand, none, a fingertip behind the eye, nothing wired in) the mask is still made and passes nothing (everything when inverted), so a cut by it cuts its picture away rather than showing it whole; the node says why. The mask fades with the fainter hand. Its knobs: `eye`, `grow` ±64 px, `feather` 0–32 px (a one-pixel anti-aliased edge at 0), `invert` — values on the signed distance, no blur pass | 980, 981 | (rec) — pending the owner |
+| 1214 | No `hyperspace.loadable` bump for the new node kind: an older build reading a patch that holds a hand mask refuses its graph section in words and draws it black (plan 39's precedent) — both Macs run one build | — | (rec) — pending the owner |
+| 1215 | Plan 92 phase 1, any number of backdrops: the first keeps `backdrop.alpha` on `ViewState` (a static param, always there); `backdrop.<n>` (n ≥ 2) is declared by its entry and built by the first's own path (a channel straight in its own keyed channel node, `channel.a(backdrop.2)`; any other picture laid at its alpha), its alpha `backdrop.<n>.alpha` on a `BackdropState` (`declare_backdrops`); the picker, the starter and a spawn take the next number; no schema bump (an older build refuses the entry in words) | 982 | (rec) — the owner's "no only-one rule" (2026-11-28) built; the details pending |
+| 1216 | Plan 92 phase 2, the one world and a second camera: `scene.<n>` declared by its entry, a `render.ScenePass` per scene (its target, cover, per-pass face state, ground and eye; the renderer's old fields the current pass's), the shape posed once a frame (`pose_shape`, kept on the root frame by `Shape.posed`) and drawn through each scene's eye (`draw_posed`, its vertices uploaded once); the hands and clouds through each eye; the picker adds the next scene with the first's geometry wires copied; `scene` leaves `ONCE` and `ONE_PER_FRAME` | 983 | (rec) — the owner's decisions (2026-11-28) built; the details pending |
+| 1217 | A second camera's angle is an orbit of its eye about the world origin, still looking at it: `eye.<n>.yaw` (wraps) and `eye.<n>.pitch` (held to ±1.55 rad, short of straight up or down: the eye orbits with y up), radians as `camera.yaw`. The first eye gains none — `eye.yaw` / `eye.pitch` would be two new saved values on every show's next save — so the first camera stands where it always stood | 983 | (rec) — open: whether the first eye gains an orbit |
+| 1218 | What a second eye shares with the first: the pose is made at the frame's size with the first scene's view state; the painter sort and the depth cue are the shape's own (a 4D shape's `w`, a 3D shape's default-eye depth), so a 3D shape seen from behind keeps the front's see-through order; a fractal's walk is cut for the first eye; the rig's box (`world.box`, the poi) is the first scene's; the faces' picture is painted once and handed to every scene's pass; a hands layer or guide (its own picture) keeps the first eye — laid over a later scene's picture, or depth-composited with its depth, it is from the first camera (Devin on #528; open) | 984 | (rec) — pending the owner |
+| 1219 | No schema bump for `scene.<n>`: an older build refuses a section holding one in words ("scene node: no key 'instance' (it takes nothing)") and draws it black, as any section it cannot read; no saved id moves and no show gains a value. A patch's first scene carries no param (`eye.*` is the look's, as before); a numbered one carries its `eye.<n>.*`, renamed with it on a spawn | — | (rec) — pending the owner |
+| 1220 | The **body skeleton** as the owner designed it (plan 94): fifteen joints, fourteen tubes; the state is the joints' positions (45 numbers) with the bones held by a stiff term and the torso braced, not joint angles; terms `centroids`, `coverage`, `free space`, `bones`, `limits`, `collisions`, `prediction`, `rest`, `speed`, each `(residuals, Jacobian)`, summed with weights; 6 damped Gauss–Newton steps a frame from the prediction; the cloud's floor dropped by gravity, its largest blob kept, 4.5 cm voxel centroids | 985, 986 | (rec) — the owner's design built; these details pending |
+| 1221 | The **body quad** (plan 94 Q1): both hands and both feet by default; `bodymask.quad` also offers the shoulders and hips, the hands and shoulders, and the head, hands and feet (five corners) | 990 | (rec) — pending the owner |
+| 1222 | What the body mask takes (plan 94 Q2): **a cloud node**, whose device fits the body; the joints carried as that cloud is drawn (its turn, its scale, its first copy on screen) and through the view's eye, so the cloud and the mask agree. A cloud drawn by a numbered scene's eye, or in several copies, is followed through the first eye and the first copy only | 990 | (rec) — pending the owner |
+| 1223 | The published joints' left and right (plan 94 Q3) are **the person's own**, mirrored cloud or not; `Body.mirror` says which the cloud was. With the back turned the fit cannot tell them apart; the prediction carries them through a turn and a re-seed may swap them | 988 | (rec) — pending the owner |
+| 1224 | The joints are **not world objects and not lanes** (plan 94 Q4, Q5): the body is the mask's input and the pane's only, for now | — | (rec) — pending the owner |
+| 1225 | The fit runs **in a spawned worker process** per device, only while asked within 2 s (`WANT_S`), forgetting the person after 5 s unasked; a thread would hold the interpreter lock against the frame thread for its thousands of small numpy operations a frame | 987 | (rec) — pending the owner |
+| 1226 | No cloud-file version bump for the recordings' `depth`, `view` and `accel`: optional keys an older build ignores (it plays the points) | — | (rec) — pending the owner |
+| 1227 | How the fit finds a person: seeded upright facing the sensor on the blob, its height tried as the blob's and at 97, 91 and 85 % of it (raised hands make a blob taller) and the closest fit kept; each limb searched over 64 directions for the points no other part explains (at a seed, and when a limb loses its points while tracking); free space pushes only within 25 cm of a measured surface (a tube over the background is beside the body, not in front of it) | 986, 989 | (rec) — pending the owner |
+| 1228 | The Kinect pane's body section sets the tracker's weights, budget and height **for the run**: nothing is saved | 986 | (rec) — pending the owner |
+| 1229 | **Open**: the network term (plan 94 B7: A2J on the depth picture, or a 2D pose model on the infrared picture lifted by depth) is not built; it would be one more term and the re-seed | — | open |
 
 "—": no hand check shows it; tests only.
 
@@ -7588,7 +7636,7 @@ T4–T6 on plan 35's wired frame), on `plan-34-feedback` (PR #236). Rows 359,
   `LOOP_BACKDROP` for the faces and the backdrop, and (T5) `LOOP_PLAIN` for
   a wired frame's other loops
   (`tests/test_graph_edit.py::test_a_plain_loop_drag_points_at_a_delay`,
-  `tests/test_graph_wired.py::{test_loops_in_a_wired_frame_keep_plan_34s_words,test_loop_words_in_a_wired_frame}`).
+  `tests/test_graph_wired.py::{test_loops_in_a_wired_frame_keep_the_loop_words,test_loop_words_in_a_wired_frame}`).
 - **Other options.** Refuse every wire on the loop, as `wire_loops` does.
 - **To reverse.** `sink_loops`, `loop_words`, `_read_wires`.
 - **Rough edge.** The check is conservative on an old section: a wire
@@ -7727,7 +7775,7 @@ T4–T6 on plan 35's wired frame), on `plan-34-feedback` (PR #236). Rows 359,
   asks an input for its own size; an `Effect` after one runs at it
   (`Effect.own_size`, its pool keyed by that size); a consumer of another
   shape gets cover. Nothing earlier has an own size, so no earlier golden
-  runs the new path (`tests/test_graph_delay.py::test_nothing_of_plan_33_has_an_own_size`;
+  runs the new path (`tests/test_graph_delay.py::test_no_earlier_fixture_has_an_own_size`;
   `tests/test_graph_resize.py::{test_an_effect_after_a_resize_runs_at_its_size,test_a_delay_through_a_resize_holds_a_small_buffer,test_two_consumers_of_one_resize_refit_from_the_one_small_picture}`).
 - **Other options.** The effect at its consumer's size (the saving lost
   after the resize).
@@ -8195,7 +8243,7 @@ the wires `frame_wires` writes for an old preset. Plan 34's row 359 names
   `graph.HIDDEN_EDGES = (("shape", "pattern"), ("lookback", "scene"))`.
   `LOOP_FACES` and `LOOP_BACKDROP` keep their words and now also name
   explicit loops through `scene.geometry` and `backdrop.scene`
-  (`tests/test_graph_wired.py::{test_loops_in_a_wired_frame_keep_plan_34s_words,test_loop_words_in_a_wired_frame}`).
+  (`tests/test_graph_wired.py::{test_loops_in_a_wired_frame_keep_the_loop_words,test_loop_words_in_a_wired_frame}`).
   This supersedes the `FRAME_EDGES` of plan 34's row 359; plan 34's own
   `delay`, `resize`, `echo.k` and `dream` ids do not clash with V2.
 - **Other options.** Keep `frame` as a hidden node for the loop check.
@@ -9171,7 +9219,7 @@ Plan 40's rows (501–536) follow, in their own section at the end.
 ### 487. `segment.fg` and `.bg` are cut at the frame's size; the input is read through `OWN_FIT`
 
 - **Answer.** controller with the reviewer — 2026-10-27 (T4 review). W4 says "at the input's size".
-- **Built.** `SegmentPin.made` makes `<name>#cut` at `frame.size` (or a sized frame's, e.g. the faces' `FACE_PIC`), reading its input as `picture(frame, src)` (an own-sized input fitted by `OWN_FIT`), the matte fitted by cover. `SegmentPin` and `SegmentNode` have no `own_size` (an override broke `test_nothing_of_plan_33_has_an_own_size`, and no mask consumer reads one; the matte's own size is `native`).
+- **Built.** `SegmentPin.made` makes `<name>#cut` at `frame.size` (or a sized frame's, e.g. the faces' `FACE_PIC`), reading its input as `picture(frame, src)` (an own-sized input fitted by `OWN_FIT`), the matte fitted by cover. `SegmentPin` and `SegmentNode` have no `own_size` (an override broke `test_no_earlier_fixture_has_an_own_size`, and no mask consumer reads one; the matte's own size is `native`).
 - **Other options.** Port `CutNode`'s own-size path (cut at the input's size, then refit).
 - **To reverse.** That port.
 - **Rough edge.** An own-sized input (a resize, a delay) loses its own resolution past the segment.
@@ -11843,7 +11891,7 @@ Built on `wave1/l1`; tests in `tests/test_preset_folders.py` and
 - **Answer.** (rec) — pending the owner; built as recommended.
 - **Recommended.** Checked with the panel driver at `SIDE_MIN` (240 px)
   and `SIDE_W` (320 px), every control's rect inside the pane
-  (`test_each_stage2_section_draws_in_the_pane_and_nothing_passes_its_edge`).
+  (`test_each_later_section_draws_in_the_pane_and_nothing_passes_its_edge`).
   `ui.beside(w)` stands where `same_line()` stood in a row that can
   spill: it keeps the line when the next item ends by the region's edge,
   else starts a row. A section note is cut to what its title leaves
@@ -15323,7 +15371,7 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 
 - **What.** The picker wants its tiles each frame; the renderer makes at most three passes at its frame's end (`_for_the_panel`, after the thumbnails), the card and the stills before any loop. Every file's atlas is kept once made (2.07 MB each, 58.1 MB for the 28 files; 65.0 MB with the card, the aux disc and the work picture). Never saved; a reload of the renderer lets them go and they are made again on the next ask.
 - **Answer.** (rec) — the builder's, plan 65 (2026-11-19).
-- **Built.** `previews.PASSES_PER_FRAME`, `EffectPreviews.make`, `bytes_kept`, `Renderer.effect_previews`, `Renderer._make_previews`, `Renderer.on_reload`; `tests/test_effect_previews.py::test_never_more_than_the_budget_a_frame_and_the_stills_first`, `::test_every_file_fits_in_the_memory_the_plan_states`, `::test_a_reload_of_the_renderer_lets_the_previews_go`.
+- **Built.** `previews.PASSES_PER_FRAME`, `EffectPreviews.make`, `bytes_kept`, `Renderer.effect_previews`, `Renderer._make_previews`, `Renderer.on_reload`; `tests/test_effect_previews.py::test_never_more_than_the_budget_a_frame_and_the_stills_first`, `::test_every_file_fits_in_the_memory_budget`, `::test_a_reload_of_the_renderer_lets_the_previews_go`.
 - **Judge it.** 690, 696.
 
 ### 897. A changed file is made again
@@ -16054,7 +16102,7 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 
 - **What.** Plan 87: A section without `"keys"` keys nothing, declares no knob and saves without the key, so every saved patch and the corpus resave byte for byte; an unkeyed channel is the fit pass's old bytes; a graph keying nothing builds no `KeyNode`. No schema bump: a build from before refuses a section with `"keys"` (or a `screen` composite) in words and loads that patch black; only patches that use them are affected, and both Macs run one build.
 - **Answer.** (rec) — the builder's, plan 87 (2026-11-22).
-- **Built.** `tests/test_black_is_clear.py::test_a_channel_nothing_keys_is_the_pass_from_before_byte_for_byte`, `::test_a_patch_from_before_keys_nothing_and_saves_the_same`; the corpus round trips unchanged.
+- **Built.** `tests/test_black_is_clear.py::test_a_channel_nothing_keys_is_the_plain_pass_byte_for_byte`, `::test_a_patch_from_before_keys_nothing_and_saves_the_same`; the corpus round trips unchanged.
 - **Judge it.** 866.
 
 ### 1069. What is not keyed
@@ -16190,12 +16238,348 @@ PR #426 wrote the row and no section. These are that PR's own words, from its bo
 - **To reverse.** The index is the identity and `SHAPES` is append-only: retiring it means keeping slot 109 (a stand-in shape) or migrating presets. `"corners"` can go when no builder sets it.
 - **Built.** `geometry.PLASTIC`, `_tetra_turns`, `_star_crossings`, `_build_snub_icosidodecadodeca`, `geom` ("corners"), `_scene_style`, `render.Renderer.draw_scene` (the points; `_point_verts`), `ui.Panel._view_hero`; `tests/test_catalog.py::test_the_snub_icosidodecadodecahedron_is_uniform`, `::test_the_snub_icosidodecadodecahedron_is_sized_by_the_plastic_number`, `::test_a_pentagram_face_is_filled_once`, `::test_a_scene_layer_dots_only_its_shapes_corners`, `::test_a_solid_has_its_textbook_counts`, `tests/test_render.py::test_only_a_shapes_corners_are_dotted`, `tests/test_golden.py::test_the_engineering_table_matches_the_code`, `tests/golden/shape_digests.json` (row 109 added, no other row moved).
 - **Judge it.** 892.
+### 1160. A slim GRAPH head
+
+- **What.** The head was three rows and more (seven on a 580 px window with a mark lit, its last chips past the page's edge). Now the deck row, then one row: **patches**, **Turbo Tidy** (its flames), **areas** ▸ the eight jumps, the narrow page's details chip, **canvas** ▸ what the canvas draws, **N devices missing**, then a warning or the last edit's words and the counts. A shut menu builds nothing. The canvas chip reads "canvas: patched only · patch only · output behind": what is on, without opening it; lit while tint or gpu cost is on. The words take a row of their own where less than `SAID_MIN_W` is left beside the chips — by the width, not by the message, so a short message moves no node; a warning too long for its place wraps on rows of its own, never cut. The hint that had a row is the words' hover, and the counts' in the menu. T and 0 are as they were.
+- **Answer.** (rec). The owner agreed to "a slimmer GRAPH head" (2026-11-24) and to nothing more particular.
+- **Other options.** Hover rather than click: no touch, and it opens under a passing pointer. One menu for both: the jump is a place and the rest are switches. Dots or letters on the canvas chip: narrower, but which is which needs remembering. Tidy in the menu: it is used most, and its flames would have nowhere to be.
+- **To reverse.** `_head` draws the menus' bodies in line again; nothing on disk.
+- **Built.** `ui_graph._head`, `_head_words`, `_drop_menu`, `_canvas_menu`, `canvas_words`, `CANVAS_TOGGLES`, `_areas_menu`, `_area_chips`, `SAID_MIN_W`; `ui.fits_beside`; `tests/test_graph_head.py`.
+- **Judge it.** 940.
 
 ### 1130. A Kinect is a device that publishes a cloud and pictures
 
-- **What.** A `kinect` entry publishes `cloud:<role>` and the media sources `kinect:<role>/depth` and, with `colors`, `kinect:<role>/color`. Its placement is its entry's, not a param's. libfreenect through ctypes, not a package; the camera alone is opened, never the motor or audio. It feeds the Router nothing yet.
+- **What.** A `kinect` entry publishes `cloud:<role>` and the media sources `kinect:<role>/depth` and, with `colors`, `kinect:<role>/color`. Its placement is its entry's, not a param's. libfreenect through ctypes, not a package; the camera is opened, and from row 1170 the motor part beside it; the audio never. It feeds the Router nothing yet.
 - **Answer.** owner asked for the device (2026-11-24); its shape is (rec).
 - **Other options.** Placement as `cloud.x/y/z` params: live on a knob, but a saved patch would then carry a room's geometry.
 - **To reverse.** Remove the kind line in `devices.kinds()`, `graph.CLOUD_DEVICES` and `media/ids.KINDS`.
 - **Built.** `kinect.KinectDevice`; `tests/test_kinect.py`. The demo patch: `loadable/kinect/`, `tests/test_kinect_preset.py`.
 - **Judge it.** 910, 911.
+
+### 1170. A Kinect has a manual control panel and telemetry
+
+- **What.** GRAPH's side pane for a selected `kinect` device node draws `ui_kinect.body`: tilt (a target, ±31°, sent on release, by **go**, or as 0 by **level**; there is no yaw motor), the LED (six colours), the infrared brightness (1–50), the video stream (off / colour / infrared: one), auto exposure, auto white balance, auto flicker, the exposure time (only with auto exposure off), **restart** and **reconnect**, and the entry's `near`, `far`, `centre`, `step` and `mirror` for this run. Telemetry: model (USB bcdDevice 267 is the 1414), status, depth and video rates, frames, stream restarts and reconnects, the share of pixels read, nearest and median depth, points, tilt, motor status, accelerometer (m/s²) and libfreenect's last line. Each control is a `KinectDevice.request` served by the device's thread between two reads; the pane reads `KinectDevice.telemetry`, a frozen snapshot swapped in about four times a second. The motor part opens beside the camera; a motor that will not open (or a model that leaves it closed) is said, disables the tilt and LED with the word why, and costs the camera nothing. The motor is read a few times a second and never driven.
+- **Answer.** owner asked for it (2026-11-25): manual state control and telemetry only. No auto-levelling from the accelerometer, no LED status light, no tracking or aiming, no route sources, nothing that moves the device on launch.
+- **Drawn under patch only.** A Kinect's cloud is no lane, so no cable joins its node to the loadable patch, and the default **patch only** view (`graphview.patch_only`) hid it: the owner saw no Kinect node with the sensor working. A `kinect` device node is now always drawn, as an output and a channel are, because its panel is its node's pane. (A lost one is still an idle node, on the idle line.)
+- **Sinks.** `KinectDevice.sinks` offers `<role>:0` (infrared brightness 1–50) and `<role>:1` (exposure time, µs); a row's reading goes out as a `request` (`send`, after `reg.apply`), at most every `SINK_S` and only when it moved. No row, nothing sent. The numbers are a saved id: append only. Tilt, LED and the streams are the pane's alone.
+- **Kinect point cloud.** A Kinect's cloud node is titled "Kinect point cloud" and its device node "Kinect" (`graphview.KINECT_CLOUD`, `kinect_label`); another cloud device's stays "Point cloud". Considered and refused by the owner: a cloud node that takes any depth bitmap wired from the graph (the sensor's depth cannot be treated as a general picture), and the Kinect as a source of graph cables.
+- **The motor, and the audio.** libfreenect 0.7.5 drops the motor part of a camera whose bcdDevice is not 267 and claims its audio interface to move the motor through it (`usb_libusb10.c`). The audio is never opened, so the motor part is asked for only of a sensor read as a 1414; any other model, or one whose model could not be read, runs camera-only and the pane says why. A sink value counts as sent when the sensor has taken it (a refusal is retried), and again after its row stops and resumes. The radar draws every limit at a depth along the axis, as the cloud crops (`deproject`), not as an arc of distance.
+- **Not saved.** `devicelist` keeps a role's entry as it is ("a role, once in the list, is never rewritten"; the shared entry stands where a role is in both; `_same` takes an entry's identity to be all its keys but the role, so an edited entry would read as another controller). A placement changed here lasts until the device is opened again, and the pane says so.
+- **Not built.** Near mode (libfreenect refuses it on this sensor; the 0x2EF register reads 0). The audio subdevice. Pictures drawn in the pane: `UiTextures` is write-once per key and shares MEDIA's cache, so a live picture would evict its thumbnails; the pictures stay on MEDIA (`kinect:<role>/depth`, `/color`, and `/ir` once infrared is chosen).
+- **Other options.** Placement saved through `devicelist` (breaks its rules); a flicker setting by a register write (libfreenect has `FREENECT_AUTO_FLICKER`, 1<<7).
+- **To reverse.** Remove the `ui_kinect` branch in `ui_graph._node_side` and the module; `KinectDevice.request` and `telemetry` stay harmless.
+- **Built.** `kinect.Sensor.apply` / `poll` / `info`, `kinect.Telemetry`, `KinectDevice.request` / `place`, `ui_kinect.py`; `tests/test_kinect_control.py`, `tests/test_ui_kinect.py`. A build from before reads the same files: no param, no schema.
+- **Radar.** The pane's first block is a top-down view (`ui_kinect.radar_geometry`, `radar_points`): the sensor's own fan (its calibrated focal) with arcs at its 0.8–4 m working range, in grey; what it reads now, as dots and lines, from libfreenect's millimetres (`kinect.radar_profile`: the nearest reading in each of 80 columns, over a band of rows round the axis; about 30 µs, no trigonometry, no cells); and your `near` / `far` / `centre` as a red wireframe on top, drawn with no sensor too. About 40 draw calls a frame. The thread measures for the pane (this, the share, nearest and median) only while the pane has looked in the last 2 s (`KinectDevice.watch`), so an unwatched Kinect pays for none of it. Read-only. There is no angular (horizontal) crop setting: `Options` has none, so none is drawn.
+- **Judge it.** 950, 951, 952, 953, 954, 955, 956, 957, 958.
+
+### 1171. The past is the delay's stack
+
+- **What.** A delay keeps the pictures it takes as a stack for a reader: `delay[.n].depth` (1–64, appended to plan 34 D's `every`, `frames`, `hz`), the newest first. Its own picture is unchanged — the last it took, byte for byte (2916 sweep renders of every effect equal to `main`'s, and every delay test). `stack.DelayStack` sits beside the pair: at the turn a pair that took a picture hands it to the stack, one GPU copy (`copy_layer`) into a layer of a half-float texture array; each entry keeps its age in seconds.
+- **Answer.** owner, 2026-11-26 (plan 90 Q20): "merge, call it Delay" — one maker of the past. Q4 (storage) and Q22 (Depth the one count) as recommended. Main's #514 gave the delay its rate the same day; plan 90's own Gap was dropped for it, so there is one cadence.
+- **Why a texture array.** A reader takes every entry through one sampler: a list of 2D textures would need a unit each (the Mac's GL has sixteen). Not a 3D texture: `GL_MAX_3D_TEXTURE_SIZE` is 2048 (4K would not fit) and filtering in depth would blend the ring's newest into its oldest. moderngl 5.12 cannot attach an array layer; the copy goes through PyOpenGL, binding put back.
+- **Made on a reader's ask.** `Renderer.delay_stack` makes it; a delay nobody reads as a stack costs nothing more. Released after `SIZED_KEEP_FRAMES` unasked; reset by a load (R19). It only grows: a Depth driven down (it is modulatable, so the side pane draws it) reads fewer and keeps what it holds; driven past its room it is made again, clean. Each deck's stacks within `stack.BUDGET` (1 GiB; 32 frames at 1080p are 531 MB, `stack.held` by context and renderer): the decks are siblings on one GL context, and a budget each means a deck that filled its own never leaves the deck faded in with nothing to read (2 GiB at most on the context; Devin on #519), past it the delay keeps the frames that fit and says so (`KEEPS_WHAT_FITS`: the owner on the Mac, hand checks 960–961, saw the picture go black past depths 36 and 53 when an over-budget stack was dropped whole). A load gives back a stack's room, not only what it holds. A keyed delay hands its stack on from under its key; a keyed picture recorded into a read stack keeps its alpha (`_Build._stacked`). A reader fits a stack of another shape by cover, as the delay's own picture is (`fx.stack_uv`) (Devin on #519).
+- **Typed.** `graph.STACK` / `fx.STACK`; a `stack` port takes a delay and nothing else (`STACK_IS_A_DELAYS`). A delay still makes a picture for every other port.
+- **To reverse.** Drop `depth` and the stack port; no saved file but the examples holds them.
+- **Built.** `stack.py`, `Renderer.delay_stack` / `_turn_stack`, `graph.Delay.stack`, `Effect._kw`, `_Build._stacks`; `tests/test_delay_stack.py`. No schema move: `delay[.n].depth` is a new id a build from before drops with a note.
+- **Judge it.** 959, 960.
+
+### 1172. Read and Trail: the stack's readers are effect files
+
+- **What.** `read.glsl` — At (0–63 steps back, a field on it is a time displace), Between (blend, nearest) — and `trail.glsl` — Level, Fade (half-life, seconds), Lay (over by alpha, add) — each `// @takes image none` and `// @takes stack stack`. Only a file that takes a stack declares it (`fx.STACK_HEAD`: `u_stack`, the count, each entry's layer and age, `stack_frame`, `stack_at`), bound on unit 2, the hook's (a stack reader has no hook; parsed so).
+- **Answer.** owner, 2026-11-26 (plan 90 Q21): the readers and the dream are effect files, so they have knobs, mix, blend, previews, fields on knobs and the FX pane for nothing. Q13: Time Displace is Read with a field on At (`stack-slit`).
+- **Trail's arithmetic** is the look-back's trail pass with each frame's alpha as its coverage, which Black is clear makes from brightness (row 1174): H2 proves the look-back's saved looks against it.
+- **Built.** `read.glsl`, `trail.glsl`; `tests/test_delay_stack.py`; examples `stack-echo`, `stack-echoes` (six spaced echoes: the delay's rate is the spacing), `stack-trail`, `stack-slit` (`tests/fixtures/field-examples/`, the Drive's `loadable/field-examples/`).
+- **Judge it.** 960, 961.
+
+### 1173. Curve: a picture's remap
+
+- **What.** `curve.glsl`: Shape −1 … 1 (each straight channel to the power 4^shape, premultiplied again after: black stays black, alpha untouched — Devin on #519), Invert — the lane modifier `curve`'s name and knobs (plan 67 §3.2: one name per operation, in every kind). The look-back's and the dream's contrast `pow(c, contrast)` is Shape log₄(contrast), within one level (`tests/test_curve_and_ramp.py`).
+- **Answer.** owner, 2026-11-26 (plan 90 Q15): a public remap, not the dream's grade. Named Curve, not "Remap", because §3.2 writes the ops to the modifiers' names.
+- **Judge it.** 962.
+
+### 1174. Black is clear's ramp: smooth or linear
+
+- **What.** `key.<node>.ramp` (appended: smooth, plan 87's and the default; linear), on graph keys and channel keys alike (`glsl.KEY_RAMP`, `media_tex.Key.ramp`, MEDIA's key rows). At level 0, softness 1 on peak, linear makes a pixel's brightness its coverage exactly — the look-back's and the dream's private rule (`POST_FS`, `DREAM_FS`), which H2 and H3 retire.
+- **Answer.** owner, 2026-11-26 (plan 90 Q19): the linear shape, appended, general.
+- **Judge it.** 962.
+
+### 1175. The look-back retired onto public parts
+
+- **What.** `lookback`, `History`, `Capture`, `EchoNode`, the atlas, `POST_FS`, `TRAIL_VARIANTS`, `_trail_of` / `lay_onto`, `fit_atlas`, `LOOKBACK_KEYS`, `is_lookback_knob`, `declare_lookbacks`, `ViewState.lookback`, GRAPH's look-back area and echo pins and the LOOKBACK page's look-back half are deleted. A saved look-back is public parts on load (`graphmigrate.lookbacks`, keyed on a look-back node, entry or echo pin; the loadable ladder's last step after `hue_turns`, and the fragment ladder's): X → Curve (shape log₄ contrast; only where contrast ≠ 1 or a row drives it) → Fade (level 1 − darken; keyed black is clear: peak, linear, level 0, soft 1, keep colour) → Resize (512 on the long side, Q24) → Delay (depth = echoes; every Hz at 1 / gap, gap 0 every frame) ═► Trail (level = echo_mix, fade, lay over) → Cut (amount = occlude, inverted; mask a Matte of the occluder: peak, linear, key ⅛, soft ⅛ — `min(4 · peak, 1)`) → Cut (amount = occlude, inverted; mask the cover) → where the look-back's picture went. Each part takes the next free instance of its kind. `lookback.echo.<k>` → a Read (At k − 1, nearest) of that delay; a pin deeper than the echoes reads a second delay at that depth, the same input (Q25).
+- **Values and rows.** echo_mix → `fx.trail.level`, fade → `fx.trail.fade` (the same ranges: exact); echoes → `delay.depth` (a push re-drawn across 1–64, a set's norm moved, an abs row kept and said); darken → `fx.fade.level` (a push flipped, a set turned over); contrast → `fx.curve.shape` (a push about the file's contrast); occlude → each Cut's amount; gap → `delay.hz`, a row on gap left out and said (its inverse is no straight line, Q27). `dream.darken`, `contrast` and `res` stay the dream's until H3 (it reads them); a row on one is copied onto the part too (Q26). The retired knobs of a patch with no look-back drew nothing: their values go quietly, a row on one is left out, said; a dream module preset still naming them lands without them (`lookback_retired`).
+- **Exact where.** `tests/test_lookback_parts_exact.py` draws the migrated chain over changing pictures against a numpy transcription of the old trail pass, at a size where the Resize is the identity: within one level of 255; two where darken ≠ 0 (the faded picture is held at 8 bits before the delay; the old ring darkened each layer in float). The Cuts are inverted: a cut keeps what its mask passes, and the wake was held back where the occluder is bright or a face drawn. The two Cuts equal the old `max(occluder, cover)` wherever the cover is 0 or 1 at occlude 0 or 1; at a partial occlude where both cover, they hold back up to a quarter more.
+- **Whole files.** `tools/lookback_proof.py`: all 17 repository files that hold a look-back once `main`'s ladder has read them (the corpus's party-tracer and party-wake, kinetic-clay, and fourteen fixtures and old saves; echo-faces reads an echo pin) drawn through `main`'s code (a worktree, its import asserted) and through this branch's load, 48 frames at a pinned clock, 480 × 300. kinetic-clay is byte for byte (its trail is fully held back). Every other file's lit area agrees within 1.6 % of the frame; the peaks differ (up to 204 levels, on at most 10 % of pixels at more than 2) for two stated reasons — the delay's Hz grid takes its first picture a frame later than the old `gap` clock did, so the copies of a moving shape sit one frame apart; and the copies are kept at 512 × 320, sharp, where the ring kept 408 × 256 mip-blurred, so thin lines cover their own more. The run found two faults, fixed with a test each: the Cuts must be inverted, and a cut must be made in its own `run` (row 1179). `tools/fx_sweep.py` saved on `main` and checked here: 2916 renders of every effect file in both, 0 differ.
+- **To reverse.** Drop the ladder's last step and the parts' notes; the old code is in `main`'s history.
+- **Built.** `graphmigrate.retire_lookbacks` / `lookbacks` / `lookback_retired`, `patches._retire_lookbacks`, the deletions above; `tests/test_lookback_migration.py`, `tests/test_lookback_parts_exact.py`, `tools/lookback_proof.py`; example `stack-lookback`.
+- **Judge it.** 963, 966, 967.
+
+### 1176. Matte's peak and ramp
+
+- **What.** `matte.from` gains peak (index 3, appended: a saved 0–2 keeps its source); `matte.ramp` (smooth, linear) is Key's ramp. The measure (peak, Rec. 709 luma) and the ramp between two values are written once (`glsl.KEY_SHAPE`: `key_measure`, `key_between`) and read by Key's pass and Matte's (plan 67 §3.11). A matte with the defaults draws as before (`tests/test_matte_peak.py`).
+- **Answer.** owner, 2026-11-26 (plan 90 Q23). The alternative, a mask union op (`max` of two masks), is used by nothing else.
+- **Judge it.** 964.
+
+### 1177. The tracers starters
+
+- **What.** **tracers**: a new delay (depth 8, 30 Hz) read by a new Trail (lay add) and added on the picture by a new composite (blend add), where the picture went; **tracers + dream** the same through the dream. Never refused for a second: each is its own parts. A migrated file gets the whole chain, not a starter.
+- **Answer.** owner, 2026-11-26 (plan 90 Q28).
+- **Judge it.** 965.
+
+### 1178. The master switch over a migrated look-back
+
+- **What.** The look-back drew whatever `fx.on` and `fx.mix` said; its parts are effects, which the master switches and scales. So where a migrated patch has `fx.on` off or `fx.mix` below 1, the migration turns `fx.on` on and `fx.mix` to 1, and keeps every other effect of the patch drawing as it did: switched off where the master was off, its own mix × the master's where the master was below 1. Said on load; a row on `fx.on` or `fx.mix` is said too (it now moves the parts as well). party-tracer and party-wake had `fx.on` off.
+- **Answer.** (rec) The owner to confirm — the alternative is a look-back's parts outside the master (a flag no other effect has).
+- **Judge it.** 963.
+
+### 1179. The faces' cover, any mask port; four graph fixes; no live look-back
+
+- **What.** `scene.cover` goes into any mask port, a cut's first (it went into `lookback.cover` alone); the Cover node is built only where a wire takes it, and drawn then (`render._draw_cover` binds the framebuffer and viewport it found again after). A cut is made in its own `run`, in order, where it is read at the frame's size — as an effect folds in its `run` — never pulled half-way through another node's pass: a trail cut by the cover under Plasma drew black (`tests/test_cover_into_a_cut.py`). A delay a Trail or Read takes as a stack is marked so by the build (`Delay.read_as_stack`), and its write asks for the stack every frame, drawn or not. A composite holds its target's pool texture while its `over` is made, so an effect made on that ask never takes it. A wired frame's `keys` save on one line after its wires; a deleted node leaves them (`tests/test_graph_fixes_h2.py`).
+- **And (H2c).** A live graph refuses a look-back or an echo pin, wire or entry, in words (`graph.LOOKBACK_RETIRED`); a migration's read (`placements=True`, the ladder's earlier steps) still reads them.
+- **Answer.** Found building plan 90's H2 (the look-back's retirement exercises each); recorded here, each on its own.
+- **Judge it.** 963.
+
+### 1180. A look-back is one folded group
+
+- **What.** The owner, 2026-11-26: "the whole point of node groups was to hide complexity when it was not needed, but be a single click away … it's detail on demand"; "a node group that you should be able to spawn and just hook up a bitmap in and get a bitmap out", expanded to tune; old files migrated without a hand, frame-perfect not asked ("maintaining coherence of the data model"). `retire_lookbacks` adds, for a loadable patch (`ports is None`), one `groups` entry per look-back — `look-back`, then `look-back 2` …, folded, numbered past every group the file named — holding its parts in chain order (curve, fade, resize, delay, the deeper delay, trail, matte, cut, the cover's cut). A group of the file that held the look-back (its `render:lookback`, the delay's id now) takes the parts instead; a part another group holds is left there. The tracers starter lands its delay, trail and composite as the same group in its one undo step (`Edit.land_group`); tracers + dream its delay and trail, the dream outside (H3 groups it). Named "look-back", not "dream": the dream node is its own thing until H3.
+- **Not.** No spawnable patch file: the starter is the spawn (picker ▸ starters ▸ tracers, a picture cable's starters ▸). The Reads of echo pins are the patch's (consumers of the delay, outside).
+- **Proof.** `tests/test_lookback_migration.py` (`…_one_group_of_its_parts`, `…_opens_with_its_group`, `…_brings_its_parts_into_it`), `tests/test_graph_starters.py::test_tracers_land_as_one_folded_look_back_group` and the undo test; `tests/test_graph_groups.py` (the corpus's invariants with the migrated group); the app (`tools/drive_lookback.py`): party-tracer and party-wake open with one folded 8-node group.
+- **Judge it.** 968.
+
+### 1181. The dream is an effect file
+
+- **What.** `shaders/fx/dream.glsl` (`// @hook dream`) and its Python half `dreamhook.py` (no torch): in its pass the hook pulls the worker's newest result into the instance's result texture (one of another size skipped), then — once a frame, and only when the worker takes a job (`ready()`, Q8) — copies its input 1:1 into an RGBA8 target at the input's own size, reads it back once and hands it over with the knobs (`params_of`: Hold, layer by name, passes, strength, jitter, scales); the file returns the result on unit 2, or its input until one lands. The effect's own `mix` and `blend` lay it back (Q30: `@mix 1`, `@blend mix` — the dreamed bitmap itself). The worker (`dream.DreamWorker(cfg)`) reads no registry, hangs on `renderer.fx.dream_source` (a deck fade lends it, `deck.dreams`), and dreams RGBA: `D ← D·(1 − k) + f·k` (Hold, on rgba; at 1 nothing held), the gradient gated by `D.a` (alpha is coverage, §7.2), out `D`; the stability clamp only below Hold 1, its ceiling 0.5 where the gate covers everything, 1.5 otherwise. One live dream: the first instance to run holds the worker, another passes through, said, until the holder stops running for a frame. What a hook says is its node's words (`FxChain.said`, `Effect.said`).
+- **Gone.** `graph.DreamNode`, `DreamAt`, the `dream` kind (an old entry reads as the effect, `graph.legacy_dream`), `ONE_DREAM` as a wire refusal; `lookback.Dreamer`, `DreamState`, `DREAM_FS`, `DOWN_FS`, `RES`, `TINT_FROM`, `echo_size`, the mean-colour tint; the `dream.*` registry params and their group; `Renderer.dreamer`; the worker's mask `M`, `mask_decay`, `MASK_BLUR`, `MASK_GAIN`. `LAYERS`, `LAYER_INFO` and `OCTAVES` live in `dreamhook` (the worker imports them there; the bench's names in `dream.py` are kept).
+- **Answer.** owner, 2026-11-26/27 (plan 90 Q21: "Read, Trail and the dream are effect files, the dream with a Python half"; Q30, Q32 below §12.1). The relayed want: "a dream node in the graph that runs at 4 ms or less … dream onto a bitmap and then do whatever I want with that bitmap afterwards".
+- **Proof.** `tests/test_dream_effect.py` (the real renderer, a synchronous numpy worker: passes through with no worker, said; the answer shown a frame later; the knobs with each picture; submit only when free; off submits nothing; mix lays it back; after a Resize at the Resize's size; one live dream; the node's words). The worker's own tests (`tests/test_dream.py`) skip without torch: the Mac runs them (970).
+- **Judge it.** 969, 970, 975.
+
+### 1182. A saved dream opens as its folded chain
+
+- **What.** `graphmigrate.retire_dreams` / `dreams` (the loadable ladder's last step, after `lookbacks`; `split_retired` too, so the golden rig and `wired_of` end as the ladder does) and `patches._retire_dreams` (the fragment ladder's), keyed on an old `{"kind": "dream"}` entry and any `dream.*` id: X → Resize (`DREAM_RESIZE`: res 128 / 192 → 256, 256 / 384 → 512 on the long side; Q18 at 16 : 10) keyed (`DREAM_KEY`: peak, linear, level 0, soft ¼, keep colour off — the old `clamp(4 · blur₉(brightness))`, premultiplied: the copy laid over its own source by its alpha is the source, so a dream with no result leaves its picture as it was, Devin on #523) → Dream (`fx.dream.on` the old on, mix 1, blend mix, Hold the old `k` — 0.05 written where the file left it out — and the worker's ids as they were) → Hue turn (where hue ≠ 0 or sat ≠ 1 or a row drives either: turn = hue mod 360, its sat, paint 0, speed 0) → Palette (where tint ≠ 0 or a row drives the tint: gradient, two anchors black → the tint colour, mix = tint) → Curve (where contrast ≠ 1 or a row drives it: shape log₄ contrast) → Fade (level 1 − darken, where darken ≠ 0 or a row drives it) → Fade (level mix) → Composite over (under X); the darken and the mix each a Fade of their own, so a desk row on either moves one level (Devin on #523) → where the dream's picture went. Each part the next free instance of its kind; folded in one group **dream** (a group of the file that held `render:dream` takes them instead); a fragment's ports split, the inlet feeding the Resize and the Composite's under (a new id, the same `was`). The master switch compensated as the look-back's (`master_switch`, shared). A second dream (`dream.2`) drew nothing: left out, said. A dream off with no row or macro on `dream.on` drew nothing: left out, its consumers wired to its input, said.
+- **Values and rows.** `dream.on`, `k`, `layer`, `steps`, `step`, `jitter`, `octaves` → `fx.<dream>.*` (a row on `k` re-drawn from 0.03–0.3 straight onto 0.03–1 log, said); `mix` → its Fade's level (the same range); `darken` → its Fade's level (a push turned over, a set's norm 1 − x; an absolute row's throw runs the other way, said); `hue` → Hue turn's turn (a set's norm turned half a wheel), `sat` → its sat; `tint` → Palette's mix, `tint_hue` / `tint_sat` → its second anchor; `contrast` → Curve's shape (H2's formulas); `res`, `mask_decay`, `tint_from` → no part: a row left out, said; `mask_decay` off its default and a scene tint said on load. Macros the same. Every `dream.*` id leaves the file.
+- **Not exact, by design.** The owner: frame-perfect sameness "I really don't care about that"; what is kept is the data model's coherence without a hand. `tools/dream_proof.py`: the six repository files holding a dream (party-wake and its saves, acid-scene's, the desk-template fixture) drawn through the base's code and this branch's, a synchronous numpy worker in each version's recipe (no net: a quarter-way push to white where gated), 48 frames at 480 × 300 — every mean difference ≤ 1 level, the lit share within 2 points of the frame, the largest pixel difference 130 at edges (the old dream at 408 × 256, the Resize's at 512 × 320).
+- **Built.** `graphmigrate.retire_dreams`, `dreams`, `master_switch`, `DREAM_*`; `patches._retire_dreams`; `tests/test_dream_migration.py`, `tools/dream_proof.py`.
+- **Judge it.** 971, 972, 973.
+
+### 1183. The dream starters, folded; the trail's group named
+
+- **What.** `graphview.render_starter`: **dream on a picture** lands a Resize (keyed as 1182's, 512), the dream (on, mix 1), a Fade (level 0.7, the old default mix) and a Composite (over) on the picture; **tracers + dream** a Delay (8, 30 Hz) → Trail (add) → a Resize (unkeyed: the trail's alpha is its coverage) → Dream → Composite (add), no Fade — with no dream result the trail is added as it was (Devin on #523). Each in one undo step, folded in one group: **dream**; the tracers alone, **trail** (`graphmigrate.LB_GROUP`, Q29: was "look-back", which no saved file carried — H2 was unmerged). A second dream starter is its own parts (no "in the graph already").
+- **Answer.** owner, 2026-11-27 (plan 90 Q29, Q31).
+- **Judge it.** 974.
+
+### 1184. Old dream presets retired
+
+- **What.** `library.RETIRED_MODULES` holds `dream`: no strip, no listing, nothing opened; a file under `patches/dream/` is left as it was, and the library says once how many there are (`DREAM_RETIRED`). An `fx` group preset in their place would have reset every effect's values on load.
+- **Answer.** owner, 2026-11-27 (plan 90 Q33, "retire them").
+- **Judge it.** 973.
+
+### 1185. The LOOKBACK page retired into the FX pane
+
+- **What.** `ui_lookback.py`, `"lookback"` in `ui.PAGE_KEYS` and `ui_pane.SECTIONS`, and `tools/lookback_page_shots.py` are deleted. The dream's knobs are its effect strip on the FX pane (the layer menu its choice, its tip the file's); what the hook says is its node's line on GRAPH; the worker's reason for being off stays on SYSTEM and the banner.
+- **Answer.** owner, 2026-11-26 (plan 90 Q21: "the LOOKBACK page retires into the FX pane").
+- **Judge it.** 969.
+
+### 1186. Time Displace as Read + a field
+
+- **What.** No node and no file: **Read** (H1) with a field on **At** is a time displace (`field-examples/stack-slit`: Line → `read.at`). #488's knobs are public parts: its Field (line, rings, spokes, flat, aux) is which field is wired (Line, Rings, Spokes, a constant At, To field of any picture); Repeat and Drift are Waveform's; Steps is quantise; Flip is a Scale of −1; Between is Read's own; Centre is a Point; **Look-back** — a knob naming a ring — is the wire. Span is the wire's depth in frames (Read counts entries; a delay's rate makes them seconds).
+- **Proof.** `tests/test_time_displace_488.py`: #488's shader as it was (`tests/fixtures/time-displace-488/timedisplace488.glsl`, from `ccr-956dc2aa-r1kaqe`), one change — the past it reads, the delay's stack for the look-back's atlas — drawn beside `Line → Read.at` over one delay of a moving hue, At = `(Span / 2 − a₀) / g` and the wire's depth `Span / (g · aspect)`: within 2 levels at every column whose age the stack holds (a mapping 10 % off fails it). The one difference: an age younger than the newest frame, where #488 blended toward the picture now; Read reads its newest there (§4.8: "At below 0 reads the newest").
+- **Answer.** owner, 2026-11-26 (plan 90 Q13: "close #488; its slit-scan is … `read.at`").
+- **Judge it.** 976.
+
+### 1200. No spawn replaces a node; the single-instance kinds to be numbered
+
+- **What.** Plan 90 H3 made the dream an effect, so `patches.REPLACEABLE` was `()` and the wave 3 P2 machinery (rows 661, 662, 664) served nothing. Asked whether the scene, shape, backdrop or pattern should become replaceable instead, the owner answered that he wants no "only one" rule for them at all. A numbered second copy needs no replace, so the machinery is removed: `patches.REPLACEABLE`, `replaceable`, `replace_key`, `Landing.replacing`, `loses`, `keeps`, `asked`, `unanswered`; `graphview.Edit._asked`, `replace_said`, `_replaced_values`, `_drop_replaced_macros`, `_replaced_leave_groups`, `_splice_replaced`, `_replacing` and their words (`LOSES_*`, `ROWS_STAY`, `REPLACED_SAID`, `NOTHING_LOST`, `SPLICE_REPLACED`); the sheet's replace rows (`ui_routing.REPLACE_*`, `ui_graph.SHEET_REPLACES`); `tests/test_patches_replace_dream.py` (its one surviving check, the dream not being single-instance, moved to `test_patches_frame_kinds`). `ONE_PER_FRAME`'s refusal (row 658) stays until plan 92 lands.
+- **Answer.** owner, 2026-11-28 ("i do not want to have rules like 'you can only have one' for things like shape/scene/pattern/background"), after the technical reasons and the measured cost per copy (plan 92 §1, §2).
+- **To reverse.** Restore the files from before this change; no file format moved (no saved key ever held a replace).
+- **Judge it.** —.
+
+### 1201. The point cloud is the show's node
+
+- **What.** `graph.CloudAt` (`{"kind": "cloud"}`, a declared kind like a matte), `graph.PointCloud` drawn where a wire puts it into a scene, `params.declare_clouds` (`cloud[.n].*`: the look, then the shape's pose and copies by `_turn_params` and `_copy_params`), `view.CloudState` (the shape's attribute names, so `field.field`, `Renderer._copies_of` and `geometry.turn_matrix` serve it unchanged), GRAPH's picker (scene ▸ point cloud) and node menu (device ▸), patches hold it. The meta controller's standing cloud wire, `Graph.clouds` and the four static `cloud.*` params are gone.
+- **Answer.** owner, 2026-11-28 (plan 92 §7.1: "a point cloud is literally just a list of vertices, the same way a shape would be … a special type of shape that has no edges, only vertices").
+- **Judge it.** 977, 978, 979.
+
+### 1202. A cloud's device is its entry's word
+
+- **What.** `CloudAt.device`, written as `"device"` only when set; `graphview.set_cloud_device` (one undo step) behind the node's device ▸, which lists `graph.cloud_roles` of the renderer's registry and none. A role this Mac does not list is kept, and the node says so.
+- **Other option.** An enum param over the listed roles: its choices would move with the device list, and a saved index would name another device on the other Mac.
+- **Answer.** (rec) — pending the owner.
+
+### 1203. `/13`, migrated with this Mac's clouds
+
+- **What.** `graphmigrate.THIRTEEN_SCHEMA`, `thirteen` in `forward` before `/13`; `LoadedPatch._cloud_roles` (the renderer's registry, else `migrate_clouds`), `headless.resave(clouds=)`, `migrate_library.cloud_roles_of`. Said on load: "/12 migrated to /13 (plan 93): the point cloud the meta controller drew is the patch's own now".
+- **Other option.** Keyed on the file with no bump (plan 90's way): impossible here — no key in an old file says it relied on the standing wire.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 979.
+
+### 1204. A cloud's copies
+
+- **What.** `PointCloud.draw`: the rows of `Renderer._copies_of(state, …)`, culled by the cloud's bounding box turned, each drawn with `u_model = T(row) · k · R(yaw, pitch)` and `u_bright × alpha`.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 978.
+
+### 1205. No world offset for a cloud
+
+- **What.** `world.offset_matrix("shape")` stays the shape's; a cloud's pose is its params alone.
+- **Answer.** (rec) — pending the owner.
+
+### 1206. The shared look, split
+
+- **What.** `thirteen` copies `cloud.size`, `.scale`, `.bright`, `.colors` onto each later cloud made; rows stay on `cloud.*`, said (`CLOUD_ROWS_NOTE`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 979.
+
+### 1207. No patch fragment bump
+
+- **What.** `patches.MAY_HOLD` gains `cloud`; `FIXTURE_NODES` and `FIXTURE_KINDS` lose it; `hyperspace.patch/3` stays.
+- **Answer.** (rec) — pending the owner.
+
+### 1208. A backup beside a pre-`/13` patch
+
+- **What.** `library.CLOUDS_BACKUP`, `_clouds_owed` in `Library.save_as`: a pre-`/13` file that names a scene or cuts a cloud wire is kept as `<file>.bak-v12-clouds` before its first rewrite, once. `tests/test_cloud_migration.py`.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 979.
+
+### 1209. Nothing offered when a cloud device connects (open)
+
+- **What.** A cloud node naming no device says "no device: pick one on its menu" and draws nothing; a device that connects is not offered.
+- **Answer.** (rec) — open, for the owner.
+- **Judge it.** 977.
+
+### 1210. The hand mask
+
+- **What.** `graph.HandMaskNode`, `graph.HandMaskAt`, `graph.hand_polygon`, `masks.POLYGON_FS` / `MaskPasses.polygon`; `params.declare_handmasks` (group `handmask`, a patch group); `graphview` LABELS, HOVERS, PICKER_GROUP (masks ▸), ADD_SAID. The tips are `HandPose.joints[0, 4]` (thumb) and `[1, 4]` (index) of each hand (`graph.HANDMASK_TIPS`). `tests/test_graph_handmask.py`.
+- **Answer.** owner asked for it (2026-11-28); the shape (rec) — pending the owner.
+- **Judge it.** 980.
+
+### 1211. Round the centre
+
+- **What.** `hand_polygon` sorts the four pixels by their angle about their mean. A fixed order would make a bow-tie when the hands cross or turn over; the even-odd fill would then pass two triangles.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 980.
+
+### 1212. The layer's eye by default
+
+- **What.** `handmask.eye` (`view.HANDMASK_EYES`: layer, scene). Layer reads `ghost.Settled.layer`, falling back to the scene's camera when a settle has none.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 981.
+
+### 1213. No polygon passes nothing
+
+- **What.** `HandMaskNode.made` always makes its mask; `hand_polygon` says why there is none (`HANDMASK_ONE_HAND`, `HANDMASK_NO_HANDS`, `HANDMASK_BEHIND`, `HANDMASK_UNWIRED`), shown on the node. Strength is the fainter hand's fade. Not built: holding the last polygon while a hand drops out.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 980, 981.
+
+### 1214. No loadable bump for the hand mask
+
+- **What.** `NODE_KINDS["handmask"]` is new; `read_graph` on an older build raises `unknown node kind 'handmask'` and the section is not read.
+- **Answer.** (rec) — pending the owner.
+
+### 1215. Any number of backdrops (plan 92 phase 1)
+
+- **What.** `graph.BackdropAt` takes an instance (`backdrop.<n>` declared by its entry, `entry_declares`, `NUMBERED_FRAME_KINDS`). `_Build._make` builds every backdrop by one path: its own `scene` over its own `image`, a channel straight in as its own `MediaNode` (the first's `channel.a`, a later one's `channel.a(backdrop.2)`: `_back_channel`) keyed and keeping its alpha where the channel is keyed, any other picture laid at the alpha; the first's alpha is `ViewState.backdrop_alpha`, a later one's read by `graph.alpha_of` from `Frame.backdrops`. `params.declare_backdrops` / `is_backdrop_id` declare and sort `backdrop.<n>.alpha`; `graphview.OWNERS["backdrop"]` puts each on its node; `graphview.next_backdrop` numbers an add, a starter and (by the ordinary rename) a spawn; `patches.ONE_PER_FRAME` loses `backdrop`.
+- **Why these details.** The first keeping its ids and its path means no show, binding or golden moves; a later one on the very same path draws as the first does, a keyed channel's holes see-through over what lies under (Devin on #527: the generic composite had filled them with the opaque ground; `tests/test_backdrops_numbered.py`).
+- **One channel under two backdrops** (Devin on #527, second pass). A later backdrop's partial fit of a channel has a target of its own (`Renderer._media_fit`'s `scope`, the backdrop's name — never the raw alpha, so a modulated alpha makes no new target), so two backdrops on one channel at different alphas never overwrite each other's picture; the first's target is as it was.
+- **Node mode** (Devin on #527). `graphview.param_ids` takes `patches._owning_row`'s rule: a number right after a node's prefix is a later instance's, so the first backdrop's rows never take `backdrop.2.alpha` or `key.backdrop.2.*` — nor the first of any numbered kind its later ones' (`fx.acid` / `fx.acid.2`, `matte` / `matte.2`, `ghost` / `ghost.2`), which they did before.
+- **Answer.** (rec) — the owner's decision ("i do not want to have rules like 'you can only have one'", 2026-11-28) built; these details pending.
+- **Judge it.** 982.
+
+### 1216. The one world and a second camera (plan 92 phase 2)
+
+- **What.** `graph.SceneAt` takes an instance (`scene.<n>`, `entry_declares`, `NUMBERED_FRAME_KINDS`); its pins `scene.<n>.cover` / `.depth` (`scene_pin`, `pin_node`), its geometry a many-wire port (`is_many_port`). `render.ScenePass` holds a scene's target, cover, per-pass face state, ground and eye; `Renderer.scene_pass(name)` makes one current, and `scene`, `cover`, `_face_verts`, `_copies`, `_scene_mats`, `_cover_cells`, `_pic`, `_face_layer`, `_face_plain`, `scene_ground` are the current pass's. `Renderer.draw_scene` is `pose_shape` then `draw_posed`; `graph.Shape.posed` makes the pose once a frame and `Shape.prepare` paints the faces' picture once. `ghost.Settled.through` and `graph.eye_of_frame` put the hands and the clouds through the scene's eye. `params.declare_scenes` / `is_eye_id` declare and sort `eye.<n>.*` on a `view.EyeState`; `graphview.next_scene` and `_seen_copied` add the next scene; `patches.ONE_PER_FRAME` and `graphview.ONCE` lose `scene`.
+- **Devin on #528.** A cover knows its scene by name (`Cover.of_scene`), not by its input, which is a `KeyNode` while black is clear keys the scene; a lift or a spawn never makes a numbered scene the first (its eye is its own, the first's the look's); GRAPH draws every scene's `cover` and `depth` pins. Each has its test in `tests/test_scenes_numbered.py`.
+- **Why these details.** The renderer's fields becoming the current pass's means every pass that read `r.scene` or `r._pic` reads the scene being drawn, with no call site changed; the first's pass is the renderer's own, so a one-scene frame is pixel for pixel what it was (the goldens). Copying the first's geometry wires is §7's Q5 answer; the eye on the origin is the owner's.
+- **Answer.** (rec) — the owner's decisions (2026-11-28) built; these details pending.
+- **Judge it.** 983.
+
+### 1217. A second camera's angle; the first eye's orbit
+
+- **What.** `geometry.eye_matrix(…, yaw=, pitch=)`, `eye_turn`, `eye_position`: the eye at its distance from the origin, orbited, looking at it; at 0, 0 the matrix it always was. `eye.<n>.yaw` wraps, `eye.<n>.pitch` stops at ±1.55 rad.
+- **Why.** Two angles on one tesseract need the eye to stand somewhere else; an orbit keeps the owner's "pointing at the world origin". The first eye has no orbit because adding one writes two new values into every show on its next save (the corpus' byte-for-byte round trips caught it), which the owner's "no saved show moves" rules out for this phase.
+- **Answer.** (rec) — open, for the owner: whether the first eye gains `eye.yaw` / `eye.pitch`.
+- **Judge it.** 983.
+
+### 1218. What a second eye shares
+
+- **What.** The CPU half runs once, at the frame's size, from the view state: the sort, the cue and the vertices are not any eye's. The faces' picture is painted once (`Shape.prepare`). The rig's box and a fractal's walk follow the first scene's eye.
+- **Why.** The owner: "its 4D turn, projection and sort run once a frame, and each scene draws that result through its own eye". The cost: a see-through 3D shape seen from behind keeps the front's order.
+- **The hands' own pictures** (Devin on #528). Solid hands inside a scene are drawn through that scene's eye (`Settled.through`); a hands layer and a guide are pictures of their own, made once and laid by any consumer, so they keep the first scene's eye (or the reference eye). Laid over `scene.2`'s picture, or depth-composited with `scene.2.depth`, they are from the other camera. Open: which consumer's eye a shared layer takes — a layer per eye, keyed by the consuming scene, is the likely shape.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 984.
+
+### 1219. No schema bump for a numbered scene
+
+- **What.** No `hyperspace.patch` or loadable schema moves; a numbered scene's entry is refused in words by an older build.
+- **Why.** No saved id moves and no file gains a value; both Macs run one build (the precedent: rows 1207, 1215).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** —.
+
+### 1220. The body skeleton
+
+- **What.** `skeleton.py`: `JOINTS`, `TUBES`, `BRACES`, `TERMS`, `settle`, `reduce`, `Skeleton.step`.
+- **Why.** Positions make every Jacobian a few unit vectors and the settle a 45×45 solve; a fixed budget is a fixed cost. Measured on synthetic people (`tools/body_replay.py --synthetic`): about 1 cm mean error standing, waving, walking and kicking; 20–30 ms a frame on a cloud-session core.
+- **Answer.** (rec) — the owner's design built; these details pending.
+- **Judge it.** 985, 986.
+
+### 1221. The body quad
+
+- **What.** `view.BODYMASK_QUADS`, `bodymask.quad`.
+- **Why.** The plan's natural pick, with the other quads offered since the skeleton has every joint.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 990.
+
+### 1222. What the body mask takes
+
+- **What.** `graph.BodyMaskNode` (port `cloud`), `PointCloud.placement`, `DeviceRegistry.body`.
+- **Why.** The plan's recommendation: the cloud's pose and the mask always agree. The first eye and the first copy are a shortcut (DEBT `bodymask-first-eye-first-copy`).
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 990.
+
+### 1223. The joints' left and right
+
+- **What.** `skeleton.Skeleton` (`mirror`, `body_axes`' handedness), `Body.mirror`.
+- **Why.** A performer's left hand is the same joint whether or not the projection mirrors them.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 988.
+
+### 1224. Not world objects, not lanes
+
+- **What.** —
+- **Why.** The smallest thing that gives the mask; either can be added on the published `Body`.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** —.
+
+### 1225. The fit in a worker process
+
+- **What.** `bodytrack.BodyTracker` (`process`, `serve`).
+- **Why.** In the app over a recorded person, on a thread the fit slowed by twenty times and took the frame thread's lock; a process has its own.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 987.
+
+### 1226. No cloud-file bump
+
+- **What.** `devices.write_clouds`, `read_clouds`, `CloudFile.picture`, `gravity`.
+- **Why.** An older build loses only the free-space term on a new recording.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** —.
+
+### 1227. How the fit finds a person
+
+- **What.** `Skeleton.seed`, `search_limbs`, `FreeSpace.reach`, `SEED_HEIGHTS`.
+- **Why.** Each was a failure on synthetic people: an arm folded against the body after a seed from rest, legs crossed, an arm overhead sizing the person too tall, an arm over the background pushed back through the wall. Known misses: a forearm pointing straight at the sensor, the far arm in a side view, an arm overhead at the moment of seeding.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 986, 989.
+
+### 1228. The pane's weights are the run's
+
+- **What.** `ui_kinect._body`.
+- **Why.** Tuning is an experiment; a saved set of weights would be a file format.
+- **Answer.** (rec) — pending the owner.
+- **Judge it.** 986.
+
+### 1229. The network term
+
+- **What.** —
+- **Why.** Plan 94 B7, separate by the plan's build order.
+- **Answer.** open.
+- **Judge it.** —.

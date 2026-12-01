@@ -2,8 +2,7 @@
 """The instance count at zero, offscreen: one scene, five frames.
 
 Renders a 24-cell with face patterns through the real pipeline (render.py)
-and writes a strip to docs/plans/assets/16-paper-cuts/instances-zero.png
-(plan 16 WP5):
+and writes a strip to docs/plans/assets/16-paper-cuts/instances-zero.png:
 
   1  instances 1            the scene
   2  instances 0            nothing drawn: the ground
@@ -36,9 +35,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from hyperspace.fx import FxState
-from hyperspace.graphmigrate import wiring_of
 from hyperspace.render import Renderer
 from hyperspace.view import ViewState
+from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "16-paper-cuts"
 W, H = 640, 400
@@ -60,11 +59,10 @@ def shot(ctx, counts: list[int], *, plasma: bool = False,
     fx = FxState()
     fx.values["plasma"]["on"] = plasma
     r = Renderer(ctx, fx=fx)
-    r.wiring = wiring_of(fx)  # plan 33 R23: its run as a load lands it
+    r.wiring = wiring_of(fx)  # its run as a load lands it
     if lookback:
-        st = r.lookback.state
-        st.on, st.echoes, st.gap, st.echo_mix, st.tint_from = True, 8, 1 / 30, 0.8, 0
-        r.dreamer.source = None                      # no dream worker: the echoes alone
+        # the look-back is retired: this option draws no wake
+        r.fx.dream_source = None
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     s = view()
     for k, n in enumerate(counts):

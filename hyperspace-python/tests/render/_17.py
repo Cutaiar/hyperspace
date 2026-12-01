@@ -1,0 +1,176 @@
+"""Helpers the ghost-hands render tests share: a synthetic tracker, the
+frame rigs, the guide's routed rig and the camera measures."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace as NS
+
+import numpy as np
+from support.ghost import H, W, both
+from support.outputs import fbo, px, scene_view, views
+from wiredframe import Thru
+
+from hyperspace import ghost as G
+from hyperspace import outputs as O
+from hyperspace.fx import FxState
+from hyperspace.hands import HandSettings, HandsIO, features, skeleton
+from hyperspace.render import Renderer
+from hyperspace.view import ViewState
+
+VIEW = {"ang": [0.3, 0.7, 1.1, 0.5, 0.9, 1.3], "yaw": 0.4, "pitch": 0.25}
+
+BOX = ((-200.0, 200.0), (100.0, 350.0), (-120.0, 120.0))
+
+RANGES = {"x": (-20.0, 220.0), "y": (100.0, 350.0), "z": (-100.0, 100.0),
+          "roll": (-90.0, 90.0), "pitch": (-60.0, 60.0), "yaw": (-45.0, 45.0)}
+
+# the eight states: each its output's wiring, `Thru`, every window's mutes on
+EIGHT = [Thru(scene=a, hands=b, through=c)
+         for a in (True, False) for b in (True, False) for c in (False, True)]
+
+
+class Synth:
+    """A tracker of synthetic hands with skeletons (`snapshot`), no camera."""
+
+    status, on = "tracking", True
+
+    def __init__(self):
+        self.seq, self.now = 0, []
+
+    def put(self, *hands_):
+        self.seq, self.now = self.seq + 1, list(hands_)
+
+    def snapshot(self):
+        side = lambda h: h.type.name.lower()
+        return (self.seq, 0.0, {side(h): (features(h), 1.0) for h in self.now},
+                {side(h): skeleton(h) for h in self.now})
+
+
+def boxed_io(box, dofs=("x", "y", "z", "roll", "pitch", "yaw")) -> HandsIO:
+    io = HandsIO(HandSettings.from_config({"dofs": list(dofs)}), {}, source=Synth(),
+                 out=NS(send=lambda m: None), clock=lambda: 0.0)
+    io.box = box
+    return io
+
+
+def values(**ys) -> dict:
+    """Every axis at ½ (a centred hand) unless given."""
+    return {f: (ys.get(f, 0.5), *RANGES[f]) for f in RANGES}
+
+
+def routed_rig(tmp_path, rows):
+    """A real registry, routing table and HandsIO with `rows` (source
+    addresses) as performer rows, the hand lanes published."""
+    from support.params import make
+
+    from hyperspace.routing import Binding, Bindings, Router
+
+    reg = make(tmp_path)[0]
+    router = Router(reg, Bindings([Binding(src, "view.bright", "position") for src in rows]))
+    io = HandsIO(HandSettings.from_config({}), {}, source=NS(latest=lambda: (0, 0.0, {})),
+                 out=NS(send=print))
+    io.poll(1 / 60, router=router)                  # publishes hand:<name> → lane
+    return router, io
+
+
+def io_index(name: str) -> int:
+    return HandsIO(HandSettings.from_config({}), {}, source=NS(latest=lambda: (0, 0.0, {})),
+                   out=NS(send=print)).layout.index[name]
+
+
+def guided_src(skel=None):
+    """A tracker over `skel` (both hands by default) whose guide rows are lit."""
+    io = HandsIO(HandSettings.from_config({}), {}, source=NS(latest=lambda: (0, 0.0, {})),
+                 out=NS(send=print))
+    for st in io.state:
+        st.follow.y = 0.7
+    return NS(skeleton=both() if skel is None else skel, cfg={"mode": "desktop"}, axes=io.axes,
+              state=io.state, gates=io.gates)
+
+
+def frame(ctx, *, src=None, on=True, alpha=1.0, fx: FxState | None = None, frames=4,
+          renderer: Renderer | None = None, t0: float = 2.0):
+    """(RGBA frame, renderer) after `frames` frames at 30 fps."""
+    fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
+    r = renderer or Renderer(ctx, fx=fx)
+    if renderer is None and fx is not None:      # its run, as a load lands it
+        from tools.migration.graphmigrate import wiring_of
+        r.wiring = wiring_of(fx)
+    r.ghost.state.on, r.ghost.state.alpha = on, alpha
+    r.ghost.source = src
+    s = ViewState(ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+    for k in range(frames):
+        fbo.use()
+        ctx.viewport = (0, 0, W, H)
+        r.draw(s, W, H, t_now=t0 + k / 30)
+        assert ctx.fbo is fbo                       # the frame ends on its target
+    out = np.frombuffer(fbo.read(components=4), dtype=np.uint8).reshape(H, W, 4)[::-1].copy()
+    fbo.release()
+    return out, r
+
+
+def guided_poses(skel=None, guide=2, mirror=False, style=0):
+    """(poses with their guide rows, view_proj, eye) from a Ghost with no
+    GL drawn, the synthetic hands faded fully in."""
+    gh = G.Ghost(None)
+    gh.state.on, gh.state.guide, gh.state.mirror, gh.state.style = True, guide, mirror, style
+    gh.source = guided_src(skel)
+    for k in range(4):
+        got = gh.poses(1.0 + k / 30, W / H)
+    return got
+
+
+def palm_only() -> dict:
+    sk = both()
+    for v in sk.values():
+        v["digits"] = []
+    return sk
+
+
+def ndc(vp, pts):
+    q = np.concatenate([pts, np.ones((len(pts), 1))], axis=1) @ vp.T
+    return q[:, :3] / q[:, 3:4]
+
+
+def readout_alpha(r):
+    tex = r.ghost.readout
+    w, h = tex.size
+    return np.frombuffer(tex.read(), dtype=np.uint8).reshape(h, w, 4)[::-1, :, 3]
+
+
+def shot(ctx, r, eye_fov):
+    """Four frames of `draw_outputs` with the eye at `eye_fov`: output 1."""
+    s = scene_view()
+    s.lines, s.bright = True, 1.6
+    if getattr(r, "_no_shape", False):
+        s.instances = 0
+    s.eye_fov = eye_fov
+    vs = views(ctx, O.Switches())
+    for k in range(4):
+        s.ang = [a + 0.05 for a in s.ang]
+        r.draw_outputs(s, W, H, 1.0, vs, t_now=2.0 + k / 30)
+    assert ctx.error == "GL_NO_ERROR"
+    return px(ctx, vs[0].target)
+
+
+def span(pic) -> tuple[int, int]:
+    """The width and height of what was drawn over the black ground."""
+    ys, xs = np.nonzero(np.abs(pic[..., :3]).sum(axis=2) > 0)
+    assert len(xs) > 50
+    return int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1)
+
+
+
+def today(ctx, r, frames=4, t0=2.0, spin=0.05, size=(W, H)):
+    """The same frames through `Renderer.draw` on a bound framebuffer."""
+    s = scene_view()
+    win = fbo(ctx, *size)
+    for k in range(frames):
+        s.ang = [a + spin for a in s.ang]
+        win.use()
+        ctx.viewport = (0, 0, *size)
+        r.draw(s, W, H, t_now=t0 + k / 30)
+        assert ctx.fbo is win
+    # not released: a framebuffer released while bound makes the next
+    # framebuffer made on this context raise GL_INVALID_OPERATION
+    return px(ctx, win)

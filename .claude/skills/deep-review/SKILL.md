@@ -85,7 +85,7 @@ v=$(grep -A1 'name = "imgui-bundle"' hyperspace-python/uv.lock | grep -oP 'versi
 VIRTUAL_ENV="$SP/venv" uv pip install "imgui-bundle==$v" numpy pytest pytest-xdist glfw \
     moderngl pyopengl pillow mido cffi python-osc sounddevice soundfile ruff
 cd hyperspace-python && VIRTUAL_ENV="$SP/venv" uv pip install --no-deps -e .
-"$SP/venv/bin/python" -m pytest -q -p no:cacheprovider tests/test_motion.py   # for example
+"$SP/venv/bin/python" -m pytest -q -p no:cacheprovider tests/routing/test_motion.py   # for example
 ```
 
 - `$SP` is the session's scratchpad directory.
